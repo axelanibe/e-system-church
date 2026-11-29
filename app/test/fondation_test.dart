@@ -250,14 +250,18 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Ouvrir'));
       await tester.pump();
-      // Les entrées de la maquette, écran 20 (celles sans condition de
-      // rôle sont visibles ici ; Mon abonnement demande un rôle admin).
+      // Les entrées de la maquette du 29/11, écran 20, tranche F
+      // (celles sans condition de rôle sont visibles ici ; Mon
+      // abonnement demande un rôle admin).
       for (final label in [
+        'Mes annexes',
+        'Rapports reçus',
+        'Annonces récentes',
         'Notifications',
         'Paiements automatiques',
         'File hors ligne',
         'Qualité et bascule',
-        'Réglages',
+        'Réglages et confidentialité',
         'À propos de e-System Church',
         'Se déconnecter',
       ]) {
@@ -269,7 +273,6 @@ void main() {
         'Prières',
         'Serviteurs',
         'Rapports d’annexe',
-        'Mes annexes',
         'Modules de l’église',
       ]) {
         expect(find.text(label), findsNothing);
