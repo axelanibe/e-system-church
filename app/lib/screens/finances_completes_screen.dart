@@ -13,10 +13,9 @@ import 'comptes_bancaires_screen.dart';
 import 'cotisations_admin_screen.dart';
 import 'depot_sycebnl_screen.dart';
 import 'rapprochement_screen.dart';
-import 'recus_screen.dart';
 import 'sycebnl_screen.dart';
 
-/// Données de l'écran « Finances complètes » (tranche T7) : chaque carte
+/// Données de l'onglet « Comptabilité & clôture » (tranche T7) : chaque carte
 /// reprend les chiffres réels du serveur, rien n'est inventé.
 class _DonneesHub {
   final SuiviCotisations suiviCotisations;
@@ -40,12 +39,12 @@ class _DonneesHub {
   });
 }
 
-/// Contenu de l'onglet « Finances complètes » (tranche T7) :
-/// indicateurs du mois et de la caisse, puis une carte par fonction
-/// (cotisations, comptes bancaires, rapprochement, clôture, reçus),
-/// chacune ouvrant son écran. Les budgets par département vivent dans
-/// l'onglet Départements (maquette, un seul accès aux budgets :
-/// « Budget & caisse » depuis Finances). Le rôle
+/// Contenu de l'onglet « Comptabilité & clôture » de la maquette
+/// (tranche T7) : une carte par fonction (cotisations, comptes
+/// bancaires, rapprochement, clôture), chacune ouvrant son écran,
+/// puis les états financiers SYCEBNL. Les budgets par département
+/// vivent dans l'onglet Départements (maquette, un seul accès aux
+/// budgets : « Budget & caisse » depuis Finances). Le rôle
 /// « membre » simple n'a pas accès à cet écran.
 class ContenuFinancesCompletes extends StatefulWidget {
   const ContenuFinancesCompletes({super.key});
@@ -159,16 +158,18 @@ class _ContenuFinancesCompletesState
               children: [
                 // Une seule grille de chiffres : celle de l'onglet
                 // Contributions (maquette écrans 2–3). Le panneau
-                // « Finances complètes » de la maquette n'a pas de
+                // « Comptabilité & clôture » de la maquette n'a pas de
                 // grille : celle-ci, identique, est supprimée. E8.
+                // Maquette : la carte Cotisations porte le vrai
+                // compteur de reçus numérotés (badge « N reçus »).
                 _CarteFonction(
                   icone: Icons.payments_outlined,
                   titre: 'Cotisations',
-                  texte: suivi.configAbsente
+                  texte: 'Reçus numérotés produits automatiquement',
+                  sousTexte: suivi.configAbsente
                       ? 'Aucune cotisation reçue'
                       : '${suivi.totaux.membresPayes} membre(s) payé(s) sur ${suivi.totaux.membresTotal}',
-                  sousTexte:
-                      'Chaque cotisation reçue produira un reçu numéroté.',
+                  badge: pluriel(d.nombreRecus, 'reçu'),
                   onTap: () =>
                       _ouvrir(const CotisationsAdminScreen()),
                 ),
@@ -203,22 +204,6 @@ class _ContenuFinancesCompletesState
                   infoValeur: libellePeriodeMois(aCloturer),
                   actionLabel: 'Clôturer la période',
                   onTap: () => _ouvrir(const ClotureCaisseScreen()),
-                ),
-                _CarteFonction(
-                  icone: Icons.receipt_long_outlined,
-                  titre: 'Reçus numérotés',
-                  texte: '',
-                  badge: pluriel(d.nombreRecus, 'reçu'),
-                  onTap: () => _ouvrir(const RecusScreen()),
-                ),
-                // Maquette, écrans 2–3 : les budgets vivent dans
-                // « Budget & caisse », onglet Contributions.
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Text(
-                    'Budgets : « Budget & caisse », onglet Contributions.',
-                    style: TextStyle(fontSize: 12.5),
-                  ),
                 ),
                 const SizedBox(height: 8),
                 const SectionTitle(title: 'Déclarations et exports'),
@@ -264,7 +249,7 @@ class _ContenuFinancesCompletesState
   }
 }
 
-/// Une carte de fonction de l'écran Finances complètes : titre, texte,
+/// Une carte de fonction de l'onglet Comptabilité & clôture : titre, texte,
 /// et valeur, badge ou action selon la fonction. Mise en page
 /// horizontale : le texte prend toute la largeur restante, le bouton
 /// d'action est en dessous, jamais en trailing d'un ListTile (la carte
