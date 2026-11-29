@@ -19,19 +19,31 @@ import 'langue_donnees_screen.dart';
 import 'listes_configurables_screen.dart';
 import 'sauvegarde_screen.dart';
 
-/// Réglages et confidentialité (fusion E-CF4 + E-RG1, modèle projection,
-/// écran « Réglages et confidentialité ») : un seul parcours. Les 3 entrées
-/// Confiance en tête, dans l'ordre de la maquette (Double authentification,
-/// Journal d'audit, Mot de passe), puis les sections Réglages (Église,
-/// Paramètres de l'église, Clés marchandes et API, Rôles, API réelle,
-/// Application). Les clés marchandes (Wave, Orange Money, MTN) et la clé
-/// du fournisseur de notifications se saisissent uniquement ici, masquées
-/// et chiffrées, jamais affichées en clair ni pré-remplies, vidées après
-/// enregistrement. Le Journal d'audit ouvre l'écran Audit, qui montre les
-/// mêmes données que l'ancien onglet Journal des paramètres. Les anciens
-/// supprimés, jamais gardés en doublon.
+/// Réglages et confidentialité (fusion E-CF4 + E-RG1, maquette du
+/// 29/11, écran « Réglages et confidentialité ») : un seul parcours
+/// en 4 onglets — Sécurité, Église, Clés API, Rôles & + — dans
+/// l'ordre de la maquette. Les clés marchandes (Wave, Orange Money,
+/// MTN) et la clé du fournisseur de notifications se saisissent
+/// uniquement ici, masquées et chiffrées, jamais affichées en clair
+/// ni pré-remplies, vidées après enregistrement. Le Journal d'audit
+/// ouvre l'écran Audit, qui montre les mêmes données que l'ancien
+/// onglet Journal des paramètres.
+/// Écarts signalés par rapport à la maquette : le sélecteur de rôle
+/// propose 4 rôles (admin_eglise, tresorier, responsable_culte,
+/// membre) et non 2 — retirer tresorier et responsable_culte serait
+/// une régression ; le numéro marchand est conservé dans les
+/// paramètres de l'église (colonnes dédiées wave_numero,
+/// orange_numero, mtn_numero), pas dans le libellé de la ligne
+/// eglise_paiements ; la version affichée vient de
+/// AppConfig.appVersion (pubspec.yaml), jamais écrite en dur ici.
+/// [ongletInitial] ouvre l'écran directement sur un onglet (les
+/// Paiements automatiques ouvrent l'onglet Clés API, index 2).
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  /// Index de l'onglet ouvert à l'arrivée (0 Sécurité, 1 Église,
+  /// 2 Clés API, 3 Rôles & +).
+  final int ongletInitial;
+
+  const SettingsScreen({super.key, this.ongletInitial = 0});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -66,6 +78,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   late Future<EgliseParametres> _parametresFuture;
   late Future<List<RoleEglise>> _rolesFuture;
+  // État réel de la double authentification du compte (GET /2fa/etat)
+  // pour le badge « Actif » / « Non actif » de l'onglet Sécurité :
+  // la maquette l'affiche toujours « Actif », ce qui serait inventé.
+  late Future<bool> _etat2faFuture;
 
   @override
   void initState() {
@@ -75,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final api = context.read<AppState>().api;
     _parametresFuture = api.getParametres();
     _rolesFuture = api.getRoles();
+    _etat2faFuture = api.getEtat2fa();
   }
 
   @override
@@ -98,6 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _parametresFuture = api.getParametres();
       _rolesFuture = api.getRoles();
+      _etat2faFuture = api.getEtat2fa();
     });
   }
 
@@ -295,6 +313,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String sousTitre,
     Widget? ecran,
     VoidCallback? onTap,
+    // Pastille à droite au lieu du chevron (badge « Actif » de la
+    // double authentification, maquette écran 14).
+    Widget? trailing,
   }) {
     return ListTile(
       leading: CircleAvatar(
@@ -314,8 +335,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 11.5),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: trailing ?? const Icon(Icons.chevron_right),
       onTap: onTap ?? (ecran == null ? null : () => _ouvrir(context, ecran)),
+    );
+  }
+
+  /// Badge d'état réel de la double authentification : « Actif »
+  /// quand GET /2fa/etat le dit, « Non actif » sinon — jamais le
+  /// « Actif » figé de la maquette.
+  Widget _badgeDoubleAuthentification() {
+    return FutureBuilder<bool>(
+      future: _etat2faFuture,
+      builder: (context, snapshot) {
+        final actif = snapshot.data == true;
+        return StatusChip(
+          label: actif ? 'Actif' : 'Non actif',
+          color: actif ? AppTheme.vertFonce : Colors.grey,
+        );
+      },
     );
   }
 
@@ -512,16 +549,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final state = context.watch<AppState>();
     final estEgliseTest =
         state.isAdmin && (state.church?.name.startsWith('TEST') ?? false);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Réglages et confidentialité')),
-      body: RefreshIndicator(
-        onRefresh: () async => _refresh(),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+    return DefaultTabController(
+      length: 4,
+      initialIndex: widget.ongletInitial.clamp(0, 3),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Réglages et confidentialité'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Sécurité'),
+              Tab(text: 'Église'),
+              Tab(text: 'Clés API'),
+              Tab(text: 'Rôles & +'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _defilementOnglet(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -534,7 +579,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SectionTitle(title: 'Confiance'),
+                  const SectionTitle(title: 'Confiance & accès'),
                   // Maquette, écran 14 : les 3 entrées Confiance dans
                   // une seule carte, pas 3 cartes séparées.
                   Card(
@@ -547,6 +592,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           sousTitre:
                               'Un code supplémentaire protège les comptes sensibles.',
                           ecran: const DeuxFaScreen(),
+                          trailing: _badgeDoubleAuthentification(),
                         ),
                         const Divider(height: 1),
                         _ligneConfiance(
@@ -569,7 +615,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
-                  const SectionTitle(title: 'Église'),
+                  // Maquette, onglet Sécurité : « Biens de l'église &
+                  // listes configurables » et « Accès sensibles &
+                  // sauvegardes » sont des lignes de cet onglet, pas
+                  // une section « Église ».
+                  const SectionTitle(title: 'Biens, listes et sauvegardes'),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -639,47 +689,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  const SectionTitle(title: 'Paramètres de l’église'),
+                ],
+              ),
+            ),
+            _defilementOnglet(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   _formulaireParametres(),
-                  const SectionTitle(title: 'Clés marchandes et API'),
+                ],
+              ),
+            ),
+            _defilementOnglet(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   if (state.church != null)
                     _ClesMarchandesSection(churchId: state.church!.id),
+                ],
+              ),
+            ),
+            _defilementOnglet(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   const SectionTitle(title: 'Rôles'),
                   _sectionRoles(),
+                  // Maquette, onglet Rôles & + : zone rouge, avec le
+                  // vrai nom de l'église (jamais « TEST » en dur) et
+                  // le parcours d'aperçu avant suppression. Gardée
+                  // aux seuls admins d'une église TEST, comme avant.
                   if (estEgliseTest) ...[
                     const SectionTitle(title: 'Supprimer cette église', taille: 12),
                     Card(
+                      color: const Color(0xFFFEF2F2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.delete_forever_outlined,
-                                  color:
-                                      Theme.of(context).colorScheme.error),
-                              title: Text(
-                                'Supprimer cette église',
-                                style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .error,
-                                    fontSize: 13.5),
+                            Text(
+                              'Supprimer cette église',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: Theme.of(context).colorScheme.error,
                               ),
-                              subtitle: const Text(
-                                  'Supprime définitivement votre église TEST, ses annexes et tout ce qu’elles contiennent. L’aperçu s’affiche avant toute suppression.',
-                                  style: TextStyle(fontSize: 11.5)),
-                              trailing: _suppressionEnCours
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2),
-                                    )
-                                  : const Icon(Icons.chevron_right),
-                              onTap: _suppressionEnCours
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Supprime définitivement votre église ${state.church?.name ?? ''}, ses annexes et tout ce qu’elles contiennent. L’aperçu s’affiche avant toute suppression.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.error,
+                              ),
+                              onPressed: _suppressionEnCours
                                   ? null
                                   : _supprimerEglise,
+                              child: _suppressionEnCours
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text('Supprimer cette église',
+                                      style: TextStyle(fontSize: 13.5)),
                             ),
                           ],
                         ),
@@ -754,6 +842,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Défilement d'un onglet : même largeur max (560) et même marge
+  /// que l'ancien parcours unique, avec rafraîchissement par glisser.
+  Widget _defilementOnglet({required Widget child}) {
+    return RefreshIndicator(
+      onRefresh: () async => _refresh(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: child,
           ),
         ),
       ),
@@ -780,6 +886,9 @@ class _ClesMarchandesSection extends StatefulWidget {
 class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
   static const _codesMarchands = {'wave', 'orange_money', 'mtn_momo'};
 
+  /// Ordre de la maquette (écran 14) : MTN MoMo, Orange Money, Wave.
+  static const _ordreMaquette = ['mtn_momo', 'orange_money', 'wave'];
+
   List<FournisseurPaiement> _fournisseurs = [];
   List<EglisePaiement> _configs = [];
   ParametresConfiance? _confiance;
@@ -794,7 +903,10 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
   /// Numéros marchands, un champ par fournisseur : jamais pré-remplis
   /// depuis le serveur, l'état affiché est seulement « Aucun numéro
   /// enregistré » ou le numéro enregistré. Enregistrés par le seul
-  /// bouton « Enregistrer les clés ».
+  /// bouton « Enregistrer les clés », via PATCH /parametres
+  /// (colonnes dédiées wave_numero, orange_numero, mtn_numero de
+  /// eglise_parametres, vérifiées côté serveur) — pas dans le libellé
+  /// de la ligne eglise_paiements.
   final Map<String, TextEditingController> _numeros = {};
   final _cleNotificationController = TextEditingController();
 
@@ -837,7 +949,10 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
       setState(() {
         _fournisseurs = fournisseurs
             .where((f) => _codesMarchands.contains(f.code))
-            .toList();
+            .toList()
+          ..sort((a, b) => _ordreMaquette
+              .indexOf(a.code)
+              .compareTo(_ordreMaquette.indexOf(b.code)));
         _configs = configs;
         _confiance = confiance;
         _parametres = parametres;
@@ -962,125 +1077,155 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
     if (_chargement) {
       return const AppLoading();
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Tout ce qui se rapporte à la sécurité se saisit ici, dans Réglages — et nulle part ailleurs. Les clés restent chiffrées et masquées : elles ne s’affichent jamais en clair.',
+    // Maquette, onglet Clés API : phrase d'intro exacte, puis un
+    // accordéon fermé par défaut par fournisseur, puis celui du
+    // fournisseur de notifications, puis le bouton unique.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Les clés restent chiffrées et masquées. Elles servent également aux paiements automatiques.',
               style: TextStyle(fontSize: 12),
             ),
-            const SizedBox(height: 16),
+          ),
+        ),
+        const SizedBox(height: 8),
             for (final f in _fournisseurs) ...[
-              Text(
-                f.nom,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
               Builder(
                 builder: (context) {
+                  final config = _configPour(f.code);
                   final numero = _numeroPour(f.code);
-                  final sansNumero =
-                      numero == null || numero.isEmpty;
-                  // « Aucun numéro enregistré » est un état vide
-                  // atténué (gris), pas une valeur.
-                  return Text.rich(
-                    TextSpan(
+                  final configure = config != null;
+                  return Card(
+                    child: ExpansionTile(
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              f.nom,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          StatusChip(
+                            label:
+                                configure ? 'Configuré' : 'Non configuré',
+                            color: configure
+                                ? AppTheme.vertFonce
+                                : Colors.grey,
+                          ),
+                        ],
+                      ),
+                      subtitle: Text(
+                        configure
+                            ? '•••••••• — chiffrée, jamais affichée en clair.'
+                            : 'Aucune clé enregistrée.',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
                       children: [
-                        TextSpan(
-                          text: '${_labelsNumero[f.code] ?? f.nom} — '
-                              'numéro marchand : ',
-                          style: const TextStyle(fontSize: 10.5),
-                        ),
-                        TextSpan(
-                          text: sansNumero
-                              ? 'Aucun numéro enregistré'
-                              : numero,
-                          style: sansNumero
-                              ? TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                  fontSize: 12.5,
-                                )
-                              : const TextStyle(fontSize: 12.5),
+                        Padding(
+                          padding:
+                              const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                (numero == null || numero.isEmpty)
+                                    ? '${_labelsNumero[f.code] ?? f.nom} — numéro marchand : Aucun numéro enregistré'
+                                    : '${_labelsNumero[f.code] ?? f.nom} — numéro marchand : $numero',
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _numeros[f.code]!,
+                                keyboardType: TextInputType.phone,
+                                decoration: InputDecoration(
+                                  labelText:
+                                      'Numéro ${_labelsNumero[f.code] ?? f.nom}',
+                                  border: const OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              if (config != null)
+                                for (final champ in config.champs)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                        bottom: 4),
+                                    child: Text(
+                                      '${champ.label} : ${champ.configure ? 'configuré' : 'non configuré'}',
+                                      style:
+                                          const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                              for (final champ in f.champsRequis) ...[
+                                TextField(
+                                  controller: _cles[f.code]![champ.nom]!,
+                                  obscureText: champ.secret,
+                                  enableSuggestions: !champ.secret,
+                                  autocorrect: !champ.secret,
+                                  decoration: InputDecoration(
+                                    labelText: champ.optionnel
+                                        ? '${champ.label} (facultatif)'
+                                        : champ.label,
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   );
                 },
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _numeros[f.code]!,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  labelText: 'Numéro ${_labelsNumero[f.code] ?? f.nom}',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Builder(
-                builder: (context) {
-                  final config = _configPour(f.code);
-                  if (config == null) {
-                    return const Text('Aucune clé enregistrée.', style: TextStyle(fontSize: 12.5));
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                          '•••••••• — chiffrée, jamais affichée en clair.',
-                          style: TextStyle(fontSize: 12.5)),
-                      for (final champ in config.champs)
-                        Text(
-                          '${champ.label} : ${champ.configure ? 'configuré' : 'non configuré'}',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              for (final champ in f.champsRequis) ...[
-                TextField(
-                  controller: _cles[f.code]![champ.nom]!,
-                  obscureText: champ.secret,
-                  enableSuggestions: !champ.secret,
-                  autocorrect: !champ.secret,
-                  decoration: InputDecoration(
-                    labelText: champ.optionnel
-                        ? '${champ.label} (facultatif)'
-                        : champ.label,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              const SizedBox(height: 8),
             ],
-            const Text(
-              'Fournisseur de notifications',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10.5),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _confiance?.notificationsConfigurees == true
-                  ? '•••••••• — chiffrée, jamais affichée en clair.'
-                  : 'Aucune clé enregistrée.',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _cleNotificationController,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Clé du fournisseur de notifications',
-                border: OutlineInputBorder(),
+            Card(
+              child: ExpansionTile(
+                title: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Fournisseur de notifications',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    StatusChip(
+                      label: _confiance?.notificationsConfigurees == true
+                          ? 'Configuré'
+                          : 'Non configuré',
+                      color: _confiance?.notificationsConfigurees == true
+                          ? AppTheme.vertFonce
+                          : Colors.grey,
+                    ),
+                  ],
+                ),
+                subtitle: Text(
+                  _confiance?.notificationsConfigurees == true
+                      ? '•••••••• — chiffrée, jamais affichée en clair.'
+                      : 'Aucune clé enregistrée.',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: TextField(
+                      controller: _cleNotificationController,
+                      obscureText: true,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Clé du fournisseur de notifications',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
@@ -1097,8 +1242,6 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
               child: const Text('Enregistrer les clés', style: TextStyle(fontSize: 13.5)),
             ),
           ],
-        ),
-      ),
     );
   }
 }

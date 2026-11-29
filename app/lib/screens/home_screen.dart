@@ -22,10 +22,12 @@ import 'membres_screen.dart';
 /// directement, sans déplacement inutile. L'en-tête clair est
 /// au-dessus de l'écran. Le tiroir court ne montre que l'église
 /// courante, « Changer d'église » ouvre l'écran dédié « Mes églises »
-/// (paginé et cherchable), et il ne garde que deux sections
-/// (maquette, écran 20) : Outils (Notifications, Paiements
+/// (paginé et cherchable), et il garde trois sections (maquette du
+/// 29/11, écran 20) : Réseau & publications (Mes annexes, Rapports
+/// reçus, Annonces récentes), Outils (Notifications, Paiements
 /// automatiques, File hors ligne, Qualité et bascule) et Compte
-/// (Mon abonnement, Réglages, À propos de e-System Church).
+/// (Mon abonnement, Réglages et confidentialité, À propos de
+/// e-System Church). Le tiroir lui-même vit dans short_drawer.dart.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 

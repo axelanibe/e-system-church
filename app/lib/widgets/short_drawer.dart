@@ -7,28 +7,31 @@ import 'church_avatar.dart';
 import 'mere_badge.dart';
 import '../screens/a_propos_screen.dart';
 import '../screens/abonnement_screen.dart';
+import '../screens/alertes_mere_screen.dart';
+import '../screens/annexes_screen.dart';
+import '../screens/annonces_screen.dart';
 import '../screens/file_hors_ligne_screen.dart';
 import '../screens/mes_eglises_screen.dart';
-import '../screens/notifications_screen.dart';
-import '../screens/paiements_screen.dart';
+import '../screens/paiements_automatiques_screen.dart';
+import '../screens/rapports_recus_screen.dart';
 import '../screens/settings_screen.dart';
 
-/// Tiroir désengorgé (maquette Membres Finances, écran 20) :
-/// 7 entrées seulement, en deux sections (Outils, Compte), une par
-/// ligne avec un titre et un sous-titre, dans le style clair de la
-/// maquette d'Axel (14 novembre 2026) : icône violet profond sur fond
-/// teinté 6 %, titre semi-bold sombre, sous-titre atténué, petit
+/// Tiroir désengorgé (maquette du 29/11, écran 20) : trois sections
+/// (Réseau & publications, Outils, Compte), une entrée par fonction,
+/// une par ligne avec un titre et un sous-titre, dans le style clair
+/// de la maquette d'Axel (14 novembre 2026) : icône violet profond sur
+/// fond teinté 6 %, titre semi-bold sombre, sous-titre atténué, petit
 /// chevron discret. Le fond est clair (thème du tiroir, blanc),
 /// jamais sombre : un texte sombre y est illisible. Une seule entrée
 /// par fonction, jamais de doublon avec la barre du bas (Accueil,
-/// Membres, Finances, Modules). Les fonctions retirées restent
-/// accessibles depuis leur écran parent : Cultes et Présences depuis
-/// Modules, Suivi pastoral, Rendez-vous, Prières, Serviteurs et
-/// Gouvernance depuis Modules, Rapports d'annexe et Mes annexes
-/// depuis le tableau de bord. La Plateforme a sa propre connexion,
-/// elle ne se rejoint pas depuis une église. L'en-tête montre
-/// l'église courante ; le toucher change d'église (même espace
-/// seulement, règle de bascule).
+/// Membres, Finances, Modules). « Réseau & publications » (Mes
+/// annexes, Rapports reçus, Annonces récentes) reçoit ce que la
+/// tranche A retire de l'accueil. « Notifications » ouvre les
+/// alertes de l'église mère ; « Paiements automatiques » ouvre le
+/// nouvel écran (UI seulement, pas de moteur de prélèvements). La
+/// Plateforme a sa propre connexion, elle ne se rejoint pas depuis
+/// une église. L'en-tête montre l'église courante ; le toucher
+/// change d'église (même espace seulement, règle de bascule).
 class TiroirCourt extends StatelessWidget {
   /// Aller à un onglet de la barre du bas (0 Accueil, 1 Membres,
   /// 2 Finances, 3 Modules).
@@ -298,18 +301,38 @@ class TiroirCourt extends StatelessWidget {
             ),
           ),
           const Divider(color: AppTheme.bordure, height: 1),
+          _titreSection('Réseau & publications'),
+          _entree(
+            icone: Icons.account_tree_outlined,
+            titre: 'Mes annexes',
+            sousTitre: 'Annexes et totaux du réseau',
+            onTap: () => _ouvrir(context, const AnnexesScreen()),
+          ),
+          _entree(
+            icone: Icons.inbox_outlined,
+            titre: 'Rapports reçus',
+            sousTitre: 'Bilans envoyés par vos églises annexes',
+            onTap: () => _ouvrir(context, const RapportsRecusScreen()),
+          ),
+          _entree(
+            icone: Icons.campaign_outlined,
+            titre: 'Annonces récentes',
+            sousTitre: 'Dernières annonces publiées',
+            onTap: () => _ouvrir(context, const AnnoncesScreen()),
+          ),
           _titreSection('Outils'),
           _entree(
             icone: Icons.notifications_outlined,
             titre: 'Notifications',
             sousTitre: 'Alertes et messages aux membres',
-            onTap: () => _ouvrir(context, const NotificationsScreen()),
+            onTap: () => _ouvrir(context, const AlertesMereScreen()),
           ),
           _entree(
             icone: Icons.credit_card_outlined,
             titre: 'Paiements automatiques',
             sousTitre: 'Échéances programmées',
-            onTap: () => _ouvrir(context, const PaiementsScreen()),
+            onTap: () =>
+                _ouvrir(context, const PaiementsAutomatiquesScreen()),
           ),
           _entree(
             icone: Icons.cloud_off_outlined,
@@ -333,8 +356,8 @@ class TiroirCourt extends StatelessWidget {
             ),
           _entree(
             icone: Icons.settings_outlined,
-            titre: 'Réglages',
-            sousTitre: 'Profil, clés, rôles et mode test',
+            titre: 'Réglages et confidentialité',
+            sousTitre: 'Profil, clés, rôles et paramètres',
             onTap: () => _ouvrir(context, const SettingsScreen()),
           ),
           const Divider(color: AppTheme.bordure, height: 1),
