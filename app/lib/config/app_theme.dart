@@ -4,15 +4,14 @@ import 'package:flutter/material.dart';
 /// (`lib/main.dart`). Le mode démo a été supprimé (T12) : il n'y a plus
 /// de version démo.
 ///
-/// Palette du logo, tranchée par Axel le 14 novembre 2026
-/// (projection couleurs du logo validée pour le web et l'APK) :
-/// violet profond #2A0059, violet secondaire #3D0073, violet
-/// très foncé #1A003F, violet vif #5A00A8, or du logo #E8B820,
-/// or clair #F2C230, or foncé #8A6A12, fond papier teinté violet
-/// #F6F2FB. Le rouge ne sert qu'aux erreurs et aux alertes. Elle
-/// remplace la palette bleu nuit et or de l'artefact (#0B1F3A,
-/// #D4A72C), elle-même décidée le 12 novembre 2026. Exception
-/// gardée de la maquette de refonte : l'or d'attention #B8860B
+/// Palette de la maquette interactive du 29 novembre 2026, appliquée
+/// exactement sur ordre de Bouf (« Applique le exactement ») :
+/// violet profond #2D0A5E, survol #3D127C, or #E5A910, fond #F8F6FC,
+/// doux #F3EEFA, bordure #E7E1F2, texte #1A1423, atténué #5E586B,
+/// succès #ECFDF3/#15803D, alerte #FFFBEB/#B45309, danger
+/// #FEF2F2/#B91C1C. Elle remplace la palette du logo (#2A0059 /
+/// #E8B820, tranchée le 14 novembre 2026), elle-même décidée le
+/// 12 novembre 2026. Exception gardée : l'or d'attention #B8860B
 /// sert aux états actifs et aux éléments d'attention, car l'or
 /// ne capte pas l'attention sur fond clair. Il ne remplace pas
 /// l'or foncé, qui garde les textes courants sur papier.
@@ -24,20 +23,21 @@ import 'package:flutter/material.dart';
 /// ainsi verts hors ligne.
 ///
 /// Contrastes vérifiés (WCAG, textes principaux au moins 4,5:1) :
-/// blanc sur violet profond 16,9:1, violet profond sur papier
-/// 15,3:1, or foncé sur papier 4,58:1, or sur violet profond
-/// 9,1:1, violet profond sur or 9,1:1, violet profond sur or
-/// clair 10,1:1, rouge #B3261E sur papier 6,05:1, vert foncé
-/// #0C5B40 sur papier 7,52:1. Blanc sur or ne vaut que 1,86:1 :
-/// jamais de texte blanc sur or, le texte sur or est violet
-/// profond.
+/// blanc sur violet profond 15,95:1, violet profond sur fond
+/// 14,87:1, or foncé sur fond 4,72:1, texte sur fond 16,76:1,
+/// atténué sur fond 6,35:1, violet profond sur or 7,61:1, texte sur
+/// or (#1E1035) sur or 8,48:1, violet profond sur or clair 13,51:1,
+/// rouge #B91C1C sur fond 6,03:1, vert foncé #0C5B40 sur fond
+/// 7,52:1, succès #15803D sur #ECFDF3 4,76:1, alerte #B45309 sur
+/// #FFFBEB 4,84:1. Blanc sur or ne vaut que 1,86:1 : jamais de
+/// texte blanc sur or, le texte sur or est #1E1035 (texteSurOr).
 ///
 /// Accessibilité (11 novembre 2026) : taille minimale 14 px, titres
 /// 24 gras, sous-titres 18, corps 16, boutons 48 px de haut, champs
 /// 56 px de haut, pour un doigt et pour des yeux fatigués.
 class AppTheme {
   /// Violet profond, primaire : AppBar, boutons, texte principal.
-  static const Color violetProfond = Color(0xFF2A0059);
+  static const Color violetProfond = Color(0xFF2D0A5E);
 
   /// Ancien nom de [violetProfond], gardé pour compatibilité : la
   /// tranche « logo église » (autre branche) utilise encore ce nom
@@ -47,17 +47,17 @@ class AppTheme {
   @Deprecated('Utiliser violetProfond')
   static const Color bleuNuit = violetProfond;
 
-  /// Violet secondaire, second arrêt des dégradés (carte membre,
+  /// Violet de survol, second arrêt des dégradés (carte membre,
   /// carte « Aujourd'hui »).
-  static const Color violetSecondaire = Color(0xFF3D0073);
+  static const Color violetSecondaire = Color(0xFF3D127C);
 
   /// Violet vif, second arrêt des dégradés d'avatars de la
   /// messagerie (identité propre, design couleurs messagerie).
   static const Color violetVif = Color(0xFF5A00A8);
 
-  /// Or du logo, accent : boutons d'action, badge « Église mère »,
+  /// Or, accent : boutons d'action, badge « Église mère »,
   /// détails.
-  static const Color or = Color(0xFFE8B820);
+  static const Color or = Color(0xFFE5A910);
 
   /// Or foncé, accent secondaire, texte sur papier 4,68:1.
   static const Color orFonce = Color(0xFF8A6A12);
@@ -72,18 +72,42 @@ class AppTheme {
   /// Or clair, fonds doux (badge « Église mère », indicateurs).
   static const Color orClair = Color(0xFFF7ECC8);
 
-  /// Fond papier teinté violet, fond des écrans.
-  static const Color fondPapier = Color(0xFFF6F2FB);
+  /// Texte sur or : le texte des badges et boutons dorés, jamais
+  /// du blanc sur or (1,86:1). Contraste 8,48:1 sur or.
+  static const Color texteSurOr = Color(0xFF1E1035);
+
+  /// Fond de page, fond des écrans.
+  static const Color fondPapier = Color(0xFFF8F6FC);
+
+  /// Fond doux : tuiles d'indicateurs, pastilles, badges neutres.
+  static const Color fondDoux = Color(0xFFF3EEFA);
 
   /// Bordures claires, champs et cartes.
-  static const Color bordure = Color(0xFFDDD3EE);
+  static const Color bordure = Color(0xFFE7E1F2);
 
-  /// Texte secondaire atténué sur fond clair (tiroir clair, maquette
-  /// d'Axel, 14 novembre 2026) : #5A4A72 mesuré sur le logo.
-  static const Color texteSecondaire = Color(0xFF5A4A72);
+  /// Texte principal sur fond clair (maquette, 29 novembre 2026).
+  static const Color textePrincipal = Color(0xFF1A1423);
 
-  /// Rouge, erreurs et alertes seulement, sur papier 6,05:1.
-  static const Color rougeErreur = Color(0xFFB3261E);
+  /// Texte secondaire atténué sur fond clair.
+  static const Color texteSecondaire = Color(0xFF5E586B);
+
+  /// Rouge, erreurs et alertes seulement, sur fond 6,03:1.
+  static const Color rougeErreur = Color(0xFFB91C1C);
+
+  /// Fond des badges de succès (maquette, 29 novembre 2026).
+  static const Color fondSucces = Color(0xFFECFDF3);
+
+  /// Texte des badges de succès, 4,76:1 sur [fondSucces].
+  static const Color texteSucces = Color(0xFF15803D);
+
+  /// Fond des badges d'alerte (maquette, 29 novembre 2026).
+  static const Color fondAlerte = Color(0xFFFFFBEB);
+
+  /// Texte des badges d'alerte, 4,84:1 sur [fondAlerte].
+  static const Color texteAlerte = Color(0xFFB45309);
+
+  /// Fond des badges de danger (maquette, 29 novembre 2026).
+  static const Color fondDanger = Color(0xFFFEF2F2);
 
   /// Vert foncé lisible sur fond clair (remplace le vert vif).
   static const Color vertFonce = Color(0xFF0C5B40);
@@ -144,7 +168,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 1,
-        shadowColor: const Color(0x1A2A0059),
+        shadowColor: const Color(0x1A2D0A5E),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: bordure),
