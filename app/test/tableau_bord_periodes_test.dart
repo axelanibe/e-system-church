@@ -1,4 +1,5 @@
 import 'package:esystem_church/models/abonnement.dart';
+import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/screens/dashboard_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -186,36 +187,146 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Pastilles et chiffres présents, sans débordement. Les libellés
-      // des cartes et des sections sont affichés en capitales.
+      // Structure de la maquette du 29 novembre 2026 : carte église,
+      // pastilles, « Culte du jour » + indicateurs, résumé financier,
+      // « En attente & À suivre », actions rapides.
+      expect(find.text('Grâce Divine — Plateau · Église mère'),
+          findsOneWidget);
+      expect(find.text('GD-PLAT · Admin d’église'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('7 jours'), findsOneWidget);
       expect(find.text('30 jours'), findsOneWidget);
-      expect(find.text('CHIFFRES DE MON ÉGLISE'), findsOneWidget);
+      expect(find.text('Culte du jour'), findsOneWidget);
+      expect(find.text('Aucun culte'), findsOneWidget);
+      expect(find.text('INDICATEURS'), findsOneWidget);
       expect(find.text('MEMBRES'), findsOneWidget);
-      // « Présences du jour » et « Visiteurs du jour » apparaissent
-      // deux fois : mini-stat de la carte « Aujourd’hui » et carte
-      // de chiffres.
-      expect(find.text('PRÉSENCES DU JOUR'), findsNWidgets(2));
-      expect(find.text('VISITEURS DU JOUR'), findsNWidgets(2));
-      expect(find.text('NOUVEAUX MEMBRES'), findsOneWidget);
-      // Données de démo : des prières en attente, donc la carte
+      expect(find.text('PRÉSENCES'), findsOneWidget);
+      expect(find.text('VISITEURS'), findsOneWidget);
+      expect(find.text('NOUVEAUX'), findsOneWidget);
+      expect(find.text('Résumé financier'), findsOneWidget);
+      expect(find.text('Entrées'), findsOneWidget);
+      expect(find.text('Sorties'), findsOneWidget);
+      expect(find.text('Cotisations du mois'), findsOneWidget);
+      expect(find.text('Caisse'), findsOneWidget);
+      expect(find.text('En attente & À suivre'), findsOneWidget);
+      expect(find.text('Demandes de prière'), findsOneWidget);
+      expect(find.text('Demandes d’adhésion'), findsOneWidget);
+      expect(find.text('Rapports d’annexe & transferts'), findsOneWidget);
+      expect(find.text('Absences, anniversaires & nouveaux'),
+          findsOneWidget);
+      expect(find.text('+ Nouveau culte'), findsOneWidget);
+      expect(find.text('+ Nouvelle annonce'), findsOneWidget);
+      // Retirés de l'accueil (tiroir, tranche F) : « Mes annexes »,
+      // « Rapports reçus », « Annonces récentes », « Chiffres de
+      // mon église ».
+      expect(find.text('Mes annexes'), findsNothing);
+      expect(find.text('Rapports reçus'), findsNothing);
+      expect(find.text('Annonces récentes'), findsNothing);
+      expect(find.text('CHIFFRES DE MON ÉGLISE'), findsNothing);
+      // Données de démo : 2 prières en attente + 1 liaison + 1 transfert
+      // à traiter pour la mère + 1 rattachement reçu, donc la carte
       // d'attention s'affiche avec le nombre d'éléments à traiter.
       expect(find.text('À surveiller'), findsOneWidget);
-      expect(find.text('• 3 éléments à traiter.'), findsOneWidget);
-      // Données de démo datées (novembre 2026) : 0 partout sur la
-      // période courante, donc aucune variation affichée, jamais
-      // de faux chiffre.
-      expect(find.textContaining(RegExp(r'^\+[0-9]+$')), findsNothing);
-      expect(find.textContaining(RegExp(r'^-[0-9]+$')), findsNothing);
+      expect(find.text('• 5 éléments à traiter.'), findsOneWidget);
 
-      // Passage à 7 jours : les libellés des cartes suivent. La
-      // mini-stat de la carte « Aujourd’hui » garde « du jour ».
+      // Passage à 7 jours : le sous-libellé des présences suit.
       await tester.tap(find.text('7 jours'));
       await tester.pumpAndSettle();
-      expect(find.text('PRÉSENCES · 7 JOURS'), findsOneWidget);
-      expect(find.text('VISITEURS · 7 JOURS'), findsOneWidget);
-      expect(find.text('PRÉSENCES DU JOUR'), findsOneWidget);
-      expect(find.text('VISITEURS DU JOUR'), findsOneWidget);
+      expect(find.text('7 derniers jours'), findsOneWidget);
+      expect(find.text('Aujourd’hui'), findsOneWidget);
+    });
+
+    testWidgets('modale maquette : nouveau culte', (tester) async {
+      final api = FauxApiService();
+      await tester.runAsync(() => api.login(
+            identifiant: DemoAccounts.adminEmail,
+            password: DemoAccounts.password,
+          ));
+      tester.view.physicalSize = const Size(390, 580);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(
+                value: _EtatFaux(api)),
+            ChangeNotifierProvider<PreferencesLocales>.value(
+                value: PreferencesLocales()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: DashboardScreen(onAller: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Modale culte : 2 champs exactement, comme la maquette.
+      await tester.ensureVisible(find.text('+ Nouveau culte'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Nouveau culte'));
+      await tester.pumpAndSettle();
+      expect(find.text('Intitulé et horaire'), findsOneWidget);
+      expect(find.text('Lieu'), findsOneWidget);
+      await tester.enterText(
+          find.byType(TextField).at(0), 'Culte dominical · 09h00');
+      await tester.enterText(
+          find.byType(TextField).at(1), 'Temple principal');
+      await tester.tap(find.text('Enregistrer le culte'));
+      // Pompes bornées (et non pumpAndSettle) : le toast reste
+      // visible, pumpAndSettle avancerait jusqu'à son expiration.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Culte programmé'), findsOneWidget);
+      expect(find.text('Programmé'), findsOneWidget);
+      expect(find.text('Culte dominical · 09h00 — Temple principal'),
+          findsOneWidget);
+    });
+
+    testWidgets('modale maquette : nouvelle annonce', (tester) async {
+      final api = FauxApiService();
+      await tester.runAsync(() => api.login(
+            identifiant: DemoAccounts.adminEmail,
+            password: DemoAccounts.password,
+          ));
+      tester.view.physicalSize = const Size(390, 580);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(
+                value: _EtatFaux(api)),
+            ChangeNotifierProvider<PreferencesLocales>.value(
+                value: PreferencesLocales()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: DashboardScreen(onAller: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Modale annonce : 1 champ exactement, comme la maquette.
+      await tester.ensureVisible(find.text('+ Nouvelle annonce'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Nouvelle annonce'));
+      await tester.pumpAndSettle();
+      expect(find.text('Message de l’annonce'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first,
+          'Réunion de prière vendredi à 18h30');
+      await tester.tap(find.text('Publier l’annonce'));
+      // Pompes bornées (et non pumpAndSettle) : le toast reste
+      // visible, pumpAndSettle avancerait jusqu'à son expiration.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Annonce publiée (dans le menu ☰)'),
+          findsOneWidget);
     });
   });
 }
@@ -228,6 +339,23 @@ class _EtatFaux extends AppState {
 
   @override
   ApiService get api => _api;
+
+  // L'église mère de démo (Grâce Divine — Plateau, GD-PLAT) : le
+  // tableau de bord lit le nom, le code et le rôle depuis la session.
+  @override
+  Church? get church => const Church(
+        id: DemoIds.plateau,
+        code: 'GD-PLAT',
+        name: 'Grâce Divine — Plateau',
+        city: 'Abidjan',
+        status: 'active',
+        role: 'admin_eglise',
+        devise: 'FCFA',
+        fuseauHoraire: 'Africa/Abidjan',
+      );
+
+  @override
+  String get roleLabel => 'Admin d’église';
 
   @override
   bool get canReadFinances => true;

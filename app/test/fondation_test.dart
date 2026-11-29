@@ -16,15 +16,24 @@ import 'package:provider/provider.dart';
 
 void main() {
   group('Thème fondation', () {
-    test('palette du logo tranchée', () {
-      expect(AppTheme.fondPapier, const Color(0xFFF6F2FB));
-      expect(AppTheme.bordure, const Color(0xFFDDD3EE));
-      expect(AppTheme.violetProfond, const Color(0xFF2A0059));
-      expect(AppTheme.violetSecondaire, const Color(0xFF3D0073));
-      expect(AppTheme.or, const Color(0xFFE8B820));
+    test('palette de la maquette du 29 novembre 2026', () {
+      expect(AppTheme.fondPapier, const Color(0xFFF8F6FC));
+      expect(AppTheme.fondDoux, const Color(0xFFF3EEFA));
+      expect(AppTheme.bordure, const Color(0xFFE7E1F2));
+      expect(AppTheme.violetProfond, const Color(0xFF2D0A5E));
+      expect(AppTheme.violetSecondaire, const Color(0xFF3D127C));
+      expect(AppTheme.or, const Color(0xFFE5A910));
       expect(AppTheme.orFonce, const Color(0xFF8A6A12));
       expect(AppTheme.orClair, const Color(0xFFF7ECC8));
-      expect(AppTheme.rougeErreur, const Color(0xFFB3261E));
+      expect(AppTheme.textePrincipal, const Color(0xFF1A1423));
+      expect(AppTheme.texteSecondaire, const Color(0xFF5E586B));
+      expect(AppTheme.texteSurOr, const Color(0xFF1E1035));
+      expect(AppTheme.rougeErreur, const Color(0xFFB91C1C));
+      expect(AppTheme.fondSucces, const Color(0xFFECFDF3));
+      expect(AppTheme.texteSucces, const Color(0xFF15803D));
+      expect(AppTheme.fondAlerte, const Color(0xFFFFFBEB));
+      expect(AppTheme.texteAlerte, const Color(0xFFB45309));
+      expect(AppTheme.fondDanger, const Color(0xFFFEF2F2));
       expect(AppTheme.vertFonce, const Color(0xFF0C5B40));
       expect(AppTheme.bleuFonce, const Color(0xFF1B4F72));
     });
