@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>e-System Church (ESC) — Maquette UI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Design tokens et palette e-System Church */
+    :root {
+      --bg-page: #F8F6FC;
+      --bg-card: #FFFFFF;
+      --bg-soft: #F3EEFA;
+      --border: #E7E1F2;
+      --primary: #2D0A5E;
+      --primary-hover: #3D127C;
+      --accent: #E5A910;
+      --accent-text: #1E1035;
+      --text-main: #1A1423;
+      --text-muted: #5E586B;
+      --success-bg: #ECFDF3;
+      --success-text: #15803D;
+      --warn-bg: #FFFBEB;
+      --warn-text: #B45309;
+      --danger-bg: #FEF2F2;
+      --danger-text: #B91C1C;
+      --danger-border: #FECACA;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #ECE6F6;
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    /* Cadre mobile-first fluide et centré */
+    .phone-shell {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      background: var(--bg-page);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      box-shadow: 0 20px 48px rgba(26, 20, 35, 0.12);
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 16px 12px;
+      }
+      .phone-shell {
+        min-height: 820px;
+        max-height: 860px;
+        border-radius: 30px;
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .view-panel {
+      display: none;
+      animation: fadeSlide 0.15s ease-out;
+    }
+    .view-panel.active {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .accordion-body {
+      display: none;
+    }
+    .accordion-item.open .accordion-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 20, 35, 0.48);
+      backdrop-filter: blur(2px);
+      z-index: 40;
+      display: none;
+      justify-content: center;
+    }
+    .overlay-backdrop.open {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="phone-shell">
+    <!-- Barre supérieure sobre -->
+    <header class="sticky top-0 z-20 bg-white border-b border-[#E7E1F2] px-4 py-3 flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="menuBtn" type="button" aria-label="Ouvrir le menu" class="w-9 h-9 rounded-lg border border-[#E7E1F2] bg-white hover:bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center shrink-0 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h12" />
+          </svg>
+        </button>
+        <div class="min-w-0">
+          <h1 id="topbarTitle" class="text-[17px] font-bold text-[#2D0A5E] leading-tight truncate">Accueil administrateur</h1>
+          <p id="topbarSub" class="text-[12px] text-[#5E586B] truncate">TEST · ESC-4240 · Église mère</p>
+        </div>
+      </div>
+
+      <button id="orgBadge" type="button" title="Contexte de l'église" class="px-3 py-1.5 rounded-full bg-[#2D0A5E] hover:bg-[#3D127C] text-white text-[11px] font-bold tracking-wide shrink-0 transition">
+        ESC
+      </button>
+    </header>
+
+    <!-- Message d'information discret (sans alert()) -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-[#1A1423] text-white text-[12.5px] font-semibold px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+
+    <!-- Zone principale défilable -->
+    <main id="mainScroll" class="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-10 space-y-3.5">
+
+      <!-- ========================================================= -->
+      <!-- 1. ACCUEIL ADMINISTRATEUR                                 -->
+      <!-- ========================================================= -->
+      <section id="view-home" class="view-panel active">
+        <!-- Contexte église & raccourci Prochain culte -->
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3 flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-[#2D0A5E] text-white font-bold text-[15px] flex items-center justify-center shrink-0">
+              T
+            </div>
+            <div class="min-w-0">
+              <div class="text-[14px] font-bold text-[#1A1423] truncate">TEST · Église mère</div>
+              <div class="text-[12px] text-[#5E586B] truncate">ESC-4240 · Admin d’église</div>
+            </div>
+          </div>
+          <button id="prochainCulteBadge" type="button" class="px-2.5 py-1 rounded-full bg-[#E5A910] text-[#1E1035] text-[11px] font-bold shrink-0 hover:brightness-95 transition">
+            Prochain culte
+          </button>
+        </div>
+
+        <!-- Sélecteur de période -->
+        <div id="periodPills" class="flex gap-2 overflow-x-auto no-scrollbar">
+          <button type="button" data-period="today" class="pill-period px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#2D0A5E] text-white border border-[#2D0A5E] shrink-0 transition">
+            Aujourd’hui
+          </button>
+          <button type="button" data-period="7d" class="pill-period px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0 transition">
+            7 jours
+          </button>
+          <button type="button" data-period="30d" class="pill-period px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0 transition">
+            30 jours
+          </button>
+        </div>
+
+        <!-- Culte du jour + Grille unique d'indicateurs -->
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[15px] font-bold text-[#1A1423]">Culte du jour</span>
+            <span id="culteStatusBadge" class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">
+              Aucun culte
+            </span>
+          </div>
+          <p id="culteDescText" class="text-[12px] text-[#5E586B] leading-relaxed">
+            Aucun culte programmé aujourd’hui. Le culte s’affichera ici dès sa création avec l’heure et le lieu.
+          </p>
+
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B] pt-1">Indicateurs</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wide text-[#5E586B]">Membres</div>
+              <div id="kpiMembres" class="text-[20px] font-extrabold text-[#1A1423] mt-1">8</div>
+              <div class="text-[11.5px] text-[#5E586B] mt-0.5">10 actifs toutes églises</div>
+            </div>
+            <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wide text-[#5E586B]">Présences</div>
+              <div id="kpiPresences" class="text-[20px] font-extrabold text-[#1A1423] mt-1">0</div>
+              <div id="kpiPeriodLabel" class="text-[11.5px] text-[#5E586B] mt-0.5">Aujourd’hui</div>
+            </div>
+            <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wide text-[#5E586B]">Visiteurs</div>
+              <div id="kpiVisiteurs" class="text-[20px] font-extrabold text-[#1A1423] mt-1">0</div>
+              <div class="text-[11.5px] text-[#5E586B] mt-0.5">Accueil & orientation</div>
+            </div>
+            <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase tracking-wide text-[#5E586B]">Nouveaux</div>
+              <div id="kpiNouveaux" class="text-[20px] font-extrabold text-[#1A1423] mt-1">0</div>
+              <div class="text-[11.5px] text-[#5E586B] mt-0.5">Aucun nouveau membre</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Résumé financier -->
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[15px] font-bold text-[#1A1423]">Résumé financier</span>
+            <button type="button" data-jump="finances" class="text-[12.5px] font-bold text-[#2D0A5E] hover:underline">
+              Voir Finances →
+            </button>
+          </div>
+          <div class="divide-y divide-[#E7E1F2]">
+            <div class="py-2.5 flex items-center justify-between text-[13.5px]">
+              <span class="font-semibold text-[#1A1423]">Entrées</span>
+              <span id="finEntreesHome" class="font-bold text-[#1A1423]">195 000 FCFA</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between text-[13.5px]">
+              <span class="font-semibold text-[#1A1423]">Sorties</span>
+              <span class="font-bold text-[#1A1423]">0 FCFA</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between text-[13.5px]">
+              <span class="font-semibold text-[#1A1423]">Cotisations du mois</span>
+              <span id="finCotisHome" class="font-bold text-[#1A1423]">110 000 FCFA</span>
+            </div>
+            <div class="pt-2.5 flex items-center justify-between text-[13.5px]">
+              <span class="font-semibold text-[#1A1423]">Caisse</span>
+              <span id="finCaisseHome" class="font-bold text-[#1A1423]">195 000 FCFA</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- En attente & À suivre -->
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[15px] font-bold text-[#1A1423]">En attente & À suivre</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">
+              Tout à jour
+            </span>
+          </div>
+          <div class="divide-y divide-[#E7E1F2]">
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[13.5px] font-semibold text-[#1A1423]">Demandes de prière</div>
+                <div class="text-[12px] text-[#5E586B]">Reçues des membres, à traiter</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">0</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[13.5px] font-semibold text-[#1A1423]">Demandes d’adhésion</div>
+                <div class="text-[12px] text-[#5E586B]">Visiteurs et nouveaux à valider</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">0</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[13.5px] font-semibold text-[#1A1423]">Rapports d’annexe & transferts</div>
+                <div class="text-[12px] text-[#5E586B]">Bilans annexes et rattachements</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">0</span>
+            </div>
+            <div class="pt-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[13.5px] font-semibold text-[#1A1423]">Absences, anniversaires & nouveaux</div>
+                <div class="text-[12px] text-[#5E586B]">Aucune relance ni anniversaire aujourd’hui</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions rapides (Mes annexes, Rapports reçus & annonces vides déchargés dans le tiroir hamburger) -->
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Actions rapides</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="quickCulteBtn" type="button" class="py-2.5 px-3 rounded-xl bg-[#2D0A5E] hover:bg-[#3D127C] text-white text-[13px] font-bold transition">
+              + Nouveau culte
+            </button>
+            <button id="quickAnnonceBtn" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-[#F3EEFA] text-[#2D0A5E] border border-[#2D0A5E] text-[13px] font-bold transition">
+              + Nouvelle annonce
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 2. MEMBRES ET FAMILLES                                    -->
+      <!-- ========================================================= -->
+      <section id="view-members" class="view-panel">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[14px] font-bold text-[#1A1423]">Membres et familles</div>
+            <div id="memberCountSummary" class="text-[11.5px] text-[#5E586B]">8 membres enregistrés</div>
+          </div>
+          <button id="addMemberTopBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#E5A910] hover:brightness-95 text-[#1E1035] text-[12.5px] font-bold inline-flex items-center gap-1.5 shrink-0 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>+ Nouveau</span>
+          </button>
+        </div>
+
+        <div id="memberTabs" class="grid grid-cols-5 bg-[#F3EEFA] border border-[#E7E1F2] rounded-xl p-1 gap-1">
+          <button type="button" data-mtab="liste" class="mtab-btn py-2 px-1 rounded-lg text-[11px] font-bold bg-white text-[#2D0A5E] truncate">Liste</button>
+          <button type="button" data-mtab="fiche" class="mtab-btn py-2 px-1 rounded-lg text-[11px] font-semibold text-[#5E586B] truncate">Fiche</button>
+          <button type="button" data-mtab="familles" class="mtab-btn py-2 px-1 rounded-lg text-[11px] font-semibold text-[#5E586B] truncate">Familles</button>
+          <button type="button" data-mtab="cellules" class="mtab-btn py-2 px-1 rounded-lg text-[11px] font-semibold text-[#5E586B] truncate">Cellules</button>
+          <button type="button" data-mtab="anniversaires" class="mtab-btn py-2 px-1 rounded-lg text-[11px] font-semibold text-[#5E586B] truncate">Anniv.</button>
+        </div>
+
+        <!-- Sous-onglet Liste -->
+        <div id="mtab-liste" class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+          <div class="relative">
+            <svg class="w-4 h-4 text-[#5E586B] absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+            <input type="search" id="memberSearch" placeholder="Rechercher un membre par nom ou matricule..." class="w-full bg-white border border-[#E7E1F2] rounded-xl pl-9 pr-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2D0A5E]" />
+          </div>
+
+          <div id="memberFilters" class="flex gap-2 overflow-x-auto no-scrollbar">
+            <button type="button" data-mfilter="all" class="mfilter-pill px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#2D0A5E] text-white shrink-0">Tous</button>
+            <button type="button" data-mfilter="anciens" class="mfilter-pill px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0">Anciens</button>
+            <button type="button" data-mfilter="nouveaux" class="mfilter-pill px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0">Nouveaux</button>
+          </div>
+
+          <div id="memberListContainer" class="divide-y divide-[#E7E1F2]"></div>
+
+          <div id="memberPaginationBar" class="pt-2 border-t border-[#E7E1F2] flex items-center justify-between gap-2">
+            <span id="memberPageInfo" class="text-[11.5px] text-[#5E586B]">Affichage 5 sur 8</span>
+            <button id="memberLoadMoreBtn" type="button" class="px-3 py-1.5 rounded-lg bg-[#F3EEFA] hover:bg-[#E7E1F2] text-[#2D0A5E] text-[12px] font-bold transition">
+              Afficher plus
+            </button>
+          </div>
+        </div>
+
+        <!-- Sous-onglet Fiche détaillée -->
+        <div id="mtab-fiche" class="hidden bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+          <div class="space-y-1.5">
+            <label for="memberSelect" class="text-[12px] font-semibold text-[#5E586B]">Fiche d’un membre</label>
+            <select id="memberSelect" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2D0A5E]"></select>
+          </div>
+          <div id="memberFichePreview"></div>
+        </div>
+
+        <!-- Sous-onglet Familles -->
+        <div id="mtab-familles" class="hidden bg-white border border-[#E7E1F2] rounded-2xl p-3.5">
+          <div class="py-7 px-3 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center font-bold">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+              </svg>
+            </div>
+            <div class="text-[14px] font-semibold text-[#1A1423]">Aucune famille</div>
+            <div class="text-[12px] text-[#5E586B]">Les foyers enregistrés de l’église apparaîtront ici.</div>
+          </div>
+        </div>
+
+        <!-- Sous-onglet Cellules -->
+        <div id="mtab-cellules" class="hidden bg-white border border-[#E7E1F2] rounded-2xl p-3.5">
+          <div class="py-7 px-3 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center font-bold">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+              </svg>
+            </div>
+            <div class="text-[14px] font-semibold text-[#1A1423]">Aucune cellule.</div>
+            <div class="text-[12px] text-[#5E586B]">Les cellules de maison et groupes de proximité apparaîtront ici.</div>
+          </div>
+        </div>
+
+        <!-- Sous-onglet Anniversaires -->
+        <div id="mtab-anniversaires" class="hidden bg-white border border-[#E7E1F2] rounded-2xl p-3.5">
+          <div class="py-7 px-3 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center font-bold">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.25v-1.5m0 1.5c-1.355 0-2.697.056-4.024.166C6.845 8.51 6 9.473 6 10.608v2.513m6-4.87c1.355 0 2.697.055 4.024.165C17.155 8.51 18 9.473 18 10.608v2.513m-3-4.87v-1.5m-6 1.5v-1.5m12 9.75l-1.5.75a3.354 3.354 0 01-3 0 3.354 3.354 0 00-3 0 3.354 3.354 0 01-3 0 3.354 3.354 0 00-3 0 3.354 3.354 0 01-3 0L3 16.5m15-3.38a48.474 48.474 0 00-6-.37c-2.032 0-4.034.125-6 .37m12 0c.39.049.777.102 1.163.16 1.07.16 1.837 1.094 1.837 2.175v5.17c0 .62-.504 1.124-1.125 1.124H4.125A1.125 1.125 0 013 20.625v-5.17c0-1.08.768-2.014 1.837-2.174A47.78 47.78 0 016 13.12M12.265 3.11a.375.375 0 11-.53 0L12 2.845l.265.265zm-3 0a.375.375 0 11-.53 0L9 2.845l.265.265zm6 0a.375.375 0 11-.53 0L15 2.845l.265.265z" />
+              </svg>
+            </div>
+            <div class="text-[14px] font-semibold text-[#1A1423]">Aucun anniversaire proche</div>
+            <div class="text-[12px] text-[#5E586B]">Les prochains anniversaires des membres s’afficheront ici.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 3. FINANCES (Contributions + Comptabilité & clôture)      -->
+      <!-- ========================================================= -->
+      <section id="view-finances" class="view-panel">
+        <div id="finMainTabs" class="grid grid-cols-2 bg-[#F3EEFA] border border-[#E7E1F2] rounded-xl p-1 gap-1">
+          <button type="button" data-ftab="contributions" class="ftab-btn py-2 px-2 rounded-lg text-[12.5px] font-bold bg-white text-[#2D0A5E]">Contributions</button>
+          <button type="button" data-ftab="complete" class="ftab-btn py-2 px-2 rounded-lg text-[12.5px] font-semibold text-[#5E586B]">Comptabilité & clôture</button>
+        </div>
+
+        <!-- Onglet Contributions -->
+        <div id="ftab-contributions" class="flex flex-col gap-3.5">
+          <!-- Bouton + Ajouter en haut sans chevauchement -->
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[14px] font-bold text-[#1A1423]">Contributions</div>
+              <div class="text-[11.5px] text-[#5E586B]">Cotisations, caisse et versements</div>
+            </div>
+            <button id="addContribTopBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#E5A910] hover:brightness-95 text-[#1E1035] text-[12.5px] font-bold inline-flex items-center gap-1.5 shrink-0 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>+ Ajouter</span>
+            </button>
+          </div>
+
+          <!-- 4 Compteurs -->
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+                <div class="text-[11px] font-bold uppercase text-[#5E586B]">Cotisations du mois</div>
+                <div id="kpiCotis" class="text-[18px] font-extrabold text-[#1A1423] mt-1">110 000 FCFA</div>
+              </div>
+              <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+                <div class="text-[11px] font-bold uppercase text-[#5E586B]">Caisse</div>
+                <div id="kpiCaisse" class="text-[18px] font-extrabold text-[#1A1423] mt-1">195 000 FCFA</div>
+              </div>
+              <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+                <div class="text-[11px] font-bold uppercase text-[#5E586B]">Entrées</div>
+                <div id="kpiFinEntrees" class="text-[18px] font-extrabold text-[#1A1423] mt-1">195 000 FCFA</div>
+              </div>
+              <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3">
+                <div class="text-[11px] font-bold uppercase text-[#5E586B]">Sorties</div>
+                <div class="text-[18px] font-extrabold text-[#1A1423] mt-1">0 FCFA</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Outils & suivis annexes (9) placés au-dessus de l'historique -->
+          <div id="finToolsAccordion" class="accordion-item bg-white border border-[#E7E1F2] rounded-2xl overflow-hidden">
+            <button id="finToolsTrigger" type="button" class="w-full p-3.5 flex items-center justify-between gap-2 text-left hover:bg-[#F8F6FC] transition">
+              <div class="min-w-0">
+                <div class="text-[13.5px] font-bold text-[#1A1423]">Outils & suivis annexes (9)</div>
+                <div class="text-[12px] text-[#5E586B] truncate">Campagnes, promesses, dons en nature, budgets, dépenses...</div>
+              </div>
+              <span id="finToolsChevron" class="px-2.5 py-1 rounded-full bg-[#F3EEFA] text-[#2D0A5E] text-[11px] font-bold shrink-0">
+                Ouvrir
+              </span>
+            </button>
+            <div class="accordion-body px-3.5 pb-3.5 pt-2 border-t border-[#E7E1F2] bg-[#F8F6FC]">
+              <div id="finToolsList" class="divide-y divide-[#E7E1F2]"></div>
+            </div>
+          </div>
+
+          <!-- Historique paginé et groupé chronologiquement -->
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[14px] font-bold text-[#1A1423]">Historique des contributions</span>
+              <button id="toggleEmptyDemoBtn" type="button" class="text-[11.5px] font-bold text-[#2D0A5E] bg-[#F3EEFA] hover:bg-[#E7E1F2] px-2.5 py-1 rounded-full transition">
+                Simuler vide
+              </button>
+            </div>
+
+            <!-- Recherche conditionnelle (affichée dès qu'il y a plusieurs lignes) -->
+            <div id="contribSearchWrap" class="relative">
+              <svg class="w-4 h-4 text-[#5E586B] absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+              </svg>
+              <input type="search" id="contribSearch" placeholder="Rechercher un membre ou une réf. (ex. REC-014)..." class="w-full bg-white border border-[#E7E1F2] rounded-xl pl-9 pr-3 py-2 text-[13px] focus:outline-none focus:border-[#2D0A5E]" />
+            </div>
+
+            <!-- Filtres Types -->
+            <div id="finTypeFilters" class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-ftype="all" class="ftype-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-[#2D0A5E] text-white text-center truncate">Tous types</button>
+              <button type="button" data-ftype="Dîme" class="ftype-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate">Dîmes</button>
+              <button type="button" data-ftype="Offrande" class="ftype-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate">Offrandes</button>
+              <button type="button" data-ftype="Don" class="ftype-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate">Dons</button>
+            </div>
+
+            <!-- Filtres Statuts (4 colonnes sans coupure) -->
+            <div id="finStatusFilters" class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-fstatus="all" class="fstatus-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-[#2D0A5E] text-white text-center truncate">Tous statuts</button>
+              <button type="button" data-fstatus="En attente" class="fstatus-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate">En attente</button>
+              <button type="button" data-fstatus="Confirmée" class="fstatus-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate">Confirmées</button>
+              <button type="button" data-fstatus="Annulée" class="fstatus-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate">Annulées</button>
+            </div>
+
+            <div id="contribGroupedList" class="space-y-3"></div>
+
+            <div id="contribPaginationBar" class="pt-2.5 border-t border-[#E7E1F2] flex items-center justify-between gap-2">
+              <span id="contribPageInfo" class="text-[11.5px] font-medium text-[#5E586B]">Affichage 5 sur 14</span>
+              <button id="contribLoadMoreBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#F3EEFA] hover:bg-[#E7E1F2] text-[#2D0A5E] text-[12px] font-bold transition">
+                Afficher 5 de plus
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Onglet Comptabilité & clôture -->
+        <div id="ftab-complete" class="hidden flex-col gap-3.5">
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Trésorerie & rapprochement</div>
+            <div class="divide-y divide-[#E7E1F2]">
+              <div class="py-2.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[13.5px] font-semibold">Cotisations</div>
+                  <div class="text-[12px] text-[#5E586B]">Reçus numérotés produits automatiquement</div>
+                </div>
+                <span id="receiptsCountBadge" class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">14 reçus</span>
+              </div>
+              <div class="py-2.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[13.5px] font-semibold">Comptes bancaires</div>
+                  <div class="text-[12px] text-[#5E586B]">Aucun compte enregistré</div>
+                </div>
+                <span class="text-[#5E586B]">›</span>
+              </div>
+              <div class="pt-2.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[13.5px] font-semibold">Rapprochement caisse / banque</div>
+                  <div class="text-[12px] text-[#5E586B]">Écart entre la caisse et la banque</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">0 FCFA</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[15px] font-bold text-[#1A1423]">Clôture de période</span>
+              <span id="clotureStatusBadge" class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">Ouvert</span>
+            </div>
+            <p class="text-[12px] text-[#5E586B]">
+              Aucune période clôturée · Période à clôturer : <strong class="text-[#1A1423]">octobre 2026</strong>
+            </p>
+            <button id="closePeriodBtn" type="button" class="w-full py-2.5 rounded-xl bg-white hover:bg-[#F3EEFA] text-[#2D0A5E] border border-[#2D0A5E] text-[13px] font-bold transition">
+              Clôturer la période
+            </button>
+          </div>
+
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Déclarations & exports</div>
+            <div class="text-[15px] font-bold text-[#1A1423]">États financiers SYCEBNL</div>
+            <p class="text-[12px] text-[#5E586B]">Bilan, compte de résultat, flux de trésorerie.</p>
+            <button id="exportSycebnlBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] hover:bg-[#3D127C] text-white text-[13px] font-bold transition">
+              Ouvrir l’export SYCEBNL
+            </button>
+            <button id="depositSycebnlBtn" type="button" class="w-full py-2.5 rounded-xl bg-white hover:bg-[#F3EEFA] text-[#2D0A5E] border border-[#2D0A5E] text-[13px] font-bold transition">
+              Dépôt SYCEBNL
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 4. MODULES DE L'ÉGLISE                                    -->
+      <!-- ========================================================= -->
+      <section id="view-modules" class="view-panel">
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3">
+          <div class="relative">
+            <svg class="w-4 h-4 text-[#5E586B] absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+            <input type="search" id="moduleSearch" placeholder="Rechercher un module (cultes, suivi, annexes...)" class="w-full bg-white border border-[#E7E1F2] rounded-xl pl-9 pr-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2D0A5E]" />
+          </div>
+        </div>
+
+        <!-- Modules épinglés -->
+        <div id="pinnedModulesCard" class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#2D0A5E]">Modules épinglés</span>
+            <span class="px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] text-[10.5px] font-bold">Accès rapide</span>
+          </div>
+          <div id="pinnedModulesGrid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <div id="modulesGroupedContainer" class="space-y-3.5"></div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 5. MESSAGERIE                                             -->
+      <!-- ========================================================= -->
+      <section id="view-messages" class="view-panel">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[14px] font-bold text-[#1A1423]">Messagerie</div>
+            <div id="convCountSummary" class="text-[11.5px] text-[#5E586B]">6 conversations</div>
+          </div>
+          <button id="newConvTopBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#E5A910] hover:brightness-95 text-[#1E1035] text-[12.5px] font-bold inline-flex items-center gap-1.5 shrink-0 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>+ Nouveau</span>
+          </button>
+        </div>
+
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+          <div class="relative">
+            <svg class="w-4 h-4 text-[#5E586B] absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+            <input type="search" id="msgSearch" placeholder="Rechercher une conversation..." class="w-full bg-white border border-[#E7E1F2] rounded-xl pl-9 pr-3 py-2.5 text-[13.5px] focus:outline-none focus:border-[#2D0A5E]" />
+          </div>
+
+          <div id="msgFilters" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+          <div id="convListContainer" class="divide-y divide-[#E7E1F2]"></div>
+
+          <div id="convPaginationBar" class="pt-2 border-t border-[#E7E1F2] flex items-center justify-between gap-2">
+            <span id="convPageInfo" class="text-[11.5px] text-[#5E586B]">Affichage 4 sur 6</span>
+            <button id="convLoadMoreBtn" type="button" class="px-3 py-1.5 rounded-lg bg-[#F3EEFA] hover:bg-[#E7E1F2] text-[#2D0A5E] text-[12px] font-bold transition">
+              Afficher plus
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 6. PAIEMENTS AUTOMATIQUES                                 -->
+      <!-- ========================================================= -->
+      <section id="view-autopay" class="view-panel">
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Prélèvements programmés</div>
+          <div class="py-5 px-3 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center font-bold">💳</div>
+            <div class="text-[14px] font-semibold text-[#1A1423]">Aucun prélèvement programmé.</div>
+            <div class="text-[12px] text-[#5E586B]">Nécessite un compte marchand actif dans Réglages et confidentialité.</div>
+          </div>
+          <button id="progPaymentBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] hover:bg-[#3D127C] text-white text-[13px] font-bold transition">
+            Programmer un prélèvement
+          </button>
+        </div>
+
+        <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Comptes utilisés</div>
+          <div class="text-[13.5px] font-semibold text-[#1A1423]">Wave, Orange Money, MTN Mobile Money</div>
+          <p class="text-[12px] text-[#5E586B]">Les clés marchandes et API se saisissent uniquement dans Réglages et confidentialité.</p>
+          <button type="button" data-jump="settings" class="w-full py-2.5 rounded-xl bg-white hover:bg-[#F3EEFA] text-[#2D0A5E] border border-[#2D0A5E] text-[13px] font-bold transition">
+            Aller aux Clés marchandes & API
+          </button>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- 7. RÉGLAGES ET CONFIDENTIALITÉ                            -->
+      <!-- ========================================================= -->
+      <section id="view-settings" class="view-panel">
+        <div id="settingsTabs" class="grid grid-cols-4 bg-[#F3EEFA] border border-[#E7E1F2] rounded-xl p-1 gap-1">
+          <button type="button" data-stab="securite" class="stab-btn py-2 px-1 rounded-lg text-[11.5px] font-bold bg-white text-[#2D0A5E]">Sécurité</button>
+          <button type="button" data-stab="eglise" class="stab-btn py-2 px-1 rounded-lg text-[11.5px] font-semibold text-[#5E586B]">Église</button>
+          <button type="button" data-stab="cles" class="stab-btn py-2 px-1 rounded-lg text-[11.5px] font-semibold text-[#5E586B]">Clés API</button>
+          <button type="button" data-stab="roles" class="stab-btn py-2 px-1 rounded-lg text-[11.5px] font-semibold text-[#5E586B]">Rôles & +</button>
+        </div>
+
+        <!-- Sécurité & accès -->
+        <div id="stab-securite" class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Confiance & accès</div>
+          <div class="divide-y divide-[#E7E1F2]">
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[13.5px] font-semibold">Double authentification</div>
+                <div class="text-[12px] text-[#5E586B]">Code supplémentaire sur les comptes sensibles</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">Actif</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[13.5px] font-semibold">Journal d’audit</div>
+                <div class="text-[12px] text-[#5E586B]">Actions sensibles tracées avec horodatage</div>
+              </div>
+              <span class="text-[#5E586B]">›</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[13.5px] font-semibold">Mot de passe</div>
+                <div class="text-[12px] text-[#5E586B]">Vérifie l’ancien mot de passe</div>
+              </div>
+              <span class="text-[#5E586B]">›</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[13.5px] font-semibold">Biens de l’église & listes configurables</div>
+                <div class="text-[12px] text-[#5E586B]">Structure et listes configurables</div>
+              </div>
+              <span class="text-[#5E586B]">›</span>
+            </div>
+            <div class="pt-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[13.5px] font-semibold">Accès sensibles & sauvegardes</div>
+                <div class="text-[12px] text-[#5E586B]">Consultations sensibles et sauvegardes</div>
+              </div>
+              <span class="text-[#5E586B]">›</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Église, coordonnées, préférences & gouvernance -->
+        <div id="stab-eglise" class="hidden bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Coordonnées</div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Adresse</label>
+            <input type="text" placeholder="Adresse de l’église" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-[12px] font-semibold text-[#5E586B]">Ville</label>
+              <input type="text" value="TEST" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-[12px] font-semibold text-[#5E586B]">Téléphone</label>
+              <input type="text" value="+225749369433" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+            </div>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">E-mail</label>
+            <input type="email" placeholder="contact@eglise.org" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+
+          <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B] pt-1">Préférences & gouvernance</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-[12px] font-semibold text-[#5E586B]">Devise</label>
+              <input type="text" value="FCFA" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-[12px] font-semibold text-[#5E586B]">Fuseau horaire</label>
+              <input type="text" value="Africa/Abidjan" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+            </div>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Signataire des nominations</label>
+            <input type="text" placeholder="Nom du signataire" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Signataire des procès-verbaux</label>
+            <input type="text" placeholder="Nom du signataire" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <button id="saveSettingsBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] hover:bg-[#3D127C] text-white text-[13px] font-bold transition">
+            Enregistrer les paramètres
+          </button>
+        </div>
+
+        <!-- Clés marchandes & API (fermées par défaut) -->
+        <div id="stab-cles" class="hidden flex-col gap-2.5">
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3 text-[12px] text-[#5E586B]">
+            Les clés restent chiffrées et masquées. Elles servent également aux paiements automatiques.
+          </div>
+
+          <div class="accordion-item bg-white border border-[#E7E1F2] rounded-2xl overflow-hidden">
+            <button type="button" onclick="this.parentElement.classList.toggle('open')" class="w-full p-3.5 flex items-center justify-between text-left">
+              <div>
+                <div class="text-[13.5px] font-bold">MTN MoMo</div>
+                <div class="text-[12px] text-[#5E586B]">Aucune clé enregistrée</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">Non configuré</span>
+            </button>
+            <div class="accordion-body p-3.5 border-t border-[#E7E1F2] bg-[#F8F6FC]">
+              <input type="text" placeholder="Numéro MTN Mobile Money" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="password" placeholder="Clé d’abonnement" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="text" placeholder="Utilisateur API" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="password" placeholder="Clé API" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+            </div>
+          </div>
+
+          <div class="accordion-item bg-white border border-[#E7E1F2] rounded-2xl overflow-hidden">
+            <button type="button" onclick="this.parentElement.classList.toggle('open')" class="w-full p-3.5 flex items-center justify-between text-left">
+              <div>
+                <div class="text-[13.5px] font-bold">Orange Money</div>
+                <div class="text-[12px] text-[#5E586B]">Aucun numéro enregistré</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">Non configuré</span>
+            </button>
+            <div class="accordion-body p-3.5 border-t border-[#E7E1F2] bg-[#F8F6FC]">
+              <input type="text" placeholder="Numéro Orange Money" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="text" placeholder="Client ID" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="password" placeholder="Client secret" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="password" placeholder="Clé marchand" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+            </div>
+          </div>
+
+          <div class="accordion-item bg-white border border-[#E7E1F2] rounded-2xl overflow-hidden">
+            <button type="button" onclick="this.parentElement.classList.toggle('open')" class="w-full p-3.5 flex items-center justify-between text-left">
+              <div>
+                <div class="text-[13.5px] font-bold">Wave</div>
+                <div class="text-[12px] text-[#5E586B]">Aucun numéro enregistré</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">Non configuré</span>
+            </button>
+            <div class="accordion-body p-3.5 border-t border-[#E7E1F2] bg-[#F8F6FC]">
+              <input type="text" placeholder="Numéro Wave" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="password" placeholder="Clé API Wave" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+              <input type="password" placeholder="Secret de signature du webhook Wave" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+            </div>
+          </div>
+
+          <div class="accordion-item bg-white border border-[#E7E1F2] rounded-2xl overflow-hidden">
+            <button type="button" onclick="this.parentElement.classList.toggle('open')" class="w-full p-3.5 flex items-center justify-between text-left">
+              <div>
+                <div class="text-[13.5px] font-bold">Fournisseur de notifications</div>
+                <div class="text-[12px] text-[#5E586B]">Aucune clé enregistrée</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">Non configuré</span>
+            </button>
+            <div class="accordion-body p-3.5 border-t border-[#E7E1F2] bg-[#F8F6FC]">
+              <input type="password" placeholder="Clé du fournisseur de notifications" class="w-full bg-white border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+            </div>
+          </div>
+
+          <button id="saveKeysBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] hover:bg-[#3D127C] text-white text-[13px] font-bold transition">
+            Enregistrer les clés
+          </button>
+        </div>
+
+        <!-- Rôles, Zone critique & Application -->
+        <div id="stab-roles" class="hidden flex-col gap-3.5">
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Rôles</div>
+            <input type="search" id="roleSearch" placeholder="Rechercher un utilisateur" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+            <div id="rolesList" class="divide-y divide-[#E7E1F2]"></div>
+          </div>
+
+          <div class="bg-[#FEF2F2] border border-[#FECACA] rounded-2xl p-3.5 space-y-2">
+            <div class="text-[14px] font-bold text-[#B91C1C]">Supprimer cette église</div>
+            <p class="text-[12px] text-[#B91C1C] leading-relaxed">
+              Supprime définitivement votre église TEST, ses annexes et tout ce qu’elles contiennent. L’aperçu s’affiche avant toute suppression.
+            </p>
+            <button id="deleteChurchBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#B91C1C] text-white text-[13px] font-bold hover:opacity-95 transition">
+              Supprimer cette église
+            </button>
+          </div>
+
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Application</div>
+            <div class="divide-y divide-[#E7E1F2]">
+              <div class="py-2 flex items-center justify-between">
+                <div>
+                  <div class="text-[13.5px] font-semibold">e-System Church</div>
+                  <div class="text-[12px] text-[#5E586B]">Version 0.1.0</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#2D0A5E] text-[11px] font-bold">v0.1.0</span>
+              </div>
+              <div id="langRow" class="pt-2.5 flex items-center justify-between cursor-pointer">
+                <div>
+                  <div class="text-[13.5px] font-semibold">Langue et données</div>
+                  <div class="text-[12px] text-[#5E586B]">Français · Synchronisation</div>
+                </div>
+                <span class="text-[#5E586B]">›</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navigation basse principale -->
+    <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-white border-t border-[#E7E1F2] grid grid-cols-5 px-1 py-1.5">
+      <button type="button" data-target="home" class="nav-item active flex flex-col items-center gap-1 py-1.5 rounded-lg text-[11px] font-bold bg-[#F3EEFA] text-[#2D0A5E]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+        </svg>
+        <span>Accueil</span>
+      </button>
+      <button type="button" data-target="members" class="nav-item flex flex-col items-center gap-1 py-1.5 rounded-lg text-[11px] font-semibold text-[#5E586B]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+        </svg>
+        <span>Membres</span>
+      </button>
+      <button type="button" data-target="finances" class="nav-item flex flex-col items-center gap-1 py-1.5 rounded-lg text-[11px] font-semibold text-[#5E586B]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" />
+        </svg>
+        <span>Finances</span>
+      </button>
+      <button type="button" data-target="modules" class="nav-item flex flex-col items-center gap-1 py-1.5 rounded-lg text-[11px] font-semibold text-[#5E586B]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
+        </svg>
+        <span>Modules</span>
+      </button>
+      <button type="button" data-target="messages" class="nav-item flex flex-col items-center gap-1 py-1.5 rounded-lg text-[11px] font-semibold text-[#5E586B]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+        </svg>
+        <span>Messagerie</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Tiroir latéral (Menu hamburger) -->
+  <div id="drawerOverlay" class="overlay-backdrop">
+    <aside class="w-full max-w-[430px] h-full bg-white p-4 overflow-y-auto flex flex-col gap-3.5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-full bg-[#2D0A5E] text-white font-bold flex items-center justify-center">T</div>
+          <div>
+            <div class="text-[14px] font-bold">TEST</div>
+            <div class="text-[12px] text-[#5E586B]">ESC-4240 · Admin d’église</div>
+          </div>
+        </div>
+        <button id="closeDrawerBtn" type="button" class="w-9 h-9 rounded-lg border border-[#E7E1F2] text-[#2D0A5E] flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3 flex items-center justify-between">
+        <div>
+          <div class="text-[13.5px] font-semibold">Église mère</div>
+          <div class="text-[12px] text-[#5E586B]">Test Admin Mère</div>
+        </div>
+        <button id="switchOrgBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[#2D0A5E] text-[#2D0A5E] text-[12px] font-bold bg-white">
+          Changer d’église
+        </button>
+      </div>
+
+      <!-- Réseau & publications déchargés de l'Accueil -->
+      <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Réseau & publications</div>
+      <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-3">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[13.5px] font-bold text-[#1A1423]">Mes annexes</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[11px] font-bold">1 annexe</span>
+          </div>
+          <div class="text-[12px] text-[#5E586B]">
+            Total de mes églises : <strong class="text-[#1A1423]">6 membres actifs · 0 contributions · 0 FCFA</strong>
+          </div>
+          <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[13px] font-semibold text-[#1A1423]">Annexe Test</div>
+              <div class="text-[11.5px] text-[#5E586B]">2 membres · 0 FCFA</div>
+            </div>
+            <span class="text-[12px] font-bold text-[#1A1423]">0 contributions</span>
+          </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-[#E7E1F2] flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[13.5px] font-semibold text-[#1A1423]">Rapports reçus</div>
+            <div class="text-[12px] text-[#5E586B]">Bilans envoyés par vos églises annexes</div>
+          </div>
+          <button id="openRapportsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#2D0A5E] text-white text-[12px] font-bold shrink-0 hover:bg-[#3D127C] transition">
+            Ouvrir les rapports reçus
+          </button>
+        </div>
+
+        <div class="pt-2.5 border-t border-[#E7E1F2]">
+          <div class="flex items-center justify-between">
+            <span class="text-[13.5px] font-semibold text-[#1A1423]">Annonces récentes</span>
+            <span id="annonceCountBadge" class="px-2 py-0.5 rounded-full bg-[#F3EEFA] text-[#5E586B] text-[10.5px] font-bold">0</span>
+          </div>
+          <div id="annonceRecentText" class="text-[12px] text-[#5E586B] mt-0.5">Aucune annonce publiée pour l’instant</div>
+        </div>
+      </div>
+
+      <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Outils</div>
+      <div class="bg-white border border-[#E7E1F2] rounded-2xl px-3.5 divide-y divide-[#E7E1F2]">
+        <div onclick="closeDrawerAndGo('messages')" class="py-3 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="text-[13.5px] font-semibold">Notifications</div>
+            <div class="text-[12px] text-[#5E586B]">Alertes et messages aux membres</div>
+          </div>
+          <span class="text-[#5E586B]">›</span>
+        </div>
+        <div onclick="closeDrawerAndGo('autopay')" class="py-3 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="text-[13.5px] font-semibold">Paiements automatiques</div>
+            <div class="text-[12px] text-[#5E586B]">Échéances programmées</div>
+          </div>
+          <span class="text-[#5E586B]">›</span>
+        </div>
+        <div onclick="showToast('File hors ligne : 0 action en attente')" class="py-3 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="text-[13.5px] font-semibold">File hors ligne</div>
+            <div class="text-[12px] text-[#5E586B]">Actions en attente de synchronisation</div>
+          </div>
+          <span class="text-[#5E586B]">›</span>
+        </div>
+        <div class="py-3 flex items-center justify-between">
+          <div>
+            <div class="text-[13.5px] font-semibold">Qualité et bascule</div>
+            <div class="text-[12px] text-[#5E586B]">Contrôles et bascule de version</div>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-[#E5A910] text-[#1E1035] text-[11px] font-bold">À venir</span>
+        </div>
+      </div>
+
+      <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">Compte</div>
+      <div class="bg-white border border-[#E7E1F2] rounded-2xl px-3.5 divide-y divide-[#E7E1F2]">
+        <div onclick="showToast('Abonnement actif · TEST')" class="py-3 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="text-[13.5px] font-semibold">Mon abonnement</div>
+            <div class="text-[12px] text-[#5E586B]">État et renouvellement de l’abonnement</div>
+          </div>
+          <span class="text-[#5E586B]">›</span>
+        </div>
+        <div onclick="closeDrawerAndGo('settings')" class="py-3 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="text-[13.5px] font-semibold">Réglages et confidentialité</div>
+            <div class="text-[12px] text-[#5E586B]">Profil, clés, rôles et paramètres</div>
+          </div>
+          <span class="text-[#5E586B]">›</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modale Nouvelle conversation -->
+  <div id="convModalOverlay" class="overlay-backdrop">
+    <div class="w-full max-w-[430px] mt-auto bg-white rounded-t-3xl p-4 pb-6 max-h-[85vh] overflow-y-auto flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[16px] font-bold text-[#1A1423]">Nouvelle conversation</span>
+        <button id="closeConvModal" type="button" class="w-8 h-8 rounded-lg border border-[#E7E1F2] text-[#2D0A5E] flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="convTypePills" class="flex gap-2 overflow-x-auto no-scrollbar">
+        <button type="button" data-ctype="direct" class="conv-type px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#2D0A5E] text-white shrink-0">Directe</button>
+        <button type="button" data-ctype="groups" class="conv-type px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0">Groupe de département</button>
+        <button type="button" data-ctype="pastoral" class="conv-type px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0">Groupe d’église</button>
+      </div>
+      <div class="text-[12px] text-[#5E586B]">Choisissez un membre de votre église :</div>
+      <div id="convMemberCheckboxes" class="divide-y divide-[#E7E1F2]"></div>
+      <button id="createConvSubmit" type="button" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] text-white text-[13px] font-bold">
+        Créer la conversation
+      </button>
+    </div>
+  </div>
+
+  <!-- Modale d'action / fil de discussion / fiche -->
+  <div id="actionModalOverlay" class="overlay-backdrop">
+    <div class="w-full max-w-[430px] mt-auto bg-white rounded-t-3xl p-4 pb-6 max-h-[86vh] overflow-y-auto flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span id="actionModalTitle" class="text-[16px] font-bold text-[#1A1423]">Action</span>
+        <button id="closeActionModal" type="button" class="w-8 h-8 rounded-lg border border-[#E7E1F2] text-[#2D0A5E] flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="actionModalBody" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    // Données applicatives locales
+    const membersData = [
+      { name: "Admin Mère Test", code: "M-TA-010190-03", status: "Actif", group: "anciens", phone: "+225 01 02 03 04", role: "Admin d’église" },
+      { name: "Membre Test", code: "M-TM-010190-02", status: "Actif", group: "nouveaux", phone: "+225 05 06 07 08", role: "Membre" },
+      { name: "Test Admin Mère", code: "M-TA-010190-01", status: "Actif", group: "anciens", phone: "+225 07 08 09 10", role: "Admin d’église" },
+      { name: "Test Membre", code: "M-TM-010190-01", status: "Actif", group: "nouveaux", phone: "+225 01 44 55 66", role: "Membre" },
+      { name: "Kouassi Jean-Marc", code: "M-KM-140588-05", status: "Actif", group: "anciens", phone: "+225 07 11 22 33", role: "Serviteur" },
+      { name: "Traoré Aminata", code: "M-TA-220994-06", status: "Actif", group: "nouveaux", phone: "+225 05 77 88 99", role: "Membre" },
+      { name: "N’Guessan Paul", code: "M-NP-031185-07", status: "Actif", group: "anciens", phone: "+225 01 99 88 77", role: "Diacre" },
+      { name: "Bamba Sarah", code: "M-BS-190298-08", status: "Actif", group: "nouveaux", phone: "+225 07 66 55 44", role: "Membre" }
+    ];
+
+    let contributionsData = [
+      { id: "REC-014", member: "Admin Mère Test", type: "Dîme", amount: 25000, status: "Confirmée", group: "Aujourd’hui", method: "Wave" },
+      { id: "REC-013", member: "Kouassi Jean-Marc", type: "Offrande", amount: 5000, status: "Confirmée", group: "Aujourd’hui", method: "Espèces" },
+      { id: "REC-012", member: "Traoré Aminata", type: "Don", amount: 15000, status: "En attente", group: "Aujourd’hui", method: "Orange Money" },
+      { id: "REC-011", member: "Test Admin Mère", type: "Dîme", amount: 30000, status: "Confirmée", group: "Dimanche 22 nov. 2026", method: "MTN MoMo" },
+      { id: "REC-010", member: "Membre Test", type: "Offrande", amount: 2000, status: "Confirmée", group: "Dimanche 22 nov. 2026", method: "Espèces" },
+      { id: "REC-009", member: "N’Guessan Paul", type: "Dîme", amount: 20000, status: "Confirmée", group: "Dimanche 22 nov. 2026", method: "Wave" },
+      { id: "REC-008", member: "Bamba Sarah", type: "Don", amount: 10000, status: "Annulée", group: "Dimanche 22 nov. 2026", method: "Orange Money" },
+      { id: "REC-007", member: "Test Membre", type: "Offrande", amount: 3000, status: "Confirmée", group: "Dimanche 15 nov. 2026", method: "Espèces" },
+      { id: "REC-006", member: "Admin Mère Test", type: "Dîme", amount: 25000, status: "Confirmée", group: "Dimanche 15 nov. 2026", method: "Wave" },
+      { id: "REC-005", member: "Kouassi Jean-Marc", type: "Don", amount: 10000, status: "En attente", group: "Dimanche 15 nov. 2026", method: "MTN MoMo" },
+      { id: "REC-004", member: "Traoré Aminata", type: "Dîme", amount: 15000, status: "Confirmée", group: "Octobre 2026", method: "Orange Money" },
+      { id: "REC-003", member: "N’Guessan Paul", type: "Offrande", amount: 5000, status: "Confirmée", group: "Octobre 2026", method: "Espèces" },
+      { id: "REC-002", member: "Test Admin Mère", type: "Dîme", amount: 20000, status: "Confirmée", group: "Octobre 2026", method: "Wave" },
+      { id: "REC-001", member: "Bamba Sarah", type: "Don", amount: 10000, status: "Confirmée", group: "Octobre 2026", method: "Espèces" }
+    ];
+
+    const financeTools = [
+      { name: "Campagnes de collecte", sub: "Objectifs et campagnes actives" },
+      { name: "Promesses de don", sub: "Suivi des promesses" },
+      { name: "Dons en nature", sub: "Enregistrement et suivi" },
+      { name: "Transparence financière", sub: "Ce que les membres voient" },
+      { name: "Budget & caisse", sub: "Dotations et suivi budgétaire" },
+      { name: "Dépenses", sub: "Saisie d’une dépense" },
+      { name: "État des comptes marchands", sub: "Wave, Orange Money, MTN" },
+      { name: "Finances des annexes", sub: "Totaux par annexe" },
+      { name: "Attestations annuelles", sub: "Total des cotisations" }
+    ];
+
+    const pinnedModules = [
+      { name: "Cultes en direct", desc: "Conducteur chronométré & portes" },
+      { name: "Suivi pastoral", desc: "Visites, radars et accompagnements" },
+      { name: "Prières", desc: "Demandes de prière des membres" },
+      { name: "Mes annexes", desc: "Réseau, transferts et rattachements" }
+    ];
+
+    const modulesGroups = [
+      {
+        title: "Cultes, vie & formation",
+        items: [
+          { name: "Départements", desc: "Familles, cellules, enfants & jeunesse" },
+          { name: "Cultes en direct", desc: "Conducteur chronométré, transposition, portes" },
+          { name: "Activités", desc: "Sorties, réunions, formations" },
+          { name: "Bible et école", desc: "Lecture, cours et progression" }
+        ]
+      },
+      {
+        title: "Suivi & accompagnement",
+        items: [
+          { name: "Suivi pastoral", desc: "Radar, parcours, visites, accompagnements" },
+          { name: "Serviteurs", desc: "Affectations et planning" },
+          { name: "Prières", desc: "Demandes de prière des membres" },
+          { name: "Témoignages", desc: "Témoignages modérés par l’église" },
+          { name: "Rendez-vous", desc: "Demandes et créneaux pastoraux" }
+        ]
+      },
+      {
+        title: "Administration & annexes",
+        items: [
+          { name: "Gouvernance", desc: "Mandats, procès-verbaux, documents" },
+          { name: "Patrimoine", desc: "Biens, salles et maintenance" },
+          { name: "Actes & certificats", desc: "Baptêmes, mariages et attestations" },
+          { name: "Mes annexes", desc: "Réseau, transferts et rattachements" },
+          { name: "Rapports d’annexe", desc: "Bilans reçus des annexes" },
+          { name: "Messages admin", desc: "Messages de l’administration aux églises" },
+          { name: "Identité de l’église", desc: "Logo, coordonnées et modèles" }
+        ]
+      }
+    ];
+
+    let conversationsData = [
+      {
+        id: "c1", initials: "CD", title: "Conversation directe", preview: "Aucun message pour l’instant.",
+        category: "direct", unread: false,
+        messages: [{ sender: "Système", text: "Discussion prête. Envoyez un message ci-dessous." }]
+      },
+      {
+        id: "c2", initials: "JP", title: "Jeunesse & Louange", preview: "Répétition samedi à 15h00 au temple.",
+        category: "groups", unread: true,
+        messages: [{ sender: "Responsable", text: "Répétition samedi à 15h00 au temple." }]
+      },
+      {
+        id: "c3", initials: "CP", title: "Conseil pastoral", preview: "Ordre du jour de la réunion mensuelle.",
+        category: "pastoral", unread: false,
+        messages: [{ sender: "Pasteur", text: "Ordre du jour de la réunion mensuelle." }]
+      },
+      {
+        id: "c4", initials: "AT", title: "Annexe Test · Coordination", preview: "Transmission du rapport hebdomadaire.",
+        category: "groups", unread: false,
+        messages: [{ sender: "Annexe Test", text: "Transmission du rapport hebdomadaire." }]
+      },
+      {
+        id: "c5", initials: "KJ", title: "Kouassi Jean-Marc", preview: "Merci pour l’accueil dimanche dernier.",
+        category: "direct", unread: false,
+        messages: [{ sender: "Kouassi Jean-Marc", text: "Merci pour l’accueil dimanche dernier." }]
+      },
+      {
+        id: "c6", initials: "DI", title: "Diaconat & Accueil", preview: "Planning des portes pour dimanche.",
+        category: "pastoral", unread: false,
+        messages: [{ sender: "Diaconat", text: "Planning des portes pour dimanche." }]
+      }
+    ];
+
+    const rolesData = [
+      { name: "Admin Mère Test", email: "admin-mere-test@test.local", role: "Admin d’église" },
+      { name: "Membre Test", email: "membre-test@test.local", role: "Membre" },
+      { name: "TEST", email: "test@gmail.com", role: "Admin d’église" },
+      { name: "Test Admin Mère", email: "test-admin-mere@test.local", role: "Admin d’église" },
+      { name: "Test Membre", email: "test-membre@test.local", role: "Membre" }
+    ];
+
+    const screenTitles = {
+      home: ["Accueil administrateur", "TEST · ESC-4240 · Église mère"],
+      members: ["Membres et familles", "Registre des membres et des familles"],
+      finances: ["Finances", "Contributions, caisse et clôtures"],
+      modules: ["Modules de l’église", "Outils et espaces dédiés"],
+      messages: ["Messagerie", "Discussions de l’église"],
+      autopay: ["Paiements automatiques", "Échéances programmées"],
+      settings: ["Réglages et confidentialité", "Paramètres, clés et rôles"]
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2300);
+    }
+
+    function navigateTo(viewId) {
+      document.querySelectorAll(".view-panel").forEach(v => v.classList.remove("active"));
+      const target = document.getElementById("view-" + viewId);
+      if (target) target.classList.add("active");
+
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        const isActive = btn.dataset.target === viewId;
+        btn.classList.toggle("active", isActive);
+        btn.classList.toggle("bg-[#F3EEFA]", isActive);
+        btn.classList.toggle("text-[#2D0A5E]", isActive);
+        btn.classList.toggle("font-bold", isActive);
+        btn.classList.toggle("text-[#5E586B]", !isActive);
+        btn.classList.toggle("font-semibold", !isActive);
+      });
+
+      const titles = screenTitles[viewId] || ["e-System Church", "TEST · ESC-4240"];
+      document.getElementById("topbarTitle").textContent = titles[0];
+      document.getElementById("topbarSub").textContent = titles[1];
+      document.getElementById("mainScroll").scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      btn.addEventListener("click", () => navigateTo(btn.dataset.target));
+    });
+    document.querySelectorAll("[data-jump]").forEach(el => {
+      el.addEventListener("click", () => navigateTo(el.dataset.jump));
+    });
+
+    // Tiroir latéral
+    const drawerOverlay = document.getElementById("drawerOverlay");
+    document.getElementById("menuBtn").addEventListener("click", () => drawerOverlay.classList.add("open"));
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => drawerOverlay.classList.remove("open"));
+    drawerOverlay.addEventListener("click", e => {
+      if (e.target === drawerOverlay) drawerOverlay.classList.remove("open");
+    });
+
+    window.closeDrawerAndGo = function (viewId) {
+      drawerOverlay.classList.remove("open");
+      navigateTo(viewId);
+    };
+
+    document.getElementById("switchOrgBtn").addEventListener("click", () => showToast("Église active : TEST (Église mère) / Annexe Test"));
+    document.getElementById("orgBadge").addEventListener("click", () => showToast("TEST · ESC-4240 · Église mère"));
+
+    // Période Accueil
+    const periodValues = {
+      today: { label: "Aujourd’hui", presences: 0, visiteurs: 0, nouveaux: 0 },
+      "7d": { label: "7 derniers jours", presences: 18, visiteurs: 3, nouveaux: 1 },
+      "30d": { label: "30 derniers jours", presences: 64, visiteurs: 7, nouveaux: 2 }
+    };
+
+    document.querySelectorAll(".pill-period").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".pill-period").forEach(p => {
+          p.className = "pill-period px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0 transition";
+        });
+        pill.className = "pill-period px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#2D0A5E] text-white border border-[#2D0A5E] shrink-0 transition";
+        const data = periodValues[pill.dataset.period];
+        document.getElementById("kpiPeriodLabel").textContent = data.label;
+        document.getElementById("kpiPresences").textContent = data.presences;
+        document.getElementById("kpiVisiteurs").textContent = data.visiteurs;
+        document.getElementById("kpiNouveaux").textContent = data.nouveaux;
+      });
+    });
+
+    // Modales génériques (Culte, Annonce, Membre, Contribution, Fiche membre, Fil de discussion)
+    const actionModal = document.getElementById("actionModalOverlay");
+    document.getElementById("closeActionModal").addEventListener("click", () => actionModal.classList.remove("open"));
+    actionModal.addEventListener("click", e => {
+      if (e.target === actionModal) actionModal.classList.remove("open");
+    });
+
+    function openActionModal(type, payload = null) {
+      const title = document.getElementById("actionModalTitle");
+      const body = document.getElementById("actionModalBody");
+
+      if (type === "culte") {
+        title.textContent = "Nouveau culte";
+        body.innerHTML = `
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Intitulé et horaire</label>
+            <input id="inpCulteTitle" type="text" value="Culte dominical · 09h00" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Lieu</label>
+            <input id="inpCultePlace" type="text" value="Temple principal TEST" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <button type="button" onclick="saveCulte()" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] text-white text-[13px] font-bold">Enregistrer le culte</button>
+        `;
+      } else if (type === "annonce") {
+        title.textContent = "Nouvelle annonce";
+        body.innerHTML = `
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Message de l’annonce</label>
+            <input id="inpAnnonce" type="text" placeholder="Ex : Réunion de prière vendredi à 18h30" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <button type="button" onclick="saveAnnonce()" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] text-white text-[13px] font-bold">Publier l’annonce</button>
+        `;
+      } else if (type === "membre") {
+        title.textContent = "Nouveau membre";
+        body.innerHTML = `
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Nom complet</label>
+            <input id="inpMemberName" type="text" placeholder="Ex : Koné Ibrahim" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Téléphone</label>
+            <input id="inpMemberPhone" type="text" placeholder="+225 07 00 00 00" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <button type="button" onclick="saveMember()" class="w-full py-2.5 rounded-xl bg-[#E5A910] text-[#1E1035] text-[13px] font-bold">Ajouter au registre</button>
+        `;
+      } else if (type === "memberDetail" && payload) {
+        title.textContent = "Fiche détaillée";
+        body.innerHTML = `
+          <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[15px] font-bold text-[#1A1423]">${payload.name}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">${payload.status}</span>
+            </div>
+            <div class="text-[12px] text-[#5E586B]">Matricule : <strong class="text-[#1A1423]">${payload.code}</strong></div>
+            <div class="text-[12px] text-[#5E586B]">Rôle : <strong class="text-[#1A1423]">${payload.role}</strong></div>
+            <div class="text-[12px] text-[#5E586B]">Téléphone : <strong class="text-[#1A1423]">${payload.phone}</strong></div>
+          </div>
+          <button type="button" onclick="actionModal.classList.remove('open')" class="w-full py-2.5 rounded-xl bg-[#2D0A5E] text-white text-[13px] font-bold">Fermer</button>
+        `;
+      } else if (type === "contrib") {
+        title.textContent = "Nouvelle contribution";
+        const memberOpts = membersData.map(m => `<option value="${m.name}">${m.name} (${m.code})</option>`).join("");
+        body.innerHTML = `
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Membre</label>
+            <select id="inpContribMember" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]">${memberOpts}</select>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-[12px] font-semibold text-[#5E586B]">Type</label>
+              <select id="inpContribType" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]">
+                <option value="Dîme">Dîme</option>
+                <option value="Offrande">Offrande</option>
+                <option value="Don">Don</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[12px] font-semibold text-[#5E586B]">Statut</label>
+              <select id="inpContribStatus" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]">
+                <option value="Confirmée">Confirmée</option>
+                <option value="En attente">En attente</option>
+                <option value="Annulée">Annulée</option>
+              </select>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[12px] font-semibold text-[#5E586B]">Montant (FCFA)</label>
+            <input id="inpContribAmt" type="number" min="100" step="500" placeholder="Ex : 10000" class="w-full border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13.5px]" />
+          </div>
+          <button type="button" onclick="saveContrib()" class="w-full py-2.5 rounded-xl bg-[#E5A910] text-[#1E1035] text-[13px] font-bold">Enregistrer</button>
+        `;
+      } else if (type === "thread" && payload) {
+        title.textContent = payload.title;
+        const msgsHtml = payload.messages.map(m => `
+          <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-2.5">
+            <div class="text-[11px] font-bold text-[#2D0A5E]">${m.sender}</div>
+            <div class="text-[13px] text-[#1A1423] mt-0.5">${m.text}</div>
+          </div>
+        `).join("");
+        body.innerHTML = `
+          <div id="threadMessagesBox" class="space-y-2 max-h-52 overflow-y-auto">${msgsHtml}</div>
+          <div class="flex gap-2 pt-1">
+            <input id="threadReplyInput" type="text" placeholder="Écrire un message..." class="flex-1 border border-[#E7E1F2] rounded-xl px-3 py-2 text-[13px]" />
+            <button type="button" onclick="sendThreadReply('${payload.id}')" class="px-4 py-2 rounded-xl bg-[#2D0A5E] text-white text-[12.5px] font-bold shrink-0">Envoyer</button>
+          </div>
+        `;
+      }
+
+      actionModal.classList.add("open");
+    }
+
+    window.saveCulte = function () {
+      const t = document.getElementById("inpCulteTitle").value.trim() || "Culte dominical";
+      const p = document.getElementById("inpCultePlace").value.trim() || "Temple principal";
+      document.getElementById("culteStatusBadge").textContent = "Programmé";
+      document.getElementById("culteStatusBadge").className = "px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold";
+      document.getElementById("culteDescText").textContent = `${t} — ${p}`;
+      actionModal.classList.remove("open");
+      showToast("Culte programmé");
+    };
+
+    window.saveAnnonce = function () {
+      const txt = document.getElementById("inpAnnonce").value.trim();
+      if (!txt) return;
+      document.getElementById("annonceRecentText").textContent = `« ${txt} » · Publiée à l’instant`;
+      document.getElementById("annonceCountBadge").textContent = "1";
+      document.getElementById("annonceCountBadge").className = "px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[10.5px] font-bold";
+      actionModal.classList.remove("open");
+      showToast("Annonce publiée (dans le menu ☰)");
+    };
+
+    window.saveMember = function () {
+      const name = document.getElementById("inpMemberName").value.trim();
+      if (!name) return;
+      const phone = document.getElementById("inpMemberPhone").value.trim() || "+225 07 00 00 00";
+      membersData.unshift({
+        name,
+        code: `M-NV-010190-0${membersData.length + 1}`,
+        status: "Actif",
+        group: "nouveaux",
+        phone,
+        role: "Membre"
+      });
+      document.getElementById("kpiMembres").textContent = membersData.length;
+      document.getElementById("memberCountSummary").textContent = `${membersData.length} membres enregistrés`;
+      syncMemberSelectOptions();
+      renderMembers();
+      actionModal.classList.remove("open");
+      showToast(`${name} ajouté`);
+    };
+
+    window.saveContrib = function () {
+      const member = document.getElementById("inpContribMember").value;
+      const type = document.getElementById("inpContribType").value;
+      const status = document.getElementById("inpContribStatus").value;
+      const amt = parseInt(document.getElementById("inpContribAmt").value, 10) || 0;
+      if (amt <= 0) {
+        showToast("Saisissez un montant valide");
+        return;
+      }
+      isContribEmptyDemo = false;
+      document.getElementById("toggleEmptyDemoBtn").textContent = "Simuler vide";
+      const nextNum = String(contributionsData.length + 1).padStart(3, "0");
+      contributionsData.unshift({
+        id: `REC-${nextNum}`,
+        member,
+        type,
+        amount: amt,
+        status,
+        group: "Aujourd’hui",
+        method: "Wave"
+      });
+      document.getElementById("receiptsCountBadge").textContent = `${contributionsData.length} reçus`;
+      updateFinanceKPIs();
+      renderContributions();
+      actionModal.classList.remove("open");
+      showToast(`${type} enregistrée`);
+    };
+
+    window.sendThreadReply = function (convId) {
+      const inp = document.getElementById("threadReplyInput");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const conv = conversationsData.find(c => c.id === convId);
+      if (!conv) return;
+      conv.messages.push({ sender: "Admin (TEST)", text: txt });
+      conv.preview = txt;
+      conv.unread = false;
+      inp.value = "";
+      renderConversations();
+      openActionModal("thread", conv);
+    };
+
+    document.getElementById("quickCulteBtn").addEventListener("click", () => openActionModal("culte"));
+    document.getElementById("prochainCulteBadge").addEventListener("click", () => openActionModal("culte"));
+    document.getElementById("quickAnnonceBtn").addEventListener("click", () => openActionModal("annonce"));
+    document.getElementById("openRapportsBtn").addEventListener("click", () => showToast("Aucun nouveau rapport d’annexe en attente"));
+
+    // Membres
+    let currentMFilter = "all";
+    let memberVisibleLimit = 5;
+
+    function syncMemberSelectOptions() {
+      const sel = document.getElementById("memberSelect");
+      sel.innerHTML = `<option value="">Choisir un membre</option>` +
+        membersData.map(m => `<option value="${m.name}">${m.name} (${m.code})</option>`).join("");
+      renderFicheCard("");
+    }
+
+    function renderFicheCard(name) {
+      const box = document.getElementById("memberFichePreview");
+      const member = membersData.find(m => m.name === name);
+      if (!member) {
+        box.innerHTML = `
+          <div class="py-6 px-3 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center font-bold">👤</div>
+            <div class="text-[14px] font-semibold text-[#1A1423]">Aucun membre sélectionné</div>
+            <div class="text-[12px] text-[#5E586B]">Choisissez un membre pour consulter sa fiche.</div>
+          </div>
+        `;
+        return;
+      }
+      box.innerHTML = `
+        <div class="bg-[#F8F6FC] border border-[#E7E1F2] rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[14px] font-bold text-[#1A1423]">${member.name}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">${member.status}</span>
+          </div>
+          <div class="text-[12px] text-[#5E586B]">Matricule : <strong class="text-[#1A1423]">${member.code}</strong></div>
+          <div class="text-[12px] text-[#5E586B]">Rôle : <strong class="text-[#1A1423]">${member.role}</strong></div>
+          <div class="text-[12px] text-[#5E586B]">Téléphone : <strong class="text-[#1A1423]">${member.phone}</strong></div>
+        </div>
+      `;
+    }
+
+    function renderMembers() {
+      const q = document.getElementById("memberSearch").value.trim().toLowerCase();
+      const container = document.getElementById("memberListContainer");
+      const filtered = membersData.filter(m => {
+        const matchFilter = currentMFilter === "all" || m.group === currentMFilter;
+        const matchQuery = !q || m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q);
+        return matchFilter && matchQuery;
+      });
+
+      const pageBar = document.getElementById("memberPaginationBar");
+      if (!filtered.length) {
+        container.innerHTML = `<div class="py-6 text-center text-[12px] text-[#5E586B]">Aucun membre trouvé.</div>`;
+        pageBar.classList.add("hidden");
+        return;
+      }
+
+      const shown = filtered.slice(0, memberVisibleLimit);
+      container.innerHTML = shown.map(m => {
+        const initials = m.name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
+        const encoded = encodeURIComponent(m.name);
+        return `
+          <div onclick="openMemberDetailByName('${encoded}')" class="py-2.5 flex items-center justify-between gap-2.5 cursor-pointer">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-full bg-[#2D0A5E] text-white text-[13px] font-bold flex items-center justify-center shrink-0">${initials}</div>
+              <div class="min-w-0">
+                <div class="text-[13.5px] font-semibold text-[#1A1423] truncate">${m.name}</div>
+                <div class="text-[12px] text-[#5E586B] truncate">${m.code}</div>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold shrink-0">${m.status}</span>
+          </div>
+        `;
+      }).join("");
+
+      pageBar.classList.remove("hidden");
+      document.getElementById("memberPageInfo").textContent = `Affichage ${shown.length} sur ${filtered.length}`;
+      document.getElementById("memberLoadMoreBtn").classList.toggle("hidden", shown.length >= filtered.length);
+    }
+
+    window.openMemberDetailByName = function (encodedName) {
+      const name = decodeURIComponent(encodedName);
+      const m = membersData.find(item => item.name === name);
+      if (m) openActionModal("memberDetail", m);
+    };
+
+    document.getElementById("memberLoadMoreBtn").addEventListener("click", () => {
+      memberVisibleLimit += 5;
+      renderMembers();
+    });
+
+    document.querySelectorAll(".mtab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mtab-btn").forEach(b => {
+          b.className = "mtab-btn py-2 px-1 rounded-lg text-[11px] font-semibold text-[#5E586B] truncate";
+        });
+        btn.className = "mtab-btn py-2 px-1 rounded-lg text-[11px] font-bold bg-white text-[#2D0A5E] truncate";
+        const tab = btn.dataset.mtab;
+        ["liste", "fiche", "familles", "cellules", "anniversaires"].forEach(id => {
+          document.getElementById("mtab-" + id).classList.toggle("hidden", id !== tab);
+        });
+      });
+    });
+
+    document.getElementById("memberSearch").addEventListener("input", () => {
+      memberVisibleLimit = 5;
+      renderMembers();
+    });
+
+    document.querySelectorAll(".mfilter-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".mfilter-pill").forEach(p => {
+          p.className = "mfilter-pill px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0";
+        });
+        pill.className = "mfilter-pill px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#2D0A5E] text-white shrink-0";
+        currentMFilter = pill.dataset.mfilter;
+        memberVisibleLimit = 5;
+        renderMembers();
+      });
+    });
+
+    document.getElementById("memberSelect").addEventListener("change", e => renderFicheCard(e.target.value));
+    document.getElementById("addMemberTopBtn").addEventListener("click", () => openActionModal("membre"));
+
+    // Finances
+    let currentFType = "all";
+    let currentFStatus = "all";
+    let contribVisibleLimit = 5;
+    let isContribEmptyDemo = false;
+
+    function renderFinanceTools() {
+      document.getElementById("finToolsList").innerHTML = financeTools.map(t => `
+        <div onclick="showToast('${t.name}')" class="py-2.5 flex items-center justify-between gap-2 text-[13px] cursor-pointer">
+          <span class="font-semibold text-[#1A1423]">${t.name}</span>
+          <span class="text-[12px] text-[#5E586B] shrink-0">${t.sub}</span>
+        </div>
+      `).join("");
+    }
+
+    function updateFinanceKPIs() {
+      const activeItems = isContribEmptyDemo ? [] : contributionsData.filter(c => c.status !== "Annulée");
+      const totalAll = activeItems.reduce((sum, c) => sum + c.amount, 0);
+      const totalDimes = activeItems.filter(c => c.type === "Dîme").reduce((sum, c) => sum + c.amount, 0);
+
+      const fmtTotal = totalAll.toLocaleString("fr-FR") + " FCFA";
+      const fmtDimes = totalDimes.toLocaleString("fr-FR") + " FCFA";
+
+      document.getElementById("kpiCotis").textContent = fmtDimes;
+      document.getElementById("kpiCaisse").textContent = fmtTotal;
+      document.getElementById("kpiFinEntrees").textContent = fmtTotal;
+      document.getElementById("finEntreesHome").textContent = fmtTotal;
+      document.getElementById("finCotisHome").textContent = fmtDimes;
+      document.getElementById("finCaisseHome").textContent = fmtTotal;
+    }
+
+    function getStatusBadgeHtml(status) {
+      if (status === "Confirmée") {
+        return `<span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[10.5px] font-bold">Confirmée</span>`;
+      }
+      if (status === "En attente") {
+        return `<span class="px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] text-[10.5px] font-bold">En attente</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#B91C1C] text-[10.5px] font-bold">Annulée</span>`;
+    }
+
+    function renderContributions() {
+      const container = document.getElementById("contribGroupedList");
+      const pageBar = document.getElementById("contribPaginationBar");
+      const searchWrap = document.getElementById("contribSearchWrap");
+
+      if (isContribEmptyDemo) {
+        searchWrap.classList.add("hidden");
+        container.innerHTML = `
+          <div class="py-6 px-3 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-[#F3EEFA] text-[#2D0A5E] flex items-center justify-center font-bold">💳</div>
+            <div class="text-[14px] font-semibold text-[#1A1423]">Aucune contribution pour l’instant.</div>
+            <div class="text-[12px] text-[#5E586B]">Utilisez « + Ajouter » en haut pour enregistrer une contribution.</div>
+          </div>
+        `;
+        pageBar.classList.add("hidden");
+        return;
+      }
+
+      searchWrap.classList.toggle("hidden", contributionsData.length <= 4);
+
+      const q = document.getElementById("contribSearch").value.trim().toLowerCase();
+      const filtered = contributionsData.filter(c => {
+        const matchType = currentFType === "all" || c.type === currentFType;
+        const matchStatus = currentFStatus === "all" || c.status === currentFStatus;
+        const matchQuery = !q || c.member.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || c.type.toLowerCase().includes(q);
+        return matchType && matchStatus && matchQuery;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="py-6 text-center text-[12px] text-[#5E586B]">Aucune contribution ne correspond à ces filtres.</div>`;
+        pageBar.classList.add("hidden");
+        return;
+      }
+
+      const visibleSlice = filtered.slice(0, contribVisibleLimit);
+      const groupsMap = new Map();
+      visibleSlice.forEach(item => {
+        if (!groupsMap.has(item.group)) groupsMap.set(item.group, []);
+        groupsMap.get(item.group).push(item);
+      });
+
+      let html = "";
+      groupsMap.forEach((items, groupTitle) => {
+        html += `
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B] bg-[#F8F6FC] px-2.5 py-1 rounded-lg border border-[#E7E1F2]">
+              ${groupTitle}
+            </div>
+            <div class="divide-y divide-[#E7E1F2]">
+              ${items.map(c => `
+                <div onclick="showToast('${c.id} · ${c.member} (${c.method})')" class="py-2.5 flex items-center justify-between gap-2.5 cursor-pointer">
+                  <div class="min-w-0">
+                    <div class="text-[13.5px] font-semibold text-[#1A1423] truncate">${c.member}</div>
+                    <div class="text-[11.5px] text-[#5E586B] mt-0.5 truncate">${c.type} · ${c.id} · ${c.method}</div>
+                  </div>
+                  <div class="text-right shrink-0 flex flex-col items-end gap-1">
+                    <span class="text-[13.5px] font-extrabold text-[#1A1423]">${c.amount.toLocaleString("fr-FR")} FCFA</span>
+                    ${getStatusBadgeHtml(c.status)}
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+      pageBar.classList.remove("hidden");
+      document.getElementById("contribPageInfo").textContent = `Affichage ${visibleSlice.length} sur ${filtered.length}`;
+      document.getElementById("contribLoadMoreBtn").classList.toggle("hidden", visibleSlice.length >= filtered.length);
+    }
+
+    document.getElementById("contribLoadMoreBtn").addEventListener("click", () => {
+      contribVisibleLimit += 5;
+      renderContributions();
+    });
+
+    document.getElementById("toggleEmptyDemoBtn").addEventListener("click", () => {
+      isContribEmptyDemo = !isContribEmptyDemo;
+      document.getElementById("toggleEmptyDemoBtn").textContent = isContribEmptyDemo ? "Restaurer l’historique" : "Simuler vide";
+      updateFinanceKPIs();
+      renderContributions();
+    });
+
+    document.getElementById("contribSearch").addEventListener("input", () => {
+      contribVisibleLimit = 5;
+      renderContributions();
+    });
+
+    document.querySelectorAll(".ftab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".ftab-btn").forEach(b => {
+          b.className = "ftab-btn py-2 px-2 rounded-lg text-[12.5px] font-semibold text-[#5E586B]";
+        });
+        btn.className = "ftab-btn py-2 px-2 rounded-lg text-[12.5px] font-bold bg-white text-[#2D0A5E]";
+        const tab = btn.dataset.ftab;
+        const cEl = document.getElementById("ftab-contributions");
+        const fEl = document.getElementById("ftab-complete");
+        if (tab === "contributions") {
+          cEl.classList.remove("hidden");
+          cEl.classList.add("flex");
+          fEl.classList.add("hidden");
+          fEl.classList.remove("flex");
+        } else {
+          fEl.classList.remove("hidden");
+          fEl.classList.add("flex");
+          cEl.classList.add("hidden");
+          cEl.classList.remove("flex");
+        }
+      });
+    });
+
+    document.querySelectorAll(".ftype-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".ftype-pill").forEach(p => {
+          p.className = "ftype-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate";
+        });
+        pill.className = "ftype-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-[#2D0A5E] text-white text-center truncate";
+        currentFType = pill.dataset.ftype;
+        contribVisibleLimit = 5;
+        renderContributions();
+      });
+    });
+
+    document.querySelectorAll(".fstatus-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".fstatus-pill").forEach(p => {
+          p.className = "fstatus-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] text-center truncate";
+        });
+        pill.className = "fstatus-pill py-1.5 px-1 rounded-full text-[11.5px] font-semibold bg-[#2D0A5E] text-white text-center truncate";
+        currentFStatus = pill.dataset.fstatus;
+        contribVisibleLimit = 5;
+        renderContributions();
+      });
+    });
+
+    document.getElementById("finToolsTrigger").addEventListener("click", () => {
+      const acc = document.getElementById("finToolsAccordion");
+      acc.classList.toggle("open");
+      document.getElementById("finToolsChevron").textContent = acc.classList.contains("open") ? "Fermer" : "Ouvrir";
+    });
+
+    document.getElementById("addContribTopBtn").addEventListener("click", () => openActionModal("contrib"));
+    document.getElementById("closePeriodBtn").addEventListener("click", () => {
+      document.getElementById("clotureStatusBadge").textContent = "Clôturé";
+      document.getElementById("clotureStatusBadge").className = "px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] text-[11px] font-bold";
+      showToast("Période octobre 2026 clôturée");
+    });
+    document.getElementById("exportSycebnlBtn").addEventListener("click", () => showToast("Préparation de l’export SYCEBNL"));
+    document.getElementById("depositSycebnlBtn").addEventListener("click", () => showToast("Ouverture du dépôt SYCEBNL"));
+
+    // Modules
+    function renderModules() {
+      const q = document.getElementById("moduleSearch").value.trim().toLowerCase();
+      const pinnedCard = document.getElementById("pinnedModulesCard");
+      const pinnedGrid = document.getElementById("pinnedModulesGrid");
+
+      const visiblePinned = pinnedModules.filter(m =>
+        !q || m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q)
+      );
+      pinnedCard.classList.toggle("hidden", visiblePinned.length === 0);
+      pinnedGrid.innerHTML = visiblePinned.map(m => `
+        <button type="button" onclick="showToast('Module : ${m.name.replace(/'/g, "\\'")}')" class="bg-[#F8F6FC] hover:border-[#2D0A5E] border border-[#E7E1F2] rounded-xl p-2.5 text-left flex flex-col gap-1 transition">
+          <div class="text-[12.5px] font-bold text-[#2D0A5E]">${m.name}</div>
+          <div class="text-[11px] text-[#5E586B] leading-snug">${m.desc}</div>
+        </button>
+      `).join("");
+
+      const container = document.getElementById("modulesGroupedContainer");
+      const html = modulesGroups.map(group => {
+        const items = group.items.filter(it =>
+          !q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q)
+        );
+        if (!items.length) return "";
+        return `
+          <div class="bg-white border border-[#E7E1F2] rounded-2xl p-3.5 space-y-2.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5E586B]">${group.title}</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${items.map(it => `
+                <button type="button" onclick="showToast('Module : ${it.name.replace(/'/g, "\\'")}')" class="bg-[#F8F6FC] hover:border-[#2D0A5E] border border-[#E7E1F2] rounded-xl p-3 text-left flex flex-col gap-1 transition">
+                  <div class="text-[13px] font-bold text-[#1A1423] leading-snug">${it.name}</div>
+                  <div class="text-[11.5px] text-[#5E586B] leading-snug">${it.desc}</div>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = html || `<div class="bg-white border border-[#E7E1F2] rounded-2xl p-6 text-center text-[12px] text-[#5E586B]">Aucun module correspondant.</div>`;
+    }
+    document.getElementById("moduleSearch").addEventListener("input", renderModules);
+
+    // Messagerie
+    let currentMsgFilter = "all";
+    let convVisibleLimit = 4;
+
+    function renderMsgFilters() {
+      const unreadCount = conversationsData.filter(c => c.unread).length;
+      const filters = [
+        { id: "all", label: "Toutes" },
+        ...(unreadCount > 0 ? [{ id: "unread", label: `Non lus (${unreadCount})` }] : []),
+        { id: "direct", label: "Directes" },
+        { id: "groups", label: "Groupes" },
+        { id: "pastoral", label: "Pastorale" }
+      ];
+      if (currentMsgFilter === "unread" && unreadCount === 0) {
+        currentMsgFilter = "all";
+      }
+      document.getElementById("msgFilters").innerHTML = filters.map(f => {
+        const active = currentMsgFilter === f.id;
+        const cls = active
+          ? "bg-[#2D0A5E] text-white border-[#2D0A5E]"
+          : "bg-white text-[#5E586B] border-[#E7E1F2]";
+        return `<button type="button" data-msg="${f.id}" onclick="selectMsgFilter('${f.id}')" class="msg-pill px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border shrink-0 ${cls}">${f.label}</button>`;
+      }).join("");
+    }
+
+    window.selectMsgFilter = function (filterId) {
+      currentMsgFilter = filterId;
+      convVisibleLimit = 4;
+      renderMsgFilters();
+      renderConversations();
+    };
+
+    function renderConversations() {
+      const q = document.getElementById("msgSearch").value.trim().toLowerCase();
+      const container = document.getElementById("convListContainer");
+      const pageBar = document.getElementById("convPaginationBar");
+
+      const filtered = conversationsData.filter(c => {
+        const matchCat =
+          currentMsgFilter === "all" ||
+          (currentMsgFilter === "unread" && c.unread) ||
+          c.category === currentMsgFilter;
+        const matchQuery = !q || c.title.toLowerCase().includes(q) || c.preview.toLowerCase().includes(q);
+        return matchCat && matchQuery;
+      });
+
+      document.getElementById("convCountSummary").textContent = `${conversationsData.length} conversations`;
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="py-6 text-center text-[12px] text-[#5E586B]">Aucune conversation dans cette catégorie.</div>`;
+        pageBar.classList.add("hidden");
+        return;
+      }
+
+      const shown = filtered.slice(0, convVisibleLimit);
+      container.innerHTML = shown.map(c => `
+        <div onclick="openThreadById('${c.id}')" class="py-2.5 flex items-center justify-between gap-2.5 cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-[#2D0A5E] text-white text-[13px] font-bold flex items-center justify-center shrink-0">${c.initials}</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[13.5px] font-semibold text-[#1A1423] truncate">${c.title}</span>
+                ${c.unread ? `<span class="w-2 h-2 rounded-full bg-[#E5A910] shrink-0"></span>` : ""}
+              </div>
+              <div class="text-[12px] text-[#5E586B] truncate">${c.preview}</div>
+            </div>
+          </div>
+          <span class="text-[#5E586B]">›</span>
+        </div>
+      `).join("");
+
+      pageBar.classList.remove("hidden");
+      document.getElementById("convPageInfo").textContent = `Affichage ${shown.length} sur ${filtered.length}`;
+      document.getElementById("convLoadMoreBtn").classList.toggle("hidden", shown.length >= filtered.length);
+    }
+
+    window.openThreadById = function (convId) {
+      const conv = conversationsData.find(c => c.id === convId);
+      if (!conv) return;
+      conv.unread = false;
+      renderMsgFilters();
+      renderConversations();
+      openActionModal("thread", conv);
+    };
+
+    document.getElementById("convLoadMoreBtn").addEventListener("click", () => {
+      convVisibleLimit += 4;
+      renderConversations();
+    });
+
+    document.getElementById("msgSearch").addEventListener("input", () => {
+      convVisibleLimit = 4;
+      renderConversations();
+    });
+
+    function renderConvCheckboxes() {
+      document.getElementById("convMemberCheckboxes").innerHTML = membersData.slice(0, 4).map(m => `
+        <label class="py-2.5 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="text-[13.5px] font-semibold">${m.name}</div>
+            <div class="text-[12px] text-[#5E586B]">${m.code}</div>
+          </div>
+          <input type="checkbox" value="${m.name}" class="conv-check w-4 h-4 accent-[#2D0A5E]" />
+        </label>
+      `).join("");
+    }
+
+    let selectedConvCategory = "direct";
+    document.querySelectorAll(".conv-type").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".conv-type").forEach(p => {
+          p.className = "conv-type px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white text-[#5E586B] border border-[#E7E1F2] shrink-0";
+        });
+        pill.className = "conv-type px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#2D0A5E] text-white shrink-0";
+        selectedConvCategory = pill.dataset.ctype;
+      });
+    });
+
+    const convModal = document.getElementById("convModalOverlay");
+    document.getElementById("newConvTopBtn").addEventListener("click", () => {
+      renderConvCheckboxes();
+      convModal.classList.add("open");
+    });
+    document.getElementById("closeConvModal").addEventListener("click", () => convModal.classList.remove("open"));
+    convModal.addEventListener("click", e => {
+      if (e.target === convModal) convModal.classList.remove("open");
+    });
+
+    document.getElementById("createConvSubmit").addEventListener("click", () => {
+      const selected = Array.from(document.querySelectorAll(".conv-check:checked")).map(c => c.value);
+      if (!selected.length) {
+        showToast("Choisissez au moins un membre");
+        return;
+      }
+      const initials = selected[0].split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
+      const newConv = {
+        id: "c" + Date.now(),
+        initials,
+        title: selected.join(", "),
+        preview: "Conversation créée à l’instant.",
+        category: selected.length > 1 ? "groups" : selectedConvCategory,
+        unread: false,
+        messages: [{ sender: "Système", text: `Conversation ouverte avec ${selected.join(", ")}.` }]
+      };
+      conversationsData.unshift(newConv);
+      convModal.classList.remove("open");
+      renderMsgFilters();
+      renderConversations();
+      showToast("Conversation créée");
+    });
+
+    // Paiements auto & Réglages
+    document.getElementById("progPaymentBtn").addEventListener("click", () => showToast("Configurez un compte marchand dans Réglages"));
+
+    document.querySelectorAll(".stab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".stab-btn").forEach(b => {
+          b.className = "stab-btn py-2 px-1 rounded-lg text-[11.5px] font-semibold text-[#5E586B]";
+        });
+        btn.className = "stab-btn py-2 px-1 rounded-lg text-[11.5px] font-bold bg-white text-[#2D0A5E]";
+        const tab = btn.dataset.stab;
+        ["securite", "eglise", "cles", "roles"].forEach(id => {
+          const el = document.getElementById("stab-" + id);
+          el.classList.toggle("hidden", id !== tab);
+          if (id === tab && (id === "cles" || id === "roles")) {
+            el.classList.add("flex");
+          }
+        });
+      });
+    });
+
+    function renderRoles() {
+      const q = document.getElementById("roleSearch").value.trim().toLowerCase();
+      const filtered = rolesData.filter(r =>
+        !q || r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q)
+      );
+      document.getElementById("rolesList").innerHTML = filtered.map(r => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[13.5px] font-semibold text-[#1A1423] truncate">${r.name}</div>
+            <div class="text-[12px] text-[#5E586B] truncate">${r.email}</div>
+          </div>
+          <select onchange="showToast('${r.name} → ' + this.value)" class="border border-[#E7E1F2] rounded-lg px-2 py-1.5 text-[12px] font-semibold bg-white shrink-0">
+            <option ${r.role === "Admin d’église" ? "selected" : ""}>Admin d’église</option>
+            <option ${r.role === "Membre" ? "selected" : ""}>Membre</option>
+          </select>
+        </div>
+      `).join("");
+    }
+    document.getElementById("roleSearch").addEventListener("input", renderRoles);
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => showToast("Paramètres enregistrés"));
+    document.getElementById("saveKeysBtn").addEventListener("click", () => showToast("Clés marchandes et API enregistrées"));
+    document.getElementById("deleteChurchBtn").addEventListener("click", () => showToast("Aperçu avant suppression de l’église TEST"));
+    document.getElementById("langRow").addEventListener("click", () => showToast("Langue : Français · Données synchronisées"));
+
+    // Initialisation
+    syncMemberSelectOptions();
+    renderMembers();
+    renderFinanceTools();
+    updateFinanceKPIs();
+    renderContributions();
+    renderModules();
+    renderMsgFilters();
+    renderConversations();
+    renderRoles();
+  </script>
+</body>
+</html>
