@@ -50,6 +50,7 @@ import 'package:esystem_church/models/chaine_priere.dart';
 import 'package:esystem_church/models/profil.dart';
 import 'package:esystem_church/models/rapport.dart';
 import 'package:esystem_church/models/rapport_annexe.dart';
+import 'package:esystem_church/models/rapports_culte_activite.dart';
 import 'package:esystem_church/models/rattachement.dart';
 import 'package:esystem_church/models/rsvp.dart';
 import 'package:esystem_church/models/serviteurs.dart';
@@ -75,6 +76,11 @@ class FauxApiService implements ApiService {
   /// une église ne voit que ses propres données (une nouvelle église voit
   /// donc toutes ses listes vides).
   final Map<String, String> _itemChurch = {};
+
+  /// Rapports de culte / d’activité créés pendant la session (T3).
+  /// Chiffres à zéro en démo : ils sont calculés par le serveur à la
+  /// lecture en production.
+  final List<RapportCulteActivite> _rapportsCulteActivite = [];
 
   /// Accès Plateforme en démo : l'admin de la plateforme, puis les aides
   /// créées pendant la session.
@@ -959,6 +965,8 @@ class FauxApiService implements ApiService {
     required String type,
     String? title,
     required List<String> participantMemberIds,
+    String dureeType = 'permanent',
+    int? dureeMois,
   }) async {
     await _latence();
     _requireAuth();
@@ -984,6 +992,10 @@ class FauxApiService implements ApiService {
       type: type,
       title: title?.trim(),
       createdAt: DateTime.now(),
+      dureeType: dureeType,
+      dateFin: dureeType == 'temporaire' && dureeMois != null
+          ? DateTime.now().add(Duration(days: dureeMois * 30))
+          : null,
     );
     _conversationsMessagerie.add(conversation);
     _messagesMessagerie[conversation.id] = [];
@@ -1756,6 +1768,119 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     return const [];
+  }
+
+  // -- Rapports de culte / d’activité (T3, maquette admin ESC) --------------
+  @override
+  Future<List<RapportCulteActivite>> getRapportsCulteActivite(
+      {String? type}) async {
+    await _latence();
+    _requireAuth();
+    final liste = _rapportsCulteActivite
+        .where((r) => type == null || r.type == type)
+        .toList();
+    liste.sort((a, b) => (b.createdAt ?? DateTime(1970))
+        .compareTo(a.createdAt ?? DateTime(1970)));
+    return liste;
+  }
+
+  @override
+  Future<RapportCulteActivite> getRapportCulteActivite(String id) async {
+    await _latence();
+    _requireAuth();
+    return _rapportsCulteActivite.firstWhere((r) => r.id == id);
+  }
+
+  @override
+  Future<RapportCulteActivite> createRapportCulteActivite({
+    required String type,
+    String? culteId,
+    String? activiteId,
+    required String compteRendu,
+    String? signataire,
+  }) async {
+    await _latence();
+    _requireAuth();
+    EvenementRapport? evenement;
+    if (type == 'culte' && culteId != null) {
+      final culte = _data.cultes
+          .where((c) => c.id == culteId)
+          .firstOrNull;
+      if (culte != null) {
+        evenement = EvenementRapport(
+          id: culte.id,
+          titre: culte.titre,
+          dateHeure: culte.dateHeure,
+          lieu: culte.lieu,
+        );
+      }
+    } else if (type == 'activite' && activiteId != null) {
+      final activite = _data.activites
+          .where((a) => a.id == activiteId)
+          .firstOrNull;
+      if (activite != null) {
+        evenement = EvenementRapport(
+          id: activite.id,
+          titre: activite.titre,
+          dateHeure: activite.dateHeure,
+          lieu: activite.lieu,
+        );
+      }
+    }
+    final rapport = RapportCulteActivite(
+      id: _nextId('rapport-culte-activite'),
+      type: type,
+      culteId: culteId,
+      activiteId: activiteId,
+      compteRendu: compteRendu,
+      signataire: signataire,
+      evenement: evenement,
+      chiffres: const ChiffresRapport(
+        presences: null,
+        confirmations: 0,
+        contributionsNombre: 0,
+        contributionsTotalFcfa: 0,
+        contributionsNote:
+            'Contributions enregistrées le jour de l’événement ; '
+            'elles ne sont pas rattachées à ce culte ou à cette '
+            'activité en base.',
+      ),
+      createdAt: DateTime.now(),
+    );
+    _rapportsCulteActivite.add(rapport);
+    return rapport;
+  }
+
+  @override
+  Future<RapportCulteActivite> updateRapportCulteActivite(
+    String id, {
+    String? compteRendu,
+    String? signataire,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _rapportsCulteActivite.indexWhere((r) => r.id == id);
+    final ancien = _rapportsCulteActivite[index];
+    final maj = RapportCulteActivite(
+      id: ancien.id,
+      type: ancien.type,
+      culteId: ancien.culteId,
+      activiteId: ancien.activiteId,
+      compteRendu: compteRendu ?? ancien.compteRendu,
+      signataire: signataire ?? ancien.signataire,
+      evenement: ancien.evenement,
+      chiffres: ancien.chiffres,
+      createdAt: ancien.createdAt,
+    );
+    _rapportsCulteActivite[index] = maj;
+    return maj;
+  }
+
+  @override
+  Future<void> deleteRapportCulteActivite(String id) async {
+    await _latence();
+    _requireAuth();
+    _rapportsCulteActivite.removeWhere((r) => r.id == id);
   }
 
   // US3 : pas d'attestations dans le seed démo.
@@ -2995,6 +3120,7 @@ class FauxApiService implements ApiService {
     String? lieu,
     String? orateur,
     String? theme,
+    String? moderateur,
   }) async {
     await _latence();
     _requireAuth();
@@ -3006,6 +3132,7 @@ class FauxApiService implements ApiService {
       lieu: lieu,
       orateur: orateur,
       theme: theme,
+      moderateur: moderateur,
       createdAt: DateTime.now(),
     );
     _data.cultes.add(culte);
@@ -5232,6 +5359,9 @@ class FauxApiService implements ApiService {
     required String titre,
     String? description,
     String? niveau,
+    bool estBapteme = false,
+    String groupeDureeType = 'temporaire',
+    int groupeDureeMois = 3,
   }) async {
     await _latence();
     _requireAuth();
@@ -5241,6 +5371,9 @@ class FauxApiService implements ApiService {
       description: description,
       niveau: niveau,
       createdAt: DateTime.now(),
+      estBapteme: estBapteme,
+      groupeDureeType: groupeDureeType,
+      groupeDureeMois: groupeDureeMois,
     );
     _data.coursEcole.add(cours);
     _tag(cours.id);
@@ -5254,6 +5387,9 @@ class FauxApiService implements ApiService {
     String? description,
     String? niveau,
     bool? actif,
+    bool? estBapteme,
+    String? groupeDureeType,
+    int? groupeDureeMois,
   }) async {
     await _latence();
     _requireAuth();
@@ -5267,6 +5403,9 @@ class FauxApiService implements ApiService {
       niveau: niveau ?? c.niveau,
       actif: actif ?? c.actif,
       createdAt: c.createdAt,
+      estBapteme: estBapteme ?? c.estBapteme,
+      groupeDureeType: groupeDureeType ?? c.groupeDureeType,
+      groupeDureeMois: groupeDureeMois ?? c.groupeDureeMois,
     );
     _data.coursEcole[i] = maj;
     return maj;
@@ -6099,6 +6238,15 @@ class FauxApiService implements ApiService {
   // -- Administration --------------------------------------------------------------
 
   @override
+  Future<Map<String, dynamic>> getSante() async => {
+        'status': 'ok',
+        'service': 'e-system-church-api',
+        // Même version que l’application en démo : le faux ne sert
+        // que les données simulées, jamais une version inventée.
+        'version': '0.1.0',
+      };
+
+  @override
   Future<EgliseParametres> getParametres() async {
     await _latence();
     _requireAuth();
@@ -6134,6 +6282,7 @@ class FauxApiService implements ApiService {
     bool? transparenceVisibleMembres,
     int? seuilInactiviteSemaines,
     int? seuilBaisseContributionsPct,
+    String? canalVersion,
   }) async {
     await _latence();
     _requireAuth();
@@ -6154,6 +6303,13 @@ class FauxApiService implements ApiService {
           signataireNominations ?? p.signataireNominations,
       signataireProcesVerbaux:
           signataireProcesVerbaux ?? p.signataireProcesVerbaux,
+      transparenceVisibleMembres:
+          transparenceVisibleMembres ?? p.transparenceVisibleMembres,
+      seuilInactiviteSemaines:
+          seuilInactiviteSemaines ?? p.seuilInactiviteSemaines,
+      seuilBaisseContributionsPct:
+          seuilBaisseContributionsPct ?? p.seuilBaisseContributionsPct,
+      canalVersion: canalVersion ?? p.canalVersion,
       egliseNom: p.egliseNom,
       egliseCode: p.egliseCode,
     );
@@ -6894,7 +7050,40 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<Sauvegarde>> getSauvegardes() async => const [];
+  Future<List<Sauvegarde>> getSauvegardes() async => sauvegardesTest;
+
+  /// Sauvegardes servies aux tests (T7) : vide par défaut, chaque test
+  /// règle la liste qu’il veut vérifier.
+  List<Sauvegarde> sauvegardesTest = const [];
+
+  /// État Drive servi aux tests (T7) : non connecté par défaut, chaque
+  /// test règle l’état qu’il veut vérifier.
+  DriveStatut driveStatut = const DriveStatut(
+    configure: true,
+    connecte: false,
+  );
+
+  /// Identifiants des sauvegardes envoyées sur Drive pendant la
+  /// session (T7). Sert à prouver que le bouton envoie la bonne
+  /// sauvegarde.
+  final List<String> driveEnvoyees = [];
+
+  @override
+  Future<DriveStatut> getStatutDrive() async => driveStatut;
+
+  @override
+  Future<String> getUrlAutorisationDrive() async =>
+      'https://accounts.google.com/o/oauth2/v2/auth?client_id=EXEMPLE';
+
+  @override
+  Future<void> envoyerSauvegardeSurDrive(String id) async {
+    driveEnvoyees.add(id);
+  }
+
+  @override
+  Future<void> deconnecterDrive() async {
+    driveStatut = const DriveStatut(configure: true, connecte: false);
+  }
 
   @override
   Future<void> restaurerSauvegarde(String id) async {

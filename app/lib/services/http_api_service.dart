@@ -48,6 +48,7 @@ import '../models/acces_plateforme.dart';
 import '../models/transfert.dart';
 import '../models/rapport.dart';
 import '../models/rapport_annexe.dart';
+import '../models/rapports_culte_activite.dart';
 import '../models/rattachement.dart';
 import '../models/rsvp.dart';
 import '../models/serviteurs.dart';
@@ -569,6 +570,8 @@ class HttpApiService implements ApiService {
     required String type,
     String? title,
     required List<String> participantMemberIds,
+    String dureeType = 'permanent',
+    int? dureeMois,
   }) async {
     final data = await _call(
       'POST',
@@ -577,6 +580,8 @@ class HttpApiService implements ApiService {
         'type': type,
         if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
         'participant_member_ids': participantMemberIds,
+        'duree_type': dureeType,
+        if (dureeMois != null) 'duree_mois': dureeMois,
       },
     );
     return ConversationMessagerie.fromJson(data);
@@ -939,6 +944,60 @@ class HttpApiService implements ApiService {
   Future<List<RapportAnnexe>> getRapportsRecus() async => _items(
       await _call('GET', '/moi/rapports-annexe/recus'),
       RapportAnnexe.fromJson);
+
+  // -- Rapports de culte / d’activité (T3, maquette admin ESC) --------------
+  @override
+  Future<List<RapportCulteActivite>> getRapportsCulteActivite(
+          {String? type}) async =>
+      _items(
+        await _call(
+          'GET',
+          '/rapports-culte-activite${type == null ? '' : '?type=$type'}',
+        ),
+        RapportCulteActivite.fromJson,
+      );
+
+  @override
+  Future<RapportCulteActivite> getRapportCulteActivite(String id) async =>
+      RapportCulteActivite.fromJson(
+        await _call('GET', '/rapports-culte-activite/$id'),
+      );
+
+  @override
+  Future<RapportCulteActivite> createRapportCulteActivite({
+    required String type,
+    String? culteId,
+    String? activiteId,
+    required String compteRendu,
+    String? signataire,
+  }) async =>
+      RapportCulteActivite.fromJson(
+        await _call('POST', '/rapports-culte-activite', body: {
+          'type': type,
+          if (culteId != null) 'culte_id': culteId,
+          if (activiteId != null) 'activite_id': activiteId,
+          'compte_rendu': compteRendu,
+          if (signataire != null) 'signataire': signataire,
+        }),
+      );
+
+  @override
+  Future<RapportCulteActivite> updateRapportCulteActivite(
+    String id, {
+    String? compteRendu,
+    String? signataire,
+  }) async =>
+      RapportCulteActivite.fromJson(
+        await _call('PATCH', '/rapports-culte-activite/$id', body: {
+          if (compteRendu != null) 'compte_rendu': compteRendu,
+          if (signataire != null) 'signataire': signataire,
+        }),
+      );
+
+  @override
+  Future<void> deleteRapportCulteActivite(String id) async {
+    await _call('DELETE', '/rapports-culte-activite/$id');
+  }
   @override
   Future<List<CreneauPasteur>> getMesCreneaux() async {
     final data = await _call('GET', '/moi/rendez-vous/creneaux');
@@ -1537,6 +1596,7 @@ class HttpApiService implements ApiService {
     String? lieu,
     String? orateur,
     String? theme,
+    String? moderateur,
   }) async =>
       Culte.fromJson(await _call('POST', '/cultes', body: {
         if (culteTypeId != null) 'culte_type_id': culteTypeId,
@@ -1545,6 +1605,7 @@ class HttpApiService implements ApiService {
         if (lieu != null) 'lieu': lieu,
         if (orateur != null) 'orateur': orateur,
         if (theme != null) 'theme': theme,
+        if (moderateur != null) 'moderateur': moderateur,
       }));
 
   @override
@@ -3012,11 +3073,17 @@ class HttpApiService implements ApiService {
     required String titre,
     String? description,
     String? niveau,
+    bool estBapteme = false,
+    String groupeDureeType = 'temporaire',
+    int groupeDureeMois = 3,
   }) async =>
       CoursEcole.fromJson(await _call('POST', '/cours-ecole', body: {
         'titre': titre,
         if (description != null) 'description': description,
         if (niveau != null) 'niveau': niveau,
+        'est_bapteme': estBapteme,
+        'groupe_duree_type': groupeDureeType,
+        'groupe_duree_mois': groupeDureeMois,
       }));
 
   @override
@@ -3026,12 +3093,18 @@ class HttpApiService implements ApiService {
     String? description,
     String? niveau,
     bool? actif,
+    bool? estBapteme,
+    String? groupeDureeType,
+    int? groupeDureeMois,
   }) async =>
       CoursEcole.fromJson(await _call('PATCH', '/cours-ecole/$id', body: {
         if (titre != null) 'titre': titre,
         if (description != null) 'description': description,
         if (niveau != null) 'niveau': niveau,
         if (actif != null) 'actif': actif,
+        if (estBapteme != null) 'est_bapteme': estBapteme,
+        if (groupeDureeType != null) 'groupe_duree_type': groupeDureeType,
+        if (groupeDureeMois != null) 'groupe_duree_mois': groupeDureeMois,
       }));
 
   @override
@@ -3777,6 +3850,10 @@ class HttpApiService implements ApiService {
 
   // -- Administration : paramètres, rôles, audit (module 12) -----------------
   @override
+  Future<Map<String, dynamic>> getSante() async =>
+      _call('GET', '/sante', rafraichir: false);
+
+  @override
   Future<EgliseParametres> getParametres() async =>
       EgliseParametres.fromJson(await _call('GET', '/parametres'));
 
@@ -3799,6 +3876,7 @@ class HttpApiService implements ApiService {
     bool? transparenceVisibleMembres,
     int? seuilInactiviteSemaines,
     int? seuilBaisseContributionsPct,
+    String? canalVersion,
   }) async =>
       EgliseParametres.fromJson(await _call('PATCH', '/parametres', body: {
         if (adresse != null) 'adresse': adresse,
@@ -3824,6 +3902,7 @@ class HttpApiService implements ApiService {
           'seuil_inactivite_semaines': seuilInactiviteSemaines,
         if (seuilBaisseContributionsPct != null)
           'seuil_baisse_contributions_pct': seuilBaisseContributionsPct,
+        if (canalVersion != null) 'canal_version': canalVersion,
       }));
 
   @override
@@ -4143,6 +4222,30 @@ class HttpApiService implements ApiService {
   @override
   Future<void> restaurerSauvegarde(String id) async {
     await _call('POST', '/sauvegardes/$id/restaurer');
+  }
+
+  @override
+  Future<DriveStatut> getStatutDrive() async =>
+      DriveStatut.fromJson(await _call('GET', '/drive/statut'));
+
+  @override
+  Future<String> getUrlAutorisationDrive() async {
+    final data = await _call('GET', '/drive/oauth/authorize');
+    final url = data['authorize_url'] as String?;
+    if (url == null || url.isEmpty) {
+      throw const ApiException('Le serveur n’a pas renvoyé d’URL d’autorisation.');
+    }
+    return url;
+  }
+
+  @override
+  Future<void> envoyerSauvegardeSurDrive(String id) async {
+    await _call('POST', '/drive/sauvegardes/$id/envoyer');
+  }
+
+  @override
+  Future<void> deconnecterDrive() async {
+    await _call('DELETE', '/drive/connexion');
   }
 
   @override

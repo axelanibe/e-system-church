@@ -43,6 +43,9 @@ class Culte {
   final String? lieu;
   final String? orateur;
   final String? theme;
+  /// Modérateur du culte (migration 045) : nom du membre choisi au
+  /// formulaire, facultatif. Distinct de l'orateur (le Conducteur).
+  final String? moderateur;
   final DateTime? createdAt;
   /// Le fidèle a confirmé sa présence à ce culte (« Je serai présent »,
   /// table culte_rsvp, migration 020). Faux sans confirmation.
@@ -56,6 +59,7 @@ class Culte {
     this.lieu,
     this.orateur,
     this.theme,
+    this.moderateur,
     this.createdAt,
     this.seraiPresent = false,
   });
@@ -68,6 +72,7 @@ class Culte {
         lieu: json['lieu'] as String?,
         orateur: json['orateur'] as String?,
         theme: json['theme'] as String?,
+        moderateur: json['moderateur'] as String?,
         createdAt: parseDate(json['created_at'] as String?),
         seraiPresent: json['serai_present'] as bool? ?? false,
       );

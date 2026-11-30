@@ -7,27 +7,31 @@ import 'church_avatar.dart';
 import 'mere_badge.dart';
 import '../screens/a_propos_screen.dart';
 import '../screens/abonnement_screen.dart';
+import '../screens/annonces_screen.dart';
+import '../screens/annexes_screen.dart';
 import '../screens/file_hors_ligne_screen.dart';
 import '../screens/mes_eglises_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/paiements_screen.dart';
+import '../screens/qualite_bascule_screen.dart';
+import '../screens/rapports_recus_screen.dart';
 import '../screens/settings_screen.dart';
 
-/// Tiroir désengorgé (maquette Membres Finances, écran 20) :
-/// 7 entrées seulement, en deux sections (Outils, Compte), une par
-/// ligne avec un titre et un sous-titre, dans le style clair de la
-/// maquette d'Axel (14 novembre 2026) : icône violet profond sur fond
-/// teinté 6 %, titre semi-bold sombre, sous-titre atténué, petit
-/// chevron discret. Le fond est clair (thème du tiroir, blanc),
-/// jamais sombre : un texte sombre y est illisible. Une seule entrée
-/// par fonction, jamais de doublon avec la barre du bas (Accueil,
-/// Membres, Finances, Modules). Les fonctions retirées restent
+/// Tiroir désengorgé (maquette ESC, tiroir latéral) : surface plate
+/// façon Facebook, sections en cartes blanches à bordure, titres de
+/// section en petites majuscules atténuées. Trois sections :
+/// « Réseau & publications » (Mes annexes, Rapports reçus, Annonces
+/// récentes), « Outils », « Compte ». « Mes annexes » n’est plus dans
+/// la grille Modules (retrait T5b, décision d’Axel, 30 nov. 2026,
+/// 14 h 40) : elle se rejoint ici et depuis la section Mes annexes
+/// du tableau de bord, sans doublon. Le nombre d’annexes n’est pas
+/// dans l’état de l’application, donc pas de pastille sur l’entrée :
+/// l’écran charge la liste lui-même. Les fonctions retirées restent
 /// accessibles depuis leur écran parent : Cultes et Présences depuis
 /// Modules, Suivi pastoral, Rendez-vous, Prières, Serviteurs et
-/// Gouvernance depuis Modules, Rapports d'annexe et Mes annexes
-/// depuis le tableau de bord. La Plateforme a sa propre connexion,
-/// elle ne se rejoint pas depuis une église. L'en-tête montre
-/// l'église courante ; le toucher change d'église (même espace
+/// Gouvernance depuis Modules. La Plateforme a sa propre connexion,
+/// elle ne se rejoint pas depuis une église. L’en-tête montre
+/// l’église courante ; le toucher change d’église (même espace
 /// seulement, règle de bascule).
 class TiroirCourt extends StatelessWidget {
   /// Aller à un onglet de la barre du bas (0 Accueil, 1 Membres,
@@ -109,89 +113,48 @@ class TiroirCourt extends StatelessWidget {
     );
   }
 
-  /// Titre d'une section du tiroir (Outils, Compte) : petites
-  /// majuscules, comme SectionTitle.
+  /// Titre d’une section du tiroir : petites majuscules atténuées,
+  /// comme dans la maquette (texte secondaire, 11 px).
   Widget _titreSection(String titre) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(
         titre.toUpperCase(),
         style: const TextStyle(
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.bold,
-          color: AppTheme.violetProfond,
+          color: AppTheme.texteSecondaire,
           letterSpacing: 1.2,
         ),
       ),
     );
   }
 
-  /// Ligne inerte « À venir » (maquette, écran 20 : « Qualité et
-  /// bascule ») : même présentation qu'une entrée, sans chevron et
-  /// sans navigation, avec une pastille « À venir ».
-  Widget _entreeInerte({
-    required IconData icone,
-    required String titre,
-    required String sousTitre,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppTheme.violetProfond.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icone, color: AppTheme.violetProfond, size: 20),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titre,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.violetProfond,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sousTitre,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w400,
-                    color: AppTheme.texteSecondaire,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppTheme.orClair,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text(
-              'À venir',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.violetProfond,
-              ),
-            ),
-          ),
-        ],
+  /// Une section du tiroir : carte blanche à bordure claire, coins
+  /// arrondis, entrées séparées par un filet, comme la maquette.
+  Widget _carteSection(List<Widget> entrees) {
+    final enfants = <Widget>[];
+    for (var i = 0; i < entrees.length; i++) {
+      if (i > 0) {
+        enfants.add(const Divider(
+          color: AppTheme.bordure,
+          height: 1,
+          indent: 16,
+          endIndent: 16,
+        ));
+      }
+      enfants.add(entrees[i]);
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppTheme.bordure),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: enfants,
       ),
     );
   }
@@ -204,6 +167,8 @@ class TiroirCourt extends StatelessWidget {
         .where((v) => (v ?? '').isNotEmpty)
         .join(' · ');
     return Drawer(
+      elevation: 0,
+      backgroundColor: Colors.white,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -298,45 +263,76 @@ class TiroirCourt extends StatelessWidget {
             ),
           ),
           const Divider(color: AppTheme.bordure, height: 1),
-          _titreSection('Outils'),
-          _entree(
-            icone: Icons.notifications_outlined,
-            titre: 'Notifications',
-            sousTitre: 'Alertes et messages aux membres',
-            onTap: () => _ouvrir(context, const NotificationsScreen()),
-          ),
-          _entree(
-            icone: Icons.credit_card_outlined,
-            titre: 'Paiements automatiques',
-            sousTitre: 'Échéances programmées',
-            onTap: () => _ouvrir(context, const PaiementsScreen()),
-          ),
-          _entree(
-            icone: Icons.cloud_off_outlined,
-            titre: 'File hors ligne',
-            sousTitre: 'Actions en attente de synchronisation',
-            onTap: () =>
-                _ouvrir(context, const FileHorsLigneScreen()),
-          ),
-          _entreeInerte(
-            icone: Icons.verified_outlined,
-            titre: 'Qualité et bascule',
-            sousTitre: 'Contrôles et bascule de version',
-          ),
-          _titreSection('Compte'),
-          if (state.isAdmin)
+          _titreSection('Réseau & publications'),
+          _carteSection([
             _entree(
-              icone: Icons.payments_outlined,
-              titre: 'Mon abonnement',
-              sousTitre: 'État et renouvellement de l’abonnement',
-              onTap: () => _ouvrir(context, const AbonnementScreen()),
+              icone: Icons.account_tree_outlined,
+              titre: 'Mes annexes',
+              sousTitre: 'Réseau, transferts et rattachements',
+              onTap: () => _ouvrir(context, const AnnexesScreen()),
             ),
-          _entree(
-            icone: Icons.settings_outlined,
-            titre: 'Réglages',
-            sousTitre: 'Profil, clés, rôles et mode test',
-            onTap: () => _ouvrir(context, const SettingsScreen()),
-          ),
+            _entree(
+              icone: Icons.description_outlined,
+              titre: 'Rapports reçus',
+              sousTitre: 'Bilans envoyés par vos églises annexes',
+              onTap: () =>
+                  _ouvrir(context, const RapportsRecusScreen()),
+            ),
+            _entree(
+              icone: Icons.campaign_outlined,
+              titre: 'Annonces récentes',
+              sousTitre: 'Dernières annonces du réseau',
+              onTap: () => _ouvrir(context, const AnnoncesScreen()),
+            ),
+          ]),
+          _titreSection('Outils'),
+          _carteSection([
+            _entree(
+              icone: Icons.notifications_outlined,
+              titre: 'Notifications',
+              sousTitre: 'Alertes et messages aux membres',
+              onTap: () =>
+                  _ouvrir(context, const NotificationsScreen()),
+            ),
+            _entree(
+              icone: Icons.credit_card_outlined,
+              titre: 'Paiements automatiques',
+              sousTitre: 'Échéances programmées',
+              onTap: () => _ouvrir(context, const PaiementsScreen()),
+            ),
+            _entree(
+              icone: Icons.cloud_off_outlined,
+              titre: 'File hors ligne',
+              sousTitre: 'Actions en attente de synchronisation',
+              onTap: () =>
+                  _ouvrir(context, const FileHorsLigneScreen()),
+            ),
+            _entree(
+              icone: Icons.verified_outlined,
+              titre: 'Qualité et bascule',
+              sousTitre: 'Contrôles et bascule de version',
+              onTap: () =>
+                  _ouvrir(context, const QualiteBasculeScreen()),
+            ),
+          ]),
+          _titreSection('Compte'),
+          _carteSection([
+            if (state.isAdmin)
+              _entree(
+                icone: Icons.payments_outlined,
+                titre: 'Mon abonnement',
+                sousTitre: 'État et renouvellement de l’abonnement',
+                onTap: () =>
+                    _ouvrir(context, const AbonnementScreen()),
+              ),
+            _entree(
+              icone: Icons.settings_outlined,
+              titre: 'Réglages et confidentialité',
+              sousTitre: 'Profil, clés, rôles et paramètres',
+              onTap: () => _ouvrir(context, const SettingsScreen()),
+            ),
+          ]),
+          const SizedBox(height: 12),
           const Divider(color: AppTheme.bordure, height: 1),
           _entree(
             icone: Icons.info_outline,

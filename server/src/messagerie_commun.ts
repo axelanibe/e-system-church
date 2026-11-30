@@ -29,7 +29,8 @@ export async function estParticipantActif(
     `SELECT 1 FROM conversation_participants cp
       JOIN conversations c ON c.id = cp.conversation_id
      WHERE cp.conversation_id = $1 AND c.church_id = $2
-       AND cp.member_id = $3 AND cp.is_active = true`,
+       AND cp.member_id = $3 AND cp.is_active = true
+       AND (c.date_fin IS NULL OR c.date_fin > now())`,
     [conversationId, churchId, memberId],
   );
   return rows.length > 0;

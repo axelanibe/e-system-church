@@ -17,8 +17,8 @@ import 'member_form_screen.dart';
 import 'import_membres_screen.dart';
 import 'visiteurs_screen.dart';
 
-/// Membres de mon église, en 4 onglets (maquette, écran 1) : Liste,
-/// Fiche, Familles, Anniversaires. L'onglet Fréquentation a été
+/// Membres de mon église, en 5 onglets (maquette, écran 1) : Liste,
+/// Fiche, Familles, Cellules, Anniversaires. L'onglet Fréquentation a été
 /// retiré (décision d'Axel) : les présences restent suivies depuis
 /// l'écran Présences (pointage de culte) et la fiche de chaque
 /// membre garde sa carte Fréquentation.
@@ -55,7 +55,7 @@ class _MembresScreenState extends State<MembresScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _tabController.addListener(() {
       final i = _tabController.index;
       if (i != _tabIndex) setState(() => _tabIndex = i);
@@ -535,6 +535,50 @@ class _MembresScreenState extends State<MembresScreen>
     );
   }
 
+  /// Onglet Cellules (maquette, écran 1) : il n’existe aucune
+  /// notion de cellule dans le code — ni table, ni route, ni modèle.
+  /// La seule occurrence du mot est l’étape pastorale
+  /// « intégration en cellule » (parcours pastoral), qui n’est pas
+  /// une cellule listable. Les départements existent, mais ce sont
+  /// des ministères, pas des cellules de maison : on ne les liste
+  /// pas ici sous un faux nom. État vide honnête de la maquette.
+  Widget _cellulesTab() {
+    return const SingleChildScrollView(
+      padding: EdgeInsets.all(24),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.home_outlined,
+              size: 26,
+              color: AppTheme.violetProfond,
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Aucune cellule.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.violetProfond,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Les cellules de maison et groupes de proximité apparaîtront ici.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppTheme.violetProfond,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Onglet Anniversaires : la liste des anniversaires 30 jours
   /// (même Future, mêmes items que l'ancienne carte au-dessus de la
   /// liste), en plein onglet.
@@ -636,7 +680,7 @@ class _MembresScreenState extends State<MembresScreen>
     return Scaffold(
       body: Column(
         children: [
-          // Bandeau violet (même style que FamillesScreen) : 4 onglets,
+          // Bandeau violet (même style que FamillesScreen) : 5 onglets,
           // indicateur or, défilant sur téléphone étroit. Le titre
           // « Membres » est déjà dans l'en-tête clair de la coque
           // (HomeScreen), on ne le duplique pas ici.
@@ -661,6 +705,7 @@ class _MembresScreenState extends State<MembresScreen>
                 Tab(text: 'Liste'),
                 Tab(text: 'Fiche'),
                 Tab(text: 'Familles'),
+                Tab(text: 'Cellules'),
                 Tab(text: 'Anniversaires'),
               ],
             ),
@@ -674,6 +719,7 @@ class _MembresScreenState extends State<MembresScreen>
                 // Familles sans boutons de création (maquette écran
                 // 1) : la création se fait dans l'écran Départements.
                 const FamillesScreen(masquerCreation: true),
+                _cellulesTab(),
                 _anniversairesTab(),
               ],
             ),

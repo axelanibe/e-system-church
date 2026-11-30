@@ -39,7 +39,7 @@ export function registerCultesRoutes(app: FastifyInstance, db: Pool) {
   registerCrud(app, db, {
     base: "/cultes",
     table: "cultes",
-    columns: ["culte_type_id", "titre", "date_heure", "lieu", "orateur", "theme"],
+    columns: ["culte_type_id", "titre", "date_heure", "lieu", "orateur", "theme", "moderateur"],
     createSchema: z.object({
       culte_type_id: uuid.optional(),
       titre: z.string().min(2).max(200),
@@ -47,6 +47,7 @@ export function registerCultesRoutes(app: FastifyInstance, db: Pool) {
       lieu: z.string().max(200).optional(),
       orateur: z.string().max(200).optional(),
       theme: z.string().max(300).optional(),
+      moderateur: z.string().max(200).optional(),
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,

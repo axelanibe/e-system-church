@@ -202,6 +202,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       // seconde grille (totaux par type : dîmes,
                       // offrandes, dons, dépenses), absente de la
                       // maquette, est supprimée. E8.
+                      // Outils & suivis annexes (maquette, vue 3) :
+                      // accordéon au-dessus de l'historique. Les 9
+                      // lignes ouvrent leurs écrans existants, rien
+                      // de nouveau à créer. « Finances des annexes »
+                      // ne s'affiche que pour une église mère : une
+                      // annexe voit donc 8 lignes.
+                      ExpansionTile(
+                        title: Text(
+                          'Outils & suivis annexes (${(state.church?.isMere ?? false) ? 9 : 8})',
+                          style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: const Text(
+                          'Campagnes, promesses, dons en nature, budgets, dépenses…',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        children: [
                       Card(
                         child: ListTile(
                           leading: const Icon(Icons.volunteer_activism_outlined),
@@ -371,6 +389,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             );
                           },
                         ),
+                      ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       if (page.contributions.isEmpty)

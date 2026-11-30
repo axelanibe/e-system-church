@@ -42,7 +42,19 @@ const creerConversationSchema = z.object({
   type: z.enum(TYPES_CONVERSATION),
   title: z.string().max(200).optional(),
   participant_member_ids: z.array(uuid).min(1),
+  duree_type: z.enum(["permanent", "temporaire"]).optional().default("permanent"),
+  duree_mois: z.number().int().min(1).max(24).optional(),
 });
+
+/** Date de fin d'un groupe temporaire : création + [mois] mois. */
+function ajouterMois(depart: Date, mois: number): Date {
+  const fin = new Date(depart);
+  fin.setMonth(fin.getMonth() + mois);
+  return fin;
+}
+
+/** Filtre de lecture : un groupe expiré est masqué, jamais supprimé ici. */
+const FILTRE_NON_EXPIRE = `(c.date_fin IS NULL OR c.date_fin > now())`;
 
 const envoyerMessageSchema = z.object({
   content: z.string().min(1).max(5000),
@@ -157,6 +169,28 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
             message: "Une conversation directe compte exactement 2 participants.",
           });
         }
+        // Durée : seulement pour les groupes. Un groupe temporaire
+        // exige sa durée en mois ; la date de fin est calculée par le
+        // serveur, jamais fournie par le client.
+        const estGroupe =
+          parsed.data.type === "groupe_departement" ||
+          parsed.data.type === "groupe_eglise";
+        if (!estGroupe && parsed.data.duree_type === "temporaire") {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Seul un groupe peut être temporaire.",
+          });
+        }
+        if (parsed.data.duree_type === "temporaire" && parsed.data.duree_mois == null) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Un groupe temporaire exige sa durée en mois.",
+          });
+        }
+        const dateFin =
+          parsed.data.duree_type === "temporaire" && parsed.data.duree_mois != null
+            ? ajouterMois(new Date(), parsed.data.duree_mois)
+            : null;
         // Tous les participants doivent être des membres de l'église.
         const { rows: membresRows } = await db.query<{ id: string }>(
           `SELECT id FROM members WHERE church_id = $1 AND id = ANY($2)`,
@@ -173,10 +207,17 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
         try {
           await client.query("BEGIN");
           const { rows } = await client.query(
-            `INSERT INTO conversations (church_id, type, title, created_by)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, type, title, created_at`,
-            [churchId, parsed.data.type, parsed.data.title ?? null, memberId],
+            `INSERT INTO conversations (church_id, type, title, created_by, duree_type, date_fin)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id, type, title, created_at, duree_type, date_fin`,
+            [
+              churchId,
+              parsed.data.type,
+              parsed.data.title ?? null,
+              memberId,
+              parsed.data.duree_type,
+              dateFin?.toISOString() ?? null,
+            ],
           );
           const conversation = rows[0];
           for (const pid of participantIds) {
@@ -210,10 +251,12 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
         const memberId = await ficheMembre(db, req.session.userId);
         if (!memberId) return reply.send([]);
         const { rows } = await db.query(
-          `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at
+          `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at,
+                  c.duree_type, c.date_fin
              FROM conversations c
              JOIN conversation_participants cp ON cp.conversation_id = c.id
             WHERE c.church_id = $1 AND cp.member_id = $2 AND cp.is_active = true
+              AND ${FILTRE_NON_EXPIRE}
             ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`,
           [req.session.churchId, memberId],
         );
@@ -242,8 +285,9 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
         }
         const { rows } = await db.query(
-          `SELECT id, type, title, created_at, last_message_at
-             FROM conversations WHERE id = $1 AND church_id = $2`,
+          `SELECT id, type, title, created_at, last_message_at, duree_type, date_fin
+             FROM conversations WHERE id = $1 AND church_id = $2
+              AND (date_fin IS NULL OR date_fin > now())`,
           [id, req.session.churchId],
         );
         if (rows.length === 0) {

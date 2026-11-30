@@ -38,6 +38,9 @@ const parametresSchema = z.object({
   transparence_visible_membres: z.boolean().optional(),
   seuil_inactivite_semaines: z.number().int().min(1).max(52).optional(),
   seuil_baisse_contributions_pct: z.number().int().min(0).max(100).optional(),
+  // T4 (maquette admin ESC) : canal de version de l’église, stable
+  // par défaut. Le canal Bêta ne reçoit pas encore de build distinct.
+  canal_version: z.enum(["stable", "beta"]).optional(),
 });
 
 const roleSchema = z.object({

@@ -28,16 +28,15 @@ import { gardeMessagerie } from "./messagerie.js";
  *   routes d'audit ; l'identité du rapporteur n'est jamais montrée
  *   à la personne signalée (ni dans la liste, ni dans mes-sanctions).
  *
- * Motifs : l'enum de la migration 034 en compte 7 (les 3 motifs
- * propres à Connexion Prophétique — erreur doctrinale, trafic
- * d'influence, mauvaise gestion des finances — n'y figurent pas ;
- * les ajouter exigerait une migration qui élargit le CHECK de
- * reports.reason, tranche à part).
+ * Motifs : l'enum de la migration 034 en comptait 7 ; la migration 049
+ * (tranche T8, maquette admin ESC) ajoute les 3 motifs propres à
+ * Connexion Prophétique — erreur doctrinale, trafic d'influence,
+ * mauvaise gestion des finances — pour arriver à parité (10 motifs).
  */
 
 const uuid = z.string().uuid();
 
-/** Motifs de signalement, enum de reports.reason (migration 034). */
+/** Motifs de signalement, enum de reports.reason (migrations 034 et 049). */
 const MOTIFS_SIGNALEMENT = [
   "harassment",
   "hate_speech",
@@ -45,6 +44,9 @@ const MOTIFS_SIGNALEMENT = [
   "misinformation",
   "spam",
   "child_safety",
+  "doctrinal_error",
+  "influence_peddling",
+  "financial_mismanagement",
   "other",
 ] as const;
 

@@ -11,6 +11,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/dialog_helpers.dart';
 import 'medias_screen.dart';
+import 'rapports_culte_activite_screen.dart';
 
 /// Module 2 — Cultes et programmes : types de culte, cultes (avec ordre
 /// du culte en détail) et événements spéciaux.
@@ -587,7 +588,11 @@ class _CultesScreenState extends State<CultesScreen> {
 
 /// Formulaire « Nouveau culte » (maquette, écran 26) : Date et Heure
 /// séparées, Lieu, Conducteur choisi dans la liste des membres
-/// (obligatoire, son nom est stocké dans le champ `orateur` existant),
+/// (obligatoire, son nom est stocké dans le champ `orateur` existant :
+/// le Conducteur EST l'orateur, aucun second champ Orateur),
+/// Thème facultatif (texte libre, champ `theme` existant),
+/// Modérateur facultatif choisi dans la liste des membres
+/// (migration 045, champ `moderateur`),
 /// bouton « Créer le culte ». Pas de champ Titre dans la maquette :
 /// le titre est dérivé du jour (« Culte du dimanche »), le serveur
 /// l'exige. Pas de champ Programme : ni le modèle de culte ni le
@@ -610,7 +615,9 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
   final dateController = TextEditingController();
   final heureController = TextEditingController();
   final lieuController = TextEditingController();
+  final themeController = TextEditingController();
   String? conducteurId;
+  String? moderateurId;
   Future<Member> creerMembre({
     required String fullName,
     String? phone,
@@ -625,7 +632,8 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
       const Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: Text(
-          'Programmer un culte : date, heure, lieu et conducteur.',
+          'Programmer un culte : date, heure, lieu, conducteur, thème et '
+          'modérateur.',
           style: TextStyle(fontSize: 12.5),
         ),
       ),
@@ -638,6 +646,12 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
           label: 'Lieu *',
           hintText: 'Lieu du culte',
           aide: 'Ex. Temple principal'),
+      dialogTextField(
+        controller: themeController,
+        label: 'Thème',
+        hintText: 'Thème du culte',
+        aide: 'Ex. La foi qui déplace les montagnes',
+      ),
       ChampMembreChoisirCreer(
         membres: membres,
         valeur: conducteurId,
@@ -648,6 +662,16 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
         obligatoire: true,
         aide: 'Qui conduit ce culte ? Choisissez un membre de la base, '
             'ou créez-le sur place s’il n’y est pas encore.',
+      ),
+      ChampMembreChoisirCreer(
+        membres: membres,
+        valeur: moderateurId,
+        onChanged: (v) => moderateurId = v,
+        onCreerMembre: creerMembre,
+        onMembreCree: (m) => membres.add(m),
+        label: 'Modérateur',
+        aide: 'Qui modère ce culte ? Facultatif, choisissez un membre '
+            'de la base, ou créez-le sur place s’il n’y est pas encore.',
       ),
     ],
     isValid: () =>
@@ -662,12 +686,19 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
         final date = parseDate(dateController.text.trim())!;
         final conducteur =
             membres.firstWhere((m) => m.id == conducteurId);
+        final moderateur = moderateurId == null
+            ? null
+            : membres.firstWhere((m) => m.id == moderateurId);
         await api.createCulte(
           titre: 'Culte du ${_nomJour(date.weekday % 7)}',
           dateHeure:
               '${dateController.text.trim()} ${heureController.text.trim()}',
           lieu: lieuController.text.trim(),
           orateur: conducteur.fullName,
+          theme: themeController.text.trim().isEmpty
+              ? null
+              : themeController.text.trim(),
+          moderateur: moderateur?.fullName,
         );
         if (context.mounted) showSuccess(context, 'Culte créé.');
         onCree?.call();
@@ -787,6 +818,23 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 ),
                 if (culte.orateur != null) Text('Orateur : ${culte.orateur}'),
                 if (culte.theme != null) Text('Thème : ${culte.theme}'),
+                if (culte.moderateur != null)
+                  Text('Modérateur : ${culte.moderateur}'),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => NouveauRapportCulteActiviteScreen(
+                          cultePreselectionne: culte,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.assignment_outlined, size: 18),
+                    label: const Text('Rédiger le rapport'),
+                  ),
+                ),
               ],
             ),
           ),

@@ -364,9 +364,9 @@ async function main() {
     const mauvaisMotif = await appel('POST', '/messagerie/signalements', jetonAdminB, {
       target_type: 'message',
       target_id: m5Id,
-      reason: 'erreur_doctrinale',
+      reason: 'motif_inconnu',
     });
-    verifier('motif hors enum 034 = 400', mauvaisMotif.statut === 400, mauvaisMotif.texte);
+    verifier('motif hors enum = 400', mauvaisMotif.statut === 400, mauvaisMotif.texte);
     const tropLongue = await appel('POST', '/messagerie/signalements', jetonAdminB, {
       target_type: 'message',
       target_id: m5Id,
@@ -468,6 +468,30 @@ async function main() {
     );
     const listeFiltreMauvais = await appel('GET', '/messagerie/signalements?statut=bogus', jetonAdminB);
     verifier('filtre statut invalide = 400', listeFiltreMauvais.statut === 400, listeFiltreMauvais.texte);
+
+    // Parité CP (migration 049, tranche T8) : les 3 motifs ajoutés sont
+    // acceptés au signalement, et le filtre ?motif= les retrouve.
+    for (const motif of ['doctrinal_error', 'influence_peddling', 'financial_mismanagement']) {
+      const signale = await appel('POST', '/messagerie/signalements', jetonAdminB, {
+        target_type: 'message',
+        target_id: m5Id,
+        reason: motif,
+      });
+      verifier(
+        `signalement motif ${motif} = 201`,
+        signale.statut === 201 && signale.json?.reason === motif,
+        signale.texte.slice(0, 200),
+      );
+    }
+    const filtreDoctrinal = await appel('GET', '/messagerie/signalements?motif=doctrinal_error', jetonAdminB);
+    verifier(
+      'filtre motif=doctrinal_error : 1 signalement',
+      filtreDoctrinal.statut === 200 &&
+        Array.isArray(filtreDoctrinal.json) &&
+        filtreDoctrinal.json.length === 1 &&
+        filtreDoctrinal.json[0]?.reason === 'doctrinal_error',
+      filtreDoctrinal.texte.slice(0, 200),
+    );
     const detailMere = await appel('GET', `/messagerie/signalements/${signalementMereId}`, jetonAdminA);
     verifier(
       'admin A lit le détail transmis (lecture seule, sans reporter_nom)',
