@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 import '../models/confiance.dart';
 import '../models/paiements.dart';
 import '../models/parametres.dart';
@@ -357,8 +358,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: AppTheme.orClair,
-        child: Icon(icone, color: AppTheme.orFonce),
+        backgroundColor: PaletteAdmin.orClair,
+        child: Icon(icone, color: PaletteAdmin.or),
       ),
       title: Text(
         titre,
@@ -391,7 +392,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// maquette, onglet Sécurité).
   Widget _pastilleEtat(bool actif) {
     final couleur =
-        actif ? AppTheme.vertFonce : Theme.of(context).colorScheme.onSurfaceVariant;
+        actif ? PaletteAdmin.vert : Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
@@ -485,6 +486,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: _rechercheRolesController,
           onChanged: (v) => setState(() => _queryRoles = v.trim()),
           label: 'Rechercher un utilisateur',
+          // Maquette ESC (T2 icônes) : SVG recherche.
+          iconePrefixe: const IconeAdmin(nom: 'recherche'),
         ),
         FutureBuilder<List<RoleEglise>>(
           future: _rolesFuture,
@@ -1206,7 +1209,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
   /// Pastille « Configuré » / « Non configuré » d'un accordéon.
   Widget _pastilleCle(bool configure) {
     final couleur = configure
-        ? AppTheme.vertFonce
+        ? PaletteAdmin.vert
         : Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),

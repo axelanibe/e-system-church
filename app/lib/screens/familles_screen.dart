@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 import '../models/membres_complement.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
@@ -274,8 +275,12 @@ class _FamillesScreenState extends State<FamillesScreen> {
   /// titre et piste vers le bouton + du bas. La création se fait par
   /// le bouton flottant, toujours visible. Il est défilant : sur un
   /// petit écran, les textes ne se chevauchent pas.
+  ///
+  /// [icone] est un widget (SVG [IconeAdmin] de la maquette ESC,
+  /// T2 icônes), pas un [IconData], pour rendre le SVG avec sa
+  /// couleur et sa taille.
   Widget _etatVide({
-    required IconData icon,
+    required Widget icone,
     required String message,
     String? hint,
     // Maquette écran 4 : titre 14 px (familles), 13 px pour la ligne
@@ -296,11 +301,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                   color: AppTheme.violetProfond.withValues(alpha: 0.06),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  icon,
-                  size: 40,
-                  color: AppTheme.violetProfond,
-                ),
+                child: icone,
               ),
               const SizedBox(height: 16),
               Text(
@@ -362,7 +363,13 @@ class _FamillesScreenState extends State<FamillesScreen> {
               }
               if (familles.isEmpty) {
                 return _etatVide(
-                  icon: Icons.family_restroom_outlined,
+                  // Maquette ESC (T2 icônes) : SVG utilisateurs pour
+                  // l'état vide « Aucune famille ».
+                  icone: const IconeAdmin(
+                    nom: 'utilisateurs',
+                    couleur: AppTheme.violetProfond,
+                    taille: 40,
+                  ),
                   message: snapshot.data!.isEmpty
                       ? 'Aucune famille'
                       : 'Aucune famille ne correspond à la recherche.',
@@ -439,7 +446,13 @@ class _FamillesScreenState extends State<FamillesScreen> {
               }
               if (items.isEmpty) {
                 return _etatVide(
-                  icon: Icons.groups_outlined,
+                  // Maquette ESC (T2 icônes) : SVG accueil pour
+                  // l'état vide « Aucune cellule. ».
+                  icone: const IconeAdmin(
+                    nom: 'accueil',
+                    couleur: AppTheme.violetProfond,
+                    taille: 40,
+                  ),
                   message: snapshot.data!.isEmpty
                       ? 'Aucune cellule.'
                       : 'Aucune cellule ne correspond à la recherche.',
@@ -556,11 +569,12 @@ class _FamillesScreenState extends State<FamillesScreen> {
                                   .withValues(alpha: 0.7),
                               fontSize: 16,
                             ),
-                            prefixIcon: Icon(
-                              Icons.search,
-                              color: AppTheme.violetProfond
+                            // Maquette ESC (T2 icônes) : SVG recherche.
+                            prefixIcon: IconeAdmin(
+                              nom: 'recherche',
+                              couleur: AppTheme.violetProfond
                                   .withValues(alpha: 0.7),
-                              size: 20,
+                              taille: 20,
                             ),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
@@ -624,7 +638,9 @@ class _FamillesScreenState extends State<FamillesScreen> {
                     if (context.mounted) showApiError(context, e);
                   }
                 },
-                icon: const Icon(Icons.add),
+                // Maquette ESC (T2 icônes) : SVG plus pour le bouton
+                // de création Famille / Cellule.
+                icon: const IconeAdmin(nom: 'plus'),
                 label: Text(
                   _tab == 0 ? 'Famille' : 'Cellule',
                   style: const TextStyle(fontSize: 13.5),

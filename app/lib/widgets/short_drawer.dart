@@ -68,10 +68,10 @@ class TiroirCourt extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.violetProfond.withValues(alpha: 0.06),
+                color: PaletteAdmin.violet.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icone, color: AppTheme.violetProfond, size: 20),
+              child: Icon(icone, color: PaletteAdmin.violet, size: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -85,7 +85,7 @@ class TiroirCourt extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -96,7 +96,7 @@ class TiroirCourt extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w400,
-                      color: AppTheme.texteSecondaire,
+                      color: PaletteAdmin.texteAttenue,
                     ),
                   ),
                 ],
@@ -104,7 +104,7 @@ class TiroirCourt extends StatelessWidget {
             ),
             const Icon(
               Icons.chevron_right_rounded,
-              color: AppTheme.texteSecondaire,
+              color: PaletteAdmin.texteAttenue,
               size: 18,
             ),
           ],
@@ -123,7 +123,7 @@ class TiroirCourt extends StatelessWidget {
         style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
-          color: AppTheme.texteSecondaire,
+          color: PaletteAdmin.texteAttenue,
           letterSpacing: 1.2,
         ),
       ),
@@ -137,7 +137,7 @@ class TiroirCourt extends StatelessWidget {
     for (var i = 0; i < entrees.length; i++) {
       if (i > 0) {
         enfants.add(const Divider(
-          color: AppTheme.bordure,
+          color: PaletteAdmin.bordure,
           height: 1,
           indent: 16,
           endIndent: 16,
@@ -149,7 +149,7 @@ class TiroirCourt extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: AppTheme.bordure),
+        border: Border.all(color: PaletteAdmin.bordure),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -187,7 +187,7 @@ class TiroirCourt extends StatelessWidget {
                       const Spacer(),
                       IconButton(
                         icon: const Icon(Icons.close,
-                            color: AppTheme.violetProfond),
+                            color: PaletteAdmin.violet),
                         tooltip: 'Fermer',
                         onPressed: () => Navigator.of(context).pop(),
                       ),
@@ -215,7 +215,7 @@ class TiroirCourt extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       // Maquette, écran 20 : 12 px.
-                      style: AppTheme.styleCode.copyWith(fontSize: 12),
+                      style: AppTheme.styleCode.copyWith(fontSize: 12, color: PaletteAdmin.violet),
                     ),
                   Text(
                     state.user?.fullName ?? '',
@@ -236,7 +236,7 @@ class TiroirCourt extends StatelessWidget {
                         .textTheme
                         .bodySmall
                         ?.copyWith(
-                            color: AppTheme.texteSecondaire,
+                            color: PaletteAdmin.texteAttenue,
                             fontSize: 12),
                   ),
                   const SizedBox(height: 8),
@@ -245,13 +245,13 @@ class TiroirCourt extends StatelessWidget {
                       Icon(
                         Icons.swap_horiz_outlined,
                         size: 16,
-                        color: AppTheme.violetProfond,
+                        color: PaletteAdmin.violet,
                       ),
                       SizedBox(width: 6),
                       Text(
                         'Changer d’église',
                         style: TextStyle(
-                          color: AppTheme.texteSecondaire,
+                          color: PaletteAdmin.texteAttenue,
                           // Maquette, écran 20 : 12,5 px.
                           fontSize: 12.5,
                         ),
@@ -262,7 +262,7 @@ class TiroirCourt extends StatelessWidget {
               ),
             ),
           ),
-          const Divider(color: AppTheme.bordure, height: 1),
+          const Divider(color: PaletteAdmin.bordure, height: 1),
           _titreSection('Réseau & publications'),
           _carteSection([
             _entree(
@@ -333,7 +333,7 @@ class TiroirCourt extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 12),
-          const Divider(color: AppTheme.bordure, height: 1),
+          const Divider(color: PaletteAdmin.bordure, height: 1),
           _entree(
             icone: Icons.info_outline,
             titre: 'À propos de e-System Church',
@@ -341,13 +341,13 @@ class TiroirCourt extends StatelessWidget {
             onTap: () => _ouvrir(context, const AProposScreen()),
           ),
           ListTile(
-            leading: const Icon(Icons.logout, color: AppTheme.rougeErreur),
+            leading: const Icon(Icons.logout, color: PaletteAdmin.rouge),
             title: const Text(
               'Se déconnecter',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: AppTheme.rougeErreur,
+                color: PaletteAdmin.rouge,
                 fontSize: 13.5,
                 fontWeight: FontWeight.bold,
               ),

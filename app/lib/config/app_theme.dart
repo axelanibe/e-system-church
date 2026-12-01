@@ -435,3 +435,61 @@ abstract final class PaletteMembre {
   /// et les accents dorés du héros.
   static const Color orSurViolet = Color(0xFFFFD968);
 }
+
+/// Palette de l'espace admin, maquette interactive ESC (T1
+/// couleurs, 30 novembre 2026) : elle remplace la palette du logo
+/// dans les écrans admin seulement, l'espace membre garde
+/// [PaletteMembre] et le thème global [AppTheme] n'est pas touché.
+/// Jetons comptés dans la maquette (sha256 593b1e1c) : violet
+/// #2D0A5E, violet secondaire #3D127C, violet foncé #1E1035, or
+/// #E5A910, texte #1A1423, atténué #5E586B, bordures #E7E1F2,
+/// surfaces #F3EEFA et #F8F6FC, or clair #FFFBEB, vert #15803D et
+/// fond vert #ECFDF3, rouge #B91C1C et fond rouge #FEF2F2, ambre
+/// #B45309.
+abstract final class PaletteAdmin {
+  /// Violet, primaire admin : AppBar, boutons, texte principal.
+  static const Color violet = Color(0xFF2D0A5E);
+
+  /// Violet secondaire, second arrêt des dégradés.
+  static const Color violetSecondaire = Color(0xFF3D127C);
+
+  /// Violet foncé, fonds sombres.
+  static const Color violetFonce = Color(0xFF1E1035);
+
+  /// Or, accent : boutons d'action, pastilles, détails.
+  static const Color or = Color(0xFFE5A910);
+
+  /// Texte principal sur fond clair.
+  static const Color texte = Color(0xFF1A1423);
+
+  /// Texte atténué sur fond clair.
+  static const Color texteAttenue = Color(0xFF5E586B);
+
+  /// Bordures claires, champs et cartes.
+  static const Color bordure = Color(0xFFE7E1F2);
+
+  /// Surface douce, cartes et fonds secondaires.
+  static const Color surfaceDouce = Color(0xFFF3EEFA);
+
+  /// Fond des écrans admin.
+  static const Color fond = Color(0xFFF8F6FC);
+
+  /// Or clair, fonds doux (badges, cartes d'attention).
+  static const Color orClair = Color(0xFFFFFBEB);
+
+  /// Vert, succès et états positifs.
+  static const Color vert = Color(0xFF15803D);
+
+  /// Fond vert, pastilles de succès.
+  static const Color fondVert = Color(0xFFECFDF3);
+
+  /// Rouge, erreurs et alertes seulement.
+  static const Color rouge = Color(0xFFB91C1C);
+
+  /// Fond rouge, pastilles d'erreur.
+  static const Color fondRouge = Color(0xFFFEF2F2);
+
+  /// Ambre, textes d'attention sur fond clair (l'or ne porte pas
+  /// le texte courant).
+  static const Color ambre = Color(0xFFB45309);
+}

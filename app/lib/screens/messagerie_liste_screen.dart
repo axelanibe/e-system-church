@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 import '../models/member.dart';
 import '../models/messagerie.dart';
 import '../services/messagerie_lecture_service.dart';
@@ -199,12 +200,13 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
               // la messagerie, aussi dans chaque conversation.
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(3),
-                child: Container(height: 3, color: AppTheme.or),
+                child: Container(height: 3, color: PaletteAdmin.or),
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _nouvelleConversation,
-        icon: const Icon(Icons.add),
+        // Maquette ESC (T2 icônes) : SVG plus pour « Nouveau ».
+        icon: const IconeAdmin(nom: 'plus'),
         label: const Text('Nouvelle conversation'),
       ),
       body: _chargement
@@ -228,8 +230,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
-                              AppTheme.violetProfond,
-                              AppTheme.violetSecondaire,
+                              PaletteAdmin.violet,
+                              PaletteAdmin.violetSecondaire,
                             ],
                           ),
                         ),
@@ -237,7 +239,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                           children: [
                             const Icon(
                               Icons.chat_bubble_outline,
-                              color: AppTheme.or,
+                              color: PaletteAdmin.or,
                               size: 20,
                             ),
                             const SizedBox(width: 10),
@@ -253,7 +255,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.bold,
                                         color: totalNonLus > 0
-                                            ? AppTheme.or
+                                            ? PaletteAdmin.or
                                             : Colors.white,
                                       ),
                                     ),
@@ -279,7 +281,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                           controller: _rechercheController,
                           decoration: const InputDecoration(
                             hintText: 'Rechercher une conversation…',
-                            prefixIcon: Icon(Icons.search),
+                            prefixIcon: IconeAdmin(nom: 'recherche'),
                           ),
                           textInputAction: TextInputAction.search,
                           onChanged: (valeur) =>
@@ -307,15 +309,15 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                   child: ChoiceChip(
                                     label: Text(libelle),
                                     selected: _filtre == valeur,
-                                    selectedColor: AppTheme.violetProfond,
+                                    selectedColor: PaletteAdmin.violet,
                                     backgroundColor: Colors.white,
                                     side: const BorderSide(
-                                      color: AppTheme.bordure,
+                                      color: PaletteAdmin.bordure,
                                     ),
                                     labelStyle: TextStyle(
                                       color: _filtre == valeur
                                           ? Colors.white
-                                          : AppTheme.violetProfond,
+                                          : PaletteAdmin.violet,
                                     ),
                                     onSelected: (_) => setState(
                                       () => _filtre = valeur,
@@ -403,7 +405,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                           begin: Alignment.topLeft,
                                           end: Alignment.bottomRight,
                                           colors: [
-                                            AppTheme.violetProfond,
+                                            PaletteAdmin.violet,
                                             AppTheme.violetVif,
                                           ],
                                         ),
@@ -414,7 +416,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 15,
-                                          color: AppTheme.or,
+                                          color: PaletteAdmin.or,
                                         ),
                                       ),
                                     ),
@@ -440,7 +442,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                           ),
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: AppTheme.violetProfond
+                                            color: PaletteAdmin.violet
                                                 .withValues(alpha: 0.75),
                                           ),
                                         ),
@@ -469,7 +471,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                                 vertical: 2,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: AppTheme.orClair,
+                                                color: PaletteAdmin.orClair,
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                               ),
@@ -479,7 +481,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                                 style: const TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.bold,
-                                                  color: AppTheme.orFonce,
+                                                  color: PaletteAdmin.ambre,
                                                 ),
                                               ),
                                             ),
@@ -502,7 +504,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                                       : FontWeight.normal,
                                                   color: conversation.nonLus >
                                                           0
-                                                      ? AppTheme.violetProfond
+                                                      ? PaletteAdmin.violet
                                                       : AppTheme
                                                           .texteSecondaire,
                                                 ),
@@ -522,7 +524,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                                   vertical: 2,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: AppTheme.or,
+                                                  color: PaletteAdmin.or,
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                           10),

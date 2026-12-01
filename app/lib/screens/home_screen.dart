@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_bottom_bar.dart';
+import '../widgets/bouton_messagerie_entete.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_clair.dart';
 import '../widgets/short_drawer.dart';
@@ -116,26 +118,28 @@ class _HomeScreenState extends State<HomeScreen> {
     // « Finances », « Modules », « Messagerie ». Les titres complets
     // restent dans _titles. Chaque module est joignable par le tiroir, une
     // seule entrée par fonctionnalité, jamais par une grille.
+    // Maquette ESC (T2 icônes) : un SVG par destination, même
+    // icône sélectionnée ou non, la couleur vient du thème.
     const destinations = [
       NavigationDestination(
-          icon: Icon(Icons.dashboard_outlined),
-          selectedIcon: Icon(Icons.dashboard),
+          icon: IconeAdmin(nom: 'grille'),
+          selectedIcon: IconeAdmin(nom: 'grille'),
           label: 'Accueil'),
       NavigationDestination(
-          icon: Icon(Icons.people_outlined),
-          selectedIcon: Icon(Icons.people),
+          icon: IconeAdmin(nom: 'membres'),
+          selectedIcon: IconeAdmin(nom: 'membres'),
           label: 'Membres'),
       NavigationDestination(
-          icon: Icon(Icons.account_balance_wallet_outlined),
-          selectedIcon: Icon(Icons.account_balance_wallet),
+          icon: IconeAdmin(nom: 'portefeuille'),
+          selectedIcon: IconeAdmin(nom: 'portefeuille'),
           label: 'Finances'),
       NavigationDestination(
-          icon: Icon(Icons.grid_view_outlined),
-          selectedIcon: Icon(Icons.grid_view),
+          icon: IconeAdmin(nom: 'cube'),
+          selectedIcon: IconeAdmin(nom: 'cube'),
           label: 'Modules'),
       NavigationDestination(
-          icon: Icon(Icons.chat_bubble_outline),
-          selectedIcon: Icon(Icons.chat_bubble),
+          icon: IconeAdmin(nom: 'discussion'),
+          selectedIcon: IconeAdmin(nom: 'discussion'),
           label: 'Messagerie'),
     ];
 
@@ -148,8 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
     Widget iconeAvecBadge(Widget icone) {
       if (_messagesNonLus <= 0) return icone;
       return Badge(
-        backgroundColor: AppTheme.or,
-        textColor: AppTheme.violetProfond,
+        backgroundColor: PaletteAdmin.or,
+        textColor: PaletteAdmin.violet,
         label: Text(
           '$_messagesNonLus',
           style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
@@ -190,6 +194,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 EnTeteClair(
                   titre: _titles[courant],
                   tailleTitre: _taillesTitre[courant],
+                  // Maquette ESC (T3 en-tête) : bouton Messagerie en
+                  // en-tête sur les 5 onglets, il ouvre l'onglet
+                  // Messagerie (index 4), sans pousser un écran.
+                  actions: [
+                    BoutonMessagerieEnTete(
+                      nonLus: _messagesNonLus,
+                      onPressed: () => _aller(4),
+                    ),
+                  ],
+                  // Maquette ESC (T1 couleurs) : fond et bordure de
+                  // l'espace admin, l'espace membre garde ses défauts.
+                  couleurFond: PaletteAdmin.fond,
+                  couleurBordure: PaletteAdmin.bordure,
                   // Maquette : sous-titre 12,5 px EXPL sur Membres
                   // (« Registre des membres et des familles. ») et
                   // sur Finances (« Contributions, caisse et clôtures
@@ -201,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           : null,
                   leading: Builder(
                     builder: (context) => IconButton(
-                      icon: const Icon(Icons.menu),
+                      icon: const IconeAdmin(nom: 'menu'),
                       tooltip: 'Menu',
                       onPressed: () =>
                           Scaffold.of(context).openDrawer(),
