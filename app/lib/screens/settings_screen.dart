@@ -27,7 +27,7 @@ import 'sauvegarde_screen.dart';
 /// le formulaire des paramètres (coordonnées, devise, fuseau horaire,
 /// signataires, enregistrer). Clés API : clés marchandes (Wave, Orange
 /// Money, MTN) et clé du fournisseur de notifications, en accordéons
-/// fermés par défaut. Rôles & + : recherche et liste des rôles, zone
+/// fermés par défaut. Rôles : recherche et liste des rôles, zone
 /// critique de suppression (église TEST), application et version, langue
 /// et données, et URL de l'API réelle (super-admin). Les clés marchandes
 /// se saisissent uniquement ici, masquées et chiffrées, jamais affichées
@@ -612,7 +612,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Tab(text: 'Sécurité'),
               Tab(text: 'Église'),
               Tab(text: 'Clés API'),
-              Tab(text: 'Rôles & +'),
+              Tab(text: 'Rôles'),
             ],
             labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             unselectedLabelStyle: TextStyle(fontSize: 12),
@@ -786,7 +786,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// Onglet Rôles & + (maquette, vue 7) : rôles, zone critique,
+  /// Onglet Rôles (maquette, vue 7) : rôles, zone critique,
   /// application, langue et données, URL de l'API réelle (super-admin).
   Widget _ongletRoles(
       BuildContext context, AppState state, bool estEgliseTest) {

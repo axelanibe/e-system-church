@@ -327,7 +327,7 @@ class TiroirCourt extends StatelessWidget {
               ),
             _entree(
               icone: Icons.settings_outlined,
-              titre: 'Réglages et confidentialité',
+              titre: 'Réglages',
               sousTitre: 'Profil, clés, rôles et paramètres',
               onTap: () => _ouvrir(context, const SettingsScreen()),
             ),
