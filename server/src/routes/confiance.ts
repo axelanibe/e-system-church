@@ -8,6 +8,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { decryptSecret, encryptSecret } from "../paiements_crypto.js";
 import { genererSecretTOTP, uriTOTP, verifierCodeTOTP } from "../totp.js";
 import { creerContribution } from "./contributions.js";
+import { envoyerSauvegardeSurDrive } from "./drive.js";
 import { pointerPresence, pointerSchema } from "./presences.js";
 
 /**
@@ -336,9 +337,41 @@ async function verifierSauvegardesAuto(db: Pool): Promise<void> {
         action: "sauvegarde.auto",
         details: { sauvegarde_id: svg.id },
       });
+      // T7 — Envoi automatique sur le Drive de l'église, si connecté :
+      // meilleur effort, un échec d'envoi ne fait jamais échouer la
+      // sauvegarde elle-même (ni les autres églises).
+      try {
+        await envoyerSauvegardeSurDrive(
+          db,
+          p.church_id as string,
+          svg.id as string,
+        );
+      } catch {
+        // Ignoré : la sauvegarde locale est déjà créée et journalisée.
+      }
     } catch {
       // Une église en échec ne bloque pas les autres.
     }
+  }
+}
+
+/**
+ * Purge des groupes expirés (tranche T1, maquette admin ESC) : un
+ * groupe temporaire dont la date de fin est passée est supprimé avec
+ * ses messages (suppression en cascade par les clés étrangères de
+ * `messages` et `conversation_participants`), ainsi que ses pièces
+ * jointes. Appelée par le balayage horaire, jamais lors d'une
+ * lecture : la lecture masque seulement (filtre `date_fin`).
+ */
+async function purgerGroupesExpires(db: Pool): Promise<void> {
+  try {
+    await db.query(
+      `DELETE FROM conversations
+        WHERE duree_type = 'temporaire'
+          AND date_fin IS NOT NULL AND date_fin <= now()`,
+    );
+  } catch {
+    // Une purge en échec ne bloque pas la sauvegarde auto.
   }
 }
 
@@ -348,6 +381,7 @@ function demarrerPlanificateurSauvegarde(db: Pool): void {
   if (process.env.SAUVEGARDE_AUTO === "off") return;
   const timer = setInterval(() => {
     void verifierSauvegardesAuto(db);
+    void purgerGroupesExpires(db);
   }, 60 * 60 * 1000);
   timer.unref();
 }

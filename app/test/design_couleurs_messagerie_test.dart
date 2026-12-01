@@ -18,11 +18,12 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
 /// Design couleurs messagerie (16 nov. 2026, référence Projection) :
-/// héros fidèle en dégradé violet, carte « Mes annexes » à bordure
-/// or, identité propre de la messagerie, entrée visible admin (5e
-/// onglet) et fidèle (bouton en haut à droite de l’accueil, façon
-/// Messenger), badge de non lus des deux côtés. Données EXEMPLE
-/// uniquement, jamais réelles.
+/// héros fidèle en dégradé violet, identité propre de la messagerie,
+/// entrée visible admin (5e onglet) et fidèle (bouton en haut à droite
+/// de l’accueil, façon Messenger), badge de non lus des deux côtés.
+/// La carte « Mes annexes » à bordure or a été retirée de la grille
+/// Modules (T5b, 30 nov. 2026) : elle part au tiroir (T6). Données
+/// EXEMPLE uniquement, jamais réelles.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -281,7 +282,7 @@ void main() {
       await tester.tap(_onglet('Modules'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await _defilerJusqua(tester, find.text('Mes annexes'));
+      await _defilerJusqua(tester, find.text('Identité institutionnelle'));
       expect(
         find.descendant(
           of: find.byType(CustomScrollView).first,
@@ -293,11 +294,15 @@ void main() {
     });
   });
 
-  group('Carte Mes annexes, bordure or', () {
-    testWidgets('La carte porte la bordure or de la Projection',
+  group('Carte Mes annexes retirée de la grille (T5b)', () {
+    testWidgets('Plus de carte Mes annexes dans Modules',
         (tester) async {
       await _pomper(tester, const ModulesScreen());
-      await _defilerJusqua(tester, find.text('Mes annexes'));
+      await _defilerJusqua(
+          tester, find.text('Identité institutionnelle'));
+      // Décision d'Axel, 30 nov. 2026, 14 h 40 : la carte part au
+      // tiroir (T6), joignable entre-temps par le tableau de bord.
+      expect(find.text('Mes annexes'), findsNothing);
       expect(
         find.byWidgetPredicate(
           (w) =>
@@ -306,7 +311,7 @@ void main() {
               (w.shape as RoundedRectangleBorder).side.color ==
                   AppTheme.or,
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     });

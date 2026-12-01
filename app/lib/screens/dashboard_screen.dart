@@ -20,7 +20,6 @@ import 'pastoral_screen.dart';
 import 'prieres_screen.dart';
 import 'rapports_mere_screen.dart';
 import 'rapports_recus_screen.dart';
-import 'transferts_screen.dart';
 
 /// Période du sélecteur du tableau de bord (pastilles, modèle Facebook).
 enum PeriodeTableauBord { aujourdHui, septJours, trenteJours }
@@ -168,18 +167,16 @@ class _DashboardData {
 }
 
 /// Tableau de bord (maquette Membres Finances, écrans 19 et 36, le même
-/// écran pour la mère et pour l'annexe) : carte violet profond
-/// « Aujourd'hui » avec le prochain culte dedans, « Chiffres de mon
-/// église », groupe « Contributions du jour », « Demandes en attente »
-/// (mère) ou « À traiter » (annexe), « Membres à suivre », « Mes
-/// annexes » (mère) ou « Mon église mère » (annexe), actions rapides
-/// (Nouveau culte, Nouvelle annonce) et annonces récentes. Rien
-/// d'inventé : que des données réelles, et des états vides quand il
-/// n'y a rien. L'espace fidèle ne s'ouvre pas depuis l'admin
-/// (périmètres étanches) : pas d'aperçu fidèle ici. La Plateforme
-/// (super admin) ne s'ouvre pas depuis une église (maquette,
-/// écran 33 : « Rien ici ne s'ouvre depuis une église ») : aucune
-/// carte « Toute la plateforme » ici.
+/// écran pour la mère et pour l'annexe) : carte « Culte du jour »,
+/// « Chiffres de mon église », « Résumé financier » avec le lien vers
+/// Finances, « En attente & À suivre », « Mes annexes » (mère) ou
+/// « Mon église mère » (annexe), actions rapides (Nouveau culte,
+/// Nouvelle annonce) et annonces récentes. Rien d'inventé : que des
+/// données réelles, et des états vides quand il n'y a rien. L'espace
+/// fidèle ne s'ouvre pas depuis l'admin (périmètres étanches) : pas
+/// d'aperçu fidèle ici. La Plateforme (super admin) ne s'ouvre pas
+/// depuis une église (maquette, écran 33 : « Rien ici ne s'ouvre
+/// depuis une église ») : aucune carte « Toute la plateforme » ici.
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int> onAller;
 
@@ -461,15 +458,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '$base · ${joursPeriodeTableauBord(_periode)} jours';
   }
 
-  /// Prochain culte : le premier dont la date n'est pas passée.
-  Culte? _prochainCulte(List<Culte> cultes) {
+  /// Culte du jour (maquette, vue 1) : le culte dont la date est
+  /// aujourd’hui, le plus tôt d’abord. Un culte d’un autre jour ne
+  /// s’affiche pas ici, même s’il est le prochain.
+  Culte? _culteDuJour(List<Culte> cultes) {
     final maintenant = DateTime.now();
-    final futurs = cultes.where((c) {
+    final aujourdHui =
+        DateTime(maintenant.year, maintenant.month, maintenant.day);
+    final duJour = cultes.where((c) {
       final d = c.date;
-      return d != null && !d.isBefore(maintenant);
+      return d != null &&
+          DateTime(d.year, d.month, d.day) == aujourdHui;
     }).toList();
-    futurs.sort((a, b) => a.date!.compareTo(b.date!));
-    return futurs.isEmpty ? null : futurs.first;
+    duJour.sort((a, b) => a.date!.compareTo(b.date!));
+    return duJour.isEmpty ? null : duJour.first;
   }
 
   /// Annonces récentes : les 3 dernières, date la plus récente d'abord.
@@ -562,7 +564,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
                     final data = snapshot.data!;
-                    final prochain = _prochainCulte(data.cultes);
+                    final culteDuJour = _culteDuJour(data.cultes);
                     final recentes = _annoncesRecentes(data.annonces);
                     // Signaux d'attention, uniquement à partir de données
                     // déjà chargées : la carte ne s'affiche que s'il y
@@ -585,12 +587,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _CarteAttention(signaux: signaux),
                           const SizedBox(height: AppSpacing.md),
                         ],
-                        // Aujourd'hui (maquette, écrans 19 et 36) :
-                        // carte claire quand aucun culte n'est programmé,
-                        // violet profond quand un culte est programmé.
-                        // Aucun chiffre inventé.
+                        // Culte du jour (maquette, vue 1) : carte
+                        // claire quand aucun culte n'est programmé
+                        // aujourd'hui, violet profond quand un culte
+                        // est programmé aujourd'hui. Aucun chiffre
+                        // inventé.
                         Container(
-                          decoration: prochain == null
+                          decoration: culteDuJour == null
                               ? BoxDecoration(
                                   color: AppTheme.fondPapier,
                                   borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -614,7 +617,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      'Aujourd’hui',
+                                      'Culte du jour',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       // Maquette, écrans 19 et 36 : 16 px.
@@ -622,7 +625,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           .textTheme
                                           .titleLarge
                                           ?.copyWith(
-                                              color: prochain == null
+                                              color: culteDuJour == null
                                                   ? AppTheme.violetProfond
                                                   : Colors.white,
                                               fontSize: AppFontSizes.s16),
@@ -638,9 +641,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       borderRadius:
                                           BorderRadius.circular(AppRadii.pill),
                                     ),
-                                    child: const Text(
-                                      'Prochain culte',
-                                      style: TextStyle(
+                                    child: Text(
+                                      culteDuJour == null
+                                          ? 'Aucun culte'
+                                          : 'Aujourd’hui',
+                                      style: const TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: AppFontSizes.s11_5,
                                         fontWeight: FontWeight.bold,
@@ -651,7 +656,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ],
                               ),
                               const SizedBox(height: AppSpacing.sm),
-                              if (prochain == null) ...[
+                              if (culteDuJour == null) ...[
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -721,7 +726,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   child: Column(
                                     children: [
                                       Text(
-                                        prochain.titre,
+                                        culteDuJour.titre,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
@@ -735,9 +740,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                       const SizedBox(height: AppSpacing.xxs),
                                       Text(
-                                        '${formatDateTimeSansDecalage(prochain.date)}'
-                                        '${prochain.lieu == null || prochain.lieu!.isEmpty ? '' : ' · ${prochain.lieu}'}'
-                                        '${prochain.orateur == null || prochain.orateur!.isEmpty ? '' : ' · ${prochain.orateur}'}',
+                                        '${formatDateTimeSansDecalage(culteDuJour.date)}'
+                                        '${culteDuJour.lieu == null || culteDuJour.lieu!.isEmpty ? '' : ' · ${culteDuJour.lieu}'}'
+                                        '${culteDuJour.orateur == null || culteDuJour.orateur!.isEmpty ? '' : ' · ${culteDuJour.orateur}'}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
@@ -828,23 +833,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             );
                           },
                         ),
-                        // Contributions du jour (maquette, écran 19) :
+                        // Résumé financier (maquette, vue 1) :
                         // entrées, sorties, cotisations du mois et
-                        // caisse.
+                        // caisse, avec le lien vers l'onglet Finances.
                         if (state.canReadFinances) ...[
-                          const SectionTitle(
-                              title: 'Contributions du jour'),
+                          Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(0, 20, 0, 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'RÉSUMÉ FINANCIER',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(
+                                          fontSize: 11.5,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          letterSpacing: 1.2,
+                                        ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => widget.onAller(2),
+                                  borderRadius: BorderRadius.circular(
+                                      AppRadii.pill),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 4, vertical: 2),
+                                    child: Text(
+                                      'Voir Finances →',
+                                      style: TextStyle(
+                                        fontSize: AppFontSizes.s12_5,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.violetProfond,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                           SoftCard(
                             child: Column(
                               children: [
                                 _LigneChiffre(
-                                  titre: 'Entrées du jour',
+                                  titre: 'Entrées',
                                   valeur: formatFcfa(data.entreesJour),
                                   tailleValeur: 17,
                                 ),
                                 const Divider(),
                                 _LigneChiffre(
-                                  titre: 'Sorties du jour',
+                                  titre: 'Sorties',
                                   valeur: formatFcfa(data.sortiesJour),
                                   tailleValeur: 17,
                                 ),
@@ -864,17 +907,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ],
-                        // Demandes en attente (mère, écran 19) ou
-                        // À traiter (annexe, écran 36) : 4 compteurs
-                        // pour la mère, 2 pour l'annexe.
+                        // En attente & À suivre (maquette, vue 1) :
+                        // les 4 lignes de la maquette, avec les vrais
+                        // compteurs. « Demandes d’adhésion » n’a pas
+                        // de notion propre côté serveur : le compteur
+                        // est celui des demandes de rattachement en
+                        // attente, la notion réelle la plus proche.
+                        // « Rapports d’annexe & transferts » regroupe
+                        // les deux compteurs mère. La pastille
+                        // « Tout à jour » ne s’affiche que si tous les
+                        // compteurs visibles sont à 0.
                         if (state.isAdmin || state.canManageMembers) ...[
-                          SectionTitle(
-                              title: (church?.isMere ?? false)
-                                  ? 'Demandes en attente'
-                                  : 'À traiter'),
-                          SoftCard(
-                            child: Column(
-                              children: [
+                          Builder(
+                            builder: (context) {
+                              final aSuivre = data.absencesASuivre +
+                                  data.anniversairesJour +
+                                  data.nouveauxMembres;
+                              final totalEnAttente =
+                                  data.prieresEnAttente +
+                                      data.liaisonsEnAttente +
+                                      data.rapportsRecus +
+                                      data.transfertsRattachements +
+                                      aSuivre;
+                              final lignes = <Widget>[
                                 if (state.canManageMembers)
                                   _LigneChiffre(
                                     titre: 'Demandes de prière',
@@ -884,9 +939,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     onTap: () => _ouvrir(
                                         context, const PrieresScreen()),
                                   ),
-                                if (state.canManageMembers &&
-                                    state.isAdmin)
-                                  const Divider(),
                                 if (state.isAdmin)
                                   _LigneChiffre(
                                     titre: 'Demandes d’adhésion',
@@ -897,68 +949,94 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         context, const MonEgliseScreen()),
                                   ),
                                 if (state.isAdmin &&
-                                    (church?.isMere ?? false)) ...[
-                                  const Divider(),
+                                    (church?.isMere ?? false))
                                   _LigneChiffre(
-                                    titre: 'Rapports d’annexe reçus',
+                                    titre:
+                                        'Rapports d’annexe & transferts',
                                     sousTitre:
-                                        'Envoyés par les annexes, à lire',
-                                    valeur: '${data.rapportsRecus}',
+                                        'Bilans annexes et rattachements',
+                                    valeur:
+                                        '${data.rapportsRecus + data.transfertsRattachements}',
                                     onTap: () => _ouvrir(context,
                                         const RapportsRecusScreen()),
                                   ),
-                                  const Divider(),
+                                if (state.canManageMembers)
                                   _LigneChiffre(
-                                    titre: 'Transferts et rattachements',
-                                    sousTitre:
-                                        'Entre l’église mère et ses annexes',
-                                    valeur:
-                                        '${data.transfertsRattachements}',
+                                    titre:
+                                        'Absences, anniversaires & nouveaux',
+                                    sousTitre: aSuivre == 0
+                                        ? 'Aucune relance ni anniversaire aujourd’hui'
+                                        : null,
+                                    valeur: '$aSuivre',
                                     onTap: () => _ouvrir(
-                                        context, const TransfertsScreen()),
+                                        context, const PastoralScreen()),
+                                  ),
+                              ];
+                              return Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        0, 20, 0, 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'EN ATTENTE & À SUIVRE',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge
+                                                ?.copyWith(
+                                                  fontSize: 11.5,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
+                                                  letterSpacing: 1.2,
+                                                ),
+                                          ),
+                                        ),
+                                        if (totalEnAttente == 0)
+                                          Container(
+                                            padding:
+                                                const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 2),
+                                            decoration: BoxDecoration(
+                                              // Maquette, vue 1 : vert
+                                              // clair et vert foncé.
+                                              color: const Color(0xFFECFDF3),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      AppRadii.pill),
+                                            ),
+                                            child: const Text(
+                                              'Tout à jour',
+                                              style: TextStyle(
+                                                fontSize: AppFontSizes.s11,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF15803D),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  SoftCard(
+                                    child: Column(
+                                      children: [
+                                        for (var i = 0;
+                                            i < lignes.length;
+                                            i++) ...[
+                                          if (i > 0) const Divider(),
+                                          lignes[i],
+                                        ],
+                                      ],
+                                    ),
                                   ),
                                 ],
-                              ],
-                            ),
-                          ),
-                        ],
-                        // Membres à suivre (maquette, écran 19) :
-                        // absences à relancer, anniversaires du jour,
-                        // nouveaux à accueillir.
-                        if (state.canManageMembers) ...[
-                          const SectionTitle(title: 'Membres à suivre'),
-                          SoftCard(
-                            child: Column(
-                              children: [
-                                _LigneChiffre(
-                                  titre: 'Absences à relancer',
-                                  sousTitre: data.absencesASuivre == 0
-                                      ? 'Aucune absence signalée'
-                                      : 'Absents plusieurs cultes de suite',
-                                  valeur: '${data.absencesASuivre}',
-                                  onTap: () => _ouvrir(
-                                      context, const PastoralScreen()),
-                                ),
-                                const Divider(),
-                                _LigneChiffre(
-                                  titre: 'Anniversaires du jour',
-                                  sousTitre: data.anniversairesJour == 0
-                                      ? 'Aucun anniversaire aujourd’hui'
-                                      : null,
-                                  valeur: '${data.anniversairesJour}',
-                                  onTap: () => widget.onAller(1),
-                                ),
-                                const Divider(),
-                                _LigneChiffre(
-                                  titre: 'Nouveaux à accueillir',
-                                  sousTitre: data.nouveauxMembres == 0
-                                      ? 'Aucun nouveau membre'
-                                      : null,
-                                  valeur: '${data.nouveauxMembres}',
-                                  onTap: () => widget.onAller(1),
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ],
                         if (data.rapport != null) ...[
@@ -1509,8 +1587,8 @@ class _LigneChiffre extends StatelessWidget {
   final String? sousTitre;
   final String valeur;
   final VoidCallback? onTap;
-  // Maquette : compteurs 11,5 px (Demandes, Membres à suivre),
-  // montants 17 px (Contributions du jour).
+  // Maquette : compteurs 11,5 px (En attente & À suivre),
+  // montants 17 px (Résumé financier).
   final double tailleValeur;
 
   const _LigneChiffre({

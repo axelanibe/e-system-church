@@ -990,6 +990,17 @@ class _ProchainCulte extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (culte.moderateur != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Modérateur : ${culte.moderateur}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color:
+                          Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               if (confirme)
                 _PresenceConfirmee(

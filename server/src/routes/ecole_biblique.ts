@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
 import {
@@ -38,7 +38,7 @@ const pagination = z.object({
 
 /** member_id lié au compte de la session (null si le compte n'a pas de membre). */
 async function membreDeSession(
-  db: Pool,
+  db: Pool | PoolClient,
   session: Session,
 ): Promise<string | null> {
   const { rows } = await db.query<{ member_id: string | null }>(
@@ -64,17 +64,103 @@ async function inscriptionEstMienne(
   return (rowCount ?? 0) > 0;
 }
 
+/**
+ * Groupe du cours de baptême (tranche T1) : créé à la première
+ * inscription au cours (type groupe_eglise, titre avec le nom du
+ * cours, durée selon le cours), réutilisé ensuite — le membre inscrit
+ * y est simplement ajouté. Un groupe expiré n'est jamais réutilisé :
+ * une inscription ultérieure en crée un frais, l'ancien restant en
+ * base jusqu'au balayage horaire qui le purge. Appelé dans la
+ * transaction de l'inscription ; le créateur est le membre de la
+ * session quand il en a un, sinon le membre inscrit.
+ */
+async function assurerGroupeBapteme(
+  client: PoolClient,
+  session: Session,
+  cours: {
+    id: string;
+    titre: string;
+    groupe_duree_type: string;
+    groupe_duree_mois: number;
+  },
+  memberId: string,
+): Promise<void> {
+  const createur = (await membreDeSession(client, session)) ?? memberId;
+  const temporaire = cours.groupe_duree_type === "temporaire";
+  const fin = new Date();
+  fin.setMonth(fin.getMonth() + cours.groupe_duree_mois);
+  const dateFin = temporaire ? fin.toISOString() : null;
+  const vivant = `cours_ecole_id = $2 AND (date_fin IS NULL OR date_fin > now())`;
+  const existant = await client.query<{ id: string }>(
+    `SELECT id FROM conversations WHERE church_id = $1 AND ${vivant}
+      ORDER BY created_at DESC LIMIT 1`,
+    [session.churchId, cours.id],
+  );
+  let groupeId = existant.rows[0]?.id as string | undefined;
+  if (!groupeId) {
+    // Dans l'INSERT, les paramètres sont décalés : le cours est $6,
+    // pas $2 comme dans les SELECT ci-dessus.
+    const vivantInsert = `cours_ecole_id = $6 AND (date_fin IS NULL OR date_fin > now())`;
+    const cree = await client.query<{ id: string }>(
+      `INSERT INTO conversations
+         (church_id, type, title, created_by, duree_type, date_fin, cours_ecole_id)
+         SELECT $1, 'groupe_eglise', $2, $3, $4, $5, $6
+          WHERE NOT EXISTS (
+            SELECT 1 FROM conversations WHERE church_id = $1 AND ${vivantInsert})
+         RETURNING id`,
+      [
+        session.churchId,
+        `Cours de baptême — ${cours.titre}`,
+        createur,
+        temporaire ? "temporaire" : "permanent",
+        dateFin,
+        cours.id,
+      ],
+    );
+    groupeId = cree.rows[0]?.id as string | undefined;
+    if (!groupeId) {
+      // Course entre deux inscriptions simultanées : le groupe
+      // vient d'être créé par l'autre transaction.
+      const concurrent = await client.query<{ id: string }>(
+        `SELECT id FROM conversations WHERE church_id = $1 AND ${vivant}
+          ORDER BY created_at DESC LIMIT 1`,
+        [session.churchId, cours.id],
+      );
+      groupeId = concurrent.rows[0]?.id as string | undefined;
+    }
+    if (groupeId) {
+      await auditLog(client, {
+        churchId: session.churchId,
+        userId: session.userId,
+        action: "groupe_bapteme.cree",
+        details: { conversation_id: groupeId, cours_id: cours.id },
+      }).catch(() => undefined);
+    }
+  }
+  if (!groupeId) return;
+  await client.query(
+    `INSERT INTO conversation_participants
+       (conversation_id, church_id, member_id, role)
+     VALUES ($1, $2, $3, 'membre')
+     ON CONFLICT (conversation_id, member_id) DO NOTHING`,
+    [groupeId, session.churchId, memberId],
+  );
+}
+
 export function registerEcoleBibliqueRoutes(app: FastifyInstance, db: Pool): void {
   // -- Cours -------------------------------------------------------------------
   registerCrud(app, db, {
     base: "/cours-ecole",
     table: "cours_ecole",
-    columns: ["titre", "description", "niveau", "actif"],
+    columns: ["titre", "description", "niveau", "actif", "est_bapteme", "groupe_duree_type", "groupe_duree_mois"],
     createSchema: z.object({
       titre: z.string().min(2).max(200),
       description: z.string().max(2000).optional(),
       niveau: z.enum(niveaux).optional(),
       actif: z.boolean().default(true),
+      est_bapteme: z.boolean().default(false),
+      groupe_duree_type: z.enum(["permanent", "temporaire"]).default("temporaire"),
+      groupe_duree_mois: z.number().int().min(1).max(24).default(3),
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
@@ -196,7 +282,8 @@ export function registerEcoleBibliqueRoutes(app: FastifyInstance, db: Pool): voi
         memberId = parsed.data.member_id;
       }
       const cours = await db.query(
-        `SELECT id, actif FROM cours_ecole WHERE id = $1 AND church_id = $2`,
+        `SELECT id, actif, titre, est_bapteme, groupe_duree_type, groupe_duree_mois
+           FROM cours_ecole WHERE id = $1 AND church_id = $2`,
         [parsed.data.cours_id, session.churchId],
       );
       if (cours.rows.length === 0) {
@@ -217,18 +304,36 @@ export function registerEcoleBibliqueRoutes(app: FastifyInstance, db: Pool): voi
           message: "Membre introuvable dans votre église.",
         });
       }
-      const { rows } = await db.query(
-        `INSERT INTO inscriptions_ecole (church_id, cours_id, member_id)
-         VALUES ($1, $2, $3) RETURNING *`,
-        [session.churchId, parsed.data.cours_id, memberId],
-      );
+      const coursLigne = cours.rows[0];
+      // Inscription et groupe de baptême dans la même transaction :
+      // l'inscription n'existe jamais sans son groupe, ni l'inverse.
+      const client = await db.connect();
+      let inscription: Record<string, unknown>;
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          `INSERT INTO inscriptions_ecole (church_id, cours_id, member_id)
+           VALUES ($1, $2, $3) RETURNING *`,
+          [session.churchId, parsed.data.cours_id, memberId],
+        );
+        inscription = rows[0];
+        if (coursLigne.est_bapteme) {
+          await assurerGroupeBapteme(client, session, coursLigne, memberId);
+        }
+        await client.query("COMMIT");
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw e;
+      } finally {
+        client.release();
+      }
       await auditLog(db, {
         churchId: session.churchId,
         userId: session.userId,
         action: "inscription_ecole.cree",
-        details: { id: rows[0].id, cours_id: parsed.data.cours_id, member_id: memberId },
+        details: { id: inscription.id, cours_id: parsed.data.cours_id, member_id: memberId },
       });
-      return reply.code(201).send(rows[0]);
+      return reply.code(201).send(inscription);
     } catch (e) {
       return dbError(reply, e);
     }

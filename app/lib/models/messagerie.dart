@@ -23,6 +23,9 @@ const typesConversationMessagerie = [
   'groupe_eglise',
 ];
 
+/// Durées proposées pour un groupe temporaire, en mois.
+const dureesGroupeMois = [1, 2, 3, 6, 12];
+
 /// Libellé court d'un type de conversation.
 String libelleTypeConversation(String type) {
   switch (type) {
@@ -54,6 +57,13 @@ class ConversationMessagerie {
   final DateTime? createdAt;
   final DateTime? lastMessageAt;
 
+  /// Durée du groupe : « permanent » (défaut) ou « temporaire ».
+  /// Pour une directe, toujours « permanent ».
+  final String dureeType;
+
+  /// Fin d'un groupe temporaire (null pour un groupe permanent).
+  final DateTime? dateFin;
+
   /// Contenu du dernier message, calculé côté client (null tant que
   /// les messages n'ont pas été lus).
   final String? dernierMessage;
@@ -71,6 +81,8 @@ class ConversationMessagerie {
     this.title,
     this.createdAt,
     this.lastMessageAt,
+    this.dureeType = 'permanent',
+    this.dateFin,
     this.dernierMessage,
     this.nonLus = 0,
     this.reponsesDesactivees = false,
@@ -88,6 +100,8 @@ class ConversationMessagerie {
       title: json['title'] as String?,
       createdAt: lireDate(json['created_at']),
       lastMessageAt: lireDate(json['last_message_at']),
+      dureeType: json['duree_type'] as String? ?? 'permanent',
+      dateFin: lireDate(json['date_fin']),
       reponsesDesactivees:
           json['reponses_desactivees'] as bool? ??
           json['replies_disabled'] as bool? ??
@@ -106,11 +120,26 @@ class ConversationMessagerie {
       title: title,
       createdAt: createdAt,
       lastMessageAt: lastMessageAt,
+      dureeType: dureeType,
+      dateFin: dateFin,
       dernierMessage: dernierMessage ?? this.dernierMessage,
       nonLus: nonLus ?? this.nonLus,
       reponsesDesactivees:
           reponsesDesactivees ?? this.reponsesDesactivees,
     );
+  }
+
+  /// Vrai pour un groupe temporaire (jamais une directe).
+  bool get estTemporaire => dureeType == 'temporaire';
+
+  /// Badge d'un groupe temporaire : « Temporaire · jusqu’au 12/03/2027 ».
+  /// Vide pour un groupe permanent ou sans date de fin.
+  String get libelleTemporaire {
+    if (!estTemporaire || dateFin == null) return '';
+    final fin = dateFin!.toLocal();
+    final jour = fin.day.toString().padLeft(2, '0');
+    final mois = fin.month.toString().padLeft(2, '0');
+    return 'Temporaire · jusqu’au $jour/$mois/${fin.year}';
   }
 
   /// Vrai pour un groupe (département ou église), faux pour une directe.
@@ -199,10 +228,10 @@ class MessageMessagerie {
   }
 }
 
-/// Motifs de signalement, enum de reports.reason (migration 034).
-/// Les 3 motifs propres à Connexion Prophétique (erreur doctrinale,
-/// trafic d'influence, mauvaise gestion des finances) n'y figurent
-/// pas : les ajouter exigerait une migration qui élargit le CHECK.
+/// Motifs de signalement, enum de reports.reason (migrations 034 et 049).
+/// Parité avec CONNEXION PROPHÉTIQUE (10 motifs) : les 3 motifs ajoutés
+/// par la migration 049 sont l'erreur doctrinale, le trafic d'influence
+/// et la mauvaise gestion des finances, libellés repris de CP.
 const motifsSignalement = [
   'harassment',
   'hate_speech',
@@ -210,6 +239,9 @@ const motifsSignalement = [
   'misinformation',
   'spam',
   'child_safety',
+  'doctrinal_error',
+  'influence_peddling',
+  'financial_mismanagement',
   'other',
 ];
 
@@ -228,6 +260,12 @@ String libelleMotifSignalement(String motif) {
       return 'Spam';
     case 'child_safety':
       return 'Sécurité d’un enfant';
+    case 'doctrinal_error':
+      return 'Erreur doctrinale';
+    case 'influence_peddling':
+      return 'Trafic d’influence';
+    case 'financial_mismanagement':
+      return 'Mauvaise gestion des finances';
     case 'other':
     default:
       return 'Autre';

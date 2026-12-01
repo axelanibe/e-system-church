@@ -21,6 +21,9 @@ class EgliseParametres {
   final bool transparenceVisibleMembres;
   final int seuilInactiviteSemaines;
   final int seuilBaisseContributionsPct;
+  // T4 (maquette admin ESC) : canal de version de l’église, stable
+  // par défaut. Le canal Bêta ne reçoit pas encore de build distinct.
+  final String canalVersion;
   final String? egliseNom;
   final String? egliseCode;
 
@@ -41,6 +44,7 @@ class EgliseParametres {
     this.transparenceVisibleMembres = false,
     this.seuilInactiviteSemaines = 4,
     this.seuilBaisseContributionsPct = 30,
+    this.canalVersion = 'stable',
     this.egliseNom,
     this.egliseCode,
   });
@@ -72,6 +76,7 @@ class EgliseParametres {
             json['seuil_baisse_contributions_pct'] == null
                 ? 30
                 : (json['seuil_baisse_contributions_pct'] as num).toInt(),
+        canalVersion: json['canal_version'] as String? ?? 'stable',
         egliseNom: json['eglise_nom'] as String?,
         egliseCode: json['eglise_code'] as String?,
       );

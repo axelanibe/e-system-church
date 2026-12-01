@@ -127,6 +127,8 @@ class CulteDetailFideleScreen extends StatelessWidget {
                       ),
                       if (culte.orateur != null)
                         _ligne(context, 'Avec', culte.orateur!),
+                      if (culte.moderateur != null)
+                        _ligne(context, 'Modérateur', culte.moderateur!),
                       const SizedBox(height: AppSpacing.md),
                       CompteRebours(date: date),
                       const SizedBox(height: AppSpacing.md),

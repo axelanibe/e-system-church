@@ -44,6 +44,7 @@ import '../models/acces_plateforme.dart';
 import '../models/transfert.dart';
 import '../models/rapport.dart';
 import '../models/rapport_annexe.dart';
+import '../models/rapports_culte_activite.dart';
 import '../models/rattachement.dart';
 import '../models/serviteurs.dart';
 import '../models/stats.dart';
@@ -312,6 +313,31 @@ abstract class ApiService {
   /// par ses églises annexes, le plus récent d'abord.
   Future<List<RapportAnnexe>> getRapportsRecus();
 
+  // -- Rapports de culte / d’activité (T3, maquette admin ESC) --------------
+  /// Section séparée de la programmation : compte rendu lié à un culte
+  /// passé ou à une activité passée, avec les chiffres calculés par le
+  /// serveur à la lecture (présences, confirmations, contributions du
+  /// jour). Écriture et lecture réservées à l’admin de l’église.
+  Future<List<RapportCulteActivite>> getRapportsCulteActivite({String? type});
+
+  Future<RapportCulteActivite> getRapportCulteActivite(String id);
+
+  Future<RapportCulteActivite> createRapportCulteActivite({
+    required String type,
+    String? culteId,
+    String? activiteId,
+    required String compteRendu,
+    String? signataire,
+  });
+
+  Future<RapportCulteActivite> updateRapportCulteActivite(
+    String id, {
+    String? compteRendu,
+    String? signataire,
+  });
+
+  Future<void> deleteRapportCulteActivite(String id);
+
   // -- Églises et arborescence ----------------------------------------------
   Future<TreeResult> getTree();
 
@@ -549,6 +575,7 @@ abstract class ApiService {
     String? lieu,
     String? orateur,
     String? theme,
+    String? moderateur,
   });
 
   Future<void> deleteCulte(String id);
@@ -1174,6 +1201,9 @@ abstract class ApiService {
     required String titre,
     String? description,
     String? niveau,
+    bool estBapteme = false,
+    String groupeDureeType = 'temporaire',
+    int groupeDureeMois = 3,
   });
 
   Future<CoursEcole> updateCoursEcole(
@@ -1182,6 +1212,9 @@ abstract class ApiService {
     String? description,
     String? niveau,
     bool? actif,
+    bool? estBapteme,
+    String? groupeDureeType,
+    int? groupeDureeMois,
   });
 
   Future<void> deleteCoursEcole(String id);
@@ -1515,6 +1548,12 @@ abstract class ApiService {
   Future<EtatsSycebnl> getDonneesSycebnl({required int annee});
 
   // -- Administration : paramètres, rôles, audit (module 12) -----------------
+  /// Santé de l’API (`GET /sante`, sans authentification) : sert le
+  /// contrôle « API joignable » et la version de l’API de l’écran
+  /// Qualité et bascule (T4). `version` est absente sur une API plus
+  /// ancienne que la T4 : l’écran l’indique alors, sans inventer.
+  Future<Map<String, dynamic>> getSante();
+
   Future<EgliseParametres> getParametres();
 
   Future<EgliseParametres> saveParametres({
@@ -1538,6 +1577,8 @@ abstract class ApiService {
     bool? transparenceVisibleMembres,
     int? seuilInactiviteSemaines,
     int? seuilBaisseContributionsPct,
+    // T4 : canal de version de l’église (stable | beta).
+    String? canalVersion,
   });
 
   Future<List<RoleEglise>> getRoles();
@@ -1730,6 +1771,21 @@ abstract class ApiService {
   /// La clé du fournisseur n'est jamais renvoyée.
   Future<ParametresConfiance> getParametresConfiance();
 
+  /// État de la synchronisation Google Drive (`GET /drive/statut`, T7).
+  Future<DriveStatut> getStatutDrive();
+
+  /// URL d’autorisation Google (`GET /drive/oauth/authorize`, T7) : à
+  /// ouvrir dans le navigateur pour connecter le compte Google de
+  /// l’église. Aucun secret n’est demandé dans l’application.
+  Future<String> getUrlAutorisationDrive();
+
+  /// Envoie une sauvegarde chiffrée sur le Drive connecté
+  /// (`POST /drive/sauvegardes/:id/envoyer`, T7).
+  Future<void> envoyerSauvegardeSurDrive(String id);
+
+  /// Déconnecte le compte Google (`DELETE /drive/connexion`, T7).
+  Future<void> deconnecterDrive();
+
   /// Modifie les paramètres de confiance : fréquence de sauvegarde,
   /// fournisseur de notification, clé, plafond mensuel.
   Future<ParametresConfiance> patchParametresConfiance({
@@ -1867,6 +1923,8 @@ abstract class ApiService {
     required String type,
     String? title,
     required List<String> participantMemberIds,
+    String dureeType = 'permanent',
+    int? dureeMois,
   });
 
   Future<List<MessageMessagerie>> getMessagesConversation(

@@ -75,21 +75,24 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
 void main() {
   testWidgets('Modules : les 16 cartes s’affichent', (tester) async {
     await _pomper(tester);
+    // Ordre visuel T5b (épinglés puis groupes 1, 2, 3) : le
+    // défilement du test ne remonte pas, chaque titre doit
+    // apparaître après le précédent.
     for (final titre in [
-      'Départements',
       'Cultes en direct',
-      'Activités',
       'Suivi pastoral',
-      'Serviteurs',
+      'Prières',
+      'Départements',
+      'Activités',
       'Bible et école',
+      'Rapports de culte',
+      'Serviteurs',
+      'Témoignages',
+      'Rendez-vous',
       'Gouvernance',
       'Patrimoine',
-      'Prières',
-      'Témoignages',
-      'Mes annexes',
-      'Rapports d’annexe',
-      'Rendez-vous',
       'Attestations d’actes',
+      'Rapports d’annexe',
       'Messages admin',
       'Identité institutionnelle',
     ]) {
@@ -97,8 +100,12 @@ void main() {
     }
     // La carte « Messagerie » a été retirée (design couleurs
     // messagerie, 16 nov. 2026) : la messagerie est un onglet de la
-    // barre du bas, jamais un doublon dans la grille.
+    // barre du bas, jamais un doublon dans la grille. La carte
+    // « Mes annexes » a été retirée de la grille (T5b, décision
+    // d'Axel, 30 nov. 2026, 14 h 40) : elle part au tiroir (T6),
+    // joignable entre-temps par le tableau de bord.
     expect(find.text('Messagerie'), findsNothing);
+    expect(find.text('Mes annexes'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

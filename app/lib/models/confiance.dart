@@ -43,6 +43,43 @@ class Sauvegarde {
       );
 }
 
+/// État de la synchronisation Google Drive d’une église (T7, maquette
+/// admin ESC) : chaque église connecte son propre compte Google, le
+/// serveur y envoie la sauvegarde chiffrée.
+class DriveStatut {
+  final bool configure;
+  final bool connecte;
+  final String? email;
+  final String? dossierId;
+  final DateTime? derniereSynchroAt;
+  final String? message;
+
+  const DriveStatut({
+    required this.configure,
+    required this.connecte,
+    this.email,
+    this.dossierId,
+    this.derniereSynchroAt,
+    this.message,
+  });
+
+  String get etatLabel {
+    if (!configure) return 'Non configurée';
+    if (connecte) return 'Connecté';
+    return 'Non connecté';
+  }
+
+  factory DriveStatut.fromJson(Map<String, dynamic> json) => DriveStatut(
+        configure: json['configure'] as bool? ?? false,
+        connecte: json['connecte'] as bool? ?? false,
+        email: json['email'] as String?,
+        dossierId: json['dossier_id'] as String?,
+        derniereSynchroAt:
+            parseDate(json['derniere_synchro_at'] as String?),
+        message: json['message'] as String?,
+      );
+}
+
 /// Notification de la boîte d'envoi (`notifications`, T11). Aucun
 /// fournisseur n'est branché : l'envoi reste en attente tant qu'Axel
 /// n'a pas choisi de fournisseur.

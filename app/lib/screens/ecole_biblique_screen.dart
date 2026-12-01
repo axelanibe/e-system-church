@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/ecole_biblique.dart';
+import '../models/messagerie.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -55,6 +56,11 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
     final titreController = TextEditingController();
     final descriptionController = TextEditingController();
     String? niveau;
+    // Groupe de baptême : la durée ne s'applique qu'au groupe créé
+    // à chaque inscription à un cours de baptême.
+    String estBaptemeChoix = 'non';
+    String groupeDureeType = 'temporaire';
+    int groupeDureeMois = 3;
     await showCreateDialog(
       context: context,
       title: 'Nouveau cours',
@@ -74,6 +80,43 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
           ],
           onChanged: (v) => niveau = v,
         ),
+        DropdownButtonFormField<String>(
+          initialValue: estBaptemeChoix,
+          decoration:
+              const InputDecoration(labelText: 'Cours de baptême'),
+          items: const [
+            DropdownMenuItem(value: 'non', child: Text('Non')),
+            DropdownMenuItem(value: 'oui', child: Text('Oui')),
+          ],
+          onChanged: (v) => estBaptemeChoix = v ?? 'non',
+        ),
+        DropdownButtonFormField<String>(
+          initialValue: groupeDureeType,
+          decoration: const InputDecoration(
+            labelText: 'Durée du groupe de baptême',
+          ),
+          items: const [
+            DropdownMenuItem(
+                value: 'temporaire', child: Text('Temporaire')),
+            DropdownMenuItem(
+                value: 'permanent', child: Text('Permanent')),
+          ],
+          onChanged: (v) => groupeDureeType = v ?? 'temporaire',
+        ),
+        DropdownButtonFormField<int>(
+          initialValue: groupeDureeMois,
+          decoration: const InputDecoration(
+            labelText: 'Durée du groupe, en mois',
+          ),
+          items: [
+            for (final mois in dureesGroupeMois)
+              DropdownMenuItem(
+                value: mois,
+                child: Text(mois == 1 ? '1 mois' : '$mois mois'),
+              ),
+          ],
+          onChanged: (v) => groupeDureeMois = v ?? 3,
+        ),
       ],
       isValid: () => titreController.text.trim().isNotEmpty,
       onSave: () async {
@@ -82,6 +125,9 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
                 titre: titreController.text.trim(),
                 description: _opt(descriptionController),
                 niveau: niveau,
+                estBapteme: estBaptemeChoix == 'oui',
+                groupeDureeType: groupeDureeType,
+                groupeDureeMois: groupeDureeMois,
               );
           if (mounted) showSuccess(context, 'Cours créé.');
           _refresh();
@@ -178,6 +224,8 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
                       subtitle: Text(
                         [
                           c.niveauLabel,
+                          if (c.estBapteme)
+                            'Cours de baptême · Groupe ${c.groupeDureeLabel}',
                           if (c.description != null &&
                               c.description!.isNotEmpty)
                             c.description!,
@@ -373,6 +421,42 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
     }
   }
 
+  /// Cours de baptême : chaque inscription crée (ou réutilise) le
+  /// groupe du cours ; la durée choisie ici règle ce groupe.
+  Future<void> _basculerBapteme(bool estBapteme) async {
+    try {
+      final maj =
+          await _api.updateCoursEcole(_cours.id, estBapteme: estBapteme);
+      setState(() => _cours = maj);
+      if (mounted) {
+        showSuccess(
+          context,
+          estBapteme
+              ? 'Cours de baptême : un groupe sera créé à chaque inscription.'
+              : 'Ce cours n’est plus un cours de baptême.',
+        );
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _changerDureeGroupe({
+    String? dureeType,
+    int? dureeMois,
+  }) async {
+    try {
+      final maj = await _api.updateCoursEcole(
+        _cours.id,
+        groupeDureeType: dureeType,
+        groupeDureeMois: dureeMois,
+      );
+      setState(() => _cours = maj);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final peutGerer = context.watch<AppState>().canManageMembers;
@@ -415,6 +499,60 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 const Chip(label: Text('Fermé aux inscriptions')),
             ],
           ),
+          if (peutGerer) ...[
+            const SizedBox(height: 16),
+            const SectionTitle(title: 'Groupe de baptême'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Cours de baptême'),
+              subtitle: const Text(
+                'À chaque inscription, un groupe est créé pour ce cours, '
+                'ou l’inscrit y est ajouté.',
+              ),
+              value: _cours.estBapteme,
+              onChanged: _basculerBapteme,
+            ),
+            if (_cours.estBapteme) ...[
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (valeur, libelle) in const [
+                    ('temporaire', 'Temporaire'),
+                    ('permanent', 'Permanent'),
+                  ])
+                    ChoiceChip(
+                      label: Text(libelle),
+                      selected: _cours.groupeDureeType == valeur,
+                      onSelected: (_) =>
+                          _changerDureeGroupe(dureeType: valeur),
+                    ),
+                ],
+              ),
+              if (_cours.groupeDureeType == 'temporaire') ...[
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  initialValue: _cours.groupeDureeMois,
+                  decoration: const InputDecoration(
+                    labelText: 'Durée du groupe, en mois',
+                  ),
+                  items: [
+                    for (final mois in dureesGroupeMois)
+                      DropdownMenuItem(
+                        value: mois,
+                        child: Text(
+                          mois == 1 ? '1 mois' : '$mois mois',
+                        ),
+                      ),
+                  ],
+                  onChanged: (valeur) {
+                    if (valeur != null) {
+                      _changerDureeGroupe(dureeMois: valeur);
+                    }
+                  },
+                ),
+              ],
+            ],
+          ],
           const SizedBox(height: 16),
           const SectionTitle(title: 'Leçons'),
           FutureBuilder<List<LeconEcole>>(

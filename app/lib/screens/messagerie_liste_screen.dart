@@ -450,58 +450,98 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                     // gras tant qu’il y a des non lus,
                                     // façon Messenger : pas de pastille
                                     // de type, le filtre dit déjà où
-                                    // on est.
-                                    subtitle: Row(
+                                    // on est. Un groupe temporaire
+                                    // porte son badge d’échéance.
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Expanded(
-                                          child: Text(
-                                            conversation.dernierMessage ??
-                                                'Aucun message pour l’instant.',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight:
-                                                  conversation.nonLus > 0
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                              color: conversation.nonLus > 0
-                                                  ? AppTheme.violetProfond
-                                                  : AppTheme
-                                                      .texteSecondaire,
+                                        if (conversation.estTemporaire)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 2,
+                                              bottom: 2,
                                             ),
-                                          ),
-                                        ),
-                                        if (conversation.nonLus > 0) ...[
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            constraints:
-                                                const BoxConstraints(
-                                              minWidth: 20,
-                                              minHeight: 20,
-                                            ),
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: AppTheme.or,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: Text(
-                                              '${conversation.nonLus}',
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppTheme
-                                                    .violetProfond,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: AppTheme.orClair,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                conversation
+                                                    .libelleTemporaire,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppTheme.orFonce,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ],
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                conversation.dernierMessage ??
+                                                    'Aucun message pour l’instant.',
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: conversation
+                                                              .nonLus >
+                                                          0
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                  color: conversation.nonLus >
+                                                          0
+                                                      ? AppTheme.violetProfond
+                                                      : AppTheme
+                                                          .texteSecondaire,
+                                                ),
+                                              ),
+                                            ),
+                                            if (conversation.nonLus > 0) ...[
+                                              const SizedBox(width: 8),
+                                              Container(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                  minWidth: 20,
+                                                  minHeight: 20,
+                                                ),
+                                                padding: const EdgeInsets
+                                                    .symmetric(
+                                                  horizontal: 6,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.or,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          10),
+                                                ),
+                                                child: Text(
+                                                  '${conversation.nonLus}',
+                                                  textAlign: TextAlign.center,
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight:
+                                                        FontWeight.bold,
+                                                    color: AppTheme
+                                                        .violetProfond,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
                                       ],
                                     ),
                                     onTap: () => _ouvrir(conversation),
@@ -559,6 +599,11 @@ class _FeuilleNouvelleConversationState
   bool _tousLesMembres = false;
   bool _enCours = false;
 
+  /// Durée du groupe : permanente par défaut, temporaire avec une
+  /// durée en mois sinon. Sans effet pour une directe.
+  String _dureeType = 'permanent';
+  int _dureeMois = 3;
+
   @override
   void dispose() {
     _titreController.dispose();
@@ -582,6 +627,7 @@ class _FeuilleNouvelleConversationState
 
   Future<void> _creer() async {
     if (!_valide || _enCours) return;
+    final estGroupe = _type != 'directe';
     setState(() => _enCours = true);
     try {
       final conversation = await context
@@ -594,6 +640,10 @@ class _FeuilleNouvelleConversationState
                 : _titreController.text.trim(),
             participantMemberIds:
                 _selectionnes.map((m) => m.id).toList(),
+            dureeType: estGroupe ? _dureeType : 'permanent',
+            dureeMois: estGroupe && _dureeType == 'temporaire'
+                ? _dureeMois
+                : null,
           );
       if (mounted) Navigator.of(context).pop(conversation);
     } catch (e) {
@@ -654,6 +704,55 @@ class _FeuilleNouvelleConversationState
               ),
               onChanged: (_) => setState(() {}),
             ),
+          ],
+          if (estGroupe) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Durée du groupe',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (valeur, libelle) in const [
+                  ('permanent', 'Permanent'),
+                  ('temporaire', 'Temporaire'),
+                ])
+                  ChoiceChip(
+                    label: Text(libelle),
+                    selected: _dureeType == valeur,
+                    onSelected: (_) =>
+                        setState(() => _dureeType = valeur),
+                  ),
+              ],
+            ),
+            if (_dureeType == 'temporaire') ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                initialValue: _dureeMois,
+                decoration: const InputDecoration(
+                  labelText: 'Durée en mois',
+                ),
+                items: [
+                  for (final mois in dureesGroupeMois)
+                    DropdownMenuItem(
+                      value: mois,
+                      child: Text(
+                        mois == 1 ? '1 mois' : '$mois mois',
+                      ),
+                    ),
+                ],
+                onChanged: (valeur) => setState(
+                  () => _dureeMois = valeur ?? 3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Le groupe disparaît à la fin de cette durée.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ],
           ],
           if (_type == 'groupe_eglise') ...[
             const SizedBox(height: 8),

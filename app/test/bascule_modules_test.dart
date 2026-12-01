@@ -104,6 +104,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Tous les modules'), findsOneWidget);
+    // T5b : les épinglés sont en tête, « Départements » est dans le
+    // premier groupe, sous le pli sur téléphone.
+    await tester.scrollUntilVisible(
+      find.text('Départements'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
     expect(find.text('Départements'), findsOneWidget);
     await tester.tap(find.text('Départements'));
     await tester.pump();
@@ -112,6 +120,15 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    // Le retour garde la position de défilement : on remonte en
+    // haut, où l'en-tête vit (les en-têtes hors écran sortent de
+    // l'arbre des slivers).
+    await tester.scrollUntilVisible(
+      find.text('Tous les modules'),
+      -400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
     expect(find.text('Tous les modules'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

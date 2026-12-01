@@ -87,7 +87,7 @@ void main() {
       expect(copie.supprime, isTrue);
     });
 
-    test('libelleMotifSignalement couvre les 7 motifs du schéma 034', () {
+    test('libelleMotifSignalement couvre les 10 motifs (034 + 049, parité CP)', () {
       expect(libelleMotifSignalement('harassment'), 'Harcèlement');
       expect(libelleMotifSignalement('hate_speech'), 'Propos haineux');
       expect(libelleMotifSignalement('threat'), 'Menace');
@@ -97,8 +97,17 @@ void main() {
       );
       expect(libelleMotifSignalement('spam'), 'Spam');
       expect(libelleMotifSignalement('child_safety'), 'Sécurité d’un enfant');
+      expect(libelleMotifSignalement('doctrinal_error'), 'Erreur doctrinale');
+      expect(
+        libelleMotifSignalement('influence_peddling'),
+        'Trafic d’influence',
+      );
+      expect(
+        libelleMotifSignalement('financial_mismanagement'),
+        'Mauvaise gestion des finances',
+      );
       expect(libelleMotifSignalement('other'), 'Autre');
-      expect(motifsSignalement.length, 7);
+      expect(motifsSignalement.length, 10);
     });
 
     test('phrase de visibilité : référent, mère, local', () {

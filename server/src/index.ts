@@ -1,6 +1,14 @@
 import { config } from "dotenv";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+// Version de l’API (T4) : lue de server/package.json, jamais inventée.
+// `createRequire` marche autant sous tsx que dans le build compilé
+// (dist/index.js → ../package.json = server/package.json).
+const { version: VERSION_API } = createRequire(import.meta.url)(
+  "../package.json",
+) as { version: string };
 
 // Charge server/.env (à la racine de server/)
 config({ path: join(dirname(fileURLToPath(import.meta.url)), "..", ".env") });
@@ -50,6 +58,7 @@ import { registerCampagnesRoutes } from "./routes/campagnes.js";
 import { registerAttestationsRoutes } from "./routes/attestations.js";
 import { registerAbonnementsRoutes } from "./routes/abonnements.js";
 import { registerRapportsAnnexeRoutes } from "./routes/rapports_annexe.js";
+import { registerRapportsCulteActiviteRoutes } from "./routes/rapports_culte_activite.js";
 import { registerNettoyageTestRoutes } from "./routes/nettoyage_test.js";
 import { registerSuppressionEgliseRoutes } from "./routes/suppression_eglise.js";
 import { registerImportMembresRoutes } from "./routes/import_membres.js";
@@ -59,6 +68,7 @@ import { registerPlanComptableRoutes } from "./routes/plan_comptable.js";
 import { registerGouvernanceRoutes } from "./routes/gouvernance.js";
 import { registerSignaturesRoutes } from "./routes/signatures.js";
 import { registerConfianceRoutes } from "./routes/confiance.js";
+import { registerDriveRoutes } from "./routes/drive.js";
 import { registerUsRestantesRoutes } from "./routes/us_restantes.js";
 import { registerTemoignagesRoutes } from "./routes/temoignages.js";
 
@@ -107,6 +117,7 @@ export function buildApp(db: Pool) {
   app.get("/sante", async () => ({
     status: "ok",
     service: "e-system-church-api",
+    version: VERSION_API,
     time: new Date().toISOString(),
   }));
 
@@ -195,6 +206,7 @@ export function buildApp(db: Pool) {
   registerAttestationsRoutes(app, db);
   registerAbonnementsRoutes(app, db);
   registerRapportsAnnexeRoutes(app, db);
+  registerRapportsCulteActiviteRoutes(app, db);
   registerNettoyageTestRoutes(app, db);
   registerSuppressionEgliseRoutes(app, db);
   registerImportMembresRoutes(app, db);
@@ -204,6 +216,7 @@ export function buildApp(db: Pool) {
   registerGouvernanceRoutes(app, db);
   registerSignaturesRoutes(app, db);
   registerConfianceRoutes(app, db);
+  registerDriveRoutes(app, db);
   registerUsRestantesRoutes(app, db);
   registerTemoignagesRoutes(app, db);
 

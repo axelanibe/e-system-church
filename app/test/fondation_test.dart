@@ -2,7 +2,13 @@ import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/fidele.dart';
+import 'package:esystem_church/screens/annonces_screen.dart';
+import 'package:esystem_church/screens/annexes_screen.dart';
+import 'package:esystem_church/screens/qualite_bascule_screen.dart';
+import 'package:esystem_church/screens/rapports_recus_screen.dart';
+import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/widgets/short_drawer.dart';
+import 'faux_api_service.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/widgets/common_widgets.dart';
@@ -250,31 +256,102 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Ouvrir'));
       await tester.pump();
-      // Les entrées de la maquette, écran 20 (celles sans condition de
+      // Les entrées de la maquette, tiroir latéral (celles sans condition de
       // rôle sont visibles ici ; Mon abonnement demande un rôle admin).
       for (final label in [
+        'RÉSEAU & PUBLICATIONS',
+        'Mes annexes',
+        'Rapports reçus',
+        'Annonces récentes',
         'Notifications',
         'Paiements automatiques',
         'File hors ligne',
         'Qualité et bascule',
-        'Réglages',
+        'Réglages et confidentialité',
         'À propos de e-System Church',
         'Se déconnecter',
       ]) {
         expect(find.text(label), findsOneWidget);
       }
+      // « Qualité et bascule » est active depuis T4 : plus de pastille
+      // « À venir ».
+      expect(find.text('À venir'), findsNothing);
       // Les anciennes entrées ont déménagé dans leur écran parent.
       for (final label in [
         'Cultes et Présences',
         'Prières',
         'Serviteurs',
         'Rapports d’annexe',
-        'Mes annexes',
         'Modules de l’église',
       ]) {
         expect(find.text(label), findsNothing);
       }
       expect(find.text('Modules'), findsNothing);
     });
+
+    testWidgets(
+        'Tiroir : les entrées Réseau & publications ouvrent leur écran',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(800, 3000);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          // L’API réelle n’est pas initialisée sur un `AppState()`
+          // nu (`_api` late, posé par `init()`) : les écrans ouverts
+          // depuis le tiroir lisent `api` dès `initState`.
+          value: _EtatFaux(FauxApiService()),
+          child: MaterialApp(
+            theme: AppTheme.theme,
+            home: Scaffold(
+              drawer: TiroirCourt(onAller: (_) {}),
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  child: const Text('Ouvrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      Future<void> ouvrirDepuisTiroir(
+          String libelle, Type typeEcran) async {
+        await tester.tap(find.text('Ouvrir'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(libelle));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(typeEcran), findsOneWidget);
+        // Retour à l’accueil pour rouvrir le tiroir.
+        await tester.pageBack();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await ouvrirDepuisTiroir('Mes annexes', AnnexesScreen);
+      await ouvrirDepuisTiroir('Rapports reçus', RapportsRecusScreen);
+      await ouvrirDepuisTiroir('Annonces récentes', AnnoncesScreen);
+      // « Qualité et bascule » toujours active (T4) : elle ouvre son
+      // écran, sans pastille « À venir ».
+      await ouvrirDepuisTiroir(
+          'Qualité et bascule', QualiteBasculeScreen);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
+
+/// État factice pour les tests de navigation : l’API réelle n’est
+/// jamais appelée, les écrans ouverts lisent le faux service.
+class _EtatFaux extends AppState {
+  _EtatFaux(this._api);
+
+  final ApiService _api;
+
+  @override
+  ApiService get api => _api;
+}
+

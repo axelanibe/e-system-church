@@ -193,7 +193,7 @@ void main() {
       expect(find.text('CHIFFRES DE MON ÉGLISE'), findsOneWidget);
       expect(find.text('MEMBRES'), findsOneWidget);
       // « Présences du jour » et « Visiteurs du jour » apparaissent
-      // deux fois : mini-stat de la carte « Aujourd’hui » et carte
+      // deux fois : mini-stat de la carte « Culte du jour » et carte
       // de chiffres.
       expect(find.text('PRÉSENCES DU JOUR'), findsNWidgets(2));
       expect(find.text('VISITEURS DU JOUR'), findsNWidgets(2));
@@ -209,7 +209,7 @@ void main() {
       expect(find.textContaining(RegExp(r'^-[0-9]+$')), findsNothing);
 
       // Passage à 7 jours : les libellés des cartes suivent. La
-      // mini-stat de la carte « Aujourd’hui » garde « du jour ».
+      // mini-stat de la carte « Culte du jour » garde « du jour ».
       await tester.tap(find.text('7 jours'));
       await tester.pumpAndSettle();
       expect(find.text('PRÉSENCES · 7 JOURS'), findsOneWidget);

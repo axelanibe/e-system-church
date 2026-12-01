@@ -13,6 +13,13 @@ class CoursEcole {
   final bool actif;
   final DateTime? createdAt;
 
+  /// Cours de baptême : chaque inscription crée (ou réutilise) le
+  /// groupe du cours, qui disparaît à échéance ou reste selon
+  /// [groupeDureeType] et [groupeDureeMois].
+  final bool estBapteme;
+  final String groupeDureeType; // permanent | temporaire
+  final int groupeDureeMois;
+
   const CoursEcole({
     required this.id,
     required this.titre,
@@ -20,6 +27,9 @@ class CoursEcole {
     this.niveau,
     this.actif = true,
     this.createdAt,
+    this.estBapteme = false,
+    this.groupeDureeType = 'temporaire',
+    this.groupeDureeMois = 3,
   });
 
   factory CoursEcole.fromJson(Map<String, dynamic> json) => CoursEcole(
@@ -29,6 +39,10 @@ class CoursEcole {
         niveau: json['niveau'] as String?,
         actif: json['actif'] as bool? ?? true,
         createdAt: parseDate(json['created_at'] as String?),
+        estBapteme: json['est_bapteme'] as bool? ?? false,
+        groupeDureeType:
+            json['groupe_duree_type'] as String? ?? 'temporaire',
+        groupeDureeMois: (json['groupe_duree_mois'] as num?)?.toInt() ?? 3,
       );
 
   String get niveauLabel => switch (niveau) {
@@ -37,6 +51,11 @@ class CoursEcole {
         'avance' => 'Avancé',
         _ => 'Tous niveaux',
       };
+
+  /// Durée du groupe de baptême : « Permanent » ou « 3 mois ».
+  String get groupeDureeLabel => groupeDureeType == 'permanent'
+      ? 'Permanent'
+      : '$groupeDureeMois mois';
 }
 
 /// Une leçon d'un cours (`lecons_ecole`).
