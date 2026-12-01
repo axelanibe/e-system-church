@@ -39,10 +39,12 @@ class _MembresScreenState extends State<MembresScreen>
   final _searchController = TextEditingController();
   Timer? _debounce;
   String _query = '';
+
   /// Recherche tapée, appliquée tout de suite sur la page déjà chargée :
   /// l'API pagine à 50, le filtre local ne remplace donc pas l'appel
   /// serveur, il donne seulement un retour immédiat en attendant.
   String _filtreLocal = '';
+
   /// Pastille active : 'tous', 'anciens' ou 'nouveaux' (maquette,
   /// écran 1). Seule « Nouveaux » a un filtre serveur
   /// ('nouveau_converti') ; « Anciens » filtre côté client, sur la
@@ -77,9 +79,9 @@ class _MembresScreenState extends State<MembresScreen>
 
   Future<MemberPage> _load() {
     return context.read<AppState>().api.getMembers(
-          q: _query.isEmpty ? null : _query,
-          status: _pastille == 'nouveaux' ? 'nouveau_converti' : null,
-        );
+      q: _query.isEmpty ? null : _query,
+      status: _pastille == 'nouveaux' ? 'nouveau_converti' : null,
+    );
   }
 
   void _refresh() {
@@ -87,8 +89,12 @@ class _MembresScreenState extends State<MembresScreen>
   }
 
   void _refreshAnniversaires() {
-    setState(() => _anniversairesFuture =
-        context.read<AppState>().api.getAnniversaires(jours: 30));
+    setState(
+      () =>
+          _anniversairesFuture = context.read<AppState>().api.getAnniversaires(
+            jours: 30,
+          ),
+    );
   }
 
   Future<void> _deleteMember(Member member) async {
@@ -140,9 +146,9 @@ class _MembresScreenState extends State<MembresScreen>
   }
 
   Future<void> _openForm() async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const MemberFormScreen()),
-    );
+    final created = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const MemberFormScreen()));
     if (created == true && mounted) {
       showSuccess(context, 'Membre ajouté.');
       _refresh();
@@ -177,11 +183,12 @@ class _MembresScreenState extends State<MembresScreen>
   /// Initiales du membre (2 lettres, maquette) : première lettre du
   /// prénom et du nom, ou 2 premières lettres si un seul mot.
   String _initiales(String nomComplet) {
-    final parties = nomComplet
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .toList();
+    final parties =
+        nomComplet
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((e) => e.isNotEmpty)
+            .toList();
     if (parties.isEmpty) return '?';
     if (parties.length == 1) {
       final mot = parties.first;
@@ -205,16 +212,14 @@ class _MembresScreenState extends State<MembresScreen>
   /// « Créer un membre » (même formulaire que le FAB). Avec un
   /// filtre ou une recherche actifs, simple message d'absence de
   /// résultat.
-  Widget _etatVideListe({
-    required AppState state,
-    required bool vraimentVide,
-  }) {
+  Widget _etatVideListe({required AppState state, required bool vraimentVide}) {
     if (!vraimentVide) {
       return EmptyState(
         icon: Icons.people_outline,
-        message: _filtreLocal.isNotEmpty || _query.isNotEmpty
-            ? 'Aucun membre ne correspond à « ${_filtreLocal.isNotEmpty ? _filtreLocal : _query} ».'
-            : 'Aucun membre enregistré',
+        message:
+            _filtreLocal.isNotEmpty || _query.isNotEmpty
+                ? 'Aucun membre ne correspond à « ${_filtreLocal.isNotEmpty ? _filtreLocal : _query} ».'
+                : 'Aucun membre enregistré',
       );
     }
     return Center(
@@ -250,18 +255,21 @@ class _MembresScreenState extends State<MembresScreen>
               ),
               if (state.canManageMembers) ...[
                 const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _openForm,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteAdmin.or,
-                    foregroundColor: PaletteAdmin.violet,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _openForm,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PaletteAdmin.or,
+                      foregroundColor: PaletteAdmin.violet,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                  ),
-                  child: const Text(
-                    'Créer un membre',
-                    style: TextStyle(fontSize: 13.5),
+                    child: const Text(
+                      'Créer un membre',
+                      style: TextStyle(fontSize: 13.5),
+                    ),
                   ),
                 ),
               ],
@@ -319,23 +327,24 @@ class _MembresScreenState extends State<MembresScreen>
                       );
                     }
                   },
-                  itemBuilder: (context) => [
-                    if (state.isAdmin) ...[
-                      const PopupMenuItem(
-                        value: 'importer',
-                        child: Text('Importer'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'cartes',
-                        child: Text('Cartes'),
-                      ),
-                    ],
-                    if (state.canManageMembers)
-                      const PopupMenuItem(
-                        value: 'visiteurs',
-                        child: Text('Visiteurs'),
-                      ),
-                  ],
+                  itemBuilder:
+                      (context) => [
+                        if (state.isAdmin) ...[
+                          const PopupMenuItem(
+                            value: 'importer',
+                            child: Text('Importer'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'cartes',
+                            child: Text('Cartes'),
+                          ),
+                        ],
+                        if (state.canManageMembers)
+                          const PopupMenuItem(
+                            value: 'visiteurs',
+                            child: Text('Visiteurs'),
+                          ),
+                      ],
                 ),
               ],
             ],
@@ -355,16 +364,18 @@ class _MembresScreenState extends State<MembresScreen>
                 );
               }
               final page = snapshot.data!;
-              final membres = page.membres
-                  .where(_correspondRecherche)
-                  .where(_correspondPastille)
-                  .toList();
+              final membres =
+                  page.membres
+                      .where(_correspondRecherche)
+                      .where(_correspondPastille)
+                      .toList();
               // Pastilles masquées tant que la liste est vide
               // (maquette) : aucun membre enregistré, aucune
               // recherche, aucune pastille active. Dès qu'un filtre
               // ou une recherche est actif, elles restent visibles
               // pour revenir en arrière.
-              final montrerPastilles = page.total > 0 ||
+              final montrerPastilles =
+                  page.total > 0 ||
                   _query.isNotEmpty ||
                   _filtreLocal.isNotEmpty ||
                   _pastille != 'tous';
@@ -380,11 +391,12 @@ class _MembresScreenState extends State<MembresScreen>
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            for (final entry in <String, String>{
-                              'Tous': 'tous',
-                              'Anciens': 'anciens',
-                              'Nouveaux': 'nouveaux',
-                            }.entries) ...[
+                            for (final entry
+                                in <String, String>{
+                                  'Tous': 'tous',
+                                  'Anciens': 'anciens',
+                                  'Nouveaux': 'nouveaux',
+                                }.entries) ...[
                               ChoiceChip(
                                 label: Text(
                                   entry.key,
@@ -405,71 +417,78 @@ class _MembresScreenState extends State<MembresScreen>
                       ),
                     ),
                   Expanded(
-                    child: membres.isEmpty
-                        ? _etatVideListe(
-                            state: state,
-                            vraimentVide: page.total == 0 &&
-                                _query.isEmpty &&
-                                _filtreLocal.isEmpty &&
-                                _pastille == 'tous',
-                          )
-                        : ListeAvecFab(
-                            child: RefreshIndicator(
-                              onRefresh: () async => _refresh(),
-                              child: ListView.builder(
-                                itemCount: membres.length,
-                                itemBuilder: (context, index) {
-                                  final member = membres[index];
-                                  final fonction =
-                                      _fonctionTexte(member);
-                                  return ListTile(
-                                    leading: CircleAvatar(
-                                      child:
-                                          Text(_initiales(member.fullName)),
-                                    ),
-                                    title: Text(member.fullName),
-                                    subtitle: Text(
+                    child:
+                        membres.isEmpty
+                            ? _etatVideListe(
+                              state: state,
+                              vraimentVide:
+                                  page.total == 0 &&
+                                  _query.isEmpty &&
+                                  _filtreLocal.isEmpty &&
+                                  _pastille == 'tous',
+                            )
+                            : ListeAvecFab(
+                              child: RefreshIndicator(
+                                onRefresh: () async => _refresh(),
+                                child: ListView.builder(
+                                  itemCount: membres.length,
+                                  itemBuilder: (context, index) {
+                                    final member = membres[index];
+                                    final fonction = _fonctionTexte(member);
+                                    return ListTile(
+                                      leading: CircleAvatar(
+                                        child: Text(
+                                          _initiales(member.fullName),
+                                        ),
+                                      ),
+                                      title: Text(member.fullName),
+                                      subtitle: Text(
                                         '${member.matricule}'
                                         '${fonction != null ? ' · $fonction' : ''}'
-                                        ' · ${member.department ?? '—'}'),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        StatusChip(
-                                          label: member.statutAffiche,
-                                          color: _statusColor(member.estAncien
-                                              ? 'ancien'
-                                              : member.status),
-                                        ),
-                                        if (state.canManageMembers)
-                                          IconButton(
-                                            icon: const Icon(
-                                                Icons.delete_outline),
-                                            tooltip: 'Supprimer',
-                                            onPressed: () =>
-                                                _deleteMember(member),
+                                        ' · ${member.department ?? '—'}',
+                                      ),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          StatusChip(
+                                            label: member.statutAffiche,
+                                            color: _statusColor(
+                                              member.estAncien
+                                                  ? 'ancien'
+                                                  : member.status,
+                                            ),
                                           ),
-                                      ],
-                                    ),
-                                    onTap: () async {
-                                      final changed = await Navigator.of(
-                                              context)
-                                          .push<bool>(
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              MemberDetailScreen(
-                                                  member: member),
-                                        ),
-                                      );
-                                      if (changed == true && mounted) {
-                                        _refresh();
-                                      }
-                                    },
-                                  );
-                                },
+                                          if (state.canManageMembers)
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                              ),
+                                              tooltip: 'Supprimer',
+                                              onPressed:
+                                                  () => _deleteMember(member),
+                                            ),
+                                        ],
+                                      ),
+                                      onTap: () async {
+                                        final changed = await Navigator.of(
+                                          context,
+                                        ).push<bool>(
+                                          MaterialPageRoute(
+                                            builder:
+                                                (_) => MemberDetailScreen(
+                                                  member: member,
+                                                ),
+                                          ),
+                                        );
+                                        if (changed == true && mounted) {
+                                          _refresh();
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          ),
                   ),
                 ],
               );
@@ -492,8 +511,12 @@ class _MembresScreenState extends State<MembresScreen>
         if (snapshot.hasError) {
           return AppError(
             message: snapshot.error.toString(),
-            onRetry: () => setState(() =>
-                _membresFicheFuture = context.read<AppState>().api.getMembers()),
+            onRetry:
+                () => setState(
+                  () =>
+                      _membresFicheFuture =
+                          context.read<AppState>().api.getMembers(),
+                ),
           );
         }
         final membres = snapshot.data!.membres;
@@ -510,16 +533,19 @@ class _MembresScreenState extends State<MembresScreen>
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
-                items: membres
-                    .map((m) => DropdownMenuItem<Member>(
-                          value: m,
-                          child: Text(
-                            '${m.fullName} (${m.matricule})',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                items:
+                    membres
+                        .map(
+                          (m) => DropdownMenuItem<Member>(
+                            value: m,
+                            child: Text(
+                              '${m.fullName} (${m.matricule})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ))
-                    .toList(),
+                        )
+                        .toList(),
                 onChanged: (m) {
                   if (m == null) return;
                   Navigator.of(context).push(
@@ -571,10 +597,7 @@ class _MembresScreenState extends State<MembresScreen>
             Text(
               'Les cellules de maison et groupes de proximité apparaîtront ici.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: PaletteAdmin.violet,
-              ),
+              style: TextStyle(fontSize: 12, color: PaletteAdmin.violet),
             ),
           ],
         ),
@@ -632,21 +655,21 @@ class _MembresScreenState extends State<MembresScreen>
                     final a = items[index];
                     return ListTile(
                       leading: CircleAvatar(
-                        child: Text(a.fullName.isNotEmpty
-                            ? a.fullName[0].toUpperCase()
-                            : '?'),
+                        child: Text(
+                          a.fullName.isNotEmpty
+                              ? a.fullName[0].toUpperCase()
+                              : '?',
+                        ),
                       ),
                       title: Text(a.fullName),
-                      subtitle:
-                          Text('${a.matricule} · ${a.ageAtteint} ans'),
+                      subtitle: Text('${a.matricule} · ${a.ageAtteint} ans'),
                       trailing: Text(
                         a.joursRestants == 0
                             ? "Aujourd'hui"
                             : 'dans ${a.joursRestants} j',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       onTap: () async {
                         try {
@@ -655,11 +678,12 @@ class _MembresScreenState extends State<MembresScreen>
                               .api
                               .getMember(a.id);
                           if (!context.mounted) return;
-                          final changed =
-                              await Navigator.of(context).push<bool>(
+                          final changed = await Navigator.of(
+                            context,
+                          ).push<bool>(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  MemberDetailScreen(member: membre),
+                              builder:
+                                  (_) => MemberDetailScreen(member: membre),
                             ),
                           );
                           if (changed == true && mounted) _refresh();
@@ -734,17 +758,18 @@ class _MembresScreenState extends State<MembresScreen>
       // Le FAB « Nouveau membre » ne s'affiche que sur l'onglet Liste :
       // l'onglet Familles n'a plus de bouton de création (maquette
       // écran 1, création dans l'écran Départements).
-      floatingActionButton: _tabIndex == 0 && state.canManageMembers
-          ? FloatingActionButton.extended(
-              onPressed: _openForm,
-              // Maquette ESC (T2 icônes) : SVG plus pour « Nouveau ».
-              icon: const IconeAdmin(nom: 'plus'),
-              label: const Text(
-                'Nouveau membre',
-                style: TextStyle(fontSize: 13.5),
-              ),
-            )
-          : null,
+      floatingActionButton:
+          _tabIndex == 0 && state.canManageMembers
+              ? FloatingActionButton.extended(
+                onPressed: _openForm,
+                // Maquette ESC (T2 icônes) : SVG plus pour « Nouveau ».
+                icon: const IconeAdmin(nom: 'plus'),
+                label: const Text(
+                  'Nouveau membre',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              )
+              : null,
     );
   }
 }

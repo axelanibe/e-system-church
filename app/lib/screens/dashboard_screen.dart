@@ -521,17 +521,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (state.isAdmin && !(church?.isMere ?? false))
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFDF8EA),
+                      // Maquette ESC : bandeau annexe or clair, bordure or.
+                      color: PaletteAdmin.orClair,
                       border: Border.all(
-                        color: const Color(0xFFECD27A),
+                        color: PaletteAdmin.or,
                       ),
                       borderRadius: BorderRadius.circular(AppRadii.lg),
                     ),
                     padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: EnteteEspace(eglise: church),
+                    child: EnteteEspace(
+                      eglise: church,
+                      couleurAvatarRepli: PaletteAdmin.violet,
+                    ),
                   )
                 else
-                  EnteteEspace(eglise: church),
+                  EnteteEspace(
+                    eglise: church,
+                    couleurAvatarRepli: PaletteAdmin.violet,
+                  ),
                 const SizedBox(height: AppSpacing.md),
                 // Sélecteur de période (pastilles, modèle Facebook) :
                 // il pilote les chiffres et leurs variations.

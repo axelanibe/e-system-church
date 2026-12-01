@@ -298,7 +298,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppTheme.violetProfond.withValues(alpha: 0.06),
+                  color: PaletteAdmin.violet.withValues(alpha: 0.06),
                   shape: BoxShape.circle,
                 ),
                 child: icone,
@@ -310,7 +310,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                 style: TextStyle(
                   fontSize: titleSize,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.violetProfond,
+                  color: PaletteAdmin.violet,
                 ),
               ),
               if (hint != null) ...[
@@ -319,7 +319,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                   hint,
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppTheme.violetProfond.withValues(alpha: 0.7),
+                    color: PaletteAdmin.violet.withValues(alpha: 0.7),
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -367,7 +367,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                   // l'état vide « Aucune famille ».
                   icone: const IconeAdmin(
                     nom: 'utilisateurs',
-                    couleur: AppTheme.violetProfond,
+                    couleur: PaletteAdmin.violet,
                     taille: 40,
                   ),
                   message: snapshot.data!.isEmpty
@@ -450,7 +450,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                   // l'état vide « Aucune cellule. ».
                   icone: const IconeAdmin(
                     nom: 'accueil',
-                    couleur: AppTheme.violetProfond,
+                    couleur: PaletteAdmin.violet,
                     taille: 40,
                   ),
                   message: snapshot.data!.isEmpty
@@ -510,7 +510,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
             // arrondie. Le titre, le logo et le menu sont déjà dans
             // l'en-tête clair de la coque.
             Container(
-              color: AppTheme.violetProfond,
+              color: PaletteAdmin.violet,
               child: Column(
                 children: [
                   if (unique == null)
@@ -520,7 +520,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                         _query = '';
                         _searchController.clear();
                       }),
-                      indicatorColor: AppTheme.or,
+                      indicatorColor: PaletteAdmin.or,
                       indicatorWeight: 3,
                       labelColor: Colors.white,
                       unselectedLabelColor: Colors.white60,
@@ -558,21 +558,21 @@ class _FamillesScreenState extends State<FamillesScreen> {
                           onChanged: (v) =>
                               setState(() => _query = v.trim()),
                           style: const TextStyle(
-                            color: AppTheme.violetProfond,
+                            color: PaletteAdmin.violet,
                           ),
                           decoration: InputDecoration(
                             hintText: _tab == 0
                                 ? 'Rechercher une famille...'
                                 : 'Rechercher une cellule...',
                             hintStyle: TextStyle(
-                              color: AppTheme.violetProfond
+                              color: PaletteAdmin.violet
                                   .withValues(alpha: 0.7),
                               fontSize: 16,
                             ),
                             // Maquette ESC (T2 icônes) : SVG recherche.
                             prefixIcon: IconeAdmin(
                               nom: 'recherche',
-                              couleur: AppTheme.violetProfond
+                              couleur: PaletteAdmin.violet
                                   .withValues(alpha: 0.7),
                               taille: 20,
                             ),

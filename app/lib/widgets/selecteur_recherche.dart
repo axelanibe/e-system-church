@@ -38,7 +38,7 @@ Widget etiquetteChamp({
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: AppTheme.violetProfond,
+          color: PaletteAdmin.violet,
         ),
       ),
       if (aide != null) ...[
@@ -47,7 +47,7 @@ Widget etiquetteChamp({
           aide,
           style: const TextStyle(
             fontSize: 12.5,
-            color: AppTheme.texteSecondaire,
+            color: PaletteAdmin.texteAttenue,
           ),
         ),
       ],
@@ -191,7 +191,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                 elevation: 4,
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                shadowColor: AppTheme.violetProfond.withValues(alpha: 0.3),
+                shadowColor: PaletteAdmin.violet.withValues(alpha: 0.3),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 320),
                   child: Column(
@@ -215,7 +215,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                             hintText: widget.texteRecherche,
                             prefixIcon: const Icon(
                               Icons.search,
-                              color: AppTheme.orFonce,
+                              color: PaletteAdmin.ambre,
                             ),
                             border: const OutlineInputBorder(),
                             isDense: true,
@@ -247,7 +247,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
           widget.texteVide,
           style: const TextStyle(
             fontSize: 13.5,
-            color: AppTheme.texteSecondaire,
+            color: PaletteAdmin.texteAttenue,
           ),
         ),
       );
@@ -260,7 +260,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
           widget.texteAucunResultat,
           style: const TextStyle(
             fontSize: 13.5,
-            color: AppTheme.texteSecondaire,
+            color: PaletteAdmin.texteAttenue,
           ),
         ),
       );
@@ -277,7 +277,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
             option.libelle,
             style: const TextStyle(
               fontSize: 13.5,
-              color: AppTheme.violetProfond,
+              color: PaletteAdmin.violet,
             ),
           ),
           subtitle: option.detail == null
@@ -286,11 +286,11 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                   option.detail!,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: AppTheme.texteSecondaire,
+                    color: PaletteAdmin.texteAttenue,
                   ),
                 ),
           trailing: estSelectionne
-              ? const Icon(Icons.check, color: AppTheme.orFonce)
+              ? const Icon(Icons.check, color: PaletteAdmin.ambre)
               : null,
           onTap: () => _choisir(option.valeur),
         );
@@ -349,8 +349,8 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: _ouvert
-                      ? AppTheme.violetProfond
-                      : AppTheme.bordure,
+                      ? PaletteAdmin.violet
+                      : PaletteAdmin.bordure,
                   width: _ouvert ? 2 : 1,
                 ),
               ),
@@ -364,8 +364,8 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                       style: TextStyle(
                         fontSize: 16,
                         color: selectionne == null
-                            ? AppTheme.texteSecondaire
-                            : AppTheme.violetProfond,
+                            ? PaletteAdmin.texteAttenue
+                            : PaletteAdmin.violet,
                       ),
                     ),
                   ),
@@ -373,7 +373,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                     IconButton(
                       icon: const Icon(Icons.close),
                       tooltip: 'Effacer la sélection',
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                       onPressed: _effacer,
                     )
                   else
@@ -381,7 +381,7 @@ class _SelecteurRechercheState<T> extends State<SelecteurRecherche<T>> {
                       _ouvert
                           ? Icons.keyboard_arrow_up
                           : Icons.keyboard_arrow_down,
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                     ),
                 ],
               ),

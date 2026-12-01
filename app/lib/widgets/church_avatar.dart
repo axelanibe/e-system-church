@@ -17,11 +17,21 @@ import '../state/app_state.dart';
 /// luminosité ne suffit pas : l'or du logo #E8B820 a une luminosité
 /// moyenne, mais du blanc dessus ne contraste qu'à 1,86:1, et du
 /// violet profond dessus à 9,1:1.
+///
+/// [couleurRepli] : fond quand l'église n'a pas de couleur (maquette
+/// ESC : l'espace admin passe son violet #2D0A5E, l'espace membre
+/// garde le défaut).
 class ChurchAvatar extends StatelessWidget {
   final Church? church;
   final double radius;
+  final Color couleurRepli;
 
-  const ChurchAvatar({super.key, required this.church, this.radius = 20});
+  const ChurchAvatar({
+    super.key,
+    required this.church,
+    this.radius = 20,
+    this.couleurRepli = AppTheme.violetProfond,
+  });
 
   /// Contraste WCAG entre deux couleurs.
   static double _contraste(Color a, Color b) {
@@ -46,12 +56,12 @@ class ChurchAvatar extends StatelessWidget {
     if (c == null) {
       return CircleAvatar(
         radius: radius,
-        backgroundColor: AppTheme.violetProfond,
+        backgroundColor: couleurRepli,
         child: const Icon(Icons.church_outlined, color: Colors.white),
       );
     }
     // Fond de repli violet profond quand l'église n'a pas de couleur.
-    final fond = c.couleur ?? AppTheme.violetProfond;
+    final fond = c.couleur ?? couleurRepli;
     final logoUrl = c.logoUrl;
     // T12 (US16) : en mode économique, le logo réseau n'est pas chargé.
     // Lecture nullable : les tests pompent parfois l'avatar sans le

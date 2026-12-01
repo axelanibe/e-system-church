@@ -146,11 +146,7 @@ void main() {
       );
       expect(compterMessagesNonLus(messages, 'moi', null), 2);
       expect(
-        compterMessagesNonLus(
-          messages,
-          'moi',
-          DateTime.utc(2026, 11, 16, 12),
-        ),
+        compterMessagesNonLus(messages, 'moi', DateTime.utc(2026, 11, 16, 12)),
         0,
       );
     });
@@ -162,10 +158,7 @@ void main() {
         '${maintenant.hour.toString().padLeft(2, '0')}:'
         '${maintenant.minute.toString().padLeft(2, '0')}',
       );
-      expect(
-        heureCourteConversation(DateTime(2026, 11, 12, 9, 5)),
-        '12/11',
-      );
+      expect(heureCourteConversation(DateTime(2026, 11, 12, 9, 5)), '12/11');
       expect(heureCourteConversation(null), '');
     });
 
@@ -363,15 +356,22 @@ void main() {
         find.textContaining('Aucune conversation pour l’instant.'),
         findsOneWidget,
       );
-      for (final filtre in ['Toutes', 'Directes', 'Groupes', 'Pastorale']) {
+      for (final filtre in [
+        'Toutes',
+        'Non lues',
+        'Directes',
+        'Groupes',
+        'Pastorale',
+      ]) {
         expect(find.text(filtre), findsOneWidget);
       }
       expect(find.text('Nouvelle conversation'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Liste : une conversation s’affiche avec son aperçu',
-        (tester) async {
+    testWidgets('Liste : une conversation s’affiche avec son aperçu', (
+      tester,
+    ) async {
       // On sème la conversation avant d'afficher la liste (elle ne
       // charge qu'une fois, à l'ouverture).
       final api = FauxApiService();
@@ -433,9 +433,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider<AppState>.value(
-              value: _EtatFaux(api),
-            ),
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
             ChangeNotifierProvider<PreferencesLocales>.value(
               value: PreferencesLocales(),
             ),
@@ -466,10 +464,7 @@ void main() {
       await tester.tap(find.byTooltip('Signaler'));
       await tester.pump();
       expect(find.text('Motif *'), findsOneWidget);
-      expect(
-        find.textContaining('ne verra jamais votre nom'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('ne verra jamais votre nom'), findsOneWidget);
       // On referme la feuille en envoyant le signalement.
       await tester.ensureVisible(find.text('Envoyer le signalement'));
       await tester.pump(const Duration(milliseconds: 300));

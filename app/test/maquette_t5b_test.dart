@@ -37,10 +37,12 @@ class _EtatFaux extends AppState {
 
 Future<void> _pomper(WidgetTester tester, Widget ecran) async {
   final api = FauxApiService();
-  await tester.runAsync(() => api.login(
-        identifiant: DemoAccounts.adminEmail,
-password: DemoAccounts.password
-      ));
+  await tester.runAsync(
+    () => api.login(
+      identifiant: DemoAccounts.adminEmail,
+      password: DemoAccounts.password,
+    ),
+  );
   tester.view.physicalSize = const Size(390, 580);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -50,7 +52,8 @@ password: DemoAccounts.password
       providers: [
         ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
-            value: PreferencesLocales()),
+          value: PreferencesLocales(),
+        ),
       ],
       child: MaterialApp(home: ecran),
     ),
@@ -64,7 +67,9 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
   for (var i = 0; i < 10; i++) {
     if (cible.evaluate().isNotEmpty) return;
     await tester.drag(
-        find.byType(CustomScrollView).first, const Offset(0, -400));
+      find.byType(CustomScrollView).first,
+      const Offset(0, -400),
+    );
     await tester.pump(const Duration(milliseconds: 200));
   }
   expect(cible, findsWidgets);
@@ -72,65 +77,72 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
 
 void main() {
   group('Modules T5b', () {
-    testWidgets('Épinglés et 3 groupes, sans Mes annexes',
-        (tester) async {
+    testWidgets('Épinglés et 3 groupes, sans Mes annexes', (tester) async {
       await _pomper(tester, const ModulesScreen());
-      expect(find.text('Modules épinglés'), findsOneWidget);
+      // Titres de section en capitales, comme la maquette (CSS
+      // uppercase sur « Modules épinglés » et les noms de groupes).
+      expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
       expect(find.text('Accès rapide'), findsOneWidget);
       // Les épinglés se retrouvent aussi dans leur groupe
       // (maquette) : on compte au moins une occurrence.
-      for (final titre in [
-        'Cultes en direct',
-        'Suivi pastoral',
-        'Prières',
-      ]) {
+      for (final titre in ['Cultes en direct', 'Suivi pastoral', 'Prières']) {
         expect(find.text(titre), findsWidgets);
       }
       for (final groupe in [
-        'Cultes, vie & formation',
-        'Suivi & accompagnement',
-        'Administration & annexes',
+        'CULTES, VIE & FORMATION',
+        'SUIVI & ACCOMPAGNEMENT',
+        'ADMINISTRATION & ANNEXES',
       ]) {
         await _defilerJusqua(tester, find.text(groupe));
         // « Rapports de culte » (T3) va dans « Cultes, vie &
         // formation » : à vérifier avant de descendre plus bas,
         // le défilement du test ne remonte pas.
-        if (groupe == 'Cultes, vie & formation') {
+        if (groupe == 'CULTES, VIE & FORMATION') {
           await _defilerJusqua(tester, find.text('Rapports de culte'));
         }
       }
       // « Attestations d’actes » correspond aux « Actes &
       // certificats » de la maquette.
-      await _defilerJusqua(
-          tester, find.text('Attestations d’actes'));
+      await _defilerJusqua(tester, find.text('Attestations d’actes'));
       expect(find.text('Mes annexes'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('La recherche filtre épinglés et groupes',
-        (tester) async {
+    testWidgets('La recherche filtre épinglés et groupes', (tester) async {
       await _pomper(tester, const ModulesScreen());
       await tester.enterText(
-          find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Rechercher un module'), 'prière');
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.labelText == 'Rechercher un module',
+        ),
+        'prière',
+      );
       await tester.pump();
       expect(find.text('Prières'), findsWidgets);
       expect(find.text('Cultes en direct'), findsNothing);
       expect(find.text('Gouvernance'), findsNothing);
-      expect(find.text('Cultes, vie & formation'), findsNothing);
-      expect(find.text('Suivi & accompagnement'), findsOneWidget);
+      expect(find.text('CULTES, VIE & FORMATION'), findsNothing);
+      expect(find.text('SUIVI & ACCOMPAGNEMENT'), findsOneWidget);
       await tester.enterText(
-          find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Rechercher un module'), 'zzzintrouvable');
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.labelText == 'Rechercher un module',
+        ),
+        'zzzintrouvable',
+      );
       await tester.pump();
       expect(
-          find.text('Aucun module ne correspond à votre recherche.'),
-          findsOneWidget);
+        find.text('Aucun module ne correspond à votre recherche.'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });
 
   group('Réglages T5b, 4 onglets', () {
-    testWidgets('Les 4 onglets et la Sécurité par défaut',
-        (tester) async {
+    testWidgets('Les 4 onglets et la Sécurité par défaut', (tester) async {
       await _pomper(tester, const SettingsScreen());
       for (final onglet in ['Sécurité', 'Église', 'Clés API', 'Rôles']) {
         expect(find.text(onglet), findsOneWidget);
@@ -145,8 +157,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Église : le formulaire des paramètres',
-        (tester) async {
+    testWidgets('Onglet Église : le formulaire des paramètres', (tester) async {
       await _pomper(tester, const SettingsScreen());
       await tester.tap(find.text('Église'));
       await tester.pump();
@@ -156,8 +167,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Clés API : accordéons fermés par défaut',
-        (tester) async {
+    testWidgets('Onglet Clés API : accordéons fermés par défaut', (
+      tester,
+    ) async {
       await _pomper(tester, const SettingsScreen());
       await tester.tap(find.text('Clés API'));
       await tester.pump();
@@ -180,14 +192,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.enterText(
-          find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Clé d’abonnement'), 'cle-test');
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField && w.decoration?.labelText == 'Clé d’abonnement',
+        ),
+        'cle-test',
+      );
       await tester.pump();
       expect(find.text('Clé d’abonnement'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Rôles : rôles, application, version',
-        (tester) async {
+    testWidgets('Onglet Rôles : rôles, application, version', (tester) async {
       await _pomper(tester, const SettingsScreen());
       await tester.tap(find.text('Rôles'));
       await tester.pump();
@@ -198,12 +214,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'Accès sensibles & sauvegardes : choix entre les deux écrans',
-        (tester) async {
+    testWidgets('Accès sensibles & sauvegardes : choix entre les deux écrans', (
+      tester,
+    ) async {
       await _pomper(tester, const SettingsScreen());
-      await tester.ensureVisible(
-          find.text('Accès sensibles & sauvegardes'));
+      await tester.ensureVisible(find.text('Accès sensibles & sauvegardes'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Accès sensibles & sauvegardes'));
       await tester.pump();

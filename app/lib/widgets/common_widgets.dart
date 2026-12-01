@@ -302,7 +302,7 @@ class StatCard extends StatelessWidget {
                 maxLines: 1,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       fontSize: tailleLibelle,
-                      color: AppTheme.violetProfond.withValues(alpha: 0.7),
+                      color: PaletteAdmin.violet.withValues(alpha: 0.7),
                       fontWeight: FontWeight.bold,
                     ),
               ),
@@ -317,7 +317,7 @@ class StatCard extends StatelessWidget {
                 style: AppTheme.styleCode.copyWith(
                   fontSize: tailleValeur,
                   fontWeight: FontWeight.bold,
-                  color: color ?? AppTheme.violetProfond,
+                  color: color ?? PaletteAdmin.violet,
                 ),
               ),
             ),
@@ -330,10 +330,10 @@ class StatCard extends StatelessWidget {
                   fontSize: AppFontSizes.s11_5,
                   fontWeight: FontWeight.bold,
                   color: variation == '+0'
-                      ? AppTheme.violetProfond.withValues(alpha: 0.6)
+                      ? PaletteAdmin.violet.withValues(alpha: 0.6)
                       : variation!.startsWith('-')
-                          ? AppTheme.rougeErreur
-                          : AppTheme.vertFonce,
+                          ? PaletteAdmin.rouge
+                          : PaletteAdmin.vert,
                 ),
               ),
             ],

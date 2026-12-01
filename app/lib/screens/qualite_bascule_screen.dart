@@ -132,7 +132,11 @@ class _QualiteBasculeScreenState extends State<QualiteBasculeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé depuis le tiroir : une route poussée n'hérite pas du
+    // thème local de la coquille, l'écran s'enveloppe lui-même.
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Qualité et bascule')),
       body: FutureBuilder<_Donnees>(
         future: _future,
@@ -288,6 +292,7 @@ class _QualiteBasculeScreenState extends State<QualiteBasculeScreen> {
           );
         },
       ),
+      ),
     );
   }
 }
@@ -375,7 +380,7 @@ class _LigneControle extends StatelessWidget {
             StatusChip(
               label: etat,
               color: ok
-                  ? AppTheme.violetProfond
+                  ? PaletteAdmin.violet
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ],

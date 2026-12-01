@@ -50,7 +50,9 @@ import 'temoignages_screen.dart';
 /// constructeur par défaut).
 class ModulesScreen extends StatefulWidget {
   /// Aller à un onglet de la barre du bas (0 Accueil, 1 Membres,
-  /// 2 Finances, 3 Modules, 4 Messagerie). Sans [onAller], une carte d'onglet revient
+  /// 2 Finances, 3 Modules). La Messagerie n'est plus un onglet
+  /// (décision d'Axel, 30 nov. 2026) : elle s'ouvre par le bouton
+  /// en en-tête. Sans [onAller], une carte d'onglet revient
   /// simplement à l'écran précédent.
   final void Function(int index)? onAller;
 
@@ -308,52 +310,40 @@ class _ModulesScreenState extends State<ModulesScreen> {
       appBar: widget.sansAppBar
           ? null
           : AppBar(title: const Text('Modules de l’église')),
-      // Un seul défilement : en-tête, recherche, épinglés et groupes
-      // dans le même CustomScrollView, sans défilement imbriqué. E5.
+      // Un seul défilement : recherche, épinglés et groupes dans le
+      // même CustomScrollView, sans défilement imbriqué. E5. La vue
+      // n'a pas de titre propre (maquette, écran 21) : le titre
+      // vient de l'en-tête clair de la coquille.
       body: LayoutBuilder(
         builder: (context, constraints) {
           final crossAxisCount = constraints.maxWidth > 600 ? 3 : 2;
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tous les modules',
-                        // Maquette, écran 21 : 16 px.
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontSize: 16),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Une carte par fonction : touchez un module pour ouvrir '
-                        'son écran.',
-                        // Maquette, écran 21 : 12,5 px.
-                        style: TextStyle(fontSize: 12.5),
-                      ),
-                    ],
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: PaletteAdmin.bordure),
+                    borderRadius:
+                        BorderRadius.circular(AppRadii.lg),
+                  ),
+                  child: searchField(
+                    controller: _rechercheController,
+                    onChanged: (v) => setState(
+                      () => _query = v.trim().toLowerCase(),
+                    ),
+                    label: 'Rechercher un module',
+                    // Maquette ESC (T2 icônes) : SVG recherche.
+                    iconePrefixe: const IconeAdmin(nom: 'recherche'),
+                    dansCarte: true,
                   ),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: searchField(
-                  controller: _rechercheController,
-                  onChanged: (v) => setState(
-                    () => _query = v.trim().toLowerCase(),
-                  ),
-                  label: 'Rechercher un module',
-                  // Maquette ESC (T2 icônes) : SVG recherche.
-                  iconePrefixe: const IconeAdmin(nom: 'recherche'),
-                ),
-              ),
-              if (epingles.isNotEmpty) ...[
+              if (epingles.isNotEmpty)
                 SliverToBoxAdapter(
-                  child: _titreSection(
+                  child: _carteSection(
                     context,
                     'Modules épinglés',
                     pastille: const Text(
@@ -364,17 +354,18 @@ class _ModulesScreenState extends State<ModulesScreen> {
                         color: PaletteAdmin.ambre,
                       ),
                     ),
+                    enfant: _grille(crossAxisCount, epingles),
                   ),
                 ),
-                _grille(crossAxisCount, epingles),
-              ],
               for (final (titre, modules) in groupes)
-                if (modules.isNotEmpty) ...[
+                if (modules.isNotEmpty)
                   SliverToBoxAdapter(
-                    child: _titreSection(context, titre),
+                    child: _carteSection(
+                      context,
+                      titre,
+                      enfant: _grille(crossAxisCount, modules),
+                    ),
                   ),
-                  _grille(crossAxisCount, modules),
-                ],
               if (aucunResultat)
                 const SliverToBoxAdapter(
                   child: Padding(
@@ -392,115 +383,127 @@ class _ModulesScreenState extends State<ModulesScreen> {
     );
   }
 
-  /// Titre de section, avec une pastille facultative à droite
-  /// (ex. « Accès rapide » des épinglés).
-  Widget _titreSection(BuildContext context, String titre, {Widget? pastille}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Row(
+  /// Carte blanche d'une section (maquette, écran 21) : bordure
+  /// #E7E1F2, rayon 16, padding 14, titre 11 px majuscules.
+  /// Le titre des épinglés est violet, celui des groupes est atténué.
+  Widget _carteSection(
+    BuildContext context,
+    String titre, {
+    Widget? pastille,
+    required Widget enfant,
+  }) {
+    final epingles = pastille != null;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: PaletteAdmin.bordure),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            titre,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  titre.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.8,
+                    color: epingles
+                        ? PaletteAdmin.violet
+                        : PaletteAdmin.texteAttenue,
+                  ),
                 ),
-          ),
-          if (pastille != null) ...[
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: PaletteAdmin.orClair,
-                borderRadius: BorderRadius.circular(999),
               ),
-              child: pastille,
-            ),
-          ],
+              if (pastille != null) ...[
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: PaletteAdmin.orClair,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: pastille,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          enfant,
         ],
       ),
     );
   }
 
-  /// Grille de cartes d'un groupe (ou des épinglés).
+  /// Grille de cartes d'un groupe (ou des épinglés), dans la carte
+  /// blanche de la section (maquette, écran 21 : 2 colonnes,
+  /// écart 10 px).
   Widget _grille(
     int crossAxisCount,
     List<(String, String, String, IconData)> modules,
   ) {
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      sliver: SliverGrid.count(
-        crossAxisCount: crossAxisCount,
-        mainAxisSpacing: 9,
-        crossAxisSpacing: 9,
-        // Cartes compactes, à la hauteur de leur contenu
-        // (icône, titre, description) : 1,25 en 2 colonnes,
-        // 2,0 en 3 colonnes. L'ancien 0,82 laissait un grand
-        // vide blanc sous chaque module.
-        childAspectRatio: crossAxisCount == 2 ? 1.25 : 2.0,
-        children: [
-          for (final (cible, titre, description, icone) in modules)
-            _carteModule(
-              context,
-              cible,
-              titre,
-              description,
-              icone,
-            ),
-        ],
-      ),
+    return GridView.count(
+      crossAxisCount: crossAxisCount,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      // Tuiles compactes, sans icône (maquette) : 1,6 en
+      // 2 colonnes, 2,4 en 3 colonnes.
+      childAspectRatio: crossAxisCount == 2 ? 1.6 : 2.4,
+      children: [
+        for (final (cible, titre, description, _) in modules)
+          _carteModule(
+            context,
+            cible,
+            titre,
+            description,
+          ),
+      ],
     );
   }
 
-  /// Une carte de la grille, blanche et conforme à la maquette
-  /// écran 21.
+  /// Une tuile de la grille (maquette, écran 21) : fond #F8F6FC,
+  /// bordure #E7E1F2, rayon 12, padding 10, nom 12,5 px gras
+  /// violet, description 11 px atténuée. Sans icône ni chevron :
+  /// la maquette n'en met pas.
   Widget _carteModule(
     BuildContext context,
     String cible,
     String titre,
     String description,
-    IconData icone,
   ) {
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: PaletteAdmin.fond,
+        border: Border.all(color: PaletteAdmin.bordure),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         onTap: () => _ouvrir(context, cible),
         child: Padding(
-          // Maquette, écran 21 (.modcard) : 10 px.
+          // Maquette, écran 21 : 10 px.
           padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    icone,
-                    color: PaletteAdmin.or,
-                    size: 19,
-                  ),
-                  const Spacer(),
-                  const Icon(
-                    Icons.chevron_right,
-                    color: PaletteAdmin.or,
-                    size: 15,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Zone de titre de hauteur fixe (2 lignes de 13 px) : le
-              // sous-titre commence à la même hauteur d'une carte à
-              // l'autre, titres et chevrons alignés. E10.
-              SizedBox(
-                height: 32,
-                child: Text(
-                  titre,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  // Maquette, écran 21 (.modcard .mt) : 13 px.
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+              Text(
+                titre,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                // Maquette, écran 21 : 12,5 px.
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12.5,
+                  color: PaletteAdmin.violet,
                 ),
               ),
               const SizedBox(height: 4),
@@ -509,8 +512,11 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   description,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  // Maquette, écran 21 (.modcard .md) : 11 px.
-                  style: const TextStyle(fontSize: 11),
+                  // Maquette, écran 21 : 11 px.
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: PaletteAdmin.texteAttenue,
+                  ),
                 ),
               ),
             ],

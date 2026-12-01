@@ -19,8 +19,9 @@ import 'faux_donnees.dart';
 
 /// Design couleurs messagerie (16 nov. 2026, référence Projection) :
 /// héros fidèle en dégradé violet, identité propre de la messagerie,
-/// entrée visible admin (5e onglet) et fidèle (bouton en haut à droite
-/// de l’accueil, façon Messenger), badge de non lus des deux côtés.
+/// entrée visible admin (bouton en en-tête, seule entrée depuis le
+/// 1er déc. 2026) et fidèle (bouton en haut à droite de l’accueil,
+/// façon Messenger), badge de non lus des deux côtés.
 /// La carte « Mes annexes » à bordure or a été retirée de la grille
 /// Modules (T5b, 30 nov. 2026) : elle part au tiroir (T6). Données
 /// EXEMPLE uniquement, jamais réelles.
@@ -111,9 +112,9 @@ Future<void> _pomperAccueil(WidgetTester tester) async {
 
 /// Libellé d'onglet dans la barre du bas.
 Finder _onglet(String libelle) => find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text(libelle),
-    );
+  of: find.byType(NavigationBar),
+  matching: find.text(libelle),
+);
 
 /// Fait défiler la grille Modules jusqu'à faire apparaître [cible].
 Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
@@ -156,21 +157,20 @@ Future<(FauxApiService, ConversationMessagerie)> _semerConversation(
 
 /// Pastille or à bordure blanche (badge de non lus, tuile fidèle).
 Finder _pastilleOr() => find.byWidgetPredicate((w) {
-      if (w is! Container) return false;
-      final decoration = w.decoration;
-      if (decoration is! BoxDecoration) return false;
-      if (decoration.color != PaletteMembre.or) return false;
-      final border = decoration.border;
-      return border is Border && border.top.color == Colors.white;
-    });
+  if (w is! Container) return false;
+  final decoration = w.decoration;
+  if (decoration is! BoxDecoration) return false;
+  if (decoration.color != PaletteMembre.or) return false;
+  final border = decoration.border;
+  return border is Border && border.top.color == Colors.white;
+});
 
 /// Liseré or 3 px sous la barre de la messagerie.
 /// Liseré or 3 px sous la barre de la messagerie. La liste admin
 /// (maquette ESC, T1 couleurs) le porte en or de la maquette, la
 /// conversation le garde en or du logo.
-Finder _lisereOr([Color or = AppTheme.or]) => find.byWidgetPredicate(
-      (w) => w is Container && w.color == or,
-    );
+Finder _lisereOr([Color or = AppTheme.or]) =>
+    find.byWidgetPredicate((w) => w is Container && w.color == or);
 
 /// Pompe l'accueil fidèle sur un téléphone (390 x 580), dans un
 /// Scaffold : FideleHomeContenu est un contenu sans Scaffold ni
@@ -201,9 +201,7 @@ Future<(AppState, FauxApiService)> _pomperFidele(
           value: PreferencesLocales(),
         ),
       ],
-      child: const MaterialApp(
-        home: Scaffold(body: FideleHomeScreen()),
-      ),
+      child: const MaterialApp(home: Scaffold(body: FideleHomeScreen())),
     ),
   );
   await tester.pump(const Duration(milliseconds: 500));
@@ -267,14 +265,23 @@ void main() {
   });
 
   group('Entrée visible admin', () {
-    testWidgets('Onglet Messagerie : il ouvre la liste', (tester) async {
+    testWidgets('Bouton en-tête Messagerie : il ouvre la liste', (
+      tester,
+    ) async {
       await _pomperAccueil(tester);
-      await tester.tap(_onglet('Messagerie'));
+      expect(_onglet('Messagerie'), findsNothing);
+      await tester.tap(find.byTooltip('Messagerie'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Aucun message non lu'), findsOneWidget);
-      for (final filtre in ['Toutes', 'Directes', 'Groupes', 'Pastorale']) {
+      expect(find.text('0 conversations'), findsOneWidget);
+      for (final filtre in [
+        'Toutes',
+        'Non lues',
+        'Directes',
+        'Groupes',
+        'Pastorale',
+      ]) {
         expect(find.text(filtre), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
@@ -298,11 +305,9 @@ void main() {
   });
 
   group('Carte Mes annexes retirée de la grille (T5b)', () {
-    testWidgets('Plus de carte Mes annexes dans Modules',
-        (tester) async {
+    testWidgets('Plus de carte Mes annexes dans Modules', (tester) async {
       await _pomper(tester, const ModulesScreen());
-      await _defilerJusqua(
-          tester, find.text('Identité institutionnelle'));
+      await _defilerJusqua(tester, find.text('Identité institutionnelle'));
       // Décision d'Axel, 30 nov. 2026, 14 h 40 : la carte part au
       // tiroir (T6), joignable entre-temps par le tableau de bord.
       expect(find.text('Mes annexes'), findsNothing);
@@ -311,8 +316,7 @@ void main() {
           (w) =>
               w is Card &&
               w.shape is RoundedRectangleBorder &&
-              (w.shape as RoundedRectangleBorder).side.color ==
-                  AppTheme.or,
+              (w.shape as RoundedRectangleBorder).side.color == AppTheme.or,
         ),
         findsNothing,
       );
@@ -321,15 +325,18 @@ void main() {
   });
 
   group('Identité messagerie, liste', () {
-    testWidgets('Bandeau dégradé et filtres, sans conversation',
-        (tester) async {
+    testWidgets('En-tête maquette et filtres, sans conversation', (
+      tester,
+    ) async {
       await _pomper(tester, const MessagerieListeScreen());
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Aucun message non lu'), findsOneWidget);
+      // Maquette ESC, vue Messagerie : titre, compteur, bouton or
+      // « + Nouveau », carte blanche. Plus de bandeau dégradé.
+      expect(find.text('0 conversations'), findsOneWidget);
+      expect(find.text('+ Nouveau'), findsOneWidget);
+      expect(find.text('Non lues'), findsOneWidget);
       expect(find.text('Nouvelle conversation'), findsWidgets);
-      final chip = tester.widget<ChoiceChip>(
-        find.byType(ChoiceChip).first,
-      );
+      final chip = tester.widget<ChoiceChip>(find.byType(ChoiceChip).first);
       expect(chip.selected, isTrue);
       // Maquette ESC (T1 couleurs) : le filtre actif de la liste
       // admin prend le violet de la maquette, pas celui du logo.
@@ -338,42 +345,46 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Conversation : avatar dégradé, aperçu gras, sans pastille de type',
-        (tester) async {
-      final (api, _) = await _semerConversation(tester);
-      final etat = _EtatFaux(api);
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AppState>.value(value: etat),
-            ChangeNotifierProvider<PreferencesLocales>.value(
-              value: PreferencesLocales(),
-            ),
-          ],
-          child: const MaterialApp(home: MessagerieListeScreen()),
-        ),
-      );
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('conversation non lue'), findsOneWidget);
-      // Façon Messenger : l’aperçu suffit, plus de pastille de type.
-      expect(find.text('Directe'), findsNothing);
-      expect(find.text('Shalom, bienvenue !'), findsOneWidget);
-      // Avatar : dégradé violet profond vers violet vif.
-      expect(
-        find.byWidgetPredicate((w) {
-          if (w is! Container) return false;
-          final decoration = w.decoration;
-          if (decoration is! BoxDecoration) return false;
-          final gradient = decoration.gradient;
-          return gradient is LinearGradient &&
-              gradient.colors.contains(AppTheme.violetVif);
-        }),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'Conversation : avatar violet plein, aperçu gras, sans pastille de type',
+      (tester) async {
+        final (api, _) = await _semerConversation(tester);
+        final etat = _EtatFaux(api);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<AppState>.value(value: etat),
+              ChangeNotifierProvider<PreferencesLocales>.value(
+                value: PreferencesLocales(),
+              ),
+            ],
+            child: const MaterialApp(home: MessagerieListeScreen()),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+        // Pastille or du nombre de non lus (modèle CP).
+        expect(find.text('1'), findsOneWidget);
+        // Façon Messenger : l’aperçu suffit, plus de pastille de type.
+        expect(find.text('Directe'), findsNothing);
+        expect(find.text('Shalom, bienvenue !'), findsOneWidget);
+        // Maquette ESC, vue Messagerie : rond violet plein, initiales
+        // blanches, sans dégradé.
+        expect(
+          find.byWidgetPredicate((w) {
+            if (w is! Container) return false;
+            final decoration = w.decoration;
+            if (decoration is! BoxDecoration) return false;
+            return decoration.shape == BoxShape.circle &&
+                decoration.color == PaletteAdmin.violet &&
+                decoration.gradient == null;
+          }),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Identité messagerie, conversation', () {
@@ -399,10 +410,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Shalom, bienvenue !'), findsOneWidget);
-      expect(_lisereOr(), findsOneWidget);
+      expect(_lisereOr(PaletteAdmin.or), findsOneWidget);
       expect(
         find.byWidgetPredicate(
-          (w) => w is Text && w.style?.color == AppTheme.orFonce,
+          (w) => w is Text && w.style?.color == PaletteAdmin.ambre,
         ),
         findsWidgets,
       );
@@ -411,8 +422,7 @@ void main() {
   });
 
   group('Accueil fidèle', () {
-    testWidgets('Héros en dégradé violet royal, textes blancs',
-        (tester) async {
+    testWidgets('Héros en dégradé violet royal, textes blancs', (tester) async {
       await _pomperFidele(tester);
       expect(find.textContaining('Bonjour'), findsOneWidget);
       // La salutation porte la devise en or, le héros porte le nom
@@ -445,7 +455,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Aucun message non lu'), findsOneWidget);
+      expect(find.text('0 conversations'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

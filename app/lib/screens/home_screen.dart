@@ -16,12 +16,14 @@ import 'modules_screen.dart';
 import 'finances_screen.dart';
 import 'membres_screen.dart';
 
-/// Coquille principale après connexion : 5 destinations.
+/// Coquille principale après connexion : 4 destinations.
 /// Écrans larges (≥ 900 px) : rail latéral ; écrans étroits : barre
-/// inférieure de 5 libellés courts. Réseau et Annonces ne sont plus
+/// inférieure de 4 libellés courts. Réseau et Annonces ne sont plus
 /// des onglets : ils restent accessibles par le tableau de bord
 /// (« Mes annexes », « Annonces récentes »), qui les montre
-/// directement, sans déplacement inutile. L'en-tête clair est
+/// directement, sans déplacement inutile. La Messagerie n'est plus
+/// un onglet (décision d'Axel, 30 nov. 2026) : elle s'ouvre
+/// seulement par le bouton en en-tête. L'en-tête clair est
 /// au-dessus de l'écran. Le tiroir court ne montre que l'église
 /// courante, « Changer d'église » ouvre l'écran dédié « Mes églises »
 /// (paginé et cherchable), et il ne garde que deux sections
@@ -38,10 +40,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
-  /// Conversations de messagerie non lues, pour la pastille de
-  /// l'onglet « Messagerie » (design couleurs messagerie, 16 nov.
-  /// 2026). Même calcul local que la carte d'accueil
-  /// (MessagerieLectureService, sans route serveur).
+  /// Conversations de messagerie non lues, pour la pastille du
+  /// bouton Messagerie en en-tête (maquette ESC, T3). Même calcul
+  /// local que la carte d'accueil (MessagerieLectureService, sans
+  /// route serveur).
   int _messagesNonLus = 0;
 
   @override
@@ -77,18 +79,17 @@ class _HomeScreenState extends State<HomeScreen> {
     'Membres et familles',
     'Finances',
     'Modules de l’église',
-    'Messagerie',
   ];
 
   // Tailles de titre par onglet (maquette, écrans 19, 1, 2, 21).
-  static const _taillesTitre = [19.0, 23.0, 21.0, 19.0, 19.0];
+  static const _taillesTitre = [19.0, 23.0, 21.0, 19.0];
 
   /// Chaque écran reçoit une clé liée à l'église active : après une
   /// bascule d'église, HomeScreen reste monté et les écrans garderaient
   /// sinon leur Future d'avant (données de l'église précédente). La clé
   /// changeante recrée l'écran, donc son chargement, sans refaire la
-  /// navigation. Vaut pour les 5 écrans à Future en initState
-  /// (Accueil, Membres, Finances, Modules, Messagerie).
+  /// navigation. Vaut pour les 4 écrans à Future en initState
+  /// (Accueil, Membres, Finances, Modules).
   Widget _screenFor(int index, String? egliseId) {
     final cle = ValueKey(egliseId);
     switch (index) {
@@ -101,12 +102,26 @@ class _HomeScreenState extends State<HomeScreen> {
         return FinancesScreen(key: cle);
       case 3:
         return ModulesScreen(key: cle, sansAppBar: true);
-      case 4:
-        return MessagerieListeScreen(key: cle, sansAppBar: true);
       default:
         return DashboardScreen(
             key: cle, onAller: (i) => _aller(i));
     }
+  }
+
+  /// Ouvrir la Messagerie, seule entrée restante (bouton en
+  /// en-tête, décision d'Axel, 30 nov. 2026) : la page poussée
+  /// n'hérite pas du thème local de la coquille, elle est donc
+  /// enveloppée dans le thème admin ici.
+  void _ouvrirMessagerie() {
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Theme(
+          data: themeAdmin,
+          child: const MessagerieListeScreen(),
+        ),
+      ),
+    ).then((_) => _chargerNonLus());
   }
 
   @override
@@ -115,8 +130,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final wide = MediaQuery.of(context).size.width >= 900;
 
     // Libellés courts, une ligne : « Accueil », « Membres »,
-    // « Finances », « Modules », « Messagerie ». Les titres complets
-    // restent dans _titles. Chaque module est joignable par le tiroir, une
+    // « Finances », « Modules ». Les titres complets restent dans
+    // _titles. Chaque module est joignable par le tiroir, une
     // seule entrée par fonctionnalité, jamais par une grille.
     // Maquette ESC (T2 icônes) : un SVG par destination, même
     // icône sélectionnée ou non, la couleur vient du thème.
@@ -137,32 +152,19 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: IconeAdmin(nom: 'cube'),
           selectedIcon: IconeAdmin(nom: 'cube'),
           label: 'Modules'),
-      NavigationDestination(
-          icon: IconeAdmin(nom: 'discussion'),
-          selectedIcon: IconeAdmin(nom: 'discussion'),
-          label: 'Messagerie'),
     ];
 
     // Tous les modules sont affichés pour toutes les églises (règle
     // du 11/11/2026) : plus de destination masquée.
     final courant = _index.clamp(0, _titles.length - 1);
 
-    // Pastille de non lus sur l'onglet Messagerie, écrans larges
-    // comme étroits (même style or et violet que la barre du bas).
-    Widget iconeAvecBadge(Widget icone) {
-      if (_messagesNonLus <= 0) return icone;
-      return Badge(
-        backgroundColor: PaletteAdmin.or,
-        textColor: PaletteAdmin.violet,
-        label: Text(
-          '$_messagesNonLus',
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-        ),
-        child: icone,
-      );
-    }
-
-    return Scaffold(
+    // Maquette ESC, correction des écarts (1er déc. 2026) : le
+    // thème admin descend dans les 4 onglets (fond #F8F6FC,
+    // pastille or #E5A910, titres violet #2D0A5E). L'espace
+    // membre garde son propre thème.
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       drawer: TiroirCourt(
         onAller: (i) => _aller(i),
       ),
@@ -174,17 +176,11 @@ class _HomeScreenState extends State<HomeScreen> {
               onDestinationSelected: (i) => _aller(i),
               labelType: NavigationRailLabelType.all,
               destinations: [
-                for (var i = 0; i < destinations.length; i++)
+                for (final d in destinations)
                   NavigationRailDestination(
-                    icon: i == 4
-                        ? iconeAvecBadge(destinations[i].icon)
-                        : destinations[i].icon,
-                    selectedIcon: destinations[i].selectedIcon == null
-                        ? null
-                        : i == 4
-                            ? iconeAvecBadge(destinations[i].selectedIcon!)
-                            : destinations[i].selectedIcon,
-                    label: Text(destinations[i].label),
+                    icon: d.icon,
+                    selectedIcon: d.selectedIcon,
+                    label: Text(d.label),
                   ),
               ],
             ),
@@ -195,12 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   titre: _titles[courant],
                   tailleTitre: _taillesTitre[courant],
                   // Maquette ESC (T3 en-tête) : bouton Messagerie en
-                  // en-tête sur les 5 onglets, il ouvre l'onglet
-                  // Messagerie (index 4), sans pousser un écran.
+                  // en-tête sur les 4 onglets, seule entrée de la
+                  // Messagerie (décision d'Axel, 30 nov. 2026).
                   actions: [
                     BoutonMessagerieEnTete(
                       nonLus: _messagesNonLus,
-                      onPressed: () => _aller(4),
+                      onPressed: _ouvrirMessagerie,
                     ),
                   ],
                   // Maquette ESC (T1 couleurs) : fond et bordure de
@@ -237,10 +233,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ? null
           : BarreDuBas(
               destinations: destinations,
-              badges: <int?>[null, null, null, null, _messagesNonLus],
               selectedIndex: courant,
               onDestinationSelected: (i) => _aller(i),
             ),
+      ),
     );
   }
 }
