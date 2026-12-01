@@ -132,7 +132,7 @@ void main() {
     testWidgets('Les 4 onglets et la Sécurité par défaut',
         (tester) async {
       await _pomper(tester, const SettingsScreen());
-      for (final onglet in ['Sécurité', 'Église', 'Clés API', 'Rôles & +']) {
+      for (final onglet in ['Sécurité', 'Église', 'Clés API', 'Rôles']) {
         expect(find.text(onglet), findsOneWidget);
       }
       expect(find.text('Double authentification'), findsOneWidget);
@@ -186,10 +186,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Rôles & + : rôles, application, version',
+    testWidgets('Onglet Rôles : rôles, application, version',
         (tester) async {
       await _pomper(tester, const SettingsScreen());
-      await tester.tap(find.text('Rôles & +'));
+      await tester.tap(find.text('Rôles'));
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.text('RÔLES'), findsOneWidget);

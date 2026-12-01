@@ -267,7 +267,7 @@ void main() {
         'Paiements automatiques',
         'File hors ligne',
         'Qualité et bascule',
-        'Réglages et confidentialité',
+        'Réglages',
         'À propos de e-System Church',
         'Se déconnecter',
       ]) {
