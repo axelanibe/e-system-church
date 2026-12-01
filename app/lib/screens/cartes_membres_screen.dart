@@ -196,7 +196,7 @@ class _LigneCarte extends StatelessWidget {
           'Matricule : ${membre.matricule}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTheme.styleCode,
+          style: AppTheme.styleCode.copyWith(color: PaletteAdmin.violet),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

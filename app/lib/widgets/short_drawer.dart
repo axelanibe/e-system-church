@@ -183,7 +183,11 @@ class TiroirCourt extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ChurchAvatar(church: church, radius: 24),
+                      ChurchAvatar(
+                        church: church,
+                        radius: 24,
+                        couleurRepli: PaletteAdmin.violet,
+                      ),
                       const Spacer(),
                       IconButton(
                         icon: const Icon(Icons.close,

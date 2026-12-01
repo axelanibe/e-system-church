@@ -269,14 +269,20 @@ Widget dialogDropdown<T>({
 /// [iconePrefixe] remplace la loupe Material par défaut : les vues
 /// admin passent le SVG recherche de la maquette ESC (T2 icônes),
 /// les autres vues gardent Icons.search.
+/// Champ de recherche (maquette : dans une carte blanche, bordure
+/// #E7E1F2, rayon 16). [dansCarte] enlève la marge externe du
+/// champ, l'appelant fournit la carte.
 Widget searchField({
   required TextEditingController controller,
   required ValueChanged<String> onChanged,
   String label = 'Rechercher',
   Widget? iconePrefixe,
+  bool dansCarte = false,
 }) {
   return Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    padding: dansCarte
+        ? EdgeInsets.zero
+        : const EdgeInsets.fromLTRB(16, 16, 16, 0),
     child: TextField(
       controller: controller,
       onChanged: onChanged,

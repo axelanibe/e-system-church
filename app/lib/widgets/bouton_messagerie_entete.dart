@@ -8,7 +8,8 @@ import '../config/icones_admin.dart';
 /// fidèle, adapté aux jetons admin (T1 couleurs, T2 icônes).
 /// Pastille or avec le vrai nombre de conversations non lues,
 /// cachée à zéro. Un toucher appelle [onPressed] : dans la coquille
-/// admin, aller à l'onglet Messagerie, sans pousser un nouvel écran.
+/// admin, ouvrir la Messagerie (écran poussé, seule entrée depuis
+/// la correction des écarts du 1er déc. 2026).
 class BoutonMessagerieEnTete extends StatelessWidget {
   final int nonLus;
   final VoidCallback onPressed;

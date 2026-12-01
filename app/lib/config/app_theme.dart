@@ -92,8 +92,11 @@ class AppTheme {
   static const Color bleuFonce = Color(0xFF1B4F72);
 
   /// Style mono pour les codes et matricules.
-  static const TextStyle styleCode =
-      TextStyle(fontFamily: 'JetBrainsMono', fontSize: 14, color: violetProfond);
+  static const TextStyle styleCode = TextStyle(
+    fontFamily: 'JetBrainsMono',
+    fontSize: 14,
+    color: violetProfond,
+  );
 
   static ThemeData get theme => themePourFacteur(1.0);
 
@@ -158,12 +161,16 @@ class AppTheme {
         selectedColor: violetProfond,
         checkmarkColor: or,
         labelStyle: TextStyle(
-            fontFamily: 'Inter', fontSize: 12.5, color: violetProfond),
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          color: violetProfond,
+        ),
         secondaryLabelStyle: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12.5,
-            color: Colors.white,
-            fontWeight: FontWeight.bold),
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
         side: BorderSide(color: bordure),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(24)),
@@ -200,9 +207,10 @@ class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected
-                ? violetProfond
-                : violetProfond.withValues(alpha: 0.75),
+            color:
+                selected
+                    ? violetProfond
+                    : violetProfond.withValues(alpha: 0.75),
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -210,11 +218,8 @@ class AppTheme {
           return TextStyle(
             fontFamily: 'Inter',
             fontSize: 10.5,
-            fontWeight:
-                selected ? FontWeight.bold : FontWeight.normal,
-            color: selected
-                ? orFonce
-                : violetProfond.withValues(alpha: 0.75),
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            color: selected ? orFonce : violetProfond.withValues(alpha: 0.75),
           );
         }),
       ),
@@ -222,9 +227,7 @@ class AppTheme {
         backgroundColor: Colors.white,
         indicatorColor: or,
       ),
-      drawerTheme: const DrawerThemeData(
-        backgroundColor: Colors.white,
-      ),
+      drawerTheme: const DrawerThemeData(backgroundColor: Colors.white),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: or,
         foregroundColor: violetProfond,
@@ -237,20 +240,33 @@ class AppTheme {
         headlineSmall: titres.copyWith(fontSize: 24),
         titleLarge: titres.copyWith(fontSize: 18),
         titleMedium: const TextStyle(
-            fontFamily: 'PlusJakartaSans', fontSize: 18, color: violetProfond),
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 18,
+          color: violetProfond,
+        ),
         // Style des champs de saisie (Material 3) : taille compensée
         // (voir themePourFacteur), jamais moins de 16 px rendus.
         bodyLarge: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: tailleSaisie,
-            color: violetProfond),
+          fontFamily: 'Inter',
+          fontSize: tailleSaisie,
+          color: violetProfond,
+        ),
         bodyMedium: corps.copyWith(fontSize: 16),
         bodySmall: const TextStyle(
-            fontFamily: 'Inter', fontSize: 14, color: violetProfond),
+          fontFamily: 'Inter',
+          fontSize: 14,
+          color: violetProfond,
+        ),
         labelLarge: const TextStyle(
-            fontFamily: 'Inter', fontSize: 13.5, color: violetProfond),
+          fontFamily: 'Inter',
+          fontSize: 13.5,
+          color: violetProfond,
+        ),
         labelSmall: const TextStyle(
-            fontFamily: 'JetBrainsMono', fontSize: 12, color: violetProfond),
+          fontFamily: 'JetBrainsMono',
+          fontSize: 12,
+          color: violetProfond,
+        ),
       ),
       // Boutons 48 px de haut, taille minimale pour un doigt.
       filledButtonTheme: FilledButtonThemeData(
@@ -273,8 +289,7 @@ class AppTheme {
         constraints: BoxConstraints(minHeight: 56),
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-            EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
           borderSide: BorderSide(color: bordure),
@@ -324,9 +339,10 @@ class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected
-                ? PaletteMembre.violetRoyal
-                : PaletteMembre.texteSecondaire,
+            color:
+                selected
+                    ? PaletteMembre.violetRoyal
+                    : PaletteMembre.texteSecondaire,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -334,11 +350,11 @@ class AppTheme {
           return TextStyle(
             fontFamily: 'Inter',
             fontSize: 10.5,
-            fontWeight:
-                selected ? FontWeight.bold : FontWeight.normal,
-            color: selected
-                ? PaletteMembre.violetRoyal
-                : PaletteMembre.texteSecondaire,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            color:
+                selected
+                    ? PaletteMembre.violetRoyal
+                    : PaletteMembre.texteSecondaire,
           );
         }),
       ),
@@ -364,6 +380,113 @@ class AppTheme {
         enabledBorder: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
           borderSide: BorderSide(color: PaletteMembre.bordure),
+        ),
+      ),
+    );
+  }
+
+  /// Thème de l'espace admin (maquette ESC, correction des écarts,
+  /// 1er décembre 2026) : la palette admin remplace celle du logo
+  /// dans la coquille admin seulement, l'espace membre garde
+  /// [themeMembre] et le thème global n'est pas touché. Appliqué par
+  /// la coquille admin (HomeScreen) : il descend aux 4 onglets.
+  /// Une route poussée n'hérite pas du thème local de la coquille
+  /// (vérifié par test : la page poussée voit le thème global), les
+  /// écrans admin poussés depuis le tiroir (Réglages, Qualité et
+  /// bascule) s'enveloppent donc eux-mêmes.
+  static ThemeData themeAdmin(ThemeData base) {
+    final scheme = base.colorScheme.copyWith(
+      primary: PaletteAdmin.violet,
+      onPrimary: Colors.white,
+      secondary: PaletteAdmin.or,
+      tertiary: PaletteAdmin.ambre,
+      surface: Colors.white,
+      onSurface: PaletteAdmin.texte,
+      error: PaletteAdmin.rouge,
+    );
+    return base.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: PaletteAdmin.fond,
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 1,
+        shadowColor: const Color(0x1A2D0A5E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          side: const BorderSide(color: PaletteAdmin.bordure),
+        ),
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: PaletteAdmin.violet,
+        foregroundColor: Colors.white,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: PaletteAdmin.or,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? PaletteAdmin.violet : PaletteAdmin.texteAttenue,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 10.5,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            color: selected ? PaletteAdmin.violet : PaletteAdmin.texteAttenue,
+          );
+        }),
+      ),
+      navigationRailTheme: const NavigationRailThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: PaletteAdmin.or,
+        selectedIconTheme: IconThemeData(color: PaletteAdmin.violet),
+        unselectedIconTheme: IconThemeData(color: PaletteAdmin.texteAttenue),
+        selectedLabelTextStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          color: PaletteAdmin.violet,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 10.5,
+          color: PaletteAdmin.texteAttenue,
+        ),
+      ),
+      // Maquette : titres violet #2D0A5E, corps texte #1A1423.
+      textTheme: base.textTheme.apply(
+        displayColor: PaletteAdmin.violet,
+        bodyColor: PaletteAdmin.texte,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          // Largeur finie (64, minimum Material) : une largeur
+          // infinie casse tout bouton dans une ligne (ex. le
+          // bouton « + Nouveau » de la messagerie). Les boutons
+          // pleine largeur s'enveloppent dans un SizedBox.
+          minimumSize: const Size(64, 48),
+          backgroundColor: PaletteAdmin.violet,
+          foregroundColor: Colors.white,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          foregroundColor: PaletteAdmin.violet,
+          side: const BorderSide(color: PaletteAdmin.violet),
+        ),
+      ),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        border: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          borderSide: BorderSide(color: PaletteAdmin.bordure),
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          borderSide: BorderSide(color: PaletteAdmin.bordure),
         ),
       ),
     );

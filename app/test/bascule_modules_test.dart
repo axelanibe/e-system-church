@@ -9,9 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 /// Bascule Modules (maquette, écran 1) : la barre du bas est
-/// Accueil, Membres, Finances, Modules, Messagerie (design couleurs
-/// messagerie, 16 nov. 2026) ; Départements n'est plus un onglet, il
-/// reste joignable par sa carte dans la grille Modules.
+/// Accueil, Membres, Finances, Modules (Messagerie hors de la barre
+/// depuis le 1er déc. 2026, seule entrée : le bouton en en-tête) ;
+/// Départements n'est plus un onglet, il reste joignable par sa
+/// carte dans la grille Modules.
 /// Aucun appel réseau : le faux service sert des listes vides.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
@@ -64,10 +65,10 @@ Future<void> _pomper(WidgetTester tester) async {
   // service (120 ms chacun) : on laisse la chaîne se terminer, sinon
   // un minuteur reste en attente en fin de test.
   await tester.pumpAndSettle();
-  // L'onglet Messagerie charge les lectures locales au démarrage
-  // (délai de 2 s si le stockage ne répond pas, comme en test) : on
-  // laisse ce délai s'écouler, sinon un minuteur reste en attente
-  // en fin de test.
+  // La pastille du bouton Messagerie en en-tête charge les lectures
+  // locales au démarrage (délai de 2 s si le stockage ne répond pas,
+  // comme en test) : on laisse ce délai s'écouler, sinon un minuteur
+  // reste en attente en fin de test.
   await tester.pump(const Duration(seconds: 3));
   // L'accueil (onglet par défaut) déborde dans l'environnement de
   // test : police de test plus large que la vraie (héros « Aujourd'hui »
@@ -85,13 +86,14 @@ Finder _onglet(String libelle) => find.descendant(
 );
 
 void main() {
-  testWidgets('Barre du bas : Accueil, Membres, Finances, Modules, Messagerie', (
+  testWidgets('Barre du bas : Accueil, Membres, Finances, Modules', (
     tester,
   ) async {
     await _pomper(tester);
-    for (final libelle in ['Accueil', 'Membres', 'Finances', 'Modules', 'Messagerie']) {
+    for (final libelle in ['Accueil', 'Membres', 'Finances', 'Modules']) {
       expect(_onglet(libelle), findsOneWidget);
     }
+    expect(_onglet('Messagerie'), findsNothing);
     expect(_onglet('Départements'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -103,9 +105,9 @@ void main() {
     await tester.tap(_onglet('Modules'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Tous les modules'), findsOneWidget);
     // T5b : les épinglés sont en tête, « Départements » est dans le
     // premier groupe, sous le pli sur téléphone.
+    expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Départements'),
       400,
@@ -124,12 +126,12 @@ void main() {
     // haut, où l'en-tête vit (les en-têtes hors écran sortent de
     // l'arbre des slivers).
     await tester.scrollUntilVisible(
-      find.text('Tous les modules'),
+      find.text('MODULES ÉPINGLÉS'),
       -400,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    expect(find.text('Tous les modules'), findsOneWidget);
+    expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

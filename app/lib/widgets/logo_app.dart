@@ -51,7 +51,16 @@ class LogoApp extends StatelessWidget {
 class EnteteEspace extends StatelessWidget {
   final Church? eglise;
 
-  const EnteteEspace({super.key, required this.eglise});
+  /// Fond de repli de l'avatar de l'église quand elle n'a pas de
+  /// couleur (maquette ESC : le tableau de bord admin passe son
+  /// violet #2D0A5E).
+  final Color couleurAvatarRepli;
+
+  const EnteteEspace({
+    super.key,
+    required this.eglise,
+    this.couleurAvatarRepli = AppTheme.violetProfond,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +84,10 @@ class EnteteEspace extends StatelessWidget {
     }
     return Row(
       children: [
-        ChurchAvatar(church: eglise, radius: 27),
+        ChurchAvatar(
+            church: eglise,
+            radius: 27,
+            couleurRepli: couleurAvatarRepli),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

@@ -13,14 +13,14 @@ import 'messagerie_signalement.dart';
 
 /// Une conversation (T-Msg-1, spécification §6).
 ///
-/// Bulles contrastées (blanc sur violet profond 16,9:1, violet
-/// profond sur blanc 15,3:1), zone de saisie fixe en bas, cibles
-/// tactiles de 48 px minimum, champs à 16 px minimum sur iPhone.
-/// Les nouveaux messages arrivent par WebSocket ; quand il est coupé,
-/// l'écran rafraîchit par HTTP toutes les 15 secondes et affiche
-/// « Reconnexion… ». T-Msg-4 : le bouton « Signaler » ouvre la feuille
-/// de signalement de la conversation, l'appui long sur une bulle
-/// propose Modifier / Supprimer (mes bulles) et Signaler (toutes).
+/// Bulles contrastées (blanc sur violet, violet sur blanc), zone de
+/// saisie fixe en bas, cibles tactiles de 48 px minimum, champs à
+/// 16 px minimum sur iPhone. Les nouveaux messages arrivent par
+/// WebSocket ; quand il est coupé, l'écran rafraîchit par HTTP toutes
+/// les 15 secondes et affiche « Reconnexion… ». T-Msg-4 : le bouton
+/// « Signaler » ouvre la feuille de signalement de la conversation,
+/// l'appui long sur une bulle propose Modifier / Supprimer (mes
+/// bulles) et Signaler (toutes).
 class MessagerieConversationScreen extends StatefulWidget {
   final ConversationMessagerie conversation;
 
@@ -83,8 +83,9 @@ class _MessagerieConversationScreenState
   Future<void> _charger() async {
     final api = context.read<AppState>().api;
     try {
-      final messages =
-          await api.getMessagesConversation(widget.conversation.id);
+      final messages = await api.getMessagesConversation(
+        widget.conversation.id,
+      );
       if (!mounted) return;
       setState(() {
         _messages = messages;
@@ -187,10 +188,7 @@ class _MessagerieConversationScreenState
       final message = await context
           .read<AppState>()
           .api
-          .envoyerMessageConversation(
-            widget.conversation.id,
-            content: contenu,
-          );
+          .envoyerMessageConversation(widget.conversation.id, content: contenu);
       if (!mounted) return;
       _saisieController.clear();
       setState(() {
@@ -224,30 +222,31 @@ class _MessagerieConversationScreenState
   Future<void> _menuMessage(MessageMessagerie message, bool mien) async {
     final choix = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (mien && !message.supprime)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Modifier'),
-                onTap: () => Navigator.of(ctx).pop('modifier'),
-              ),
-            if (mien && !message.supprime)
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Supprimer'),
-                onTap: () => Navigator.of(ctx).pop('supprimer'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Signaler'),
-              onTap: () => Navigator.of(ctx).pop('signaler'),
+      builder:
+          (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (mien && !message.supprime)
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Modifier'),
+                    onTap: () => Navigator.of(ctx).pop('modifier'),
+                  ),
+                if (mien && !message.supprime)
+                  ListTile(
+                    leading: const Icon(Icons.delete_outline),
+                    title: const Text('Supprimer'),
+                    onTap: () => Navigator.of(ctx).pop('supprimer'),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Signaler'),
+                  onTap: () => Navigator.of(ctx).pop('signaler'),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
     if (!mounted) return;
     if (choix == 'modifier') {
@@ -269,26 +268,27 @@ class _MessagerieConversationScreenState
     final controleur = TextEditingController(text: message.content);
     final nouveau = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Modifier le message'),
-        content: TextField(
-          controller: controleur,
-          maxLines: 4,
-          maxLength: 5000,
-          autofocus: true,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Annuler'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Modifier le message'),
+            content: TextField(
+              controller: controleur,
+              maxLines: 4,
+              maxLength: 5000,
+              autofocus: true,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(controleur.text.trim()),
+                child: const Text('Enregistrer'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controleur.text.trim()),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
     );
     if (nouveau == null || nouveau.isEmpty || nouveau == message.content) {
       return;
@@ -313,22 +313,23 @@ class _MessagerieConversationScreenState
     final api = context.read<AppState>().api;
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer ce message ?'),
-        content: const Text(
-          'Le message restera visible comme « Message supprimé ».',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Annuler'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Supprimer ce message ?'),
+            content: const Text(
+              'Le message restera visible comme « Message supprimé ».',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Supprimer'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
     );
     if (confirme != true) return;
     try {
@@ -356,7 +357,7 @@ class _MessagerieConversationScreenState
         // messagerie, aussi dans la liste des conversations.
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
-          child: Container(height: 3, color: AppTheme.or),
+          child: Container(height: 3, color: PaletteAdmin.or),
         ),
         actions: [
           IconButton(
@@ -368,14 +369,37 @@ class _MessagerieConversationScreenState
       ),
       body: Column(
         children: [
+          // Bandeau de transparence (modèle CP, dernière version) :
+          // échanges modérés par la structure.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            color: Colors.white,
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.shield_outlined,
+                  size: 14,
+                  color: PaletteAdmin.texteAttenue,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Échanges modérés par la structure',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: PaletteAdmin.texteAttenue,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (!_connecte && !_chargement)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              color: AppTheme.or.withValues(alpha: 0.25),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              color: PaletteAdmin.or.withValues(alpha: 0.25),
               child: const Row(
                 children: [
                   SizedBox(
@@ -384,56 +408,52 @@ class _MessagerieConversationScreenState
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   SizedBox(width: 8),
-                  Text(
-                    'Reconnexion…',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                  Text('Reconnexion…', style: TextStyle(fontSize: 12)),
                 ],
               ),
             ),
           Expanded(
-            child: _chargement
-                ? const AppLoading()
-                : _erreur != null
+            child:
+                _chargement
+                    ? const AppLoading()
+                    : _erreur != null
                     ? AppError(message: _erreur!, onRetry: _charger)
                     : _messages.isEmpty
-                        ? const EmptyState(
-                            icon: Icons.chat_bubble_outline,
-                            message:
-                                'Aucun message pour l’instant.\nÉcrivez le premier.',
-                          )
-                        : ListView.builder(
-                            controller: _defilementController,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            itemCount: _messages.length,
-                            itemBuilder: (context, index) {
-                              final message = _messages[index];
-                              final mien = _monMembreId != null &&
-                                  message.senderId == _monMembreId;
-                              final nom = widget.nomsMembres[message.senderId];
-                              return _Bulle(
-                                message: message,
-                                mien: mien,
-                                nomExpediteur:
-                                    widget.conversation.estGroupe && !mien
-                                        ? nom
-                                        : null,
-                                onLongPress: () => _menuMessage(message, mien),
-                              );
-                            },
-                          ),
+                    ? const EmptyState(
+                      icon: Icons.chat_bubble_outline,
+                      message:
+                          'Aucun message pour l’instant.\nÉcrivez le premier.',
+                    )
+                    : ListView.builder(
+                      controller: _defilementController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final message = _messages[index];
+                        final mien =
+                            _monMembreId != null &&
+                            message.senderId == _monMembreId;
+                        final nom = widget.nomsMembres[message.senderId];
+                        return _Bulle(
+                          message: message,
+                          mien: mien,
+                          nomExpediteur:
+                              widget.conversation.estGroupe && !mien
+                                  ? nom
+                                  : null,
+                          onLongPress: () => _menuMessage(message, mien),
+                        );
+                      },
+                    ),
           ),
           if (reponsesDesactivees)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-              color: AppTheme.fondPapier,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              color: Colors.white,
               child: const Text(
                 'Les réponses sont désactivées sur ce canal.',
                 textAlign: TextAlign.center,
@@ -448,7 +468,7 @@ class _MessagerieConversationScreenState
                 top: 8,
                 bottom: MediaQuery.of(context).viewInsets.bottom + 8,
               ),
-              color: AppTheme.fondPapier,
+              color: Colors.white,
               child: Row(
                 children: [
                   Expanded(
@@ -457,10 +477,27 @@ class _MessagerieConversationScreenState
                       // 16 px minimum : Safari iPhone ne zoome pas. Le
                       // plancher est dans AppTheme (bodyLarge compensé),
                       // pas de taille en dur ici.
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Écrire un message…',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: const BorderSide(
+                            color: PaletteAdmin.bordure,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: const BorderSide(
+                            color: PaletteAdmin.bordure,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: const BorderSide(
+                            color: PaletteAdmin.violet,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 12,
                         ),
@@ -480,7 +517,7 @@ class _MessagerieConversationScreenState
                       tooltip: 'Envoyer',
                       color: Colors.white,
                       style: IconButton.styleFrom(
-                        backgroundColor: AppTheme.violetProfond,
+                        backgroundColor: PaletteAdmin.violet,
                       ),
                       onPressed: _envoiEnCours ? null : _envoyer,
                     ),
@@ -496,10 +533,10 @@ class _MessagerieConversationScreenState
 
 /// Une bulle de message : à droite sur violet pour mes messages, à
 /// gauche sur blanc pour les autres. L'heure est sous la bulle, en
-/// or foncé sur fond papier (4,58:1), jamais en blanc atténué
-/// sur violet. T-Msg-4 : appui long (Modifier / Supprimer /
-/// Signaler), « (modifié) » quand l'auteur a modifié le message,
-/// style atténué pour un message supprimé.
+/// ambre sur fond clair, jamais en blanc atténué sur violet.
+/// T-Msg-4 : appui long (Modifier / Supprimer / Signaler),
+/// « (modifié) » quand l'auteur a modifié le message, style atténué
+/// pour un message supprimé.
 class _Bulle extends StatelessWidget {
   final MessageMessagerie message;
   final bool mien;
@@ -515,9 +552,10 @@ class _Bulle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heure = message.createdAt == null
-        ? ''
-        : heureCourteConversation(message.createdAt);
+    final heure =
+        message.createdAt == null
+            ? ''
+            : heureCourteConversation(message.createdAt);
     final sousTitre = [
       if (heure.isNotEmpty) heure,
       if (message.estModifie) '(modifié)',
@@ -526,7 +564,7 @@ class _Bulle extends StatelessWidget {
       alignment: mien ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.78,
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -542,19 +580,21 @@ class _Bulle extends StatelessWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: message.supprime
-                        ? AppTheme.fondPapier
-                        : mien
-                            ? AppTheme.violetProfond
+                    color:
+                        message.supprime
+                            ? PaletteAdmin.fond
+                            : mien
+                            ? PaletteAdmin.violet
                             : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: mien && !message.supprime
-                        ? null
-                        : Border.all(
-                            // Bordure papier-violet : la bulle se
-                            // distingue du fond papier.
-                            color: AppTheme.bordure,
-                          ),
+                    borderRadius: BorderRadius.circular(16),
+                    border:
+                        mien && !message.supprime
+                            ? null
+                            : Border.all(
+                              // Bordure papier-violet : la bulle se
+                              // distingue du fond.
+                              color: PaletteAdmin.bordure,
+                            ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +605,7 @@ class _Bulle extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.violetProfond,
+                            color: PaletteAdmin.violet,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -574,14 +614,16 @@ class _Bulle extends StatelessWidget {
                         message.content,
                         style: TextStyle(
                           fontSize: 15,
-                          fontStyle: message.supprime
-                              ? FontStyle.italic
-                              : FontStyle.normal,
-                          color: message.supprime
-                              ? AppTheme.orFonce
-                              : mien
+                          fontStyle:
+                              message.supprime
+                                  ? FontStyle.italic
+                                  : FontStyle.normal,
+                          color:
+                              message.supprime
+                                  ? PaletteAdmin.ambre
+                                  : mien
                                   ? Colors.white
-                                  : AppTheme.violetProfond,
+                                  : PaletteAdmin.violet,
                         ),
                       ),
                     ],
@@ -595,8 +637,8 @@ class _Bulle extends StatelessWidget {
                     sousTitre,
                     style: const TextStyle(
                       fontSize: 11,
-                      // Horodatage or foncé (4,58:1 sur papier).
-                      color: AppTheme.orFonce,
+                      // Horodatage ambre (or foncé de la maquette).
+                      color: PaletteAdmin.ambre,
                     ),
                   ),
                 ),

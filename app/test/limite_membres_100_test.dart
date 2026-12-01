@@ -30,10 +30,7 @@ class _EtatFaux extends AppState {
   bool get isAdmin => true;
 }
 
-Future<FauxApiService> _pomper(
-  WidgetTester tester,
-  Widget ecran,
-) async {
+Future<FauxApiService> _pomper(WidgetTester tester, Widget ecran) async {
   final api = FauxApiService();
   await tester.runAsync(
     () => api.login(
@@ -70,8 +67,9 @@ void _verifierLimites(FauxApiService api) {
 
 void main() {
   group('Limite membres (plafond serveur 100)', () {
-    testWidgets('Messagerie : chargement et Nouvelle conversation',
-        (tester) async {
+    testWidgets('Messagerie : chargement et Nouvelle conversation', (
+      tester,
+    ) async {
       final api = await _pomper(tester, const MessagerieListeScreen());
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
@@ -81,8 +79,8 @@ void main() {
         find.textContaining('Aucune conversation pour l’instant.'),
         findsOneWidget,
       );
-      // « Nouvelle conversation » ouvre le choix des membres.
-      await tester.tap(find.byType(FloatingActionButton));
+      // « + Nouveau » ouvre le choix des membres.
+      await tester.tap(find.text('+ Nouveau'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(
@@ -94,8 +92,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Nouveau culte : le dialogue s’ouvre avec les membres',
-        (tester) async {
+    testWidgets('Nouveau culte : le dialogue s’ouvre avec les membres', (
+      tester,
+    ) async {
       late BuildContext contexte;
       final api = await _pomper(
         tester,
