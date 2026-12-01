@@ -18,12 +18,26 @@ class EnTeteClair extends StatelessWidget {
   final double tailleTitre;
   final Widget? leading;
 
+  /// Actions à droite, avant le LogoApp (maquette ESC, T3 en-tête :
+  /// bouton Messagerie de la coquille admin). Vide par défaut : sans
+  /// action, le rendu est inchangé, y compris pour l'espace membre.
+  final List<Widget> actions;
+
+  /// Fond et bordure basse, surchargeables par l'espace admin
+  /// (maquette ESC, T1 couleurs) sans toucher aux défauts de
+  /// l'espace membre.
+  final Color couleurFond;
+  final Color couleurBordure;
+
   const EnTeteClair({
     super.key,
     required this.titre,
     this.sousTitre,
     this.tailleTitre = 19,
     this.leading,
+    this.actions = const [],
+    this.couleurFond = AppTheme.fondPapier,
+    this.couleurBordure = AppTheme.bordure,
   });
 
   @override
@@ -31,10 +45,10 @@ class EnTeteClair extends StatelessWidget {
     final sousTitre = this.sousTitre;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
-      decoration: const BoxDecoration(
-        color: AppTheme.fondPapier,
+      decoration: BoxDecoration(
+        color: couleurFond,
         border: Border(
-          bottom: BorderSide(color: AppTheme.bordure),
+          bottom: BorderSide(color: couleurBordure),
         ),
       ),
       child: Row(
@@ -73,6 +87,8 @@ class EnTeteClair extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
+          ...actions,
+          if (actions.isNotEmpty) const SizedBox(width: 12),
           // Icône ESC (48x48 arrondie) à la place du texte « eS »
           // (correction d'Axel, 14 novembre 2026).
           const LogoApp(taille: 48),

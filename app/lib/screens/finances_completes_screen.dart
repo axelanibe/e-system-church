@@ -198,7 +198,7 @@ class _ContenuFinancesCompletesState
                       : 'Dernière clôture : ${libellePeriodeMois(d.clotures.first.periode)}',
                   badge: cloturee ? 'Clôturé' : 'Ouvert',
                   badgeColor:
-                      cloturee ? AppTheme.vertFonce : Colors.grey,
+                      cloturee ? PaletteAdmin.vert : Colors.grey,
                   infoLabel: 'Période à clôturer :',
                   infoValeur: libellePeriodeMois(aCloturer),
                   actionLabel: 'Clôturer la période',
@@ -312,7 +312,7 @@ class _CarteFonction extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icone, color: AppTheme.violetProfond),
+                  Icon(icone, color: PaletteAdmin.violet),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -341,15 +341,15 @@ class _CarteFonction extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: valeurAlerte
-                            ? AppTheme.rougeErreur
-                            : AppTheme.vertFonce,
+                            ? PaletteAdmin.rouge
+                            : PaletteAdmin.vert,
                       ),
                     ),
                   ] else if (badge != null) ...[
                     const SizedBox(width: 12),
                     StatusChip(
                       label: badge!,
-                      color: badgeColor ?? AppTheme.violetProfond,
+                      color: badgeColor ?? PaletteAdmin.violet,
                     ),
                   ] else if (actionLabel == null) ...[
                     const SizedBox(width: 12),
@@ -361,7 +361,7 @@ class _CarteFonction extends StatelessWidget {
                 const SizedBox(height: 12),
                 Container(
                   decoration: BoxDecoration(
-                    color: AppTheme.fondPapier,
+                    color: PaletteAdmin.fond,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   padding: const EdgeInsets.symmetric(

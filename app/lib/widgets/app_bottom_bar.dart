@@ -35,8 +35,8 @@ class BarreDuBas extends StatelessWidget {
   ) {
     if (badge == null || badge <= 0) return destination;
     Widget pastille(Widget icone) => Badge(
-          backgroundColor: AppTheme.or,
-          textColor: AppTheme.violetProfond,
+          backgroundColor: PaletteAdmin.or,
+          textColor: PaletteAdmin.violet,
           label: Text(
             '$badge',
             style: const TextStyle(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'activites_screen.dart';
@@ -346,6 +347,8 @@ class _ModulesScreenState extends State<ModulesScreen> {
                     () => _query = v.trim().toLowerCase(),
                   ),
                   label: 'Rechercher un module',
+                  // Maquette ESC (T2 icônes) : SVG recherche.
+                  iconePrefixe: const IconeAdmin(nom: 'recherche'),
                 ),
               ),
               if (epingles.isNotEmpty) ...[
@@ -358,7 +361,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.orFonce,
+                        color: PaletteAdmin.ambre,
                       ),
                     ),
                   ),
@@ -408,7 +411,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: AppTheme.orClair,
+                color: PaletteAdmin.orClair,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: pastille,
@@ -472,13 +475,13 @@ class _ModulesScreenState extends State<ModulesScreen> {
                 children: [
                   Icon(
                     icone,
-                    color: AppTheme.orFonce,
+                    color: PaletteAdmin.or,
                     size: 19,
                   ),
                   const Spacer(),
                   const Icon(
                     Icons.chevron_right,
-                    color: AppTheme.orFonce,
+                    color: PaletteAdmin.or,
                     size: 15,
                   ),
                 ],

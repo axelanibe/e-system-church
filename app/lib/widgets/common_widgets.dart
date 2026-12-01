@@ -147,18 +147,25 @@ class BandeauLectureSeule extends StatelessWidget {
 
 /// État vide (liste sans élément).
 class EmptyState extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+
+  /// Icône widget (SVG [IconeAdmin] de la maquette ESC, T2 icônes) :
+  /// quand elle est donnée, elle remplace [icon]. L'un des deux est
+  /// requis.
+  final Widget? icone;
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   const EmptyState({
     super.key,
-    required this.icon,
+    this.icon,
+    this.icone,
     required this.message,
     this.actionLabel,
     this.onAction,
-  });
+  }) : assert(icon != null || icone != null,
+            'EmptyState : icon ou icone requis');
 
   @override
   Widget build(BuildContext context) {
@@ -168,9 +175,18 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon,
-                size: 26,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+            if (icone != null)
+              IconTheme(
+                data: IconThemeData(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  size: 26,
+                ),
+                child: icone!,
+              )
+            else
+              Icon(icon!,
+                  size: 26,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 12),
             Text(
               message,

@@ -165,8 +165,11 @@ Finder _pastilleOr() => find.byWidgetPredicate((w) {
     });
 
 /// Liseré or 3 px sous la barre de la messagerie.
-Finder _lisereOr() => find.byWidgetPredicate(
-      (w) => w is Container && w.color == AppTheme.or,
+/// Liseré or 3 px sous la barre de la messagerie. La liste admin
+/// (maquette ESC, T1 couleurs) le porte en or de la maquette, la
+/// conversation le garde en or du logo.
+Finder _lisereOr([Color or = AppTheme.or]) => find.byWidgetPredicate(
+      (w) => w is Container && w.color == or,
     );
 
 /// Pompe l'accueil fidèle sur un téléphone (390 x 580), dans un
@@ -328,8 +331,10 @@ void main() {
         find.byType(ChoiceChip).first,
       );
       expect(chip.selected, isTrue);
-      expect(chip.selectedColor, AppTheme.violetProfond);
-      expect(_lisereOr(), findsOneWidget);
+      // Maquette ESC (T1 couleurs) : le filtre actif de la liste
+      // admin prend le violet de la maquette, pas celui du logo.
+      expect(chip.selectedColor, PaletteAdmin.violet);
+      expect(_lisereOr(PaletteAdmin.or), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

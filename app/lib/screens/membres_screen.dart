@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -161,13 +162,13 @@ class _MembresScreenState extends State<MembresScreen>
   Color _statusColor(String status) {
     switch (status) {
       case 'actif':
-        return AppTheme.vertFonce;
+        return PaletteAdmin.vert;
       case 'nouveau_converti':
-        return AppTheme.orAttention;
+        return PaletteAdmin.or;
       case 'inactif':
         return Colors.grey;
       case 'ancien':
-        return AppTheme.orFonce;
+        return PaletteAdmin.or;
       default:
         return Colors.grey;
     }
@@ -226,7 +227,7 @@ class _MembresScreenState extends State<MembresScreen>
               const Icon(
                 Icons.people_outline,
                 size: 26,
-                color: AppTheme.violetProfond,
+                color: PaletteAdmin.violet,
               ),
               const SizedBox(height: 8),
               const Text(
@@ -235,7 +236,7 @@ class _MembresScreenState extends State<MembresScreen>
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.violetProfond,
+                  color: PaletteAdmin.violet,
                 ),
               ),
               const SizedBox(height: 4),
@@ -244,7 +245,7 @@ class _MembresScreenState extends State<MembresScreen>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: AppTheme.violetProfond.withValues(alpha: 0.7),
+                  color: PaletteAdmin.violet.withValues(alpha: 0.7),
                 ),
               ),
               if (state.canManageMembers) ...[
@@ -252,8 +253,8 @@ class _MembresScreenState extends State<MembresScreen>
                 FilledButton(
                   onPressed: _openForm,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.or,
-                    foregroundColor: AppTheme.violetProfond,
+                    backgroundColor: PaletteAdmin.or,
+                    foregroundColor: PaletteAdmin.violet,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -291,7 +292,7 @@ class _MembresScreenState extends State<MembresScreen>
                   onChanged: _onSearchChanged,
                   decoration: const InputDecoration(
                     labelText: 'Rechercher un membre par nom ou matricule',
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: IconeAdmin(nom: 'recherche'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -549,10 +550,12 @@ class _MembresScreenState extends State<MembresScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.home_outlined,
-              size: 26,
-              color: AppTheme.violetProfond,
+            // Maquette ESC (T2 icônes) : SVG accueil pour l'état
+            // vide « Aucune cellule. ».
+            IconeAdmin(
+              nom: 'accueil',
+              taille: 26,
+              couleur: PaletteAdmin.violet,
             ),
             SizedBox(height: 8),
             Text(
@@ -561,7 +564,7 @@ class _MembresScreenState extends State<MembresScreen>
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.violetProfond,
+                color: PaletteAdmin.violet,
               ),
             ),
             SizedBox(height: 4),
@@ -570,7 +573,7 @@ class _MembresScreenState extends State<MembresScreen>
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
-                color: AppTheme.violetProfond,
+                color: PaletteAdmin.violet,
               ),
             ),
           ],
@@ -597,8 +600,10 @@ class _MembresScreenState extends State<MembresScreen>
         }
         final items = snapshot.data!;
         if (items.isEmpty) {
+          // Maquette ESC (T2 icônes) : SVG anniversaire pour l'état
+          // vide « Aucun anniversaire proche ».
           return const EmptyState(
-            icon: Icons.cake_outlined,
+            icone: IconeAdmin(nom: 'anniversaire', taille: 26),
             message: 'Aucun anniversaire proche',
           );
         }
@@ -685,11 +690,11 @@ class _MembresScreenState extends State<MembresScreen>
           // « Membres » est déjà dans l'en-tête clair de la coque
           // (HomeScreen), on ne le duplique pas ici.
           Container(
-            color: AppTheme.violetProfond,
+            color: PaletteAdmin.violet,
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
-              indicatorColor: AppTheme.or,
+              indicatorColor: PaletteAdmin.or,
               indicatorWeight: 3,
               labelColor: Colors.white,
               unselectedLabelColor: Colors.white60,
@@ -732,7 +737,8 @@ class _MembresScreenState extends State<MembresScreen>
       floatingActionButton: _tabIndex == 0 && state.canManageMembers
           ? FloatingActionButton.extended(
               onPressed: _openForm,
-              icon: const Icon(Icons.person_add_outlined),
+              // Maquette ESC (T2 icônes) : SVG plus pour « Nouveau ».
+              icon: const IconeAdmin(nom: 'plus'),
               label: const Text(
                 'Nouveau membre',
                 style: TextStyle(fontSize: 13.5),

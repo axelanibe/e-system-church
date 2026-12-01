@@ -265,10 +265,15 @@ Widget dialogDropdown<T>({
 }
 
 /// Champ de recherche standard en tête de liste.
+///
+/// [iconePrefixe] remplace la loupe Material par défaut : les vues
+/// admin passent le SVG recherche de la maquette ESC (T2 icônes),
+/// les autres vues gardent Icons.search.
 Widget searchField({
   required TextEditingController controller,
   required ValueChanged<String> onChanged,
   String label = 'Rechercher',
+  Widget? iconePrefixe,
 }) {
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -277,7 +282,7 @@ Widget searchField({
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: iconePrefixe ?? const Icon(Icons.search),
         border: const OutlineInputBorder(),
       ),
     ),

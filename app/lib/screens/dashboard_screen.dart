@@ -595,7 +595,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Container(
                           decoration: culteDuJour == null
                               ? BoxDecoration(
-                                  color: AppTheme.fondPapier,
+                                  color: PaletteAdmin.fond,
                                   borderRadius: BorderRadius.circular(AppRadii.lg),
                                 )
                               : BoxDecoration(
@@ -603,8 +603,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                     colors: [
-                                      AppTheme.violetProfond,
-                                      AppTheme.violetSecondaire,
+                                      PaletteAdmin.violet,
+                                      PaletteAdmin.violetSecondaire,
                                     ],
                                   ),
                                   borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -626,7 +626,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           .titleLarge
                                           ?.copyWith(
                                               color: culteDuJour == null
-                                                  ? AppTheme.violetProfond
+                                                  ? PaletteAdmin.violet
                                                   : Colors.white,
                                               fontSize: AppFontSizes.s16),
                                     ),
@@ -637,7 +637,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         horizontal: AppSpacing.sm,
                                         vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.or,
+                                      color: PaletteAdmin.or,
                                       borderRadius:
                                           BorderRadius.circular(AppRadii.pill),
                                     ),
@@ -649,7 +649,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         fontFamily: 'Inter',
                                         fontSize: AppFontSizes.s11_5,
                                         fontWeight: FontWeight.bold,
-                                        color: AppTheme.violetProfond,
+                                        color: PaletteAdmin.violet,
                                       ),
                                     ),
                                   ),
@@ -662,7 +662,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   children: [
                                     const Icon(
                                       Icons.calendar_today_outlined,
-                                      color: AppTheme.violetProfond,
+                                      color: PaletteAdmin.violet,
                                       size: 22,
                                     ),
                                     const SizedBox(width: 10),
@@ -782,7 +782,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   value: '${data.membresTotal}',
                                   icon: Icons.people_outline,
                                   tailleValeur: 22,
-                                  color: AppTheme.violetProfond,
+                                  color: PaletteAdmin.violet,
                                   // Variation du total = nouveaux de la
                                   // période contre nouveaux de la
                                   // précédente (pas d'historique du total
@@ -796,7 +796,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   value: '${data.presencesJour}',
                                   icon: Icons.how_to_reg_outlined,
                                   tailleValeur: 22,
-                                  color: AppTheme.vertFonce,
+                                  color: PaletteAdmin.vert,
                                   variation: texteVariation(
                                       data.presencesJour,
                                       data.presencesPrecedentes),
@@ -806,7 +806,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   value: '${data.visiteursJour}',
                                   icon: Icons.person_outline,
                                   tailleValeur: 22,
-                                  color: AppTheme.violetProfond,
+                                  color: PaletteAdmin.violet,
                                   // Liste tronquée à 100 : la variation
                                   // ne serait pas fiable, on ne l'affiche
                                   // pas plutôt qu'un faux chiffre.
@@ -820,7 +820,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   value: '${data.nouveauxMembres}',
                                   icon: Icons.person_add_outlined,
                                   tailleValeur: 22,
-                                  color: AppTheme.violetProfond,
+                                  color: PaletteAdmin.violet,
                                   variation: texteVariation(
                                       data.nouveauxMembres,
                                       data.nouveauxMembresPrecedents),
@@ -869,7 +869,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       style: TextStyle(
                                         fontSize: AppFontSizes.s12_5,
                                         fontWeight: FontWeight.bold,
-                                        color: AppTheme.violetProfond,
+                                        color: PaletteAdmin.violet,
                                       ),
                                     ),
                                   ),
@@ -1005,7 +1005,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             decoration: BoxDecoration(
                                               // Maquette, vue 1 : vert
                                               // clair et vert foncé.
-                                              color: const Color(0xFFECFDF3),
+                                              color: PaletteAdmin.fondVert,
                                               borderRadius:
                                                   BorderRadius.circular(
                                                       AppRadii.pill),
@@ -1015,7 +1015,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                               style: TextStyle(
                                                 fontSize: AppFontSizes.s11,
                                                 fontWeight: FontWeight.bold,
-                                                color: Color(0xFF15803D),
+                                                color: PaletteAdmin.vert,
                                               ),
                                             ),
                                           ),
@@ -1087,7 +1087,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       vertical: 6,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.orClair,
+                                      color: PaletteAdmin.orClair,
                                       borderRadius:
                                           BorderRadius.circular(AppRadii.md),
                                     ),
@@ -1098,7 +1098,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         style: const TextStyle(
                                           fontSize: AppFontSizes.s12_5,
                                           fontWeight: FontWeight.bold,
-                                          color: AppTheme.violetProfond,
+                                          color: PaletteAdmin.violet,
                                         )),
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
@@ -1108,7 +1108,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       contentPadding: EdgeInsets.zero,
                                       leading: const Icon(
                                         Icons.account_tree_outlined,
-                                        color: AppTheme.orFonce,
+                                        color: PaletteAdmin.or,
                                       ),
                                       title: Text(
                                         s.egliseNom,
@@ -1201,7 +1201,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         vertical: AppSpacing.xxs,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AppTheme.orClair,
+                                        color: PaletteAdmin.orClair,
                                         borderRadius:
                                             BorderRadius.circular(AppRadii.md),
                                       ),
@@ -1210,7 +1210,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         style: const TextStyle(
                                           fontSize: AppFontSizes.s13,
                                           fontWeight: FontWeight.bold,
-                                          color: AppTheme.violetProfond,
+                                          color: PaletteAdmin.violet,
                                         ),
                                       ),
                                     ),
@@ -1393,14 +1393,14 @@ class _PastillesPeriode extends StatelessWidget {
                   horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               decoration: BoxDecoration(
                 color: p == periode
-                    ? AppTheme.violetProfond
+                    ? PaletteAdmin.violet
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadii.pill),
                 border: p == periode
                     ? null
                     : Border.all(
                         color:
-                            AppTheme.violetProfond.withValues(alpha: 0.4)),
+                            PaletteAdmin.violet.withValues(alpha: 0.4)),
               ),
               child: Text(
                 libellePeriodeTableauBord(p),
@@ -1410,7 +1410,7 @@ class _PastillesPeriode extends StatelessWidget {
                       p == periode ? FontWeight.bold : FontWeight.normal,
                   color: p == periode
                       ? Colors.white
-                      : AppTheme.violetProfond,
+                      : PaletteAdmin.violet,
                 ),
               ),
             ),
@@ -1431,7 +1431,7 @@ class _CarteAttention extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.orClair,
+        color: PaletteAdmin.orClair,
         borderRadius: BorderRadius.circular(AppRadii.lg),
       ),
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -1442,7 +1442,7 @@ class _CarteAttention extends StatelessWidget {
             children: [
               const Icon(
                 Icons.warning_amber_outlined,
-                color: AppTheme.orFonce,
+                color: PaletteAdmin.or,
                 size: 20,
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -1451,7 +1451,7 @@ class _CarteAttention extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontSize: AppFontSizes.s13_5,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                     ),
               ),
             ],
@@ -1547,7 +1547,7 @@ class _ActionRapide extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icone, color: AppTheme.orFonce, size: 28),
+              Icon(icone, color: PaletteAdmin.or, size: 28),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 titre,
@@ -1625,7 +1625,7 @@ class _LigneChiffre extends StatelessWidget {
         style: AppTheme.styleCode.copyWith(
           fontSize: tailleValeur,
           fontWeight: FontWeight.bold,
-          color: AppTheme.violetProfond,
+          color: PaletteAdmin.violet,
         ),
       ),
       onTap: onTap,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
 import 'package:provider/provider.dart';
 
 import '../models/contribution.dart';
@@ -74,11 +75,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
   Color _statusColor(String status) {
     switch (status) {
       case 'confirme':
-        return AppTheme.violetProfond;
+        return PaletteAdmin.violet;
       case 'en_attente':
         return Colors.orange;
       case 'annule':
-        return AppTheme.rougeErreur;
+        return PaletteAdmin.rouge;
       default:
         return Colors.grey;
     }
@@ -448,7 +449,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
       floatingActionButton: _sousOnglet == 0 && state.canManageFinances
           ? FloatingActionButton.extended(
               onPressed: _openForm,
-              icon: const Icon(Icons.add),
+              // Maquette ESC (T2 icônes) : SVG plus pour « Ajouter ».
+              icon: const IconeAdmin(nom: 'plus'),
               label: const Text('Ajouter', style: TextStyle(fontSize: 13.5)),
             )
           : null,
@@ -468,7 +470,7 @@ class _SousOnglets extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.bordure.withValues(alpha: 0.45),
+        color: PaletteAdmin.bordure.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(4),
@@ -502,8 +504,8 @@ class _SousOnglets extends StatelessWidget {
                       fontWeight:
                           index == i ? FontWeight.bold : FontWeight.normal,
                       color: index == i
-                          ? AppTheme.violetProfond
-                          : AppTheme.violetProfond.withValues(alpha: 0.6),
+                          ? PaletteAdmin.violet
+                          : PaletteAdmin.violet.withValues(alpha: 0.6),
                     ),
                   ),
                 ),
@@ -627,7 +629,7 @@ class _GrilleChiffresState extends State<_GrilleChiffres> {
               Expanded(
                 child: Text(
                   'Chiffres indisponibles : ${snapshot.error}',
-                  style: const TextStyle(color: AppTheme.rougeErreur),
+                  style: const TextStyle(color: PaletteAdmin.rouge),
                 ),
               ),
               TextButton(
@@ -654,25 +656,25 @@ class _GrilleChiffresState extends State<_GrilleChiffres> {
                   value: formatMontant(
                       d.suivi.totaux.totalPayeFcfa, state.devise),
                   icon: Icons.payments_outlined,
-                  color: AppTheme.violetProfond,
+                  color: PaletteAdmin.violet,
                 ),
                 StatCard(
                   label: 'Caisse',
                   value: formatMontant(d.solde.solde, state.devise),
                   icon: Icons.account_balance_wallet_outlined,
-                  color: AppTheme.violetProfond,
+                  color: PaletteAdmin.violet,
                 ),
                 StatCard(
                   label: 'Entrées du jour',
                   value: formatMontant(d.entreesJour, state.devise),
                   icon: Icons.trending_up,
-                  color: AppTheme.violetProfond,
+                  color: PaletteAdmin.violet,
                 ),
                 StatCard(
                   label: 'Sorties du jour',
                   value: formatMontant(d.sortiesJour, state.devise),
                   icon: Icons.trending_down,
-                  color: AppTheme.violetProfond,
+                  color: PaletteAdmin.violet,
                 ),
               ],
             );
