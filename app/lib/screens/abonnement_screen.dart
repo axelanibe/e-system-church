@@ -288,8 +288,10 @@ class _VueMere extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 13, vertical: 12),
                           decoration: BoxDecoration(
+                            // Carte choisie violette #2D0A5E
+                            // (restes web21), prix en or.
                             color: selectionnee
-                                ? AppTheme.violetProfond
+                                ? PaletteAdmin.violet
                                 : Colors.white,
                             borderRadius: BorderRadius.circular(12),
                             border: selectionnee
@@ -428,11 +430,12 @@ class _VueMere extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        // Encadré IMPORTANT violet et or (maquette, écran 13).
+        // Encadré IMPORTANT violet #2D0A5E et or (maquette, écran
+        // 13, restes web21).
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppTheme.violetProfond,
+            color: PaletteAdmin.violet,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.or, width: 1.5),
           ),

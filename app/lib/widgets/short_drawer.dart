@@ -177,6 +177,12 @@ class TiroirCourt extends StatelessWidget {
           InkWell(
             onTap: () => _ouvrir(context, const MesEglisesScreen()),
             child: Container(
+              // Fond explicite #F8F6FC sur toute la zone d'en-tête
+              // (avatar, nom, Église mère) : sans lui, la zone
+              // dépend du fond du tiroir et restait #EEECF2 en
+              // ligne (restes web21). Les cartes de section
+              // restent blanches, comme la maquette.
+              color: PaletteAdmin.fond,
               padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
