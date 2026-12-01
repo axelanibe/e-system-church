@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/finances.dart';
 import '../models/gouvernance.dart';
 import '../state/app_state.dart';
@@ -417,7 +418,12 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
@@ -496,6 +502,6 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                     style: const TextStyle(fontSize: 13.5)),
               ),
       ),
-    );
+    ));
   }
 }

@@ -486,7 +486,12 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
     // Signature : admin et trésorier seulement (canManageFinances),
     // jamais en lecture seule (abonnement expiré).
     final peutSigner = context.watch<AppState>().canManageFinances;
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Attestations d’actes')),
       body: Column(
         children: [
@@ -624,6 +629,6 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }

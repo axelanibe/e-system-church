@@ -225,6 +225,10 @@ class _ModulesScreenState extends State<ModulesScreen> {
 
   /// Ouvre la vraie fonctionnalité du module [cible].
   void _ouvrir(BuildContext context, String cible) {
+    // Écrans partagés avec l'espace membre (Témoignages, École
+    // biblique) : enveloppés ici seulement, sur le chemin admin,
+    // l'espace membre garde son thème (correction écarts web20).
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
     switch (cible) {
       case 'departements':
         _pousser(context, const DepartementsScreen());
@@ -251,7 +255,10 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   tooltip: 'École biblique',
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const EcoleBibliqueScreen(),
+                      builder: (_) => Theme(
+                        data: themeAdmin,
+                        child: const EcoleBibliqueScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -267,7 +274,14 @@ class _ModulesScreenState extends State<ModulesScreen> {
       case 'prieres':
         _pousser(context, const PrieresScreen());
       case 'temoignages':
-        _pousser(context, const TemoignagesScreen());
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => Theme(
+              data: themeAdmin,
+              child: const TemoignagesScreen(),
+            ),
+          ),
+        );
       case 'messages':
         // Écran admin de messages dédié (maquette, écran 31).
         _pousser(context, const MessagesAdminScreen());
@@ -316,7 +330,10 @@ class _ModulesScreenState extends State<ModulesScreen> {
       // vient de l'en-tête clair de la coquille.
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final crossAxisCount = constraints.maxWidth > 600 ? 3 : 2;
+          // Maquette, écran 21 : 2 colonnes, sur mobile comme sur
+          // bureau (correction écarts web20 : 3 colonnes sur bureau
+          // avant).
+          const crossAxisCount = 2;
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -456,8 +473,8 @@ class _ModulesScreenState extends State<ModulesScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       // Tuiles compactes, sans icône (maquette) : 1,6 en
-      // 2 colonnes, 2,4 en 3 colonnes.
-      childAspectRatio: crossAxisCount == 2 ? 1.6 : 2.4,
+      // 2 colonnes.
+      childAspectRatio: 1.6,
       children: [
         for (final (cible, titre, description, _) in modules)
           _carteModule(

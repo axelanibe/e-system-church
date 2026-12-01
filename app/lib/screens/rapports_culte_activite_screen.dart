@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/activites.dart';
 import '../models/cultes.dart';
 import '../models/rapports_culte_activite.dart';
@@ -43,12 +44,15 @@ class _RapportsCulteActiviteScreenState
   }
 
   void _refresh() {
-    setState(
-      () => _future = context
+    // La fermeture ne retourne rien : une flèche qui retourne le
+    // Future déclenche l'assertion setState en debug (correction
+    // écarts web20).
+    setState(() {
+      _future = context
           .read<AppState>()
           .api
-          .getRapportsCulteActivite(type: _filtreType),
-    );
+          .getRapportsCulteActivite(type: _filtreType);
+    });
   }
 
   void _changerFiltre(String? type) {
@@ -70,7 +74,12 @@ class _RapportsCulteActiviteScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Rapports de culte')),
       floatingActionButton: _listeVide
           ? null
@@ -188,7 +197,7 @@ class _RapportsCulteActiviteScreenState
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -303,7 +312,12 @@ class _NouveauRapportCulteActiviteScreenState
         : _activitesPassees
             .map((e) => (id: e.id, titre: e.titre, date: e.date))
             .toList();
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Nouveau rapport')),
       body: _chargement
           ? const AppLoading()
@@ -405,7 +419,7 @@ class _NouveauRapportCulteActiviteScreenState
                     ],
                   ),
                 ),
-    );
+    ));
   }
 }
 
@@ -502,7 +516,12 @@ class _RapportCulteActiviteDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Rapport')),
       body: FutureBuilder<RapportCulteActivite>(
         future: _future,
@@ -621,6 +640,6 @@ class _RapportCulteActiviteDetailScreenState
           );
         },
       ),
-    );
+    ));
   }
 }

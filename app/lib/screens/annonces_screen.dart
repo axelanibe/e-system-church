@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/announcement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -149,7 +150,12 @@ class _AnnoncesScreenState extends State<AnnoncesScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
 
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Annonces')),
       body: FutureBuilder<List<Announcement>>(
         future: _future,
@@ -250,6 +256,6 @@ class _AnnoncesScreenState extends State<AnnoncesScreen> {
               label: const Text('Annonce', style: TextStyle(fontSize: 13.5)),
             )
           : null,
-    );
+    ));
   }
 }

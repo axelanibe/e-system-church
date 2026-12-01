@@ -419,6 +419,13 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                             icon: const IconeAdmin(nom: 'plus'),
                             label: const Text('+ Nouveau'),
                             style: FilledButton.styleFrom(
+                              // Largeur finie (thème membre et thème
+                              // global : minimum infini) : un minimum
+                              // infini casse tout bouton dans une
+                              // ligne, le titre et le compteur se
+                              // retrouvent écrasés en colonne
+                              // verticale (correction écarts web20).
+                              minimumSize: const Size(64, 48),
                               backgroundColor: PaletteAdmin.or,
                               foregroundColor: PaletteAdmin.violetFonce,
                               textStyle: const TextStyle(
@@ -565,6 +572,12 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                               () => _limiteAffichee += 4,
                                             ),
                                         style: FilledButton.styleFrom(
+                                          // Largeur finie, comme
+                                          // « + Nouveau » : un minimum
+                                          // infini casse tout bouton
+                                          // dans une ligne (correction
+                                          // écarts web20).
+                                          minimumSize: const Size(64, 48),
                                           backgroundColor:
                                               PaletteAdmin.surfaceDouce,
                                           foregroundColor: PaletteAdmin.violet,

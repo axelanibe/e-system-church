@@ -432,7 +432,12 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
@@ -550,6 +555,6 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
                     style: const TextStyle(fontSize: 13.5)),
               ),
       ),
-    );
+    ));
   }
 }

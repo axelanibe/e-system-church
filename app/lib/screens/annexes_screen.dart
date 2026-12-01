@@ -80,7 +80,12 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Mes annexes'),
       ),
@@ -264,7 +269,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

@@ -41,7 +41,12 @@ class _DepartementsScreenState extends State<DepartementsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       body: Column(
         children: [
           // Bandeau violet (même style que MembresScreen) : 3 onglets,
@@ -108,6 +113,6 @@ class _DepartementsScreenState extends State<DepartementsScreen>
       ),
       // Pas de FAB propre : FamillesScreen apporte le sien sur les
       // onglets Familles et Cellules, EnfantsScreen sur le sien.
-    );
+    ));
   }
 }
