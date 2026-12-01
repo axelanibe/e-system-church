@@ -387,28 +387,43 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: Column(
                     children: [
-                      // En-tête maquette : titre et compteur,
-                      // bouton or « + Nouveau » à droite.
+                      // En-tête : titre et compteur sur une seule
+                      // ligne, bouton or « + Nouveau » à droite. La
+                      // colonne empilait le titre au-dessus du
+                      // compteur : l'en-tête faisait deux lignes et
+                      // repoussait la carte vers le bas (restes
+                      // web21). Une ligne, ellipses si le texte est
+                      // agrandi, le bouton garde sa largeur finie et
+                      // ne pousse plus le titre.
                       Row(
                         children: [
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
                               children: [
-                                const Text(
-                                  'Messagerie',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: PaletteAdmin.texte,
+                                const Flexible(
+                                  child: Text(
+                                    'Messagerie',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: PaletteAdmin.texte,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _libelleCompteur,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: PaletteAdmin.texteAttenue,
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _libelleCompteur,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: false,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: PaletteAdmin.texteAttenue,
+                                    ),
                                   ),
                                 ),
                               ],
