@@ -168,7 +168,9 @@ class TiroirCourt extends StatelessWidget {
         .join(' · ');
     return Drawer(
       elevation: 0,
-      backgroundColor: Colors.white,
+      // Maquette ESC : fond #F8F6FC sur tout le tiroir, comme les
+      // écrans admin (correction écarts web20).
+      backgroundColor: PaletteAdmin.fond,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -342,7 +344,16 @@ class TiroirCourt extends StatelessWidget {
             icone: Icons.info_outline,
             titre: 'À propos de e-System Church',
             sousTitre: 'L’église sans frontières',
-            onTap: () => _ouvrir(context, const AProposScreen()),
+            // Écran partagé avec l'espace membre : enveloppé ici
+            // seulement, sur le chemin admin (correction écarts
+            // web20). Le tiroir est déjà sous le thème admin.
+            onTap: () => _ouvrir(
+              context,
+              Theme(
+                data: AppTheme.themeAdmin(Theme.of(context)),
+                child: const AProposScreen(),
+              ),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.logout, color: PaletteAdmin.rouge),

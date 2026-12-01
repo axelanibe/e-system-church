@@ -977,7 +977,12 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget build(BuildContext context) {
     // Projection : un seul écran à défiler, 4 sections en ligne
     // (Radar, Parcours, Visites, Accompagnements), pas d'onglets. E-R2.
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       // Maquette, écrans 5 et 39 : « Événements de vie » hors de
       // l'AppBar, lien texte violet en tête du contenu (même motif
       // que « Ouvrir les rendez-vous » en bas d'écran).
@@ -1080,6 +1085,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
           );
         },
       ),
-    );
+    ));
   }
 }

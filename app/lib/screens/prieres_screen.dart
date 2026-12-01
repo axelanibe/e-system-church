@@ -507,7 +507,12 @@ class _PrieresScreenState extends State<PrieresScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
@@ -576,6 +581,6 @@ class _PrieresScreenState extends State<PrieresScreen> {
                     _tab == 0 ? 'Nouvelle demande' : 'Nouveau message'),
               ),
       ),
-    );
+    ));
   }
 }

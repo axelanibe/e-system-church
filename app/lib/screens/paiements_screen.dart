@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/paiements.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -69,7 +70,12 @@ class _PaiementsScreenState extends State<PaiementsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Paiements automatiques')),
       body: _loading
           ? const AppLoading()
@@ -130,6 +136,6 @@ class _PaiementsScreenState extends State<PaiementsScreen> {
                     ],
                   ),
                 ),
-    );
+    ));
   }
 }
