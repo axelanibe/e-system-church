@@ -50,7 +50,7 @@ void _tailleTelephone(WidgetTester tester) {
 }
 
 void main() {
-  group('T5a — Accueil : Culte du jour, Résumé financier, En attente', () {
+  group('T5a — Accueil : Culte du jour, Résumé financier, À traiter', () {
     testWidgets('les trois blocs de la maquette sont présents',
         (tester) async {
       final api = await _apiConnecte(tester);
@@ -90,13 +90,18 @@ void main() {
       expect(find.text('Caisse'), findsOneWidget);
       expect(find.text('CONTRIBUTIONS DU JOUR'), findsNothing);
 
-      // En attente & À suivre : les 4 lignes de la maquette, la
-      // section « Membres à suivre » séparée a disparu.
-      expect(find.text('EN ATTENTE & À SUIVRE'), findsOneWidget);
-      expect(find.text('Demandes de prière'), findsOneWidget);
+      // À traiter (refonte Charismatic OS) : l'ancienne section
+      // « En attente & À suivre » devient « À traiter », seules les
+      // lignes avec un compteur non nul s'affichent. Données de démo :
+      // 1 prière nouvelle, 1 adhésion, NCC manquant, radar vide.
+      expect(find.text('À TRAITER'), findsOneWidget);
+      expect(find.text('EN ATTENTE & À SUIVRE'), findsNothing);
+      expect(find.text('Nouvelles demandes de prière'), findsOneWidget);
       expect(find.text('Demandes d’adhésion'), findsOneWidget);
+      expect(find.text('NCC manquant'), findsOneWidget);
+      expect(find.text('3 alertes'), findsOneWidget);
       expect(find.text('Absences, anniversaires & nouveaux'),
-          findsOneWidget);
+          findsNothing);
       expect(find.text('MEMBRES À SUIVRE'), findsNothing);
       expect(find.text('DEMANDES EN ATTENTE'), findsNothing);
       // Données de démo : des prières en attente, donc pas de

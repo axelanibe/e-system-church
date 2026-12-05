@@ -38,7 +38,10 @@ import 'temoignages_screen.dart';
 /// Suivi pastoral, Prières, liste fixe fidèle à la maquette, sans
 /// bascule d'épinglage par l'utilisateur), puis les autres cartes
 /// regroupées en 3 groupes de la maquette, plus un champ de recherche
-/// qui filtre épinglés et groupes. La carte « Mes annexes » a été
+/// qui filtre épinglés et groupes. Refonte Charismatic OS : un module
+/// épinglé n'apparaît qu'une fois, en tête, jamais aussi dans son
+/// groupe (Cultes en direct, Suivi pastoral et Prières étaient en
+/// double). Aucun module supprimé, les sections restent. La carte « Mes annexes » a été
 /// retirée de la grille (décision d'Axel, 30 nov. 2026, 14 h 40) :
 /// elle part au tiroir (tranche T6) ; entre-temps elle reste joignable
 /// par la section Mes annexes du tableau de bord. La carte « Rapports
@@ -48,6 +51,18 @@ import 'temoignages_screen.dart';
 /// La carte « Messages admin » ouvre MessagesAdminScreen, l'écran
 /// dédié de l'administration (contrat : `MessagesAdminScreen`,
 /// constructeur par défaut).
+/// Cibles d'un groupe sans les modules épinglés : un module épinglé
+/// n'apparaît qu'une fois, dans « Modules épinglés », jamais aussi
+/// dans son groupe. Aucun module supprimé, les groupes gardent leurs
+/// autres cartes, la recherche filtre toujours les deux.
+List<String> ciblesGroupeSansEpingle(
+  List<String> cibles,
+  List<String> epingles,
+) => [
+  for (final c in cibles)
+    if (!epingles.contains(c)) c,
+];
+
 class ModulesScreen extends StatefulWidget {
   /// Aller à un onglet de la barre du bas (0 Accueil, 1 Membres,
   /// 2 Finances, 3 Modules). La Messagerie n'est plus un onglet
@@ -310,7 +325,8 @@ class _ModulesScreenState extends State<ModulesScreen> {
         (
           titre,
           [
-            for (final cible in cibles)
+            for (final cible
+                in ciblesGroupeSansEpingle(cibles, _epingles))
               if (_parCible[cible] != null &&
                   _correspond(_parCible[cible]!))
                 _parCible[cible]!,

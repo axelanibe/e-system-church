@@ -364,16 +364,8 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
                     membres: _members,
                     valeur: _memberId,
                     onChanged: (v) => setState(() => _memberId = v),
-                    onCreerMembre: ({
-                      required String fullName,
-                      String? phone,
-                      String? email,
-                    }) =>
-                        context.read<AppState>().api.createMember(
-                              fullName: fullName,
-                              phone: phone,
-                              email: email,
-                            ),
+                    onCreerMembre: creerMembreSurPlace(
+                        context.read<AppState>().api),
                     onMembreCree: (m) => setState(() => _members.add(m)),
                     label: 'Membre',
                     obligatoire: true,

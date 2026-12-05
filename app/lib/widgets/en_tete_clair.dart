@@ -23,6 +23,11 @@ class EnTeteClair extends StatelessWidget {
   /// action, le rendu est inchangé, y compris pour l'espace membre.
   final List<Widget> actions;
 
+  /// Sélecteur d'église, sous le titre (maquette Charismatic OS,
+  /// en-tête admin) : null par défaut, le rendu est alors inchangé,
+  /// y compris pour l'espace membre.
+  final Widget? selecteur;
+
   /// Fond et bordure basse, surchargeables par l'espace admin
   /// (maquette ESC, T1 couleurs) sans toucher aux défauts de
   /// l'espace membre.
@@ -36,6 +41,7 @@ class EnTeteClair extends StatelessWidget {
     this.tailleTitre = 19,
     this.leading,
     this.actions = const [],
+    this.selecteur,
     this.couleurFond = AppTheme.fondPapier,
     this.couleurBordure = AppTheme.bordure,
   });
@@ -82,6 +88,10 @@ class EnTeteClair extends StatelessWidget {
                         .bodySmall
                         ?.copyWith(fontSize: 12.5),
                   ),
+                ],
+                if (selecteur != null) ...[
+                  const SizedBox(height: 4),
+                  selecteur!,
                 ],
               ],
             ),

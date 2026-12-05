@@ -199,6 +199,56 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                           'Seuil de dépôt : ${formatMontant(depot.seuil, devise)}',
                           style: const TextStyle(fontSize: 13.5),
                         ),
+                        const SizedBox(height: 12),
+                        // Barre de progression vers le seuil (maquette
+                        // Charismatic OS, écran Dépôt SYCEBNL) : les
+                        // ressources annuelles réelles face au seuil
+                        // réel de l'écran, palette admin validée.
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                formatMontant(depot.ressources, devise),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: PaletteAdmin.violet,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${depot.pourcentageSeuil} % du seuil',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        LinearProgressIndicator(
+                          value: depot.progressionSeuil,
+                          minHeight: 10,
+                          backgroundColor: PaletteAdmin.bordure,
+                          color: PaletteAdmin.or,
+                          borderRadius: BorderRadius.circular(5),
+                          semanticsLabel:
+                              'Progression vers le seuil de dépôt SYCEBNL',
+                          // Valeur sémantique numérique (0 à 100) : le
+                          // lecteur d'écran annonce le pourcentage.
+                          semanticsValue: '${depot.pourcentageSeuil}',
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          depot.resteAvantSeuil > 0
+                              ? 'Reste ${formatMontant(depot.resteAvantSeuil, devise)} avant le seuil de dépôt.'
+                              : 'Seuil atteint : le dépôt est requis.',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           depot.requis

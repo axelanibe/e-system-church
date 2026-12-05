@@ -384,7 +384,10 @@ void main() {
       await _pomper(tester);
       await _choisirLivre(tester, 'Genèse');
       expect(find.text('Genèse — chapitre 1'), findsOneWidget);
-      expect(_verset('Au commencement, Dieu créa les cieux'),
+      // Le verset du jour tombe sur Genèse 1:1 certains jours : on
+      // vise le verset numéroté du chapitre, pas la carte, comme pour
+      // Psaumes 23:1 plus bas.
+      expect(_verset('1 Au commencement, Dieu créa les cieux'),
           findsOneWidget);
       await tester.tap(find.text('Suivant'));
       await _attendre(tester);
@@ -458,8 +461,10 @@ void main() {
       await tester.tap(find.text('King James Version'));
       await _attendre(tester);
       expect(find.text('Genesis — chapitre 1'), findsOneWidget);
+      // Même visée que ci-dessus : le verset numéroté du chapitre,
+      // pas la carte Verset du jour quand elle tombe sur Genèse 1:1.
       expect(
-          _verset('In the beginning God created the heaven and the earth'),
+          _verset('1 In the beginning God created the heaven and the earth'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });

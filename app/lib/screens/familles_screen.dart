@@ -101,12 +101,6 @@ class _FamillesScreenState extends State<FamillesScreen> {
     String? chefId;
     // Création sur place (Tranche Formulaires P0) : même appel API que
     // le formulaire membre, pas de nouvelle route serveur.
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouvelle famille',
@@ -122,7 +116,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
           membres: membres,
           valeur: chefId,
           onChanged: (v) => chefId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Responsable',
           aide: 'Chef de famille : choisissez un membre de la base, '
@@ -170,12 +164,6 @@ class _FamillesScreenState extends State<FamillesScreen> {
     final jourController = TextEditingController();
     final heureController = TextEditingController();
     String? responsableId;
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouvelle cellule',
@@ -196,7 +184,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
           membres: membres,
           valeur: responsableId,
           onChanged: (v) => responsableId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Responsable',
           aide: 'Qui anime cette cellule ? Choisissez un membre de la '
