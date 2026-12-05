@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/abonnement.dart';
 import '../models/announcement.dart';
 import '../models/cultes.dart';
+import '../models/pastoral.dart';
 import '../models/rapport.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -14,9 +15,12 @@ import '../widgets/logo_app.dart';
 import '../widgets/soft_button.dart';
 import '../widgets/soft_card.dart';
 import 'annonces_screen.dart';
+import 'contribution_form_screen.dart';
 import 'cultes_screen.dart';
+import 'identite_institutionnelle_screen.dart';
 import 'mon_eglise_screen.dart';
 import 'pastoral_screen.dart';
+import 'presences_screen.dart';
 import 'prieres_screen.dart';
 import 'rapports_mere_screen.dart';
 import 'rapports_recus_screen.dart';
@@ -103,6 +107,31 @@ List<String> signauxAttention({
   return signaux;
 }
 
+/// Nombre d'alertes de la section « À traiter » (maquette
+/// Charismatic OS, accueil admin) : demandes de prière nouvelles,
+/// alertes du radar des absences, demandes d'adhésion, rapports et
+/// transferts, anniversaires et nouveaux membres, et NCC manquant
+/// quand il est connu. Un NCC inconnu (identité illisible) ne
+/// compte pas : sans donnée, pas d'alerte inventée. Les demandes de
+/// prière n'ont pas de champ d'urgence côté serveur : ce sont les
+/// nouvelles, non encore prises en charge, qui sont à traiter.
+int compterAlertesATraiter({
+  required int prieresNouvelles,
+  required int alertesRadar,
+  required int liaisonsEnAttente,
+  required int rapportsTransferts,
+  required int anniversairesNouveaux,
+  required bool? nccManquant,
+}) {
+  var total = prieresNouvelles +
+      alertesRadar +
+      liaisonsEnAttente +
+      rapportsTransferts +
+      anniversairesNouveaux;
+  if (nccManquant == true) total += 1;
+  return total;
+}
+
 /// « AAAA-MM-JJ » pour une date seule.
 String _aaaammjj(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -127,11 +156,22 @@ class _DashboardData {
   final int sortiesJour;
   final int caisse;
   final int prieresEnAttente;
+  /// Demandes de prière nouvelles, non encore prises en charge :
+  /// c'est la ligne « à traiter » des prières, le modèle n'ayant
+  /// pas de champ d'urgence.
+  final int prieresNouvelles;
   final int liaisonsEnAttente;
   final int rapportsRecus;
   final int transfertsRattachements;
+  /// Alertes du radar des absences (seuil 3, calcul serveur) : la
+  /// liste sert la ligne « À traiter », sa longueur le compteur
+  /// « À suivre ».
+  final List<AlerteRadar> alertesRadar;
   final int absencesASuivre;
   final int anniversairesJour;
+  /// Vrai quand le NCC est absent de l'identité, null quand
+  /// l'identité n'a pas pu être lue : pas de ligne inventée.
+  final bool? nccManquant;
   final String? mereNom;
   final String? mereCode;
   final RapportConsolide? rapport;
@@ -153,11 +193,14 @@ class _DashboardData {
     required this.sortiesJour,
     required this.caisse,
     required this.prieresEnAttente,
+    required this.prieresNouvelles,
     required this.liaisonsEnAttente,
     required this.rapportsRecus,
     required this.transfertsRattachements,
+    required this.alertesRadar,
     required this.absencesASuivre,
     required this.anniversairesJour,
+    required this.nccManquant,
     required this.mereNom,
     required this.mereCode,
     required this.rapport,
@@ -169,7 +212,7 @@ class _DashboardData {
 /// Tableau de bord (maquette Membres Finances, écrans 19 et 36, le même
 /// écran pour la mère et pour l'annexe) : carte « Culte du jour »,
 /// « Chiffres de mon église », « Résumé financier » avec le lien vers
-/// Finances, « En attente & À suivre », « Mes annexes » (mère) ou
+/// Finances, « À traiter », « Mes annexes » (mère) ou
 /// « Mon église mère » (annexe), actions rapides (Nouveau culte,
 /// Nouvelle annonce) et annonces récentes. Rien d'inventé : que des
 /// données réelles, et des états vides quand il n'y a rien. L'espace
@@ -268,11 +311,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     int caisse = 0;
     bool caisseMoisPrecedentNonCloturee = false;
     int prieresEnAttente = 0;
+    int prieresNouvelles = 0;
     int liaisonsEnAttente = 0;
     int rapportsRecus = 0;
     int transfertsRattachements = 0;
+    List<AlerteRadar> alertesRadar = const [];
     int absencesASuivre = 0;
     int anniversairesJour = 0;
+    bool? nccManquant;
     if (state.canReadFinances) {
       try {
         final mouvements = await api.getCaisseMouvements();
@@ -355,13 +401,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         prieresEnAttente = demandes
             .where((d) => d.statut == 'nouvelle' || d.statut == 'en_cours')
             .length;
+        prieresNouvelles =
+            demandes.where((d) => d.statut == 'nouvelle').length;
       } catch (_) {
         prieresEnAttente = 0;
+        prieresNouvelles = 0;
       }
       try {
         final radar = await api.getRadarAbsences();
+        alertesRadar = radar;
         absencesASuivre = radar.length;
       } catch (_) {
+        alertesRadar = const [];
         absencesASuivre = 0;
       }
       try {
@@ -388,6 +439,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 .length;
       } catch (_) {
         transfertsRattachements = 0;
+      }
+    }
+    // NCC manquant (maquette Charismatic OS, « À traiter ») :
+    // lecture seule de l'identité, admin seulement. Sans identité
+    // lisible, pas de ligne : rien d'inventé.
+    if (state.isAdmin) {
+      try {
+        final identite = await api.getIdentite();
+        nccManquant = identite.ncc == null || identite.ncc!.isEmpty;
+      } catch (_) {
+        nccManquant = null;
       }
     }
     // Église mère d'une annexe (maquette, écran 36) : nom et code.
@@ -438,11 +500,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       sortiesJour: sortiesJour,
       caisse: caisse,
       prieresEnAttente: prieresEnAttente,
+      prieresNouvelles: prieresNouvelles,
       liaisonsEnAttente: liaisonsEnAttente,
       rapportsRecus: rapportsRecus,
       transfertsRattachements: transfertsRattachements,
+      alertesRadar: alertesRadar,
       absencesASuivre: absencesASuivre,
       anniversairesJour: anniversairesJour,
+      nccManquant: nccManquant,
       mereNom: mereNom,
       mereCode: mereCode,
       rapport: rapport,
@@ -914,39 +979,109 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ],
-                        // En attente & À suivre (maquette, vue 1) :
-                        // les 4 lignes de la maquette, avec les vrais
-                        // compteurs. « Demandes d’adhésion » n’a pas
-                        // de notion propre côté serveur : le compteur
-                        // est celui des demandes de rattachement en
+                        // Actions rapides (maquette Charismatic OS,
+                        // accueil admin) : 4 actions, Culte, Dîme /
+                        // Don, Check-in, Annonce, chacune vers son
+                        // écran existant. Seulement celles que le rôle
+                        // permet ; sans aucune action permise, rien ne
+                        // s'affiche.
+                        if (state.canManageMembers ||
+                            state.canManageFinances ||
+                            state.isAdmin) ...[
+                          const SectionTitle(title: 'Actions rapides'),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              return _GrilleCartes(
+                                colonnes: constraints.maxWidth > 600 ? 4 : 2,
+                                enfants: [
+                                  if (state.canManageMembers)
+                                    _ActionRapide(
+                                      icone: Icons.church_outlined,
+                                      titre: 'Nouveau culte',
+                                      sousTitre: (church?.isMere ?? false)
+                                          ? 'Créer le prochain culte de l’église'
+                                          : 'Créer le prochain culte de l’annexe',
+                                      onTap: () => ouvrirNouveauCulte(context),
+                                    ),
+                                  if (state.canManageFinances)
+                                    _ActionRapide(
+                                      icone:
+                                          Icons.volunteer_activism_outlined,
+                                      titre: 'Dîme / Don',
+                                      sousTitre:
+                                          'Enregistrer une dîme ou un don',
+                                      onTap: () => _ouvrir(
+                                          context,
+                                          const ContributionFormScreen(
+                                              initialType: 'dime')),
+                                    ),
+                                  if (state.canManageMembers)
+                                    _ActionRapide(
+                                      icone: Icons.qr_code_scanner_outlined,
+                                      titre: 'Check-in',
+                                      sousTitre:
+                                          'Pointer les présences au culte',
+                                      onTap: () => _ouvrir(
+                                          context, const PresencesScreen()),
+                                    ),
+                                  if (state.isAdmin)
+                                    _ActionRapide(
+                                      icone: Icons.campaign_outlined,
+                                      titre: 'Nouvelle annonce',
+                                      sousTitre: (church?.isMere ?? false)
+                                          ? 'Informer les membres de l’église'
+                                          : 'Informer les membres de l’annexe',
+                                      onTap: () => _ouvrir(
+                                          context, const AnnoncesScreen()),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                        // À traiter (maquette Charismatic OS, accueil
+                        // admin) : l'ancienne section « En attente &
+                        // À suivre » devient « À traiter », avec les
+                        // mêmes compteurs et les mêmes liens directs,
+                        // plus les nouvelles lignes radar et NCC. Les
+                        // lignes ne s'affichent que quand leur compteur
+                        // est non nul ; sans alerte, l'état vide de la
+                        // maquette. « Demandes d’adhésion » n’a pas de
+                        // notion propre côté serveur : le compteur est
+                        // celui des demandes de rattachement en
                         // attente, la notion réelle la plus proche.
                         // « Rapports d’annexe & transferts » regroupe
-                        // les deux compteurs mère. La pastille
-                        // « Tout à jour » ne s’affiche que si tous les
-                        // compteurs visibles sont à 0.
+                        // les deux compteurs mère.
                         if (state.isAdmin || state.canManageMembers) ...[
                           Builder(
                             builder: (context) {
-                              final aSuivre = data.absencesASuivre +
+                              final rapportsTransferts =
+                                  data.rapportsRecus +
+                                      data.transfertsRattachements;
+                              final anniversairesNouveaux =
                                   data.anniversairesJour +
-                                  data.nouveauxMembres;
-                              final totalEnAttente =
-                                  data.prieresEnAttente +
-                                      data.liaisonsEnAttente +
-                                      data.rapportsRecus +
-                                      data.transfertsRattachements +
-                                      aSuivre;
+                                      data.nouveauxMembres;
+                              final totalAlertes = compterAlertesATraiter(
+                                prieresNouvelles: data.prieresNouvelles,
+                                alertesRadar: data.alertesRadar.length,
+                                liaisonsEnAttente: data.liaisonsEnAttente,
+                                rapportsTransferts: rapportsTransferts,
+                                anniversairesNouveaux: anniversairesNouveaux,
+                                nccManquant: data.nccManquant,
+                              );
                               final lignes = <Widget>[
-                                if (state.canManageMembers)
+                                if (state.canManageMembers &&
+                                    data.prieresNouvelles > 0)
                                   _LigneChiffre(
-                                    titre: 'Demandes de prière',
+                                    titre: 'Nouvelles demandes de prière',
                                     sousTitre:
-                                        'Reçues des membres, à traiter',
-                                    valeur: '${data.prieresEnAttente}',
+                                        'Non encore prises en charge',
+                                    valeur: '${data.prieresNouvelles}',
                                     onTap: () => _ouvrir(
                                         context, const PrieresScreen()),
                                   ),
-                                if (state.isAdmin)
+                                if (state.isAdmin &&
+                                    data.liaisonsEnAttente > 0)
                                   _LigneChiffre(
                                     titre: 'Demandes d’adhésion',
                                     sousTitre:
@@ -956,27 +1091,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         context, const MonEgliseScreen()),
                                   ),
                                 if (state.isAdmin &&
-                                    (church?.isMere ?? false))
+                                    (church?.isMere ?? false) &&
+                                    rapportsTransferts > 0)
                                   _LigneChiffre(
                                     titre:
                                         'Rapports d’annexe & transferts',
                                     sousTitre:
                                         'Bilans annexes et rattachements',
-                                    valeur:
-                                        '${data.rapportsRecus + data.transfertsRattachements}',
+                                    valeur: '$rapportsTransferts',
                                     onTap: () => _ouvrir(context,
                                         const RapportsRecusScreen()),
                                   ),
-                                if (state.canManageMembers)
+                                if (state.canManageMembers &&
+                                    data.alertesRadar.isNotEmpty)
                                   _LigneChiffre(
-                                    titre:
-                                        'Absences, anniversaires & nouveaux',
-                                    sousTitre: aSuivre == 0
-                                        ? 'Aucune relance ni anniversaire aujourd’hui'
-                                        : null,
-                                    valeur: '$aSuivre',
+                                    titre: 'Radar des absences',
+                                    sousTitre:
+                                        '${data.alertesRadar.first.membreNom} · '
+                                        '${data.alertesRadar.first.absencesConsecutives} '
+                                        '${data.alertesRadar.first.absencesConsecutives == 1 ? 'absence consécutive' : 'absences consécutives'}'
+                                        '${data.alertesRadar.first.membreMatricule == null || data.alertesRadar.first.membreMatricule!.isEmpty ? '' : ' · ${data.alertesRadar.first.membreMatricule}'}',
+                                    valeur: '${data.alertesRadar.length}',
                                     onTap: () => _ouvrir(
                                         context, const PastoralScreen()),
+                                  ),
+                                if (state.canManageMembers &&
+                                    anniversairesNouveaux > 0)
+                                  _LigneChiffre(
+                                    titre:
+                                        'Anniversaires & nouveaux membres',
+                                    sousTitre:
+                                        'À souhaiter et à accueillir',
+                                    valeur: '$anniversairesNouveaux',
+                                    onTap: () => _ouvrir(
+                                        context, const PastoralScreen()),
+                                  ),
+                                if (state.isAdmin &&
+                                    data.nccManquant == true)
+                                  _LigneChiffre(
+                                    titre: 'NCC manquant',
+                                    sousTitre:
+                                        'À renseigner pour le dépôt SYCEBNL',
+                                    valeur: 'À faire',
+                                    onTap: () => _ouvrir(
+                                        context,
+                                        const IdentiteInstitutionnelleScreen()),
                                   ),
                               ];
                               return Column(
@@ -990,7 +1149,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            'EN ATTENTE & À SUIVRE',
+                                            'À TRAITER',
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .labelLarge
@@ -1003,43 +1162,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                 ),
                                           ),
                                         ),
-                                        if (totalEnAttente == 0)
-                                          Container(
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 2),
-                                            decoration: BoxDecoration(
-                                              // Maquette, vue 1 : vert
-                                              // clair et vert foncé.
-                                              color: PaletteAdmin.fondVert,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                      AppRadii.pill),
-                                            ),
-                                            child: const Text(
-                                              'Tout à jour',
-                                              style: TextStyle(
-                                                fontSize: AppFontSizes.s11,
-                                                fontWeight: FontWeight.bold,
-                                                color: PaletteAdmin.vert,
-                                              ),
+                                        Container(
+                                          padding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: totalAlertes == 0
+                                                ? PaletteAdmin.fondVert
+                                                : PaletteAdmin.orClair,
+                                            borderRadius:
+                                                BorderRadius.circular(
+                                                    AppRadii.pill),
+                                          ),
+                                          child: Text(
+                                            totalAlertes == 0
+                                                ? 'Tout est à jour'
+                                                : totalAlertes == 1
+                                                    ? '1 alerte'
+                                                    : '$totalAlertes alertes',
+                                            style: TextStyle(
+                                              fontSize: AppFontSizes.s11,
+                                              fontWeight: FontWeight.bold,
+                                              color: totalAlertes == 0
+                                                  ? PaletteAdmin.vert
+                                                  : PaletteAdmin.violet,
                                             ),
                                           ),
+                                        ),
                                       ],
                                     ),
                                   ),
                                   SoftCard(
-                                    child: Column(
-                                      children: [
-                                        for (var i = 0;
-                                            i < lignes.length;
-                                            i++) ...[
-                                          if (i > 0) const Divider(),
-                                          lignes[i],
-                                        ],
-                                      ],
-                                    ),
+                                    child: lignes.isEmpty
+                                        ? const Text(
+                                            'Aucune alerte en attente. Tout est à jour.',
+                                            style: TextStyle(
+                                                fontSize: AppFontSizes.s13),
+                                          )
+                                        : Column(
+                                            children: [
+                                              for (var i = 0;
+                                                  i < lignes.length;
+                                                  i++) ...[
+                                                if (i > 0) const Divider(),
+                                                lignes[i],
+                                              ],
+                                            ],
+                                          ),
                                   ),
                                 ],
                               );
@@ -1137,43 +1307,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ],
                               ],
                             ),
-                          ),
-                        ],
-                        // Actions rapides (maquette, écran 19) : Nouveau culte
-                        // et Nouvelle annonce seulement. Ajouter un membre se
-                        // fait depuis l'onglet Membres, les finances depuis
-                        // l'onglet Finances : pas de doublon. Seulement celles
-                        // que le rôle permet ; sans aucune action permise, rien
-                        // ne s'affiche.
-                        if (state.canManageMembers || state.isAdmin) ...[
-                          const SectionTitle(title: 'Actions rapides'),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              return _GrilleCartes(
-                                colonnes: constraints.maxWidth > 600 ? 4 : 2,
-                                enfants: [
-                                  if (state.canManageMembers)
-                                    _ActionRapide(
-                                      icone: Icons.church_outlined,
-                                      titre: 'Nouveau culte',
-                                      sousTitre: (church?.isMere ?? false)
-                                          ? 'Créer le prochain culte de l’église'
-                                          : 'Créer le prochain culte de l’annexe',
-                                      onTap: () => ouvrirNouveauCulte(context),
-                                    ),
-                                  if (state.isAdmin)
-                                    _ActionRapide(
-                                      icone: Icons.campaign_outlined,
-                                      titre: 'Nouvelle annonce',
-                                      sousTitre: (church?.isMere ?? false)
-                                          ? 'Informer les membres de l’église'
-                                          : 'Informer les membres de l’annexe',
-                                      onTap: () => _ouvrir(
-                                          context, const AnnoncesScreen()),
-                                    ),
-                                ],
-                              );
-                            },
                           ),
                         ],
                         // Mon église mère (annexe, maquette, écran 36) :
@@ -1594,7 +1727,7 @@ class _LigneChiffre extends StatelessWidget {
   final String? sousTitre;
   final String valeur;
   final VoidCallback? onTap;
-  // Maquette : compteurs 11,5 px (En attente & À suivre),
+  // Maquette : compteurs 11,5 px (À traiter),
   // montants 17 px (Résumé financier).
   final double tailleValeur;
 

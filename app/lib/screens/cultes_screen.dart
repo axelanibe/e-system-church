@@ -165,12 +165,6 @@ class _CultesScreenState extends State<CultesScreen> {
       // La liste est facultative : le nom libre suffit.
     }
     if (!mounted) return;
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouvel événement spécial',
@@ -215,7 +209,7 @@ class _CultesScreenState extends State<CultesScreen> {
           membres: membres,
           valeurInitiale: null,
           onChanged: (v) => responsableNom = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Responsable',
           aide: 'Choisissez un membre de la base, créez-le s’il n’y est '
@@ -618,12 +612,6 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
   final themeController = TextEditingController();
   String? conducteurId;
   String? moderateurId;
-  Future<Member> creerMembre({
-    required String fullName,
-    String? phone,
-    String? email,
-  }) =>
-      api.createMember(fullName: fullName, phone: phone, email: email);
   await showCreateDialog(
     context: context,
     title: 'Nouveau culte',
@@ -656,7 +644,7 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
         membres: membres,
         valeur: conducteurId,
         onChanged: (v) => conducteurId = v,
-        onCreerMembre: creerMembre,
+        onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => membres.add(m),
         label: 'Conducteur',
         obligatoire: true,
@@ -667,7 +655,7 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
         membres: membres,
         valeur: moderateurId,
         onChanged: (v) => moderateurId = v,
-        onCreerMembre: creerMembre,
+        onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => membres.add(m),
         label: 'Modérateur',
         aide: 'Qui modère ce culte ? Facultatif, choisissez un membre '

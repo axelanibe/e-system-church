@@ -192,6 +192,23 @@ class DepotSycebnl {
 
   String get echeanceAffichee => afficherDate(echeanceDate);
 
+  /// Part du seuil atteinte par les ressources annuelles, entre 0 et 1
+  /// (maquette Charismatic OS, écran Dépôt SYCEBNL) : 0 quand le seuil
+  /// est nul, 1 quand le seuil est atteint ou dépassé. Le seuil vient
+  /// du serveur, jamais inventé ici.
+  double get progressionSeuil {
+    if (seuil <= 0 || ressources <= 0) return 0;
+    final part = ressources / seuil;
+    return part >= 1 ? 1 : part;
+  }
+
+  /// Pourcentage entier du seuil atteint (0 à 100).
+  int get pourcentageSeuil => (progressionSeuil * 100).round();
+
+  /// Montant restant avant le seuil, 0 quand le seuil est atteint.
+  int get resteAvantSeuil =>
+      seuil - ressources <= 0 ? 0 : seuil - ressources;
+
   factory DepotSycebnl.depuisJson(Map<String, dynamic> json) {
     return DepotSycebnl(
       annee: (json['annee'] as num).toInt(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../models/member.dart';
+import '../services/api_service.dart';
 import '../utils/validation.dart';
 import 'selecteur_recherche.dart';
 
@@ -13,6 +14,15 @@ typedef CreerMembre = Future<Member> Function({
   String? phone,
   String? email,
 });
+
+/// Création d'un membre sur place, partagée par tous les formulaires
+/// qui embarquent « Créer un membre » (culte, événement spécial,
+/// prière, activité, parcours, famille, invitation, contribution) :
+/// un seul appel API, le même que le formulaire membre. Les
+/// formulaires ne définissent plus leur propre copie locale.
+CreerMembre creerMembreSurPlace(ApiService api) =>
+    ({required String fullName, String? phone, String? email}) =>
+        api.createMember(fullName: fullName, phone: phone, email: email);
 
 /// Mini-formulaire intégré de création d'un membre, sans quitter le
 /// formulaire en cours : nom, téléphone, e-mail. La personne créée

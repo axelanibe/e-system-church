@@ -53,12 +53,6 @@ Future<void> ouvrirActivite(
     // La liste est facultative : le nom libre suffit.
   }
   if (!context.mounted) return;
-  Future<Member> creerMembre({
-    required String fullName,
-    String? phone,
-    String? email,
-  }) =>
-      api.createMember(fullName: fullName, phone: phone, email: email);
   String? responsableNom = opt(responsableController);
 
   await showCreateDialog(
@@ -93,7 +87,7 @@ Future<void> ouvrirActivite(
         membres: membres,
         valeurInitiale: opt(responsableController),
         onChanged: (v) => responsableNom = v,
-        onCreerMembre: creerMembre,
+        onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => membres.add(m),
         label: 'Responsable',
         aide: 'Choisissez un membre de la base, créez-le s’il n’y est '

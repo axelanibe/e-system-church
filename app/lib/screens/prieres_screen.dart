@@ -114,12 +114,6 @@ class _PrieresScreenState extends State<PrieresScreen> {
     final detailsController = TextEditingController();
     String? memberId;
     bool confidentiel = false;
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouvelle demande de prière',
@@ -135,7 +129,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
           membres: membres,
           valeur: memberId,
           onChanged: (v) => memberId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Membre concerné',
           aide: 'Pour qui prie-t-on ? Choisissez un membre de la base, '
@@ -206,12 +200,6 @@ class _PrieresScreenState extends State<PrieresScreen> {
     final sujetController = TextEditingController();
     final corpsController = TextEditingController();
     String? destinataireId;
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouveau message interne',
@@ -227,7 +215,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
           membres: membres,
           valeur: destinataireId,
           onChanged: (v) => destinataireId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Destinataire',
           aide: 'À qui s’adresse ce message ? Choisissez un membre de la '

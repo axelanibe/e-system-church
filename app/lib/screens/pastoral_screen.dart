@@ -310,12 +310,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
     String? memberId;
     String etape = 'accueil';
     final noteController = TextEditingController();
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouveau parcours',
@@ -326,7 +320,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
           membres: membres,
           valeur: memberId,
           onChanged: (v) => memberId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Nouveau converti',
           obligatoire: true,
@@ -405,12 +399,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }) async {
     final api = context.read<AppState>().api;
     String? memberId = memberIdPrefill;
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     String? type = typePrefill;
     String priorite = 'normale';
     final dateController = TextEditingController();
@@ -432,7 +420,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
           membres: membres,
           valeur: memberId,
           onChanged: (v) => memberId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Membre visité',
           obligatoire: true,
@@ -512,12 +500,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
     String type = 'autre';
     String priorite = 'normale';
     final descriptionController = TextEditingController();
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     await showCreateDialog(
       context: context,
       title: 'Nouvel accompagnement',
@@ -528,7 +510,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
           membres: membres,
           valeur: memberId,
           onChanged: (v) => memberId = v,
-          onCreerMembre: creerMembre,
+          onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Membre accompagné',
           obligatoire: true,

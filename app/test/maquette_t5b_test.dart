@@ -83,10 +83,10 @@ void main() {
       // uppercase sur « Modules épinglés » et les noms de groupes).
       expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
       expect(find.text('Accès rapide'), findsOneWidget);
-      // Les épinglés se retrouvent aussi dans leur groupe
-      // (maquette) : on compte au moins une occurrence.
+      // Les épinglés n'apparaissent qu'une fois (refonte
+      // Charismatic OS) : en tête, jamais aussi dans leur groupe.
       for (final titre in ['Cultes en direct', 'Suivi pastoral', 'Prières']) {
-        expect(find.text(titre), findsWidgets);
+        expect(find.text(titre), findsOneWidget);
       }
       for (final groupe in [
         'CULTES, VIE & FORMATION',
@@ -119,11 +119,14 @@ void main() {
         'prière',
       );
       await tester.pump();
-      expect(find.text('Prières'), findsWidgets);
+      expect(find.text('Prières'), findsOneWidget);
       expect(find.text('Cultes en direct'), findsNothing);
       expect(find.text('Gouvernance'), findsNothing);
       expect(find.text('CULTES, VIE & FORMATION'), findsNothing);
-      expect(find.text('SUIVI & ACCOMPAGNEMENT'), findsOneWidget);
+      // « Prières » n'est plus que dans les épinglés (refonte) : son
+      // groupe ne correspond plus, il se masque.
+      expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
+      expect(find.text('SUIVI & ACCOMPAGNEMENT'), findsNothing);
       await tester.enterText(
         find.byWidgetPredicate(
           (w) =>

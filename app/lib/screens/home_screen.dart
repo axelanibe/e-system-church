@@ -9,6 +9,7 @@ import '../widgets/app_bottom_bar.dart';
 import '../widgets/bouton_messagerie_entete.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_clair.dart';
+import '../widgets/selecteur_eglise_entete.dart';
 import '../widgets/short_drawer.dart';
 import 'dashboard_screen.dart';
 import 'messagerie_liste_screen.dart';
@@ -190,6 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 EnTeteClair(
                   titre: _titles[courant],
                   tailleTitre: _taillesTitre[courant],
+                  // Maquette Charismatic OS, en-tête admin : sélecteur
+                  // d'église mère et annexe, nom, code et ville de
+                  // l'église active. Il ouvre « Mes églises », qui
+                  // fait la bascule : la bascule et le bouton
+                  // Messagerie ne sont pas touchés.
+                  selecteur: const SelecteurEgliseEnTete(),
                   // Maquette ESC (T3 en-tête) : bouton Messagerie en
                   // en-tête sur les 4 onglets, seule entrée de la
                   // Messagerie (décision d'Axel, 30 nov. 2026).

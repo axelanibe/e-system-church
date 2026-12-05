@@ -104,12 +104,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     }
     if (!mounted) return;
     String? memberId;
-    Future<Member> creerMembre({
-      required String fullName,
-      String? phone,
-      String? email,
-    }) =>
-        api.createMember(fullName: fullName, phone: phone, email: email);
     final saisie = await showDialog<_InviteSaisie>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -145,7 +139,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                   membres: membres,
                   valeur: memberId,
                   onChanged: (v) => memberId = v,
-                  onCreerMembre: creerMembre,
+                  onCreerMembre: creerMembreSurPlace(api),
                   onMembreCree: (m) => membres.add(m),
                   label: 'Fiche membre à lier',
                   aide: 'Choisissez un membre de la base, ou créez-le '
