@@ -4,7 +4,9 @@ import 'church.dart';
 class AppUser {
   final String id;
   final String fullName;
-  final String email;
+  /// E-mail, null quand le compte est créé par téléphone seul
+  /// (inscription fidèle, migration serveur 050).
+  final String? email;
   final String? phone;
 
   /// Photo du membre lié (migration 018, renvoyée par `GET /moi`) :
@@ -22,7 +24,7 @@ class AppUser {
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
         id: json['id'] as String,
         fullName: json['full_name'] as String,
-        email: json['email'] as String,
+        email: json['email'] as String?,
         phone: json['phone'] as String?,
         photoUrl: json['photo_url'] as String?,
       );

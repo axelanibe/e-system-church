@@ -1,7 +1,9 @@
 // Test d'intégration « Activités à venir » (V1) : migration 039,
 // routes CRUD /activites (écriture admin_eglise seulement, brouillons
 // invisibles aux membres), route fidèle GET /moi/activites (publiées
-// à venir seulement, isolation par église).
+// à venir seulement, isolation par église), photos du programme
+// (migration 051, POST /activites/:id/photos, 4 au plus, service
+// public GET /activites-photos/:fichier).
 // Même forme que server/test-identite-institutionnelle.mjs : base
 // fraîche créée puis vidée par le test lui-même, application du schéma
 // puis des migrations avec le vrai moteur de migration, démarrage de
@@ -38,6 +40,11 @@ const PAYMENT_SECRETS_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef012
 
 const MIGRATION_039 = readFileSync(
   new URL('../db/migrations/039_activites_a_venir.sql', import.meta.url),
+  'utf8',
+);
+
+const MIGRATION_051 = readFileSync(
+  new URL('../db/migrations/051_photos_activites.sql', import.meta.url),
   'utf8',
 );
 
@@ -96,8 +103,8 @@ async function main() {
       WHERE table_schema = 'public' AND table_name = 'activites'`,
   );
   verifier(
-    'migration 039 : table activites, 9 colonnes',
-    colonnes.rowCount === 9,
+    'migration 039 : table activites, 10 colonnes (dont photos, 051)',
+    colonnes.rowCount === 10,
     `reçu ${colonnes.rowCount} : ${colonnes.rows.map((r) => r.column_name).join(',')}`,
   );
   const migration = await direct.query(
@@ -124,6 +131,36 @@ async function main() {
     (await direct.query(`SELECT * FROM activites ORDER BY id`)).rows,
   );
   verifier('migration 039 rejouée : données inchangées', avant === apres);
+
+  // --- 1b. Migration 051 : colonne photos ----------------------------------
+  const migration051 = await direct.query(
+    `SELECT 1 FROM schema_migrations WHERE name = '051_photos_activites'`,
+  );
+  verifier(
+    'migration 051 enregistrée dans schema_migrations',
+    migration051.rowCount === 1,
+  );
+  const colonnePhotos = (
+    await direct.query(
+      `SELECT column_default, data_type FROM information_schema.columns
+        WHERE table_name = 'activites' AND column_name = 'photos'`,
+    )
+  ).rows[0];
+  verifier(
+    'migration 051 : colonne photos TEXT[], défaut vide',
+    colonnePhotos?.data_type === 'ARRAY' &&
+      typeof colonnePhotos?.column_default === 'string' &&
+      colonnePhotos.column_default.includes("'{}'"),
+    JSON.stringify(colonnePhotos),
+  );
+  const avant051 = JSON.stringify(
+    (await direct.query(`SELECT * FROM activites ORDER BY id`)).rows,
+  );
+  await direct.query(MIGRATION_051);
+  const apres051 = JSON.stringify(
+    (await direct.query(`SELECT * FROM activites ORDER BY id`)).rows,
+  );
+  verifier('migration 051 rejouée : données inchangées', avant051 === apres051);
 
   // --- 2. Données sources : mère + annexe ---------------------------------
   const eglise = async (code, nom, parent) =>
@@ -322,7 +359,169 @@ async function main() {
       moiApresPassee.texte.slice(0, 300),
     );
 
-    // --- 8. Modification et suppression ------------------------------------
+    // --- 8. Photos du programme (migration 051) --------------------------
+    // La route ne valide que l'en-tête magique PNG/JPG (comme le logo) :
+    // la charge est donc l'en-tête PNG suivi d'octets neutres.
+    const pngMagique = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(200),
+    ]);
+    const pngBase64 = pngMagique.toString('base64');
+    const sansJetonPhoto = await appel(
+      'POST',
+      `/activites/${activiteId}/photos`,
+      null,
+      { image_base64: pngBase64 },
+    );
+    verifier(
+      'POST /activites/:id/photos sans jeton : 401',
+      sansJetonPhoto.statut === 401,
+      sansJetonPhoto.texte,
+    );
+    const membrePhoto = await appel(
+      'POST',
+      `/activites/${activiteId}/photos`,
+      tokMembre,
+      { image_base64: pngBase64 },
+    );
+    verifier(
+      'POST /activites/:id/photos membre : 403',
+      membrePhoto.statut === 403,
+      membrePhoto.texte,
+    );
+    const inconnuePhoto = await appel(
+      'POST',
+      '/activites/00000000-0000-0000-0000-000000000000/photos',
+      tokAdmin,
+      { image_base64: pngBase64 },
+    );
+    verifier(
+      'POST /activites/:id/photos inconnue : 404',
+      inconnuePhoto.statut === 404,
+      inconnuePhoto.texte,
+    );
+    const invalidePhoto = await appel(
+      'POST',
+      `/activites/${activiteId}/photos`,
+      tokAdmin,
+      { image_base64: Buffer.alloc(150, 0x61).toString('base64') },
+    );
+    verifier(
+      'POST /activites/:id/photos image non reconnue : 400',
+      invalidePhoto.statut === 400,
+      invalidePhoto.texte,
+    );
+    const ajout1 = await appel(
+      'POST',
+      `/activites/${activiteId}/photos`,
+      tokAdmin,
+      { image_base64: pngBase64, filename: 'veillee.png' },
+    );
+    verifier(
+      'POST /activites/:id/photos admin : 200, URL renvoyée',
+      ajout1.statut === 200 &&
+        typeof ajout1.json?.photo_url === 'string' &&
+        ajout1.json.photo_url.startsWith('/activites-photos/') &&
+        Array.isArray(ajout1.json?.photos) &&
+        ajout1.json.photos.length === 1,
+      ajout1.texte.slice(0, 300),
+    );
+    const photoUrl = ajout1.json?.photo_url;
+    const fichierPhoto = photoUrl.split('/').pop();
+    const fichierReponse = await fetch(`${BASE}${photoUrl}`);
+    const fichierOctets = Buffer.from(await fichierReponse.arrayBuffer());
+    verifier(
+      'GET /activites-photos/:fichier public : 200, octets identiques',
+      fichierReponse.status === 200 && fichierOctets.equals(pngMagique),
+      `statut ${fichierReponse.status}, ${fichierOctets.length} octets`,
+    );
+    // Limite 4 : trois ajouts de plus passent, le cinquième est refusé.
+    for (let i = 2; i <= 4; i += 1) {
+      const ajout = await appel(
+        'POST',
+        `/activites/${activiteId}/photos`,
+        tokAdmin,
+        { image_base64: pngBase64 },
+      );
+      verifier(
+        `POST /activites/:id/photos ${i}e photo : 200`,
+        ajout.statut === 200 && ajout.json?.photos?.length === i,
+        ajout.texte.slice(0, 200),
+      );
+    }
+    const cinquieme = await appel(
+      'POST',
+      `/activites/${activiteId}/photos`,
+      tokAdmin,
+      { image_base64: pngBase64 },
+    );
+    verifier(
+      'POST /activites/:id/photos 5e photo : 400',
+      cinquieme.statut === 400,
+      cinquieme.texte.slice(0, 200),
+    );
+    const detailPhotos = await appel(
+      'GET',
+      `/activites/${activiteId}`,
+      tokAdmin,
+    );
+    verifier(
+      'GET /activites/:id : 4 photos rattachées',
+      detailPhotos.statut === 200 &&
+        Array.isArray(detailPhotos.json?.photos) &&
+        detailPhotos.json.photos.length === 4,
+      detailPhotos.texte.slice(0, 300),
+    );
+    const moiPhotos = await appel('GET', '/moi/activites', tokMembre);
+    verifier(
+      'GET /moi/activites : photos rattachées à la publiée',
+      moiPhotos.statut === 200 &&
+        moiPhotos.json?.activites?.length === 1 &&
+        Array.isArray(moiPhotos.json.activites[0]?.photos) &&
+        moiPhotos.json.activites[0].photos.length === 4,
+      moiPhotos.texte.slice(0, 300),
+    );
+    const retraitMembre = await appel(
+      'DELETE',
+      `/activites/${activiteId}/photos/${fichierPhoto}`,
+      tokMembre,
+    );
+    verifier(
+      'DELETE /activites/:id/photos/:fichier membre : 403',
+      retraitMembre.statut === 403,
+      retraitMembre.texte,
+    );
+    const retrait = await appel(
+      'DELETE',
+      `/activites/${activiteId}/photos/${fichierPhoto}`,
+      tokAdmin,
+    );
+    verifier(
+      'DELETE /activites/:id/photos/:fichier admin : 200, 3 photos restent',
+      retrait.statut === 200 &&
+        retrait.json?.ok === true &&
+        Array.isArray(retrait.json?.photos) &&
+        retrait.json.photos.length === 3,
+      retrait.texte.slice(0, 200),
+    );
+    const fichierApresRetrait = await fetch(`${BASE}${photoUrl}`);
+    verifier(
+      'GET /activites-photos/:fichier après retrait : 404',
+      fichierApresRetrait.status === 404,
+      `statut ${fichierApresRetrait.status}`,
+    );
+    const retraitAbsent = await appel(
+      'DELETE',
+      `/activites/${activiteId}/photos/${fichierPhoto}`,
+      tokAdmin,
+    );
+    verifier(
+      'DELETE /activites/:id/photos/:fichier absente : 404',
+      retraitAbsent.statut === 404,
+      retraitAbsent.texte,
+    );
+
+    // --- 9. Modification et suppression ------------------------------------
     const patchResponsable = await appel('PATCH', `/activites/${activiteId}`, tokResponsable, {
       titre: 'Sortie renommée',
     });
@@ -346,12 +545,17 @@ async function main() {
     const apresSuppression = await appel('GET', `/activites/${activiteId}`, tokAdmin);
     verifier('GET /activites/:id après suppression : 404', apresSuppression.statut === 404, apresSuppression.texte);
 
-    // --- 9. Journalisation ---------------------------------------------------
+    // --- 10. Journalisation ---------------------------------------------------
     const audit = await direct.query(
       `SELECT action FROM audit_logs WHERE church_id = $1 AND action = 'activite.cree'`,
       [mereId],
     );
     verifier('POST /activites : journalisé activite.cree', audit.rowCount >= 1, `reçu ${audit.rowCount}`);
+    const auditPhoto = await direct.query(
+      `SELECT action FROM audit_logs WHERE church_id = $1 AND action = 'activite.photo_ajoutee'`,
+      [mereId],
+    );
+    verifier('POST /activites/:id/photos : journalisé activite.photo_ajoutee', auditPhoto.rowCount >= 1, `reçu ${auditPhoto.rowCount}`);
   } finally {
     api.kill();
     await once(api, 'exit').catch(() => {});

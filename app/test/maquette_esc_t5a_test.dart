@@ -90,16 +90,15 @@ void main() {
       expect(find.text('Caisse'), findsOneWidget);
       expect(find.text('CONTRIBUTIONS DU JOUR'), findsNothing);
 
-      // À traiter (refonte Charismatic OS) : l'ancienne section
-      // « En attente & À suivre » devient « À traiter », seules les
-      // lignes avec un compteur non nul s'affichent. Données de démo :
-      // 1 prière nouvelle, 1 adhésion, NCC manquant, radar vide.
-      expect(find.text('À TRAITER'), findsOneWidget);
+      // À traiter retiré de l’accueil (maquette, 6 déc. 2026) :
+      // ses alertes restent joignables par Prières, Suivi pastoral,
+      // Identité et par le Centre de notifications, rien d’inventé.
+      expect(find.text('À TRAITER'), findsNothing);
       expect(find.text('EN ATTENTE & À SUIVRE'), findsNothing);
-      expect(find.text('Nouvelles demandes de prière'), findsOneWidget);
-      expect(find.text('Demandes d’adhésion'), findsOneWidget);
-      expect(find.text('NCC manquant'), findsOneWidget);
-      expect(find.text('3 alertes'), findsOneWidget);
+      expect(find.text('Nouvelles demandes de prière'), findsNothing);
+      expect(find.text('Demandes d’adhésion'), findsNothing);
+      expect(find.text('NCC manquant'), findsNothing);
+      expect(find.text('3 alertes'), findsNothing);
       expect(find.text('Absences, anniversaires & nouveaux'),
           findsNothing);
       expect(find.text('MEMBRES À SUIVRE'), findsNothing);
@@ -144,8 +143,7 @@ void main() {
   });
 
   group('T5a — Finances : accordéon Outils & suivis annexes', () {
-    testWidgets('l’accordéon ouvre les 9 écrans existants',
-        (tester) async {
+    testWidgets('l’accordéon ouvre ses écrans existants', (tester) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
       await tester.pumpWidget(MaterialApp(
@@ -156,14 +154,24 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
 
-      // Annexe de démo (pas une mère) : 8 lignes, « Finances des
-      // annexes » est masquée. L’accordéon ne construit ses
-      // enfants que déplié (maintainState faux par défaut).
-      expect(find.text('Outils & suivis annexes (8)'), findsOneWidget);
+      // Église de démo sans session AppState : l’église courante
+      // est nulle, « Finances des annexes » (mère seulement) est
+      // masquée, l’accordéon compte 7 lignes. L’accordéon ne
+      // construit ses enfants que déplié (maintainState faux par
+      // défaut). « État des comptes marchands » est supprimé (mise
+      // en service, 6 déc. 2026) : il double Réglages, onglet Clés
+      // API.
+      await tester.scrollUntilVisible(
+        find.text('Outils & suivis annexes (7)'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Outils & suivis annexes (7)'), findsOneWidget);
       expect(find.text('Campagnes de collecte'), findsNothing);
 
-      await tester.tap(find.text('Outils & suivis annexes (8)'));
+      await tester.tap(find.text('Outils & suivis annexes (7)'));
       await tester.pumpAndSettle();
       expect(find.text('Campagnes de collecte'), findsOneWidget);
       expect(find.text('Promesses de don'), findsOneWidget);
@@ -171,7 +179,7 @@ void main() {
       expect(find.text('Transparence financière'), findsOneWidget);
       expect(find.text('Budget & caisse'), findsOneWidget);
       expect(find.text('Dépenses'), findsWidgets);
-      expect(find.text('État des comptes marchands'), findsOneWidget);
+      expect(find.text('État des comptes marchands'), findsNothing);
       expect(find.text('Attestations annuelles'), findsOneWidget);
       expect(find.text('Finances des annexes'), findsNothing);
     });

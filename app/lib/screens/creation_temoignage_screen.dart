@@ -338,7 +338,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
                             media.type == 'audio'
                                 ? Icons.mic_outlined
                                 : Icons.ondemand_video_outlined,
-                            color: AppTheme.violetProfond,
+                            color: PaletteAdmin.violet,
                             size: 24,
                           ),
                           const SizedBox(width: 12),

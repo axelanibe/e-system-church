@@ -171,6 +171,7 @@ List<Church> _buildChurches() => [
       const Church(
         id: DemoIds.plateau,
         code: 'GD-PLAT',
+        codeFidele: 'ESC-F-0001',
         name: 'Grâce Divine — Plateau',
         city: 'Abidjan',
         status: 'active',

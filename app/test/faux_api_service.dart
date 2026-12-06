@@ -743,8 +743,8 @@ class FauxApiService implements ApiService {
   @override
   Future<FideleInscriptionResult> registerMembreParCode({
     required String nomPrenom,
-    required String email,
-    required String telephone,
+    String? email,
+    String? telephone,
     required String password,
     required String codeEglise,
     String? birthDate,
@@ -754,12 +754,27 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     final eglise = _data.plateau;
-    if (codeEglise.trim().toUpperCase() != eglise.code.toUpperCase()) {
+    // Comme le serveur : le code fidèle enregistré et le code dérivé
+    // du code de tutelle sont acceptés (le code de tutelle reste
+    // accepté ici pour les anciens tests de démonstration).
+    final codeSaisi = codeEglise.trim().toUpperCase();
+    final codeDerive = eglise.codeFideleDerive;
+    final codesAcceptes = {
+      eglise.code.toUpperCase(),
+      if (eglise.codeFidele != null) eglise.codeFidele!.toUpperCase(),
+      if (codeDerive.length > 6) codeDerive.toUpperCase(),
+    };
+    if (!codesAcceptes.contains(codeSaisi)) {
       throw const ApiException('Code d\u2019église invalide (démo).');
     }
     final membres = _data.membersOf(eglise.id);
-    if (membres.any(
-        (m) => m.email?.toLowerCase() == email.trim().toLowerCase())) {
+    // E-mail ou téléphone : au moins l'un des deux, le contrôle de
+    // doublon ne porte que sur le contact fourni.
+    final emailNorm = email?.trim().toLowerCase();
+    if (emailNorm != null &&
+        emailNorm.isNotEmpty &&
+        membres.any(
+            (m) => m.email?.toLowerCase() == emailNorm)) {
       throw const ApiException('Cet e-mail est déjà utilisé (démo).');
     }
     final prefix = DemoSeed.matriculePrefix(eglise.id);
@@ -769,8 +784,8 @@ class FauxApiService implements ApiService {
       id: _nextId('membre'),
       matricule: matricule,
       fullName: nomPrenom.trim(),
-      phone: telephone.trim(),
-      email: email.trim().toLowerCase(),
+      phone: telephone?.trim(),
+      email: emailNorm,
       birthDate: birthDate,
       sexe: sexe,
       department: department,
@@ -782,8 +797,8 @@ class FauxApiService implements ApiService {
     final user = AppUser(
       id: _nextId('user'),
       fullName: nomPrenom.trim(),
-      email: email.trim(),
-      phone: telephone.trim(),
+      email: email?.trim(),
+      phone: telephone?.trim(),
     );
     _eglises = [Membership(church: _withRole(eglise, 'membre'), role: 'membre')];
     final auth = _buildAuth(user, eglise, 'membre');
@@ -3204,10 +3219,76 @@ class FauxApiService implements ApiService {
       lieu: lieu ?? ancienne.lieu,
       responsable: responsable ?? ancienne.responsable,
       statut: statut ?? ancienne.statut,
+      photos: ancienne.photos,
       createdAt: ancienne.createdAt,
     );
     _data.activites[index] = miseAJour;
     return miseAJour;
+  }
+
+  @override
+  Future<String> uploadPhotoActivite({
+    required String activiteId,
+    required String base64,
+    String? filename,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _data.activites.indexWhere((a) => a.id == activiteId);
+    if (index < 0) throw StateError('Activité introuvable.');
+    final ancienne = _data.activites[index];
+    if (ancienne.photos.length >= 4) {
+      throw StateError('4 photos au plus par programme.');
+    }
+    final url =
+        '/activites-photos/$activiteId-${ancienne.photos.length + 1}.jpg';
+    _data.activites[index] = Activite(
+      id: ancienne.id,
+      titre: ancienne.titre,
+      description: ancienne.description,
+      dateHeure: ancienne.dateHeure,
+      lieu: ancienne.lieu,
+      responsable: ancienne.responsable,
+      statut: ancienne.statut,
+      photos: [...ancienne.photos, url],
+      createdAt: ancienne.createdAt,
+      seraiPresent: ancienne.seraiPresent,
+    );
+    return url;
+  }
+
+  @override
+  Future<void> supprimerPhotoActivite({
+    required String activiteId,
+    required String fichier,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _data.activites.indexWhere((a) => a.id == activiteId);
+    if (index < 0) throw StateError('Activité introuvable.');
+    final ancienne = _data.activites[index];
+    final url = '/activites-photos/$fichier';
+    if (!ancienne.photos.contains(url)) {
+      throw StateError('Photo introuvable.');
+    }
+    _data.activites[index] = Activite(
+      id: ancienne.id,
+      titre: ancienne.titre,
+      description: ancienne.description,
+      dateHeure: ancienne.dateHeure,
+      lieu: ancienne.lieu,
+      responsable: ancienne.responsable,
+      statut: ancienne.statut,
+      photos: ancienne.photos.where((p) => p != url).toList(),
+      createdAt: ancienne.createdAt,
+      seraiPresent: ancienne.seraiPresent,
+    );
+  }
+
+  @override
+  String urlPhotoActivite(String chemin) {
+    if (chemin.isEmpty) return '';
+    return '$baseUrl$chemin';
   }
 
   @override

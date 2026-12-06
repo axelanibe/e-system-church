@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/cultes.dart';
 import '../models/rapports_culte_activite.dart';
@@ -85,7 +86,7 @@ class _RapportsCulteActiviteScreenState
           ? null
           : FloatingActionButton.extended(
               onPressed: _ouvrirCreation,
-              icon: const Icon(Icons.add),
+              icon: const IconeLucide(nom: 'plus'),
               label: const Text(
                 'Nouveau rapport',
                 style: TextStyle(fontSize: 13.5),
@@ -174,7 +175,7 @@ class _RapportsCulteActiviteScreenState
                               ].join(' · '),
                               style: const TextStyle(fontSize: 11.5),
                             ),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: const IconeLucide(nom: 'chevron-right'),
                             onTap: () async {
                               await Navigator.of(context).push(
                                 MaterialPageRoute(

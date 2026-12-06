@@ -228,8 +228,8 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
                     StatusChip(
                       label: r.statutLabel,
                       color: r.statut == 'annulee'
-                          ? AppTheme.rougeErreur
-                          : AppTheme.violetProfond,
+                          ? PaletteAdmin.rouge
+                          : PaletteAdmin.violet,
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline),
@@ -306,8 +306,8 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
                     StatusChip(
                       label: d.statutLabel,
                       color: d.statut == 'rejetee'
-                          ? AppTheme.rougeErreur
-                          : AppTheme.violetProfond,
+                          ? PaletteAdmin.rouge
+                          : PaletteAdmin.violet,
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline),

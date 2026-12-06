@@ -2,9 +2,12 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
+import '../models/church.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -222,6 +225,65 @@ class _IdentiteInstitutionnelleScreenState
     }
   }
 
+  /// Copie un code dans le presse-papiers (même motif que
+  /// « Mon église » : presse-papiers + confirmation).
+  void _copierCode(String code) {
+    Clipboard.setData(ClipboardData(text: code));
+    showSuccess(context, 'Code copié : $code');
+  }
+
+  /// Champ en lecture seule (maquette, vue Identité) : libellé, valeur
+  /// en mono gras violet, petite icône Copier Lucide pour le code fidèle.
+  Widget _champLectureSeule(String label, String valeur,
+      {VoidCallback? onCopier}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            if (onCopier != null)
+              Tooltip(
+                message: 'Copier le code fidèle',
+                child: GestureDetector(
+                  onTap: onCopier,
+                  child: const IconeAdmin(
+                    nom: 'copie',
+                    couleur: PaletteAdmin.violet,
+                    taille: 14,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Container(
+          width: double.infinity,
+          padding:
+              const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          decoration: BoxDecoration(
+            border: Border.all(color: PaletteAdmin.bordure),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            valeur,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: PaletteAdmin.violet,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   static Color? _couleurHex(String? hex) {
     final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex ?? '');
     if (m == null) return null;
@@ -288,7 +350,7 @@ class _IdentiteInstitutionnelleScreenState
           final identite = snapshot.data!;
           final modifiable = _modifiable;
           final couleur =
-              _couleurHex(identite.couleurPrincipale) ?? AppTheme.or;
+              _couleurHex(identite.couleurPrincipale) ?? PaletteAdmin.or;
           final nom = (identite.nomOfficiel ?? identite.egliseNom).trim();
           final initiale = nom.isEmpty ? 'E' : nom[0].toUpperCase();
           return SingleChildScrollView(
@@ -300,14 +362,14 @@ class _IdentiteInstitutionnelleScreenState
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.orClair,
+                      color: PaletteAdmin.orClair,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.or),
+                      border: Border.all(color: PaletteAdmin.or),
                     ),
                     child: Row(
                       children: [
                         const Icon(Icons.account_balance_outlined,
-                            color: AppTheme.orFonce),
+                            color: PaletteAdmin.ambre),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -415,7 +477,7 @@ class _IdentiteInstitutionnelleScreenState
                                   color: couleur,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                      color: AppTheme.bordure),
+                                      color: PaletteAdmin.bordure),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -427,6 +489,29 @@ class _IdentiteInstitutionnelleScreenState
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Grille des codes (maquette, vue Identité) : Code
+                    // Église à gauche, Code fidèle à droite, dérivé du
+                    // code de tutelle, avec Copier. Pas de Régénérer :
+                    // le code fidèle ne se régénère jamais.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _champLectureSeule(
+                              'Code Église', identite.egliseCode),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _champLectureSeule(
+                            'Code fidèle',
+                            Church.deriverCodeFidele(identite.egliseCode),
+                            onCopier: () => _copierCode(
+                                Church.deriverCodeFidele(
+                                    identite.egliseCode)),
                           ),
                         ),
                       ],
@@ -475,7 +560,7 @@ class _IdentiteInstitutionnelleScreenState
 
   Widget _avatarInitiale(String initiale) => CircleAvatar(
         radius: 36,
-        backgroundColor: AppTheme.violetProfond,
+        backgroundColor: PaletteAdmin.violet,
         child: Text(
           initiale,
           style: const TextStyle(fontSize: 28, color: Colors.white),

@@ -1,11 +1,17 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { auditLog } from "../auth.js";
 import {
   READ_ALL,
   WRITE_ADMIN,
   WRITE_STD,
   existsInChurch,
+  invalidInput,
   registerCrud,
 } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
@@ -14,6 +20,33 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  * Module 2 — Cultes et programmes : types de culte, cultes, ordre de culte,
  * événements spéciaux (mariage, baptême d'eau, dédicace, funérailles…).
  */
+
+// -- Photos d'une activité (migration 051) : même pattern que le logo
+//    d'église (routes/profil_eglise.ts) en attendant la décision de
+//    stockage durable. Fichiers sous server/uploads/activites/, servis
+//    par GET /activites-photos/:fichier (public).
+const PHOTOS_ACTIVITES_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "uploads",
+  "activites",
+);
+const MAX_PHOTO_ACTIVITE_BYTES = 2 * 1024 * 1024; // 2 Mo, comme le logo
+const MAX_PHOTOS_ACTIVITE = 4;
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+
+function detectImage(buffer: Buffer): "png" | "jpg" | null {
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_MAGIC)) return "png";
+  if (buffer.length >= 3 && buffer.subarray(0, 3).equals(JPG_MAGIC)) return "jpg";
+  return null;
+}
+
+const photoActiviteSchema = z.object({
+  image_base64: z.string().min(100).max(4 * 1024 * 1024),
+  filename: z.string().max(120).optional(),
+});
 
 const uuid = z.string().uuid();
 
@@ -138,6 +171,141 @@ export function registerCultesRoutes(app: FastifyInstance, db: Pool) {
       }
       return null;
     },
+  });
+
+  // -- Photos d'une activité (migration 051) : ajout (PNG/JPG, ≤ 2 Mo,
+  //    4 au plus), retrait, service public du fichier. Écriture réservée
+  //    à l'admin de l'église, comme le CRUD /activites.
+  app.post(
+    "/activites/:id/photos",
+    { preHandler: [requireAuth(db), requireRole(...WRITE_ADMIN)] },
+    async (req, reply) => {
+      const id = (req.params as { id: string }).id;
+      const parsed = photoActiviteSchema.safeParse(req.body);
+      if (!parsed.success) {
+        invalidInput(reply, parsed.error);
+        return;
+      }
+      try {
+        const { rows } = await db.query<{ photos: string[] }>(
+          `SELECT photos FROM activites WHERE id = $1 AND church_id = $2`,
+          [id, req.session.churchId],
+        );
+        if (rows.length === 0) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Activité introuvable dans votre église.",
+          });
+        }
+        const photos = rows[0].photos ?? [];
+        if (photos.length >= MAX_PHOTOS_ACTIVITE) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "4 photos au plus par programme.",
+          });
+        }
+        const buffer = Buffer.from(parsed.data.image_base64, "base64");
+        if (buffer.length === 0 || buffer.length > MAX_PHOTO_ACTIVITE_BYTES) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Image invalide ou trop lourde (2 Mo maximum).",
+          });
+        }
+        const ext = detectImage(buffer);
+        if (!ext) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Image non reconnue : PNG ou JPG uniquement.",
+          });
+        }
+        await mkdir(PHOTOS_ACTIVITES_DIR, { recursive: true });
+        const filename = `${id}-${randomBytes(4).toString("hex")}.${ext}`;
+        await writeFile(join(PHOTOS_ACTIVITES_DIR, filename), buffer);
+        const photoUrl = `/activites-photos/${filename}`;
+        const maj = await db.query<{ photos: string[] }>(
+          `UPDATE activites SET photos = array_append(photos, $2)
+            WHERE id = $1 AND church_id = $3 RETURNING photos`,
+          [id, photoUrl, req.session.churchId],
+        );
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "activite.photo_ajoutee",
+          details: {
+            activite_id: id,
+            photo_url: photoUrl,
+            taille_octets: buffer.length,
+          },
+        });
+        return reply.send({ photo_url: photoUrl, photos: maj.rows[0].photos });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.delete(
+    "/activites/:id/photos/:fichier",
+    { preHandler: [requireAuth(db), requireRole(...WRITE_ADMIN)] },
+    async (req, reply) => {
+      const { id, fichier } = req.params as { id: string; fichier: string };
+      if (fichier !== basename(fichier) || !/^[A-Za-z0-9._-]+$/.test(fichier)) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Nom de fichier invalide.",
+        });
+      }
+      try {
+        const { rows } = await db.query<{ photos: string[] }>(
+          `SELECT photos FROM activites WHERE id = $1 AND church_id = $2`,
+          [id, req.session.churchId],
+        );
+        if (rows.length === 0) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Activité introuvable dans votre église.",
+          });
+        }
+        const photoUrl = `/activites-photos/${fichier}`;
+        if (!(rows[0].photos ?? []).includes(photoUrl)) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Photo introuvable sur cette activité.",
+          });
+        }
+        const maj = await db.query<{ photos: string[] }>(
+          `UPDATE activites SET photos = array_remove(photos, $2)
+            WHERE id = $1 AND church_id = $3 RETURNING photos`,
+          [id, photoUrl, req.session.churchId],
+        );
+        await unlink(join(PHOTOS_ACTIVITES_DIR, fichier)).catch(() => {});
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "activite.photo_retiree",
+          details: { activite_id: id, photo_url: photoUrl },
+        });
+        return reply.send({ ok: true, photos: maj.rows[0].photos });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Service des photos d'activité (public ; nom de fichier nettoyé
+  //    contre les traversées de chemin, comme /logos/:fichier). ---------
+  app.get("/activites-photos/:fichier", async (req, reply) => {
+    const fichier = (req.params as { fichier: string }).fichier;
+    if (fichier !== basename(fichier) || !/^[A-Za-z0-9._-]+$/.test(fichier)) {
+      return reply.code(400).send({ error: "invalid_input", message: "Nom de fichier invalide." });
+    }
+    try {
+      const buffer = await readFile(join(PHOTOS_ACTIVITES_DIR, fichier));
+      const type = extname(fichier).toLowerCase() === ".png" ? "image/png" : "image/jpeg";
+      return reply.type(type).send(buffer);
+    } catch {
+      return reply.code(404).send({ error: "not_found", message: "Photo introuvable." });
+    }
   });
 
   // -- Confirmations « Je serai présent » (lot 3b, migration 040) :

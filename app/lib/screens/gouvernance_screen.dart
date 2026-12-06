@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import 'action_sociale_screen.dart';
 import 'documents_screen.dart';
 import 'mandats_screen.dart';
@@ -9,12 +10,21 @@ import 'patrimoine_screen.dart';
 /// T10 — Gouvernance (modèle projection, écran « Gouvernance ») :
 /// Mandats, Nominations, Procès-verbaux et Documents, comme dans la
 /// projection, plus Action sociale et Patrimoine, gardés comme acquis
-/// par décision d'Axel (divergence volontaire sur E-G1). Chaque carte
-/// ouvre son écran, avec retour partout (AppBar). Les 4 premières
-/// cartes ouvrent le hub Mandats et nominations (maquette, écran 7),
-/// à l'onglet correspondant. Les écrans Réunions et décisions et
-/// Certificats restent joignables ailleurs (Procès-verbaux,
-/// Attestations annuelles) ; leurs fichiers sont conservés.
+/// par décision d'Axel (divergence volontaire sur E-G1). Chaque
+/// cellule ouvre son écran, avec retour partout (AppBar). Les 4
+/// premières cellules ouvrent le hub Mandats et nominations
+/// (maquette, écran 7), à l'onglet correspondant. Les écrans
+/// Réunions et décisions et Certificats restent joignables ailleurs
+/// (Procès-verbaux, Attestations annuelles) ; leurs fichiers sont
+/// conservés.
+///
+/// Présentation (maquette Charismatic, 6 déc. 2026) : les 6 accès
+/// sont regroupés en grille 2 colonnes dans une seule carte,
+/// pastille d'icône violette et libellé, moitié moins de hauteur
+/// que les 6 cartes pleine largeur d'avant. Mêmes icônes, mêmes
+/// écrans : Mandats (reçu long), Nominations (personne validée),
+/// Procès-verbaux (document), Documents (dossier), Action sociale
+/// (poignée de main), Patrimoine (bâtiment).
 class GouvernanceScreen extends StatelessWidget {
   const GouvernanceScreen({super.key});
 
@@ -24,35 +34,47 @@ class GouvernanceScreen extends StatelessWidget {
     );
   }
 
-  Widget _carte({
+  Widget _cellule({
     required BuildContext context,
-    required IconData icone,
+    required String icone,
     required String titre,
-    String? sousTitre,
     required Widget ecran,
   }) {
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: AppTheme.orClair,
-          child: Icon(icone, color: AppTheme.orFonce),
+    return InkWell(
+      onTap: () => _ouvrir(context, ecran),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: PaletteAdmin.fond,
+          border: Border.all(color: PaletteAdmin.bordure),
+          borderRadius: BorderRadius.circular(12),
         ),
-        title: Text(
-          titre,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-        ),
-        subtitle: sousTitre == null
-            ? null
-            : Text(
-                sousTitre,
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: PaletteAdmin.surfaceDouce,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: IconeLucide(nom: icone, taille: 18, couleur: PaletteAdmin.violet),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                titre,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => _ouvrir(context, ecran),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -69,43 +91,56 @@ class GouvernanceScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _carte(
-            context: context,
-            icone: Icons.verified_outlined,
-            titre: 'Mandats',
-            ecran: const MandatsScreen(),
-          ),
-          _carte(
-            context: context,
-            icone: Icons.how_to_reg_outlined,
-            titre: 'Nominations',
-            ecran: const MandatsScreen(ongletInitial: 1),
-          ),
-          _carte(
-            context: context,
-            icone: Icons.description_outlined,
-            titre: 'Procès-verbaux',
-            ecran: const MandatsScreen(ongletInitial: 2),
-          ),
-          _carte(
-            context: context,
-            icone: Icons.folder_outlined,
-            titre: 'Documents',
-            ecran: const DocumentsScreen(),
-          ),
-          _carte(
-            context: context,
-            icone: Icons.volunteer_activism_outlined,
-            titre: 'Action sociale',
-            sousTitre: 'Bénéficiaires et suivi des aides.',
-            ecran: const ActionSocialeScreen(),
-          ),
-          _carte(
-            context: context,
-            icone: Icons.domain_outlined,
-            titre: 'Patrimoine',
-            sousTitre: 'Bâtiments, valeur, assurance et inventaire.',
-            ecran: const PatrimoineScreen(),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 2.6,
+                children: [
+                  _cellule(
+                    context: context,
+                    icone: 'scroll-text',
+                    titre: 'Mandats',
+                    ecran: const MandatsScreen(),
+                  ),
+                  _cellule(
+                    context: context,
+                    icone: 'user-check',
+                    titre: 'Nominations',
+                    ecran: const MandatsScreen(ongletInitial: 1),
+                  ),
+                  _cellule(
+                    context: context,
+                    icone: 'file-text',
+                    titre: 'Procès-verbaux',
+                    ecran: const MandatsScreen(ongletInitial: 2),
+                  ),
+                  _cellule(
+                    context: context,
+                    icone: 'folder',
+                    titre: 'Documents',
+                    ecran: const DocumentsScreen(),
+                  ),
+                  _cellule(
+                    context: context,
+                    icone: 'heart-handshake',
+                    titre: 'Action sociale',
+                    ecran: const ActionSocialeScreen(),
+                  ),
+                  _cellule(
+                    context: context,
+                    icone: 'building-2',
+                    titre: 'Patrimoine',
+                    ecran: const PatrimoineScreen(),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

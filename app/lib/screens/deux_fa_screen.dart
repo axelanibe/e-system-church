@@ -150,7 +150,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
               children: [
                 if (_erreur != null)
                   Card(
-                    color: AppTheme.rougeErreur.withValues(alpha: 0.08),
+                    color: PaletteAdmin.rouge.withValues(alpha: 0.08),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Text(_erreur!),
@@ -158,7 +158,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                   ),
                 if (_message != null)
                   Card(
-                    color: AppTheme.vertFonce.withValues(alpha: 0.08),
+                    color: PaletteAdmin.vert.withValues(alpha: 0.08),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Text(_message!),
@@ -177,8 +177,8 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                                   ? Icons.verified_outlined
                                   : Icons.phonelink_lock_outlined,
                               color: _actif == true
-                                  ? AppTheme.vertFonce
-                                  : AppTheme.orFonce,
+                                  ? PaletteAdmin.vert
+                                  : PaletteAdmin.ambre,
                             ),
                             const SizedBox(width: 8),
                             Text(

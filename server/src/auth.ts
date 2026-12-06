@@ -28,7 +28,7 @@ export const registerSchema = z.object({
     email: z.string().email().max(254).optional(),
     /**
      * Code d'invitation d'une église mère à rejoindre. L'église est alors
-     * créée avec un rattachement EN ATTENTE : elle ne devient sous-église
+     * créée avec un rattachement EN ATTENTE : elle ne devient annexe
      * qu'une fois la demande acceptée par la mère (décision de Bouf :
      * inscription libre, rattachement validé par la mère).
      */
@@ -129,7 +129,7 @@ export type LoginResult =
       ok: true;
       token: string;
       refreshToken: string;
-      user: { id: string; full_name: string; email: string };
+      user: { id: string; full_name: string; email: string | null };
       church: ChurchSummary & { role: string };
       eglises: Membership[];
     }
@@ -249,14 +249,15 @@ export function generateChurchCode(): string {
 }
 
 /**
- * Code fidèle unique par église, ex. ESC-F-0411 : les membres
- * l'utilisent pour s'inscrire dans la bonne église (le code désigne une
- * seule église, sans ambiguïté). Préfixe distinct du code de tutelle
- * (`ESC-…`, utilisé par les églises secondaires pour se rattacher).
- * Les anciens codes fidèles (ex. ESC-F-K7M2QX) restent valides.
+ * Code fidèle dérivé du code de tutelle, ex. ESC-0411 → ESC-F-0411 :
+ * les membres l'utilisent pour s'inscrire dans cette église. Le code
+ * fidèle ne se régénère jamais : il suit la racine du code de tutelle,
+ * et l'inscription accepte le code enregistré comme le dérivé.
+ * Les anciens codes fidèles (ex. ESC-F-K7M2QX) restent valides : la
+ * recherche se fait par valeur exacte, sans validation de format.
  */
-export function generateFideleCode(): string {
-  return `ESC-F-${String(randomInt(0, 10000)).padStart(4, "0")}`;
+export function codeFideleDerive(code: string): string {
+  return `ESC-F-${code.replace(/[^0-9]/g, "")}`;
 }
 
 /**
@@ -588,7 +589,7 @@ export async function registerChurch(
     }
 
     // Deux codes uniques (réessai en cas de collision) : le code de
-    // tutelle (ESC-…) pour rattacher une sous-église, et le code fidèle
+    // tutelle (ESC-…) pour rattacher une annexe, et le code fidèle
     // (ESC-F-…) pour inscrire les membres dans la bonne église.
     // 4 chiffres = 10 000 valeurs possibles : 50 tentatives, la
     // contrainte UNIQUE reste le filet de sécurité.
@@ -607,18 +608,12 @@ export async function registerChurch(
       if (clash.rowCount === 0) break;
       if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
     }
-    let codeFidele = "";
-    for (let attempt = 0; attempt < 50; attempt++) {
-      codeFidele = generateFideleCode();
-      const clash = await client.query(
-        `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
-        [codeFidele.slice(-4)],
-      );
-      // Même nombre que le code de tutelle généré juste avant pour cette
-      // église (pas encore inséré, donc invisible de la requête ci-dessus).
-      if (clash.rowCount === 0 && codeFidele.slice(-4) !== code.slice(-4)) break;
-      if (attempt === 49) throw new Error("Impossible de générer un code fidèle unique.");
-    }
+    // Le code fidèle est dérivé du code de tutelle (ESC-F- + les
+    // chiffres du code) : pas de tirage aléatoire, et l'unicité est
+    // déjà garantie — le suffixe est celui du code de tutelle, vérifié
+    // unique entre les deux colonnes `code` et `code_fidele` juste
+    // avant l'insertion (la boucle ci-dessus).
+    const codeFidele = codeFideleDerive(code);
 
     // Inscription libre : l'église naît ACTIVE. Le parent n'est rattaché
     // qu'après acceptation de la demande (voir rattachements.ts).
@@ -770,8 +765,9 @@ export async function seedCatalogues(
 
 export const inscriptionMembreSchema = z.object({
   nom_prenom: z.string().min(2).max(200),
-  email: z.string().email().max(254),
-  telephone: z.string().min(8).max(30),
+  /** E-mail ou téléphone : au moins l'un des deux (voir le refine). */
+  email: z.string().email().max(254).optional(),
+  telephone: z.string().min(8).max(30).optional(),
   mot_de_passe: z.string().min(8).max(256),
   /** Code fidèle de l'église (ESC-F-…), il fait foi : aucune validation. */
   code_eglise: z.string().min(4).max(20),
@@ -785,6 +781,8 @@ export const inscriptionMembreSchema = z.object({
   department: z.string().min(2).max(120).optional(),
   fonction: z.string().min(2).max(120).optional(),
   channel: z.enum(["web", "mobile"]).default("web"),
+}).refine((d) => d.email !== undefined || d.telephone !== undefined, {
+  message: "E-mail ou téléphone requis.",
 });
 
 export type InscriptionMembreResult =
@@ -792,7 +790,7 @@ export type InscriptionMembreResult =
       ok: true;
       token: string;
       refreshToken: string;
-      user: { id: string; full_name: string; email: string };
+      user: { id: string; full_name: string; email: string | null };
       church: ChurchSummary & { role: string };
       eglises: Membership[];
       matricule: string;
@@ -802,7 +800,7 @@ export type InscriptionMembreResult =
 /**
  * Inscription d'un membre par code fidèle, sans validation (décision de
  * Bouf, 11 nov. 2026) : le code fait foi. Comme CONNEXION PROPHÉTIQUE,
- * le membre saisit nom et prénom, e-mail, téléphone, mot de passe et le
+ * le membre saisit nom et prénom, e-mail ou téléphone, mot de passe et le
  * code fidèle de son église à la place du matricule. Le code fidèle
  * (ESC-F-…) désigne une seule église, sans ambiguïté — le code de
  * tutelle (ESC-…) ne sert qu'aux églises qui se rattachent à une mère.
@@ -818,9 +816,14 @@ export async function inscriptionMembreParCode(
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
   const { nom_prenom, email, telephone, mot_de_passe, code_eglise, birth_date, sexe, department, fonction, channel } = parsed.data;
   const sexeNorm = normalizeSexe(sexe);
-  const emailNorm = email.toLowerCase();
-  const telephoneNorm = normalizePhone(telephone);
-  if (!telephoneNorm) return { ok: false, reason: "invalid_input" };
+  // E-mail ou téléphone : au moins l'un des deux (garanti par le
+  // refine du schéma). Un téléphone fourni mais non normalisable
+  // (ex. lettres) est invalide ; un contact absent saute son contrôle
+  // d'unicité et s'insère à null (`users.email` est nullable depuis
+  // la migration 050).
+  const emailNorm = email ? email.toLowerCase() : null;
+  const telephoneNorm = telephone ? normalizePhone(telephone) : null;
+  if (telephone !== undefined && telephoneNorm === null) return { ok: false, reason: "invalid_input" };
   const codeNorm = code_eglise.trim().toUpperCase();
   // « Aucun » veut dire sans fonction précise : on ne stocke rien, la
   // carte affichera alors « Membre ».
@@ -830,11 +833,16 @@ export async function inscriptionMembreParCode(
   try {
     await client.query("BEGIN");
 
+    // Le code fidèle enregistré est accepté, comme le code dérivé
+    // du code de tutelle (`ESC-F-` + les chiffres du code) : les
+    // églises créées avant la dérivation gardent leur code enregistré,
+    // les nouvelles n'ont que le dérivé. `regexp_replace` retire tout
+    // ce qui n'est pas un chiffre du code de tutelle (ESC-9694 → 9694).
     const { rows: churchRows } = await client.query(
       `SELECT id, code, code_fidele, name, parent_church_id, status,
               logo_url, couleur_principale, devise, fuseau_horaire,
               description, horaires_cultes
-         FROM churches WHERE upper(code_fidele) = $1 AND status = 'active'`,
+         FROM churches WHERE (upper(code_fidele) = $1 OR upper('ESC-F-' || regexp_replace(code, '[^0-9]', '', 'g')) = $1) AND status = 'active'`,
       [codeNorm],
     );
     const church = churchRows[0];
@@ -843,21 +851,25 @@ export async function inscriptionMembreParCode(
       return { ok: false, reason: "invalid_code" };
     }
 
-    const emailPris = await client.query(
-      `SELECT id FROM users WHERE lower(email) = $1`,
-      [emailNorm],
-    );
-    if (emailPris.rowCount && emailPris.rowCount > 0) {
-      await client.query("ROLLBACK");
-      return { ok: false, reason: "email_taken" };
+    if (emailNorm !== null) {
+      const emailPris = await client.query(
+        `SELECT id FROM users WHERE lower(email) = $1`,
+        [emailNorm],
+      );
+      if (emailPris.rowCount && emailPris.rowCount > 0) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "email_taken" };
+      }
     }
-    const phonePris = await client.query(
-      `SELECT id FROM users WHERE phone = $1`,
-      [telephoneNorm],
-    );
-    if (phonePris.rowCount && phonePris.rowCount > 0) {
-      await client.query("ROLLBACK");
-      return { ok: false, reason: "phone_taken" };
+    if (telephoneNorm !== null) {
+      const phonePris = await client.query(
+        `SELECT id FROM users WHERE phone = $1`,
+        [telephoneNorm],
+      );
+      if (phonePris.rowCount && phonePris.rowCount > 0) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "phone_taken" };
+      }
     }
 
     const passwordHash = await hashPassword(mot_de_passe);
@@ -908,7 +920,7 @@ export async function inscriptionMembreParCode(
     await client.query("COMMIT");
 
     // Connexion immédiate (même réponse que /auth/login, + matricule).
-    const result = await login(db, { identifiant: emailNorm, password: mot_de_passe, channel });
+    const result = await login(db, { identifiant: emailNorm ?? telephoneNorm!, password: mot_de_passe, channel });
     if (!result.ok) {
       throw new Error("Compte créé, mais la connexion a échoué.");
     }
@@ -1156,7 +1168,7 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
     ok: true,
     token,
     refreshToken,
-    user: { id: user.id as string, full_name: user.full_name as string, email: user.email as string },
+    user: { id: user.id as string, full_name: user.full_name as string, email: user.email as string | null },
     church: { ...chosen.church, role: chosen.role },
     eglises,
   };

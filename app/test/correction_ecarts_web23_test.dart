@@ -1,4 +1,5 @@
 import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/config/icones_lucide.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/screens/dashboard_screen.dart';
 import 'package:esystem_church/screens/modules_screen.dart';
@@ -124,10 +125,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.people_outline), findsWidgets);
-      expect(find.byIcon(Icons.how_to_reg_outlined), findsWidgets);
-      expect(find.byIcon(Icons.person_outline), findsWidgets);
-      expect(find.byIcon(Icons.person_add_outlined), findsWidgets);
+      // Lot icônes Lucide : les 4 KPI portent l'icône Lucide de la
+      // maquette (users, user-check, sparkles, heart-handshake),
+      // plus aucune MaterialIcons.
+      for (final nom in [
+        'users',
+        'user-check',
+        'sparkles',
+        'heart-handshake',
+      ]) {
+        expect(
+          find.byWidgetPredicate((w) => w is IconeLucide && w.nom == nom),
+          findsWidgets,
+        );
+      }
     });
   });
 
@@ -176,18 +187,25 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // Un module par section, épinglé et groupes.
+      // Une tuile par section, épinglés et groupes : chaque tuile
+      // porte son icône Lucide de la maquette, jamais un
+      // MaterialIcons de remplacement (règle du 6 déc. 2026).
       for (final (titre, icone) in [
-        ('Cultes en direct', Icons.schedule_outlined),
-        ('Départements', Icons.groups_outlined),
-        ('Bible et école', Icons.menu_book_outlined),
-        ('Prières', Icons.favorite_outline),
-        ('Gouvernance', Icons.verified_outlined),
-        ('Identité institutionnelle', Icons.account_balance_outlined),
+        ('Cultes en direct', 'video'),
+        ('Départements', 'users-round'),
+        ('Actes & certificats', 'award'),
+        ('Prières', 'flame'),
+        ('Gouvernance', 'scale'),
+        ('Messages admin', 'send'),
       ]) {
         await _defilerJusqua(tester, find.text(titre));
         expect(find.text(titre), findsOneWidget);
-        expect(find.byIcon(icone), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is IconeLucide && w.nom == icone,
+          ),
+          findsOneWidget,
+        );
       }
     });
   });

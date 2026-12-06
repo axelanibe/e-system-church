@@ -2,7 +2,7 @@
 ///
 /// Un élément = une donnée marquée TEST trouvée par l'aperçu
 /// (`POST /admin/nettoyage-test`) ou supprimée par la confirmation :
-/// transfert, membre, contribution, campagne, attestation ou sous-église.
+/// transfert, membre, contribution, campagne, attestation ou annexe.
 class NettoyageTestElement {
   final String type; // transfert | membre | contribution | campagne | attestation | eglise
   final String id;

@@ -152,7 +152,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                 ),
                 const SizedBox(height: 12),
                 const Card(
-                  color: AppTheme.orClair,
+                  color: PaletteAdmin.orClair,
                   child: Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
@@ -161,7 +161,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                       'suit, elle ne dépose pas elle-même.',
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: AppTheme.violetProfond,
+                        color: PaletteAdmin.violet,
                       ),
                     ),
                   ),
@@ -258,7 +258,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: depot.requis
-                                ? AppTheme.violetProfond
+                                ? PaletteAdmin.violet
                                 : null,
                           ),
                         ),
@@ -338,13 +338,13 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.or,
+                                color: PaletteAdmin.or,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 depot.suivi?.statutLibelle ?? 'À préparer',
                                 style: const TextStyle(
-                                  color: AppTheme.violetProfond,
+                                  color: PaletteAdmin.violet,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 11,
                                 ),

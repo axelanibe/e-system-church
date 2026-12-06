@@ -186,7 +186,7 @@ class _CampagnesScreenState extends State<CampagnesScreen>
   Color _statutColor(String statut) {
     switch (statut) {
       case 'active':
-        return AppTheme.violetProfond;
+        return PaletteAdmin.violet;
       case 'cloturee':
         return Colors.grey;
       default:
@@ -373,7 +373,7 @@ class _CampagneTab extends StatelessWidget {
                                 fontWeight:
                                     c.depasse ? FontWeight.bold : FontWeight.normal,
                                 color: c.depasse
-                                    ? AppTheme.violetProfond
+                                    ? PaletteAdmin.violet
                                     : null,
                               ),
                             ),
@@ -581,7 +581,7 @@ class _BudgetTabState extends State<_BudgetTab> {
               const SizedBox(height: 12),
               if (depassements.isNotEmpty)
                 Card(
-                  color: AppTheme.rougeErreur.withValues(alpha: 0.12),
+                  color: PaletteAdmin.rouge.withValues(alpha: 0.12),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -591,7 +591,7 @@ class _BudgetTabState extends State<_BudgetTab> {
                           'Alerte : enveloppe dépassée',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.rougeErreur,
+                            color: PaletteAdmin.rouge,
                           ),
                         ),
                         const SizedBox(height: 8),

@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/paiements.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import 'settings_screen.dart';
 
 /// Module 14 — « Paiements automatiques » (maquette, écran 35) :
 /// prélèvements programmés (aucun pour l'instant, aucune date ni
@@ -12,11 +13,11 @@ import '../widgets/common_widgets.dart';
 ///
 /// Cet écran ne gère que les échéances : montant, fréquence, membre
 /// concerné. Aucune clé ne se saisit ici, aucun compte marchand ne
-/// s'y configure : l'état des comptes se voit dans Finances
-/// (« État des comptes marchands »), les clés se saisissent
-/// uniquement dans Réglages et confidentialité. Les 3 fournisseurs
-/// sont Wave, Orange Money et MTN Mobile Money : pas de Virement ni
-/// d'Espèces, pas de sélecteur de pays.
+/// s'y configure : les clés se saisissent uniquement dans Réglages
+/// et confidentialité, onglet Clés API, que le bouton ci-dessous
+/// ouvre directement. Les 3 fournisseurs sont Wave, Orange Money
+/// et MTN Mobile Money : pas de Virement ni d'Espèces, pas de
+/// sélecteur de pays.
 ///
 /// Les identifiants ne sont jamais affichés : l'API ne renvoie que
 /// l'aperçu masqué (`••••1234`) et l'état « configuré ».
@@ -105,9 +106,30 @@ class _PaiementsScreenState extends State<PaiementsScreen> {
                               ),
                               SizedBox(height: 8),
                               Text(
-                                'État des comptes : voir Finances. Aucune clé ne se saisit ici.',
+                                'État des comptes : voir Réglages, onglet Clés API. Aucune clé ne se saisit ici.',
                               ),
                             ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // P1 (audit) : le bouton ouvre Réglages, onglet
+                      // Clés API, seul endroit des clés marchandes.
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const SettingsScreen(
+                                  ongletInitial: 2,
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'Aller aux Clés marchandes & API',
+                            style: TextStyle(fontSize: 13.5),
                           ),
                         ),
                       ),

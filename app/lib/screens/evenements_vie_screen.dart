@@ -97,7 +97,7 @@ class _EvenementsVieScreenState extends State<EvenementsVieScreen> {
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListTile(
-                    leading: Icon(_iconeType(e), color: AppTheme.or),
+                    leading: Icon(_iconeType(e), color: PaletteAdmin.or),
                     title: Text(e.nom,
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(

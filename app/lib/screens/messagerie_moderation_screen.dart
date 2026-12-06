@@ -91,7 +91,7 @@ class _MessagerieModerationScreenState
         title: const Text('Modération'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
-          child: Container(height: 3, color: AppTheme.or),
+          child: Container(height: 3, color: PaletteAdmin.or),
         ),
       ),
       body: _chargement
@@ -233,7 +233,7 @@ class _TuileSignalement extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.violetProfond,
+                    color: PaletteAdmin.violet,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -252,7 +252,7 @@ class _TuileSignalement extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.or,
+                    color: PaletteAdmin.or,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -260,14 +260,14 @@ class _TuileSignalement extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                     ),
                   ),
                 ),
                 const Spacer(),
                 Text(
                   heureCourteConversation(signalement.createdAt),
-                  style: const TextStyle(fontSize: 12, color: AppTheme.orFonce),
+                  style: const TextStyle(fontSize: 12, color: PaletteAdmin.ambre),
                 ),
               ],
             ),
@@ -284,14 +284,14 @@ class _TuileSignalement extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'Signalé par $rapporteur',
-                style: const TextStyle(fontSize: 12, color: AppTheme.orFonce),
+                style: const TextStyle(fontSize: 12, color: PaletteAdmin.ambre),
               ),
             ],
             if (signalement.escalade) ...[
               const SizedBox(height: 4),
               const Text(
                 'Transmis par une église fille (lecture seule).',
-                style: TextStyle(fontSize: 12, color: AppTheme.orFonce),
+                style: TextStyle(fontSize: 12, color: PaletteAdmin.ambre),
               ),
             ],
           ],
@@ -435,6 +435,8 @@ class _FeuilleDossierState extends State<_FeuilleDossier> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            LigneRetour(onPressed: () => Navigator.of(context).pop()),
+            const SizedBox(height: 12),
             Text(
               libelleMotifSignalement(s.motif),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -442,16 +444,16 @@ class _FeuilleDossierState extends State<_FeuilleDossier> {
             const SizedBox(height: 4),
             Text(
               'Signalé le ${heureCourteConversation(s.createdAt)} · ${libelleStatutSignalement(s.statut)}',
-              style: const TextStyle(fontSize: 13, color: AppTheme.orFonce),
+              style: const TextStyle(fontSize: 13, color: PaletteAdmin.ambre),
             ),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppTheme.fondPapier,
+                color: PaletteAdmin.fond,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.bordure),
+                border: Border.all(color: PaletteAdmin.bordure),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,7 +463,7 @@ class _FeuilleDossierState extends State<_FeuilleDossier> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.orFonce,
+                      color: PaletteAdmin.ambre,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -477,7 +479,7 @@ class _FeuilleDossierState extends State<_FeuilleDossier> {
                       'Auteur : ${s.evidenceAuteur} · ${heureCourteConversation(s.evidenceDate)}',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppTheme.orFonce,
+                        color: PaletteAdmin.ambre,
                       ),
                     ),
                   ],

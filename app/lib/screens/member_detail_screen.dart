@@ -81,13 +81,13 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
   Color _statusColor(String status) {
     switch (status) {
       case 'actif':
-        return AppTheme.violetProfond;
+        return PaletteAdmin.violet;
       case 'nouveau_converti':
         return AppTheme.bleuFonce;
       case 'inactif':
         return Colors.grey;
       case 'ancien':
-        return AppTheme.orFonce;
+        return PaletteAdmin.ambre;
       default:
         return Colors.grey;
     }
@@ -650,9 +650,9 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                           trailing: StatusChip(
                             label: p.statutLabel,
                             color: p.statut == 'present'
-                                ? AppTheme.violetProfond
+                                ? PaletteAdmin.violet
                                 : p.statut == 'absent'
-                                    ? AppTheme.rougeErreur
+                                    ? PaletteAdmin.rouge
                                     : Colors.grey,
                           ),
                         )),

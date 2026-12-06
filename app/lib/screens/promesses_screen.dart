@@ -336,7 +336,7 @@ class _PromesseCardState extends State<_PromesseCard> {
       margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
         leading:
-            const Icon(Icons.handshake_outlined, color: AppTheme.or),
+            const Icon(Icons.handshake_outlined, color: PaletteAdmin.or),
         title: Text(
           p.membreNom ?? formatMontant(p.montantTotalFcfa, 'FCFA'),
           maxLines: 1,
@@ -356,10 +356,10 @@ class _PromesseCardState extends State<_PromesseCard> {
                       ? t.promesseTerminee
                       : t.promesseStatutAnnulee),
           color: enRetard
-              ? AppTheme.rougeErreur
+              ? PaletteAdmin.rouge
               : p.estEnCours
-                  ? AppTheme.orAttention
-                  : AppTheme.violetProfond,
+                  ? PaletteAdmin.ambre
+                  : PaletteAdmin.violet,
         ),
         onExpansionChanged: (ouvert) {
           if (ouvert && _detail == null) {
@@ -372,8 +372,8 @@ class _PromesseCardState extends State<_PromesseCard> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: LinearProgressIndicator(
               value: p.progression,
-              backgroundColor: AppTheme.fondPapier,
-              color: AppTheme.or,
+              backgroundColor: PaletteAdmin.fond,
+              color: PaletteAdmin.or,
             ),
           ),
           FutureBuilder<Promesse>(
@@ -409,7 +409,7 @@ class _PromesseCardState extends State<_PromesseCard> {
                               : Icons.schedule_outlined,
                           color: e.estRecue
                               ? Colors.green
-                              : AppTheme.orAttention,
+                              : PaletteAdmin.ambre,
                         ),
                         title: Text(formatMontant(e.montantFcfa, 'FCFA'), style: const TextStyle(fontSize: 13.5)),
                         subtitle: Text(formatDateSeule(

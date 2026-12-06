@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/modules_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -72,8 +73,43 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
   expect(cible, findsWidgets);
 }
 
+/// Pompe HomeScreen sur un téléphone (390 x 580) : la Bible est le
+/// 5e onglet de la barre du bas (maquette, 6 déc. 2026).
+Future<void> _pomperAccueil(WidgetTester tester) async {
+  final api = FauxApiService();
+  await tester.runAsync(() => api.login(
+        identifiant: DemoAccounts.adminEmail,
+        password: DemoAccounts.password,
+      ));
+  tester.view.physicalSize = const Size(390, 580);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
+        ChangeNotifierProvider<PreferencesLocales>.value(
+            value: PreferencesLocales()),
+      ],
+      child: const MaterialApp(home: HomeScreen()),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 3));
+  while (tester.takeException() != null) {}
+}
+
+/// Libellé d'onglet dans la barre du bas.
+Finder _onglet(String libelle) => find.descendant(
+  of: find.byType(NavigationBar),
+  matching: find.text(libelle),
+);
+
 void main() {
-  testWidgets('Modules : les 16 cartes s’affichent', (tester) async {
+  testWidgets('Services : les 13 cartes s’affichent', (tester) async {
     await _pomper(tester);
     // Ordre visuel T5b (épinglés puis groupes 1, 2, 3) : le
     // défilement du test ne remonte pas, chaque titre doit
@@ -84,20 +120,26 @@ void main() {
       'Prières',
       'Départements',
       'Activités',
-      'Bible et école',
       'Rapports de culte',
       'Serviteurs',
       'Témoignages',
       'Rendez-vous',
       'Gouvernance',
       'Patrimoine',
-      'Attestations d’actes',
-      'Rapports d’annexe',
+      'Actes & certificats',
       'Messages admin',
-      'Identité institutionnelle',
     ]) {
       await _defilerJusqua(tester, find.text(titre));
     }
+    // La carte « Bible et école » a été retirée (maquette,
+    // 6 déc. 2026) : la Bible est le 5e onglet de la barre du bas.
+    // La carte « Identité institutionnelle » a été retirée elle
+    // aussi : l’accès reste par le nom de l’église sur l’accueil.
+    // La carte « Rapports d’annexe » a été retirée : les rapports
+    // vivent dans Mes annexes.
+    expect(find.text('Bible et école'), findsNothing);
+    expect(find.text('Identité institutionnelle'), findsNothing);
+    expect(find.text('Rapports d’annexe'), findsNothing);
     // La carte « Messagerie » a été retirée (design couleurs
     // messagerie, 16 nov. 2026) : la messagerie est un onglet de la
     // barre du bas, jamais un doublon dans la grille. La carte
@@ -143,34 +185,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Bible et école : la carte ouvre la vraie lecture',
-      (tester) async {
-    await _pomper(tester);
-    await _defilerJusqua(tester, find.text('Bible et école'));
-    await tester.ensureVisible(find.text('Bible et école'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bible et école'));
+  testWidgets('Bible : l’onglet ouvre la vraie lecture', (tester) async {
+    await _pomperAccueil(tester);
+    await tester.tap(_onglet('Bible'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    // La carte pousse la lecture habillée d'une barre « Bible et
-    // école », avec le bouton vers l'école biblique et un retour.
+    // L’onglet Bible habille la lecture d’une barre « Bible et
+    // école biblique », avec le bouton vers l’école biblique.
+    expect(find.text('Bible et école biblique'), findsWidgets);
     expect(find.byTooltip('École biblique'), findsOneWidget);
-    expect(find.byType(BackButton), findsOneWidget);
     expect(find.text('Modules de l’église'), findsNothing);
-    await tester.tap(find.byType(BackButton));
+    // On quitte l’accueil (le décompte Activités y tourne chaque
+    // seconde) : le minuteur ne doit plus être en attente en fin
+    // de test, on finit sur Services.
+    await tester.tap(_onglet('Services'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Modules de l’église'), findsOneWidget);
+    expect(find.text('Bible et école biblique'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Bible et école : le bouton ouvre l’école biblique',
-      (tester) async {
-    await _pomper(tester);
-    await _defilerJusqua(tester, find.text('Bible et école'));
-    await tester.ensureVisible(find.text('Bible et école'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bible et école'));
+  testWidgets('Bible : le bouton ouvre l’école biblique', (tester) async {
+    await _pomperAccueil(tester);
+    await tester.tap(_onglet('Bible'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byTooltip('École biblique'));

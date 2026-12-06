@@ -8,11 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-/// Bascule Modules (maquette, écran 1) : la barre du bas est
-/// Accueil, Membres, Finances, Modules (Messagerie hors de la barre
-/// depuis le 1er déc. 2026, seule entrée : le bouton en en-tête) ;
-/// Départements n'est plus un onglet, il reste joignable par sa
-/// carte dans la grille Modules.
+/// Bascule Services (maquette, écran 1) : la barre du bas est
+/// Accueil, Bible, Membres, Finances, Services (Messagerie hors de la
+/// barre depuis le 1er déc. 2026, seule entrée : le bouton en
+/// en-tête) ; Départements n'est plus un onglet, il reste joignable
+/// par sa carte dans la grille Services.
 /// Aucun appel réseau : le faux service sert des listes vides.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
@@ -86,11 +86,17 @@ Finder _onglet(String libelle) => find.descendant(
 );
 
 void main() {
-  testWidgets('Barre du bas : Accueil, Membres, Finances, Modules', (
+  testWidgets('Barre du bas : Accueil, Bible, Membres, Finances, Services', (
     tester,
   ) async {
     await _pomper(tester);
-    for (final libelle in ['Accueil', 'Membres', 'Finances', 'Modules']) {
+    for (final libelle in [
+      'Accueil',
+      'Bible',
+      'Membres',
+      'Finances',
+      'Services',
+    ]) {
       expect(_onglet(libelle), findsOneWidget);
     }
     expect(_onglet('Messagerie'), findsNothing);
@@ -98,11 +104,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Modules : l’onglet ouvre la grille, Départements y reste', (
+  testWidgets('Services : l’onglet ouvre la grille, Départements y reste', (
     tester,
   ) async {
     await _pomper(tester);
-    await tester.tap(_onglet('Modules'));
+    await tester.tap(_onglet('Services'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     // T5b : les épinglés sont en tête, « Départements » est dans le

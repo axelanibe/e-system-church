@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -478,7 +479,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                       final items = snapshot.data!;
                       if (items.isEmpty) {
                         return const EmptyState(
-                          icon: Icons.calendar_month_outlined,
+                          icone: IconeLucide(nom: 'clock'),
                           message: 'Aucune demande de rendez-vous.',
                         );
                       }
@@ -490,7 +491,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                             final r = items[index];
                             return ListTile(
                               leading: const CircleAvatar(
-                                child: Icon(Icons.calendar_month_outlined),
+                                child: IconeLucide(nom: 'clock'),
                               ),
                               title: Text(r.membreNom ?? r.memberId ?? '—', style: const TextStyle(fontSize: 13.5)),
                               subtitle: Text(
@@ -501,10 +502,10 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                               trailing: StatusChip(
                                 label: _rdvStatuts[r.statut] ?? r.statut,
                                 color: r.statut == 'confirme'
-                                    ? AppTheme.violetProfond
+                                    ? PaletteAdmin.violet
                                     : r.statut == 'en_attente'
                                         ? Colors.orange
-                                        : AppTheme.rougeErreur,
+                                        : PaletteAdmin.rouge,
                               ),
                               onTap: () => _showRendezVous(r),
                             );
@@ -523,7 +524,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
             child: Text(
               'Un rendez-vous ne se confirme qu’avec un créneau proposé par l’église : le membre choisit parmi les créneaux, il ne réserve pas librement.',
               style: TextStyle(
-                  fontSize: 11.5, color: AppTheme.texteSecondaire),
+                  fontSize: 11.5, color: PaletteAdmin.texteAttenue),
             ),
           ),
           Padding(
@@ -532,7 +533,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: _ajouterCreneau,
-                icon: const Icon(Icons.add),
+                icon: const IconeLucide(nom: 'plus'),
                 label: const Text('Proposer un créneau',
                     style: TextStyle(fontSize: 13.5)),
               ),

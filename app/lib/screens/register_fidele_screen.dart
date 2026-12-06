@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../config/icones_admin.dart';
+import '../state/app_state.dart';
 import '../widgets/code_input_formatter.dart';
+import '../widgets/common_widgets.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
 
 /// Inscription membre par code fidèle : « Rejoindre mon église »
@@ -13,11 +17,10 @@ import '../widgets/selecteur_indicatif_pays.dart';
 /// fonction) : tous facultatifs côté serveur (`inscriptionMembreSchema`
 /// dans server/src/auth.ts), ils n'entrent que dans le matricule ou
 /// la fiche, jamais dans l'obligation d'inscription.
-/// Blocage signalé : la maquette ne montre qu'un seul champ
-/// « Téléphone ou e-mail * », mais l'API exige aujourd'hui les deux
-/// (`email` valide ET `telephone` min 8 caractères). L'envoi attend
-/// donc une évolution du serveur (rendre l'un des deux optionnel) ;
-/// le bouton l'explique au lieu d'envoyer une inscription incomplète.
+/// Un seul contact suffit (e-mail OU téléphone) : le serveur accepte
+/// l'un ou l'autre depuis la migration 050, l'écran découpe le champ
+/// « Téléphone ou e-mail » comme la connexion (indicatif préfixé au
+/// numéro, ignoré pour un e-mail).
 class RegisterFideleScreen extends StatefulWidget {
   const RegisterFideleScreen({super.key});
 
@@ -33,10 +36,11 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _envoi = false;
+  String? _erreur;
   // Indicatif du champ « Téléphone ou e-mail » : Côte d’Ivoire au
-  // départ. L’envoi est bloqué côté serveur (voir _submit) : quand
-  // il sera possible, l’indicatif sera préfixé au numéro, ignoré
-  // pour un e-mail, comme sur la connexion.
+  // départ. L’indicatif est préfixé au numéro, ignoré pour un e-mail,
+  // comme sur la connexion.
   String _indicatifIso = 'CI';
 
   @override
@@ -49,19 +53,40 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    // Un seul contact saisi, l'API en exige deux : impossible
-    // d'appeler l'inscription sans inventer l'autre. On l'explique.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Création impossible pour l’instant : l’inscription exige '
-          'aujourd’hui un e-mail et un téléphone, la maquette n’en '
-          'montre qu’un seul. Aucun compte n’a été créé.',
-        ),
-      ),
-    );
+  /// Envoie vraiment l'inscription : nom + prénom combinés (prénom
+  /// d'abord, nom de famille en dernier mot, comme le matricule
+  /// l'attend), contact découpé (e-mail s'il contient @, sinon
+  /// téléphone avec l'indicatif choisi), mot de passe, code fidèle.
+  /// En cas de succès, la session est appliquée par AppState et
+  /// l'accueil membre s'affiche, comme après une connexion. En cas
+  /// d'ApiException, le message du serveur s'affiche.
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _envoi) return;
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
+    try {
+      final contact = _contactController.text.trim();
+      final estEmail = contact.contains('@');
+      await context.read<AppState>().registerMembreParCode(
+            nomPrenom:
+                '${_prenomController.text.trim()} ${_nomController.text.trim()}',
+            email: estEmail ? contact : null,
+            telephone: estEmail
+                ? null
+                : composerTelephoneAvecIndicatif(
+                    indicatifParIso(_indicatifIso).indicatif,
+                    contact,
+                  ),
+            password: _passwordController.text,
+            codeEglise: _codeController.text.trim().toUpperCase(),
+          );
+    } catch (e) {
+      if (mounted) setState(() => _erreur = messageErreurSimple(e));
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
   }
 
   @override
@@ -104,7 +129,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                       helperText: 'Ex. ESC-F-1234 — code reçu de votre église',
                       helperStyle: TextStyle(fontSize: 13.5),
                       helperMaxLines: 2,
-                      prefixIcon: Icon(Icons.key_outlined),
+                      prefixIcon: IconeAdmin(nom: 'cle', taille: 20),
                       border: OutlineInputBorder(),
                     ),
                     validator: (v) {
@@ -160,7 +185,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                       helperText: 'Votre contact',
                       helperStyle: const TextStyle(fontSize: 13.5),
                       prefixIcon:
-                          const Icon(Icons.contact_mail_outlined),
+                          const IconeAdmin(nom: 'message', taille: 20),
                       prefix: SelecteurIndicatifPays(
                         iso: _indicatifIso,
                         onChanged: (iso) =>
@@ -218,8 +243,17 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     style: TextStyle(fontSize: 11.5),
                   ),
                   const SizedBox(height: 24),
+                  if (_erreur != null) ...[
+                    Text(
+                      _erreur!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   FilledButton(
-                    onPressed: _submit,
+                    onPressed: _envoi ? null : _submit,
                     child: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 4),
                       child: Text('Créer mon compte', style: TextStyle(fontSize: 13.5)),

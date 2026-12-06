@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/attestation.dart';
 import '../models/member.dart';
 import '../services/api_service.dart';
@@ -55,6 +56,82 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
       .getAttestations(annee: _annee, type: _typeFiltre);
 
   void _refresh() => setState(() => _future = _load());
+
+  /// Une cellule de la grille des catégories : pastille d'icône
+  /// 36 px et libellé 11 px. La cellule sélectionnée a une bordure
+  /// violette et une pastille violette pleine ; les autres ont une
+  /// bordure neutre et une pastille violette claire.
+  Widget _celluleType({
+    required String icone,
+    required String libelle,
+    required String? type,
+  }) {
+    final selectionne = _typeFiltre == type;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          if (_typeFiltre == type) return;
+          setState(() {
+            _typeFiltre = type;
+            _future = _load();
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: PaletteAdmin.fond,
+            border: Border.all(
+              color:
+                  selectionne
+                      ? PaletteAdmin.violet
+                      : PaletteAdmin.bordure,
+              width: selectionne ? 1.5 : 1,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color:
+                      selectionne
+                          ? PaletteAdmin.violet
+                          : PaletteAdmin.surfaceDouce,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: IconeLucide(
+                  nom: icone,
+                  taille: 18,
+                  couleur:
+                      selectionne
+                          ? Colors.white
+                          : PaletteAdmin.violet,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                libelle,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color:
+                      selectionne
+                          ? PaletteAdmin.violet
+                          : PaletteAdmin.texte,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _telecharger(Attestation a) async {
     try {
@@ -218,7 +295,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(erreur!,
-                          style: const TextStyle(color: AppTheme.rougeErreur)),
+                          style: const TextStyle(color: PaletteAdmin.rouge)),
                     ),
                 ],
               ),
@@ -505,50 +582,72 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(
-              children: [
-                DropdownButton<int>(
-                  value: _annee,
-                  items: annees
-                      .map((a) => DropdownMenuItem(value: a, child: Text('$a')))
-                      .toList(),
-                  onChanged: (a) {
-                    if (a == null) return;
-                    setState(() {
-                      _annee = a;
-                      _future = _load();
-                    });
-                  },
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButton<String?>(
-                    value: _typeFiltre,
-                    isExpanded: true,
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Tous types')),
-                      DropdownMenuItem(value: 'bapteme', child: Text('Baptême')),
-                      DropdownMenuItem(value: 'mariage', child: Text('Mariage')),
-                      DropdownMenuItem(value: 'naissance', child: Text('Naissance')),
-                    ],
-                    onChanged: (t) => setState(() {
-                      _typeFiltre = t;
-                      _future = _load();
-                    }),
-                  ),
-                ),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DropdownButton<int>(
+                value: _annee,
+                items: annees
+                    .map((a) => DropdownMenuItem(value: a, child: Text('$a')))
+                    .toList(),
+                onChanged: (a) {
+                  if (a == null) return;
+                  setState(() {
+                    _annee = a;
+                    _future = _load();
+                  });
+                },
+              ),
             ),
           ),
+          // Maquette Charismatic, 6 déc. 2026 : les 3 catégories en
+          // grille 3 colonnes avec pastilles d'icônes, Baptêmes,
+          // Mariages, Attestations (toutes), au lieu de la liste
+          // déroulante de type. Le bouton reste pleine largeur
+          // dessous, dans la même carte. « Attestations » montre
+          // tous les types, naissances comprises : la maquette ne
+          // donne que 3 catégories, le filtre naissance distinct
+          // disparaît dans ce regroupement.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: SizedBox(
-              height: 48,
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _working ? null : _emettre,
-                icon: const Icon(Icons.add_outlined),
-                label: const Text('Délivrer l’attestation', style: TextStyle(fontSize: 13.5)),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        _celluleType(
+                          icone: 'droplets',
+                          libelle: 'Baptêmes',
+                          type: 'bapteme',
+                        ),
+                        _celluleType(
+                          icone: 'heart',
+                          libelle: 'Mariages',
+                          type: 'mariage',
+                        ),
+                        _celluleType(
+                          icone: 'award',
+                          libelle: 'Attestations',
+                          type: null,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 48,
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _working ? null : _emettre,
+                        icon: const IconeLucide(nom: 'plus'),
+                        label: const Text(
+                          'Délivrer l’attestation',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -572,7 +671,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                     .toList();
                 if (items.isEmpty) {
                   return const EmptyState(
-                    icon: Icons.description_outlined,
+                    icone: IconeLucide(nom: 'file-text'),
                     message: 'Aucune attestation d’acte délivrée.',
                   );
                 }
@@ -583,7 +682,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                     children: items
                         .map((a) => Card(
                               child: ListTile(
-                                leading: const Icon(Icons.description_outlined),
+                                leading: const IconeLucide(nom: 'file-text'),
                                 title: Text(a.estDon && a.totalFcfa != null
                                     ? '${a.membreNom ?? 'Donateur'} — ${formatFcfa(a.totalFcfa!)}'
                                     : '${a.membreNom ?? 'Membre'} — ${a.libelle}',
@@ -604,7 +703,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                                       ),
                                     if (a.estEmise)
                                       IconButton(
-                                        icon: const Icon(Icons.download_outlined),
+                                        icon: const IconeLucide(nom: 'download'),
                                         tooltip: 'Voir le PDF',
                                         onPressed: () => _telecharger(a),
                                       ),
@@ -616,7 +715,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                                       ),
                                     if (!a.estEmise)
                                       const Icon(Icons.cancel_outlined,
-                                          color: AppTheme.rougeErreur),
+                                          color: PaletteAdmin.rouge),
                                   ],
                                 ),
                               ),

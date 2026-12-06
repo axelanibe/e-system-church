@@ -2,13 +2,12 @@ import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/fidele.dart';
-import 'package:esystem_church/screens/annonces_screen.dart';
 import 'package:esystem_church/screens/annexes_screen.dart';
-import 'package:esystem_church/screens/qualite_bascule_screen.dart';
-import 'package:esystem_church/screens/rapports_recus_screen.dart';
+import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/widgets/short_drawer.dart';
 import 'faux_api_service.dart';
+import 'faux_donnees.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/widgets/common_widgets.dart';
@@ -260,27 +259,28 @@ void main() {
       await tester.tap(find.text('Ouvrir'));
       await tester.pump();
       // Les entrées de la maquette, tiroir latéral (celles sans condition de
-      // rôle sont visibles ici ; Mon abonnement demande un rôle admin).
+      // rôle sont visibles ici). Les 5 fonctionnalités paramètres ont
+      // déménagé dans Réglages, onglet Outils (maquette, 6 déc. 2026) :
+      // elles ne sont plus dans le tiroir.
       for (final label in [
         'RÉSEAU & PUBLICATIONS',
         'Mes annexes',
-        'Rapports reçus',
-        'Annonces récentes',
+        'OUTILS',
         'Notifications',
-        'Paiements automatiques',
-        'File hors ligne',
-        'Qualité et bascule',
+        'COMPTE',
         'Réglages',
         'À propos de e-System Church',
         'Se déconnecter',
       ]) {
         expect(find.text(label), findsOneWidget);
       }
-      // « Qualité et bascule » est active depuis T4 : plus de pastille
-      // « À venir ».
-      expect(find.text('À venir'), findsNothing);
       // Les anciennes entrées ont déménagé dans leur écran parent.
       for (final label in [
+        'Paiements automatiques',
+        'File hors ligne',
+        'Qualité et bascule',
+        'Sauvegarde et Drive',
+        'Mon abonnement',
         'Cultes et Présences',
         'Prières',
         'Serviteurs',
@@ -299,12 +299,21 @@ void main() {
       tester.view.physicalSize = const Size(800, 3000);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      // Réglages lit les paramètres et les rôles dès l'initState :
+      // le faux service doit être connecté, sinon « Non connecté ».
+      final api = FauxApiService();
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: DemoAccounts.password,
+        ),
+      );
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
           // L’API réelle n’est pas initialisée sur un `AppState()`
           // nu (`_api` late, posé par `init()`) : les écrans ouverts
           // depuis le tiroir lisent `api` dès `initState`.
-          value: _EtatFaux(FauxApiService()),
+          value: _EtatFaux(api),
           child: MaterialApp(
             theme: AppTheme.theme,
             home: Scaffold(
@@ -336,12 +345,9 @@ void main() {
       }
 
       await ouvrirDepuisTiroir('Mes annexes', AnnexesScreen);
-      await ouvrirDepuisTiroir('Rapports reçus', RapportsRecusScreen);
-      await ouvrirDepuisTiroir('Annonces récentes', AnnoncesScreen);
-      // « Qualité et bascule » toujours active (T4) : elle ouvre son
-      // écran, sans pastille « À venir ».
-      await ouvrirDepuisTiroir(
-          'Qualité et bascule', QualiteBasculeScreen);
+      // Les 5 fonctionnalités paramètres ont déménagé dans Réglages,
+      // onglet Outils : le tiroir n'ouvre plus que Réglages.
+      await ouvrirDepuisTiroir('Réglages', SettingsScreen);
       expect(tester.takeException(), isNull);
     });
   });

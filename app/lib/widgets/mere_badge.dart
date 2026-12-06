@@ -13,19 +13,19 @@ class MereBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Chip(
-      avatar: Icon(Icons.church, size: 16, color: AppTheme.violetProfond),
+      avatar: Icon(Icons.church, size: 16, color: PaletteAdmin.violet),
       label: Text(
         'Église mère',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: AppTheme.violetProfond,
+          color: PaletteAdmin.violet,
           fontWeight: FontWeight.bold,
           // Maquette : pastille 11,5 px (.badge).
           fontSize: 11.5,
         ),
       ),
-      backgroundColor: AppTheme.orClair,
+      backgroundColor: PaletteAdmin.orClair,
       side: BorderSide.none,
       visualDensity: VisualDensity.compact,
     );

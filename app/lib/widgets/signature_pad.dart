@@ -62,7 +62,7 @@ Path _cheminLisse(List<Offset> trait) {
 }
 
 Paint _peintureTrait() => Paint()
-  ..color = AppTheme.violetProfond
+  ..color = PaletteAdmin.violet
   ..strokeWidth = 3
   ..style = PaintingStyle.stroke
   ..strokeCap = StrokeCap.round
@@ -71,7 +71,7 @@ Paint _peintureTrait() => Paint()
 void _dessinerTraits(Canvas canvas, List<List<Offset>> traits) {
   final peinture = _peintureTrait();
   final peinturePoint = Paint()
-    ..color = AppTheme.violetProfond
+    ..color = PaletteAdmin.violet
     ..style = PaintingStyle.fill;
   for (final trait in traits) {
     if (trait.length == 1) {
@@ -173,7 +173,7 @@ class SignaturePadState extends State<SignaturePad> {
           height: widget.hauteur,
           decoration: BoxDecoration(
             color: Colors.white,
-            border: Border.all(color: AppTheme.bordure, width: 1.5),
+            border: Border.all(color: PaletteAdmin.bordure, width: 1.5),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Stack(
@@ -204,7 +204,7 @@ class SignaturePadState extends State<SignaturePad> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(_erreur!,
                 style: const TextStyle(
-                    color: AppTheme.rougeErreur, fontSize: 13)),
+                    color: PaletteAdmin.rouge, fontSize: 13)),
           ),
         const SizedBox(height: 8),
         Row(
@@ -275,7 +275,7 @@ Future<ResultatSignature?> montrerDialogueSignature(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(erreurNom!,
                           style: const TextStyle(
-                              color: AppTheme.rougeErreur, fontSize: 13)),
+                              color: PaletteAdmin.rouge, fontSize: 13)),
                     ),
                   const SizedBox(height: 12),
                   SignaturePad(
@@ -328,7 +328,7 @@ class MentionSignature extends StatelessWidget {
           child: Row(
             children: [
               const Icon(Icons.draw_outlined,
-                  size: 16, color: AppTheme.violetProfond),
+                  size: 16, color: PaletteAdmin.violet),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

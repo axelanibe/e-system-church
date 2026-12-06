@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import '../models/membres_complement.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
@@ -353,8 +353,8 @@ class _FamillesScreenState extends State<FamillesScreen> {
                 return _etatVide(
                   // Maquette ESC (T2 icônes) : SVG utilisateurs pour
                   // l'état vide « Aucune famille ».
-                  icone: const IconeAdmin(
-                    nom: 'utilisateurs',
+                  icone: const IconeLucide(
+                    nom: 'users',
                     couleur: PaletteAdmin.violet,
                     taille: 40,
                   ),
@@ -436,8 +436,8 @@ class _FamillesScreenState extends State<FamillesScreen> {
                 return _etatVide(
                   // Maquette ESC (T2 icônes) : SVG accueil pour
                   // l'état vide « Aucune cellule. ».
-                  icone: const IconeAdmin(
-                    nom: 'accueil',
+                  icone: const IconeLucide(
+                    nom: 'home',
                     couleur: PaletteAdmin.violet,
                     taille: 40,
                   ),
@@ -558,8 +558,8 @@ class _FamillesScreenState extends State<FamillesScreen> {
                               fontSize: 16,
                             ),
                             // Maquette ESC (T2 icônes) : SVG recherche.
-                            prefixIcon: IconeAdmin(
-                              nom: 'recherche',
+                            prefixIcon: IconeLucide(
+                              nom: 'search',
                               couleur: PaletteAdmin.violet
                                   .withValues(alpha: 0.7),
                               taille: 20,
@@ -628,7 +628,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                 },
                 // Maquette ESC (T2 icônes) : SVG plus pour le bouton
                 // de création Famille / Cellule.
-                icon: const IconeAdmin(nom: 'plus'),
+                icon: const IconeLucide(nom: 'plus'),
                 label: Text(
                   _tab == 0 ? 'Famille' : 'Cellule',
                   style: const TextStyle(fontSize: 13.5),

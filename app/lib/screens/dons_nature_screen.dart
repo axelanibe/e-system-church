@@ -220,7 +220,7 @@ class _DonsNatureScreenState extends State<DonsNatureScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           child: ListTile(
                             leading: const Icon(Icons.card_giftcard_outlined,
-                                color: AppTheme.or),
+                                color: PaletteAdmin.or),
                             title: Text(d.description,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

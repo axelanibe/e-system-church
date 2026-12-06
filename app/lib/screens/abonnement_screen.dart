@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/abonnement.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
@@ -110,8 +111,8 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                   FilledButton(
                     onPressed: _refresh,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.or,
-                      foregroundColor: AppTheme.violetProfond,
+                      backgroundColor: PaletteAdmin.or,
+                      foregroundColor: PaletteAdmin.violet,
                     ),
                     child: const Text('Réessayer', style: TextStyle(fontSize: 13.5)),
                   ),
@@ -296,7 +297,7 @@ class _VueMere extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                             border: selectionnee
                                 ? null
-                                : Border.all(color: AppTheme.bordure),
+                                : Border.all(color: PaletteAdmin.bordure),
                           ),
                           child: Row(
                             mainAxisAlignment:
@@ -309,7 +310,7 @@ class _VueMere extends StatelessWidget {
                                   fontWeight: FontWeight.bold,
                                   color: selectionnee
                                       ? Colors.white
-                                      : AppTheme.violetProfond,
+                                      : PaletteAdmin.violet,
                                 ),
                               ),
                               Column(
@@ -322,8 +323,8 @@ class _VueMere extends StatelessWidget {
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
                                       color: selectionnee
-                                          ? AppTheme.or
-                                          : AppTheme.violetProfond,
+                                          ? PaletteAdmin.or
+                                          : PaletteAdmin.violet,
                                     ),
                                   ),
                                   if (ancien != null)
@@ -333,7 +334,7 @@ class _VueMere extends StatelessWidget {
                                         fontSize: 11.5,
                                         color: selectionnee
                                             ? const Color(0xFFCFC4EE)
-                                            : AppTheme.texteSecondaire,
+                                            : PaletteAdmin.texteAttenue,
                                         decoration:
                                             TextDecoration.lineThrough,
                                       ),
@@ -398,8 +399,8 @@ class _VueMere extends StatelessWidget {
                       FilledButton(
                         onPressed: envoiPromo ? null : onAppliquer,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.or,
-                          foregroundColor: AppTheme.violetProfond,
+                          backgroundColor: PaletteAdmin.or,
+                          foregroundColor: PaletteAdmin.violet,
                         ),
                         child: const Text('Appliquer',
                             style: TextStyle(fontSize: 12.5)),
@@ -437,7 +438,7 @@ class _VueMere extends StatelessWidget {
           decoration: BoxDecoration(
             color: PaletteAdmin.violet,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.or, width: 1.5),
+            border: Border.all(color: PaletteAdmin.or, width: 1.5),
           ),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,7 +449,7 @@ class _VueMere extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.5,
-                  color: AppTheme.or,
+                  color: PaletteAdmin.or,
                 ),
               ),
               SizedBox(height: 7),
@@ -476,8 +477,8 @@ class _VueMere extends StatelessWidget {
         FilledButton(
           onPressed: onRenouveler,
           style: FilledButton.styleFrom(
-            backgroundColor: AppTheme.or,
-            foregroundColor: AppTheme.violetProfond,
+            backgroundColor: PaletteAdmin.or,
+            foregroundColor: PaletteAdmin.violet,
           ),
           child: const Text('Renouveler mon abonnement', style: TextStyle(fontSize: 13.5)),
         ),
@@ -519,10 +520,10 @@ class _VueAnnexe extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Icon(
-              Icons.check_circle_outlined,
-              size: 48,
-              color: Theme.of(context).colorScheme.primary,
+            IconeLucide(
+              nom: 'check-circle-2',
+              taille: 48,
+              couleur: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 16),
             const Text(

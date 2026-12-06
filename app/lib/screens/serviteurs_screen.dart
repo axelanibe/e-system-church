@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cultes.dart';
@@ -360,7 +361,7 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
               }
               if (items.isEmpty) {
                 return EmptyState(
-                  icon: Icons.calendar_month_outlined,
+                  icone: const IconeLucide(nom: 'calendar-check'),
                   // État vide de la maquette, écran 6.
                   message: snapshot.data!.isEmpty
                       ? 'Planning vide : aucun serviteur affecté.'
@@ -401,7 +402,7 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
                       final p = items[index];
                       return ListTile(
                         leading: const CircleAvatar(
-                          child: Icon(Icons.calendar_month_outlined),
+                          child: IconeLucide(nom: 'calendar-check'),
                         ),
                         title: Text(noms[p.serviteurId] ?? p.serviteurId, style: const TextStyle(fontSize: 13.5)),
                         subtitle: Text(
@@ -413,9 +414,9 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
                         trailing: StatusChip(
                           label: p.statutLabel,
                           color: p.statut == 'confirme'
-                              ? AppTheme.violetProfond
+                              ? PaletteAdmin.violet
                               : p.statut == 'absent'
-                                  ? AppTheme.rougeErreur
+                                  ? PaletteAdmin.rouge
                                   : Colors.orange,
                         ),
                       );
@@ -549,7 +550,7 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
                     if (context.mounted) showApiError(context, e);
                   }
                 },
-                icon: const Icon(Icons.add),
+                icon: const IconeLucide(nom: 'plus'),
                 label: Text(
                     _tab == 0 ? 'Affecter un serviteur' : 'Nouveau service',
                     style: const TextStyle(fontSize: 13.5)),

@@ -197,13 +197,13 @@ class _SycebnlScreenState extends State<SycebnlScreen> {
             ),
           ),
           const Card(
-            color: AppTheme.fondPapier,
+            color: PaletteAdmin.fond,
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
                 'Obligatoire pour les églises avec 50 millions de FCFA de ressources annuelles ou plus, dépôt en ligne avant le 30 mai. En dessous, ce dépôt n\'est pas imposé, mais l\'export reste disponible.',
                 style: TextStyle(
-                  color: AppTheme.bleuNuit,
+                  color: PaletteAdmin.violet,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -225,7 +225,7 @@ class _SycebnlScreenState extends State<SycebnlScreen> {
                     'À produire depuis votre comptabilité, aucun formulaire officiel à remplir.',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.bleuNuit,
+                      color: PaletteAdmin.violet,
                     ),
                   ),
                   SizedBox(height: 8),

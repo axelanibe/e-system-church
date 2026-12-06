@@ -236,7 +236,7 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
               : 409;
         const message =
           result.reason === "invalid_input"
-            ? "Nom, e-mail, téléphone, mot de passe (8 caractères minimum) ou code fidèle invalide."
+            ? "Nom, e-mail ou téléphone, mot de passe (8 caractères minimum) ou code fidèle invalide."
             : result.reason === "invalid_code"
               ? "Code fidèle invalide. Vérifiez le code fidèle donné par votre église."
               : result.reason === "phone_taken"
@@ -654,7 +654,7 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
         const memberId = await memberIdDe(req.session.userId);
         const { rows } = await db.query(
           `SELECT a.id, a.church_id, a.titre, a.description, a.date_heure,
-                  a.lieu, a.responsable, a.statut, a.created_at,
+                  a.lieu, a.responsable, a.statut, a.photos, a.created_at,
                   (r.id IS NOT NULL) AS serai_present
              FROM activites a
              LEFT JOIN activite_rsvp r

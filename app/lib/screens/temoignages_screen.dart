@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/temoignage.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -110,7 +111,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
         title: const Text('Témoignages'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_outlined),
+            icon: const IconeLucide(nom: 'refresh-cw'),
             tooltip: 'Actualiser',
             onPressed: _recharger,
           ),
@@ -142,7 +143,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
                   height: 52,
                   child: FilledButton.icon(
                     onPressed: _publier,
-                    icon: const Icon(Icons.mic_outlined),
+                    icon: const IconeLucide(nom: 'mic'),
                     label: const Text('Publier un témoignage'),
                   ),
                 ),
@@ -212,7 +213,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
                 ],
                 if (donnees.fil.isEmpty)
                   const EmptyState(
-                    icon: Icons.mic_outlined,
+                    icone: IconeLucide(nom: 'mic'),
                     message: 'Aucun témoignage approuvé pour le moment.',
                   )
                 else
@@ -233,16 +234,16 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
 }
 
 /// Icône d'une carte selon le type de média du témoignage.
-IconData _iconeTypeMedia(String typeMedia) {
+String _iconeTypeMedia(String typeMedia) {
   switch (typeMedia) {
     case 'photo':
-      return Icons.photo_outlined;
+      return 'image';
     case 'audio':
-      return Icons.mic_outlined;
+      return 'mic';
     case 'texte':
-      return Icons.text_fields_outlined;
+      return 'file-text';
     default:
-      return Icons.ondemand_video_outlined;
+      return 'video';
   }
 }
 
@@ -278,11 +279,11 @@ class _CarteTemoignage extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: AppTheme.violetProfond,
-                    child: Icon(
-                      _iconeTypeMedia(t.typeMedia),
-                      color: AppTheme.or,
-                      size: 24,
+                    backgroundColor: PaletteAdmin.violet,
+                    child: IconeLucide(
+                      nom: _iconeTypeMedia(t.typeMedia),
+                      couleur: PaletteAdmin.or,
+                      taille: 24,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -336,7 +337,7 @@ class _CarteTemoignage extends StatelessWidget {
                   if (t.estVideo || t.estAudio)
                     const Icon(
                       Icons.play_circle_outlined,
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                       size: 28,
                     ),
                 ],

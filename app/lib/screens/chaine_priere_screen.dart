@@ -217,7 +217,9 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                   },
                   child: const Text(
                     'Aujourd’hui',
-                    style: TextStyle(color: AppTheme.or),
+                    // Maquette Charismatic : la carte violette ne
+                    // porte plus d'or, texte blanc.
+                    style: TextStyle(color: Colors.white),
                   ),
                 ),
               IconButton(
@@ -243,8 +245,10 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
               value: jour.heuresCouvertes / nbCreneauxPriere,
               minHeight: 8,
               backgroundColor: Colors.white24,
+              // Maquette Charismatic : la carte violette ne porte
+              // plus d'or, progression blanche sur violet.
               valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppTheme.or),
+                  const AlwaysStoppedAnimation<Color>(Colors.white),
             ),
           ),
           const SizedBox(height: 8),

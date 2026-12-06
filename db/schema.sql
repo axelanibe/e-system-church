@@ -82,7 +82,11 @@ CREATE TYPE user_role AS ENUM (
 
 CREATE TABLE users (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    email         TEXT NOT NULL UNIQUE,
+    email         TEXT UNIQUE,                        -- NULL quand le compte
+                                                    -- est créé par téléphone
+                                                    -- seul (migration 050) ;
+                                                    -- UNIQUE accepte
+                                                    -- plusieurs NULL
     password_hash TEXT,                             -- argon2id, NULL tant que le mot
                                                     -- de passe n'est pas initialisé
                                                     -- (compte créé par invitation)

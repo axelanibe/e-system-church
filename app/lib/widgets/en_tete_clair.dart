@@ -42,8 +42,8 @@ class EnTeteClair extends StatelessWidget {
     this.leading,
     this.actions = const [],
     this.selecteur,
-    this.couleurFond = AppTheme.fondPapier,
-    this.couleurBordure = AppTheme.bordure,
+    this.couleurFond = PaletteAdmin.fond,
+    this.couleurBordure = PaletteAdmin.bordure,
   });
 
   @override

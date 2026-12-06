@@ -271,7 +271,7 @@ class SelecteurIndicatifPays extends StatelessWidget {
     const styleIndicatif = TextStyle(
       fontSize: 16,
       fontWeight: FontWeight.w600,
-      color: AppTheme.violetProfond,
+      color: PaletteAdmin.violet,
     );
     return DropdownButtonHideUnderline(
       child: DropdownButton<String>(
@@ -280,7 +280,7 @@ class SelecteurIndicatifPays extends StatelessWidget {
         icon: const Icon(
           Icons.arrow_drop_down,
           size: 18,
-          color: AppTheme.violetProfond,
+          color: PaletteAdmin.violet,
         ),
         style: styleIndicatif,
         menuMaxHeight: 320,

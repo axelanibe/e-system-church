@@ -8,7 +8,7 @@ import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
-import 'rapports_recus_screen.dart';
+import 'annexes_screen.dart';
 
 class _DonneesRapport {
   final EgliseMereContact mere;
@@ -157,11 +157,11 @@ class _RapportsMereScreenState extends State<RapportsMereScreen> {
           ? EmptyState(
               icon: Icons.mail_outline,
               message:
-                  'Vous êtes une église mère : les rapports de vos annexes arrivent ici.',
-              actionLabel: 'Voir les rapports reçus',
+                  'Vous êtes une église mère : les rapports de vos annexes arrivent dans Mes annexes.',
+              actionLabel: 'Voir Mes annexes',
               onAction: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const RapportsRecusScreen(),
+                  builder: (_) => const AnnexesScreen(),
                 ),
               ),
             )
@@ -368,7 +368,7 @@ class _RapportsMereScreenState extends State<RapportsMereScreen> {
                           if (_envoye != null) ...[
                             const SizedBox(height: 16),
                             const Card(
-                              color: AppTheme.orClair,
+                              color: PaletteAdmin.orClair,
                               child: Padding(
                                 padding: EdgeInsets.all(16),
                                 child: Column(

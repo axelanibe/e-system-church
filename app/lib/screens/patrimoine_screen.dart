@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/finances.dart';
 import '../models/gouvernance.dart';
 import '../state/app_state.dart';
@@ -495,7 +496,7 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                     if (context.mounted) showApiError(context, e);
                   }
                 },
-                icon: const Icon(Icons.add),
+                icon: const IconeLucide(nom: 'plus'),
                 label: Text(_tab == 0
                     ? 'Ajouter un bien'
                     : 'Enregistrer une maintenance',

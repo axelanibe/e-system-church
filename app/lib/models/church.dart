@@ -88,6 +88,16 @@ class Church {
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
 
+  /// Code fidèle dérivé d'un code de tutelle : `ESC-F-` + les chiffres
+  /// du code (`ESC-9694` donne `ESC-F-9694`). Le code fidèle ne se
+  /// régénère jamais : il suit la racine du code de tutelle, et
+  /// l'inscription accepte le code enregistré comme le dérivé.
+  static String deriverCodeFidele(String code) =>
+      'ESC-F-${code.replaceAll(RegExp(r'[^0-9]'), '')}';
+
+  /// Code fidèle dérivé de [code] (voir [deriverCodeFidele]).
+  String get codeFideleDerive => Church.deriverCodeFidele(code);
+
   /// Initiales de l'église : premières lettres des deux premiers mots du
   /// nom. Sert de logo par défaut quand l'église n'a pas de logo.
   String get initiales {

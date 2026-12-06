@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/member.dart';
@@ -88,7 +89,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
       case 'en_cours':
         return AppTheme.bleuFonce;
       case 'terminee':
-        return AppTheme.violetProfond;
+        return PaletteAdmin.violet;
       default:
         return Colors.grey;
     }
@@ -317,7 +318,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
               }
               if (items.isEmpty) {
                 return EmptyState(
-                  icon: Icons.volunteer_activism_outlined,
+                  icone: const IconeLucide(nom: 'flame'),
                   message: snapshot.data!.isEmpty
                       ? 'Aucune demande.'
                       : 'Aucune demande ne correspond à la recherche.',
@@ -335,7 +336,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
                       return Card(
                         child: ListTile(
                           leading: const CircleAvatar(
-                            child: Icon(Icons.volunteer_activism_outlined),
+                            child: IconeLucide(nom: 'flame'),
                           ),
                           title: Text(d.sujet),
                           subtitle: Text(
@@ -458,7 +459,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
               }
               if (items.isEmpty) {
                 return EmptyState(
-                  icon: Icons.mail_outline,
+                  icone: const IconeLucide(nom: 'send'),
                   message: snapshot.data!.isEmpty
                       ? 'Aucun message.'
                       : 'Aucun message ne correspond à la recherche.',
@@ -475,7 +476,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
                       final m = items[index];
                       return ListTile(
                         leading: const CircleAvatar(
-                          child: Icon(Icons.mail_outline),
+                          child: IconeLucide(nom: 'send'),
                         ),
                         title: Text(m.sujet),
                         subtitle: Text(
@@ -564,7 +565,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
                     if (context.mounted) showApiError(context, e);
                   }
                 },
-                icon: const Icon(Icons.add),
+                icon: const IconeLucide(nom: 'plus'),
                 label: Text(
                     _tab == 0 ? 'Nouvelle demande' : 'Nouveau message'),
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/annexe.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -83,7 +84,7 @@ class _MessagesAdminScreenState extends State<MessagesAdminScreen> {
               ),
               const SizedBox(height: 12),
               const EmptyState(
-                icon: Icons.chat_bubble_outline,
+                icone: IconeLucide(nom: 'message-circle'),
                 message: 'Aucun message de l’administration.',
               ),
               const SizedBox(height: 16),

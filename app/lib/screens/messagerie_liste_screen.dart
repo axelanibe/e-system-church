@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import '../models/member.dart';
 import '../models/messagerie.dart';
 import '../services/messagerie_lecture_service.dart';
@@ -323,10 +323,10 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
               ],
             ),
             const SizedBox(width: 4),
-            const Icon(
-              Icons.chevron_right,
-              color: PaletteAdmin.texteAttenue,
-              size: 20,
+            const IconeLucide(
+              nom: 'chevron-right',
+              couleur: PaletteAdmin.texteAttenue,
+              taille: 20,
             ),
           ],
         ),
@@ -431,7 +431,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                           ),
                           FilledButton.icon(
                             onPressed: _nouvelleConversation,
-                            icon: const IconeAdmin(nom: 'plus'),
+                            icon: const IconeLucide(nom: 'plus'),
                             label: const Text('+ Nouveau'),
                             style: FilledButton.styleFrom(
                               // Largeur finie (thème membre et thème
@@ -441,8 +441,10 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                               // retrouvent écrasés en colonne
                               // verticale (correction écarts web20).
                               minimumSize: const Size(64, 48),
-                              backgroundColor: PaletteAdmin.or,
-                              foregroundColor: PaletteAdmin.violetFonce,
+                              // Maquette Charismatic : bouton principal
+                              // violet fond, texte blanc (et non or).
+                              backgroundColor: PaletteAdmin.violet,
+                              foregroundColor: Colors.white,
                               textStyle: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
@@ -473,7 +475,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 controller: _rechercheController,
                                 decoration: const InputDecoration(
                                   hintText: 'Rechercher une conversation…',
-                                  prefixIcon: IconeAdmin(nom: 'recherche'),
+                                  prefixIcon: IconeLucide(nom: 'search'),
                                 ),
                                 textInputAction: TextInputAction.search,
                                 onChanged:
@@ -732,6 +734,8 @@ class _FeuilleNouvelleConversationState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          LigneRetour(onPressed: () => Navigator.of(context).pop()),
+          const SizedBox(height: 12),
           const Text(
             'Nouvelle conversation',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),

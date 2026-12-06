@@ -89,50 +89,6 @@ void main() {
     });
   });
 
-  group('Accueil admin — compteur « À traiter »', () {
-    test('aucune donnée : zéro alerte', () {
-      expect(
-        compterAlertesATraiter(
-          prieresNouvelles: 0,
-          alertesRadar: 0,
-          liaisonsEnAttente: 0,
-          rapportsTransferts: 0,
-          anniversairesNouveaux: 0,
-          nccManquant: false,
-        ),
-        0,
-      );
-    });
-
-    test('NCC inconnu : ne compte pas, rien d’inventé', () {
-      expect(
-        compterAlertesATraiter(
-          prieresNouvelles: 0,
-          alertesRadar: 0,
-          liaisonsEnAttente: 0,
-          rapportsTransferts: 0,
-          anniversairesNouveaux: 0,
-          nccManquant: null,
-        ),
-        0,
-      );
-    });
-
-    test('toutes les lignes s’additionnent', () {
-      expect(
-        compterAlertesATraiter(
-          prieresNouvelles: 2,
-          alertesRadar: 1,
-          liaisonsEnAttente: 1,
-          rapportsTransferts: 2,
-          anniversairesNouveaux: 3,
-          nccManquant: true,
-        ),
-        10,
-      );
-    });
-  });
-
   group('Modules — un module épinglé, une seule fois', () {
     test('les épinglés sortent de leur groupe, le reste reste', () {
       expect(
@@ -179,7 +135,7 @@ void main() {
   });
 
   group('Accueil admin — recomposition Charismatic OS', () {
-    testWidgets('actions rapides, À traiter, sections gardées',
+    testWidgets('actions rapides, sections allégées',
         (tester) async {
       final api = FauxApiService();
       await tester.runAsync(() => api.login(
@@ -207,7 +163,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Ordre maquette : héros, chiffres, résumé, actions, À traiter.
+      // Ordre maquette : héros, chiffres, résumé, actions.
       expect(find.text('Culte du jour'), findsOneWidget);
       expect(find.text('CHIFFRES DE MON ÉGLISE'), findsOneWidget);
       expect(find.text('RÉSUMÉ FINANCIER'), findsOneWidget);
@@ -215,21 +171,20 @@ void main() {
       expect(find.text('Nouveau culte'), findsOneWidget);
       expect(find.text('Dîme / Don'), findsOneWidget);
       expect(find.text('Check-in'), findsOneWidget);
-      expect(find.text('Nouvelle annonce'), findsOneWidget);
-      // À traiter remplace En attente & À suivre, mêmes compteurs.
-      expect(find.text('À TRAITER'), findsOneWidget);
-      expect(find.text('EN ATTENTE & À SUIVRE'), findsNothing);
-      // Démo : 1 prière nouvelle, 1 adhésion, NCC manquant, radar
-      // vide. 3 alertes, pas d'état « tout est à jour ».
-      expect(find.text('Nouvelles demandes de prière'), findsOneWidget);
-      expect(find.text('Demandes d’adhésion'), findsOneWidget);
-      expect(find.text('NCC manquant'), findsOneWidget);
-      expect(find.text('Radar des absences'), findsNothing);
-      expect(find.text('3 alertes'), findsOneWidget);
-      expect(find.text('Tout est à jour'), findsNothing);
-      // Sections gardées : mes annexes, annonces récentes.
-      expect(find.text('MES ANNEXES'), findsOneWidget);
-      expect(find.text('ANNONCES RÉCENTES'), findsOneWidget);
+      expect(find.text('Nouvelle annonce'), findsNothing);
+      expect(find.text('Annonce'), findsOneWidget);
+      // Accueil allégé (maquette, 6 déc. 2026) : À traiter, Mes
+      // annexes et la carte Bible ont quitté le tableau de bord.
+      // Les alertes restent joignables par Prières, Suivi
+      // pastoral, Identité et le Centre de notifications.
+      expect(find.text('À TRAITER'), findsNothing);
+      expect(find.text('MES ANNEXES'), findsNothing);
+      expect(find.text('Bible et école'), findsNothing);
+      // Section supprimée (maquette, 6 déc. 2026) : Annonces
+      // récentes et Annonce sont fusionnées, la liste des annonces
+      // récentes vit sous le formulaire de la modale Diffuser une
+      // annonce, ouverte par le raccourci Annonce de l’accueil.
+      expect(find.text('ANNONCES RÉCENTES'), findsNothing);
     });
   });
 
@@ -369,7 +324,7 @@ void main() {
   });
 
   group('Modules — chaque module une seule fois', () {
-    testWidgets('épinglés et groupes, 16 titres uniques',
+    testWidgets('épinglés et groupes, 13 titres uniques',
         (tester) async {
       final api = FauxApiService();
       await tester.runAsync(() => api.login(
@@ -415,21 +370,19 @@ void main() {
         await _defilerJusqua(tester, find.text(section));
         expect(find.text(section), findsOneWidget);
       }
-      // Les 16 modules sont là, une fois chacun.
+      // Les 13 modules sont là, une fois chacun (Bible,
+      // Rapports d'annexe et Identité ont quitté Services).
       for (final titre in [
         'Départements',
         'Activités',
-        'Bible et école',
         'Rapports de culte',
         'Serviteurs',
         'Témoignages',
         'Rendez-vous',
         'Gouvernance',
         'Patrimoine',
-        'Attestations d’actes',
-        'Rapports d’annexe',
+        'Actes & certificats',
         'Messages admin',
-        'Identité institutionnelle',
       ]) {
         await _defilerJusqua(tester, find.text(titre));
         expect(find.text(titre), findsOneWidget);

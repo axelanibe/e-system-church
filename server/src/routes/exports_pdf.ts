@@ -405,7 +405,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
                 String(nbBranche),
                 formaterMontant(totalBranche),
               ],
-              messageVide: "Aucune sous-église rattachée pour l'instant.",
+              messageVide: "Aucune annexe rattachée pour l'instant.",
             },
           ],
         });
@@ -966,7 +966,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
               ],
             },
             {
-              titre: "Sous-églises (agrégats)",
+              titre: "Annexes (agrégats)",
               colonnes: [
                 { titre: "Église", largeur: 200 },
                 { titre: "Niveau", largeur: 55, alignerDroite: true },
@@ -988,7 +988,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
                 String(totauxReseau.nombre_contributions),
                 formaterMontant(totauxReseau.total_fcfa),
               ],
-              messageVide: "Aucune sous-église rattachée pour l'instant.",
+              messageVide: "Aucune annexe rattachée pour l'instant.",
             },
           ],
           pied: "Agrégats seulement : aucun détail nominatif d'une antenne ne figure dans cet export.",

@@ -2,37 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
 import 'church_avatar.dart';
-import 'mere_badge.dart';
 import '../screens/a_propos_screen.dart';
-import '../screens/abonnement_screen.dart';
-import '../screens/annonces_screen.dart';
 import '../screens/annexes_screen.dart';
-import '../screens/file_hors_ligne_screen.dart';
 import '../screens/mes_eglises_screen.dart';
 import '../screens/notifications_screen.dart';
-import '../screens/paiements_screen.dart';
-import '../screens/qualite_bascule_screen.dart';
-import '../screens/rapports_recus_screen.dart';
 import '../screens/settings_screen.dart';
 
-/// Tiroir désengorgé (maquette ESC, tiroir latéral) : surface plate
-/// façon Facebook, sections en cartes blanches à bordure, titres de
-/// section en petites majuscules atténuées. Trois sections :
-/// « Réseau & publications » (Mes annexes, Rapports reçus, Annonces
-/// récentes), « Outils », « Compte ». « Mes annexes » n’est plus dans
-/// la grille Modules (retrait T5b, décision d’Axel, 30 nov. 2026,
-/// 14 h 40) : elle se rejoint ici et depuis la section Mes annexes
-/// du tableau de bord, sans doublon. Le nombre d’annexes n’est pas
-/// dans l’état de l’application, donc pas de pastille sur l’entrée :
-/// l’écran charge la liste lui-même. Les fonctions retirées restent
-/// accessibles depuis leur écran parent : Cultes et Présences depuis
-/// Modules, Suivi pastoral, Rendez-vous, Prières, Serviteurs et
-/// Gouvernance depuis Modules. La Plateforme a sa propre connexion,
-/// elle ne se rejoint pas depuis une église. L’en-tête montre
-/// l’église courante ; le toucher change d’église (même espace
-/// seulement, règle de bascule).
+/// Tiroir désengorgé (maquette Charismatic, mise en service,
+/// 6 déc. 2026) : fond blanc, en-tête blanc avec carte Église mère
+/// et bouton Changer d'église, sections en cartes blanches à
+/// bordure, titres de section en petites majuscules atténuées.
+/// Trois sections : « Réseau & publications » (Mes annexes),
+/// « Outils » (Notifications),
+/// « Compte » (Réglages). L’Assistant n’est plus dans le tiroir
+/// (maquette, 6 déc. 2026) : il flotte sur l’accueil seulement,
+/// sans arrière-fond, depuis la coque (HomeScreen).
+/// paramètres (Paiements automatiques, File hors ligne, Qualité et
+/// bascule, Sauvegarde et Drive, Mon abonnement) ne sont plus ici :
+/// elles vivent dans Réglages, onglet Outils. « Mes annexes » n’est
+/// plus dans la grille Services : elle se rejoint ici et depuis la
+/// section Mes annexes du tableau de bord, sans doublon. Le nombre
+/// d’annexes n’est pas dans l’état de l’application, donc pas de
+/// pastille sur l’entrée : l’écran charge la liste lui-même. La
+/// Plateforme a sa propre connexion, elle ne se rejoint pas depuis
+/// une église.
 class TiroirCourt extends StatelessWidget {
   /// Aller à un onglet de la barre du bas (0 Accueil, 1 Membres,
   /// 2 Finances, 3 Modules).
@@ -53,7 +49,7 @@ class TiroirCourt extends StatelessWidget {
   /// de la maquette est une erreur (Expanded n'a pas ce paramètre),
   /// il n'est pas repris.
   Widget _entree({
-    required IconData icone,
+    required String icone,
     required String titre,
     required String sousTitre,
     required VoidCallback onTap,
@@ -71,7 +67,7 @@ class TiroirCourt extends StatelessWidget {
                 color: PaletteAdmin.violet.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icone, color: PaletteAdmin.violet, size: 20),
+              child: IconeLucide(nom: icone, couleur: PaletteAdmin.violet, taille: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -102,10 +98,10 @@ class TiroirCourt extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: PaletteAdmin.texteAttenue,
-              size: 18,
+            const IconeLucide(
+              nom: 'chevron-right',
+              couleur: PaletteAdmin.texteAttenue,
+              taille: 18,
             ),
           ],
         ),
@@ -163,182 +159,171 @@ class TiroirCourt extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final church = state.church;
-    final codeVille = [church?.code, church?.city]
-        .where((v) => (v ?? '').isNotEmpty)
-        .join(' · ');
     return Drawer(
       elevation: 0,
-      // Maquette ESC : fond #F8F6FC sur tout le tiroir, comme les
-      // écrans admin (correction écarts web20).
-      backgroundColor: PaletteAdmin.fond,
+      // Maquette Charismatic : tiroir blanc, les cartes de
+      // section restent blanches à bordure claire.
+      backgroundColor: Colors.white,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          InkWell(
-            onTap: () => _ouvrir(context, const MesEglisesScreen()),
-            child: Container(
-              // Fond explicite #F8F6FC sur toute la zone d'en-tête
-              // (avatar, nom, Église mère) : sans lui, la zone
-              // dépend du fond du tiroir et restait #EEECF2 en
-              // ligne (restes web21). Les cartes de section
-              // restent blanches, comme la maquette.
-              color: PaletteAdmin.fond,
-              padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ChurchAvatar(
-                        church: church,
-                        radius: 24,
-                        couleurRepli: PaletteAdmin.violet,
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.close,
-                            color: PaletteAdmin.violet),
-                        tooltip: 'Fermer',
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    church?.name ?? 'e-System Church',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    // Maquette, écran 20 : 16 px.
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontSize: 16),
-                  ),
-                  if (church?.isMere ?? false) ...[
-                    const SizedBox(height: 6),
-                    const MereBadge(),
-                  ],
-                  const SizedBox(height: 4),
-                  if (codeVille.isNotEmpty)
-                    Text(
-                      codeVille,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      // Maquette, écran 20 : 12 px.
-                      style: AppTheme.styleCode.copyWith(fontSize: 12, color: PaletteAdmin.violet),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ChurchAvatar(
+                      church: church,
+                      radius: 20,
+                      couleurRepli: PaletteAdmin.violet,
                     ),
-                  Text(
-                    state.user?.fullName ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // Maquette, écran 20 : 12 px.
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(fontSize: 12),
-                  ),
-                  Text(
-                    state.roleLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // Maquette, écran 20 : 12 px.
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(
-                            color: PaletteAdmin.texteAttenue,
-                            fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.swap_horiz_outlined,
-                        size: 16,
-                        color: PaletteAdmin.violet,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Nom long sur une seule ligne : la police
+                          // se réduit jusqu'à ce que le nom entier
+                          // tienne (FittedBox, maquette 6 déc. 2026).
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              church?.name ?? 'e-System Church',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: AppFontSizes.s14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${church?.code ?? ''} · ${state.roleLabel}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: AppFontSizes.s12,
+                              color: PaletteAdmin.texteAttenue,
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Changer d’église',
-                        style: TextStyle(
-                          color: PaletteAdmin.texteAttenue,
-                          // Maquette, écran 20 : 12,5 px.
-                          fontSize: 12.5,
+                    ),
+                    IconButton(
+                      icon: const IconeLucide(nom: 'x', couleur: PaletteAdmin.violet),
+                      tooltip: 'Fermer',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                // Carte Église mère (maquette) : ville réelle quand
+                // elle est connue, jamais inventée, pastille Actuelle.
+                if (church?.isMere ?? false) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: PaletteAdmin.fond,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      border: Border.all(color: PaletteAdmin.bordure),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Église mère',
+                                style: TextStyle(
+                                  fontSize: AppFontSizes.s12_5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: PaletteAdmin.violet,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                'Actuelle',
+                                style: TextStyle(
+                                  fontSize: AppFontSizes.s11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        if ((church?.city ?? '').trim().isNotEmpty)
+                          Text(
+                            church!.city!.trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: AppFontSizes.s12,
+                              color: PaletteAdmin.texteAttenue,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 12),
+                // Seul accès à « Changer d’église » : un bouton
+                // encadré, l'en-tête n'est plus cliquable.
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        _ouvrir(context, const MesEglisesScreen()),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: PaletteAdmin.violet),
+                      foregroundColor: PaletteAdmin.violet,
+                    ),
+                    child: const Text('Changer d’église'),
+                  ),
+                ),
+              ],
             ),
           ),
           const Divider(color: PaletteAdmin.bordure, height: 1),
           _titreSection('Réseau & publications'),
           _carteSection([
             _entree(
-              icone: Icons.account_tree_outlined,
+              icone: 'network',
               titre: 'Mes annexes',
               sousTitre: 'Réseau, transferts et rattachements',
               onTap: () => _ouvrir(context, const AnnexesScreen()),
-            ),
-            _entree(
-              icone: Icons.description_outlined,
-              titre: 'Rapports reçus',
-              sousTitre: 'Bilans envoyés par vos églises annexes',
-              onTap: () =>
-                  _ouvrir(context, const RapportsRecusScreen()),
-            ),
-            _entree(
-              icone: Icons.campaign_outlined,
-              titre: 'Annonces récentes',
-              sousTitre: 'Dernières annonces du réseau',
-              onTap: () => _ouvrir(context, const AnnoncesScreen()),
             ),
           ]),
           _titreSection('Outils'),
           _carteSection([
             _entree(
-              icone: Icons.notifications_outlined,
+              icone: 'bell',
               titre: 'Notifications',
               sousTitre: 'Alertes et messages aux membres',
               onTap: () =>
                   _ouvrir(context, const NotificationsScreen()),
             ),
-            _entree(
-              icone: Icons.credit_card_outlined,
-              titre: 'Paiements automatiques',
-              sousTitre: 'Échéances programmées',
-              onTap: () => _ouvrir(context, const PaiementsScreen()),
-            ),
-            _entree(
-              icone: Icons.cloud_off_outlined,
-              titre: 'File hors ligne',
-              sousTitre: 'Actions en attente de synchronisation',
-              onTap: () =>
-                  _ouvrir(context, const FileHorsLigneScreen()),
-            ),
-            _entree(
-              icone: Icons.verified_outlined,
-              titre: 'Qualité et bascule',
-              sousTitre: 'Contrôles et bascule de version',
-              onTap: () =>
-                  _ouvrir(context, const QualiteBasculeScreen()),
-            ),
           ]),
           _titreSection('Compte'),
           _carteSection([
-            if (state.isAdmin)
-              _entree(
-                icone: Icons.payments_outlined,
-                titre: 'Mon abonnement',
-                sousTitre: 'État et renouvellement de l’abonnement',
-                onTap: () =>
-                    _ouvrir(context, const AbonnementScreen()),
-              ),
             _entree(
-              icone: Icons.settings_outlined,
+              icone: 'settings',
               titre: 'Réglages',
               sousTitre: 'Profil, clés, rôles et paramètres',
               onTap: () => _ouvrir(context, const SettingsScreen()),
@@ -347,7 +332,7 @@ class TiroirCourt extends StatelessWidget {
           const SizedBox(height: 12),
           const Divider(color: PaletteAdmin.bordure, height: 1),
           _entree(
-            icone: Icons.info_outline,
+            icone: 'info',
             titre: 'À propos de e-System Church',
             sousTitre: 'L’église sans frontières',
             // Écran partagé avec l'espace membre : enveloppé ici
@@ -362,7 +347,7 @@ class TiroirCourt extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.logout, color: PaletteAdmin.rouge),
+            leading: const IconeLucide(nom: 'log-out', couleur: PaletteAdmin.rouge),
             title: const Text(
               'Se déconnecter',
               maxLines: 1,

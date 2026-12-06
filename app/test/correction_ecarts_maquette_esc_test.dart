@@ -123,9 +123,11 @@ void main() {
       expect(admin.colorScheme.primary, PaletteAdmin.violet);
       expect(admin.colorScheme.secondary, PaletteAdmin.or);
       expect(admin.colorScheme.onSurface, PaletteAdmin.texte);
-      expect(admin.appBarTheme.backgroundColor, PaletteAdmin.violet);
-      expect(admin.navigationBarTheme.indicatorColor, PaletteAdmin.or);
-      expect(admin.navigationRailTheme.indicatorColor, PaletteAdmin.or);
+      expect(admin.appBarTheme.backgroundColor, Colors.white);
+      expect(admin.navigationBarTheme.indicatorColor,
+          PaletteAdmin.surfaceDouce);
+      expect(admin.navigationRailTheme.indicatorColor,
+          PaletteAdmin.surfaceDouce);
       expect(
         admin.filledButtonTheme.style?.backgroundColor?.resolve(
           <WidgetState>{},
@@ -154,10 +156,16 @@ void main() {
     });
   });
 
-  group('Coquille admin : 4 onglets, Messagerie en en-tête seulement', () {
+  group('Coquille admin : 5 onglets, Messagerie en en-tête seulement', () {
     testWidgets('plus d’onglet Messagerie en bas', (tester) async {
       await _pomperAccueil(tester);
-      for (final libelle in ['Accueil', 'Membres', 'Finances', 'Modules']) {
+      for (final libelle in [
+        'Accueil',
+        'Bible',
+        'Membres',
+        'Finances',
+        'Services',
+      ]) {
         expect(_onglet(libelle), findsOneWidget);
       }
       expect(_onglet('Messagerie'), findsNothing);
