@@ -105,6 +105,9 @@ export interface ChurchSummary {
    *  dans cette église. Absent des anciennes réponses (avant la 010). */
   code_fidele?: string | null;
   name: string;
+  /** Ville de l'église (sélecteur d'église en en-tête, maquette
+   *  Charismatic OS) : « code · ville », code seul sans ville. */
+  city?: string | null;
   parent_church_id: string | null;
   status: string;
   /** Module 13 — identité visuelle et présentation. */
@@ -932,7 +935,7 @@ export async function chargerEglises(
   userId: string,
 ): Promise<Membership[]> {
   const { rows: memberships } = await db.query(
-    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.status,
+    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id, c.status,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes
        FROM church_users cu
@@ -948,6 +951,7 @@ export async function chargerEglises(
       code: m.code as string,
       code_fidele: m.code_fidele as string | null,
       name: m.name as string,
+      city: m.city as string | null,
       parent_church_id: m.parent_church_id as string | null,
       status: m.status as string,
       logo_url: m.logo_url as string | null,

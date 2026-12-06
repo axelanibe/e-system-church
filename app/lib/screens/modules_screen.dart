@@ -488,30 +488,32 @@ class _ModulesScreenState extends State<ModulesScreen> {
       crossAxisSpacing: 10,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      // Tuiles compactes, sans icône (maquette) : 1,6 en
+      // Tuiles avec icône (maquette Charismatic OS) : 1,6 en
       // 2 colonnes.
       childAspectRatio: 1.6,
       children: [
-        for (final (cible, titre, description, _) in modules)
+        for (final (cible, titre, description, icone) in modules)
           _carteModule(
             context,
             cible,
             titre,
             description,
+            icone,
           ),
       ],
     );
   }
 
-  /// Une tuile de la grille (maquette, écran 21) : fond #F8F6FC,
-  /// bordure #E7E1F2, rayon 12, padding 10, nom 12,5 px gras
-  /// violet, description 11 px atténuée. Sans icône ni chevron :
-  /// la maquette n'en met pas.
+  /// Une tuile de la grille (maquette Charismatic OS) : fond
+  /// #F8F6FC, bordure #E7E1F2, rayon 12, padding 10, icône dans
+  /// une pastille douce à gauche du nom 12,5 px gras violet,
+  /// description 11 px atténuée.
   Widget _carteModule(
     BuildContext context,
     String cible,
     String titre,
     String description,
+    IconData icone,
   ) {
     return Container(
       decoration: BoxDecoration(
@@ -528,16 +530,36 @@ class _ModulesScreenState extends State<ModulesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                titre,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                // Maquette, écran 21 : 12,5 px.
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12.5,
-                  color: PaletteAdmin.violet,
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: PaletteAdmin.surfaceDouce,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      icone,
+                      size: 18,
+                      color: PaletteAdmin.violet,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      titre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      // Maquette, écran 21 : 12,5 px.
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12.5,
+                        color: PaletteAdmin.violet,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               Expanded(

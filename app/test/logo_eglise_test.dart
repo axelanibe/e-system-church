@@ -50,7 +50,7 @@ void main() {
         _arbre(ChurchAvatar(church: _eglise(logoUrl: '/logos/abc.png'))));
     await tester.pump();
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
-    final image = avatar.backgroundImage;
+    final image = avatar.foregroundImage;
     expect(image, isA<NetworkImage>());
     expect((image as NetworkImage).url, endsWith('/logos/abc.png'));
   });
@@ -64,7 +64,23 @@ void main() {
         church: _eglise(logoUrl: 'https://exemple.ci/logo.png'))));
     await tester.pump();
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
-    expect((avatar.backgroundImage as NetworkImage).url,
+    expect((avatar.foregroundImage as NetworkImage).url,
         'https://exemple.ci/logo.png');
+  });
+
+  testWidgets('ChurchAvatar avec logo : initiales en repli seulement',
+      (tester) async {
+    // L'image ne charge pas en test : les initiales restent
+    // visibles en repli, sans jamais se peindre sur le logo.
+    final ancienneOnError = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = ancienneOnError);
+    await tester.pumpWidget(
+        _arbre(ChurchAvatar(church: _eglise(logoUrl: '/logos/abc.png'))));
+    await tester.pump();
+    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+    expect(avatar.foregroundImage, isA<NetworkImage>());
+    expect(avatar.backgroundImage, isNull);
+    expect(find.text('MÉ'), findsOneWidget);
   });
 }

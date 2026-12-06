@@ -289,23 +289,50 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = Card(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        // Vertical 12 : la pastille d'icône de 24 px tient dans
+        // les grilles plates (ratio 1,9) sans débordement.
+        padding:
+            const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                label.toUpperCase(),
-                maxLines: 1,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: tailleLibelle,
-                      color: PaletteAdmin.violet.withValues(alpha: 0.7),
-                      fontWeight: FontWeight.bold,
+            // Maquette Charismatic OS : libellé à gauche, icône
+            // dans une pastille douce à droite. L'icône était
+            // demandée par le paramètre mais jamais affichée.
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      label.toUpperCase(),
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontSize: tailleLibelle,
+                            color: PaletteAdmin.violet.withValues(alpha: 0.7),
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
-              ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: (color ?? PaletteAdmin.violet)
+                        .withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 15,
+                    color: color ?? PaletteAdmin.violet,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 6),
             FittedBox(

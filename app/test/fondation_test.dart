@@ -211,7 +211,10 @@ void main() {
             child: GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
-              childAspectRatio: 1.9,
+              // Ratio 1,6 : la carte porte désormais une icône
+              // (maquette Charismatic OS), la cellule plate 1,9
+              // ne loge plus son contenu.
+              childAspectRatio: 1.6,
               children: const [
                 StatCard(
                   label: 'Offrandes confirmées',
