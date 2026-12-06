@@ -139,7 +139,7 @@
         <!-- Right: Demo Data Toggle + Notifications -->
         <div class="flex items-center gap-1.5 shrink-0">
           <!-- Mode Réel (Vide) vs Données Démo -->
-          <button id="demo-toggle-btn" onclick="toggleDemoData()" title="Basculer entre état initial vide et données de démonstration" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 bg-brand-soft text-brand-deep border-brand-accent/20">
+          <button id="demo-toggle-btn" style="display:none" onclick="toggleDemoData()" title="Basculer entre état initial vide et données de démonstration" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 bg-brand-soft text-brand-deep border-brand-accent/20">
             <span id="demo-dot" class="w-2 h-2 rounded-full bg-brand-accent"></span>
             <span id="demo-label">Démo ON</span>
           </button>
@@ -304,7 +304,7 @@
       navStack: [], // écrans précédents, pour le retour
       timeframe: 'today', // 'today' | '7d' | '30d'
       branch: 'mere', // 'mere' | 'annexe'
-      demoMode: true,
+      demoMode: false,
       membresSubTab: 'registre', // 'registre' | 'familles' | 'cellules' | 'checkin' | 'anniversaires'
       financesSubTab: 'overview', // 'overview' | 'rapprochement' | 'sycebnl' | 'cloture'
       reglagesTab: 'securite', // 'securite' | 'eglise' | 'cles' | 'roles' | 'outils'
