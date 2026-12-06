@@ -582,10 +582,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        // Marge basse 96 px (point 6) : la dernière ligne passe
-        // au-dessus de l'assistant flottant de l'accueil.
+        // Marge basse 160 px (point 6) : la dernière ligne passe
+        // au-dessus de l'assistant flottant de l'accueil. 96 px ne
+        // suffisaient pas : la barre du bas fait 80 px, le bouton
+        // étendu 48 px, le contenu débordait encore de 40 px sous
+        // le bouton et chevauchait « Aucun nouveau membre ».
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md, AppSpacing.md, AppSpacing.md, 96),
+            AppSpacing.md, AppSpacing.md, AppSpacing.md, 160),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),

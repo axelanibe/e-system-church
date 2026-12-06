@@ -259,16 +259,19 @@ void main() {
       await tester.tap(find.text('Ouvrir'));
       await tester.pump();
       // Les entrées de la maquette, tiroir latéral (celles sans condition de
-      // rôle sont visibles ici). Les 5 fonctionnalités paramètres ont
-      // déménagé dans Réglages, onglet Outils (maquette, 6 déc. 2026) :
-      // elles ne sont plus dans le tiroir.
+      // rôle sont visibles ici). Les 4 fonctionnalités paramètres
+      // restantes vivent dans Réglages, onglet Outils (maquette,
+      // 6 déc. 2026) : elles ne sont plus dans le tiroir. « Mon
+      // abonnement » est revenu dans le tiroir, section Compte
+      // (correction web27, point N) : trop caché en 5e onglet de
+      // Réglages. « Notifications » a quitté le tiroir (point B) :
+      // la cloche de l'en-tête suffit.
       for (final label in [
         'RÉSEAU & PUBLICATIONS',
         'Mes annexes',
-        'OUTILS',
-        'Notifications',
         'COMPTE',
         'Réglages',
+        'Mon abonnement',
         'À propos de e-System Church',
         'Se déconnecter',
       ]) {
@@ -280,7 +283,8 @@ void main() {
         'File hors ligne',
         'Qualité et bascule',
         'Sauvegarde et Drive',
-        'Mon abonnement',
+        'Notifications',
+        'OUTILS',
         'Cultes et Présences',
         'Prières',
         'Serviteurs',

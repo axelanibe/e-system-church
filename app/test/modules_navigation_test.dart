@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+import 'package:esystem_church/config/icones_lucide.dart';
 import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/modules_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
@@ -109,11 +110,14 @@ Finder _onglet(String libelle) => find.descendant(
 );
 
 void main() {
-  testWidgets('Services : les 13 cartes s’affichent', (tester) async {
+  testWidgets('Services : les 9 cartes s’affichent', (tester) async {
     await _pomper(tester);
-    // Ordre visuel T5b (épinglés puis groupes 1, 2, 3) : le
+    // Ordre visuel T5b (épinglés puis groupes 1, 2) : le
     // défilement du test ne remonte pas, chaque titre doit
-    // apparaître après le précédent.
+    // apparaître après le précédent. 9 tuiles (correction
+    // web27, point F) : Gouvernance, Patrimoine, Actes &
+    // certificats et Messages admin ont quitté Services
+    // pour le tiroir.
     for (final titre in [
       'Cultes en direct',
       'Suivi pastoral',
@@ -124,10 +128,6 @@ void main() {
       'Serviteurs',
       'Témoignages',
       'Rendez-vous',
-      'Gouvernance',
-      'Patrimoine',
-      'Actes & certificats',
-      'Messages admin',
     ]) {
       await _defilerJusqua(tester, find.text(titre));
     }
@@ -167,12 +167,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Gouvernance : la carte ouvre le hub et revient',
+  testWidgets('Gouvernance : l’entrée du tiroir ouvre le hub et revient',
       (tester) async {
-    await _pomper(tester);
-    await _defilerJusqua(tester, find.text('Gouvernance'));
-    await tester.ensureVisible(find.text('Gouvernance'));
-    await tester.pumpAndSettle();
+    // Gouvernance a quitté Services pour le tiroir (correction
+    // web27, point F) : on l'ouvre depuis le tiroir de l'accueil.
+    await _pomperAccueil(tester);
+    await tester.tap(find.byWidgetPredicate(
+      (w) => w is IconeLucide && w.nom == 'menu',
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Gouvernance'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -181,7 +185,12 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Modules de l’église'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is IconeLucide && w.nom == 'menu',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 

@@ -1,6 +1,4 @@
-import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +13,7 @@ import '../state/app_state.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/church_avatar.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/flux_logo.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/mere_badge.dart';
 
@@ -397,37 +396,19 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     }
   }
 
-  /// Module 13 — choisit un logo (PNG/JPG, max 2 Mo), le téléverse et
-  /// remplit le champ URL du logo avec l'URL renvoyée. Le champ URL reste
-  /// disponible en repli.
+  /// Module 13 — choisit un logo (PNG/JPG, max 25 Mo, rognage puis
+  /// compression), le téléverse et remplit le champ URL du logo
+  /// avec l'URL renvoyée. Le champ URL reste disponible en repli.
   Future<void> _choisirLogo(
       TextEditingController logoUrlController, String churchId) async {
     final api = context.read<AppState>().api;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        withData: true,
+      final url = await choisirEtTeleverserLogo(
+        context,
+        api: api,
+        churchId: churchId,
       );
-      final file = result?.files.single;
-      if (file == null) return;
-      if (file.size > 2 * 1024 * 1024) {
-        if (mounted) {
-          showApiError(context, 'Le logo doit peser 2 Mo au maximum.');
-        }
-        return;
-      }
-      final bytes = file.bytes;
-      if (bytes == null) {
-        if (mounted) {
-          showApiError(context, 'Impossible de lire ce fichier.');
-        }
-        return;
-      }
-      final url = await api.uploadLogo(
-            churchId: churchId,
-            base64: base64Encode(bytes),
-            filename: file.name,
-          );
+      if (url == null) return;
       logoUrlController.text = url;
       if (mounted) showSuccess(context, 'Logo téléversé.');
     } catch (e) {
@@ -493,7 +474,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           child: FilledButton.tonalIcon(
             onPressed: () => _choisirLogo(logoUrlController, eglise.id),
             icon: const Icon(Icons.image_outlined),
-            label: const Text('Choisir un logo (PNG/JPG, max 2 Mo)', style: TextStyle(fontSize: 13)),
+            label: const Text('Choisir un logo (PNG/JPG, max 25 Mo)', style: TextStyle(fontSize: 13)),
           ),
         ),
         // Couleurs prédéfinies avec aperçu, au lieu d'un champ hex libre

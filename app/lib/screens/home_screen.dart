@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -377,23 +376,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
       // Assistant flottant (maquette, 6 déc. 2026) : accueil
       // seulement, sans arrière-fond, aucun cercle, aucun
-      // panneau, juste l’icône question et aide en violet
-      // (28 px, ombre légère pour rester lisible). Il ouvre
-      // la même vue Assistant que le tiroir ouvrait avant.
-      // Les écrans poussés ont leur propre coque, ils ne le
-      // voient pas : il ne flotte que sur l’accueil.
+      // Assistant flottant (correction web27, point 6) : il porte son
+      // nom, « ESC assistant », sans point d'interrogation. Bouton
+      // étendu, fond or du thème, texte violet. Il ouvre la même vue
+      // Assistant que le tiroir ouvrait avant. Les écrans poussés ont
+      // leur propre coque, ils ne le voient pas : il ne flotte que
+      // sur l'accueil.
       floatingActionButton: courant == 0
-          ? FloatingActionButton.small(
-              tooltip: 'Assistant',
-              // Le thème met un fond or sur les boutons
-              // flottants : ici fond transparent, aucune
-              // élévation, juste l’icône.
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              focusElevation: 0,
-              hoverElevation: 0,
-              highlightElevation: 0,
-              disabledElevation: 0,
+          ? FloatingActionButton.extended(
+              tooltip: 'ESC assistant',
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -405,30 +396,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 );
               },
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // Ombre portée de la maquette (drop-shadow 0 1 px
-                  // 2 px, noir 35 %) : copie floue et décalée de
-                  // l'icône derrière elle, pour rester lisible.
-                  Transform.translate(
-                    offset: const Offset(0, 1),
-                    child: ImageFiltered(
-                      imageFilter:
-                          ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-                      child: const IconeLucide(
-                        nom: 'message-circle-question',
-                        taille: 28,
-                        couleur: Color(0x591A1423),
-                      ),
-                    ),
-                  ),
-                  const IconeLucide(
-                    nom: 'message-circle-question',
-                    taille: 28,
-                    couleur: PaletteAdmin.violet,
-                  ),
-                ],
+              icon: const IconeLucide(
+                nom: 'sparkles',
+                taille: 20,
+                couleur: PaletteAdmin.violetFonce,
+              ),
+              label: const Text(
+                'ESC assistant',
+                style: TextStyle(
+                  color: PaletteAdmin.violetFonce,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             )
           : null,

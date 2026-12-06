@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 76 noms Lucide de la maquette sont définis',
+    testWidgets('les 77 noms Lucide de la maquette sont définis',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -53,6 +53,9 @@ void main() {
           'menu',
           'chevron-down',
           'message-circle',
+          // Bulle Messenger exacte de CP (correction web27,
+          // point 2) : SVG plein avec éclair, pas un Lucide.
+          'messenger',
           'bell',
           'home',
           'book-open',

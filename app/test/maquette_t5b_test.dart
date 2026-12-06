@@ -77,7 +77,7 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
 
 void main() {
   group('Modules T5b', () {
-    testWidgets('Épinglés et 3 groupes, sans Mes annexes', (tester) async {
+    testWidgets('Épinglés et 2 groupes, sans Mes annexes', (tester) async {
       await _pomper(tester, const ModulesScreen());
       // Titres de section en capitales, comme la maquette (CSS
       // uppercase sur « Modules épinglés » et les noms de groupes).
@@ -88,10 +88,13 @@ void main() {
       for (final titre in ['Cultes en direct', 'Suivi pastoral', 'Prières']) {
         expect(find.text(titre), findsOneWidget);
       }
+      // 2 groupes (correction web27, point F) : « Administration &
+      // annexes » a quitté Services pour le tiroir, avec
+      // Gouvernance, Patrimoine, Actes & certificats et Messages
+      // admin.
       for (final groupe in [
         'CULTES, VIE & FORMATION',
         'SUIVI & ACCOMPAGNEMENT',
-        'ADMINISTRATION & ANNEXES',
       ]) {
         await _defilerJusqua(tester, find.text(groupe));
         // « Rapports de culte » (T3) va dans « Cultes, vie &
@@ -101,8 +104,8 @@ void main() {
           await _defilerJusqua(tester, find.text('Rapports de culte'));
         }
       }
-      // « Actes & certificats » de la maquette.
-      await _defilerJusqua(tester, find.text('Actes & certificats'));
+      // « Rendez-vous », dernière tuile, révèle toute la grille.
+      await _defilerJusqua(tester, find.text('Rendez-vous'));
       expect(find.text('Mes annexes'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -207,7 +210,20 @@ void main() {
 
     testWidgets('Onglet Rôles : rôles, application, version', (tester) async {
       await _pomper(tester, const SettingsScreen());
-      await tester.tap(find.text('Rôles'));
+      // TabBar défilante (correction web27, point M) : « Rôles »,
+      // 4e onglet, n'est visible qu'après défilement de la barre.
+      // Le libellé existe aussi dans le contenu : on cible l'onglet
+      // dans la TabBar.
+      final ongletRoles = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('Rôles'),
+      );
+      // ensureVisible (pas scrollUntilVisible) : la TabBar défilante
+      // a sa propre zone de défilement, imbriquée dans celle du
+      // contenu, scrollUntilVisible y trouve deux ancêtres.
+      await tester.ensureVisible(ongletRoles);
+      await tester.pumpAndSettle();
+      await tester.tap(ongletRoles);
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.text('RÔLES'), findsOneWidget);

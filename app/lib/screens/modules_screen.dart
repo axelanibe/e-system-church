@@ -5,13 +5,9 @@ import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'activites_screen.dart';
-import 'attestations_screen.dart';
 import 'cultes_direct_screen.dart';
 import 'departements_screen.dart';
-import 'gouvernance_screen.dart';
-import 'messages_admin_screen.dart';
 import 'pastoral_screen.dart';
-import 'patrimoine_screen.dart';
 import 'prieres_screen.dart';
 import 'rapports_culte_activite_screen.dart';
 import 'rendez_vous_admin_screen.dart';
@@ -47,9 +43,11 @@ import 'temoignages_screen.dart';
 /// de culte » (T3) va dans « Cultes, vie & formation ».
 /// « Bible et école » a quitté la grille (maquette, 6 déc. 2026) :
 /// la carte vit sur l'accueil, entre À traiter et Mon réseau.
-/// La carte « Messages admin » ouvre MessagesAdminScreen, l'écran
-/// dédié de l'administration (contrat : `MessagesAdminScreen`,
-/// constructeur par défaut).
+/// Les 4 tuiles rares (Gouvernance, Patrimoine, Actes &
+/// certificats, Messages admin) ont quitté la grille pour le tiroir
+/// (correction web27, point F) : les outils quotidiens restent ici,
+/// les outils rares vivent dans le tiroir, section Administration.
+/// La grille compte 9 tuiles, en 2 groupes.
 /// Cibles d'un groupe sans les modules épinglés : un module épinglé
 /// n'apparaît qu'une fois, dans « Modules épinglés », jamais aussi
 /// dans son groupe. Aucun module supprimé, les groupes gardent leurs
@@ -113,18 +111,6 @@ class _ModulesScreenState extends State<ModulesScreen> {
       'calendar-check',
     ),
     (
-      'gouvernance',
-      'Gouvernance',
-      'Mandats, procès-verbaux, documents.',
-      'scale',
-    ),
-    (
-      'patrimoine',
-      'Patrimoine',
-      'Biens, salles et maintenance.',
-      'building-2',
-    ),
-    (
       'prieres',
       'Prières',
       'Demandes de prière des membres',
@@ -148,18 +134,6 @@ class _ModulesScreenState extends State<ModulesScreen> {
       'Demandes et créneaux pastoraux.',
       'clock',
     ),
-    (
-      'attestations',
-      'Actes & certificats',
-      'Baptêmes, mariages et attestations.',
-      'award',
-    ),
-    (
-      'messages',
-      'Messages admin',
-      'Messages de l’administration aux églises',
-      'send',
-    ),
   ];
 
   /// Modules épinglés de la maquette, moins « Mes annexes »
@@ -178,15 +152,6 @@ class _ModulesScreenState extends State<ModulesScreen> {
     (
       'Suivi & accompagnement',
       ['pastoral', 'serviteurs', 'prieres', 'temoignages', 'rendezVous'],
-    ),
-    (
-      'Administration & annexes',
-      [
-        'gouvernance',
-        'patrimoine',
-        'attestations',
-        'messages',
-      ],
     ),
   ];
 
@@ -234,10 +199,6 @@ class _ModulesScreenState extends State<ModulesScreen> {
         _pousser(context, const PastoralScreen());
       case 'serviteurs':
         _pousser(context, const ServiteursScreen());
-      case 'gouvernance':
-        _pousser(context, const GouvernanceScreen());
-      case 'patrimoine':
-        _pousser(context, const PatrimoineScreen());
       case 'prieres':
         _pousser(context, const PrieresScreen());
       case 'temoignages':
@@ -249,15 +210,10 @@ class _ModulesScreenState extends State<ModulesScreen> {
             ),
           ),
         );
-      case 'messages':
-        // Écran admin de messages dédié (maquette, écran 31).
-        _pousser(context, const MessagesAdminScreen());
       case 'rapportsCulte':
         _pousser(context, const RapportsCulteActiviteScreen());
       case 'rendezVous':
         _pousser(context, const RendezVousAdminScreen());
-      case 'attestations':
-        _pousser(context, const AttestationsScreen());
     }
   }
 

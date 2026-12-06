@@ -380,8 +380,18 @@ class _MembresScreenState extends State<MembresScreen>
                   controller: _searchController,
                   onChanged: _onSearchChanged,
                   decoration: const InputDecoration(
-                    labelText: 'Rechercher un membre…',
-                    prefixIcon: IconeLucide(nom: 'search', taille: 16),
+                    labelText: 'Rechercher…',
+                    // Conteneur fixe 48 px (correction web27) : le
+                    // préfixe impose 48 px minimum à son enfant, ce
+                    // qui gonflait la loupe à 48 px. Le conteneur
+                    // recentre le SVG à 16 px.
+                    prefixIcon: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: IconeLucide(nom: 'search', taille: 16),
+                      ),
+                    ),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -886,13 +896,17 @@ class _MembresScreenState extends State<MembresScreen>
           const SizedBox(height: 12),
           // Onglets style maquette : fond #F3EEFA, onglet
           // sélectionné fond blanc avec texte violet et ombre,
-          // défilant sur téléphone étroit.
+          // défilant sur téléphone étroit. Alignement à gauche
+          // explicite (correction web27) : l'alignement par défaut
+          // (startOffset) décalait la rangée à droite. Le premier
+          // onglet s'aligne sur le bord du contenu (16 px).
           Container(
             color: PaletteAdmin.surfaceDouce,
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
+              tabAlignment: TabAlignment.start,
               indicatorSize: TabBarIndicatorSize.tab,
               indicator: BoxDecoration(
                 color: Colors.white,

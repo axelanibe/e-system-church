@@ -292,7 +292,10 @@ void main() {
       await tester.tap(_onglet('Services'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await _defilerJusqua(tester, find.text('Messages admin'));
+      // Ancre de défilement (correction web27, point F) : « Messages
+      // admin » a quitté Services pour le tiroir ; « Rendez-vous »,
+      // dernière tuile, révèle toute la grille.
+      await _defilerJusqua(tester, find.text('Rendez-vous'));
       expect(
         find.descendant(
           of: find.byType(CustomScrollView).first,
@@ -307,7 +310,10 @@ void main() {
   group('Carte Mes annexes retirée de la grille (T5b)', () {
     testWidgets('Plus de carte Mes annexes dans Services', (tester) async {
       await _pomper(tester, const ModulesScreen());
-      await _defilerJusqua(tester, find.text('Actes & certificats'));
+      // Ancre de défilement (correction web27, point F) : « Actes &
+      // certificats » a quitté Services pour le tiroir ; « Rendez-vous »,
+      // dernière tuile, révèle toute la grille.
+      await _defilerJusqua(tester, find.text('Rendez-vous'));
       // Décision d'Axel, 30 nov. 2026, 14 h 40 : la carte part au
       // tiroir (T6), joignable entre-temps par le tableau de bord.
       expect(find.text('Mes annexes'), findsNothing);

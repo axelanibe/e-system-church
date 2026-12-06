@@ -13,7 +13,6 @@ import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'audit_screen.dart';
-import 'abonnement_screen.dart';
 import 'biens_screen.dart';
 import 'consultations_screen.dart';
 import 'deux_fa_screen.dart';
@@ -538,8 +537,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: _rechercheRolesController,
           onChanged: (v) => setState(() => _queryRoles = v.trim()),
           label: 'Rechercher un utilisateur',
-          // Maquette ESC (T2 icônes) : SVG recherche.
-          iconePrefixe: const IconeLucide(nom: 'search'),
+          // Maquette ESC (T2 icônes) : SVG recherche, 16 px.
+          iconePrefixe: const IconeLucide(nom: 'search', taille: 16),
         ),
         FutureBuilder<List<RoleEglise>>(
           future: _rolesFuture,
@@ -686,11 +685,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               // Onglets style maquette : fond #F3EEFA, onglet
               // sélectionné fond blanc (indicateur du thème admin).
+              // Barre défilante (correction web27, point M) : 5
+              // onglets non défilants se partageaient 390 px, chaque
+              // libellé n'avait que 41 px et débordait (« Sécurité »,
+              // « Clés API »), l'onglet Outils (« Mon abonnement »)
+              // paraissait inaccessible. Défilante, chaque onglet
+              // prend sa largeur naturelle.
               Container(
                 color: PaletteAdmin.surfaceDouce,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: const TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   tabs: [
                     Tab(text: 'Sécurité'),
                     Tab(text: 'Église'),
@@ -926,14 +933,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   data: AppTheme.themeAdmin(Theme.of(context)),
                   child: const SauvegardeScreen(),
                 ),
-              ),
-              const Divider(height: 1),
-              _ligneConfiance(
-                context: context,
-                iconeLucide: 'credit-card',
-                titre: 'Mon abonnement',
-                sousTitre: 'État et renouvellement de l’abonnement.',
-                ecran: const AbonnementScreen(),
               ),
             ],
           ),

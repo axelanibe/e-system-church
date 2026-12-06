@@ -6,9 +6,13 @@ import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
 import 'church_avatar.dart';
 import '../screens/a_propos_screen.dart';
+import '../screens/abonnement_screen.dart';
+import '../screens/attestations_screen.dart';
+import '../screens/gouvernance_screen.dart';
+import '../screens/messages_admin_screen.dart';
+import '../screens/patrimoine_screen.dart';
 import '../screens/annexes_screen.dart';
 import '../screens/mes_eglises_screen.dart';
-import '../screens/notifications_screen.dart';
 import '../screens/settings_screen.dart';
 
 /// Tiroir désengorgé (maquette Charismatic, mise en service,
@@ -16,13 +20,19 @@ import '../screens/settings_screen.dart';
 /// et bouton Changer d'église, sections en cartes blanches à
 /// bordure, titres de section en petites majuscules atténuées.
 /// Trois sections : « Réseau & publications » (Mes annexes),
-/// « Outils » (Notifications),
-/// « Compte » (Réglages). L’Assistant n’est plus dans le tiroir
+/// « Administration » (Gouvernance, Patrimoine, Actes &
+/// certificats, Messages admin, venus de Services, point F),
+/// « Compte » (Réglages, Mon abonnement). L’Assistant n’est plus
+/// dans le tiroir
 /// (maquette, 6 déc. 2026) : il flotte sur l’accueil seulement,
 /// sans arrière-fond, depuis la coque (HomeScreen).
 /// paramètres (Paiements automatiques, File hors ligne, Qualité et
-/// bascule, Sauvegarde et Drive, Mon abonnement) ne sont plus ici :
-/// elles vivent dans Réglages, onglet Outils. « Mes annexes » n’est
+/// bascule, Sauvegarde et Drive) ne sont plus ici : elles vivent
+/// dans Réglages, onglet Outils. « Mon abonnement » a quitté
+/// l'onglet Outils de Réglages (correction web27, point N) : trop
+/// caché en 5e onglet, il vit ici, section Compte, près de
+/// Réglages. « Notifications » n'est plus ici non plus : la cloche
+/// de l'en-tête et les réglages de notifications suffisent.
 /// plus dans la grille Services : elle se rejoint ici et depuis la
 /// section Mes annexes du tableau de bord, sans doublon. Le nombre
 /// d’annexes n’est pas dans l’état de l’application, donc pas de
@@ -283,20 +293,26 @@ class TiroirCourt extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 12),
-                // Seul accès à « Changer d’église » : un bouton
-                // encadré, l'en-tête n'est plus cliquable.
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () =>
-                        _ouvrir(context, const MesEglisesScreen()),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: PaletteAdmin.violet),
-                      foregroundColor: PaletteAdmin.violet,
+                // « Changer d’église » masqué pour une mère (correction
+                // web27, protocole d'isolation) : une mère ne bascule
+                // pas vers une annexe, le bouton n'a pas sa place
+                // dans son tiroir. Il reste visible pour une annexe,
+                // qui peut basculer. Le garde de _changerEglise
+                // reste en place comme second verrou.
+                if (!(church?.isMere ?? false))
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          _ouvrir(context, const MesEglisesScreen()),
+                      style: OutlinedButton.styleFrom(
+                        side:
+                            const BorderSide(color: PaletteAdmin.violet),
+                        foregroundColor: PaletteAdmin.violet,
+                      ),
+                      child: const Text('Changer d’église'),
                     ),
-                    child: const Text('Changer d’église'),
                   ),
-                ),
               ],
             ),
           ),
@@ -310,14 +326,32 @@ class TiroirCourt extends StatelessWidget {
               onTap: () => _ouvrir(context, const AnnexesScreen()),
             ),
           ]),
-          _titreSection('Outils'),
+          _titreSection('Administration'),
           _carteSection([
             _entree(
-              icone: 'bell',
-              titre: 'Notifications',
-              sousTitre: 'Alertes et messages aux membres',
+              icone: 'scale',
+              titre: 'Gouvernance',
+              sousTitre: 'Mandats, procès-verbaux, documents.',
+              onTap: () => _ouvrir(context, const GouvernanceScreen()),
+            ),
+            _entree(
+              icone: 'building-2',
+              titre: 'Patrimoine',
+              sousTitre: 'Biens, salles et maintenance.',
+              onTap: () => _ouvrir(context, const PatrimoineScreen()),
+            ),
+            _entree(
+              icone: 'award',
+              titre: 'Actes & certificats',
+              sousTitre: 'Baptêmes, mariages et attestations.',
+              onTap: () => _ouvrir(context, const AttestationsScreen()),
+            ),
+            _entree(
+              icone: 'send',
+              titre: 'Messages admin',
+              sousTitre: 'Messages de l’administration aux églises',
               onTap: () =>
-                  _ouvrir(context, const NotificationsScreen()),
+                  _ouvrir(context, const MessagesAdminScreen()),
             ),
           ]),
           _titreSection('Compte'),
@@ -327,6 +361,12 @@ class TiroirCourt extends StatelessWidget {
               titre: 'Réglages',
               sousTitre: 'Profil, clés, rôles et paramètres',
               onTap: () => _ouvrir(context, const SettingsScreen()),
+            ),
+            _entree(
+              icone: 'credit-card',
+              titre: 'Mon abonnement',
+              sousTitre: 'État et renouvellement de l’abonnement.',
+              onTap: () => _ouvrir(context, const AbonnementScreen()),
             ),
           ]),
           const SizedBox(height: 12),

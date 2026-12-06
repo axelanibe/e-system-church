@@ -206,6 +206,9 @@ class _PastoralScreenState extends State<PastoralScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              // Grille 2 colonnes (correction web27) : en 4 colonnes,
+              // les libellés « Accompagnement » et « Événements de
+              // vie » se coupaient en deux lignes.
               Row(
                 children: [
                   _celluleAction(
@@ -223,6 +226,11 @@ class _PastoralScreenState extends State<PastoralScreen> {
                     couleurFond: const Color(0xFFECFDF5),
                     onTap: () => _nouveau(2),
                   ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
                   _celluleAction(
                     icone: 'heart-handshake',
                     libelle: 'Accompagnement',

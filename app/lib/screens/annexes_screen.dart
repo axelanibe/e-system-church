@@ -144,7 +144,18 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                 labelText: 'Rechercher une annexe',
                 hintText: 'Nom, code ESC-… ou ville',
                 hintStyle: TextStyle(fontSize: 13),
-                prefixIcon: IconeLucide(nom: 'search'),                border: OutlineInputBorder(),
+                // Conteneur fixe 48 px (correction web27) : le
+                // préfixe impose 48 px minimum à son enfant, ce qui
+                // gonflait la loupe à 48 px. Le conteneur recentre
+                // le SVG à 16 px.
+                prefixIcon: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: IconeLucide(nom: 'search', taille: 16),
+                  ),
+                ),
+                border: OutlineInputBorder(),
               ),
               onChanged: _onRechercheChanged,
               onSubmitted: (value) {
@@ -175,16 +186,20 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                 onRetry: () => _load(q: _recherche.text.trim()),
               )
             else if (_annexes.isEmpty)
-              // Doublon (Tranche 4, 21 nov. 2026) : l'état vide ne
-              // propose plus « Voir les demandes de rattachement » —
-              // la ligne « Demandes de rattachement » ci-dessous
-              // contient déjà cette entrée en permanence. Une seule
-              // entrée par fonctionnalité (motif PR #151).
-              EmptyState(
-                icone: const IconeLucide(nom: 'network'),                message: _recherche.text.trim().isNotEmpty
-                    ? 'Aucune annexe ne correspond à « ${_recherche.text.trim()} ».'
-                    : 'Aucune annexe rattachée.',
-              )
+              // Carte vide retirée (correction web27) : quand il n'y
+              // a pas d'annexe, rien ne s'affiche au milieu. Pour
+              // une recherche sans résultat, une simple ligne de
+              // texte suffit, pas une carte.
+              if (_recherche.text.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Aucune annexe ne correspond à « ${_recherche.text.trim()} ».',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                )
+              else
+                const SizedBox.shrink()
             else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

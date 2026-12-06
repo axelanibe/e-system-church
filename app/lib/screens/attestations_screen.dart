@@ -96,19 +96,19 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color:
-                      selectionne
-                          ? PaletteAdmin.violet
-                          : PaletteAdmin.surfaceDouce,
+                  // Pastille identique, sélectionnée ou non
+                  // (correction web27, point E) : la sélection ne
+                  // change que la bordure de la tuile, pas l'icône.
+                  // Avant, la tuile sélectionnée avait une icône
+                  // pleine sombre et une bordure épaisse, contre un
+                  // contour fin pour les autres.
+                  color: PaletteAdmin.surfaceDouce,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: IconeLucide(
                   nom: icone,
                   taille: 18,
-                  couleur:
-                      selectionne
-                          ? Colors.white
-                          : PaletteAdmin.violet,
+                  couleur: PaletteAdmin.violet,
                 ),
               ),
               const SizedBox(height: 6),
@@ -572,14 +572,6 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
       appBar: AppBar(title: const Text('Attestations d’actes')),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(
-              'Délivrer une attestation d’acte pastoral : baptême, '
-              'mariage, naissance.',
-              style: TextStyle(fontSize: 12.5),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Align(

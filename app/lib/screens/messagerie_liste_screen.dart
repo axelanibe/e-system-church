@@ -475,7 +475,18 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 controller: _rechercheController,
                                 decoration: const InputDecoration(
                                   hintText: 'Rechercher une conversation…',
-                                  prefixIcon: IconeLucide(nom: 'search'),
+                                  // Conteneur fixe 48 px (correction
+                                  // web27) : le préfixe impose 48 px
+                                  // minimum à son enfant, ce qui
+                                  // gonflait la loupe à 48 px.
+                                  prefixIcon: SizedBox(
+                                    width: 48,
+                                    height: 48,
+                                    child: Center(
+                                      child: IconeLucide(
+                                          nom: 'search', taille: 16),
+                                    ),
+                                  ),
                                 ),
                                 textInputAction: TextInputAction.search,
                                 onChanged:

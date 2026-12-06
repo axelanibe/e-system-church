@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 /// initiales sinon, repli sur erreur de chargement). Ces tests figent ce
 /// comportement : avec logo, l'avatar porte l'image réseau ; sans logo,
 /// il porte les initiales ; l'URL relative est résolue sur l'API.
+/// Sigle sans accent (correction web27, point I) : « Ministère
+/// Évangélique Charismatique » donne « MEC », pas « MÉ ».
 
 Church _eglise({String? logoUrl}) => Church.fromJson({
       'id': 'eglise-1',
@@ -34,7 +36,7 @@ void main() {
 
   testWidgets('ChurchAvatar sans logo : initiales affichées', (tester) async {
     await tester.pumpWidget(_arbre(ChurchAvatar(church: _eglise())));
-    expect(find.text('MÉ'), findsOneWidget);
+    expect(find.text('MEC'), findsOneWidget);
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
     expect(avatar.backgroundImage, isNull);
   });
@@ -81,6 +83,6 @@ void main() {
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
     expect(avatar.foregroundImage, isA<NetworkImage>());
     expect(avatar.backgroundImage, isNull);
-    expect(find.text('MÉ'), findsOneWidget);
+    expect(find.text('MEC'), findsOneWidget);
   });
 }

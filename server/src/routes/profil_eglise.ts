@@ -16,7 +16,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 /**
  * Module 13 — Identité visuelle, présentation et simplicité.
  *
- * POST  /eglises/:id/logo        — téléversement du logo (PNG/JPG, ≤ 2 Mo),
+ * POST  /eglises/:id/logo        — téléversement du logo (PNG/JPG, ≤ 25 Mo),
  *                                   stocké côté serveur sous server/uploads/logos/.
  * GET   /logos/:fichier          — service du fichier logo (public).
  * GET   /eglises/:code/presentation — page publique de l'église (par code unique).
@@ -26,7 +26,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  */
 
 const LOGOS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "uploads", "logos");
-const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 Mo
+const MAX_LOGO_BYTES = 25 * 1024 * 1024; // 25 Mo
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
@@ -107,7 +107,7 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         if (buffer.length === 0 || buffer.length > MAX_LOGO_BYTES) {
           return reply.code(400).send({
             error: "invalid_input",
-            message: "Image invalide ou trop lourde (2 Mo maximum).",
+            message: "Image invalide ou trop lourde (25 Mo maximum).",
           });
         }
         const ext = detectImage(buffer);
