@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 66 noms Lucide de la maquette sont définis',
+    testWidgets('les 76 noms Lucide de la maquette sont définis',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -117,6 +117,16 @@ void main() {
           'droplets',
           'heart',
           'cake',
+          'trending-up',
+          'trending-down',
+          'hand-coins',
+          'languages',
+          'book',
+          'chevron-left',
+          'graduation-cap',
+          'flashlight',
+          'baby',
+          'bell-ring',
         },
       );
     });

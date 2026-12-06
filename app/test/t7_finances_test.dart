@@ -393,12 +393,15 @@ void main() {
         ),
       );
       expect(find.text('Wave'), findsOneWidget);
-      expect(find.text('Écart'), findsOneWidget);
+      expect(find.text('WAVE'), findsOneWidget);
+      expect(find.text('Écart : 10 000 FCFA'), findsOneWidget);
+      expect(find.text('Attendu (API / Bordereau)'), findsOneWidget);
+      expect(find.text('Validé en comptabilité'), findsOneWidget);
       expect(find.textContaining('10 000'), findsWidgets);
     });
 
     testWidgets(
-        'RapprochementCanalTile sans alerte n’affiche pas la puce Écart',
+        'RapprochementCanalTile sans alerte affiche la pastille Écart à 0',
         (tester) async {
       const ligne = LigneRapprochement(
         canal: 'especes',
@@ -419,7 +422,9 @@ void main() {
         ),
       );
       expect(find.text('Espèces'), findsOneWidget);
-      expect(find.text('Écart'), findsNothing);
+      expect(find.text('CASH'), findsOneWidget);
+      expect(find.text('Écart : 0 FCFA'), findsOneWidget);
+      expect(find.text('50 000 FCFA'), findsNWidgets(2));
     });
   });
 }

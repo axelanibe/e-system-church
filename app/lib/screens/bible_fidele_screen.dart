@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/bible.dart';
 import '../models/ecole_biblique.dart';
 import '../services/api_service.dart';
@@ -312,7 +315,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                               subtitle: Text(
                                   '${livre.chapitres} chapitres'),
                               trailing: _livreChoisi?.code == livre.code
-                                  ? const Icon(Icons.check)
+                                  ? const IconeLucide(nom: 'check')
                                   : null,
                               onTap: () =>
                                   Navigator.of(context).pop(livre),
@@ -397,7 +400,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                         ListTile(
                           title: Text('Chapitre $n'),
                           trailing: _chapitreChoisi == n
-                              ? const Icon(Icons.check)
+                              ? const IconeLucide(nom: 'check')
                               : null,
                           onTap: () => Navigator.of(context).pop(n),
                         ),
@@ -485,7 +488,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: () => _reprendreLecture(position),
-                          icon: const Icon(Icons.menu_book_outlined),
+                          icon: const IconeLucide(nom: 'book-open'),
                           label: const Text('Reprendre'),
                         ),
                       ],
@@ -556,10 +559,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(
-                              Icons.auto_stories_outlined,
-                              color: PaletteMembre.or,
-                              size: 20,
+                            const IconeLucide(
+                              nom: 'book-open',
+                              couleur: PaletteMembre.or,
+                              taille: 20,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -575,11 +578,12 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                                     ),
                               ),
                             ),
-                            Icon(
-                              _versetDeplie
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
-                              color: Colors.white,
+                            Transform.rotate(
+                              angle: _versetDeplie ? math.pi : 0,
+                              child: const IconeLucide(
+                                nom: 'chevron-down',
+                                couleur: Colors.white,
+                              ),
                             ),
                           ],
                         ),
@@ -614,7 +618,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                               backgroundColor: Colors.white,
                               foregroundColor: PaletteMembre.violetRoyal,
                             ),
-                            icon: const Icon(Icons.menu_book_outlined),
+                            icon: const IconeLucide(nom: 'book-open'),
                             label: const Text('Lire ce passage'),
                           ),
                         ],
@@ -675,9 +679,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
               style: const TextStyle(fontSize: 16),
               decoration: InputDecoration(
                 labelText: 'Rechercher dans la Bible',
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon:
+                    const IconeLucide(nom: 'search', taille: 16),
                 suffixIcon: IconButton(
-                  icon: const Icon(Icons.search),
+                  icon: const IconeLucide(nom: 'search', taille: 16),
                   tooltip: 'Rechercher',
                   onPressed: _lancerRechercheTexte,
                 ),
@@ -699,7 +704,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                   }
                   if (snapshot.hasError) {
                     return EmptyState(
-                      icon: Icons.error_outline,
+                      icone: const IconeLucide(
+                          nom: 'book-open', taille: 26),
                       message:
                           'Impossible de charger la Bible : ${snapshot.error}',
                     );
@@ -761,7 +767,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _ouvrirConcordance,
-                    icon: const Icon(Icons.translate_outlined),
+                    icon: const IconeLucide(nom: 'languages'),
                     label: const Text(
                       'Concordance Strong',
                       maxLines: 1,
@@ -773,7 +779,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _ouvrirDictionnaire,
-                    icon: const Icon(Icons.book_outlined),
+                    icon: const IconeLucide(nom: 'book'),
                     label: const Text(
                       'Dictionnaire',
                       maxLines: 1,
@@ -803,7 +809,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
               child: OutlinedButton.icon(
                 onPressed:
                     _chapitreChoisi > 1 ? _chapitrePrecedent : null,
-                icon: const Icon(Icons.chevron_left),
+                icon: const IconeLucide(nom: 'chevron-left'),
                 label: const Text('Précédent'),
               ),
             ),
@@ -813,7 +819,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                 onPressed: _chapitreChoisi < livre.chapitres
                     ? _chapitreSuivant
                     : null,
-                icon: const Icon(Icons.chevron_right),
+                icon: const IconeLucide(nom: 'chevron-right'),
                 label: const Text('Suivant'),
               ),
             ),
@@ -850,14 +856,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
         }
         if (snapshot.hasError) {
           return EmptyState(
-            icon: Icons.error_outline,
+            icone: const IconeLucide(nom: 'search', taille: 26),
             message: 'Recherche impossible : ${snapshot.error}',
           );
         }
         final resultats = snapshot.data ?? [];
         if (resultats.isEmpty) {
           return const EmptyState(
-            icon: Icons.search_off_outlined,
+            icone: IconeLucide(nom: 'search', taille: 26),
             message: 'Aucun passage trouvé.',
           );
         }
@@ -885,7 +891,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                     ),
                     subtitle: Text(r.reference,
                         style: const TextStyle(fontSize: 11.5)),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing:
+                        const IconeLucide(nom: 'chevron-right'),
                     onTap: () => _ouvrirResultat(r),
                   ),
                 )),
@@ -907,14 +914,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
         }
         if (snapshot.hasError) {
           return EmptyState(
-            icon: Icons.error_outline,
+            icone: const IconeLucide(nom: 'book-open', taille: 26),
             message: 'Impossible de charger ce chapitre : ${snapshot.error}',
           );
         }
         final chapitre = snapshot.data;
         if (chapitre == null) {
           return const EmptyState(
-            icon: Icons.menu_book_outlined,
+            icone: IconeLucide(nom: 'book-open', taille: 26),
             message: 'Chapitre introuvable.',
           );
         }
@@ -995,14 +1002,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                 }
                 if (snapshot.hasError) {
                   return const EmptyState(
-                    icon: Icons.school_outlined,
+                    icone: IconeLucide(nom: 'graduation-cap', taille: 26),
                     message: 'Cours indisponibles.',
                   );
                 }
                 final cours = snapshot.data ?? const <CoursEcole>[];
                 if (cours.isEmpty) {
                   return const EmptyState(
-                    icon: Icons.school_outlined,
+                    icone: IconeLucide(nom: 'graduation-cap', taille: 26),
                     message: 'Aucun cours publié. Les cours créés par la '
                         'structure apparaîtront ici, leçon par leçon.',
                   );
@@ -1012,12 +1019,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                     for (final c in cours.take(3))
                       Card(
                         child: ListTile(
-                          leading: const Icon(Icons.school_outlined),
+                          leading:
+                              const IconeLucide(nom: 'graduation-cap'),
                           title: Text(c.titre,
                               style: const TextStyle(fontSize: 13.5)),
                           subtitle: Text(c.niveauLabel,
                               style: const TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing:
+                              const IconeLucide(nom: 'chevron-right'),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) =>
@@ -1033,7 +1042,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                           builder: (_) => const EcoleBibliqueScreen(),
                         ),
                       ),
-                      icon: const Icon(Icons.school_outlined),
+                      icon: const IconeLucide(nom: 'graduation-cap'),
                       label: const Text('Ouvrir l’école biblique',
                           style: TextStyle(fontSize: 13.5)),
                     ),
@@ -1111,7 +1120,7 @@ class _BoutonSelecteur extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.unfold_more, size: 16),
+            const IconeLucide(nom: 'chevron-down', taille: 16),
           ],
         ),
       ),

@@ -288,42 +288,39 @@ class _ModulesScreenState extends State<ModulesScreen> {
       appBar: widget.sansAppBar
           ? null
           : AppBar(title: const Text('Modules de l’église')),
-      // Un seul défilement : recherche, épinglés et groupes dans le
-      // même CustomScrollView, sans défilement imbriqué. E5. La vue
-      // n'a pas de titre propre (maquette, écran 21) : le titre
-      // vient de l'en-tête clair de la coquille.
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          // Maquette, écran 21 : 2 colonnes, sur mobile comme sur
-          // bureau (correction écarts web20 : 3 colonnes sur bureau
-          // avant). Largeur bornée à 760 px et centrée : sans borne,
-          // les tuiles devenaient des rectangles presque vides de
-          // plus de 600 px de large sur bureau.
-          const crossAxisCount = 2;
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: CustomScrollView(
+      // Un seul défilement : titre, recherche, épinglés et groupes
+      // dans le même CustomScrollView, sans défilement imbriqué. E5.
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: PaletteAdmin.bordure),
-                    borderRadius:
-                        BorderRadius.circular(AppRadii.lg),
-                  ),
-                  child: searchField(
-                    controller: _rechercheController,
-                    onChanged: (v) => setState(
-                      () => _query = v.trim().toLowerCase(),
+              // Titre dans le contenu (point 1), 17 px violet gras.
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Text(
+                    'Services',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteAdmin.violet,
                     ),
-                    label: 'Rechercher un module',
-                    // Maquette ESC (T2 icônes) : SVG recherche.
-                    iconePrefixe: const IconeLucide(nom: 'search'),
-                    dansCarte: true,
+                  ),
+                ),
+              ),
+              // Recherche en champ blanc seul (point 9), pas dans
+              // une carte.
+              SliverToBoxAdapter(
+                child: searchField(
+                  controller: _rechercheController,
+                  onChanged: (v) =>
+                      setState(() => _query = v.trim().toLowerCase()),
+                  label: 'Rechercher un module',
+                  // Maquette ESC (T2 icônes) : SVG recherche, 16 px.
+                  iconePrefixe: const IconeLucide(
+                    nom: 'search',
+                    taille: 16,
                   ),
                 ),
               ),
@@ -340,7 +337,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
                         color: PaletteAdmin.ambre,
                       ),
                     ),
-                    enfant: _grille(crossAxisCount, epingles),
+                    enfant: _grille(epingles),
                   ),
                 ),
               for (final (titre, modules) in groupes)
@@ -349,7 +346,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
                     child: _carteSection(
                       context,
                       titre,
-                      enfant: _grille(crossAxisCount, modules),
+                      enfant: _grille(modules),
                     ),
                   ),
               if (aucunResultat)
@@ -363,24 +360,21 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   ),
                 ),
             ],
-              ),
-            ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 
-  /// Carte blanche d'une section (maquette, écran 21) : bordure
-  /// #E7E1F2, rayon 16, padding 14, titre 11 px majuscules.
-  /// Le titre des épinglés est violet, celui des groupes est atténué.
+  /// Carte blanche d'une section (maquette) : bordure
+  /// #E7E1F2, rayon 16, padding 14, titre 12 px majuscules violet
+  /// pour tous les groupes, épinglés comme les autres.
   Widget _carteSection(
     BuildContext context,
     String titre, {
     Widget? pastille,
     required Widget enfant,
   }) {
-    final epingles = pastille != null;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       padding: const EdgeInsets.all(14),
@@ -399,13 +393,11 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   titre.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: const TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.8,
-                    color: epingles
-                        ? PaletteAdmin.violet
-                        : PaletteAdmin.texteAttenue,
+                    color: PaletteAdmin.violet,
                   ),
                 ),
               ),
@@ -430,39 +422,29 @@ class _ModulesScreenState extends State<ModulesScreen> {
     );
   }
 
-  /// Grille de cartes d'un groupe (ou des épinglés), dans la carte
-  /// blanche de la section (maquette, écran 21 : 2 colonnes,
-  /// écart 10 px).
-  Widget _grille(
-    int crossAxisCount,
-    List<(String, String, String, String)> modules,
-  ) {
-    return GridView.count(
-      crossAxisCount: crossAxisCount,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      // Tuiles avec icône (maquette Charismatic OS) : 1,6 en
-      // 2 colonnes.
-      childAspectRatio: 1.6,
+  /// Lignes pleine largeur d'un groupe (ou des épinglés), dans la
+  /// carte blanche de la section (point 9 : une seule colonne,
+  /// marge 12 px entre les lignes, plus de grille 2 colonnes).
+  Widget _grille(List<(String, String, String, String)> modules) {
+    return Column(
       children: [
-        for (final (cible, titre, description, icone) in modules)
+        for (var i = 0; i < modules.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
           _carteModule(
             context,
-            cible,
-            titre,
-            description,
-            icone,
+            modules[i].$1,
+            modules[i].$2,
+            modules[i].$3,
+            modules[i].$4,
           ),
+        ],
       ],
     );
   }
 
-  /// Une tuile de la grille (maquette Charismatic OS) : fond
-  /// #F8F6FC, bordure #E7E1F2, rayon 12, padding 10, icône dans
-  /// une pastille douce à gauche du nom 12,5 px gras violet,
-  /// description 11 px atténuée.
+  /// Une ligne pleine largeur (maquette) : carte blanche, pastille
+  /// 40x40 #F3EEFA avec icône 18 px violette, nom 12,5 px gras
+  /// violet, description 11 px, flèche chevron-right 16 px à droite.
   Widget _carteModule(
     BuildContext context,
     String cible,
@@ -472,7 +454,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: PaletteAdmin.fond,
+        color: Colors.white,
         border: Border.all(color: PaletteAdmin.bordure),
         borderRadius: BorderRadius.circular(AppRadii.md),
       ),
@@ -480,54 +462,55 @@ class _ModulesScreenState extends State<ModulesScreen> {
         borderRadius: BorderRadius.circular(AppRadii.md),
         onTap: () => _ouvrir(context, cible),
         child: Padding(
-          // Maquette, écran 21 : 10 px.
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(12),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: PaletteAdmin.surfaceDouce,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: IconeLucide(
-                      nom: icone,
-                      taille: 18,
-                      couleur: PaletteAdmin.violet,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: PaletteAdmin.surfaceDouce,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: IconeLucide(
+                  nom: icone,
+                  taille: 18,
+                  couleur: PaletteAdmin.violet,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       titre,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      // Maquette, écran 21 : 12,5 px.
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12.5,
                         color: PaletteAdmin.violet,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Expanded(
-                child: Text(
-                  description,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  // Maquette, écran 21 : 11 px.
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: PaletteAdmin.texteAttenue,
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: PaletteAdmin.texteAttenue,
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+              const SizedBox(width: 8),
+              const IconeLucide(
+                nom: 'chevron-right',
+                taille: 16,
+                couleur: PaletteAdmin.texteAttenue,
               ),
             ],
           ),

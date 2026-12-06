@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/finances.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -198,16 +199,25 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // Poussé : une route poussée n’hérite pas du thème local de la
+    // coquille, l’écran s’enveloppe lui-même dans le thème admin
+    // (correction écarts web25).
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
     if (!state.canReadFinances) {
-      return Scaffold(
+      return Theme(
+        data: themeAdmin,
+        child: Scaffold(
         appBar: AppBar(title: const Text('Comptes bancaires')),
         body: const EmptyState(
           icon: Icons.lock_outline,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
+        ),
       );
     }
-    return Scaffold(
+    return Theme(
+      data: themeAdmin,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Comptes bancaires')),
       body: FutureBuilder<List<CompteBancaire>>(
         future: _future,
@@ -271,10 +281,15 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
       floatingActionButton: state.canManageFinances
           ? FloatingActionButton.extended(
               onPressed: () => _editer(),
+              // Maquette Charismatic : bouton principal violet fond,
+              // texte blanc (et non or du thème).
+              backgroundColor: PaletteAdmin.violet,
+              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: const Text('Nouveau compte'),
             )
           : null,
+      ),
     );
   }
 }

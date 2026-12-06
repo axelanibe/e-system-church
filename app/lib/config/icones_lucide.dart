@@ -145,6 +145,26 @@ abstract final class IconesLucide {
 
   static const String cake = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8" /> <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1" /> <path d="M2 21h20" /> <path d="M7 8v3" /> <path d="M12 8v3" /> <path d="M17 8v3" /> <path d="M7 4h.01" /> <path d="M12 4h.01" /> <path d="M17 4h.01" /> </svg>';
 
+  static const String baby = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" /> <path d="M15 12h.01" /> <path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" /> <path d="M9 12h.01" /> </svg>';
+
+  static const String bellRing = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M22 8c0-2.3-.8-4.3-2-6" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /> <path d="M4 2C2.8 3.7 2 5.7 2 8" /> </svg>';
+
+  static const String trendingUp = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /> </svg>';
+
+  static const String trendingDown = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M16 17h6v-6" /> <path d="m22 17-8.5-8.5-5 5L2 7" /> </svg>';
+
+  static const String handCoins = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17" /> <path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" /> <path d="m2 16 6 6" /> <circle cx="16" cy="9" r="2.9" /> <circle cx="6" cy="5" r="3" /> </svg>';
+
+  static const String languages = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m5 8 6 6" /> <path d="m4 14 6-6 2-3" /> <path d="M2 5h12" /> <path d="M7 2h1" /> <path d="m22 22-5-10-5 10" /> <path d="M14 18h6" /> </svg>';
+
+  static const String book = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /> </svg>';
+
+  static const String chevronLeft = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m15 18-6-6 6-6" /> </svg>';
+
+  static const String graduationCap = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /> <path d="M22 10v6" /> <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /> </svg>';
+
+  static const String flashlight = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 13v1" /> <path d="M17 2a1 1 0 0 1 1 1v4a3 3 0 0 1-.6 1.8l-.6.8A4 4 0 0 0 16 12v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-8a4 4 0 0 0-.8-2.4l-.6-.8A3 3 0 0 1 6 7V3a1 1 0 0 1 1-1z" /> <path d="M6 6h12" /> </svg>';
+
   /// Accès par nom Lucide (kebab), utilisé par [IconeLucide].
   static const Map<String, String> parNom = {
     'menu': menu,
@@ -213,6 +233,16 @@ abstract final class IconesLucide {
     'droplets': droplets,
     'heart': heart,
     'cake': cake,
+    'baby': baby,
+    'bell-ring': bellRing,
+    'trending-up': trendingUp,
+    'trending-down': trendingDown,
+    'hand-coins': handCoins,
+    'languages': languages,
+    'book': book,
+    'chevron-left': chevronLeft,
+    'graduation-cap': graduationCap,
+    'flashlight': flashlight,
   };
 }
 

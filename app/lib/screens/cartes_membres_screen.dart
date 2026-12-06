@@ -73,7 +73,12 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de la
+    // coquille, l’écran s’enveloppe lui-même dans le thème admin
+    // (correction écarts web25).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Cartes des membres')),
       body: !state.isAdmin
           ? const EmptyState(
@@ -151,6 +156,7 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
                 );
               },
             ),
+      ),
     );
   }
 }

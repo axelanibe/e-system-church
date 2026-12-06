@@ -30,7 +30,10 @@ import '../widgets/dialog_helpers.dart';
 /// titre « Départements », le logo ESC et le bouton de menu sont déjà
 /// dans l'en-tête clair de la coque (HomeScreen), on ne les duplique
 /// pas ici : pas d'AppBar propre, pas de pastille logo, pas de barre
-/// de navigation du bas (la coque les fournit déjà).
+/// de navigation du bas (la coque les fournit déjà). Intégré dans
+/// l'écran Membres (masquerCreation), pas de bande violette propre :
+/// l'écran Membres a déjà ses onglets Familles et Cellules en haut,
+/// la recherche reste en champ blanc seul (point 10).
 class FamillesScreen extends StatefulWidget {
   final bool masquerCreation;
   final int? ongletUnique;
@@ -359,7 +362,7 @@ class _FamillesScreenState extends State<FamillesScreen> {
                     taille: 40,
                   ),
                   message: snapshot.data!.isEmpty
-                      ? 'Aucune famille'
+                      ? 'Aucune famille.'
                       : 'Aucune famille ne correspond à la recherche.',
                   // Maquette écran 4 : la piste vers le bouton
                   // + Famille, seulement quand il est affiché.
@@ -482,104 +485,130 @@ class _FamillesScreenState extends State<FamillesScreen> {
     );
   }
 
+  /// Champ de recherche Familles / Cellules. Dans la bande violette
+  /// (écran Départements), fond blanc sans bordure, ombre douce ;
+  /// intégré dans Membres, champ blanc seul avec bordure (point 10).
+  Widget _champRecherche() {
+    final integreMembres = widget.masquerCreation;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border:
+            integreMembres
+                ? Border.all(color: PaletteAdmin.bordure)
+                : null,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow:
+            integreMembres
+                ? null
+                : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _query = v.trim()),
+        style: const TextStyle(color: PaletteAdmin.violet),
+        decoration: InputDecoration(
+          hintText:
+              _tab == 0
+                  ? 'Rechercher une famille...'
+                  : 'Rechercher une cellule...',
+          hintStyle: TextStyle(
+            color: PaletteAdmin.violet.withValues(alpha: 0.7),
+            fontSize: 16,
+          ),
+          // Maquette ESC (T2 icônes) : SVG recherche.
+          prefixIcon: IconeLucide(
+            nom: 'search',
+            couleur: PaletteAdmin.violet.withValues(alpha: 0.7),
+            taille: 20,
+          ),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: true,
+          fillColor: Colors.transparent,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 14,
+            horizontal: 16,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Onglet unique (écran Départements) : pas de barre d'onglets
     // propre ni de défilement entre Familles et Cellules.
     final unique = widget.ongletUnique;
+    // Intégré dans Membres (masquerCreation) : pas de bande violette
+    // propre, l'écran Membres a déjà ses onglets Familles et Cellules
+    // en haut (point 10). Sans barre d'onglets, pas de défilement
+    // entre Familles et Cellules non plus.
+    final integreMembres = widget.masquerCreation;
+    // Recherche masquée quand l'onglet courant est vide.
+    final rechercheVisible =
+        !(_tab == 0 ? _famillesVides : _cellulesVides);
     return DefaultTabController(
       length: 2,
       initialIndex: unique ?? 0,
       child: Scaffold(
         body: Column(
           children: [
+            // Recherche seule, sans bande violette ni TabBar, quand
+            // l'écran est intégré dans Membres.
+            if (integreMembres && rechercheVisible)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: _champRecherche(),
+              ),
             // Bandeau violet (maquette d'Axel) : onglets Familles /
             // Cellules avec indicateur or, puis recherche blanche
             // arrondie. Le titre, le logo et le menu sont déjà dans
             // l'en-tête clair de la coque.
-            Container(
-              color: PaletteAdmin.violet,
-              child: Column(
-                children: [
-                  if (unique == null)
-                    TabBar(
-                      onTap: (i) => setState(() {
-                        _tab = i;
-                        _query = '';
-                        _searchController.clear();
-                      }),
-                      indicatorColor: PaletteAdmin.or,
-                      indicatorWeight: 3,
-                      labelColor: Colors.white,
-                      unselectedLabelColor: Colors.white60,
-                      labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13.5,
-                      ),
-                      unselectedLabelStyle: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 13.5,
-                      ),
-                      tabs: const [
-                        Tab(text: 'Familles'),
-                        Tab(text: 'Cellules'),
-                      ],
-                    ),
-                  // Recherche masquée quand l'onglet courant est vide.
-                  if (!(_tab == 0 ? _famillesVides : _cellulesVides))
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+            if (!integreMembres)
+              Container(
+                color: PaletteAdmin.violet,
+                child: Column(
+                  children: [
+                    if (unique == null)
+                      TabBar(
+                        onTap: (i) => setState(() {
+                          _tab = i;
+                          _query = '';
+                          _searchController.clear();
+                        }),
+                        indicatorColor: PaletteAdmin.or,
+                        indicatorWeight: 3,
+                        labelColor: Colors.white,
+                        unselectedLabelColor: Colors.white60,
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
                         ),
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (v) =>
-                              setState(() => _query = v.trim()),
-                          style: const TextStyle(
-                            color: PaletteAdmin.violet,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: _tab == 0
-                                ? 'Rechercher une famille...'
-                                : 'Rechercher une cellule...',
-                            hintStyle: TextStyle(
-                              color: PaletteAdmin.violet
-                                  .withValues(alpha: 0.7),
-                              fontSize: 16,
-                            ),
-                            // Maquette ESC (T2 icônes) : SVG recherche.
-                            prefixIcon: IconeLucide(
-                              nom: 'search',
-                              couleur: PaletteAdmin.violet
-                                  .withValues(alpha: 0.7),
-                              taille: 20,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: true,
-                            fillColor: Colors.transparent,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                              horizontal: 16,
-                            ),
-                          ),
+                        unselectedLabelStyle: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13.5,
                         ),
+                        tabs: const [
+                          Tab(text: 'Familles'),
+                          Tab(text: 'Cellules'),
+                        ],
                       ),
-                    ),
-                ],
+                    if (rechercheVisible)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: _champRecherche(),
+                      ),
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: FutureBuilder<MemberPage>(
                 future: _membresFuture,
@@ -595,9 +624,10 @@ class _FamillesScreenState extends State<FamillesScreen> {
                   }
                   final membres = snapshot.data!.membres;
                   return TabBarView(
-                    physics: unique == null
-                        ? null
-                        : const NeverScrollableScrollPhysics(),
+                    physics:
+                        (unique == null && !integreMembres)
+                            ? null
+                            : const NeverScrollableScrollPhysics(),
                     children: [
                       _famillesTab(membres),
                       _cellulesTab(membres),

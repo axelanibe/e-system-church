@@ -166,9 +166,9 @@ void main() {
       // Ordre maquette : héros, chiffres, résumé, actions.
       expect(find.text('Culte du jour'), findsOneWidget);
       expect(find.text('CHIFFRES DE MON ÉGLISE'), findsOneWidget);
-      expect(find.text('RÉSUMÉ FINANCIER'), findsOneWidget);
+      expect(find.text('Synthèse financière'), findsOneWidget);
       // 4 actions rapides, chacune vers son écran existant.
-      expect(find.text('Nouveau culte'), findsOneWidget);
+      expect(find.text('Culte'), findsOneWidget);
       expect(find.text('Dîme / Don'), findsOneWidget);
       expect(find.text('Check-in'), findsOneWidget);
       expect(find.text('Nouvelle annonce'), findsNothing);

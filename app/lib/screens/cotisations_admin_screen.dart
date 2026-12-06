@@ -166,16 +166,25 @@ class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // Poussé : une route poussée n’hérite pas du thème local de la
+    // coquille, l’écran s’enveloppe lui-même dans le thème admin
+    // (correction écarts web25).
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
     if (!state.canReadFinances) {
-      return Scaffold(
+      return Theme(
+        data: themeAdmin,
+        child: Scaffold(
         appBar: AppBar(title: const Text('Cotisations')),
         body: const EmptyState(
           icon: Icons.lock_outline,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
+        ),
       );
     }
-    return Scaffold(
+    return Theme(
+      data: themeAdmin,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Cotisations')),
       body: FutureBuilder<SuiviCotisations>(
         future: _future,
@@ -204,23 +213,22 @@ class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Montant fixé par l’église',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            if (state.canManageFinances)
-                              OutlinedButton(
-                                onPressed: () => _modifierConfig(config),
-                                child: Text(config == null
-                                    ? 'Fixer le montant'
-                                    : 'Modifier'),
-                              ),
-                          ],
+                        // Titre sur sa propre ligne, bouton en
+                        // dessous, largeur bornée : en ligne, le
+                        // bouton écrasait le titre.
+                        const Text(
+                          'Montant fixé par l’église',
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
+                        if (state.canManageFinances) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: () => _modifierConfig(config),
+                            child: Text(config == null
+                                ? 'Fixer le montant'
+                                : 'Modifier'),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         if (config == null)
                           const Text(
@@ -333,10 +341,15 @@ class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
       floatingActionButton: state.canManageFinances
           ? FloatingActionButton.extended(
               onPressed: _nouvelleCotisation,
+              // Maquette Charismatic : bouton principal violet fond,
+              // texte blanc (et non or du thème).
+              backgroundColor: PaletteAdmin.violet,
+              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: const Text('Nouvelle cotisation'),
             )
           : null,
+      ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/config/icones_lucide.dart';
 import 'package:esystem_church/models/messagerie.dart';
 import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/messagerie_conversation_screen.dart';
@@ -19,8 +20,8 @@ import 'faux_donnees.dart';
 /// thème admin complet, fond #F8F6FC, pastille rail or #E5A910,
 /// avatar église #2D0A5E, Messagerie hors de la barre du bas (seule
 /// entrée : le bouton en en-tête), Modules harmonisés sur la maquette
-/// (tuiles fond #F8F6FC, sans icône), avatar de conversation violet
-/// plein, initiales blanches.
+/// (tuiles blanches, pastille et chevron, audit 6 déc. 2026, point 9),
+/// avatar de conversation violet plein, initiales blanches.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -216,18 +217,34 @@ void main() {
   });
 
   group('Modules harmonisés sur la maquette', () {
-    testWidgets('tuiles fond #F8F6FC, sans icône ni chevron', (tester) async {
+    testWidgets('tuiles blanches, pastille et chevron (audit 6 déc., point 9)',
+        (tester) async {
       await _pomper(tester, const ModulesScreen());
       await _defilerJusqua(tester, find.text('Départements'));
       expect(find.text('Tous les modules'), findsNothing);
-      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      // Carte blanche, pastille 40x40 #F3EEFA, icône 18 px violette,
+      // chevron à droite 16 px (maquette Charismatic, point 9).
       final tuile = find.byWidgetPredicate(
         (w) =>
             w is Container &&
             w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == PaletteAdmin.fond,
+            (w.decoration as BoxDecoration).color == Colors.white,
       );
       expect(tuile, findsWidgets);
+      final pastille = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color ==
+                PaletteAdmin.surfaceDouce,
+      );
+      expect(pastille, findsWidgets);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is IconeLucide && w.nom == 'chevron-right',
+        ),
+        findsWidgets,
+      );
       final titre = tester.widget<Text>(find.text('Départements'));
       expect(titre.style?.color, PaletteAdmin.violet);
       expect(titre.style?.fontSize, 12.5);

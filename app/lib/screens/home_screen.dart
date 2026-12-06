@@ -10,17 +10,16 @@ import '../state/app_state.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/bouton_messagerie_entete.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_clair.dart';
-import '../widgets/selecteur_eglise_entete.dart';
 import '../widgets/short_drawer.dart';
 import 'assistant_fidele_screen.dart';
 import 'bible_fidele_screen.dart';
-import 'ecole_biblique_screen.dart';
 import 'dashboard_screen.dart';
-import 'messagerie_liste_screen.dart';
-import 'modules_screen.dart';
+import 'ecole_biblique_screen.dart';
 import 'finances_screen.dart';
 import 'membres_screen.dart';
+import 'messagerie_liste_screen.dart';
+import 'modules_screen.dart';
+import 'notifications_screen.dart';
 
 /// Coquille principale après connexion : 5 destinations.
 /// Écrans larges (≥ 900 px) : rail latéral ; écrans étroits : barre
@@ -31,9 +30,11 @@ import 'membres_screen.dart';
 /// ne s'affiche plus sur le tableau de bord : accès unique
 /// par le tiroir. La Messagerie n'est plus
 /// un onglet (décision d'Axel, 30 nov. 2026) : elle s'ouvre
-/// seulement par le bouton en en-tête. L'en-tête clair est
-/// au-dessus de l'écran. Le tiroir court ne montre que l'église
-/// courante, « Changer d'église » ouvre l'écran dédié « Mes églises »
+/// seulement par le bouton en en-tête. L'en-tête sobre est
+/// au-dessus de l'écran : hamburger, monogramme ESC, nom de
+/// l'église, Messagerie et cloche, sans titre d'écran. Le
+/// tiroir court ne montre que l'église courante, « Changer
+/// d'église » ouvre l'écran dédié « Mes églises »
 /// (paginé et cherchable), et il ne garde que trois sections
 /// (maquette Charismatic, 6 déc. 2026) : Réseau & publications
 /// (Mes annexes, Annonces récentes), Outils
@@ -107,17 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
         (onglet: onglet, serie: _serieDemandeMembres++);
     _aller(2);
   }
-
-  static const _titles = [
-    'Accueil administrateur',
-    'Bible et école biblique',
-    'Membres et familles',
-    'Finances',
-    'Services',
-  ];
-
-  // Tailles de titre par onglet (maquette, écrans 19, 1, 2, 21).
-  static const _taillesTitre = [19.0, 19.0, 23.0, 21.0, 19.0];
 
   /// Chaque écran reçoit une clé liée à l'église active : après une
   /// bascule d'église, HomeScreen reste monté et les écrans garderaient
@@ -193,43 +183,58 @@ class _HomeScreenState extends State<HomeScreen> {
     ).then((_) => _chargerNonLus());
   }
 
+  /// Ouvrir les Notifications, comme le tiroir court : la page
+  /// poussée n'hérite pas du thème local de la coquille, elle est
+  /// donc enveloppée dans le thème admin ici.
+  void _ouvrirNotifications() {
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Theme(
+          data: themeAdmin,
+          child: const NotificationsScreen(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final wide = MediaQuery.of(context).size.width >= 900;
 
     // Libellés courts, une ligne : « Accueil », « Bible »,
-    // « Membres », « Finances », « Services ». Les titres complets
-    // restent dans _titles. Chaque module est joignable par le tiroir, une
-    // seule entrée par fonctionnalité, jamais par une grille.
+    // « Membres », « Finances », « Services ». Chaque module est
+    // joignable par le tiroir, une seule entrée par
+    // fonctionnalité, jamais par une grille.
     // Maquette Charismatic (6 déc. 2026) : Accueil maison
     // (Icons.home), Services tableau de bord (Icons.dashboard).
     const destinations = [
       NavigationDestination(
-          icon: IconeLucide(nom: 'home'),
-          selectedIcon: IconeLucide(nom: 'home'),
+          icon: IconeLucide(nom: 'home', taille: 20),
+          selectedIcon: IconeLucide(nom: 'home', taille: 20),
           label: 'Accueil'),
       NavigationDestination(
-          icon: IconeLucide(nom: 'book-open'),
-          selectedIcon: IconeLucide(nom: 'book-open'),
+          icon: IconeLucide(nom: 'book-open', taille: 20),
+          selectedIcon: IconeLucide(nom: 'book-open', taille: 20),
           label: 'Bible'),
       NavigationDestination(
-          icon: IconeLucide(nom: 'users'),
-          selectedIcon: IconeLucide(nom: 'users'),
+          icon: IconeLucide(nom: 'users', taille: 20),
+          selectedIcon: IconeLucide(nom: 'users', taille: 20),
           label: 'Membres'),
       NavigationDestination(
-          icon: IconeLucide(nom: 'wallet'),
-          selectedIcon: IconeLucide(nom: 'wallet'),
+          icon: IconeLucide(nom: 'wallet', taille: 20),
+          selectedIcon: IconeLucide(nom: 'wallet', taille: 20),
           label: 'Finances'),
       NavigationDestination(
-          icon: IconeLucide(nom: 'layout-dashboard'),
-          selectedIcon: IconeLucide(nom: 'layout-dashboard'),
+          icon: IconeLucide(nom: 'layout-dashboard', taille: 20),
+          selectedIcon: IconeLucide(nom: 'layout-dashboard', taille: 20),
           label: 'Services'),
     ];
 
     // Tous les modules sont affichés pour toutes les églises (règle
     // du 11/11/2026) : plus de destination masquée.
-    final courant = _index.clamp(0, _titles.length - 1);
+    final courant = _index.clamp(0, destinations.length - 1);
 
     // Maquette ESC, correction des écarts (1er déc. 2026) : le
     // thème admin descend dans les 5 onglets (fond #F8F6FC,
@@ -260,44 +265,99 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Column(
               children: [
-                EnTeteClair(
-                  titre: _titles[courant],
-                  tailleTitre: _taillesTitre[courant],
-                  // Maquette Charismatic OS, en-tête admin : sélecteur
-                  // d'église mère et annexe, nom, code et ville de
-                  // l'église active. Il ouvre « Mes églises », qui
-                  // fait la bascule : la bascule et le bouton
-                  // Messagerie ne sont pas touchés.
-                  selecteur: const SelecteurEgliseEnTete(),
-                  // Maquette ESC (T3 en-tête) : bouton Messagerie en
-                  // en-tête sur les 5 onglets, seule entrée de la,
-                  // Messagerie (décision d'Axel, 30 nov. 2026).
-                  actions: [
-                    BoutonMessagerieEnTete(
-                      nonLus: _messagesNonLus,
-                      onPressed: _ouvrirMessagerie,
+                // En-tête sobre (maquette Charismatic OS, point 1,
+                // modèle Facebook) : blanc, hamburger en pastille,
+                // monogramme ESC, nom de l'église en petites
+                // capitales sur une ligne, Messagerie et cloche.
+                // Pas de titre d'écran, pas de sous-titre, pas de
+                // sélecteur d'église : le sélecteur vit dans le
+                // tiroir (« Changer d'église »). Les titres
+                // d'écran vivent dans le contenu de chaque écran.
+                Container(
+                  padding:
+                      const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      bottom: BorderSide(color: PaletteAdmin.bordure),
                     ),
-                  ],
-                  // Maquette ESC (T1 couleurs) : fond et bordure de
-                  // l'espace admin, l'espace membre garde ses défauts.
-                  couleurFond: PaletteAdmin.fond,
-                  couleurBordure: PaletteAdmin.bordure,
-                  // Maquette : sous-titre 12,5 px EXPL sur Membres
-                  // (« Registre des membres et des familles. ») et
-                  // sur Finances (« Contributions, caisse et clôtures
-                  // de l'église. ») ; les autres onglets n'en ont pas.
-                  sousTitre: courant == 2
-                      ? 'Registre des membres et des familles.'
-                      : courant == 3
-                          ? 'Contributions, caisse et clôtures de l’église.'
-                          : null,
-                  leading: Builder(
-                    builder: (context) => IconButton(
-                      icon: const IconeLucide(nom: 'menu'),
-                      tooltip: 'Menu',
-                      onPressed: () =>
-                          Scaffold.of(context).openDrawer(),
-                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Builder(
+                        builder: (context) => InkWell(
+                          onTap: () =>
+                              Scaffold.of(context).openDrawer(),
+                          borderRadius: BorderRadius.circular(
+                              AppRadii.md),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: PaletteAdmin.fond,
+                              border: Border.all(
+                                  color: PaletteAdmin.bordure),
+                              borderRadius: BorderRadius.circular(
+                                  AppRadii.md),
+                            ),
+                            child: const IconeLucide(
+                              nom: 'menu',
+                              taille: 20,
+                              couleur: PaletteAdmin.violet,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: PaletteAdmin.violet,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Text(
+                          'ESC',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            (state.church?.name ?? 'e-System Church')
+                                .toUpperCase(),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: PaletteAdmin.violet,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                      BoutonMessagerieEnTete(
+                        nonLus: _messagesNonLus,
+                        onPressed: _ouvrirMessagerie,
+                      ),
+                      IconButton(
+                        onPressed: _ouvrirNotifications,
+                        icon: const IconeLucide(
+                          nom: 'bell',
+                          taille: 22,
+                          couleur: PaletteAdmin.violet,
+                        ),
+                        tooltip: 'Notifications',
+                      ),
+                    ],
                   ),
                 ),
                 // T13, D04 : abonnement expiré, bandeau persistant.

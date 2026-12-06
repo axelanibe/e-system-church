@@ -182,173 +182,176 @@ class _SycebnlScreenState extends State<SycebnlScreen> {
   @override
   Widget build(BuildContext context) {
     final etats = _etats;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('États financiers SYCEBNL'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('← Retour aux finances'),
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('États financiers SYCEBNL'),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('← Retour aux finances'),
+              ),
             ),
-          ),
-          const Card(
-            color: PaletteAdmin.fond,
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Obligatoire pour les églises avec 50 millions de FCFA de ressources annuelles ou plus, dépôt en ligne avant le 30 mai. En dessous, ce dépôt n\'est pas imposé, mais l\'export reste disponible.',
-                style: TextStyle(
-                  color: PaletteAdmin.violet,
-                  fontWeight: FontWeight.w500,
+            const Card(
+              color: PaletteAdmin.fond,
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Obligatoire pour les églises avec 50 millions de FCFA de ressources annuelles ou plus, dépôt en ligne avant le 30 mai. En dessous, ce dépôt n\'est pas imposé, mais l\'export reste disponible.',
+                  style: TextStyle(
+                    color: PaletteAdmin.violet,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          const SectionTitle(title: 'Cadre de l\'export'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Acte uniforme OHADA en vigueur depuis le 1er janvier 2024. Système normal : bilan, compte de résultat, tableau des flux de trésorerie, notes annexes. Dépôt exclusivement numérique, avant le 30 mai de chaque année pour les entités concernées. Premier dépôt le 30 mai 2027, pour l\'exercice clos le 31 décembre 2026.',
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'À produire depuis votre comptabilité, aucun formulaire officiel à remplir.',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: PaletteAdmin.violet,
+            const SizedBox(height: 12),
+            const SectionTitle(title: 'Cadre de l\'export'),
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Acte uniforme OHADA en vigueur depuis le 1er janvier 2024. Système normal : bilan, compte de résultat, tableau des flux de trésorerie, notes annexes. Dépôt exclusivement numérique, avant le 30 mai de chaque année pour les entités concernées. Premier dépôt le 30 mai 2027, pour l\'exercice clos le 31 décembre 2026.',
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'À produire depuis votre comptabilité, aucun formulaire officiel à remplir.',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: PaletteAdmin.violet,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _anneeController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Année',
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
                   ),
-                  SizedBox(height: 8),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _chargement ? null : _generer,
+                  child: _chargement
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Générer'),
+                ),
+              ],
+            ),
+            if (etats != null) ...[
+              const SectionTitle(title: 'Les quatre états, système normal'),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _exporterExcel,
+                  child: const Text('Exporter en Excel'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              _carteEtat(
+                id: 'bilan',
+                titre: 'Bilan',
+                sousTitre:
+                    'L\'actif et le passif de votre église à la clôture de l\'exercice.',
+                resume: [
+                  ('Total de l\'actif', formatFcfa(etats.totalActif)),
+                  ('Total du passif', formatFcfa(etats.totalPassif)),
+                ],
+                detail: [
+                  ('Actif immobilisé', formatFcfa(etats.actifImmobilise)),
+                  ('Actif circulant', formatFcfa(etats.actifCirculant)),
+                  ('Trésorerie actif', formatFcfa(etats.tresorerieActif)),
+                  ('Fonds propres', formatFcfa(etats.fondsPropres)),
+                  ('Dettes', formatFcfa(etats.dettes)),
+                  ('Trésorerie passif', formatFcfa(etats.tresoreriePassif)),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _anneeController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Année',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
+              _carteEtat(
+                id: 'compte_resultat',
+                titre: 'Compte de résultat',
+                sousTitre:
+                    'Les produits et les charges de l\'exercice, et le résultat qui en découle.',
+                resume: [
+                  ('Total des produits', formatFcfa(etats.totalProduits)),
+                  ('Total des charges', formatFcfa(etats.totalCharges)),
+                  ('Résultat de l\'exercice', formatFcfa(etats.resultatExercice)),
+                ],
+                detail: [
+                  ('Produits d\'exploitation',
+                      formatFcfa(etats.produitsExploitation)),
+                  ('Charges d\'exploitation',
+                      formatFcfa(etats.chargesExploitation)),
+                  ('Produits financiers', formatFcfa(etats.produitsFinanciers)),
+                  ('Charges financières', formatFcfa(etats.chargesFinancieres)),
+                  ('Résultat net', formatFcfa(etats.resultatExercice)),
+                ],
               ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _chargement ? null : _generer,
-                child: _chargement
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Générer'),
+              _carteEtat(
+                id: 'flux',
+                titre: 'Tableau des flux de trésorerie',
+                sousTitre:
+                    'Les entrées et les sorties de trésorerie de l\'exercice.',
+                resume: [
+                  ('Flux des activités opérationnelles',
+                      formatFcfa(etats.fluxOperationnelles)),
+                  ('Flux des activités d\'investissement',
+                      formatFcfa(etats.fluxInvestissement)),
+                  ('Flux des activités de financement',
+                      formatFcfa(etats.fluxFinancement)),
+                  ('Variation de trésorerie',
+                      formatFcfa(etats.variationTresorerie)),
+                ],
+                detail: [
+                  ('Trésorerie à l\'ouverture',
+                      formatFcfa(etats.tresorerieOuverture)),
+                  ('Trésorerie à la clôture',
+                      formatFcfa(etats.tresorerieCloture)),
+                ],
+              ),
+              _carteEtat(
+                id: 'notes',
+                titre: 'Notes annexes',
+                sousTitre:
+                    'Les informations qui complètent et expliquent les trois autres états.',
+                resume: [
+                  ('Notes rédigées', '${etats.notesRedigees}'),
+                  ('Montants rattachés', formatFcfa(etats.montantsRattaches)),
+                ],
+                detail: [
+                  (
+                    'Aucune note pour le moment. Vos notes annexes s\'écriront ici, à partir des chiffres de votre comptabilité.',
+                    ''
+                  ),
+                ],
               ),
             ],
-          ),
-          if (etats != null) ...[
-            const SectionTitle(title: 'Les quatre états, système normal'),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: _exporterExcel,
-                child: const Text('Exporter en Excel'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _carteEtat(
-              id: 'bilan',
-              titre: 'Bilan',
-              sousTitre:
-                  'L\'actif et le passif de votre église à la clôture de l\'exercice.',
-              resume: [
-                ('Total de l\'actif', formatFcfa(etats.totalActif)),
-                ('Total du passif', formatFcfa(etats.totalPassif)),
-              ],
-              detail: [
-                ('Actif immobilisé', formatFcfa(etats.actifImmobilise)),
-                ('Actif circulant', formatFcfa(etats.actifCirculant)),
-                ('Trésorerie actif', formatFcfa(etats.tresorerieActif)),
-                ('Fonds propres', formatFcfa(etats.fondsPropres)),
-                ('Dettes', formatFcfa(etats.dettes)),
-                ('Trésorerie passif', formatFcfa(etats.tresoreriePassif)),
-              ],
-            ),
-            _carteEtat(
-              id: 'compte_resultat',
-              titre: 'Compte de résultat',
-              sousTitre:
-                  'Les produits et les charges de l\'exercice, et le résultat qui en découle.',
-              resume: [
-                ('Total des produits', formatFcfa(etats.totalProduits)),
-                ('Total des charges', formatFcfa(etats.totalCharges)),
-                ('Résultat de l\'exercice', formatFcfa(etats.resultatExercice)),
-              ],
-              detail: [
-                ('Produits d\'exploitation',
-                    formatFcfa(etats.produitsExploitation)),
-                ('Charges d\'exploitation',
-                    formatFcfa(etats.chargesExploitation)),
-                ('Produits financiers', formatFcfa(etats.produitsFinanciers)),
-                ('Charges financières', formatFcfa(etats.chargesFinancieres)),
-                ('Résultat net', formatFcfa(etats.resultatExercice)),
-              ],
-            ),
-            _carteEtat(
-              id: 'flux',
-              titre: 'Tableau des flux de trésorerie',
-              sousTitre:
-                  'Les entrées et les sorties de trésorerie de l\'exercice.',
-              resume: [
-                ('Flux des activités opérationnelles',
-                    formatFcfa(etats.fluxOperationnelles)),
-                ('Flux des activités d\'investissement',
-                    formatFcfa(etats.fluxInvestissement)),
-                ('Flux des activités de financement',
-                    formatFcfa(etats.fluxFinancement)),
-                ('Variation de trésorerie',
-                    formatFcfa(etats.variationTresorerie)),
-              ],
-              detail: [
-                ('Trésorerie à l\'ouverture',
-                    formatFcfa(etats.tresorerieOuverture)),
-                ('Trésorerie à la clôture',
-                    formatFcfa(etats.tresorerieCloture)),
-              ],
-            ),
-            _carteEtat(
-              id: 'notes',
-              titre: 'Notes annexes',
-              sousTitre:
-                  'Les informations qui complètent et expliquent les trois autres états.',
-              resume: [
-                ('Notes rédigées', '${etats.notesRedigees}'),
-                ('Montants rattachés', formatFcfa(etats.montantsRattaches)),
-              ],
-              detail: [
-                (
-                  'Aucune note pour le moment. Vos notes annexes s\'écriront ici, à partir des chiffres de votre comptabilité.',
-                  ''
-                ),
-              ],
-            ),
           ],
-        ],
-      ),
+        ),
+    ),
     );
   }
 }
