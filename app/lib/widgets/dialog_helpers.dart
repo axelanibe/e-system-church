@@ -268,7 +268,8 @@ Widget dialogDropdown<T>({
 ///
 /// [iconePrefixe] remplace la loupe Material par défaut : les vues
 /// admin passent le SVG recherche de la maquette ESC (T2 icônes),
-/// les autres vues gardent Icons.search.
+/// les autres vues gardent Icons.search. L'icône de recherche est à
+/// 16 px par défaut (point 4).
 /// Champ de recherche (maquette : dans une carte blanche, bordure
 /// #E7E1F2, rayon 16). [dansCarte] enlève la marge externe du
 /// champ, l'appelant fournit la carte.
@@ -288,7 +289,7 @@ Widget searchField({
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: iconePrefixe ?? const Icon(Icons.search),
+        prefixIcon: iconePrefixe ?? const Icon(Icons.search, size: 16),
         border: const OutlineInputBorder(),
       ),
     ),

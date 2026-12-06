@@ -66,16 +66,25 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // Poussé : une route poussée n’hérite pas du thème local de la
+    // coquille, l’écran s’enveloppe lui-même dans le thème admin
+    // (correction écarts web25).
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
     if (!state.canReadFinances) {
-      return Scaffold(
+      return Theme(
+        data: themeAdmin,
+        child: Scaffold(
         appBar: AppBar(title: const Text('Rapprochement')),
         body: const EmptyState(
           icon: Icons.lock_outline,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
+        ),
       );
     }
-    return Scaffold(
+    return Theme(
+      data: themeAdmin,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Rapprochement')),
       body: FutureBuilder<Rapprochement>(
         future: _future,
@@ -172,12 +181,16 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
           );
         },
       ),
+      ),
     );
   }
 }
 
-/// Une ligne du rapprochement : canal, attendu, caisse, et écart mis
-/// en avant quand il n'est pas nul.
+/// Une ligne du rapprochement : canal, attendu, caisse, et écart.
+/// Carte de la maquette (écran Rapprochement par canal) : pastille
+/// avec le sigle du canal, nom 12 px, pastille « Écart : … FCFA »,
+/// puis grille en deux colonnes, une valeur par ligne, en mono gras,
+/// jamais coupée au milieu d’un montant.
 class RapprochementCanalTile extends StatelessWidget {
   final LigneRapprochement ligne;
   final String devise;
@@ -190,37 +203,180 @@ class RapprochementCanalTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final teinte = _teinteCanal(ligne.canal);
     return Card(
-      child: ListTile(
-        leading: const Icon(Icons.swap_horiz),
-        title: Text(ligne.canalLabel),
-        subtitle: Text(
-          'Attendu : ${formatMontant(ligne.attenduFcfa, devise)}'
-          ' · Caisse : ${formatMontant(ligne.caisseNetFcfa, devise)}\n'
-          'Entrées confirmées : ${formatMontant(ligne.entreesConfirmeesFcfa, devise)}'
-          ' · Sorties payées : ${formatMontant(ligne.sortiesPayeesFcfa, devise)}',
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              formatMontant(ligne.ecartFcfa, devise),
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: ligne.alerte
-                    ? PaletteAdmin.rouge
-                    : PaletteAdmin.violet,
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: teinte.fond,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: teinte.texte.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    _sigleCanal(ligne.canal),
+                    style: TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: teinte.texte,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    ligne.canalLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: PaletteAdmin.texte,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ligne.alerte
+                        ? PaletteAdmin.fondRouge
+                        : PaletteAdmin.fondVert,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Écart : ${formatMontant(ligne.ecartFcfa, devise)}',
+                    style: TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: ligne.alerte
+                          ? PaletteAdmin.rouge
+                          : PaletteAdmin.vert,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: PaletteAdmin.bordure),
+                ),
+              ),
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _ValeurRapprochement(
+                      libelle: 'Attendu (API / Bordereau)',
+                      valeur: formatMontant(ligne.attenduFcfa, devise),
+                      couleurValeur: PaletteAdmin.texte,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ValeurRapprochement(
+                      libelle: 'Validé en comptabilité',
+                      valeur: formatMontant(ligne.caisseNetFcfa, devise),
+                      couleurValeur: PaletteAdmin.vert,
+                      aDroite: true,
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (ligne.alerte)
-              const StatusChip(
-                label: 'Écart',
-                color: PaletteAdmin.rouge,
-              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Sigle du canal pour la pastille de la carte de rapprochement
+/// (maquette : WAVE, OM, MTN, CASH).
+String _sigleCanal(String canal) => switch (canal) {
+  'wave' => 'WAVE',
+  'orange_money' => 'OM',
+  'mtn_momo' => 'MTN',
+  'especes' => 'CASH',
+  'virement' => 'VIR',
+  'cheque' => 'CHQ',
+  _ => 'NV',
+};
+
+/// Teinte de la pastille du canal (maquette : un ton par canal),
+/// dans la palette admin seulement.
+({Color fond, Color texte}) _teinteCanal(String canal) =>
+    switch (canal) {
+      'orange_money' || 'mtn_momo' =>
+        (fond: PaletteAdmin.orClair, texte: PaletteAdmin.ambre),
+      'especes' =>
+        (fond: PaletteAdmin.fondVert, texte: PaletteAdmin.vert),
+      _ => (fond: PaletteAdmin.surfaceDouce, texte: PaletteAdmin.violet),
+    };
+
+/// Une valeur de la grille de rapprochement : libellé 11 px, valeur
+/// en mono gras sur sa propre ligne, jamais coupée au milieu d’un
+/// montant (FittedBox : le montant se réduit au lieu de se couper).
+class _ValeurRapprochement extends StatelessWidget {
+  final String libelle;
+  final String valeur;
+  final Color couleurValeur;
+  final bool aDroite;
+
+  const _ValeurRapprochement({
+    required this.libelle,
+    required this.valeur,
+    required this.couleurValeur,
+    this.aDroite = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment:
+          aDroite ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontSize: 11,
+            color: PaletteAdmin.texteAttenue,
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment:
+              aDroite ? Alignment.centerRight : Alignment.centerLeft,
+          child: Text(
+            valeur,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: 'JetBrainsMono',
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: couleurValeur,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -232,47 +232,58 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icone != null)
-              IconTheme(
-                data: IconThemeData(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  size: 26,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: PaletteAdmin.surfaceDouce,
+                  borderRadius:
+                      BorderRadius.circular(AppRadii.md),
                 ),
-                child: icone!,
-              )
-            else
-              Icon(icon!,
-                  size: 26,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              // Maquette : titre d'état vide 14 px (15 pour .empty .et,
-              // 13 pour .emptyline) ; 14 est la valeur la plus courante.
-              style: const TextStyle(fontSize: 14),
-            ),
-            if (description != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                description!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                child: Center(
+                  child: icone != null
+                      ? IconTheme(
+                          data: const IconThemeData(
+                            color: PaletteAdmin.violet,
+                            size: 22,
+                          ),
+                          child: icone!,
+                        )
+                      : Icon(icon!,
+                          size: 22, color: PaletteAdmin.violet),
                 ),
               ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                // Maquette : titre d'état vide 14 px (15 pour .empty .et,
+                // 13 pour .emptyline) ; 14 est la valeur la plus courante.
+                style: const TextStyle(fontSize: 14),
+              ),
+              if (description != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  description!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 16),
+                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ],
             ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -342,6 +353,9 @@ class StatCard extends StatelessWidget {
   /// Nom Lucide (maquette) : quand il est donné, il remplace [icon].
   final String? iconeLucide;
   final Color? color;
+
+  /// Couleur de la valeur (maquette) : texte sombre par défaut.
+  final Color? couleurValeur;
   final String? aide;
   final String? variation;
   final VoidCallback? onTap;
@@ -355,6 +369,7 @@ class StatCard extends StatelessWidget {
     this.icon,
     this.iconeLucide,
     this.color,
+    this.couleurValeur,
     this.aide,
     this.variation,
     this.onTap,
@@ -367,7 +382,7 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = Card(
       child: Padding(
-        // Vertical 12 : la pastille d'icône de 24 px tient dans
+        // Vertical 12 : la pastille d'icône de 28 px tient dans
         // les grilles plates (ratio 1,9) sans débordement.
         padding:
             const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
@@ -397,22 +412,22 @@ class StatCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  width: 24,
-                  height: 24,
+                  width: 28,
+                  height: 28,
                   decoration: BoxDecoration(
                     color: (color ?? PaletteAdmin.violet)
                         .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: iconeLucide != null
                       ? IconeLucide(
                           nom: iconeLucide!,
-                          taille: 15,
+                          taille: 14,
                           couleur: color ?? PaletteAdmin.violet,
                         )
                       : Icon(
                           icon!,
-                          size: 15,
+                          size: 14,
                           color: color ?? PaletteAdmin.violet,
                         ),
                 ),
@@ -431,7 +446,7 @@ class StatCard extends StatelessWidget {
                   fontFamily: 'Inter',
                   fontSize: tailleValeur,
                   fontWeight: FontWeight.w800,
-                  color: PaletteAdmin.texte,
+                  color: couleurValeur ?? PaletteAdmin.texte,
                 ),
               ),
             ),

@@ -276,7 +276,7 @@ class _MembresScreenState extends State<MembresScreen>
 
   /// État vide de l'onglet Liste (maquette écran 1) : quand aucun
   /// membre n'est enregistré du tout, titre, sous-texte et bouton
-  /// « Créer un membre » (même formulaire que le FAB). Avec un
+  /// « + Enregistrer un membre » (même formulaire que « + Nouveau »). Avec un
   /// filtre ou une recherche actifs, simple message d'absence de
   /// résultat.
   Widget _etatVideListe({required AppState state, required bool vraimentVide}) {
@@ -334,7 +334,7 @@ class _MembresScreenState extends State<MembresScreen>
                       ),
                     ),
                     child: const Text(
-                      'Créer un membre',
+                      '+ Enregistrer un membre',
                       style: TextStyle(fontSize: 13.5),
                     ),
                   ),
@@ -348,7 +348,7 @@ class _MembresScreenState extends State<MembresScreen>
   }
 
   /// Onglet Liste : recherche, boutons, pastilles, compteur,
-  /// liste paginée (« Afficher plus »), FAB. La carte
+  /// liste paginée (« Afficher plus »). La carte
   /// anniversaires a déménagé dans l'onglet Anniversaires.
   Widget _listeTab(AppState state) {
     final membres =
@@ -369,10 +369,10 @@ class _MembresScreenState extends State<MembresScreen>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          // Recherche + menu « ⋯ » (maquette) : Importer, Cartes et
-          // Visiteurs sont groupés dans le menu, un seul bouton
-          // icône à côté du champ. Le bouton ESC est déjà dans
-          // l'en-tête clair de la coque.
+          // Recherche + « + Nouveau » + menu « ⋯ » (maquette) :
+          // Importer, Cartes et Visiteurs sont groupés dans le menu,
+          // un seul bouton icône à côté du champ. Le bouton ESC est
+          // déjà dans l'en-tête clair de la coque.
           child: Row(
             children: [
               Expanded(
@@ -381,11 +381,28 @@ class _MembresScreenState extends State<MembresScreen>
                   onChanged: _onSearchChanged,
                   decoration: const InputDecoration(
                     labelText: 'Rechercher un membre…',
-                    prefixIcon: IconeLucide(nom: 'search'),
+                    prefixIcon: IconeLucide(nom: 'search', taille: 16),
                     border: OutlineInputBorder(),
                   ),
                 ),
               ),
+              if (state.canManageMembers) ...[
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _openForm,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteAdmin.violet,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    '+ Nouveau',
+                    style: TextStyle(fontSize: 13.5),
+                  ),
+                ),
+              ],
               if (state.isAdmin || state.canManageMembers) ...[
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
@@ -839,19 +856,63 @@ class _MembresScreenState extends State<MembresScreen>
     return Scaffold(
       body: Column(
         children: [
+          // Titre dans le contenu (point 1) : l'en-tête clair ne
+          // montre plus de titre. Sous-titre pleine largeur, jamais
+          // coupé (ni maxLines ni points de suspension).
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Membres et familles',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteAdmin.violet,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Registre des membres et des familles.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: PaletteAdmin.texteAttenue,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           // Onglets style maquette : fond #F3EEFA, onglet
-          // sélectionné fond blanc (indicateur du thème admin),
-          // défilant sur téléphone étroit. Le titre « Membres »
-          // est déjà dans l'en-tête clair de la coque (HomeScreen),
-          // on ne le duplique pas ici.
+          // sélectionné fond blanc avec texte violet et ombre,
+          // défilant sur téléphone étroit.
           Container(
             color: PaletteAdmin.surfaceDouce,
+            padding: const EdgeInsets.all(4),
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              dividerColor: Colors.transparent,
+              labelColor: PaletteAdmin.violet,
               labelStyle: const TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
+              ),
+              unselectedLabelColor: PaletteAdmin.violet.withValues(
+                alpha: 0.6,
               ),
               unselectedLabelStyle: const TextStyle(
                 fontWeight: FontWeight.w500,
@@ -893,25 +954,6 @@ class _MembresScreenState extends State<MembresScreen>
           ),
         ],
       ),
-      // Le FAB « Nouveau membre » ne s'affiche que sur l'onglet Liste :
-      // l'onglet Familles n'a plus de bouton de création (maquette
-      // écran 1, création dans l'écran Départements).
-      floatingActionButton:
-          _tabIndex == 0 && state.canManageMembers
-              ? FloatingActionButton.extended(
-                onPressed: _openForm,
-                // Maquette Charismatic : bouton principal violet
-                // fond, texte blanc (et non or du thème).
-                backgroundColor: PaletteAdmin.violet,
-                foregroundColor: Colors.white,
-                // Maquette ESC (T2 icônes) : SVG plus pour « Nouveau ».
-                icon: const IconeLucide(nom: 'plus'),
-                label: const Text(
-                  'Nouveau',
-                  style: TextStyle(fontSize: 13.5),
-                ),
-              )
-              : null,
     );
   }
 }

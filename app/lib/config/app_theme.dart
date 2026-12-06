@@ -269,16 +269,20 @@ class AppTheme {
         ),
       ),
       // Boutons 48 px de haut, taille minimale pour un doigt.
+      // Largeur finie (64, minimum Material) : une largeur infinie
+      // casse tout bouton dans une ligne (ex. le bouton « Modifier »
+      // de Cotisations écrasait son titre). Les boutons pleine
+      // largeur s'enveloppent dans un SizedBox.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           backgroundColor: violetProfond,
           foregroundColor: Colors.white,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           foregroundColor: violetProfond,
           side: const BorderSide(color: violetProfond),
         ),
@@ -360,14 +364,14 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           backgroundColor: PaletteMembre.violetRoyal,
           foregroundColor: Colors.white,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           foregroundColor: PaletteMembre.violetRoyal,
           side: const BorderSide(color: PaletteMembre.violetRoyal),
         ),
@@ -678,6 +682,12 @@ abstract final class PaletteAdmin {
 
   /// Fond rouge, pastilles d'erreur.
   static const Color fondRouge = Color(0xFFFEF2F2);
+
+  /// Rose, valeurs et pastilles des sorties (maquette).
+  static const Color rose = Color(0xFFE11D48);
+
+  /// Fond rose, pastilles des sorties.
+  static const Color fondRose = Color(0xFFFFF1F2);
 
   /// Ambre, textes d'attention sur fond clair (l'or ne porte pas
   /// le texte courant).

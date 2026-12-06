@@ -196,21 +196,26 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
         title: const Text('Sortie sécurisée'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Enfant : ${checkin.enfantNom ?? checkin.codeAffiche}'),
             const SizedBox(height: 12),
+            const _LibelleChamp('Code enfant'),
+            const SizedBox(height: 4),
             TextField(
               controller: codeEnfant,
               decoration: const InputDecoration(
-                labelText: 'Code enfant (#KIDS-XXXX)',
+                hintText: '#KIDS-XXXX',
               ),
               textCapitalization: TextCapitalization.characters,
             ),
             const SizedBox(height: 12),
+            const _LibelleChamp('Code parent'),
+            const SizedBox(height: 4),
             TextField(
               controller: codeParent,
               decoration: const InputDecoration(
-                labelText: 'Code parent (matricule)',
+                hintText: 'Matricule',
               ),
               textCapitalization: TextCapitalization.characters,
             ),
@@ -308,16 +313,6 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Check-in enfants'),
-        actions: [
-          IconButton(
-            onPressed: () {
-              setState(() => _torche = !_torche);
-              _controller.toggleTorch();
-            },
-            icon: Icon(_torche ? Icons.flash_on : Icons.flash_off),
-            tooltip: 'Lampe torche',
-          ),
-        ],
       ),
       body: FutureBuilder<MemberPage>(
         future: _membresFuture,
@@ -389,6 +384,34 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
                     ),
                   ),
                 ),
+                // Lampe torche dans la vue scanner, près de la
+                // caméra : l’icône Lucide n’a pas de variante
+                // barrée, l’état allumé se lit au fond violet.
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Material(
+                    color: _torche
+                        ? PaletteAdmin.violet
+                        : Colors.black54,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        setState(() => _torche = !_torche);
+                        _controller.toggleTorch();
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: IconeLucide(
+                          nom: 'flashlight',
+                          couleur: Colors.white,
+                          taille: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -403,65 +426,154 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
               textAlign: TextAlign.center,
             ),
           const SizedBox(height: 12),
-          dialogDropdown<String>(
-            value: _enfantId,
-            label: 'Enfant',
-            options: {
-              for (final m in _membres) m.id: '${m.fullName} (${m.matricule})',
-            },
-            onChanged: (v) => setState(() => _enfantId = v),
-          ),
-          const SizedBox(height: 8),
-          dialogDropdown<String>(
-            value: _parentId,
-            label: 'Parent',
-            options: {
-              for (final m in _membres) m.id: '${m.fullName} (${m.matricule})',
-            },
-            onChanged: (v) {
-              final parent =
-                  _membres.where((m) => m.id == v).firstOrNull;
-              setState(() {
-                _parentId = v;
-                if (parent != null) {
-                  _codeParentController.text = parent.matricule;
-                }
-              });
-            },
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _codeParentController,
-            decoration: const InputDecoration(
-              labelText: 'Code parent (matricule)',
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Check-in Enfants en 2 étapes',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: PaletteAdmin.violet,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const IconeLucide(
+                          nom: 'qr-code',
+                          couleur: Colors.white,
+                          taille: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _EtapeCheckin(
+                    titre: '1. Code Parent / Accompagnateur',
+                    enfant: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        dialogDropdown<String>(
+                          value: _parentId,
+                          label: 'Parent',
+                          options: {
+                            for (final m in _membres)
+                              m.id: '${m.fullName} (${m.matricule})',
+                          },
+                          onChanged: (v) {
+                            final parent = _membres
+                                .where((m) => m.id == v)
+                                .firstOrNull;
+                            setState(() {
+                              _parentId = v;
+                              if (parent != null) {
+                                _codeParentController.text =
+                                    parent.matricule;
+                              }
+                            });
+                          },
+                        ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _codeParentController,
+                                decoration: const InputDecoration(
+                                  hintText: 'Code parent (matricule)',
+                                ),
+                                textCapitalization:
+                                    TextCapitalization.characters,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  setState(() => _etapeParent = true),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: PaletteAdmin.violet
+                                    .withValues(alpha: 0.08),
+                                foregroundColor: PaletteAdmin.violet,
+                              ),
+                              icon: const IconeLucide(
+                                  nom: 'scan-line', taille: 14),
+                              label: const Text('Scan'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _EtapeCheckin(
+                    titre: '2. Enfant et Salle d’accueil',
+                    enfant: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        dialogDropdown<String>(
+                          value: _enfantId,
+                          label: 'Enfant',
+                          options: {
+                            for (final m in _membres)
+                              m.id: '${m.fullName} (${m.matricule})',
+                          },
+                          onChanged: (v) =>
+                              setState(() => _enfantId = v),
+                        ),
+                        TextField(
+                          controller: _codeEnfantController,
+                          decoration: const InputDecoration(
+                            hintText: 'Code enfant (#KIDS-XXXX)',
+                          ),
+                          textCapitalization:
+                              TextCapitalization.characters,
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _salleController,
+                          decoration: const InputDecoration(
+                            hintText: 'Salle',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _allergieController,
+                          decoration: const InputDecoration(
+                            hintText: 'Allergie ou remarque santé',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _enCours ? null : _checkin,
+                    icon: const IconeLucide(
+                      nom: 'ticket',
+                      taille: 16,
+                      couleur: PaletteAdmin.or,
+                    ),
+                    label: const Text(
+                      'Générer le badge #KIDS et Enregistrer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            textCapitalization: TextCapitalization.characters,
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _codeEnfantController,
-            decoration: const InputDecoration(
-              labelText: 'Code enfant (#KIDS-XXXX)',
-            ),
-            textCapitalization: TextCapitalization.characters,
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _salleController,
-            decoration: const InputDecoration(labelText: 'Salle'),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _allergieController,
-            decoration: const InputDecoration(
-              labelText: 'Allergie ou remarque santé',
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _enCours ? null : _checkin,
-            icon: const IconeLucide(nom: 'qr-code'),
-            label: const Text('Enregistrer l’arrivée'),
           ),
           const SizedBox(height: 20),
           Text(
@@ -484,7 +596,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
               final presents = snapshot.data!;
               if (presents.isEmpty) {
                 return const EmptyState(
-                  icon: Icons.child_care_outlined,
+                  icone: IconeLucide(nom: 'baby'),
                   message: 'Aucun enfant enregistré aujourd’hui.',
                 );
               }
@@ -512,9 +624,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
                                     children: [
                                       IconButton(
                                         onPressed: () => _alerte(c),
-                                        icon: const Icon(
-                                          Icons.notification_important,
-                                        ),
+                                        icon: const IconeLucide(nom: 'bell-ring'),
                                         tooltip: 'Alerte silencieuse',
                                       ),
                                       IconButton(
@@ -531,6 +641,55 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Libellé fixe au-dessus d’un champ (maquette, point 13) : le
+/// libellé ne devient jamais un texte d’aide.
+class _LibelleChamp extends StatelessWidget {
+  const _LibelleChamp(this.texte);
+
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texte,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: PaletteAdmin.texteAttenue,
+      ),
+    );
+  }
+}
+
+/// Étape du formulaire check-in (maquette, point 13) : libellé
+/// fixe au-dessus des champs, fond teinté et bordure claire.
+class _EtapeCheckin extends StatelessWidget {
+  const _EtapeCheckin({required this.titre, required this.enfant});
+
+  final String titre;
+  final Widget enfant;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: PaletteAdmin.fond,
+        border: Border.all(color: PaletteAdmin.bordure),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _LibelleChamp(titre),
+          const SizedBox(height: 8),
+          enfant,
         ],
       ),
     );

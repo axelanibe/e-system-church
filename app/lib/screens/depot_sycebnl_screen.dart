@@ -104,7 +104,12 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   Widget build(BuildContext context) {
     final devise = context.read<AppState>().devise;
     final anneeCourante = DateTime.now().year;
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de la
+    // coquille, l’écran s’enveloppe lui-même dans le thème admin
+    // (correction écarts web25).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Dépôt SYCEBNL')),
       body: FutureBuilder<(DepotSycebnl, IdentiteInstitutionnelle)>(
         future: _future,
@@ -420,6 +425,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

@@ -41,9 +41,10 @@ import 'faux_donnees.dart';
 
 /// Correction des 4 écarts restants de web20 (base fb39d6b) :
 /// tiroir admin fond blanc, pages secondaires admin sous le thème
-/// admin (#2D0A5E, fond #F8F6FC), grille Modules 2 colonnes sur
-/// bureau, en-tête de la Messagerie membre horizontal. Données
-/// EXEMPLE uniquement, jamais réelles.
+/// admin (#2D0A5E, fond #F8F6FC), Services en une colonne sur
+/// bureau (point 9, la grille 2 colonnes est retirée), en-tête de
+/// la Messagerie membre horizontal. Données EXEMPLE uniquement,
+/// jamais réelles.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api, {this.admin = true});
 
@@ -248,16 +249,22 @@ void main() {
   });
 
   group('Modules', () {
-    testWidgets('grille 2 colonnes sur bureau (1920 px)', (tester) async {
+    testWidgets('une seule colonne sur bureau (1920 px)', (tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await _pomper(tester, const ModulesScreen());
-      final grille = tester.widget<GridView>(find.byType(GridView).first);
-      final del =
-          grille.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-      expect(del.crossAxisCount, 2);
+      // Point 9 : plus de grille 2 colonnes, des lignes pleine
+      // largeur. Une ligne fait ~696 px (760 bornés, moins marges
+      // 16 et padding 14 de la section, moins bordures), contre
+      // ~340 px en 2 colonnes.
+      expect(find.byType(GridView), findsNothing);
+      final ligne = find.ancestor(
+        of: find.text('Cultes en direct'),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getRect(ligne.first).width, greaterThan(650));
       expect(tester.takeException(), isNull);
     });
   });

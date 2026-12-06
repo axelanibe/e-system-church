@@ -92,16 +92,25 @@ class _ClotureCaisseScreenState extends State<ClotureCaisseScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    // Poussé : une route poussée n’hérite pas du thème local de la
+    // coquille, l’écran s’enveloppe lui-même dans le thème admin
+    // (correction écarts web25).
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
     if (!state.canReadFinances) {
-      return Scaffold(
+      return Theme(
+        data: themeAdmin,
+        child: Scaffold(
         appBar: AppBar(title: const Text('Clôture de caisse')),
         body: const EmptyState(
           icon: Icons.block_outlined,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
+        ),
       );
     }
-    return Scaffold(
+    return Theme(
+      data: themeAdmin,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Clôture de caisse')),
       body: FutureBuilder<_DonneesCloture>(
         future: _future,
@@ -289,6 +298,7 @@ class _ClotureCaisseScreenState extends State<ClotureCaisseScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

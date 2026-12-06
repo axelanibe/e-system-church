@@ -119,8 +119,17 @@ class _ContenuFinancesCompletesState
   void _refresh() => setState(() => _future = _charger());
 
   Future<void> _ouvrir(Widget ecran) async {
+    // Poussée : une route poussée n’hérite pas du thème local de la
+    // coquille, la poussée s’enveloppe dans le thème admin : cela
+    // couvre Reçus et États SYCEBNL, les autres écrans poussés
+    // s’enveloppent eux-mêmes (correction écarts web25).
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ecran),
+      MaterialPageRoute(
+        builder: (context) => Theme(
+          data: AppTheme.themeAdmin(Theme.of(context)),
+          child: ecran,
+        ),
+      ),
     );
     if (mounted) _refresh();
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/depot_sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -18,30 +19,33 @@ class RegistresSycebnlScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Registres SYCEBNL'),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabs: [
-              Tab(text: 'Immobilisations'),
-              Tab(text: 'Dettes'),
-              Tab(text: 'Créances'),
-              Tab(text: 'Notes annexes'),
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: DefaultTabController(
+        length: 4,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Registres SYCEBNL'),
+            bottom: const TabBar(
+              isScrollable: true,
+              tabs: [
+                Tab(text: 'Immobilisations'),
+                Tab(text: 'Dettes'),
+                Tab(text: 'Créances'),
+                Tab(text: 'Notes annexes'),
+              ],
+            ),
+          ),
+          body: const TabBarView(
+            children: [
+              _OngletImmobilisations(),
+              _OngletDettes(),
+              _OngletCreances(),
+              _OngletNotesAnnexes(),
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            _OngletImmobilisations(),
-            _OngletDettes(),
-            _OngletCreances(),
-            _OngletNotesAnnexes(),
-          ],
-        ),
-      ),
+    ),
     );
   }
 }

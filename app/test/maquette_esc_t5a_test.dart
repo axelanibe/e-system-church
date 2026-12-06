@@ -81,13 +81,14 @@ void main() {
       // L’ancienne carte « Prochain culte » n’existe plus.
       expect(find.text('Prochain culte'), findsNothing);
 
-      // Résumé financier, avec le lien vers l’onglet Finances.
-      expect(find.text('RÉSUMÉ FINANCIER'), findsOneWidget);
-      expect(find.text('Voir Finances →'), findsOneWidget);
+      // Synthèse financière (point 14), avec le lien vers l’onglet
+      // Finances.
+      expect(find.text('Synthèse financière'), findsOneWidget);
+      expect(find.text('Finances'), findsOneWidget);
       expect(find.text('Entrées'), findsOneWidget);
       expect(find.text('Sorties'), findsOneWidget);
       expect(find.text('Cotisations du mois'), findsOneWidget);
-      expect(find.text('Caisse'), findsOneWidget);
+      expect(find.text('Caisse disponible'), findsOneWidget);
       expect(find.text('CONTRIBUTIONS DU JOUR'), findsNothing);
 
       // À traiter retiré de l’accueil (maquette, 6 déc. 2026) :

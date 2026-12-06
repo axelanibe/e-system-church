@@ -582,13 +582,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.md),
+        // Marge basse 96 px (point 6) : la dernière ligne passe
+        // au-dessus de l'assistant flottant de l'accueil.
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.md, AppSpacing.md, 96),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Titre dans le contenu (point 1) : l'en-tête
+                // sobre n'a plus de titre d'écran.
+                const Text(
+                  'Accueil administrateur',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteAdmin.violet,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 // En-tête de l'espace connecté : nom et logo de
                 // l'église (règle d'Axel, 14 novembre 2026), pas le
                 // logo e-System Church en grand. Pour une annexe,
@@ -929,7 +943,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   value: '${data.visiteursJour}',
                                   iconeLucide: 'sparkles',
                                   tailleValeur: 22,
-                                  color: PaletteAdmin.violet,
+                                  color: PaletteAdmin.ambre,
                                   // Liste tronquée à 100 : la variation
                                   // ne serait pas fiable, on ne l'affiche
                                   // pas plutôt qu'un faux chiffre.
@@ -944,7 +958,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   value: '${data.nouveauxMembres}',
                                   iconeLucide: 'heart-handshake',
                                   tailleValeur: 22,
-                                  color: PaletteAdmin.violet,
+                                  color: PaletteAdmin.or,
                                   variation: texteVariation(
                                       data.nouveauxMembres,
                                       data.nouveauxMembresPrecedents),
@@ -958,28 +972,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             );
                           },
                         ),
-                        // Résumé financier (maquette, vue 1) :
-                        // entrées, sorties, cotisations du mois et
-                        // caisse, avec le lien vers l'onglet Finances.
+                        // Résumé financier (maquette, point 14) :
+                        // grille 2x2, vraies valeurs, chaque cellule
+                        // ouvre l'onglet Finances.
                         if (state.canReadFinances) ...[
                           Padding(
                             padding:
                                 const EdgeInsets.fromLTRB(0, 20, 0, 8),
                             child: Row(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.center,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    'RÉSUMÉ FINANCIER',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelLarge
-                                        ?.copyWith(
-                                          fontSize: 11.5,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          letterSpacing: 1.2,
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Synthèse financière',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: PaletteAdmin.texte,
                                         ),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Caisse & Mobile Money consolidés',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color:
+                                              PaletteAdmin.texteAttenue,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 InkWell(
@@ -989,51 +1015,78 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   child: const Padding(
                                     padding: EdgeInsets.symmetric(
                                         horizontal: 4, vertical: 2),
-                                    child: Text(
-                                      'Voir Finances →',
-                                      style: TextStyle(
-                                        fontSize: AppFontSizes.s12_5,
-                                        fontWeight: FontWeight.bold,
-                                        color: PaletteAdmin.violet,
-                                      ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Finances',
+                                          style: TextStyle(
+                                            fontSize:
+                                                AppFontSizes.s12_5,
+                                            fontWeight: FontWeight.bold,
+                                            color: PaletteAdmin.violet,
+                                          ),
+                                        ),
+                                        SizedBox(width: 2),
+                                        IconeLucide(
+                                          nom: 'arrow-right',
+                                          taille: 14,
+                                          couleur: PaletteAdmin.violet,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          SoftCard(
-                            child: Column(
-                              children: [
-                                _LigneChiffre(
-                                  titre: 'Entrées',
-                                  valeur: formatFcfa(data.entreesJour),
-                                  tailleValeur: 17,
-                                  onTap: () => widget.onAller(3),
-                                ),
-                                const Divider(),
-                                _LigneChiffre(
-                                  titre: 'Sorties',
-                                  valeur: formatFcfa(data.sortiesJour),
-                                  tailleValeur: 17,
-                                  onTap: () => widget.onAller(3),
-                                ),
-                                const Divider(),
-                                _LigneChiffre(
-                                  titre: 'Cotisations du mois',
-                                  valeur: formatFcfa(data.cotisationsMois),
-                                  tailleValeur: 17,
-                                  onTap: () => widget.onAller(3),
-                                ),
-                                const Divider(),
-                                _LigneChiffre(
-                                  titre: 'Caisse',
-                                  valeur: formatFcfa(data.caisse),
-                                  tailleValeur: 17,
-                                  onTap: () => widget.onAller(3),
-                                ),
-                              ],
-                            ),
+                          _GrilleCartes(
+                            colonnes: 2,
+                            enfants: [
+                              _CelluleSynthese(
+                                libelle: 'Caisse disponible',
+                                valeur: formatFcfa(data.caisse),
+                                couleurLibelle:
+                                    PaletteAdmin.texteAttenue,
+                                couleurValeur: PaletteAdmin.violet,
+                                couleurFond: PaletteAdmin.fond,
+                                couleurBordure: PaletteAdmin.bordure,
+                                onTap: () => widget.onAller(3),
+                              ),
+                              _CelluleSynthese(
+                                libelle: 'Cotisations du mois',
+                                valeur:
+                                    formatFcfa(data.cotisationsMois),
+                                couleurLibelle:
+                                    PaletteAdmin.texteAttenue,
+                                couleurValeur: PaletteAdmin.texte,
+                                couleurFond: PaletteAdmin.fond,
+                                couleurBordure: PaletteAdmin.bordure,
+                                onTap: () => widget.onAller(3),
+                              ),
+                              _CelluleSynthese(
+                                libelle: 'Entrées',
+                                valeur:
+                                    '+ ${formatFcfa(data.entreesJour)}',
+                                couleurLibelle: PaletteAdmin.vert,
+                                couleurValeur: PaletteAdmin.vert,
+                                couleurFond: PaletteAdmin.fondVert,
+                                couleurBordure: PaletteAdmin.vert,
+                                tailleValeur: 12,
+                                onTap: () => widget.onAller(3),
+                              ),
+                              _CelluleSynthese(
+                                libelle: 'Sorties',
+                                valeur:
+                                    '- ${formatFcfa(data.sortiesJour)}',
+                                couleurLibelle: PaletteAdmin.rose,
+                                couleurValeur: PaletteAdmin.rose,
+                                couleurFond: PaletteAdmin.fondRose,
+                                couleurBordure: PaletteAdmin.rose,
+                                tailleValeur: 12,
+                                onTap: () => widget.onAller(3),
+                              ),
+                            ],
                           ),
                         ],
                         // Actions rapides (maquette Charismatic OS,
@@ -1045,7 +1098,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         if (state.canManageMembers ||
                             state.canManageFinances ||
                             state.isAdmin) ...[
-                          const SectionTitle(title: 'Actions rapides'),
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+                            child: Text(
+                              'Actions rapides',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: PaletteAdmin.texte,
+                              ),
+                            ),
+                          ),
                           LayoutBuilder(
                             builder: (context, constraints) {
                               return _GrilleCartes(
@@ -1054,18 +1117,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   if (state.canManageMembers)
                                     _ActionRapide(
                                       icone: 'calendar-plus',
-                                      titre: 'Nouveau culte',
-                                      sousTitre: (church?.isMere ?? false)
-                                          ? 'Créer le prochain culte de l’église'
-                                          : 'Créer le prochain culte de l’annexe',
+                                      titre: 'Culte',
+                                      couleur: PaletteAdmin.violet,
+                                      couleurPastille:
+                                          PaletteAdmin.surfaceDouce,
                                       onTap: () => ouvrirNouveauCulte(context),
                                     ),
                                   if (state.canManageFinances)
                                     _ActionRapide(
                                       icone: 'plus-circle',
                                       titre: 'Dîme / Don',
-                                      sousTitre:
-                                          'Enregistrer une dîme ou un don',
+                                      couleur: PaletteAdmin.vert,
+                                      couleurPastille:
+                                          PaletteAdmin.fondVert,
                                       onTap: () => _ouvrir(
                                           context,
                                           const ContributionFormScreen(
@@ -1075,8 +1139,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     _ActionRapide(
                                       icone: 'qr-code',
                                       titre: 'Check-in',
-                                      sousTitre:
-                                          'Pointer les présences au culte',
+                                      couleur: PaletteAdmin.ambre,
+                                      couleurPastille:
+                                          PaletteAdmin.orClair,
                                       onTap: () => _ouvrir(
                                           context, const PresencesScreen()),
                                     ),
@@ -1084,9 +1149,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     _ActionRapide(
                                       icone: 'megaphone',
                                       titre: 'Annonce',
-                                      sousTitre: (church?.isMere ?? false)
-                                          ? 'Informer les membres de l’église'
-                                          : 'Informer les membres de l’annexe',
+                                      couleur: PaletteAdmin.violet,
+                                      couleurPastille:
+                                          PaletteAdmin.surfaceDouce,
                                       onTap: () => diffuserAnnonce(context),
                                     ),
                                 ],
@@ -1389,18 +1454,21 @@ class _GrilleCartes extends StatelessWidget {
   }
 }
 
-/// Une action rapide : carte avec icône or, titre et sous-titre
-/// (projection, IMG_4030). Toute la carte est cliquable.
+/// Une action rapide (maquette, point 14) : carte blanche,
+/// icône 16 px dans une pastille 36 px colorée par action,
+/// libellé 11 px centré. Toute la carte est cliquable.
 class _ActionRapide extends StatelessWidget {
   final String icone;
   final String titre;
-  final String sousTitre;
+  final Color couleur;
+  final Color couleurPastille;
   final VoidCallback onTap;
 
   const _ActionRapide({
     required this.icone,
     required this.titre,
-    required this.sousTitre,
+    required this.couleur,
+    required this.couleurPastille,
     required this.onTap,
   });
 
@@ -1411,33 +1479,32 @@ class _ActionRapide extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadii.lg),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              IconeLucide(nom: icone, couleur: PaletteAdmin.or, taille: 28),
-              const SizedBox(height: AppSpacing.xs),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: couleurPastille,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                ),
+                child: IconeLucide(
+                    nom: icone, couleur: couleur, taille: 16),
+              ),
+              const SizedBox(height: 6),
               Text(
                 titre,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                // Maquette, écrans 19 et 36 : 13,5 px.
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(
-                        fontWeight: FontWeight.bold, fontSize: AppFontSizes.s13_5),
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                sousTitre,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                // Maquette, écrans 19 et 36 : 11,5 px.
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(fontSize: AppFontSizes.s11_5),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: AppFontSizes.s11,
+                  fontWeight: FontWeight.w600,
+                  color: PaletteAdmin.texte,
+                ),
               ),
             ],
           ),
@@ -1447,45 +1514,72 @@ class _ActionRapide extends StatelessWidget {
   }
 }
 
-/// Une ligne de chiffres dans un groupe du tableau de bord
-/// (maquette, écrans 19 et 36) : titre et valeur à droite.
-class _LigneChiffre extends StatelessWidget {
-  final String titre;
+/// Une cellule de la synthèse financière (maquette, point 14) :
+/// libellé 11 px, valeur en mono, fond et bordure colorés par
+/// sens (vert pour les entrées, rose pour les sorties). Toute la
+/// cellule est cliquable : elle ouvre l'onglet Finances.
+class _CelluleSynthese extends StatelessWidget {
+  final String libelle;
   final String valeur;
-  // Maquette : compteurs 11,5 px,
-  // montants 17 px (Résumé financier).
+  final Color couleurLibelle;
+  final Color couleurValeur;
+  final Color couleurFond;
+  final Color couleurBordure;
   final double tailleValeur;
+  final VoidCallback onTap;
 
-  /// Ouvre l’onglet Finances (maquette : chaque ligne du résumé
-  /// financier est un raccourci vers Finances).
-  final VoidCallback? onTap;
-
-  const _LigneChiffre({
-    required this.titre,
+  const _CelluleSynthese({
+    required this.libelle,
     required this.valeur,
-    this.tailleValeur = 11.5,
-    this.onTap,
+    required this.couleurLibelle,
+    required this.couleurValeur,
+    required this.couleurFond,
+    required this.couleurBordure,
+    this.tailleValeur = 14,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        titre,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSizes.s13_5),
-      ),
-      trailing: Text(
-        valeur,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTheme.styleCode.copyWith(
-          fontSize: tailleValeur,
-          fontWeight: FontWeight.bold,
-          color: PaletteAdmin.violet,
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: couleurFond,
+          border: Border.all(
+              color: couleurBordure.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              libelle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFontSizes.s11,
+                color: couleurLibelle,
+              ),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                valeur,
+                maxLines: 1,
+                style: AppTheme.styleCode.copyWith(
+                  fontSize: tailleValeur,
+                  fontWeight: FontWeight.bold,
+                  color: couleurValeur,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

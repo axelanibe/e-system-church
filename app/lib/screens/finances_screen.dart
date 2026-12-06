@@ -113,10 +113,41 @@ class _FinancesScreenState extends State<FinancesScreen> {
     return Scaffold(
       body: Column(
         children: [
-          // Sous-titre supprimé : la coque (HomeScreen) l'affiche
-          // déjà, il se répétait ici.
+          // Titre dans le contenu (maquette, point 1) : l'en-tête
+          // ne montre plus de titre, le sous-titre est ici en
+          // 12 px, pleine largeur, jamais coupé.
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    'Finances',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteAdmin.violet,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 2),
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    'Contributions, caisse et clôtures de l’église.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: PaletteAdmin.texteAttenue,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: _SousOnglets(
               index: _sousOnglet,
               onChange: (i) => setState(() {
@@ -612,6 +643,85 @@ class _FiltresDefilants extends StatelessWidget {
   }
 }
 
+/// Rose-600 de la maquette (carte Sorties) : PaletteAdmin n'a pas
+/// de rose, son rouge est un rouge d'erreur, pas le rose maquette.
+
+/// Carte Caisse en fond violet, valeur or (maquette, point 15) :
+/// StatCard n'a pas de variante sombre, la carte est locale à cet
+/// écran, même structure que StatCard (libellé en haut, valeur
+/// 18 px en dessous, pastille d'icône 24 px à droite).
+class _CarteCaisseSombre extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _CarteCaisseSombre({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: PaletteAdmin.violet,
+      child: Padding(
+        padding:
+            const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      label.toUpperCase(),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: AppFontSizes.s10,
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: const IconeLucide(
+                    nom: 'wallet',
+                    taille: 15,
+                    couleur: PaletteAdmin.or,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteAdmin.or,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Les 4 chiffres de la projection en tête des Contributions (E-F0) :
 /// mêmes appels et mêmes cartes que Finances complètes, sans les
 /// sections détaillées. La grille apparaît une fois les chiffres
@@ -724,26 +834,26 @@ class _GrilleChiffresState extends State<_GrilleChiffres> {
                   label: 'Cotisations du mois',
                   value: formatMontant(
                       d.suivi.totaux.totalPayeFcfa, state.devise),
-                  icon: Icons.payments_outlined,
+                  iconeLucide: 'hand-coins',
                   color: PaletteAdmin.violet,
                 ),
-                StatCard(
+                _CarteCaisseSombre(
                   label: 'Caisse',
                   value: formatMontant(d.solde.solde, state.devise),
-                  icon: Icons.account_balance_wallet_outlined,
-                  color: PaletteAdmin.violet,
                 ),
                 StatCard(
                   label: 'Entrées du jour',
                   value: formatMontant(d.entreesJour, state.devise),
-                  icon: Icons.trending_up,
-                  color: PaletteAdmin.violet,
+                  iconeLucide: 'trending-up',
+                  color: PaletteAdmin.vert,
+                  couleurValeur: PaletteAdmin.vert,
                 ),
                 StatCard(
                   label: 'Sorties du jour',
                   value: formatMontant(d.sortiesJour, state.devise),
-                  icon: Icons.trending_down,
-                  color: PaletteAdmin.violet,
+                  iconeLucide: 'trending-down',
+                  color: PaletteAdmin.rose,
+                  couleurValeur: PaletteAdmin.rose,
                 ),
               ],
             );

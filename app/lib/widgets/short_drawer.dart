@@ -67,7 +67,7 @@ class TiroirCourt extends StatelessWidget {
                 color: PaletteAdmin.violet.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: IconeLucide(nom: icone, couleur: PaletteAdmin.violet, taille: 20),
+              child: IconeLucide(nom: icone, couleur: PaletteAdmin.violet, taille: 16),
             ),
             const SizedBox(width: 14),
             Expanded(
