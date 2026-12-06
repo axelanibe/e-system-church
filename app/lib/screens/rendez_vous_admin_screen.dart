@@ -419,13 +419,6 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
       appBar: AppBar(title: const Text('Rendez-vous')),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(
-              'Créneaux proposés par l’église et demandes des membres.',
-              style: TextStyle(fontSize: 12.5),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: SingleChildScrollView(
@@ -447,6 +440,10 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                         },
                       ),
                     ),
+                  // Marge de fin (correction web27, point E) : sans
+                  // elle la dernière pastille est tronquée en plein
+                  // mot au bord droit de l'écran.
+                  const SizedBox(width: 16),
                 ],
               ),
             ),
@@ -519,14 +516,6 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
             ),
           ),
           _sectionCreneaux(),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              'Un rendez-vous ne se confirme qu’avec un créneau proposé par l’église : le membre choisit parmi les créneaux, il ne réserve pas librement.',
-              style: TextStyle(
-                  fontSize: 11.5, color: PaletteAdmin.texteAttenue),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(

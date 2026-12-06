@@ -190,13 +190,20 @@ void main() {
       // Une tuile par section, épinglés et groupes : chaque tuile
       // porte son icône Lucide de la maquette, jamais un
       // MaterialIcons de remplacement (règle du 6 déc. 2026).
+      // 6 déc. 2026, point F : Gouvernance, Patrimoine, Actes &
+      // certificats et Messages admin ont quitté Services pour le
+      // tiroir ; Services garde 9 tuiles, la liste ci-dessous les
+      // couvre toutes.
       for (final (titre, icone) in [
         ('Cultes en direct', 'video'),
         ('Départements', 'users-round'),
-        ('Actes & certificats', 'award'),
+        ('Activités', 'calendar-days'),
+        ('Suivi pastoral', 'heart-handshake'),
+        ('Serviteurs', 'calendar-check'),
         ('Prières', 'flame'),
-        ('Gouvernance', 'scale'),
-        ('Messages admin', 'send'),
+        ('Témoignages', 'message-square-heart'),
+        ('Rapports de culte', 'file-text'),
+        ('Rendez-vous', 'clock'),
       ]) {
         await _defilerJusqua(tester, find.text(titre));
         expect(find.text(titre), findsOneWidget);

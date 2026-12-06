@@ -324,7 +324,7 @@ void main() {
   });
 
   group('Modules — chaque module une seule fois', () {
-    testWidgets('épinglés et groupes, 13 titres uniques',
+    testWidgets('épinglés et groupes, 9 titres uniques',
         (tester) async {
       final api = FauxApiService();
       await tester.runAsync(() => api.login(
@@ -359,19 +359,22 @@ void main() {
       ]) {
         expect(find.text(titre), findsOneWidget);
       }
-      // Les 4 sections restent, la recherche aussi : on les fait
-      // défiler, la liste ne construit que le visible.
+      // Les 3 sections restent, la recherche aussi : on les fait
+      // défiler, la liste ne construit que le visible. Le groupe
+      // « Administration & annexes » a quitté Services pour le
+      // tiroir (correction web27, point F).
       for (final section in [
         'MODULES ÉPINGLÉS',
         'CULTES, VIE & FORMATION',
         'SUIVI & ACCOMPAGNEMENT',
-        'ADMINISTRATION & ANNEXES',
       ]) {
         await _defilerJusqua(tester, find.text(section));
         expect(find.text(section), findsOneWidget);
       }
-      // Les 13 modules sont là, une fois chacun (Bible,
-      // Rapports d'annexe et Identité ont quitté Services).
+      // Les 9 modules sont là, une fois chacun (Bible,
+      // Rapports d'annexe et Identité ont quitté Services, et les
+      // 4 tuiles rares vivent dans le tiroir, section
+      // Administration, correction web27 point F).
       for (final titre in [
         'Départements',
         'Activités',
@@ -379,10 +382,6 @@ void main() {
         'Serviteurs',
         'Témoignages',
         'Rendez-vous',
-        'Gouvernance',
-        'Patrimoine',
-        'Actes & certificats',
-        'Messages admin',
       ]) {
         await _defilerJusqua(tester, find.text(titre));
         expect(find.text(titre), findsOneWidget);

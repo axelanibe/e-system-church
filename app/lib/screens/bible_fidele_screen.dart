@@ -425,12 +425,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
           controller: _defilement,
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              'Lecture de la Bible, cours de l’école biblique et '
-              'progression de chacun.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
             _carteReprendre(),
             _carteVersetDuJour(),
             _carteLecture(),
@@ -679,8 +673,17 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
               style: const TextStyle(fontSize: 16),
               decoration: InputDecoration(
                 labelText: 'Rechercher dans la Bible',
-                prefixIcon:
-                    const IconeLucide(nom: 'search', taille: 16),
+                // Conteneur fixe 48 px (correction web27) : le
+                // préfixe impose 48 px minimum à son enfant, ce
+                // qui gonflait la loupe à 48 px. Le conteneur
+                // recentre le SVG à 16 px.
+                prefixIcon: const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: IconeLucide(nom: 'search', taille: 16),
+                  ),
+                ),
                 suffixIcon: IconButton(
                   icon: const IconeLucide(nom: 'search', taille: 16),
                   tooltip: 'Rechercher',
@@ -762,30 +765,43 @@ class _BibleFideleScreenState extends State<BibleFideleScreen> {
                 },
               ),
             const SizedBox(height: 8),
-            Row(
+            ExpansionTile(
+              title: const Text(
+                'Outils d’étude',
+                style: TextStyle(
+                    fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text(
+                'Concordance et dictionnaire.',
+                style: TextStyle(fontSize: 11.5),
+              ),
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _ouvrirConcordance,
-                    icon: const IconeLucide(nom: 'languages'),
-                    label: const Text(
-                      'Concordance Strong',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _ouvrirConcordance,
+                        icon: const IconeLucide(nom: 'languages'),
+                        label: const Text(
+                          'Concordance Strong',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _ouvrirDictionnaire,
-                    icon: const IconeLucide(nom: 'book'),
-                    label: const Text(
-                      'Dictionnaire',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _ouvrirDictionnaire,
+                        icon: const IconeLucide(nom: 'book'),
+                        label: const Text(
+                          'Dictionnaire',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),

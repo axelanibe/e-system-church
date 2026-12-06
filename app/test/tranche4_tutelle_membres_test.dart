@@ -61,8 +61,9 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
         // La liste est vide (FauxApiService.getAnnexes renvoie []) :
-        // le message d'état vide s'affiche…
-        expect(find.text('Aucune annexe rattachée.'), findsOneWidget);
+        // la carte vide « Aucune annexe rattachée. » est retirée
+        // (correction web27, point 12) : rien ne s'affiche au milieu.
+        expect(find.text('Aucune annexe rattachée.'), findsNothing);
         // …mais plus le bouton d'état vide vers les rattachements :
         // la carte « Gérer les annexes » contient déjà cette entrée.
         expect(

@@ -1,6 +1,4 @@
-import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +9,7 @@ import '../models/church.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/flux_logo.dart';
 
 /// Identité institutionnelle (phase 2, `GET` / `PATCH /identite`) :
 /// l'église mère définit son identité, ses branches en héritent.
@@ -184,38 +183,21 @@ class _IdentiteInstitutionnelleScreenState
     }
   }
 
-  /// Logo : même flux que « Mon église » (sélecteur de fichier, image,
-  /// 2 Mo max, envoi base64 par `uploadLogo`), puis l'URL renvoyée est
-  /// enregistrée par `PATCH /identite` et l'identité est rechargée.
+  /// Logo : même flux que « Mon église » (sélecteur, 25 Mo max,
+  /// rognage, compression, envoi base64 par `uploadLogo`), puis
+  /// l'URL renvoyée est enregistrée par `PATCH /identite` et
+  /// l'identité est rechargée.
   Future<void> _changerLogo() async {
     final identite = _identite;
     if (identite == null) return;
     final api = context.read<AppState>().api;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        withData: true,
-      );
-      final file = result?.files.single;
-      if (file == null) return;
-      if (file.size > 2 * 1024 * 1024) {
-        if (mounted) {
-          showApiError(context, 'Le logo doit peser 2 Mo au maximum.');
-        }
-        return;
-      }
-      final bytes = file.bytes;
-      if (bytes == null) {
-        if (mounted) {
-          showApiError(context, 'Impossible de lire ce fichier.');
-        }
-        return;
-      }
-      final url = await api.uploadLogo(
+      final url = await choisirEtTeleverserLogo(
+        context,
+        api: api,
         churchId: identite.egliseId,
-        base64: base64Encode(bytes),
-        filename: file.name,
       );
+      if (url == null) return;
       await api.patchIdentite({'logo_url': url});
       if (!mounted) return;
       showSuccess(context, 'Logo téléversé.');
@@ -526,7 +508,7 @@ class _IdentiteInstitutionnelleScreenState
                         onPressed: _changerLogo,
                         icon: const Icon(Icons.image_outlined),
                         label: const Text(
-                          'Changer le logo (PNG/JPG, max 2 Mo)',
+                          'Changer le logo (PNG/JPG, max 25 Mo)',
                           style: TextStyle(fontSize: 16),
                         ),
                         style: FilledButton.styleFrom(

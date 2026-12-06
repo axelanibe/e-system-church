@@ -96,19 +96,8 @@ class _DepartementsScreenState extends State<DepartementsScreen>
               ],
             ),
           ),
-          // Maquette, écran 4 : sous-titre 12,5 px.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _tabIndex == 0
-                    ? 'Organisation interne sans troncature.'
-                    : 'Familles, cellules, enfants et jeunesse de l’église.',
-                style: const TextStyle(fontSize: 12.5),
-              ),
-            ),
-          ),
+          // Sous-titre retiré (correction web27) : il répétait les
+          // onglets, trop d'écritures en haut.
           Expanded(
             child: TabBarView(
               controller: _tabController,

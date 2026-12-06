@@ -98,16 +98,53 @@ class Church {
   /// Code fidèle dérivé de [code] (voir [deriverCodeFidele]).
   String get codeFideleDerive => Church.deriverCodeFidele(code);
 
-  /// Initiales de l'église : premières lettres des deux premiers mots du
-  /// nom. Sert de logo par défaut quand l'église n'a pas de logo.
+  /// Initiales de l'église : première lettre de chaque mot du nom,
+  /// 3 lettres maximum, accents supprimés, en majuscules (règle
+  /// d'Axel, correction web27 : « Ministère Évangélique
+  /// Charismatique » donne « MEC », pas « MÉ »). Sert de logo par
+  /// défaut quand l'église n'a pas de logo.
   String get initiales {
+    // Accents supprimés : É, È, Ê vers E, À vers A, et ainsi de
+    // suite. Pas de normalisation Unicode dans dart:core, la table
+    // couvre les lettres accentuées du français.
+    const sansAccent = {
+      'À': 'A',
+      'Á': 'A',
+      'Â': 'A',
+      'Ã': 'A',
+      'Ä': 'A',
+      'Å': 'A',
+      'Ç': 'C',
+      'È': 'E',
+      'É': 'E',
+      'Ê': 'E',
+      'Ë': 'E',
+      'Ì': 'I',
+      'Í': 'I',
+      'Î': 'I',
+      'Ï': 'I',
+      'Ñ': 'N',
+      'Ò': 'O',
+      'Ó': 'O',
+      'Ô': 'O',
+      'Õ': 'O',
+      'Ö': 'O',
+      'Ù': 'U',
+      'Ú': 'U',
+      'Û': 'U',
+      'Ü': 'U',
+      'Ý': 'Y',
+    };
     final mots = name
         .split(RegExp(r'\s+'))
         .where((mot) => mot.isNotEmpty)
-        .take(2)
+        .take(3)
         .toList();
     if (mots.isEmpty) return '';
-    return mots.map((mot) => mot[0].toUpperCase()).join();
+    return mots.map((mot) {
+      final lettre = mot[0].toUpperCase();
+      return sansAccent[lettre] ?? lettre;
+    }).join();
   }
 
   /// Couleur principale parsée depuis [couleurPrincipale] (hex), null si

@@ -215,6 +215,11 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
           onChanged: (v) => setState(() => _query = v.trim()),
           label: 'Rechercher un serviteur',
         ),
+        // Marge haute (correction web27, point E) : le libellé
+        // flottant « Département » chevauchait la bordure entre le
+        // champ de recherche et la liste déroulante, faute d'espace
+        // au-dessus de la bordure.
+        const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: DropdownButtonFormField<String?>(
@@ -271,7 +276,7 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
                   icon: Icons.volunteer_activism_outlined,
                   // État vide de la maquette, écran 6.
                   message: snapshot.data!.isEmpty
-                      ? 'Aucun serviteur\nLes affectations des serviteurs s’afficheront ici.'
+                      ? 'Aucun serviteur'
                       : 'Aucun serviteur ne correspond à la recherche.',
                   actionLabel: 'Affecter un serviteur',
                   onAction: () async {
@@ -460,17 +465,6 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
         ),
         body: Column(
           children: [
-            // Maquette, écran 6 : sous-titre 12,5 px.
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Affectations et planning des serviteurs.',
-                  style: TextStyle(fontSize: 12.5),
-                ),
-              ),
-            ),
             Expanded(
               child: FutureBuilder<List<dynamic>>(
           future: Future.wait([

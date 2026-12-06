@@ -266,182 +266,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       // seconde grille (totaux par type : dîmes,
                       // offrandes, dons, dépenses), absente de la
                       // maquette, est supprimée. E8.
-                      // Outils & suivis annexes (maquette, vue 3) :
-                      // accordéon au-dessus de l'historique. Les 8
-                      // lignes ouvrent leurs écrans existants, rien
-                      // de nouveau à créer. « Finances des annexes »
-                      // ne s'affiche que pour une église mère : une
-                      // annexe voit donc 7 lignes. « État des comptes
-                      // marchands » est supprimé (mise en service,
-                      // 6 déc. 2026) : il double Réglages, onglet
-                      // Clés API.
-                      ExpansionTile(
-                        title: Text(
-                          'Outils & suivis annexes (${(state.church?.isMere ?? false) ? 8 : 7})',
-                          style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: const Text(
-                          'Campagnes, promesses, dons en nature, budgets, dépenses…',
-                          style: TextStyle(fontSize: 11.5),
-                        ),
-                        children: [
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.volunteer_activism_outlined),
-                          title: const Text('Campagnes de collecte', style: TextStyle(fontSize: 13.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const CampagnesScreen(
-                                    initialTab: 0),
-                              ),
-                            );
-                            _refresh();
-                          },
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.handshake_outlined),
-                          title: const Text('Promesses de don', style: TextStyle(fontSize: 13.5)),
-                          subtitle:
-                              const Text('Suivi des promesses',
-                                  style: TextStyle(fontSize: 11.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const PromessesScreen(),
-                              ),
-                            );
-                            _refresh();
-                          },
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading:
-                              const Icon(Icons.card_giftcard_outlined),
-                          title: const Text('Dons en nature', style: TextStyle(fontSize: 13.5)),
-                          subtitle:
-                              const Text('Enregistrement et suivi',
-                                  style: TextStyle(fontSize: 11.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const DonsNatureScreen(),
-                              ),
-                            );
-                            _refresh();
-                          },
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.visibility_outlined),
-                          title: const Text('Transparence financière', style: TextStyle(fontSize: 13.5)),
-                          subtitle:
-                              const Text('Ce que les membres voient',
-                                  style: TextStyle(fontSize: 11.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const TransparenceScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading:
-                              const Icon(Icons.account_balance_outlined),
-                          title: const Text('Budget & caisse', style: TextStyle(fontSize: 13.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const CampagnesScreen(
-                                    initialTab: 1),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading:
-                              const Icon(Icons.receipt_long_outlined),
-                          title: const Text('Dépenses', style: TextStyle(fontSize: 13.5)),
-                          subtitle:
-                              const Text('Saisie d’une dépense',
-                                  style: TextStyle(fontSize: 11.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const NouvelleDepenseScreen(),
-                              ),
-                            );
-                            _refresh();
-                          },
-                        ),
-                      ),
-                      if (state.church?.isMere ?? false)
-                        Card(
-                          child: ListTile(
-                            leading:
-                                const Icon(Icons.account_tree_outlined),
-                            title:
-                                const Text('Finances des annexes',
-                                    style: TextStyle(fontSize: 13.5)),
-                            subtitle: const Text(
-                                'Totaux par annexe, lecture seule · Gestion des annexes : Mes annexes',
-                                style: TextStyle(fontSize: 11.5)),
-                            trailing: const IconeLucide(nom: 'chevron-right'),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      const FinancesMereScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      // Maquette, écrans 2–3 : « Attestations annuelles »
-                      // est une carte de la liste, comme les autres
-                      // fonctions, avec son sous-titre, pas un bouton
-                      // à part. E8.
-                      Card(
-                        child: ListTile(
-                          leading:
-                              const Icon(Icons.description_outlined),
-                          title: const Text('Attestations annuelles',
-                              style: TextStyle(fontSize: 13.5)),
-                          subtitle: const Text(
-                              'Total des cotisations de l’année',
-                              style: TextStyle(fontSize: 11.5)),
-                          trailing: const IconeLucide(nom: 'chevron-right'),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const AttestationsAnnuellesScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
                       const SectionTitle(title: 'Historique'),
                       TextField(
                         controller: _rechercheHistoriqueController,
@@ -451,14 +275,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         }),
                         decoration: const InputDecoration(
                           labelText: 'Rechercher dans l’historique…',
-                          prefixIcon: IconeLucide(nom: 'search'),
+                          // Conteneur fixe 48 px (correction web27) :
+                          // le préfixe impose 48 px minimum à son
+                          // enfant, ce qui gonflait la loupe à 48 px.
+                          prefixIcon: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Center(
+                              child: IconeLucide(
+                                  nom: 'search', taille: 16),
+                            ),
+                          ),
                           border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 8),
                       if (historique.isEmpty)
                         EmptyState(
-                          icon: Icons.account_balance_wallet_outlined,
+                          icone: const IconeLucide(nom: 'wallet', taille: 22),
                           message:
                               _rechercheHistorique.isNotEmpty
                                   ? 'Aucune contribution ne correspond à « $_rechercheHistorique ».'
@@ -533,6 +367,184 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             ),
                           ),
                       ],
+                      const SizedBox(height: 16),
+                      // Outils & suivis annexes (maquette, vue 3) :
+                      // accordéon sous l'historique (correction
+                      // web27, point 4) : il coupait le flux entre
+                      // les filtres et l'historique. Les 8 lignes
+                      // ouvrent leurs écrans existants, rien
+                      // de nouveau à créer. « Finances des annexes »
+                      // ne s'affiche que pour une église mère : une
+                      // annexe voit donc 7 lignes. « État des comptes
+                      // marchands » est supprimé (mise en service,
+                      // 6 déc. 2026) : il double Réglages, onglet
+                      // Clés API.
+                      ExpansionTile(
+                        title: Text(
+                          'Outils & suivis annexes (${(state.church?.isMere ?? false) ? 8 : 7})',
+                          style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: const Text(
+                          'Campagnes, promesses, dons en nature, budgets, dépenses…',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        children: [
+                      Card(
+                        child: ListTile(
+                          leading: const IconeLucide(nom: 'megaphone'),
+                          title: const Text('Campagnes de collecte', style: TextStyle(fontSize: 13.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const CampagnesScreen(
+                                    initialTab: 0),
+                              ),
+                            );
+                            _refresh();
+                          },
+                        ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading: const IconeLucide(nom: 'heart-handshake'),
+                          title: const Text('Promesses de don', style: TextStyle(fontSize: 13.5)),
+                          subtitle:
+                              const Text('Suivi des promesses',
+                                  style: TextStyle(fontSize: 11.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const PromessesScreen(),
+                              ),
+                            );
+                            _refresh();
+                          },
+                        ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading:
+                              const IconeLucide(nom: 'heart'),
+                          title: const Text('Dons en nature', style: TextStyle(fontSize: 13.5)),
+                          subtitle:
+                              const Text('Enregistrement et suivi',
+                                  style: TextStyle(fontSize: 11.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const DonsNatureScreen(),
+                              ),
+                            );
+                            _refresh();
+                          },
+                        ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading: const IconeLucide(nom: 'info'),
+                          title: const Text('Transparence financière', style: TextStyle(fontSize: 13.5)),
+                          subtitle:
+                              const Text('Ce que les membres voient',
+                                  style: TextStyle(fontSize: 11.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const TransparenceScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading:
+                              const IconeLucide(nom: 'wallet'),
+                          title: const Text('Budget & caisse', style: TextStyle(fontSize: 13.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const CampagnesScreen(
+                                    initialTab: 1),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading:
+                              const IconeLucide(nom: 'file-text'),
+                          title: const Text('Dépenses', style: TextStyle(fontSize: 13.5)),
+                          subtitle:
+                              const Text('Saisie d’une dépense',
+                                  style: TextStyle(fontSize: 11.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const NouvelleDepenseScreen(),
+                              ),
+                            );
+                            _refresh();
+                          },
+                        ),
+                      ),
+                      if (state.church?.isMere ?? false)
+                        Card(
+                          child: ListTile(
+                            leading:
+                                const IconeLucide(nom: 'network'),
+                            title:
+                                const Text('Finances des annexes',
+                                    style: TextStyle(fontSize: 13.5)),
+                            subtitle: const Text(
+                                'Totaux par annexe, lecture seule · Gestion des annexes : Mes annexes',
+                                style: TextStyle(fontSize: 11.5)),
+                            trailing: const IconeLucide(nom: 'chevron-right'),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const FinancesMereScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      // Maquette, écrans 2–3 : « Attestations annuelles »
+                      // est une carte de la liste, comme les autres
+                      // fonctions, avec son sous-titre, pas un bouton
+                      // à part. E8.
+                      Card(
+                        child: ListTile(
+                          leading:
+                              const IconeLucide(nom: 'award'),
+                          title: const Text('Attestations annuelles',
+                              style: TextStyle(fontSize: 13.5)),
+                          subtitle: const Text(
+                              'Total des cotisations de l’année',
+                              style: TextStyle(fontSize: 11.5)),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const AttestationsAnnuellesScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                        ],
+                      ),
                     ],
                   ),
                 );

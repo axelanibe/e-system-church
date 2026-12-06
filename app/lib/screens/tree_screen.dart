@@ -302,14 +302,20 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
 
   Widget _title() {
     if (!_editing) {
-      return Text(
-        widget.node.name,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: widget.isRoot
-            ? const TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 13.5)
-            : const TextStyle(fontSize: 13.5),
+      // Nom au complet sur une ligne (correction web27) : la police
+      // se réduit jusqu'à ce que le nom entier tienne (FittedBox,
+      // comme les lignes d'annexe). Plus de coupure.
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          widget.node.name,
+          maxLines: 1,
+          style: widget.isRoot
+              ? const TextStyle(
+                  fontWeight: FontWeight.bold, fontSize: 13.5)
+              : const TextStyle(fontSize: 13.5),
+        ),
       );
     }
     return TextField(
@@ -388,15 +394,18 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
             nom: 'network',
             couleur: Theme.of(context).colorScheme.primary,
           );
-    final subtitle = Text(
-      '${node.code} · ${node.city ?? ''}'
-      '${widget.isRoot && node.isMere ? ' · église mère' : ''}',
-      // Code sur une seule ligne : jamais coupé ni renvoyé à la
-      // ligne (maquette 6 déc. 2026).
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 11.5),
+    // Code, ville et statut sur une seule ligne, au complet
+    // (correction web27) : la police se réduit jusqu'à ce que la
+    // ligne entière tienne. Plus de coupure.
+    final subtitle = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        '${node.code} · ${node.city ?? ''}'
+        '${widget.isRoot && node.isMere ? ' · église mère' : ''}',
+        maxLines: 1,
+        style: const TextStyle(fontSize: 11.5),
+      ),
     );
     if (node.children.isEmpty) {
       return ListTile(

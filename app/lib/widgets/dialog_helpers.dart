@@ -289,7 +289,16 @@ Widget searchField({
       onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: iconePrefixe ?? const Icon(Icons.search, size: 16),
+        // Conteneur fixe 48 px (correction web27) : le préfixe
+        // impose 48 px minimum à son enfant, ce qui gonflait la
+        // loupe SVG à 48 px. Le conteneur recentre le SVG à 16 px.
+        prefixIcon: iconePrefixe == null
+            ? const Icon(Icons.search, size: 16)
+            : SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(child: iconePrefixe),
+              ),
         border: const OutlineInputBorder(),
       ),
     ),

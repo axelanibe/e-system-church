@@ -27,8 +27,12 @@ class BoutonMessagerieEnTete extends StatelessWidget {
       children: [
         IconButton(
           onPressed: onPressed,
+          // Bulle Messenger exacte de Connexion Prophétique
+          // (_svgMessagerie, coquille.dart) : bulle pleine avec
+          // éclair, 22 px, en violet. Pas de point d'interrogation.
           icon: const IconeLucide(
-            nom: 'message-circle',
+            nom: 'messenger',
+            taille: 22,
             couleur: PaletteAdmin.violet,
           ),
           tooltip: 'Messagerie',

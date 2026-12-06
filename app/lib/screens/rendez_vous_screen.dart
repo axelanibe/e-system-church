@@ -159,11 +159,6 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Un rendez-vous ne se confirme qu’avec un créneau proposé par l’église : le membre choisit parmi les créneaux, il ne réserve pas librement.',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [

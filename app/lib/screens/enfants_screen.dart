@@ -565,10 +565,22 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
         _query = '';
         _searchController.clear();
       }),
+      // Indicateur explicite (correction web27) : le thème admin
+      // impose une pastille blanche, qui rendait le libellé blanc
+      // de l'onglet sélectionné invisible. Soulignement or, comme
+      // prévu sur le bandeau violet.
+      indicator: const UnderlineTabIndicator(
+        borderSide: BorderSide(color: PaletteAdmin.or, width: 3),
+      ),
       indicatorColor: PaletteAdmin.or,
       indicatorWeight: 3,
-      labelColor: Colors.white,
-      unselectedLabelColor: Colors.white60,
+      // Bandeau violet (sansAppBar) : libellés blancs. Barre
+      // blanche (AppBar) : libellés violets du thème.
+      labelColor:
+          widget.sansAppBar ? Colors.white : PaletteAdmin.violet,
+      unselectedLabelColor: widget.sansAppBar
+          ? Colors.white60
+          : PaletteAdmin.texteAttenue,
       labelStyle: const TextStyle(
         fontWeight: FontWeight.w600,
         fontSize: 14,

@@ -5,7 +5,6 @@ import '../config/icones_lucide.dart';
 import 'action_sociale_screen.dart';
 import 'documents_screen.dart';
 import 'mandats_screen.dart';
-import 'patrimoine_screen.dart';
 
 /// T10 — Gouvernance (modèle projection, écran « Gouvernance ») :
 /// Mandats, Nominations, Procès-verbaux et Documents, comme dans la
@@ -131,12 +130,6 @@ class GouvernanceScreen extends StatelessWidget {
                     icone: 'heart-handshake',
                     titre: 'Action sociale',
                     ecran: const ActionSocialeScreen(),
-                  ),
-                  _cellule(
-                    context: context,
-                    icone: 'building-2',
-                    titre: 'Patrimoine',
-                    ecran: const PatrimoineScreen(),
                   ),
                 ],
               ),

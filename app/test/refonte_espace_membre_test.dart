@@ -199,6 +199,12 @@ void main() {
       expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
       expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
       expect(find.text('Rechercher dans la Bible'), findsOneWidget);
+      // Concordance et Dictionnaire sont repliés dans l'accordéon
+      // « Outils d'étude » (correction web27, point 5) : on le déplie.
+      expect(find.text('Concordance Strong'), findsNothing);
+      await tester.tap(find.text('Outils d’étude'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Concordance Strong'), findsOneWidget);
       expect(find.text('Dictionnaire'), findsOneWidget);
       expect(find.text('Verset du jour'), findsOneWidget);
