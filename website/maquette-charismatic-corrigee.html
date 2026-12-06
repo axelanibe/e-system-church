@@ -1,0 +1,2764 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Charismatic OS • Ministère Évangélique Charismatic (ESC-9694)</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              deep: '#2D0A5E',
+              secondary: '#3D127C',
+              accent: '#2D0A5E',
+              soft: '#F3EEFA',
+              gold: '#E5A910',
+              goldSoft: '#FFFBEB',
+            },
+            surface: {
+              canvas: '#F8F6FC',
+              card: '#FFFFFF',
+              border: '#E7E1F2',
+            },
+            ink: {
+              primary: '#1A1423',
+              secondary: '#5E586B',
+              muted: '#8D859E',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          boxShadow: {
+            'card': '0 1px 3px rgba(26, 20, 35, 0.04), 0 1px 2px rgba(45, 10, 94, 0.03)',
+            'elevated': '0 12px 32px -4px rgba(45, 10, 94, 0.14), 0 4px 12px -2px rgba(26, 20, 35, 0.06)',
+            'nav': '0 -4px 20px rgba(26, 20, 35, 0.04)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #E7E1F2;
+      color: #1A1423;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    /* Custom subtle scrollbars */
+    /* Coque hauteur fixe : le contenu défile dans la vue, la barre du bas reste visible */
+    #app-shell {
+      height: 100vh;
+      height: 100dvh;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Smooth animations */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes slideRight {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-sheet {
+      animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-drawer {
+      animation: slideRight 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-view {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+    .nom-eglise {
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center items-start md:py-6">
+
+  <!-- Mobile App Shell (430px max-width on desktop, full width on mobile) -->
+  <div id="app-shell" class="relative w-full max-w-[430px] min-h-screen md:min-h-[860px] md:max-h-[880px] bg-surface-canvas md:rounded-[36px] md:border-[6px] md:border-[#1B1429] md:shadow-2xl flex flex-col overflow-hidden">
+
+    <!-- Top Status & Header Bar -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-surface-border px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Left: Hamburger Drawer + Church Switcher -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button onclick="openDrawer()" aria-label="Menu principal" class="w-10 h-10 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-center text-brand-deep active:scale-95 transition">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <button onclick="openDrawer()" class="flex items-center gap-2 text-left min-w-0 group">
+            <div class="w-8 h-8 rounded-lg bg-brand-deep text-white flex items-center justify-center font-display font-bold text-xs shrink-0 shadow-sm">
+              MC
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1">
+                <span id="header-branch-name" class="font-display font-bold text-[13px] text-ink-primary truncate">Église mère</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-ink-muted shrink-0"></i>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span id="header-branch-code" class="font-mono text-[11px] font-semibold text-brand-accent whitespace-nowrap shrink-0">ESC-9694</span>
+                <span class="w-1 h-1 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="text-[11px] text-ink-secondary truncate">Bingerville</span>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Right: Demo Data Toggle + Notifications -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Mode Réel (Vide) vs Données Démo -->
+          <button id="demo-toggle-btn" onclick="toggleDemoData()" title="Basculer entre état initial vide et données de démonstration" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 bg-brand-soft text-brand-deep border-brand-accent/20">
+            <span id="demo-dot" class="w-2 h-2 rounded-full bg-brand-accent"></span>
+            <span id="demo-label">Démo ON</span>
+          </button>
+
+          <button onclick="openSubView('messagerie')" aria-label="Messagerie" class="relative w-10 h-10 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-center text-ink-primary active:scale-95 transition">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-gold text-[#1E1035] text-[10px] font-bold flex items-center justify-center ring-2 ring-white">1</span>
+          </button>
+
+          <button onclick="openModal('notifications')" aria-label="Notifications" class="relative w-10 h-10 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-center text-ink-primary active:scale-95 transition">
+            <i data-lucide="bell" class="w-4.5 h-4.5"></i>
+            <span id="notif-badge" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-brand-gold ring-2 ring-white"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main id="main-viewport" class="flex-1 overflow-y-auto no-scrollbar pb-24 px-4 pt-4">
+      <!-- Dynamic View Content Injected Here -->
+    </main>
+
+    <!-- Toast Feedback Banner -->
+    <div id="toast-container" class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[390px] flex flex-col gap-2"></div>
+
+    <!-- Bottom 5-Tab Navigation Bar -->
+    <nav class="sticky bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-surface-border shadow-nav px-2 py-1.5">
+      <div class="grid grid-cols-5 gap-1">
+        <button onclick="switchTab('accueil')" data-tab="accueil" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+          <i data-lucide="home" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px] font-semibold">Accueil</span>
+        </button>
+        <button onclick="openSubView('bible')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+          <i data-lucide="book-open" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px] font-semibold">Bible</span>
+        </button>
+        <button onclick="switchTab('membres')" data-tab="membres" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+          <i data-lucide="users" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px] font-semibold">Membres</span>
+        </button>
+        <button onclick="switchTab('finances')" data-tab="finances" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+          <i data-lucide="wallet" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px] font-semibold">Finances</span>
+        </button>
+        <button onclick="switchTab('modules')" data-tab="modules" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+          <i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px] font-semibold">Services</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Assistant flottant : accueil seulement, sans arrière-fond -->
+    <button id="assistant-flottant" onclick="openSubView('assistant')" title="Assistant" class="absolute bottom-[76px] right-4 z-30 w-11 h-11 flex items-center justify-center bg-transparent" style="filter: drop-shadow(0 1px 2px rgba(26,20,35,0.35));">
+      <i data-lucide="message-circle-question" class="w-7 h-7 text-brand-deep"></i>
+    </button>
+
+    <!-- Slide-Over Navigation Drawer (Hamburger Menu) -->
+    <div id="drawer-overlay" onclick="closeDrawer()" class="hidden fixed inset-0 z-40 bg-ink-primary/40 backdrop-blur-[2px]"></div>
+    <aside id="nav-drawer" class="hidden fixed top-0 bottom-0 left-0 md:left-auto z-50 w-[84%] max-w-[340px] bg-white shadow-2xl flex flex-col animate-drawer">
+      <!-- Drawer Header -->
+      <div class="bg-white p-5 border-b border-surface-border">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-full bg-brand-deep text-white flex items-center justify-center font-bold text-xs shrink-0">MC</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2">
+              <h2 class="nom-eglise font-bold text-sm text-ink-primary leading-snug">MINISTÈRE ÉVANGÉLIQUE CHARISMATIC</h2>
+              <button onclick="closeDrawer()" class="w-8 h-8 rounded-lg bg-surface-canvas border border-surface-border flex items-center justify-center text-ink-primary shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p class="text-xs text-ink-secondary mt-0.5">ESC-9694 · Admin d'église</p>
+          </div>
+        </div>
+        <!-- Carte Église mère -->
+        <div class="mt-4 bg-surface-canvas rounded-xl p-3 border border-surface-border">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-ink-primary">Église mère</p>
+              <p class="text-[11px] text-ink-secondary">Bingerville, Côte d'Ivoire</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-brand-deep text-white text-[10px] font-bold">Actuelle</span>
+          </div>
+          <button onclick="openSubView('mes-eglises'); closeDrawer();" class="mt-2.5 w-full py-2 rounded-lg bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Changer d'église</button>
+        </div>
+      </div>
+
+      <!-- Drawer Links -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-1">
+        <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">Réseau & publications</div>
+        <button onclick="openSubView('reseau'); closeDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-surface-canvas text-left text-sm font-medium text-ink-primary">
+          <span class="flex items-center gap-3 min-w-0"><i data-lucide="network" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block truncate">Mes annexes</span><span class="block text-[11px] font-normal text-ink-secondary truncate">Réseau, transferts et rattachements</span></span></span>
+          <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-semibold shrink-0">1 annexe</span>
+        </button>
+        <button onclick="openSubView('camps'); closeDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-surface-canvas text-left text-sm font-medium text-ink-primary">
+          <span class="flex items-center gap-3 min-w-0"><i data-lucide="tent" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block truncate">Camps</span><span class="block text-[11px] font-normal text-ink-secondary truncate">Inscriptions et suivi des camps</span></span></span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+        </button>
+
+        <div class="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">Outils</div>
+        <button onclick="openSubView('notifications'); closeDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-surface-canvas text-left text-sm font-medium text-ink-primary">
+          <span class="flex items-center gap-3 min-w-0"><i data-lucide="bell" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block truncate">Notifications</span><span class="block text-[11px] font-normal text-ink-secondary truncate">Alertes et messages aux membres</span></span></span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+        </button>
+
+        <div class="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">Compte</div>
+                <button onclick="openSubView('reglages'); closeDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-surface-canvas text-left text-sm font-medium text-ink-primary">
+          <span class="flex items-center gap-3 min-w-0"><i data-lucide="settings" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block truncate">Réglages</span><span class="block text-[11px] font-normal text-ink-secondary truncate">Profil, clés, rôles et paramètres</span></span></span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+        </button>
+
+        <div class="my-2 border-t border-surface-border"></div>
+        <button onclick="openSubView('a-propos'); closeDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-surface-canvas text-left text-sm font-medium text-ink-primary">
+          <span class="flex items-center gap-3 min-w-0"><i data-lucide="info" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block truncate">À propos de e-System Church</span><span class="block text-[11px] font-normal text-ink-secondary truncate">L’église sans frontières</span></span></span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+        </button>
+        <button onclick="showToast('Vous êtes déconnecté (maquette)'); closeDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-surface-canvas text-left text-sm font-medium text-ink-primary">
+          <span class="flex items-center gap-3 min-w-0"><i data-lucide="log-out" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block truncate">Se déconnecter</span></span></span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+        </button>
+      </div>
+
+      <!-- Drawer Footer -->
+      <div class="p-4 border-t border-surface-border bg-surface-canvas flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-ink-primary">Pasteur Principal</p>
+          <p class="text-[11px] text-ink-secondary">Administrateur Réseau</p>
+        </div>
+        <button onclick="openSubView('reglages'); closeDrawer();" class="p-2 rounded-lg bg-white border border-surface-border text-ink-secondary">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Bottom Sheet Modal Container -->
+    <div id="modal-overlay" onclick="closeModal()" class="hidden fixed inset-0 z-40 bg-ink-primary/45 backdrop-blur-[2px] flex items-end justify-center">
+      <div id="modal-sheet" onclick="event.stopPropagation()" class="w-full max-w-[430px] bg-white rounded-t-3xl shadow-2xl border-t border-surface-border max-h-[88vh] flex flex-col animate-sheet">
+        <!-- Drag Handle -->
+        <div class="w-full flex justify-center pt-2.5 pb-1">
+          <div class="w-10 h-1 rounded-full bg-surface-border"></div>
+        </div>
+        <div class="px-5 pt-3 flex items-center gap-3 shrink-0">
+          <button onclick="closeModal()" class="w-9 h-9 rounded-xl bg-white border border-[#E7E1F2] flex items-center justify-center text-brand-deep shadow-card active:scale-95 shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <span class="text-[11px] font-semibold text-ink-secondary">Retour</span>
+        </div>
+        <div id="modal-content" class="px-5 pb-6 pt-2 overflow-y-auto"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Application Logic & State -->
+  <script>
+    // =========================================================================
+    // 1. CENTRALIZED APPLICATION STATE
+    // =========================================================================
+    const state = {
+      activeTab: 'accueil',
+      activeSubView: null, // e.g., 'priere', 'pastoral', 'identite', 'reseau', 'reglages-momo', 'abonnement', 'culte-direct', 'departements'
+      departementOuvert: null, // index du département ouvert
+      navStack: [], // écrans précédents, pour le retour
+      timeframe: 'today', // 'today' | '7d' | '30d'
+      branch: 'mere', // 'mere' | 'annexe'
+      demoMode: true,
+      membresSubTab: 'registre', // 'registre' | 'familles' | 'cellules' | 'checkin' | 'anniversaires'
+      financesSubTab: 'overview', // 'overview' | 'rapprochement' | 'sycebnl' | 'cloture'
+      reglagesTab: 'securite', // 'securite' | 'eglise' | 'cles' | 'roles' | 'outils'
+      financeFilter: 'Tous',
+      moduleSearch: '',
+      // Editable data records
+      culteDuJour: null,
+      nccNumber: '',
+      churchStatus: 'Brouillon',
+      transactions: [
+        { id: 'TRX-8941', type: 'Dîmes', membre: 'Kouassi Jean-Marc', matricule: 'ESC-1042', canal: 'Wave', montant: 75000, date: 'Aujourd’hui, 10:14' },
+        { id: 'TRX-8940', type: 'Offrandes', membre: 'Culte Matinal', matricule: 'CULTE-01', canal: 'Espèces', montant: 142500, date: 'Aujourd’hui, 09:45' },
+        { id: 'TRX-8939', type: 'Dîmes', membre: 'Traoré Aminata', matricule: 'ESC-1088', canal: 'Orange Money', montant: 50000, date: 'Hier, 18:20' },
+        { id: 'TRX-8938', type: 'Dons', membre: 'Famille Bamba', matricule: 'FAM-014', canal: 'MTN MoMo', montant: 120000, date: 'Hier, 14:05' }
+      ],
+      membres: [
+        { id: 'ESC-1042', nom: 'Kouassi Jean-Marc', tel: '+225 07 08 44 12 09', cellule: 'Cellule Bingerville Centre', dept: 'Protocole, accueil et sécurité', statut: 'Actif', absences: 0 },
+        { id: 'ESC-1088', nom: 'Traoré Aminata', tel: '+225 05 44 91 20 33', cellule: 'Cellule Akandjé', dept: 'Louange et adoration', statut: 'Actif', absences: 1 },
+        { id: 'ESC-1105', nom: 'Konan Serge-Olivier', tel: '+225 01 02 78 65 11', cellule: 'Cellule Feh Kessé', dept: 'Prière et intercession', statut: 'À suivre', absences: 3 },
+        { id: 'ESC-1120', nom: 'N’Guessan Marie-Claire', tel: '+225 07 59 10 84 22', cellule: 'Cellule Bingerville Centre', dept: 'Jeunesse et enfants', statut: 'Actif', absences: 0 }
+      ],
+      enfantsPresents: [
+        { code: '#KIDS-4012', enfant: 'Kouassi Ethan (6 ans)', parent: 'Kouassi Jean-Marc (#ESC-1042)', salle: 'Salle Brebis (4-7 ans)', allergie: 'Aucune', heure: '08:42' },
+        { code: '#KIDS-4019', enfant: 'Bamba Chloé (4 ans)', parent: 'Bamba Mireille (#ESC-1091)', salle: 'Salle Agneaux (2-4 ans)', allergie: 'Arachides', heure: '08:55' }
+      ],
+      prieres: [
+        { id: 1, auteur: 'Sœur Estelle K.', sujet: 'Guérison et rétablissement après chirurgie', urgent: true, priants: 14, statut: 'En prière' },
+        { id: 2, auteur: 'Frère Didier M.', sujet: 'Soutenance et insertion professionnelle', urgent: false, priants: 9, statut: 'En prière' }
+      ],
+      departements: [
+        'Prière et intercession', 'Évangélisation et missions', 'Formation biblique', 'Louange et adoration',
+        'Accompagnement pastoral', 'Administration générale', 'Finances et comptabilité', 'Ressources humaines',
+        'Logistique et patrimoine', 'Protocole, accueil et sécurité', 'Communication et médias', 'Informatique et numérique',
+        'Événementiel', 'Jeunesse et enfants', 'Femmes, hommes et familles', 'Action sociale et solidarité'
+      ]
+    };
+
+    // =========================================================================
+    // 2. HELPERS & FORMATTERS
+    // =========================================================================
+    function formatFCFA(num) {
+      return new Intl.NumberFormat('fr-FR').format(num) + ' FCFA';
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'bg-brand-deep text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-elevated flex items-center gap-2.5 animate-view border border-white/10';
+      el.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-brand-gold shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function toggleDemoData() {
+      state.demoMode = !state.demoMode;
+      const btn = document.getElementById('demo-toggle-btn');
+      const dot = document.getElementById('demo-dot');
+      const label = document.getElementById('demo-label');
+      if (state.demoMode) {
+        btn.className = 'px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 bg-brand-soft text-brand-deep border-brand-accent/20';
+        dot.className = 'w-2 h-2 rounded-full bg-brand-accent';
+        label.textContent = 'Démo ON';
+        showToast('Données de démonstration activées');
+      } else {
+        btn.className = 'px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1.5 bg-white text-ink-secondary border-surface-border';
+        dot.className = 'w-2 h-2 rounded-full bg-ink-muted';
+        label.textContent = 'État vierge';
+        showToast('Vue initiale vierge (0 donnée) activée');
+      }
+      render();
+    }
+
+    function openDrawer() {
+      document.getElementById('drawer-overlay').classList.remove('hidden');
+      document.getElementById('nav-drawer').classList.remove('hidden');
+      ajusterNomsEglise();
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawer-overlay').classList.add('hidden');
+      document.getElementById('nav-drawer').classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      state.activeSubView = null;
+      state.navStack = [];
+      render();
+    }
+
+    function openSubView(viewName) {
+      if (state.activeSubView) state.navStack.push(state.activeSubView);
+      state.activeSubView = viewName;
+      try { history.pushState({ view: viewName }, ''); } catch (e) {}
+      render();
+    }
+
+    function goBack() {
+      if (state.navStack.length) { state.activeSubView = state.navStack.pop(); }
+      else { state.activeSubView = null; }
+      render();
+    }
+
+    window.addEventListener('popstate', function () { goBack(); });
+
+    function setTimeframe(tf) {
+      state.timeframe = tf;
+      render();
+    }
+
+    // =========================================================================
+    // 3. VIEW RENDERERS
+    // =========================================================================
+
+    // --- 3.1 ACCUEIL (ADMIN COCKPIT) ---
+    function renderAccueil() {
+      const tfMultiplier = state.timeframe === 'today' ? 1 : (state.timeframe === '7d' ? 3 : 12);
+      const isAnnexe = state.branch === 'annexe';
+      const branchFactor = isAnnexe ? 0.35 : 1;
+
+      const stats = state.demoMode ? {
+        membres: Math.round(348 * branchFactor),
+        presences: Math.round((state.timeframe === 'today' ? 214 : 214 * tfMultiplier) * branchFactor),
+        visiteurs: Math.round((state.timeframe === 'today' ? 18 : 18 * tfMultiplier) * branchFactor),
+        nouveaux: Math.round((state.timeframe === 'today' ? 6 : 6 * tfMultiplier) * branchFactor),
+        entrees: Math.round(387500 * tfMultiplier * branchFactor),
+        sorties: Math.round(65000 * tfMultiplier * branchFactor),
+        caisse: Math.round(2485000 * branchFactor),
+        cotisations: Math.round(1420000 * branchFactor)
+      } : {
+        membres: 0, presences: 0, visiteurs: 0, nouveaux: 0,
+        entrees: 0, sorties: 0, caisse: 0, cotisations: 0
+      };
+
+      const culte = state.culteDuJour || (state.demoMode ? {
+        titre: 'Culte de Célébration & Sainte Cène',
+        heure: '08:30 – 11:30',
+        orateur: 'Pasteur Principal',
+        statut: 'En cours'
+      } : null);
+
+      return `
+        <div class="space-y-4 animate-view">
+          <!-- Church Identity & Timeframe Card -->
+          <section onclick="openSubView('identite')" class="bg-white rounded-2xl border border-surface-border p-4 shadow-card cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-brand-deep text-white flex items-center justify-center font-bold text-xs shrink-0">MC</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="px-2 py-0.5 rounded-md bg-brand-soft text-brand-deep font-mono text-[11px] font-bold">
+                      ${isAnnexe ? 'ESC-9694-A1' : 'ESC-9694'}
+                    </span>
+                    <span class="text-[11px] font-semibold text-brand-accent">
+                      ${isAnnexe ? 'Annexe rattachée' : 'Église mère'}
+                    </span>
+                  </div>
+                  <h1 class="nom-eglise font-bold text-[15px] text-ink-primary leading-tight">
+                    MINISTÈRE ÉVANGÉLIQUE CHARISMATIC
+                  </h1>
+                  <p class="text-[11px] text-ink-secondary mt-0.5">ESC-9694 · Admin d'église</p>
+                </div>
+              </div>
+              <button onclick="event.stopPropagation(); openSubView('identite')" class="p-2 rounded-xl bg-surface-canvas text-ink-secondary hover:text-brand-deep shrink-0" title="Identité institutionnelle">
+                <i data-lucide="badge-check" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="mt-3 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-brand-gold text-[#1E1035] text-[11px] font-bold shrink-0">Prochain culte</span>
+              <span class="text-[11px] text-ink-secondary truncate">${culte ? culte.titre + ' · ' + culte.heure : 'Aucun culte programmé'}</span>
+            </div>
+
+            <!-- Segmented Timeframe Pill -->
+            <div class="mt-3.5 bg-surface-canvas p-1 rounded-xl grid grid-cols-3 gap-1 border border-surface-border">
+              <button onclick="event.stopPropagation(); setTimeframe('today')" class="py-1.5 rounded-lg text-xs font-semibold transition ${state.timeframe === 'today' ? 'bg-white text-brand-deep shadow-sm' : 'text-ink-secondary'}">
+                Aujourd'hui
+              </button>
+              <button onclick="event.stopPropagation(); setTimeframe('7d')" class="py-1.5 rounded-lg text-xs font-semibold transition ${state.timeframe === '7d' ? 'bg-white text-brand-deep shadow-sm' : 'text-ink-secondary'}">
+                7 jours
+              </button>
+              <button onclick="event.stopPropagation(); setTimeframe('30d')" class="py-1.5 rounded-lg text-xs font-semibold transition ${state.timeframe === '30d' ? 'bg-white text-brand-deep shadow-sm' : 'text-ink-secondary'}">
+                30 jours
+              </button>
+            </div>
+          </section>
+
+          <!-- Hero Card: Culte du jour -->
+          <section onclick="state.culteDuJour || state.demoMode ? openSubView('culte-direct') : openModal('nouveau-culte')" class="rounded-2xl bg-gradient-to-br from-brand-deep via-brand-secondary to-brand-accent text-white p-4 shadow-elevated relative overflow-hidden cursor-pointer">
+            <div class="relative z-10">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-white/80 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full ${culte ? 'bg-emerald-400 animate-pulse' : 'bg-brand-gold'}"></span>
+                  Culte du jour
+                </span>
+                ${culte ? `<span class="px-2 py-0.5 rounded-full bg-white/15 font-mono text-[11px] text-brand-gold">${culte.heure}</span>` : ''}
+              </div>
+
+              ${culte ? `
+                <h2 class="font-display font-bold text-base leading-snug">${culte.titre}</h2>
+                <p class="text-xs text-white/80 mt-0.5">Orateur : ${culte.orateur}</p>
+                <div class="mt-3.5 flex items-center gap-2">
+                  <button onclick="event.stopPropagation(); openSubView('culte-direct')" class="flex-1 bg-white text-brand-deep font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] transition">
+                    <i data-lucide="radio" class="w-3.5 h-3.5 text-brand-accent"></i>
+                    Conducteur en direct
+                  </button>
+                  <button onclick="event.stopPropagation(); openModal('nouveau-culte')" class="bg-white/15 text-white font-semibold text-xs py-2.5 px-3 rounded-xl hover:bg-white/20 transition">
+                    Modifier
+                  </button>
+                </div>
+              ` : `
+                <h2 class="font-display font-bold text-base">Aucun culte programmé</h2>
+                <p class="text-xs text-white/75 mt-0.5">Planifiez le culte du jour pour ouvrir le pointage et les offrandes.</p>
+                <button onclick="event.stopPropagation(); openModal('nouveau-culte')" class="mt-3.5 w-full bg-brand-deep text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] transition">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  Programmer un culte
+                </button>
+              `}
+            </div>
+          </section>
+
+          <!-- 2x2 KPI Grid -->
+          <section class="grid grid-cols-2 gap-3">
+            <div onclick="switchTab('membres')" class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card active:scale-[0.99] transition cursor-pointer">
+              <div class="flex items-center justify-between text-ink-secondary mb-1.5">
+                <span class="text-xs font-medium">Membres</span>
+                <div class="w-7 h-7 rounded-lg bg-brand-soft text-brand-deep flex items-center justify-center">
+                  <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div class="font-extrabold text-xl text-ink-primary tabular-nums">${stats.membres}</div>
+              <div class="text-[11px] text-emerald-600 font-medium mt-0.5">${state.demoMode ? '+4 ce mois' : 'Registre prêt'}</div>
+            </div>
+
+            <div onclick="switchTab('membres'); state.membresSubTab='checkin'; render();" class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card active:scale-[0.99] transition cursor-pointer">
+              <div class="flex items-center justify-between text-ink-secondary mb-1.5">
+                <span class="text-xs font-medium">Présences</span>
+                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                  <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div class="font-extrabold text-xl text-ink-primary tabular-nums">${stats.presences}</div>
+              <div class="text-[11px] text-ink-muted font-medium mt-0.5">${state.demoMode ? 'Taux 61.5%' : 'Aucun pointage'}</div>
+            </div>
+
+            <div onclick="switchTab('membres'); state.membresSubTab='registre'; render();" class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card active:scale-[0.99] transition cursor-pointer">
+              <div class="flex items-center justify-between text-ink-secondary mb-1.5">
+                <span class="text-xs font-medium">Visiteurs</span>
+                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div class="font-extrabold text-xl text-ink-primary tabular-nums">${stats.visiteurs}</div>
+              <div class="text-[11px] text-ink-muted font-medium mt-0.5">${state.demoMode ? 'Accueil enregistré' : 'À accueillir'}</div>
+            </div>
+
+            <div onclick="openSubView('pastoral')" class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card active:scale-[0.99] transition cursor-pointer">
+              <div class="flex items-center justify-between text-ink-secondary mb-1.5">
+                <span class="text-xs font-medium">Nouveaux</span>
+                <div class="w-7 h-7 rounded-lg bg-purple-50 text-brand-accent flex items-center justify-center">
+                  <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div class="font-extrabold text-xl text-ink-primary tabular-nums">${stats.nouveaux}</div>
+              <div class="text-[11px] text-brand-accent font-medium mt-0.5">${state.demoMode ? 'Parcours intégration' : 'Suivi pastoral'}</div>
+            </div>
+          </section>
+
+          <!-- Financial Snapshot Card -->
+          <section class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-bold text-[15px] text-ink-primary">Synthèse financière</h3>
+                <p class="text-[11px] text-ink-secondary">Caisse & Mobile Money consolidés</p>
+              </div>
+              <button onclick="switchTab('finances')" class="text-xs font-semibold text-brand-accent flex items-center gap-1">
+                Finances <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div onclick="switchTab('finances')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border cursor-pointer active:scale-[0.99] transition">
+                <span class="text-[11px] text-ink-secondary block">Caisse disponible</span>
+                <span class="font-mono font-bold text-sm text-brand-deep tabular-nums mt-0.5 block">${formatFCFA(stats.caisse)}</span>
+              </div>
+              <div onclick="switchTab('finances')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border cursor-pointer active:scale-[0.99] transition">
+                <span class="text-[11px] text-ink-secondary block">Cotisations du mois</span>
+                <span class="font-mono font-bold text-sm text-ink-primary tabular-nums mt-0.5 block">${formatFCFA(stats.cotisations)}</span>
+              </div>
+              <div onclick="switchTab('finances')" class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/60 cursor-pointer active:scale-[0.99] transition">
+                <span class="text-[11px] text-emerald-800 block">Entrées</span>
+                <span class="font-mono font-bold text-xs text-emerald-700 tabular-nums">+ ${formatFCFA(stats.entrees)}</span>
+              </div>
+              <div onclick="switchTab('finances')" class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/60 cursor-pointer active:scale-[0.99] transition">
+                <span class="text-[11px] text-rose-800 block">Sorties</span>
+                <span class="font-mono font-bold text-xs text-rose-700 tabular-nums">- ${formatFCFA(stats.sorties)}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Actions rapides (Bottom-sheet triggers) -->
+          <section>
+            <h3 class="font-bold text-[15px] text-ink-primary mb-2.5 px-1">Actions rapides</h3>
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="openModal('nouveau-culte')" class="bg-white border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center shadow-card active:scale-95 transition">
+                <div class="w-9 h-9 rounded-xl bg-brand-soft text-brand-deep flex items-center justify-center mb-1.5">
+                  <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-ink-primary leading-tight">Culte</span>
+              </button>
+
+              <button onclick="openModal('nouvelle-entree')" class="bg-white border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center shadow-card active:scale-95 transition">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-1.5">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-ink-primary leading-tight">Dîme / Don</span>
+              </button>
+
+              <button onclick="switchTab('membres'); state.membresSubTab='checkin'; render();" class="bg-white border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center shadow-card active:scale-95 transition">
+                <div class="w-9 h-9 rounded-xl bg-brand-goldSoft text-amber-800 flex items-center justify-center mb-1.5">
+                  <i data-lucide="qr-code" class="w-4 h-4"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-ink-primary leading-tight">Check-in</span>
+              </button>
+
+              <button onclick="openModal('annonce')" class="bg-white border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center shadow-card active:scale-95 transition">
+                <div class="w-9 h-9 rounded-xl bg-purple-50 text-brand-accent flex items-center justify-center mb-1.5">
+                  <i data-lucide="megaphone" class="w-4 h-4"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-ink-primary leading-tight">Annonce</span>
+              </button>
+            </div>
+          </section>
+
+          ${state.demoMode ? `
+          <!-- Activités à venir (CP, accueil) -->
+          <section class="mt-5">
+            <div class="flex items-center justify-between mb-2.5 px-1">
+              <h3 class="font-bold text-[15px] text-ink-primary">Activités à venir</h3>
+              <button onclick="openSubView('activites')" class="text-[11px] font-semibold text-brand-deep">Voir tout</button>
+            </div>
+            <div class="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
+              ${programmesDemo().map((p, i) => `<div class="min-w-[85%] md:min-w-[320px] shrink-0 snap-start">${carteProgramme(p, i)}</div>`).join('')}
+            </div>
+          </section>
+          ` : ''}
+
+
+        </div>
+      `;
+    }
+
+    // --- 3.2 MEMBRES & CHECK-IN ENFANTS ---
+    function renderMembres() {
+      const subTabs = [
+        { id: 'registre', label: 'Liste' },
+        { id: 'fiche', label: 'Fiche' },
+        { id: 'familles', label: 'Familles' },
+        { id: 'cellules', label: 'Cellules' },
+        { id: 'anniversaires', label: 'Anniv.' },
+        { id: 'checkin', label: 'Check-in Enfants' }
+      ];
+
+      let contentHtml = '';
+
+      if (state.membresSubTab === 'registre') {
+        const list = state.demoMode ? state.membres : [];
+        contentHtml = `
+          <div class="space-y-3">
+            <!-- Search + New Member CTA -->
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" placeholder="Rechercher un membre par nom ou matricule..." class="w-full bg-white border border-surface-border rounded-xl pl-9 pr-3 py-2.5 text-xs focus:outline-none focus:border-brand-accent" />
+              </div>
+              <button onclick="openModal('nouveau-membre')" class="bg-brand-deep text-white font-semibold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shrink-0 shadow-sm active:scale-95 transition">
+                + Nouveau
+              </button>
+            </div>
+
+            ${list.length > 0 ? list.map(m => `
+              <div class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-brand-soft text-brand-deep font-display font-bold text-xs flex items-center justify-center shrink-0">
+                    ${m.nom.split(' ').map(n => n[0]).slice(0,2).join('')}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <h4 class="font-semibold text-xs text-ink-primary truncate">${m.nom}</h4>
+                      <span class="font-mono text-[10px] font-semibold text-brand-accent bg-brand-soft px-1.5 py-0.5 rounded">${m.id}</span>
+                    </div>
+                    <p class="text-[11px] text-ink-secondary truncate mt-0.5">${m.cellule} • ${m.dept}</p>
+                  </div>
+                </div>
+                <span class="px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0 ${m.statut === 'Actif' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">
+                  ${m.statut}
+                </span>
+              </div>
+            `).join('') : `
+              <div class="bg-white rounded-2xl border border-surface-border p-8 text-center">
+                <div class="w-11 h-11 rounded-2xl bg-brand-soft text-brand-deep flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="users" class="w-5 h-5"></i>
+                </div>
+                <h4 class="font-display font-bold text-sm text-ink-primary">Registre vide</h4>
+                <p class="text-xs text-ink-secondary mt-1">Ajoutez votre premier fidèle pour générer son matricule ESC-XXXX.</p>
+                <button onclick="openModal('nouveau-membre')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+                  + Enregistrer un membre
+                </button>
+              </div>
+            `}
+            ${list.length > 0 ? `
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-[11px] text-ink-secondary">Affichage ${list.length} sur ${list.length}</span>
+                <button onclick="showToast('Chargement des membres suivants')" class="px-3 py-1.5 rounded-lg bg-brand-soft text-brand-deep text-[11px] font-semibold">Afficher plus</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else if (state.membresSubTab === 'fiche') {
+        const m = state.demoMode ? state.membres[0] : null;
+        contentHtml = `
+          <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+            <h3 class="font-bold text-sm text-ink-primary">Fiche d'un membre</h3>
+            ${m ? `
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-full bg-brand-soft text-brand-deep font-bold text-sm flex items-center justify-center shrink-0">
+                  ${m.nom.split(' ').map(n => n[0]).slice(0,2).join('')}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-ink-primary truncate">${m.nom}</p>
+                  <p class="font-mono text-[11px] text-brand-accent">${m.id} · ${m.statut}</p>
+                </div>
+              </div>
+              <div class="space-y-2 text-xs">
+                <div class="flex justify-between gap-2 border-b border-surface-border pb-2"><span class="text-ink-secondary">Téléphone</span><span class="font-mono text-ink-primary">${m.tel}</span></div>
+                <div class="flex justify-between gap-2 border-b border-surface-border pb-2"><span class="text-ink-secondary">Cellule</span><span class="text-ink-primary text-right">${m.cellule}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-ink-secondary">Département</span><span class="text-ink-primary text-right">${m.dept}</span></div>
+              </div>
+              <button onclick="openSubView('carte')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Voir la carte</button>
+            ` : `
+              <p class="text-xs text-ink-secondary text-center py-4">Sélectionnez un membre dans la liste pour afficher sa fiche.</p>
+            `}
+          </div>
+        `;
+      } else if (state.membresSubTab === 'checkin') {
+        const presents = state.demoMode ? state.enfantsPresents : [];
+        contentHtml = `
+          <div class="space-y-4">
+            <!-- 2-Step QR Check-in Card -->
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <span class="px-2 py-0.5 rounded bg-brand-goldSoft text-amber-900 font-mono text-[10px] font-bold">SÉCURITÉ ECODIM</span>
+                  <h3 class="font-display font-bold text-sm text-ink-primary mt-1">Check-in Enfants en 2 étapes</h3>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-brand-deep text-white flex items-center justify-center">
+                  <i data-lucide="qr-code" class="w-5 h-5"></i>
+                </div>
+              </div>
+
+              <div class="space-y-2.5">
+                <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                  <label class="text-[11px] font-semibold text-ink-secondary block mb-1">1. Code Parent / Accompagnateur</label>
+                  <div class="flex gap-2">
+                    <input id="checkin-parent-input" type="text" value="ESC-1042" placeholder="#ESC-XXXX" class="flex-1 bg-white border border-surface-border rounded-lg px-3 py-2 font-mono text-xs" />
+                    <button onclick="showToast('Lecteur caméra QR prêt')" class="px-3 py-2 rounded-lg bg-brand-soft text-brand-deep text-xs font-semibold flex items-center gap-1">
+                      <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Scan
+                    </button>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                  <label class="text-[11px] font-semibold text-ink-secondary block mb-1">2. Enfant & Salle d'accueil</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input id="checkin-child-input" type="text" placeholder="Prénom & Âge" class="bg-white border border-surface-border rounded-lg px-3 py-2 text-xs" />
+                    <select id="checkin-room-input" class="bg-white border border-surface-border rounded-lg px-2.5 py-2 text-xs">
+                      <option>Salle Brebis (4-7 ans)</option>
+                      <option>Salle Agneaux (2-4 ans)</option>
+                      <option>Salle Juniors (8-12 ans)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button onclick="handleChildCheckin()" class="w-full bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition">
+                  <i data-lucide="ticket" class="w-4 h-4 text-brand-gold"></i>
+                  Générer le badge #KIDS & Enregistrer
+                </button>
+              </div>
+            </div>
+
+            <!-- Présents du jour -->
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-display font-bold text-xs uppercase tracking-wider text-ink-secondary">Enfants en salle (${presents.length})</h4>
+                <span class="text-[11px] text-emerald-600 font-semibold">Sortie sur présentation QR</span>
+              </div>
+              <div class="space-y-2.5">
+                ${presents.length > 0 ? presents.map(p => `
+                  <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-[11px] font-bold text-brand-deep bg-brand-goldSoft px-2 py-0.5 rounded">${p.code}</span>
+                        <span class="font-semibold text-xs text-ink-primary">${p.enfant}</span>
+                      </div>
+                      <p class="text-[11px] text-ink-secondary mt-1">${p.salle} • Parent : ${p.parent}</p>
+                      ${p.allergie !== 'Aucune' ? `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-semibold">Allergie : ${p.allergie}</span>` : ''}
+                    </div>
+                    <button onclick="showToast('Sortie validée pour ${p.enfant}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-surface-border text-[11px] font-semibold text-ink-primary">
+                      Sortie
+                    </button>
+                  </div>
+                `).join('') : `<p class="text-xs text-ink-secondary text-center py-3">Aucun enfant enregistré pour ce culte.</p>`}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.membresSubTab === 'familles') {
+        contentHtml = `
+          <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-ink-primary">Foyers & Liens familiaux</h3>
+              <span class="font-mono text-xs text-brand-accent font-semibold">${state.demoMode ? '42 foyers' : '0 foyer'}</span>
+            </div>
+            ${state.demoMode ? `
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-xs">Famille Kouassi Jean-Marc</span>
+                  <span class="font-mono text-[11px] text-brand-deep">FAM-008</span>
+                </div>
+                <p class="text-[11px] text-ink-secondary mt-1">Chef de famille, Épouse, 2 enfants (ECODIM)</p>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-xs">Famille Bamba Souleymane</span>
+                  <span class="font-mono text-[11px] text-brand-deep">FAM-014</span>
+                </div>
+                <p class="text-[11px] text-ink-secondary mt-1">Chef de famille, Épouse, 1 enfant</p>
+              </div>
+            ` : `
+              <div class="py-4 text-center">
+                <p class="text-xs font-semibold text-ink-primary">Aucune famille.</p>
+                <p class="text-xs text-ink-secondary mt-1">Les foyers enregistrés de l'église apparaîtront ici.</p>
+              </div>
+            `}
+          </div>
+        `;
+      } else if (state.membresSubTab === 'cellules') {
+        contentHtml = `
+          <div class="space-y-3">
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <h3 class="font-bold text-sm text-ink-primary mb-1">Cellules de maison (Bingerville)</h3>
+              <p class="text-xs text-ink-secondary mb-3">Réunions hebdomadaires de proximité et suivi des quartiers.</p>
+              ${state.demoMode ? `
+                <div class="space-y-2.5">
+                  <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                    <div>
+                      <p class="font-semibold text-xs text-ink-primary">Cellule Bingerville Centre</p>
+                      <p class="text-[11px] text-ink-secondary">Resp. Kouassi J-M • Mercredi 19h00</p>
+                    </div>
+                    <span class="font-mono text-xs font-bold text-brand-deep">18 mbrs</span>
+                  </div>
+                  <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                    <div>
+                      <p class="font-semibold text-xs text-ink-primary">Cellule Akandjé</p>
+                      <p class="text-[11px] text-ink-secondary">Resp. Traoré Aminata • Jeudi 19h00</p>
+                    </div>
+                    <span class="font-mono text-xs font-bold text-brand-deep">14 mbrs</span>
+                  </div>
+                </div>
+              ` : `
+                <div class="py-4 text-center">
+                  <p class="text-xs font-semibold text-ink-primary">Aucune cellule.</p>
+                  <p class="text-xs text-ink-secondary mt-1">Les cellules de maison de l'église apparaîtront ici.</p>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      } else {
+        contentHtml = `
+          <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+            <h3 class="font-bold text-sm text-ink-primary mb-3">Anniversaires proches (30 jours)</h3>
+            ${state.demoMode ? `
+              <div class="p-3 rounded-xl bg-brand-goldSoft/60 border border-brand-gold/30 flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-xs text-ink-primary">N’Guessan Marie-Claire</p>
+                  <p class="text-[11px] text-ink-secondary">Demain • Département ECODIM</p>
+                </div>
+                <button onclick="showToast('Message SMS/WhatsApp de vœux envoyé !')" class="px-3 py-1.5 rounded-lg bg-brand-deep text-white text-[11px] font-semibold">
+                  Souhaiter
+                </button>
+              </div>
+            ` : `
+              <div class="py-4 text-center">
+                <p class="text-xs font-semibold text-ink-primary">Aucun anniversaire proche.</p>
+                <p class="text-xs text-ink-secondary mt-1">Les prochains anniversaires des membres s'afficheront ici.</p>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4 animate-view">
+          ${state.membresSubTab !== 'registre' ? `
+          <div class="flex items-center gap-2">
+            <button onclick="state.membresSubTab='registre'; render();" class="w-9 h-9 rounded-xl bg-white border border-[#E7E1F2] flex items-center justify-center text-brand-deep shadow-card active:scale-95 shrink-0">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <span class="text-xs font-semibold text-brand-deep">Retour</span>
+          </div>` : ''}
+          <div>
+            <h1 class="font-bold text-[17px] text-brand-deep">Membres et familles</h1>
+            <p class="text-xs text-ink-secondary">Registre des membres et des familles</p>
+            <p class="text-[11px] text-ink-secondary mt-0.5">${state.demoMode ? state.membres.length + ' membres enregistrés' : '0 membre enregistré'}</p>
+          </div>
+
+          <!-- Barre d'onglets : fond #F3EEFA, sélectionné blanc / violet -->
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-brand-soft">
+            ${subTabs.map(t => `
+              <button onclick="state.membresSubTab='${t.id}'; render();" class="px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition shrink-0 ${state.membresSubTab === t.id ? 'bg-white text-brand-deep shadow-sm' : 'text-ink-secondary'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+
+          ${contentHtml}
+        </div>
+      `;
+    }
+
+    // --- 3.3 FINANCES, MOBILE MONEY & SYCEBNL (OHADA) ---
+    function renderFinances() {
+      const subTabs = [
+        { id: 'overview', label: 'Contributions' },
+        { id: 'rapprochement', label: 'Mobile Money' },
+        { id: 'sycebnl', label: 'SYCEBNL (OHADA)' },
+        { id: 'cloture', label: 'Comptabilité & clôture' }
+      ];
+
+      let contentHtml = '';
+
+      if (state.financesSubTab === 'overview') {
+        const trxs = state.demoMode
+          ? state.transactions.filter(t => state.financeFilter === 'Tous' || t.type === state.financeFilter)
+          : [];
+
+        contentHtml = `
+          <div class="space-y-4">
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-brand-deep text-white rounded-2xl p-3.5 shadow-card">
+                <span class="text-[11px] text-white/75">Solde Caisse & Mobile</span>
+                <div class="font-extrabold text-[18px] text-brand-gold tabular-nums mt-1">
+                  ${state.demoMode ? '2 485 000 FCFA' : '0 FCFA'}
+                </div>
+              </div>
+              <div class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card">
+                <span class="text-[11px] text-ink-secondary">Cotisations du mois</span>
+                <div class="font-extrabold text-[18px] text-ink-primary tabular-nums mt-1">
+                  ${state.demoMode ? '1 420 000 FCFA' : '0 FCFA'}
+                </div>
+              </div>
+              <div class="bg-white rounded-2xl border border-surface-border p-3 shadow-card">
+                <span class="text-[11px] text-ink-secondary">Entrées</span>
+                <div class="font-extrabold text-[18px] text-emerald-600 tabular-nums mt-0.5">
+                  ${state.demoMode ? '+ 217 500 FCFA' : '0 FCFA'}
+                </div>
+              </div>
+              <div class="bg-white rounded-2xl border border-surface-border p-3 shadow-card">
+                <span class="text-[11px] text-ink-secondary">Sorties</span>
+                <div class="font-extrabold text-[18px] text-rose-600 tabular-nums mt-0.5">
+                  ${state.demoMode ? '- 35 000 FCFA' : '0 FCFA'}
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter Pills + "+ Nouvelle entrée" -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                ${['Tous', 'Dîmes', 'Offrandes', 'Dons'].map(f => `
+                  <button onclick="state.financeFilter='${f}'; render();" class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${state.financeFilter === f ? 'bg-brand-soft text-brand-deep border border-brand-accent/25' : 'bg-white text-ink-secondary border border-surface-border'}">
+                    ${f}
+                  </button>
+                `).join('')}
+              </div>
+              <button onclick="openModal('nouvelle-entree')" class="bg-brand-deep text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1 shrink-0 shadow-sm">
+                + Ajouter
+              </button>
+            </div>
+
+            <!-- Journal des mouvements -->
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Historique des contributions</h3>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" placeholder="Rechercher un membre ou une réf. (ex. REC-014)..." class="w-full bg-surface-canvas border border-surface-border rounded-xl pl-9 pr-3 py-2.5 text-xs focus:outline-none focus:border-brand-accent" />
+              </div>
+              ${trxs.length > 0 ? trxs.map(t => `
+                <div class="flex items-center justify-between py-2 border-b border-surface-border last:border-0">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-semibold text-xs text-ink-primary">${t.membre}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-surface-canvas border border-surface-border text-[10px] font-medium text-ink-secondary">${t.canal}</span>
+                    </div>
+                    <p class="text-[11px] text-ink-muted mt-0.5">${t.type} • ${t.date}</p>
+                  </div>
+                  <div class="text-right">
+                    <span class="font-mono font-bold text-xs text-emerald-700 tabular-nums">+ ${formatFCFA(t.montant)}</span>
+                    <span class="block font-mono text-[10px] text-ink-muted">${t.id}</span>
+                  </div>
+                </div>
+              `).join('') : `
+                <p class="text-xs text-ink-secondary text-center py-4">Aucune écriture comptable enregistrée.</p>
+              `}
+              ${trxs.length > 0 ? `
+                <div class="flex items-center justify-between pt-2 border-t border-surface-border">
+                  <span class="text-[11px] text-ink-secondary">Affichage ${trxs.length} sur ${trxs.length}</span>
+                  <button onclick="showToast('Chargement des contributions suivantes')" class="px-3 py-1.5 rounded-lg bg-brand-soft text-brand-deep text-[11px] font-semibold">Afficher 5 de plus</button>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Outils & suivis annexes (9) -->
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-[15px] text-ink-primary">Outils & suivis annexes (8)</h3>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-semibold">Ouvrir</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="showToast('Campagnes de collecte : 1 collecte construction active')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Campagnes de collecte</span>
+                  <span class="text-[11px] text-ink-secondary">Objectifs et campagnes actives</span>
+                </button>
+                <button onclick="showToast('Suivi des promesses de dons : 84% honorées')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Promesses de don</span>
+                  <span class="text-[11px] text-ink-secondary">Suivi des promesses</span>
+                </button>
+                <button onclick="showToast('Registre des dons en nature & équipements')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Dons en nature</span>
+                  <span class="text-[11px] text-ink-secondary">Enregistrement et suivi</span>
+                </button>
+                <button onclick="showToast('Transparence financière : ce que les membres voient')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Transparence financière</span>
+                  <span class="text-[11px] text-ink-secondary">Ce que les membres voient</span>
+                </button>
+                <button onclick="showToast('Budgets annuels par département (2026)')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Budget & caisse</span>
+                  <span class="text-[11px] text-ink-secondary">Dotations et suivi budgétaire</span>
+                </button>
+                <button onclick="showToast('Saisie d’une dépense')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Dépenses</span>
+                  <span class="text-[11px] text-ink-secondary">Saisie d'une dépense</span>
+                </button>
+                <button onclick="openSubView('reseau')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Finances des annexes</span>
+                  <span class="text-[11px] text-ink-secondary">Totaux par annexe</span>
+                </button>
+                <button onclick="showToast('Attestations annuelles : total des cotisations de l’année')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-left hover:border-brand-accent/40 transition">
+                  <span class="text-xs font-semibold text-ink-primary block">Attestations annuelles</span>
+                  <span class="text-[11px] text-ink-secondary">Total des cotisations de l'année</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.financesSubTab === 'rapprochement') {
+        const channels = [
+          { name: 'Wave Côte d’Ivoire', badge: 'WAVE', color: 'bg-sky-50 text-sky-700 border-sky-200', attendu: state.demoMode ? 890000 : 0, caisse: state.demoMode ? 890000 : 0 },
+          { name: 'Orange Money', badge: 'OM', color: 'bg-orange-50 text-orange-700 border-orange-200', attendu: state.demoMode ? 645000 : 0, caisse: state.demoMode ? 645000 : 0 },
+          { name: 'MTN MoMo', badge: 'MTN', color: 'bg-amber-50 text-amber-800 border-amber-200', attendu: state.demoMode ? 310000 : 0, caisse: state.demoMode ? 310000 : 0 },
+          { name: 'Espèces (Coffre)', badge: 'CASH', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', attendu: state.demoMode ? 640000 : 0, caisse: state.demoMode ? 640000 : 0 }
+        ];
+
+        contentHtml = `
+          <div class="space-y-3">
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="flex items-center justify-between mb-1">
+                <h3 class="font-display font-bold text-sm text-ink-primary">Rapprochement par canal</h3>
+              </div>
+              <p class="text-xs text-ink-secondary">Contrôle automatique entre encaissements opérateurs et écritures comptables.</p>
+            </div>
+
+            ${channels.map(ch => `
+              <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+                <div class="flex items-center justify-between mb-3">
+                  <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-1 rounded-lg border font-mono text-[11px] font-bold ${ch.color}">${ch.badge}</span>
+                    <span class="font-semibold text-xs text-ink-primary">${ch.name}</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold">
+                    Écart : 0 FCFA
+                  </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-surface-border text-xs">
+                  <div>
+                    <span class="text-[11px] text-ink-muted block">Attendu (API / Bordereau)</span>
+                    <span class="font-mono font-bold text-ink-primary tabular-nums">${formatFCFA(ch.attendu)}</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-[11px] text-ink-muted block">Validé en comptabilité</span>
+                    <span class="font-mono font-bold text-emerald-700 tabular-nums">${formatFCFA(ch.caisse)}</span>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.financesSubTab === 'sycebnl') {
+        const totalAnnuel = state.demoMode ? 18450000 : 0;
+        const seuil = 50000000;
+        const pct = Math.min(100, Math.round((totalAnnuel / seuil) * 100));
+
+        contentHtml = `
+          <div class="space-y-4">
+            <!-- Seuil légal 50 000 000 FCFA OHADA -->
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2 py-0.5 rounded bg-brand-soft text-brand-deep font-mono text-[10px] font-bold">NORMES OHADA • SYCEBNL</span>
+                <span class="font-mono text-[11px] text-ink-secondary">Échéance : 30/05/2027</span>
+              </div>
+              <h3 class="font-display font-bold text-sm text-ink-primary">Seuil d'audit & Dépôt légal</h3>
+              <p class="text-xs text-ink-secondary mt-0.5">Suivi des ressources annuelles face au seuil réglementaire de 50 000 000 FCFA (e-impots.gouv.ci).</p>
+
+              <div class="mt-4">
+                <div class="flex justify-between text-xs font-mono font-semibold mb-1.5">
+                  <span class="text-brand-deep">${formatFCFA(totalAnnuel)}</span>
+                  <span class="text-ink-muted">${pct}% du seuil 50M</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-surface-canvas border border-surface-border overflow-hidden">
+                  <div class="h-full bg-brand-accent rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                </div>
+              </div>
+
+              <!-- Alerte NCC -->
+              <div class="mt-4 p-3 rounded-xl ${state.nccNumber ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200'} flex items-center justify-between gap-2">
+                <div class="text-xs">
+                  <span class="font-semibold block ${state.nccNumber ? 'text-emerald-900' : 'text-amber-900'}">
+                    ${state.nccNumber ? `NCC enregistré : ${state.nccNumber}` : 'Numéro de Compte Contribuable (NCC) manquant'}
+                  </span>
+                  <span class="text-[11px] ${state.nccNumber ? 'text-emerald-700' : 'text-amber-800'}">
+                    ${state.nccNumber ? 'Prêt pour télétransmission DGI' : 'Requis pour l’export officiel SYCEBNL'}
+                  </span>
+                </div>
+                <button onclick="openSubView('identite')" class="px-2.5 py-1.5 rounded-lg bg-white text-ink-primary font-semibold text-[11px] shadow-sm shrink-0">
+                  ${state.nccNumber ? 'Modifier' : 'Renseigner'}
+                </button>
+              </div>
+            </div>
+
+            <!-- États financiers SYCEBNL -->
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-2.5">
+              <h4 class="font-display font-bold text-xs uppercase tracking-wider text-ink-secondary mb-2">États financiers normalisés</h4>
+              ${[
+                { title: 'Bilan SYCEBNL (Actif / Passif)', code: 'ETAT-01' },
+                { title: 'Compte de résultat par nature', code: 'ETAT-02' },
+                { title: 'Tableau des flux de trésorerie', code: 'ETAT-03' },
+                { title: 'Notes annexes & Subventions', code: 'ETAT-04' }
+              ].map(doc => `
+                <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                  <div>
+                    <span class="font-mono text-[10px] font-bold text-brand-accent">${doc.code}</span>
+                    <p class="font-semibold text-xs text-ink-primary">${doc.title}</p>
+                  </div>
+                  <button onclick="showToast('Export PDF ${doc.code} généré')" class="px-3 py-1.5 rounded-lg bg-white border border-surface-border text-xs font-semibold text-brand-deep flex items-center gap-1">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> PDF
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="flex gap-2">
+              <button onclick="showToast('Export SYCEBNL généré (PDF)')" class="flex-1 py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Ouvrir l'export SYCEBNL</button>
+              <button onclick="showToast('Dépôt SYCEBNL préparé pour e-impots.gouv.ci')" class="flex-1 py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Dépôt SYCEBNL</button>
+            </div>
+          </div>
+        `;
+      } else {
+        contentHtml = `
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Trésorerie & rapprochement</h3>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink-primary">Cotisations</span>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-bold">14 reçus</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink-primary">Comptes bancaires</span>
+                <span class="text-[11px] text-ink-secondary">Aucun compte enregistré</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink-primary">Rapprochement caisse / banque</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">0 FCFA</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-ink-primary">Clôture de période</span>
+                  <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">Ouvert</span>
+                </div>
+                <p class="text-[11px] text-ink-secondary mt-1.5">Aucune période clôturée · Période à clôturer : octobre 2026</p>
+                <button onclick="showToast('Période clôturée et bordereau généré')" class="mt-2.5 w-full py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Clôturer la période</button>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Déclarations & exports</h3>
+              <p class="text-xs text-ink-secondary">États financiers SYCEBNL, prêts pour le dépôt.</p>
+              <button onclick="state.financesSubTab='sycebnl'; render();" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Ouvrir l'export SYCEBNL</button>
+              <button onclick="state.financesSubTab='sycebnl'; render();" class="w-full py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Dépôt SYCEBNL</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4 animate-view">
+          ${state.financesSubTab !== 'overview' ? `
+          <div class="flex items-center gap-2">
+            <button onclick="state.financesSubTab='overview'; render();" class="w-9 h-9 rounded-xl bg-white border border-[#E7E1F2] flex items-center justify-center text-brand-deep shadow-card active:scale-95 shrink-0">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <span class="text-xs font-semibold text-brand-deep">Retour</span>
+          </div>` : ''}
+          <div>
+            <h1 class="font-bold text-[17px] text-brand-deep">Finances</h1>
+            <p class="text-xs text-ink-secondary">Cotisations, caisse et versements</p>
+          </div>
+
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-brand-soft">
+            ${subTabs.map(t => `
+              <button onclick="state.financesSubTab='${t.id}'; render();" class="px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition shrink-0 ${state.financesSubTab === t.id ? 'bg-white text-brand-deep shadow-sm' : 'text-ink-secondary'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+
+          ${contentHtml}
+        </div>
+      `;
+    }
+
+    // --- 3.4 MODULES (CATALOGUE STRUCTURÉ ET RECHERCHABLE) ---
+    function renderModules() {
+      const q = state.moduleSearch.toLowerCase().trim();
+
+      const groups = [
+        {
+          title: 'MODULES ÉPINGLÉS',
+          pinned: true,
+          items: [
+            { id: 'culte-direct', name: 'Cultes en direct', desc: 'Conducteur chronométré & portes', icon: 'video', action: () => openSubView('culte-direct') },
+            { id: 'pastoral', name: 'Suivi pastoral', desc: 'Visites, radars et accompagnements', icon: 'heart-handshake', action: () => openSubView('pastoral') },
+            { id: 'priere', name: 'Prières', desc: 'Demandes de prière des membres', icon: 'flame', action: () => openSubView('priere') }
+          ]
+        },
+        {
+          title: 'Cultes, vie & formation',
+          items: [
+            { id: 'departements', name: 'Départements', desc: 'Familles, cellules, enfants & jeunesse', icon: 'users-round', action: () => openSubView('departements') },
+            { id: 'activites', name: 'Activités', desc: 'Sorties, réunions, formations', icon: 'calendar-days', action: () => openSubView('activites') },
+            { id: 'rapports-culte', name: 'Rapports de culte', desc: 'Comptes rendus de cultes et d’activités', icon: 'file-text', action: () => openSubView('rapports-culte') }
+          ]
+        },
+        {
+          title: 'Suivi & accompagnement',
+          items: [
+            { id: 'serviteurs', name: 'Serviteurs', desc: 'Affectations et planning', icon: 'calendar-check', action: () => openSubView('serviteurs') },
+            { id: 'temoignages', name: 'Témoignages', desc: 'Témoignages modérés par l’église', icon: 'message-square-heart', action: () => openSubView('temoignages') },
+            { id: 'rdv', name: 'Rendez-vous', desc: 'Demandes et créneaux pastoraux', icon: 'clock', action: () => openSubView('rdv') }
+          ]
+        },
+        {
+          title: 'Administration & annexes',
+          items: [
+            { id: 'gouvernance', name: 'Gouvernance', desc: 'Mandats, procès-verbaux, documents', icon: 'scale', action: () => openSubView('gouvernance') },
+            { id: 'patrimoine', name: 'Patrimoine', desc: 'Biens, salles et maintenance', icon: 'building-2', action: () => openSubView('patrimoine') },
+            { id: 'actes', name: 'Actes & certificats', desc: 'Baptêmes, mariages et attestations', icon: 'award', action: () => openSubView('actes') },
+            { id: 'messages-admin', name: 'Messages admin', desc: 'Messages de l’administration aux églises', icon: 'send', action: () => openSubView('messages-admin') },
+          ]
+        }
+      ];
+
+      // Store actions globally for clean inline onclick
+      window._moduleActions = {};
+      groups.forEach(g => g.items.forEach(item => { window._moduleActions[item.id] = item.action; }));
+
+      return `
+        <div class="space-y-4 animate-view">
+          <div>
+            <h1 class="font-bold text-[17px] text-brand-deep">Services</h1>
+            <p class="text-xs text-ink-secondary">Outils et espaces dédiés</p>
+          </div>
+
+          <!-- Instant Live Search -->
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              value="${state.moduleSearch}"
+              oninput="state.moduleSearch = this.value; render();"
+              placeholder="Rechercher un module (cultes, suivi, annexes...)"
+              class="w-full bg-white border border-surface-border rounded-2xl pl-10 pr-4 py-3 text-xs shadow-card focus:outline-none focus:border-brand-accent"
+            />
+          </div>
+
+          ${groups.map(group => {
+            const filtered = group.items.filter(it => !q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q));
+            if (filtered.length === 0) return '';
+            return `
+              <section class="space-y-2">
+                <div class="flex items-center gap-2 px-1">
+                  <h2 class="font-bold text-xs uppercase tracking-wider text-brand-deep">${group.title}</h2>
+                  ${group.pinned ? '<span class="px-2 py-0.5 rounded-full bg-brand-goldSoft text-[#B45309] text-[10px] font-bold">Accès rapide</span>' : ''}
+                </div>
+                <div class="grid grid-cols-1 gap-2">
+                  ${filtered.map(item => `
+                    <button onclick="window._moduleActions['${item.id}']()" class="bg-white rounded-2xl border border-surface-border p-3 shadow-card flex items-center justify-between text-left active:scale-[0.99] transition hover:border-brand-accent/30">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-brand-soft text-brand-deep flex items-center justify-center shrink-0">
+                          <i data-lucide="${item.icon}" class="w-[18px] h-[18px]"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <h3 class="font-bold text-[12.5px] text-brand-deep truncate">${item.name}</h3>
+                          <p class="text-[11px] text-ink-secondary truncate mt-0.5">${item.desc}</p>
+                        </div>
+                      </div>
+                      <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+                    </button>
+                  `).join('')}
+                </div>
+              </section>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // --- 3.5 DEDICATED SUB-VIEWS (Deep interactive screens) ---
+    // Programmes publiés, modèle CP Activités à venir : dates courtes
+    // françaises, heure, et compte à rebours animé chaque seconde.
+    const JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+    const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    function dateCourte(d) { return JOURS_COURTS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_COURTS[d.getMonth()]; }
+    function heureCourte(d) { return String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0'); }
+    function ligneDates(p) {
+      let t = dateCourte(p.debut) + ' · ' + heureCourte(p.debut);
+      if (p.fin && p.fin.toDateString() !== p.debut.toDateString()) t += ' – ' + dateCourte(p.fin);
+      return t;
+    }
+    function formaterDuree(ms) {
+      if (ms <= 0) return 'En cours';
+      const s = Math.floor(ms / 1000);
+      const j = Math.floor(s / 86400);
+      const h = String(Math.floor(s % 86400 / 3600)).padStart(2, '0');
+      const m = String(Math.floor(s % 3600 / 60)).padStart(2, '0');
+      const sec = String(s % 60).padStart(2, '0');
+      return j > 0 ? j + ' j ' + h + ' h ' + m + ' min ' + sec + ' s' : h + ' h ' + m + ' min ' + sec + ' s';
+    }
+    function prochainVendredi19h() {
+      const d = new Date();
+      let diff = (5 - d.getDay() + 7) % 7;
+      if (diff === 0 && (d.getHours() > 19 || (d.getHours() === 19 && d.getMinutes() > 0))) diff = 7;
+      d.setDate(d.getDate() + diff);
+      d.setHours(19, 0, 0, 0);
+      return d;
+    }
+    function programmesDemo() {
+      const veillee = prochainVendredi19h();
+      const campDebut = new Date(); campDebut.setDate(campDebut.getDate() + 12); campDebut.setHours(9, 0, 0, 0);
+      const campFin = new Date(campDebut); campFin.setDate(campFin.getDate() + 2); campFin.setHours(17, 0, 0, 0);
+      return [
+        { titre: 'Veillée de prière', debut: veillee, fin: null, lieu: 'Temple central, Bingerville', description: 'Une nuit de prière et d’intercession pour les familles.', photo: true },
+        { titre: 'Camp de jeunesse', debut: campDebut, fin: campFin, lieu: 'Bingerville', description: 'Trois jours pour les jeunes, enseignements et jeux.' },
+      ];
+    }
+    // Compte à rebours animé chaque seconde, comme CP.
+    setInterval(() => {
+      document.querySelectorAll('.compte-rebours-valeur').forEach((el) => {
+        if (!el.dataset.cible) return;
+        el.textContent = formaterDuree(new Date(el.dataset.cible) - new Date());
+      });
+    }, 1000);
+    function carteProgramme(p, i) {
+      return `
+        <div class="rounded-2xl p-4 shadow-elevated bg-[#1E1035] h-full overflow-hidden">
+          ${p.photo ? `
+            <div class="h-20 -mx-4 -mt-4 mb-3 bg-gradient-to-br from-[#3D127C] to-[#1E1035] border-b border-white/10 flex items-center justify-center">
+              <i data-lucide="image" class="w-6 h-6 text-white/40"></i>
+            </div>
+          ` : ''}
+          <p class="font-bold text-white text-[15px]">${p.titre}</p>
+          <div class="flex items-center gap-1.5 mt-1.5">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-white/70 shrink-0"></i>
+            <span class="text-xs text-white/70">${ligneDates(p)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-1">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-white/70 shrink-0"></i>
+            <span class="text-xs text-white/70">${p.lieu}</span>
+          </div>
+          ${p.description ? `<p class="text-xs text-white/70 mt-1.5">${p.description}</p>` : ''}
+          ${i === 0 ? `
+            <div class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-brand-gold/15 border border-brand-gold/40">
+              <p class="text-brand-gold text-[11px] font-extrabold tracking-wide">Prochaine activité dans</p>
+              <p data-cible="${p.debut.toISOString()}" class="compte-rebours-valeur text-white text-lg font-extrabold mt-0.5">${formaterDuree(p.debut - new Date())}</p>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+
+
+    function renderSubView() {
+      const backBar = (title, subtitle, action = '') => `
+        <div class="sticky top-0 z-10 -mx-4 px-4 py-3 mb-4 bg-white border-b border-[#E7E1F2] flex items-center gap-3">
+          <button onclick="goBack();" class="w-9 h-9 rounded-xl bg-white border border-[#E7E1F2] flex items-center justify-center text-brand-deep shadow-card active:scale-95 shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 class="font-bold text-[17px] text-brand-deep leading-tight truncate">${title}</h1>
+            <p class="text-[11px] text-ink-secondary truncate">${subtitle}</p>
+          </div>
+          ${action ? `<div class="ml-auto shrink-0 flex items-center gap-2">${action}</div>` : ''}
+        </div>
+      `;
+
+      if (state.activeSubView === 'priere') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Prières & Chaîne 24h/24', 'Intercession continue de l’assemblée')}
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-brand-soft">
+              <span class="px-3.5 py-2 rounded-lg bg-white text-brand-deep text-xs font-semibold whitespace-nowrap shadow-sm">Demandes de prière</span>
+              <span class="px-3.5 py-2 rounded-lg text-ink-secondary text-xs font-semibold whitespace-nowrap">Chaîne 24h</span>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <span class="px-3 py-1.5 rounded-full bg-brand-deep text-white text-xs font-semibold whitespace-nowrap">Toutes</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">Nouvelles</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">En cours</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">Terminées</span>
+            </div>
+            <button onclick="showToast('Nouvelle demande de prière créée')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Créer une demande</button>
+            <div class="bg-brand-deep text-white rounded-2xl p-4 shadow-elevated">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded bg-white/15 text-white font-mono text-[10px] font-bold">CHAÎNE ACTIVE</span>
+                <span class="font-mono text-xs text-white/80">24h / 24</span>
+              </div>
+              <h2 class="font-display font-bold text-sm mt-2">Tour de garde actuel : 15h00 – 16h00</h2>
+              <p class="text-xs text-white/75 mt-0.5">Intercesseur en ligne : Groupe Montagne de Sion</p>
+              <button onclick="showToast('Vous avez rejoint le créneau de prière en cours')" class="mt-3 w-full bg-white text-brand-deep font-bold text-xs py-2.5 rounded-xl">
+                Rejoindre la chaîne maintenant
+              </button>
+            </div>
+
+            <div class="space-y-2.5">
+              ${state.prieres.map(p => `
+                <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="font-semibold text-xs text-ink-primary">${p.auteur}</span>
+                    <span class="flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded bg-brand-soft text-brand-deep text-[10px] font-bold">En cours</span>
+                      ${p.urgent ? `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold">Urgent</span>` : ''}
+                    </span>
+                  </div>
+                  <p class="text-xs text-ink-secondary leading-relaxed">${p.sujet}</p>
+                  <div class="mt-3 pt-2.5 border-t border-surface-border flex items-center justify-between">
+                    <span class="text-[11px] text-ink-muted font-mono">${p.priants} intercesseurs</span>
+                    <button onclick="p.priants++; showToast('Engagement de prière enregistré'); render();" class="px-3 py-1 rounded-lg bg-brand-soft text-brand-deep text-[11px] font-semibold">
+                      Je prie pour ce sujet
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'pastoral') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Suivi pastoral & Radar', 'Détection des absences et visites')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">RADAR ABSENCES (SEUIL : 3 CULTES)</span>
+              </div>
+              <p class="text-xs text-ink-secondary mb-3">Membres ayant manqué 3 cultes consécutifs sans justification.</p>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-xs text-ink-primary">Konan Serge-Olivier <span class="font-mono text-brand-accent">#ESC-1105</span></p>
+                  <p class="text-[11px] text-rose-600 font-medium mt-0.5">3 absences consécutives • Cellule Feh Kessé</p>
+                </div>
+                <button onclick="showToast('Visite pastorale planifiée pour Konan Serge-Olivier')" class="px-3 py-1.5 rounded-lg bg-brand-deep text-white text-[11px] font-semibold">
+                  Visiter
+                </button>
+              </div>
+            </div>
+<div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <h3 class="font-bold text-[15px] text-ink-primary mb-2.5">Actions pastorales</h3>
+              <div class="grid grid-cols-4 gap-2">
+                <button onclick="showToast('Nouveau parcours d’intégration créé')" class="bg-surface-canvas border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center active:scale-95 transition">
+                  <div class="w-9 h-9 rounded-xl bg-brand-soft text-brand-deep flex items-center justify-center mb-1.5">
+                    <i data-lucide="route" class="w-4 h-4"></i>
+                  </div>
+                  <span class="text-[11px] font-semibold text-ink-primary leading-tight">Parcours</span>
+                </button>
+                <button onclick="showToast('Nouvelle visite planifiée')" class="bg-surface-canvas border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center active:scale-95 transition">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-1.5">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                  </div>
+                  <span class="text-[11px] font-semibold text-ink-primary leading-tight">Visite</span>
+                </button>
+                <button onclick="showToast('Nouvel accompagnement ouvert')" class="bg-surface-canvas border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center active:scale-95 transition">
+                  <div class="w-9 h-9 rounded-xl bg-purple-50 text-brand-accent flex items-center justify-center mb-1.5">
+                    <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+                  </div>
+                  <span class="text-[11px] font-semibold text-ink-primary leading-tight">Accompagnement</span>
+                </button>
+                <button onclick="showToast('Événements de vie : naissances, mariages, deuils')" class="bg-surface-canvas border border-surface-border rounded-2xl p-2.5 flex flex-col items-center text-center active:scale-95 transition">
+                  <div class="w-9 h-9 rounded-xl bg-brand-goldSoft text-amber-800 flex items-center justify-center mb-1.5">
+                    <i data-lucide="calendar-heart" class="w-4 h-4"></i>
+                  </div>
+                  <span class="text-[11px] font-semibold text-ink-primary leading-tight">Événements de vie</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'identite') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Identité institutionnelle', 'Profil légal, charte & statut de publication')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3.5">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-full bg-brand-deep text-white flex items-center justify-center font-bold text-sm shrink-0">MC</div>
+                <div class="min-w-0">
+                  <p class="nom-eglise font-semibold text-sm text-ink-primary">MINISTÈRE ÉVANGÉLIQUE CHARISMATIC</p>
+                  <p class="font-mono text-[11px] text-brand-accent">ESC-9694 · Bingerville</p>
+                </div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink-secondary">Statut du profil</span>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${state.churchStatus === 'Publié' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                  ${state.churchStatus}
+                </span>
+              </div>
+
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Dénomination officielle</label>
+                <input type="text" value="MINISTÈRE ÉVANGÉLIQUE CHARISMATIC" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-semibold" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Code Église</label>
+                  <input type="text" readonly value="ESC-9694" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs text-brand-deep font-bold" />
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-semibold text-ink-secondary">Code fidèle</label>
+                    <button onclick="showToast('Code fidèle copié')" class="text-[10px] font-semibold text-brand-deep">Copier</button>
+                  </div>
+                  <input type="text" readonly value="ESC-F-9694" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs text-brand-deep font-bold" />
+                </div>
+                <div>
+                  <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Couleur primaire</label>
+                  <div class="flex items-center gap-2 bg-surface-canvas border border-surface-border rounded-xl px-3 py-2">
+                    <span class="w-4 h-4 rounded bg-brand-deep"></span>
+                    <span class="font-mono text-xs">#2D0A5E</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Numéro de Compte Contribuable (NCC - DGI CI)</label>
+                <input id="ncc-input" type="text" value="${state.nccNumber}" placeholder="Ex: 2408914-K" class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs focus:outline-none focus:border-brand-accent" />
+              </div>
+
+              <button onclick="state.nccNumber = document.getElementById('ncc-input').value; state.churchStatus = 'Publié'; showToast('Identité institutionnelle publiée et NCC sauvegardé'); render();" class="w-full bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl shadow-sm">
+                Enregistrer & Publier l’identité
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'reseau') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Mes annexes', 'Mon église et ses annexes, transferts, rattachements, alertes.', `<button onclick="showToast('Création d’une annexe : renseignez le nom et la ville')" title="Créer une nouvelle annexe" class="w-9 h-9 rounded-xl bg-brand-deep text-white flex items-center justify-center shadow-sm active:scale-95"><i data-lucide="plus" class="w-5 h-5"></i></button>`)}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-[15px] text-ink-primary shrink-0">Mon réseau</h3>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[11px] font-semibold text-ink-secondary whitespace-nowrap">Code de tutelle</span>
+                  <span class="font-mono font-bold text-xs text-brand-deep whitespace-nowrap">TUT-ESC-9694</span>
+                  <button onclick="showToast('Code de tutelle copié')" title="Copier le code de tutelle" class="w-7 h-7 rounded-lg bg-brand-soft text-brand-deep flex items-center justify-center shrink-0"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="showToast('Nouveau code de tutelle généré')" title="Régénérer le code de tutelle" class="w-7 h-7 rounded-lg bg-white border border-surface-border text-ink-primary flex items-center justify-center shrink-0"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i></button>
+                </span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                <div>
+                  <p class="nom-eglise font-semibold text-xs text-ink-primary">MINISTÈRE ÉVANGÉLIQUE CHARISMATIC</p>
+                  <p class="text-[11px] text-ink-secondary font-mono">ESC-9694 · ${state.demoMode ? '348 membres' : '0 membre'}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-brand-gold text-[#1E1035] text-[10px] font-bold">Église mère</span>
+              </div>
+              ${state.demoMode ? `
+                <button onclick="openSubView('annexe-detail')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left active:scale-[0.99] transition">
+                  <div>
+                    <p class="font-semibold text-xs text-ink-primary">Annexe Cocody Angré</p>
+                    <p class="text-[11px] text-ink-secondary font-mono">ESC-9694-A1 · 122 membres</p>
+                  </div>
+                  <span class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Connectée</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+                  </span>
+                </button>
+              ` : `
+                <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                  <div>
+                    <p class="font-semibold text-xs text-ink-primary">Annexe Cocody Angré</p>
+                    <p class="text-[11px] text-ink-secondary font-mono">ESC-9694-A1 · 0 membre</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Connectée</span>
+                </div>
+              `}
+              <p class="text-[11px] text-ink-secondary">Total du réseau : ${state.demoMode ? '470 membres' : '0 membre'} · 0 FCFA</p>
+              <div class="border-t border-surface-border"></div>
+              <p class="text-xs font-semibold text-ink-primary">Transfert inter-annexes</p>
+              <div class="flex gap-2">
+                <input type="text" value="ESC-1088" placeholder="Matricule du membre" class="flex-1 min-w-0 bg-surface-canvas border border-surface-border rounded-xl px-3 py-2 font-mono text-xs" />
+                <button onclick="showToast('Vérifié : Traoré Aminata (Cellule Akandjé) prête au transfert')" class="px-3.5 py-2 rounded-xl bg-brand-deep text-white text-xs font-semibold shrink-0">Vérifier</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+
+      if (state.activeSubView === 'annexe-detail') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Annexe Cocody Angré', 'ESC-9694-A1 · Église annexe')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Informations</h3>
+              <div class="space-y-2 text-xs">
+                <div class="flex justify-between gap-2 border-b border-surface-border pb-2"><span class="text-ink-secondary">Code</span><span class="font-mono text-ink-primary">ESC-9694-A1</span></div>
+                <div class="flex justify-between gap-2 border-b border-surface-border pb-2"><span class="text-ink-secondary">Membres</span><span class="text-ink-primary">${state.demoMode ? '122 membres' : '0 membre'}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-ink-secondary">Statut</span><span class="text-emerald-700 font-semibold">Connectée</span></div>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Rapports reçus</h3>
+              <p class="text-xs text-ink-secondary">Les rapports envoyés par cette annexe arrivent ici, et aussi par e-mail.</p>
+              <div class="bg-surface-canvas rounded-xl border border-surface-border p-6 text-center">
+                <p class="text-xs font-semibold text-ink-primary">Aucun rapport reçu.</p>
+                <p class="text-xs text-ink-secondary mt-1">Les bilans envoyés par cette annexe apparaîtront ici.</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'reglages-momo') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Paiements automatiques', 'Prélèvements programmés et comptes marchands')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Prélèvements programmés</h3>
+              <p class="text-xs text-ink-secondary">Aucun prélèvement programmé.</p>
+              <p class="text-xs text-ink-secondary">Un prélèvement ne se programme qu'avec un compte marchand actif. Les clés marchandes et API se saisissent uniquement dans Réglages et confidentialité, section « Clés marchandes et API » — cet écran ne gère que les échéances : montant, fréquence, membre concerné.</p>
+              <button disabled class="w-full py-2.5 rounded-xl bg-[#E9E8E9] text-ink-muted text-xs font-semibold cursor-not-allowed">Programmer un prélèvement</button>
+              <p class="text-[11px] text-ink-secondary">La programmation d'un prélèvement exige un compte marchand actif.</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Comptes utilisés</h3>
+              <p class="text-xs text-ink-secondary">Wave, Orange Money, MTN Mobile Money</p>
+              <p class="text-xs text-ink-secondary">État des comptes : voir Finances. Aucune clé ne se saisit ici.</p>
+              <button onclick="openSubView('reglages'); state.reglagesTab='cles'; render();" class="w-full py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Aller aux Clés marchandes & API</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'abonnement') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Mon abonnement', 'Formule, factures et limites')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 rounded-xl bg-brand-deep text-white p-3">
+                  <p class="text-xs font-bold">1 an</p>
+                  <p class="font-mono font-bold text-sm text-brand-gold mt-0.5">200 000 FCFA</p>
+                </div>
+                <div class="flex-1 rounded-xl bg-white border border-brand-deep p-3">
+                  <p class="text-xs font-semibold text-ink-primary">1 mois</p>
+                  <p class="font-mono text-[11px] text-ink-secondary mt-0.5">À compléter</p>
+                </div>
+                <div class="flex-1 rounded-xl bg-white border border-brand-deep p-3">
+                  <p class="text-xs font-semibold text-ink-primary">À vie</p>
+                  <p class="font-mono text-[11px] text-ink-secondary mt-0.5">À compléter</p>
+                </div>
+              </div>
+              <p class="text-xs text-ink-secondary">Membres illimités, Conformité SYCEBNL OHADA, Check-in QR et Multi-annexes inclus.</p>
+              <button onclick="showToast('Formule appliquée')" class="w-full py-2.5 rounded-xl bg-brand-gold text-[#1E1035] text-xs font-bold">Appliquer</button>
+              <div class="flex items-center justify-between text-xs pt-1">
+                <span class="text-ink-secondary">Prochaine échéance</span>
+                <span class="font-mono font-bold text-brand-deep">15 Janvier 2027</span>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-brand-deep border-b-4 border-brand-gold p-4 shadow-elevated">
+              <p class="font-bold text-xs text-brand-gold">IMPORTANT</p>
+              <p class="text-xs text-white mt-1 leading-relaxed">À l'expiration, l'application passe en lecture seule : plus aucune écriture, mais tout reste consultable.</p>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'culte-direct') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Conducteur de culte', 'Chronomètre & Séquences en direct')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-mono text-[10px] font-bold">EN DIRECT</span>
+                <span class="font-mono font-bold text-sm text-brand-deep">01:14:22</span>
+              </div>
+              <div class="space-y-2">
+                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between text-xs">
+                  <span class="font-semibold text-emerald-900">1. Prière d’ouverture & Louange</span>
+                  <span class="font-mono text-emerald-700">Terminé</span>
+                </div>
+                <div class="p-3 rounded-xl bg-brand-soft border border-brand-accent/30 flex justify-between text-xs">
+                  <span class="font-bold text-brand-deep">2. Prédication & Exhortation</span>
+                  <span class="font-mono text-brand-accent font-bold">En cours</span>
+                </div>
+                <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex justify-between text-xs">
+                  <span class="text-ink-secondary">3. Dîmes, Offrandes & Annonces</span>
+                  <span class="font-mono text-ink-muted">15 min</span>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-semibold mb-1.5">
+                  <span class="text-ink-secondary">Remplissage de la salle</span>
+                  <span class="text-brand-deep">À compléter</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-surface-border overflow-hidden">
+                  <div class="h-full bg-brand-deep rounded-full" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="showToast('Conducteur démarré')" class="flex-1 py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Démarrer</button>
+                <button onclick="showToast('Chronomètre remis à zéro')" class="flex-1 py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Remettre à zéro</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'departements') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Départements (16)', 'Organisation interne sans troncature')}
+            <div class="grid grid-cols-1 gap-2">
+              ${state.departements.map((d, idx) => `
+                <button onclick="state.departementOuvert = idx; openSubView('departement-detail');" class="w-full bg-white rounded-xl border border-surface-border p-3.5 shadow-card flex items-center justify-between text-left active:scale-[0.99] transition">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="font-mono text-[11px] font-bold text-brand-accent bg-brand-soft px-2 py-0.5 rounded shrink-0">D-${String(idx+1).padStart(2,'0')}</span>
+                    <span class="font-semibold text-xs text-ink-primary">${d}</span>
+                  </div>
+                  <span class="flex items-center gap-2 shrink-0">
+                    <span class="text-[11px] text-ink-secondary">${state.demoMode ? state.membres.filter(m => m.dept === d).length : 0} membre${(state.demoMode ? state.membres.filter(m => m.dept === d).length : 0) > 1 ? 's' : ''}</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted"></i>
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+
+      if (state.activeSubView === 'departement-detail') {
+        const d = state.departements[state.departementOuvert] || '';
+        const code = 'D-' + String((state.departementOuvert || 0) + 1).padStart(2, '0');
+        const membres = state.demoMode ? state.membres.filter(m => m.dept === d) : [];
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar(d, code + ' · ' + membres.length + ' membre' + (membres.length > 1 ? 's' : ''))}
+            ${membres.length > 0 ? membres.map(m => `
+              <div class="bg-white rounded-2xl border border-surface-border p-3.5 shadow-card flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-brand-soft text-brand-deep font-display font-bold text-xs flex items-center justify-center shrink-0">
+                  ${m.nom.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="font-semibold text-xs text-ink-primary truncate">${m.nom}</p>
+                  <p class="font-mono text-[11px] text-brand-accent">${m.id} · ${m.statut}</p>
+                  <p class="text-[11px] text-ink-secondary truncate">${m.cellule}</p>
+                </div>
+                ${m.absences > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold shrink-0">${m.absences} absence${m.absences > 1 ? 's' : ''}</span>` : ''}
+              </div>
+            `).join('') : `
+              <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+                <p class="text-xs font-semibold text-ink-primary">Aucun membre dans ce département.</p>
+                <p class="text-xs text-ink-secondary mt-1">Les membres du département apparaîtront ici.</p>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'bible') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Bible Louis Segond 1910', 'Lecture rapide pour le culte')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between border-b border-surface-border pb-2.5">
+                <span class="font-display font-bold text-sm text-brand-deep">Psaume 23 : 1-4</span>
+                <span class="font-mono text-[11px] text-ink-muted">LSG 1910</span>
+              </div>
+              <p class="text-xs text-ink-primary leading-relaxed">
+                <strong>1.</strong> L'Éternel est mon berger: je ne manquerai de rien.<br/>
+                <strong>2.</strong> Il me fait reposer dans de verts pâturages, Il me dirige près des eaux paisibles.<br/>
+                <strong>3.</strong> Il restaure mon âme, Il me conduit dans les sentiers de la justice, À cause de son nom.
+              </p>
+            </div>
+          </div>
+        `;
+      }
+
+
+      if (state.activeSubView === 'messagerie') {
+        const conv = state.demoMode ? state.membres.slice(0, 1) : [];
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Messagerie', state.demoMode ? '1 conversation' : '0 conversation')}
+            <div class="flex items-center justify-between gap-2">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" placeholder="Rechercher une conversation..." class="w-full bg-white border border-surface-border rounded-xl pl-9 pr-3 py-2.5 text-xs focus:outline-none focus:border-brand-accent" />
+              </div>
+              <button onclick="openModal('nouvelle-conversation')" class="bg-brand-deep text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shrink-0 shadow-sm">+ Nouveau</button>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <span class="px-3 py-1.5 rounded-full bg-brand-deep text-white text-xs font-semibold whitespace-nowrap flex items-center gap-1"><i data-lucide="check" class="w-3.5 h-3.5"></i>Toutes</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">Non lus (1)</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">Directes</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">Groupes</span>
+              <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary whitespace-nowrap">Pastorale</span>
+            </div>
+            ${conv.length > 0 ? conv.map(m => `
+              <button onclick="showToast('Conversation ouverte')" class="w-full bg-white rounded-2xl border border-surface-border p-3.5 shadow-card flex items-center gap-3 text-left">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand-deep font-bold text-xs flex items-center justify-center shrink-0">${m.nom.split(' ').map(n => n[0]).slice(0,2).join('')}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-semibold text-ink-primary truncate">${m.nom}</span>
+                  <span class="block text-[11px] text-ink-secondary truncate">Aucun message pour l'instant.</span>
+                </span>
+                <span class="font-mono text-[10px] text-ink-muted shrink-0">${m.id}</span>
+              </button>
+            `).join('') : `
+              <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+                <p class="text-xs font-semibold text-ink-primary">Aucune conversation.</p>
+                <p class="text-xs text-ink-secondary mt-1">Créez votre première conversation avec un membre.</p>
+              </div>
+            `}
+            ${conv.length > 0 ? `
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-[11px] text-ink-secondary">Affichage 1 sur 1</span>
+                <button onclick="showToast('Chargement des conversations suivantes')" class="px-3 py-1.5 rounded-lg bg-brand-soft text-brand-deep text-[11px] font-semibold">Afficher plus</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'reglages') {
+        const tab = state.reglagesTab || 'securite';
+        const tabs = [
+          { id: 'securite', label: 'Sécurité' },
+          { id: 'eglise', label: 'Église' },
+          { id: 'cles', label: 'Clés API' },
+          { id: 'roles', label: 'Rôles' },
+          { id: 'outils', label: 'Outils' }
+        ];
+        let regContent = '';
+        if (tab === 'securite') {
+          regContent = `
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Confiance & accès</h3>
+              <button onclick="openSubView('deux-fa')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left">
+                <span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary">Double authentification</span><span class="block text-[11px] text-ink-secondary">Code à usage unique à chaque connexion</span></span>
+                <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold shrink-0">Actif</span>
+              </button>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <p class="text-xs font-semibold text-ink-primary">Journal d'audit</p>
+                <p class="text-[11px] text-ink-secondary mt-0.5">Historique des actions sensibles de l'église</p>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <p class="text-xs font-semibold text-ink-primary">Mot de passe</p>
+                <p class="text-[11px] text-ink-secondary mt-0.5">Changez le mot de passe administrateur</p>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Biens & listes configurables</h3>
+              <p class="text-xs text-ink-secondary">Biens de l'église & listes configurables.</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Accès sensibles & sauvegardes</h3>
+              <p class="text-xs text-ink-secondary">Accès sensibles et sauvegardes de l'église.</p>
+            </div>
+          `;
+        } else if (tab === 'eglise') {
+          regContent = `
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Paramètres de l'église</h3>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Nom de l'église</label>
+                <input type="text" value="MINISTÈRE ÉVANGÉLIQUE CHARISMATIC" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-semibold" />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">URL du logo</label>
+                <input type="text" value="/logos/esc-9694.png" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs" />
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Coordonnées</h3>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Adresse</label><input type="text" value="Bingerville" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Ville</label><input type="text" value="Bingerville" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Téléphone</label><input type="text" placeholder="À compléter" class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">E-mail</label><input type="text" placeholder="À compléter" class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Préférences & gouvernance</h3>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Devise</label><input type="text" value="FCFA" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Fuseau horaire</label><input type="text" value="Africa/Abidjan" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs" /></div>
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Signataire des nominations</label><input type="text" placeholder="À compléter" class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+                <div><label class="text-[11px] font-semibold text-ink-secondary block mb-1">Signataire des procès-verbaux</label><input type="text" placeholder="À compléter" class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 text-xs" /></div>
+              </div>
+            </div>
+            <button onclick="showToast('Paramètres de l’église enregistrés')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Enregistrer les paramètres</button>
+          `;
+        } else if (tab === 'cles') {
+          regContent = `
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <p class="text-xs text-ink-secondary leading-relaxed">Tout ce qui se rapporte à la sécurité se saisit ici, dans Réglages — et nulle part ailleurs. Les clés restent chiffrées et masquées : elles ne s'affichent jamais en clair. Elles servent également aux paiements automatiques.</p>
+              ${['MTN MoMo', 'Orange Money', 'Wave', 'Fournisseur de notifications'].map(k => `
+                <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between">
+                  <span class="text-xs font-semibold text-ink-primary">${k}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-bold">Non configuré</span>
+                </div>
+              `).join('')}
+              <p class="text-[11px] text-ink-secondary">Les clés sont chiffrées et ne sont jamais réaffichées.</p>
+              <button onclick="showToast('Clés enregistrées')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Enregistrer les clés</button>
+            </div>
+          `;
+        } else if (tab === 'outils') {
+          regContent = `
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Outils</h3>
+              <button onclick="openSubView('reglages-momo')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left">
+                <span class="flex items-center gap-3 min-w-0"><i data-lucide="calendar-clock" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary">Paiements automatiques</span><span class="block text-[11px] text-ink-secondary">Échéances programmées</span></span></span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+              </button>
+              <button onclick="openSubView('file-hors-ligne')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left">
+                <span class="flex items-center gap-3 min-w-0"><i data-lucide="wifi-off" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary">File hors ligne</span><span class="block text-[11px] text-ink-secondary">Actions en attente de synchronisation</span></span></span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+              </button>
+              <button onclick="openSubView('qualite')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left">
+                <span class="flex items-center gap-3 min-w-0"><i data-lucide="git-branch" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary">Qualité et bascule</span><span class="block text-[11px] text-ink-secondary">Contrôles et bascule de version</span></span></span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+              </button>
+              <button onclick="openSubView('sauvegarde')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left">
+                <span class="flex items-center gap-3 min-w-0"><i data-lucide="hard-drive" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary">Sauvegarde & Drive</span><span class="block text-[11px] text-ink-secondary">Sauvegardes locales et Google Drive</span></span></span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-ink-muted shrink-0"></i>
+              </button>
+              <button onclick="openSubView('abonnement')" class="w-full p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center justify-between text-left">
+                <span class="flex items-center gap-3 min-w-0"><i data-lucide="credit-card" class="w-4 h-4 text-brand-deep shrink-0"></i><span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary">Mon abonnement</span><span class="block text-[11px] text-ink-secondary">État et renouvellement de l’abonnement</span></span></span>
+                <span class="font-mono text-[11px] text-ink-secondary shrink-0">200 000 FCFA/an</span>
+              </button>
+            </div>
+          `;
+        } else {
+          regContent = `
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" placeholder="Rechercher un utilisateur" class="w-full bg-surface-canvas border border-surface-border rounded-xl pl-9 pr-3 py-2.5 text-xs focus:outline-none focus:border-brand-accent" />
+              </div>
+              <p class="text-xs text-ink-secondary">Rôles et permissions par utilisateur.</p>
+            </div>
+            <div class="bg-[#FEF2F2] rounded-2xl border border-[#FECACA] p-4 shadow-card">
+              <p class="font-bold text-xs text-[#B91C1C]">SUPPRIMER CETTE ÉGLISE</p>
+              <p class="text-[11px] text-[#B91C1C] mt-1">La suppression est définitive. Les données de l'église sont effacées.</p>
+              <button onclick="showToast('Suppression annulée (maquette)')" class="mt-3 w-full py-2.5 rounded-xl bg-[#B91C1C] text-white text-xs font-semibold">Supprimer cette église</button>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink-primary">e-System Church</span>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-bold">v0.1.0</span>
+              </div>
+              <div class="flex items-center justify-between border-t border-surface-border pt-3">
+                <span class="text-xs font-semibold text-ink-primary">Langue et données</span>
+                <span class="text-[11px] text-ink-secondary">Français · Synchronisation</span>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Réglages', 'Profil, clés, rôles et paramètres')}
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-brand-soft">
+              ${tabs.map(t => `
+                <button onclick="state.reglagesTab='${t.id}'; render();" class="px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition shrink-0 ${tab === t.id ? 'bg-white text-brand-deep shadow-sm' : 'text-ink-secondary'}">
+                  ${t.label}
+                </button>
+              `).join('')}
+            </div>
+            ${regContent}
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'deux-fa') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Double authentification', 'Code à usage unique à chaque connexion')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3 text-center">
+              <div class="w-28 h-28 mx-auto rounded-2xl bg-surface-canvas border border-surface-border flex items-center justify-center">
+                <i data-lucide="qr-code" class="w-12 h-12 text-brand-deep"></i>
+              </div>
+              <p class="text-xs text-ink-secondary">Scannez ce code avec votre application d'authentification, puis saisissez le code à 6 chiffres.</p>
+              <input type="text" placeholder="000000" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-sm text-center tracking-widest" />
+              <button onclick="showToast('Double authentification activée')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Activer</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'qualite') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Qualité et bascule', 'Contrôles et bascule de version')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Version</h3>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <span class="text-xs font-semibold text-ink-primary">Application 0.1.0</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">Installée</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <span class="text-xs font-semibold text-ink-primary">API 0.1.0</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">Joignable</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Contrôles qualité</h3>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <span><span class="block text-xs font-semibold text-ink-primary">API joignable</span><span class="block text-[11px] text-ink-secondary">L'API répond.</span></span>
+                <span class="px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] text-[11px] font-bold">Actif</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <span><span class="block text-xs font-semibold text-ink-primary">Dernière sauvegarde</span><span class="block text-[11px] text-ink-secondary">Aucune sauvegarde.</span></span>
+                <span class="px-2 py-0.5 rounded-full bg-[#E9E8E9] text-ink-secondary text-[11px] font-bold">Aucune</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <span><span class="block text-xs font-semibold text-ink-primary">Double authentification</span><span class="block text-[11px] text-ink-secondary">Non disponible.</span></span>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-bold">Non disponible</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-surface-canvas border border-surface-border">
+                <span><span class="block text-xs font-semibold text-ink-primary">Clés marchandes</span><span class="block text-[11px] text-ink-secondary">Aucun compte configuré.</span></span>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-bold">Non configuré</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Bascule de version</h3>
+              <label class="flex items-center gap-3 p-3 rounded-xl bg-surface-canvas border border-surface-border cursor-pointer">
+                <input type="radio" name="canal" class="w-4 h-4 accent-brand-deep" />
+                <span class="text-xs font-semibold text-ink-primary">Stable</span>
+              </label>
+              <label class="flex items-center gap-3 p-3 rounded-xl bg-surface-canvas border border-surface-border cursor-pointer">
+                <input type="radio" name="canal" checked class="w-4 h-4 accent-brand-deep" />
+                <span class="text-xs font-semibold text-ink-primary">Bêta</span>
+              </label>
+              <button onclick="showToast('Canal Bêta enregistré')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Enregistrer le canal</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'notifications') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Notifications', 'Alertes et messages aux membres')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Fournisseur</h3>
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full bg-[#FFFBEB] text-[#B45309] flex items-center justify-center shrink-0"><i data-lucide="bell" class="w-5 h-5"></i></span>
+                <p class="text-xs text-ink-secondary">Aucun fournisseur configuré — clé API dans Réglages</p>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Destinataires</label>
+                <input type="text" value="Tous les membres" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Canal</label>
+                <input type="text" value="Push" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Titre</label>
+                <input type="text" placeholder="Titre de la notification" class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Message</label>
+                <textarea rows="3" placeholder="Message aux membres..." class="w-full bg-white border border-surface-border rounded-xl px-3 py-2.5 text-xs"></textarea>
+              </div>
+              <button onclick="showToast('Notification créée')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Créer la notification</button>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <h3 class="font-bold text-[15px] text-ink-primary mb-2">Boîte d'envoi</h3>
+              <p class="text-xs text-ink-secondary text-center py-3">Aucune notification.</p>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'file-hors-ligne') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('File hors ligne', 'Actions en attente de synchronisation')}
+            <p class="text-xs text-ink-secondary">Les actions faites sans connexion sont rejouées ici, dès que la connexion revient.</p>
+            <div class="flex gap-2">
+              <button onclick="showToast('File rejouée : 0 action en attente')" class="flex-1 py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Rejouer la file</button>
+              <button onclick="showToast('File du téléphone rejouée : 0 action en attente')" class="flex-1 py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Rejouer le téléphone</button>
+            </div>
+            <div class="rounded-2xl bg-[#ECFDF3] border border-[#15803D]/20 p-4 flex items-center gap-3">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-[#15803D] shrink-0"></i>
+              <p class="text-xs font-semibold text-[#15803D]">Tout est synchronisé.</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink-primary">File du serveur · 0 en attente</span>
+                <span class="text-[11px] text-ink-secondary">Aucune action en attente.</span>
+              </div>
+              <div class="flex items-center justify-between border-t border-surface-border pt-3">
+                <span class="text-xs font-semibold text-ink-primary">File de cet appareil · 0 en attente</span>
+                <span class="text-[11px] text-ink-secondary">Aucune action en attente.</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'camps') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Camps', 'Inscriptions et suivi des camps')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <p class="text-xs font-semibold text-ink-primary">Aucun camp programmé.</p>
+              <p class="text-xs text-ink-secondary mt-1">Créez un camp pour ouvrir les inscriptions.</p>
+              <button onclick="showToast('Nouveau camp créé')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">Nouveau camp</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'carte') {
+        const m = state.demoMode ? state.membres[0] : null;
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Carte membre', 'Carte officielle du membre')}
+            ${m ? `
+              <div class="rounded-2xl bg-gradient-to-br from-brand-deep to-brand-accent text-white p-5 shadow-elevated relative overflow-hidden">
+                <div class="flex items-start justify-between">
+                  <div>
+                    <p class="text-[10px] font-bold tracking-wider text-white/70">E-SYSTEM CHURCH</p>
+                    <p class="font-bold text-sm mt-1">${m.nom}</p>
+                    <p class="font-mono text-[11px] text-brand-gold mt-0.5">${m.id}</p>
+                  </div>
+                  <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center font-bold text-xs">MC</div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/15 flex items-center justify-between">
+                  <span class="text-[11px] text-white/75">Membre depuis : À compléter</span>
+                  <span class="flex flex-col items-center gap-1"><span class="w-12 h-12 rounded-lg bg-white flex items-center justify-center"><i data-lucide="qr-code" class="w-8 h-8 text-brand-deep"></i></span><span class="text-[9px] font-semibold text-white/75">QR d'accès</span></span>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="showToast('Carte envoyée à l’imprimante')" class="flex-1 py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Imprimer</button>
+                <button onclick="showToast('Carte téléchargée (PDF)')" class="flex-1 py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Télécharger</button>
+              </div>
+            ` : `
+              <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+                <p class="text-xs font-semibold text-ink-primary">Aucune carte à afficher.</p>
+                <p class="text-xs text-ink-secondary mt-1">Sélectionnez un membre pour afficher sa carte.</p>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'sauvegarde') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Sauvegarde & Drive', 'Sauvegardes locales et Google Drive')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Google Drive</h3>
+              <div class="flex items-center justify-between">
+                <p class="text-xs text-ink-secondary">Compte Google de l'église</p>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-bold">Non connecté</span>
+              </div>
+              <p class="text-xs text-ink-secondary">La connexion se fait avec le compte Google de l'église.</p>
+              <button onclick="showToast('Connexion Google Drive lancée')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Connecter Google Drive</button>
+            </div>
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <h3 class="font-bold text-[15px] text-ink-primary">Sauvegardes</h3>
+              <p class="text-xs text-ink-secondary text-center py-2">Aucune sauvegarde.</p>
+              <button onclick="showToast('Sauvegarde créée')" class="w-full py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">Créer une sauvegarde</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'assistant') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Assistant', 'Questions et aide instantanée')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex gap-2.5">
+                <span class="w-8 h-8 rounded-full bg-brand-deep text-white flex items-center justify-center shrink-0"><i data-lucide="message-circle-question" class="w-4 h-4"></i></span>
+                <div class="p-3 rounded-2xl rounded-tl-sm bg-surface-canvas border border-surface-border">
+                  <p class="text-xs text-ink-primary leading-relaxed">Bonjour, comment puis-je vous aider ?</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="showToast('Horaires des cultes : dimanche 08:30')" class="px-3 py-1.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-semibold">Horaires des cultes</button>
+                <button onclick="showToast('Pour donner : Wave, Orange Money, MTN ou espèces au culte')" class="px-3 py-1.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-semibold">Comment donner ?</button>
+                <button onclick="showToast('Rendez-vous pastoral : créneaux dans le module Rendez-vous')" class="px-3 py-1.5 rounded-full bg-brand-soft text-brand-deep text-[11px] font-semibold">Contacter un pasteur</button>
+              </div>
+              <div class="flex gap-2">
+                <input type="text" placeholder="Écrivez votre question..." class="flex-1 bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-brand-accent" />
+                <button onclick="showToast('Message envoyé à l’assistant')" class="px-3.5 rounded-xl bg-brand-deep text-white"><i data-lucide="send" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'mes-eglises') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Mes églises', 'Églises du réseau')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-brand-deep text-white flex items-center justify-center font-bold text-xs shrink-0">MC</div>
+                  <div class="min-w-0">
+                    <p class="nom-eglise font-semibold text-xs text-ink-primary">MINISTÈRE ÉVANGÉLIQUE CHARISMATIC</p>
+                    <p class="font-mono text-[11px] text-ink-secondary">ESC-9694 · Bingerville</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-brand-deep text-white text-[10px] font-bold shrink-0">Actuelle</span>
+              </div>
+              <div class="flex items-center justify-between border-t border-surface-border pt-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-brand-soft text-brand-deep flex items-center justify-center font-bold text-xs shrink-0">CA</div>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-xs text-ink-primary truncate">Annexe Cocody Angré</p>
+                    <p class="font-mono text-[11px] text-ink-secondary">ESC-9694-A1 · Abidjan</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-brand-soft text-brand-deep text-[10px] font-bold shrink-0">Annexe</span>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="showToast('Création d’une nouvelle église')" class="flex-1 py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">+ Nouvelle église</button>
+                <button onclick="showToast('Création d’une annexe')" class="flex-1 py-2.5 rounded-xl bg-white border border-brand-deep text-brand-deep text-xs font-semibold">+ Annexe</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'a-propos') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('À propos de e-System Church', 'L’église sans frontières')}
+            <div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-3 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-brand-deep text-white flex items-center justify-center mx-auto"><i data-lucide="church" class="w-6 h-6"></i></div>
+              <p class="font-bold text-sm text-ink-primary">e-System Church</p>
+              <p class="text-xs text-ink-secondary">L'église sans frontières</p>
+              <p class="font-mono text-[11px] text-ink-secondary">Version 0.1.0</p>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'activites') {
+        const programmes = state.demoMode ? programmesDemo() : [];
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Activités à venir', 'Programmes publiés par l’église')}
+            ${programmes.length > 0 ? `
+              <div class="space-y-3">
+                ${programmes.map((p, i) => carteProgramme(p, i)).join('')}
+              </div>
+              <button onclick="openModal('nouveau-programme')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">+ Nouveau programme</button>
+            ` : `
+              <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+                <p class="text-xs font-semibold text-ink-primary">Aucune activité.</p>
+                <p class="text-xs text-ink-secondary mt-1">Créez une sortie, une réunion ou une formation.</p>
+                <button onclick="openModal('nouveau-programme')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">+ Nouveau programme</button>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'rapports-culte') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Rapports de culte', 'Comptes rendus de cultes et d’activités')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <p class="text-xs font-semibold text-ink-primary">Aucun rapport de culte.</p>
+              <p class="text-xs text-ink-secondary mt-1">Rédigez le compte rendu d'un culte ou d'une activité.</p>
+              <button onclick="showToast('Nouveau rapport de culte créé')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">Nouveau rapport</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'serviteurs') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Serviteurs', 'Affectations et planning')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <p class="text-xs font-semibold text-ink-primary">Aucun serviteur enregistré.</p>
+              <p class="text-xs text-ink-secondary mt-1">Affectez des serviteurs et planifiez leurs tours de service.</p>
+              <button onclick="showToast('Nouveau serviteur ajouté')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">+ Ajouter un serviteur</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'temoignages') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Témoignages', 'Témoignages des membres, modérés par l’église')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <div class="w-11 h-11 rounded-2xl bg-brand-soft text-brand-deep flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="mic" class="w-5 h-5"></i>
+              </div>
+              <p class="text-xs font-semibold text-ink-primary">Aucun témoignage approuvé pour le moment.</p>
+              <p class="text-xs text-ink-secondary mt-1">Les témoignages sont modérés avant publication.</p>
+              <button onclick="showToast('Témoignage enregistré, en attente de modération')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">Publier un témoignage</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'rdv') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Rendez-vous', 'Demandes et créneaux pastoraux')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <p class="text-xs font-semibold text-ink-primary">Aucune demande de rendez-vous.</p>
+              <p class="text-xs text-ink-secondary mt-1">Les demandes des membres apparaîtront ici.</p>
+              <button onclick="showToast('Créneau pastoral ouvert')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">Ouvrir un créneau</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'gouvernance') {
+        const lignes = [
+          ['Mandats', 'scroll-text'], ['Nominations', 'user-check'], ['Procès-verbaux', 'file-text'],
+          ['Documents', 'folder'], ['Action sociale', 'heart-handshake'], ['Patrimoine', 'building-2']
+        ];
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Gouvernance', 'Mandats, procès-verbaux, documents')}
+<div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card">
+              <div class="grid grid-cols-2 gap-2">
+                ${lignes.map(([nom, icone]) => `
+                  <button onclick="showToast('${nom} : registre à jour')" class="p-3 rounded-xl bg-surface-canvas border border-surface-border flex items-center gap-2.5 text-left active:scale-[0.99] transition">
+                    <span class="w-9 h-9 rounded-lg bg-brand-soft text-brand-deep flex items-center justify-center shrink-0"><i data-lucide="${icone}" class="w-4 h-4"></i></span>
+                    <span class="text-xs font-semibold text-ink-primary leading-tight">${nom}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'patrimoine') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Patrimoine', 'Biens, salles et maintenance')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <p class="text-xs font-semibold text-ink-primary">Aucun bien enregistré.</p>
+              <p class="text-xs text-ink-secondary mt-1">Inventaire des biens, salles et maintenance.</p>
+              <button onclick="showToast('Nouveau bien ajouté à l’inventaire')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">+ Ajouter un bien</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'actes') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Actes & certificats', 'Baptêmes, mariages et attestations')}
+<div class="bg-white rounded-2xl border border-surface-border p-4 shadow-card space-y-2">
+              <div class="grid grid-cols-3 gap-2">
+                ${[['Baptêmes', 'droplets'], ['Mariages', 'heart'], ['Attestations', 'award']].map(([a, icone]) => `
+                  <button onclick="showToast('${a} : registre à jour')" class="p-2.5 rounded-xl bg-surface-canvas border border-surface-border flex flex-col items-center text-center active:scale-95 transition">
+                    <span class="w-9 h-9 rounded-xl bg-brand-soft text-brand-deep flex items-center justify-center mb-1.5"><i data-lucide="${icone}" class="w-4 h-4"></i></span>
+                    <span class="text-[11px] font-semibold text-ink-primary leading-tight">${a}</span>
+                  </button>
+                `).join('')}
+              </div>
+              <button onclick="showToast('Nouvelle attestation générée')" class="w-full py-2.5 rounded-xl bg-brand-deep text-white text-xs font-semibold">Nouvelle attestation</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSubView === 'messages-admin') {
+        return `
+          <div class="animate-view space-y-4">
+            ${backBar('Messages admin', 'Messages de l’administration aux églises')}
+            <div class="bg-white rounded-2xl border border-surface-border p-8 text-center shadow-card">
+              <p class="text-xs font-semibold text-ink-primary">Aucun message.</p>
+              <p class="text-xs text-ink-secondary mt-1">Les messages de l'administration aux églises apparaîtront ici.</p>
+              <button onclick="showToast('Nouveau message envoyé aux églises')" class="mt-4 bg-brand-deep text-white text-xs font-semibold px-4 py-2.5 rounded-xl">Nouveau message</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    // =========================================================================
+    // 4. BOTTOM-SHEET MODALS (Fixes repetitive inline forms!)
+    // =========================================================================
+    function openModal(type) {
+      const overlay = document.getElementById('modal-overlay');
+      const content = document.getElementById('modal-content');
+      overlay.classList.remove('hidden');
+
+      if (type === 'nouveau-culte') {
+        content.innerHTML = `
+          <h3 class="font-display font-bold text-base text-ink-primary mb-1">Programmer un culte</h3>
+          <p class="text-xs text-ink-secondary mb-4">Le culte apparaîtra sur le cockpit et ouvrira le pointage.</p>
+          <div class="space-y-3">
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Intitulé du culte</label>
+              <input id="m-culte-titre" type="text" value="Culte de Célébration & Sainte Cène" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-medium" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Horaire</label>
+                <input id="m-culte-heure" type="text" value="08:30 – 11:30" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Orateur</label>
+                <input id="m-culte-orateur" type="text" value="Pasteur Principal" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+              </div>
+            </div>
+            <button onclick="saveCulte()" class="w-full mt-2 bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl shadow-sm">
+              Valider la programmation
+            </button>
+          </div>
+        `;
+      } else if (type === 'nouvelle-entree') {
+        content.innerHTML = `
+          <h3 class="font-display font-bold text-base text-ink-primary mb-1">Nouvelle entrée financière</h3>
+          <p class="text-xs text-ink-secondary mb-4">Enregistrement instantané dans le journal FCFA et le canal choisi.</p>
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Catégorie</label>
+                <select id="m-trx-type" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-medium">
+                  <option>Dîmes</option>
+                  <option>Offrandes</option>
+                  <option>Dons</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Canal</label>
+                <select id="m-trx-canal" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-medium">
+                  <option>Wave</option>
+                  <option>Orange Money</option>
+                  <option>MTN MoMo</option>
+                  <option>Espèces</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Fidèle ou Libellé</label>
+              <input id="m-trx-membre" type="text" placeholder="Ex: Kouassi Jean-Marc (ESC-1042)" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Montant (FCFA)</label>
+              <input id="m-trx-montant" type="number" placeholder="25000" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-brand-deep" />
+            </div>
+            <button onclick="saveTransaction()" class="w-full mt-2 bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl shadow-sm">
+              Enregistrer l’écriture
+            </button>
+          </div>
+        `;
+      } else if (type === 'nouveau-membre') {
+        content.innerHTML = `
+          <h3 class="font-display font-bold text-base text-ink-primary mb-1">Nouveau membre</h3>
+          <p class="text-xs text-ink-secondary mb-4">Un matricule unique ESC-XXXX sera attribué automatiquement.</p>
+          <div class="space-y-3">
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Nom & Prénoms</label>
+              <input id="m-mbr-nom" type="text" placeholder="Ex: Yao Koffi Emmanuel" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Téléphone Mobile Money / WhatsApp</label>
+              <input id="m-mbr-tel" type="tel" placeholder="+225 07 ..." class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Cellule de quartier</label>
+              <select id="m-mbr-cellule" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs">
+                <option>Cellule Bingerville Centre</option>
+                <option>Cellule Akandjé</option>
+                <option>Cellule Feh Kessé</option>
+              </select>
+            </div>
+            <button onclick="saveMember()" class="w-full mt-2 bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl shadow-sm">
+              Créer la fiche & Générer le matricule
+            </button>
+          </div>
+        `;
+      } else if (type === 'annonce') {
+        content.innerHTML = `
+          <h3 class="font-display font-bold text-base text-ink-primary mb-1">Diffuser une annonce</h3>
+          <p class="text-xs text-ink-secondary mb-4">Publication immédiate sur l’espace fidèles et l’écran du culte.</p>
+          <div class="space-y-3">
+            <input id="m-ann-titre" type="text" placeholder="Titre de l'annonce" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-semibold" />
+            <textarea rows="3" placeholder="Message à l'assemblée..." class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs"></textarea>
+            <button onclick="closeModal(); showToast('Annonce publiée auprès de toute l’église');" class="w-full bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl">
+              Publier maintenant
+            </button>
+          </div>
+          <div class="mt-4 pt-4 border-t border-surface-border">
+            <h4 class="font-bold text-sm text-ink-primary mb-1">Annonces récentes</h4>
+            <p class="text-xs text-ink-secondary">Aucune annonce publiée pour l'instant.</p>
+            <p class="text-xs text-ink-secondary mt-1">Les annonces du réseau apparaîtront ici.</p>
+          </div>
+        `;
+      } else if (type === 'nouveau-programme') {
+        content.innerHTML = `
+          <h3 class="font-display font-bold text-base text-ink-primary mb-1">Publier un programme</h3>
+          <p class="text-xs text-ink-secondary mb-4">Le programme apparaît sur l’espace fidèles avec la photo, l’heure et le compte à rebours.</p>
+          <div class="space-y-3">
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Titre du programme</label>
+              <input type="text" placeholder="Veillée de prière" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Description</label>
+              <textarea rows="2" placeholder="Décrivez le programme en quelques mots" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Date</label>
+                <input type="date" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Heure</label>
+                <input type="time" value="19:00" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 font-mono text-xs" />
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Lieu</label>
+              <input type="text" placeholder="Temple central, Bingerville" class="w-full bg-surface-canvas border border-surface-border rounded-xl px-3 py-2.5 text-xs" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-secondary block mb-1">Photo</label>
+              <button id="bouton-photo-programme" onclick="document.getElementById('apercu-photo-programme').classList.remove('hidden'); this.classList.add('hidden');" class="w-full py-3 rounded-xl border border-dashed border-surface-border bg-surface-canvas text-ink-secondary text-xs font-semibold flex items-center justify-center gap-2">
+                <i data-lucide="image" class="w-4 h-4"></i> Ajouter une photo · 4 au plus
+              </button>
+              <div id="apercu-photo-programme" class="hidden mt-2 flex items-center gap-2 p-2.5 rounded-xl bg-surface-canvas border border-surface-border">
+                <span class="w-8 h-8 rounded-lg bg-brand-soft text-brand-deep flex items-center justify-center shrink-0"><i data-lucide="image" class="w-4 h-4"></i></span>
+                <span class="flex-1 min-w-0 text-xs font-semibold text-ink-primary truncate">Photo 1 sur 4</span>
+                <button onclick="document.getElementById('apercu-photo-programme').classList.add('hidden'); document.getElementById('bouton-photo-programme').classList.remove('hidden');" class="w-7 h-7 rounded-lg bg-white border border-surface-border flex items-center justify-center text-ink-secondary shrink-0"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+            <button onclick="closeModal(); showToast('Programme publié');" class="w-full bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl shadow-sm">
+              Publier le programme
+            </button>
+          </div>
+        `;
+      } else if (type === 'nouvelle-conversation') {
+        const membres = state.demoMode ? state.membres : [];
+        content.innerHTML = `
+          <h3 class="font-bold text-base text-ink-primary mb-1">Nouvelle conversation</h3>
+          <p class="text-xs text-ink-secondary mb-4">Choisissez un membre de votre église :</p>
+          <div class="flex items-center gap-1.5 mb-4">
+            <span class="px-3 py-1.5 rounded-full bg-brand-deep text-white text-xs font-semibold">Directe</span>
+            <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary">Groupe de département</span>
+            <span class="px-3 py-1.5 rounded-full bg-white border border-surface-border text-xs font-semibold text-ink-secondary">Groupe d'église</span>
+          </div>
+          <div class="space-y-2">
+            ${membres.length > 0 ? membres.map(m => `
+              <label class="flex items-center gap-3 p-3 rounded-xl bg-surface-canvas border border-surface-border cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 accent-brand-deep shrink-0" />
+                <span class="w-8 h-8 rounded-full bg-brand-soft text-brand-deep font-bold text-[11px] flex items-center justify-center shrink-0">${m.nom.split(' ').map(n => n[0]).slice(0,2).join('')}</span>
+                <span class="min-w-0"><span class="block text-xs font-semibold text-ink-primary truncate">${m.nom}</span><span class="block font-mono text-[11px] text-ink-secondary">${m.id}</span></span>
+              </label>
+            `).join('') : `<p class="text-xs text-ink-secondary text-center py-3">Aucun membre à sélectionner.</p>`}
+          </div>
+          <button onclick="closeModal(); showToast('Conversation créée')" class="w-full mt-4 bg-brand-deep text-white font-semibold text-xs py-3 rounded-xl">Créer la conversation</button>
+        `;
+      } else if (type === 'notifications') {
+        content.innerHTML = `
+          <h3 class="font-display font-bold text-base text-ink-primary mb-3">Centre de notifications</h3>
+          <div class="space-y-2.5">
+            <div class="p-3 rounded-xl bg-brand-soft/60 border border-brand-accent/15 text-xs">
+              <span class="font-bold text-brand-deep block">Rapprochement Wave terminé</span>
+              <span class="text-ink-secondary text-[11px]">Aucune anomalie détectée sur les 14 transactions du week-end.</span>
+            </div>
+            <div class="p-3 rounded-xl bg-surface-canvas border border-surface-border text-xs">
+              <span class="font-bold text-ink-primary block">Rapport mensuel Annexe Cocody</span>
+              <span class="text-ink-secondary text-[11px]">Soumis par le responsable d'annexe il y a 2 heures.</span>
+            </div>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    // Form Actions
+    function saveCulte() {
+      const titre = document.getElementById('m-culte-titre').value || 'Culte Dominical';
+      const heure = document.getElementById('m-culte-heure').value || '08:30';
+      const orateur = document.getElementById('m-culte-orateur').value || 'Pasteur';
+      state.culteDuJour = { titre, heure, orateur, statut: 'Programmé' };
+      closeModal();
+      showToast('Culte programmé avec succès');
+      render();
+    }
+
+    function saveTransaction() {
+      const type = document.getElementById('m-trx-type').value;
+      const canal = document.getElementById('m-trx-canal').value;
+      const membre = document.getElementById('m-trx-membre').value || 'Fidèle anonyme';
+      const montant = parseInt(document.getElementById('m-trx-montant').value || '10000', 10);
+      const id = 'TRX-' + Math.floor(8942 + Math.random() * 900);
+      state.transactions.unshift({ id, type, membre, matricule: 'ESC-AUTO', canal, montant, date: 'À l’instant' });
+      state.demoMode = true;
+      closeModal();
+      showToast(`${formatFCFA(montant)} enregistré (${canal})`);
+      render();
+    }
+
+    function saveMember() {
+      const nom = document.getElementById('m-mbr-nom').value || 'Nouveau Fidèle';
+      const tel = document.getElementById('m-mbr-tel').value || '+225 07 00 00 00';
+      const cellule = document.getElementById('m-mbr-cellule').value;
+      const id = 'ESC-' + Math.floor(1125 + Math.random() * 800);
+      state.membres.unshift({ id, nom, tel, cellule, dept: 'Accueil', statut: 'Actif', absences: 0 });
+      state.demoMode = true;
+      closeModal();
+      showToast(`Membre créé • Matricule ${id}`);
+      render();
+    }
+
+    function handleChildCheckin() {
+      const parent = document.getElementById('checkin-parent-input').value || '#ESC-1042';
+      const child = document.getElementById('checkin-child-input').value || 'Enfant Visiteur (5 ans)';
+      const room = document.getElementById('checkin-room-input').value;
+      const code = '#KIDS-' + Math.floor(4025 + Math.random() * 900);
+      state.enfantsPresents.unshift({
+        code,
+        enfant: child,
+        parent: `Parent (${parent})`,
+        salle: room,
+        allergie: 'Aucune',
+        heure: 'Maintenant'
+      });
+      state.demoMode = true;
+      showToast(`Badge ${code} généré pour ${child}`);
+      render();
+    }
+
+    // =========================================================================
+    // 5. MAIN RENDER ORCHESTRATOR
+    // =========================================================================
+    // Noms longs d'église sur une seule ligne : la police se réduit
+    // jusqu'à ce que le nom entier tienne, jamais coupé ni renvoyé.
+    function ajusterNomsEglise() {
+      document.querySelectorAll('.nom-eglise').forEach(function (el) {
+        if (el.clientWidth === 0) return;
+        el.style.fontSize = '';
+        var taille = parseFloat(getComputedStyle(el).fontSize);
+        while (el.scrollWidth > el.clientWidth && taille > 9) {
+          taille -= 0.5;
+          el.style.fontSize = taille + 'px';
+        }
+      });
+    }
+
+    function render() {
+      const viewport = document.getElementById('main-viewport');
+
+      // Update bottom nav active state
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.getAttribute('data-tab') === state.activeTab && !state.activeSubView;
+        if (isCurrent) {
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition bg-brand-soft text-brand-deep';
+        } else {
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-ink-secondary hover:text-ink-primary';
+        }
+      });
+
+      if (state.activeSubView) {
+        viewport.innerHTML = renderSubView();
+      } else if (state.activeTab === 'accueil') {
+        viewport.innerHTML = renderAccueil();
+      } else if (state.activeTab === 'membres') {
+        viewport.innerHTML = renderMembres();
+      } else if (state.activeTab === 'finances') {
+        viewport.innerHTML = renderFinances();
+      } else if (state.activeTab === 'modules') {
+        viewport.innerHTML = renderModules();
+      }
+
+      // Assistant flottant : visible sur l'accueil seulement, sans sous-vue
+      const fabAssistant = document.getElementById('assistant-flottant');
+      if (fabAssistant) fabAssistant.style.display = (state.activeTab === 'accueil' && !state.activeSubView) ? 'flex' : 'none';
+
+      lucide.createIcons();
+      ajusterNomsEglise();
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+</body>
+</html>
