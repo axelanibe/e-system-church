@@ -659,28 +659,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _CarteAttention(signaux: signaux),
                           const SizedBox(height: AppSpacing.md),
                         ],
-                        // Culte du jour (maquette, vue 1) : carte
-                        // claire quand aucun culte n'est programmé
-                        // aujourd'hui, violet profond quand un culte
-                        // est programmé aujourd'hui. Aucun chiffre
-                        // inventé.
+                        // Culte du jour (maquette Charismatic OS) :
+                        // dégradé violet dans les deux cas, y compris
+                        // quand aucun culte n'est programmé : la
+                        // maquette montre le héros en dégradé même
+                        // sans culte. Aucun chiffre inventé.
                         Container(
-                          decoration: culteDuJour == null
-                              ? BoxDecoration(
-                                  color: PaletteAdmin.fond,
-                                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                                )
-                              : BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      PaletteAdmin.violet,
-                                      PaletteAdmin.violetSecondaire,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                                ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                PaletteAdmin.violet,
+                                PaletteAdmin.violetSecondaire,
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(AppRadii.lg),
+                          ),
                           padding: const EdgeInsets.all(AppSpacing.md),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -697,9 +692,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           .textTheme
                                           .titleLarge
                                           ?.copyWith(
-                                              color: culteDuJour == null
-                                                  ? PaletteAdmin.violet
-                                                  : Colors.white,
+                                              color: Colors.white,
                                               fontSize: AppFontSizes.s16),
                                     ),
                                   ),
@@ -734,7 +727,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   children: [
                                     const Icon(
                                       Icons.calendar_today_outlined,
-                                      color: PaletteAdmin.violet,
+                                      color: Colors.white,
                                       size: 22,
                                     ),
                                     const SizedBox(width: 10),
@@ -749,7 +742,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .titleMedium
-                                                ?.copyWith(fontSize: AppFontSizes.s13_5),
+                                                ?.copyWith(
+                                                    color: Colors.white,
+                                                    fontSize:
+                                                        AppFontSizes.s13_5),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
@@ -760,7 +756,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodySmall
-                                                ?.copyWith(fontSize: AppFontSizes.s11_5),
+                                                ?.copyWith(
+                                                    color: Colors.white70,
+                                                    fontSize:
+                                                        AppFontSizes.s11_5),
                                           ),
                                         ],
                                       ),

@@ -75,6 +75,8 @@ try {
   console.log("Connexion et durées JWT :");
   let r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web" });
   check("login web 200 + refresh_token", r.status === 200 && !!r.d.token && !!r.d.refresh_token, JSON.stringify(r.d).slice(0, 200));
+  check("login : ville de l'église active", r.d.church?.city === "Abidjan", `city=${r.d.church?.city}`);
+  check("login : ville dans la liste des églises", (r.d.eglises ?? []).length === 2 && (r.d.eglises ?? []).every((e) => e.church?.city === "Abidjan"), JSON.stringify((r.d.eglises ?? []).map((e) => e.church?.city)));
   const jwtWeb = r.d.token;
   const refreshWeb = r.d.refresh_token;
   const payloadWeb = decodeJwt(jwtWeb);
@@ -87,6 +89,8 @@ try {
   console.log("Rotation :");
   r = await fetch(`${BASE}/moi/eglise`, { headers: { Authorization: `Bearer ${jwtWeb}` } });
   check("JWT web accepté sur /moi/eglise", r.status === 200, `status=${r.status}`);
+  const dMoi = await j(r);
+  check("/moi/eglise : ville dans la liste des églises", (dMoi.eglises ?? []).length === 2 && (dMoi.eglises ?? []).every((e) => e.church?.city === "Abidjan"), JSON.stringify((dMoi.eglises ?? []).map((e) => e.church?.city)));
   r = await refresh(refreshWeb);
   check("refresh 200 + nouveau couple", r.status === 200 && !!r.d.token && !!r.d.refresh_token && r.d.refresh_token !== refreshWeb, JSON.stringify(r.d).slice(0, 200));
   const jwtWeb2 = r.d.token;
