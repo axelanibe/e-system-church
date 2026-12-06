@@ -48,9 +48,9 @@ class ChurchAvatar extends StatelessWidget {
   /// Ex. sur or #E8B820, le blanc ne vaut que 1,86:1, le violet profond
   /// 9,1:1, c'est le meilleur des deux.
   static Color texteSur(Color fond) =>
-      _contraste(fond, Colors.white) >= _contraste(fond, AppTheme.violetProfond)
+      _contraste(fond, Colors.white) >= _contraste(fond, PaletteAdmin.violet)
           ? Colors.white
-          : AppTheme.violetProfond;
+          : PaletteAdmin.violet;
 
   @override
   Widget build(BuildContext context) {

@@ -102,7 +102,7 @@ class _MiniFormulaireMembreState extends State<_MiniFormulaireMembre> {
   Widget build(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
-      color: AppTheme.fondPapier,
+      color: PaletteAdmin.fond,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -113,7 +113,7 @@ class _MiniFormulaireMembreState extends State<_MiniFormulaireMembre> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.violetProfond,
+                color: PaletteAdmin.violet,
               ),
             ),
             const SizedBox(height: 2),
@@ -121,7 +121,7 @@ class _MiniFormulaireMembreState extends State<_MiniFormulaireMembre> {
               'Ses données sont créées dans la base de l’église.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: AppTheme.texteSecondaire,
+                color: PaletteAdmin.texteAttenue,
               ),
             ),
             const SizedBox(height: 12),
@@ -164,7 +164,7 @@ class _MiniFormulaireMembreState extends State<_MiniFormulaireMembre> {
                 _erreur!,
                 style: const TextStyle(
                   fontSize: 13.5,
-                  color: AppTheme.rougeErreur,
+                  color: PaletteAdmin.rouge,
                 ),
               ),
             ],

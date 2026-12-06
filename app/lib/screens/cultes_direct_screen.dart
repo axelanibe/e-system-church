@@ -17,6 +17,7 @@ import '../models/cultes_direct.dart';
 import '../models/presences.dart';
 import '../state/app_state.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import 'cultes_screen.dart';
@@ -270,7 +271,7 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                       style: Theme.of(context)
                           .textTheme
                           .displayMedium
-                          ?.copyWith(color: AppTheme.violetProfond),
+                          ?.copyWith(color: PaletteAdmin.violet),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -305,10 +306,10 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
                           backgroundColor: courant
-                              ? AppTheme.orFonce
+                              ? PaletteAdmin.ambre
                               : passe
-                                  ? AppTheme.violetProfond
-                                  : AppTheme.violetProfond.withValues(alpha: 0.15),
+                                  ? PaletteAdmin.violet
+                                  : PaletteAdmin.violet.withValues(alpha: 0.15),
                           child: Text(
                             '${moment.ordre}',
                             style: TextStyle(
@@ -317,7 +318,7 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                                   ? Colors.white
                                   : passe
                                       ? Colors.white
-                                      : AppTheme.violetProfond,
+                                      : PaletteAdmin.violet,
                               fontWeight: courant
                                   ? FontWeight.bold
                                   : FontWeight.normal,
@@ -473,8 +474,8 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                   const SizedBox(height: 8),
                   LinearProgressIndicator(
                     value: progressionJauge(_presents + _entrees, _capacite),
-                    color: AppTheme.orFonce,
-                    backgroundColor: AppTheme.violetProfond.withValues(alpha: 0.15),
+                    color: PaletteAdmin.ambre,
+                    backgroundColor: PaletteAdmin.violet.withValues(alpha: 0.15),
                     minHeight: 8,
                   ),
                 ],
@@ -523,7 +524,7 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                               );
                               await _rafraichirPresences();
                             },
-                      icon: const Icon(Icons.qr_code_scanner),
+                      icon: const IconeLucide(nom: 'qr-code'),
                       label: const Text('Scanner une carte'),
                     ),
                   ),
@@ -537,9 +538,9 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Card(
             child: ListTile(
-              leading: const Icon(Icons.how_to_reg_outlined),
+              leading: const IconeLucide(nom: 'user-check'),
               title: const Text('Feuille de présence'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const IconeLucide(nom: 'chevron-right'),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(

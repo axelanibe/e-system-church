@@ -281,21 +281,21 @@ class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
                           value: formatMontant(
                               suivi.totaux.totalDuFcfa, state.devise),
                           icon: Icons.payments_outlined,
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                         ),
                         StatCard(
                           label: 'Total payé',
                           value: formatMontant(
                               suivi.totaux.totalPayeFcfa, state.devise),
                           icon: Icons.trending_up,
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                         ),
                         StatCard(
                           label: 'Reste à payer',
                           value: formatMontant(
                               suivi.totaux.totalResteFcfa, state.devise),
                           icon: Icons.trending_down,
-                          color: AppTheme.rougeErreur,
+                          color: PaletteAdmin.rouge,
                         ),
                       ],
                     );
@@ -356,9 +356,9 @@ class LigneCotisationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final couleur = switch (ligne.statut) {
-      'payee' => AppTheme.violetProfond,
+      'payee' => PaletteAdmin.violet,
       'partielle' => Colors.orange,
-      _ => AppTheme.rougeErreur,
+      _ => PaletteAdmin.rouge,
     };
     return Card(
       child: ListTile(

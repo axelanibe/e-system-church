@@ -226,7 +226,10 @@ class _MessagerieConversationScreenState
           (ctx) => SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                LigneRetour(onPressed: () => Navigator.of(ctx).pop()),
+                const SizedBox(height: 8),
                 if (mien && !message.supprime)
                   ListTile(
                     leading: const Icon(Icons.edit_outlined),

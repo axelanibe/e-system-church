@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/checkin_enfant.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
@@ -383,7 +384,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
                     width: 200,
                     height: 200,
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppTheme.orFonce, width: 3),
+                      border: Border.all(color: PaletteAdmin.ambre, width: 3),
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
@@ -396,7 +397,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
             Text(
               _message!,
               style: TextStyle(
-                color: _succes ? AppTheme.violetProfond : AppTheme.rougeErreur,
+                color: _succes ? PaletteAdmin.violet : PaletteAdmin.rouge,
                 fontWeight: FontWeight.bold,
               ),
               textAlign: TextAlign.center,
@@ -459,7 +460,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _enCours ? null : _checkin,
-            icon: const Icon(Icons.qr_code_scanner),
+            icon: const IconeLucide(nom: 'qr-code'),
             label: const Text('Enregistrer l’arrivée'),
           ),
           const SizedBox(height: 20),
@@ -518,12 +519,12 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
                                       ),
                                       IconButton(
                                         onPressed: () => _sortie(c),
-                                        icon: const Icon(Icons.logout),
+                                        icon: const IconeLucide(nom: 'log-out'),
                                         tooltip: 'Sortie',
                                       ),
                                     ],
                                   )
-                                : const Icon(Icons.check_circle_outline),
+                                : const IconeLucide(nom: 'check-circle-2'),
                           ),
                         ))
                     .toList(),

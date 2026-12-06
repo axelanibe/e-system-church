@@ -98,15 +98,15 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: action.statut == 'echouee'
-              ? AppTheme.rougeErreur.withValues(alpha: 0.08)
-              : AppTheme.orClair,
+              ? PaletteAdmin.rouge.withValues(alpha: 0.08)
+              : PaletteAdmin.orClair,
           child: Icon(
             action.statut == 'echouee'
                 ? Icons.error_outline
                 : Icons.cloud_upload_outlined,
             color: action.statut == 'echouee'
-                ? AppTheme.rougeErreur
-                : AppTheme.orFonce,
+                ? PaletteAdmin.rouge
+                : PaletteAdmin.ambre,
           ),
         ),
         title: Text(action.typeLabel, style: const TextStyle(fontSize: 13.5)),
@@ -124,8 +124,8 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: AppTheme.orClair,
-          child: Icon(Icons.smartphone_outlined, color: AppTheme.orFonce),
+          backgroundColor: PaletteAdmin.orClair,
+          child: Icon(Icons.smartphone_outlined, color: PaletteAdmin.ambre),
         ),
         title: Text(
             action.typeAction == 'presence.pointer' ? 'Pointage' : 'Saisie',
@@ -168,7 +168,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                   const SizedBox(height: 16),
                   if (_erreur != null)
                     Card(
-                      color: AppTheme.rougeErreur.withValues(alpha: 0.08),
+                      color: PaletteAdmin.rouge.withValues(alpha: 0.08),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(_erreur!),
@@ -176,7 +176,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                     ),
                   if (_message != null)
                     Card(
-                      color: AppTheme.vertFonce.withValues(alpha: 0.08),
+                      color: PaletteAdmin.vert.withValues(alpha: 0.08),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(_message!),
@@ -206,20 +206,20 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                     // Maquette, écran 17 : bannière verte
                     // « Tout est synchronisé. », pas une carte neutre.
                     Card(
-                      color: AppTheme.vertFonce.withValues(alpha: 0.08),
+                      color: PaletteAdmin.vert.withValues(alpha: 0.08),
                       child: const Padding(
                         padding: EdgeInsets.all(12),
                         child: Row(
                           children: [
                             Icon(Icons.check_circle_outline,
-                                color: AppTheme.vertFonce),
+                                color: PaletteAdmin.vert),
                             SizedBox(width: 8),
                             Text(
                               'Tout est synchronisé.',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
-                                color: AppTheme.vertFonce,
+                                color: PaletteAdmin.vert,
                               ),
                             ),
                           ],

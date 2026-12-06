@@ -1,0 +1,162 @@
+import 'package:esystem_church/screens/register_fidele_screen.dart';
+import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/preferences_locales.dart';
+import 'package:esystem_church/state/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'faux_api_service.dart';
+
+/// Inscription fidèle (lot Code fidèle, 6 déc. 2026) : un seul contact
+/// suffit (e-mail OU téléphone), l'écran envoie vraiment l'inscription
+/// et applique la session, comme après une connexion. Le code fidèle
+/// de l'église démo est ESC-F-0001 (voir `faux_donnees.dart`).
+class _EtatFaux extends AppState {
+  _EtatFaux(this._api);
+
+  final ApiService _api;
+
+  @override
+  ApiService get api => _api;
+}
+
+Future<AppState> _pomper(
+  WidgetTester tester, {
+  required FauxApiService api,
+}) async {
+  final etat = _EtatFaux(api);
+  // La session est persistée en stockage sécurisé (SessionStore) :
+  // sans greffon en test, la lecture et l'écriture répondent null.
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+    const MethodChannel('flutter_secure_storage'),
+    (call) async => null,
+  );
+  addTearDown(
+    () => TestDefaultBinaryMessengerBinding.instance
+        .defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('flutter_secure_storage'),
+      null,
+    ),
+  );
+  // Écran haut : le bouton est sous le formulaire, il faut que la
+  // vue le contienne pour que le tap l'atteigne.
+  tester.view.physicalSize = const Size(390, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: etat),
+        ChangeNotifierProvider<PreferencesLocales>.value(
+          value: PreferencesLocales(),
+        ),
+      ],
+      child: const MaterialApp(home: RegisterFideleScreen()),
+    ),
+  );
+  await tester.pump();
+  return etat;
+}
+
+Future<void> _remplir(
+  WidgetTester tester, {
+  required String code,
+  required String nom,
+  required String prenom,
+  required String contact,
+  String motDePasse = 'Test1234!',
+}) async {
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Code de l’église *'),
+    code,
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Nom *'),
+    nom,
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Prénom *'),
+    prenom,
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Téléphone ou e-mail *'),
+    contact,
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Mot de passe *'),
+    motDePasse,
+  );
+  await tester.ensureVisible(find.text('Créer mon compte'));
+  await tester.pump();
+  await tester.tap(find.text('Créer mon compte'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Inscription fidèle (e-mail ou téléphone)', () {
+    testWidgets(
+      'téléphone seul : envoie le téléphone sans e-mail',
+      (tester) async {
+        final api = FauxApiService();
+        final etat = await _pomper(tester, api: api);
+        await _remplir(
+          tester,
+          code: 'ESC-F-0001',
+          nom: 'Laurent',
+          prenom: 'Katia',
+          contact: '07 07 07 07 07',
+        );
+        expect(etat.isLoggedIn, isTrue);
+        expect(etat.user?.fullName, 'Katia Laurent');
+        expect(etat.user?.phone, '+225 07 07 07 07 07');
+        expect(etat.user?.email, isNull);
+      },
+    );
+
+    testWidgets(
+      'e-mail seul : envoie l’e-mail sans téléphone',
+      (tester) async {
+        final api = FauxApiService();
+        final etat = await _pomper(tester, api: api);
+        await _remplir(
+          tester,
+          code: 'ESC-F-0001',
+          nom: 'Laurent',
+          prenom: 'Katia',
+          contact: 'katia@example.ci',
+        );
+        expect(etat.isLoggedIn, isTrue);
+        expect(etat.user?.fullName, 'Katia Laurent');
+        expect(etat.user?.email, 'katia@example.ci');
+        expect(etat.user?.phone, isNull);
+      },
+    );
+
+    testWidgets(
+      'code invalide : affiche le message du serveur',
+      (tester) async {
+        final api = FauxApiService();
+        final etat = await _pomper(tester, api: api);
+        await _remplir(
+          tester,
+          code: 'ESC-F-9999',
+          nom: 'Laurent',
+          prenom: 'Katia',
+          contact: 'katia@example.ci',
+        );
+        expect(etat.isLoggedIn, isFalse);
+        expect(
+          find.text('Code d’église invalide (démo).'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+}

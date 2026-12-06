@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../screens/mes_eglises_screen.dart';
 import '../state/app_state.dart';
 
@@ -40,10 +41,10 @@ class SelecteurEgliseEnTete extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.church_outlined,
-                size: 16,
-                color: PaletteAdmin.violet,
+              const IconeLucide(
+                nom: 'church',
+                taille: 16,
+                couleur: PaletteAdmin.violet,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -51,14 +52,20 @@ class SelecteurEgliseEnTete extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      church.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: AppFontSizes.s13,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteAdmin.violet,
+                    // Nom long sur une seule ligne : la police se
+                    // réduit jusqu'à ce que le nom entier tienne
+                    // (FittedBox, maquette 6 déc. 2026).
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        church.name,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: AppFontSizes.s13,
+                          fontWeight: FontWeight.bold,
+                          color: PaletteAdmin.violet,
+                        ),
                       ),
                     ),
                     Text(
@@ -74,10 +81,10 @@ class SelecteurEgliseEnTete extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.keyboard_arrow_down,
-                size: 18,
-                color: PaletteAdmin.violet,
+              const IconeLucide(
+                nom: 'chevron-down',
+                taille: 18,
+                couleur: PaletteAdmin.violet,
               ),
             ],
           ),

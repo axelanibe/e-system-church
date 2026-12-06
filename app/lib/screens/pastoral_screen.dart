@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/member.dart';
@@ -127,12 +128,12 @@ class _PastoralScreenState extends State<PastoralScreen> {
       (await _membresFuture).membres;
 
   Color _prioriteColor(String priorite) => priorite == 'urgente'
-      ? AppTheme.rougeErreur
+      ? PaletteAdmin.rouge
       : priorite == 'haute'
           ? Colors.orange
           : priorite == 'basse'
               ? Colors.grey
-              : AppTheme.violetProfond;
+              : PaletteAdmin.violet;
 
   Widget _filtreChips({
     required List<String?> valeurs,
@@ -160,12 +161,11 @@ class _PastoralScreenState extends State<PastoralScreen> {
     );
   }
 
-  /// En-tête d'une section en ligne : même style que SectionTitle, avec
-  /// un bouton de création à droite quand la section en a un. Le bouton
-  /// flottant de l'ancien écran à onglets dépendait de l'onglet actif ;
-  /// chaque section porte désormais sa création.
-  Widget _enTeteSection(String titre,
-      {VoidCallback? onAjouter, String? libelleAjouter}) {
+  /// En-tête d'une section en ligne : même style que SectionTitle.
+  /// La création ne vit plus ici : elle est regroupée dans la carte
+  /// « Actions pastorales » en tête d'écran (maquette, 6 déc. 2026),
+  /// un seul accès par action, pas de doublon.
+  Widget _enTeteSection(String titre) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
       child: Row(
@@ -179,13 +179,117 @@ class _PastoralScreenState extends State<PastoralScreen> {
                   ),
             ),
           ),
-          if (onAjouter != null)
-            TextButton.icon(
-              onPressed: onAjouter,
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(libelleAjouter ?? 'Ajouter', style: const TextStyle(fontSize: 12.5)),
-            ),
         ],
+      ),
+    );
+  }
+
+  /// Carte « Actions pastorales » (maquette, 6 déc. 2026) : les 4
+  /// accès de création et d'accès, regroupés en grille 4 colonnes
+  /// comme les Actions rapides de l'accueil, avec une pastille
+  /// d'icône et un libellé. Mêmes actions, mêmes messages que les
+  /// liens texte qu'elle remplace.
+  Widget _carteActionsPastorales() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Actions pastorales',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _celluleAction(
+                    icone: 'route',
+                    libelle: 'Parcours',
+                    couleurIcone: PaletteAdmin.violet,
+                    couleurFond: PaletteAdmin.surfaceDouce,
+                    onTap: () => _nouveau(1),
+                  ),
+                  _celluleAction(
+                    icone: 'home',
+                    libelle: 'Visite',
+                    couleurIcone: PaletteAdmin.vert,
+                    // Vert très clair de la maquette (emerald-50).
+                    couleurFond: const Color(0xFFECFDF5),
+                    onTap: () => _nouveau(2),
+                  ),
+                  _celluleAction(
+                    icone: 'heart-handshake',
+                    libelle: 'Accompagnement',
+                    couleurIcone: PaletteAdmin.or,
+                    // Violet très clair de la maquette (purple-50).
+                    couleurFond: const Color(0xFFFAF5FF),
+                    onTap: () => _nouveau(3),
+                  ),
+                  _celluleAction(
+                    icone: 'calendar-heart',
+                    libelle: 'Événements de vie',
+                    couleurIcone: PaletteAdmin.ambre,
+                    couleurFond: PaletteAdmin.orClair,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const EvenementsVieScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Une cellule de la carte Actions pastorales : pastille 36 px
+  /// avec l'icône, libellé 11 px centré sur 2 lignes au maximum.
+  Widget _celluleAction({
+    required String icone,
+    required String libelle,
+    required Color couleurIcone,
+    required Color couleurFond,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: couleurFond,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: IconeLucide(nom: icone, taille: 18, couleur: couleurIcone),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              libelle,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -256,7 +360,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
               final items = snapshot.data!;
               if (items.isEmpty) {
                 return const EmptyState(
-                  icon: Icons.favorite_outline,
+                  icone: IconeLucide(nom: 'heart'),
                   message: 'Aucune absence signalée',
                 );
               }
@@ -268,7 +372,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                     final a = items[index];
                     return ListTile(
                       leading: const CircleAvatar(
-                        child: Icon(Icons.favorite_outline),
+                        child: IconeLucide(nom: 'heart'),
                       ),
                       title: Text(a.membreNom, style: const TextStyle(fontSize: 13.5)),
                       subtitle: Text(
@@ -692,11 +796,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionParcours(Map<String, String> noms) {
     return Column(
       children: [
-        _enTeteSection(
-          'Parcours',
-          onAjouter: () => _nouveau(1),
-          libelleAjouter: 'Nouveau parcours',
-        ),
+        _enTeteSection('Parcours'),
         if (!_parcoursVides)
           searchField(
             controller: _rechercheParcoursController,
@@ -733,7 +833,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                 // Un seul point d'entrée : « + Nouveau parcours »
                 // dans l'en-tête, toujours visible (maquette écran 5).
                 return EmptyState(
-                  icon: Icons.route_outlined,
+                  icone: const IconeLucide(nom: 'route'),
                   message: snapshot.data!.isEmpty
                       ? 'Aucun parcours.'
                       : 'Aucun parcours ne correspond à la recherche.',
@@ -747,7 +847,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                   final p = items[index];
                     return ListTile(
                       leading: const CircleAvatar(
-                        child: Icon(Icons.route_outlined),
+                        child: IconeLucide(nom: 'route'),
                       ),
                       title: Text(noms[p.memberId] ?? p.memberId, style: const TextStyle(fontSize: 13.5)),
                       subtitle: Text(
@@ -771,11 +871,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionVisites(Map<String, String> noms) {
     return Column(
       children: [
-        _enTeteSection(
-          'Visites',
-          onAjouter: () => _nouveau(2),
-          libelleAjouter: 'Nouvelle visite',
-        ),
+        _enTeteSection('Visites'),
         if (!_visitesVides)
           searchField(
             controller: _rechercheVisitesController,
@@ -822,7 +918,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                 // Un seul point d'entrée : « + Nouvelle visite »
                 // dans l'en-tête, toujours visible (maquette écran 5).
                 return EmptyState(
-                  icon: Icons.home_outlined,
+                  icone: const IconeLucide(nom: 'home'),
                   message: snapshot.data!.isEmpty
                       ? 'Aucune visite.'
                       : 'Aucune visite ne correspond à la recherche.',
@@ -836,7 +932,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                   final v = items[index];
                     return ListTile(
                       leading: const CircleAvatar(
-                        child: Icon(Icons.home_outlined),
+                        child: IconeLucide(nom: 'home'),
                       ),
                       title: Text(noms[v.memberId] ?? v.memberId, style: const TextStyle(fontSize: 13.5)),
                       subtitle: Text(
@@ -848,9 +944,9 @@ class _PastoralScreenState extends State<PastoralScreen> {
                       trailing: StatusChip(
                         label: v.statutLabel,
                         color: v.statut == 'realisee'
-                            ? AppTheme.violetProfond
+                            ? PaletteAdmin.violet
                             : v.statut == 'annulee'
-                                ? AppTheme.rougeErreur
+                                ? PaletteAdmin.rouge
                                 : Colors.orange,
                       ),
                     );
@@ -865,11 +961,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionAccompagnements(Map<String, String> noms) {
     return Column(
       children: [
-        _enTeteSection(
-          'Accompagnements',
-          onAjouter: () => _nouveau(3),
-          libelleAjouter: 'Nouvel accompagnement',
-        ),
+        _enTeteSection('Accompagnements'),
         if (!_accompagnementsVides)
           searchField(
             controller: _rechercheAccompagnementsController,
@@ -919,7 +1011,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                 // Un seul point d'entrée : « + Nouvel accompagnement »
                 // dans l'en-tête, toujours visible (maquette écran 5).
                 return EmptyState(
-                  icon: Icons.handshake_outlined,
+                  icone: const IconeLucide(nom: 'heart-handshake'),
                   message: snapshot.data!.isEmpty
                       ? (_casOuverts
                           ? 'Aucun cas ouvert.'
@@ -935,7 +1027,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                   final a = items[index];
                     return ListTile(
                       leading: const CircleAvatar(
-                        child: Icon(Icons.handshake_outlined),
+                        child: IconeLucide(nom: 'heart-handshake'),
                       ),
                       title: Text(noms[a.memberId] ?? a.memberId, style: const TextStyle(fontSize: 13.5)),
                       subtitle: Text(
@@ -995,36 +1087,8 @@ class _PastoralScreenState extends State<PastoralScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 children: [
-                  // Maquette, écrans 5 et 39 : « Événements de vie »
-                  // hors de l'AppBar, lien texte violet en tête du
-                  // contenu, un seul point d'entrée vers cet écran.
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  const EvenementsVieScreen(),
-                            ),
-                          );
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppTheme.violetProfond,
-                          padding: EdgeInsets.zero,
-                        ),
-                        icon:
-                            const Icon(Icons.cake_outlined, size: 18),
-                        label: const Text(
-                          'Événements de vie',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ),
                   _sectionRadar(),
+                  _carteActionsPastorales(),
                   _sectionParcours(noms),
                   _sectionVisites(noms),
                   _sectionAccompagnements(noms),
@@ -1043,7 +1107,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                           );
                         },
                         style: TextButton.styleFrom(
-                          foregroundColor: AppTheme.violetProfond,
+                          foregroundColor: PaletteAdmin.violet,
                           padding: EdgeInsets.zero,
                         ),
                         child: const Row(
@@ -1054,7 +1118,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                               // Maquette, écran 39 : 13 px.
                               style: TextStyle(fontSize: 13),
                             ),
-                            Icon(Icons.chevron_right, size: 16),
+                            IconeLucide(nom: 'chevron-right', taille: 16),
                           ],
                         ),
                       ),

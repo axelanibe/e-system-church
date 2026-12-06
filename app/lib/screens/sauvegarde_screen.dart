@@ -215,7 +215,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                 children: [
                   if (_erreur != null)
                     Card(
-                      color: AppTheme.rougeErreur.withValues(alpha: 0.08),
+                      color: PaletteAdmin.rouge.withValues(alpha: 0.08),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(_erreur!),
@@ -223,7 +223,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                     ),
                   if (_message != null)
                     Card(
-                      color: AppTheme.vertFonce.withValues(alpha: 0.08),
+                      color: PaletteAdmin.vert.withValues(alpha: 0.08),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(_message!),
@@ -347,9 +347,9 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                         children: [
                           ListTile(
                             leading: const CircleAvatar(
-                              backgroundColor: AppTheme.orClair,
+                              backgroundColor: PaletteAdmin.orClair,
                               child: Icon(Icons.backup_outlined,
-                                  color: AppTheme.orFonce),
+                                  color: PaletteAdmin.ambre),
                             ),
                             title:
                                 Text(formatDateTime(sauvegarde.createdAt)),

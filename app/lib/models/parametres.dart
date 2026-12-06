@@ -191,7 +191,7 @@ String libelleActionAudit(String action) {
     'eglise.inscrite': 'Église inscrite',
     'eglise.logo_televerse': 'Logo de l’église téléversé',
     'eglise.profil_modifie': 'Profil de l’église modifié',
-    'eglise.sous_eglise_creee': 'Sous-église créée',
+    'eglise.sous_eglise_creee': 'Annexe créée',
     'fidele.demande_liaison': 'Demande de liaison de fidèle',
     'fidele.inscrit_lie': 'Fidèle inscrit et lié',
     'fidele.inscrit_par_code': 'Fidèle inscrit par code',

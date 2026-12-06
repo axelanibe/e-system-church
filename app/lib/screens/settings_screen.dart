@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import '../models/confiance.dart';
 import '../models/paiements.dart';
 import '../models/parametres.dart';
@@ -13,16 +13,20 @@ import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'audit_screen.dart';
+import 'abonnement_screen.dart';
 import 'biens_screen.dart';
 import 'consultations_screen.dart';
 import 'deux_fa_screen.dart';
+import 'file_hors_ligne_screen.dart';
 import 'langue_donnees_screen.dart';
 import 'listes_configurables_screen.dart';
+import 'paiements_screen.dart';
+import 'qualite_bascule_screen.dart';
 import 'sauvegarde_screen.dart';
 
 /// Réglages et confidentialité (fusion E-CF4 + E-RG1, modèle projection,
-/// écran « Réglages et confidentialité ») : un seul parcours, en 4 onglets
-/// de la maquette (T5b). Sécurité : les 3 entrées Confiance (double
+/// écran « Réglages et confidentialité ») : un seul parcours, en 5 onglets
+/// de la maquette Charismatic (mise en service, 6 déc. 2026). Sécurité : les 3 entrées Confiance (double
 /// authentification avec son état réel, journal d'audit, mot de passe),
 /// biens & listes configurables, accès sensibles & sauvegardes. Église :
 /// le formulaire des paramètres (coordonnées, devise, fuseau horaire,
@@ -30,14 +34,21 @@ import 'sauvegarde_screen.dart';
 /// Money, MTN) et clé du fournisseur de notifications, en accordéons
 /// fermés par défaut. Rôles : recherche et liste des rôles, zone
 /// critique de suppression (église TEST), application et version, langue
-/// et données, et URL de l'API réelle (super-admin). Les clés marchandes
-/// se saisissent uniquement ici, masquées et chiffrées, jamais affichées
-/// en clair ni pré-remplies, vidées après enregistrement. Le Journal
-/// d'audit ouvre l'écran Audit, qui montre les mêmes données que
-/// l'ancien onglet Journal des paramètres. Les anciens supprimés,
-/// jamais gardés en doublon.
+/// et données, et URL de l'API réelle (super-admin). Outils : les 5
+/// fonctionnalités sorties du tiroir (Paiements automatiques, File hors
+/// ligne, Qualité et bascule, Sauvegarde et Drive, Mon abonnement).
+/// Les clés marchandes se saisissent uniquement ici, masquées et
+/// chiffrées, jamais affichées en clair ni pré-remplies, vidées après
+/// enregistrement. Le Journal d'audit ouvre l'écran Audit, qui montre
+/// les mêmes données que l'ancien onglet Journal des paramètres. Les
+/// anciens supprimés, jamais gardés en doublon.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  /// Onglet ouvert au départ (0 Sécurité, 1 Église, 2 Clés API,
+  /// 3 Rôles, 4 Outils) : le bouton « Aller aux Clés marchandes
+  /// & API » de Paiements automatiques ouvre l'onglet Clés API.
+  final int ongletInitial;
+
+  const SettingsScreen({super.key, this.ongletInitial = 0});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -379,7 +390,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _ligneConfiance({
     required BuildContext context,
-    required IconData icone,
+    IconData? icone,
+    String? iconeLucide,
     required String titre,
     required String sousTitre,
     Widget? ecran,
@@ -389,7 +401,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: PaletteAdmin.orClair,
-        child: Icon(icone, color: PaletteAdmin.or),
+        child: iconeLucide != null
+            ? IconeLucide(nom: iconeLucide, couleur: PaletteAdmin.or)
+            : Icon(icone!, color: PaletteAdmin.or),
       ),
       title: Text(
         titre,
@@ -407,7 +421,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (pastille != null) ...[pastille, const SizedBox(width: 8)],
-          const Icon(Icons.chevron_right),
+          const IconeLucide(nom: 'chevron-right'),
         ],
       ),
       onTap: onTap ?? (ecran == null ? null : () => _ouvrir(context, ecran)),
@@ -525,7 +539,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onChanged: (v) => setState(() => _queryRoles = v.trim()),
           label: 'Rechercher un utilisateur',
           // Maquette ESC (T2 icônes) : SVG recherche.
-          iconePrefixe: const IconeAdmin(nom: 'recherche'),
+          iconePrefixe: const IconeLucide(nom: 'search'),
         ),
         FutureBuilder<List<RoleEglise>>(
           future: _rolesFuture,
@@ -662,27 +676,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: DefaultTabController(
-        length: 4,
+        length: 5,
+        initialIndex: widget.ongletInitial,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Réglages et confidentialité'),
-            bottom: const TabBar(
-              tabs: [
-                Tab(text: 'Sécurité'),
-                Tab(text: 'Église'),
-                Tab(text: 'Clés API'),
-                Tab(text: 'Rôles'),
-              ],
-              labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-              unselectedLabelStyle: TextStyle(fontSize: 12),
-            ),
           ),
-          body: TabBarView(
+          body: Column(
             children: [
-              _ongletSecurite(context),
-              _ongletEglise(),
-              _ongletCles(state),
-              _ongletRoles(context, state, estEgliseTest),
+              // Onglets style maquette : fond #F3EEFA, onglet
+              // sélectionné fond blanc (indicateur du thème admin).
+              Container(
+                color: PaletteAdmin.surfaceDouce,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: const TabBar(
+                  tabs: [
+                    Tab(text: 'Sécurité'),
+                    Tab(text: 'Église'),
+                    Tab(text: 'Clés API'),
+                    Tab(text: 'Rôles'),
+                    Tab(text: 'Outils'),
+                  ],
+                  labelStyle:
+                      TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  unselectedLabelStyle: TextStyle(fontSize: 12),
+                ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _ongletSecurite(context),
+                    _ongletEglise(),
+                    _ongletCles(state),
+                    _ongletRoles(context, state, estEgliseTest),
+                    _ongletOutils(context),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -770,12 +801,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.home_work_outlined),
+                  leading: const IconeLucide(nom: 'building-2'),
                   title: const Text(
                     'Biens de l’église',
                     style: TextStyle(fontSize: 13.5),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const BiensScreen()),
@@ -790,7 +821,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Listes configurables',
                     style: TextStyle(fontSize: 13.5),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -818,7 +849,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Consultations sensibles et sauvegardes.',
                 style: TextStyle(fontSize: 11.5),
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const IconeLucide(nom: 'chevron-right'),
               onTap: _choisirAccesSensible,
             ),
           ),
@@ -849,6 +880,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Onglet Outils (maquette Charismatic, mise en service,
+  /// 6 déc. 2026) : les 5 fonctionnalités sorties du tiroir, un
+  /// seul accès chacune. Paiements automatiques, File hors ligne,
+  /// Qualité et bascule et Mon abonnement s'enveloppent eux-mêmes
+  /// dans le thème admin ; Sauvegarde et Drive ne le fait pas, il
+  /// est enveloppé ici.
+  Widget _ongletOutils(BuildContext context) {
+    return _cadreOnglet(
+      enfants: [
+        const SectionTitle(title: 'Outils'),
+        Card(
+          child: Column(
+            children: [
+              _ligneConfiance(
+                context: context,
+                iconeLucide: 'calendar-clock',
+                titre: 'Paiements automatiques',
+                sousTitre: 'Échéances programmées.',
+                ecran: const PaiementsScreen(),
+              ),
+              const Divider(height: 1),
+              _ligneConfiance(
+                context: context,
+                iconeLucide: 'wifi-off',
+                titre: 'File hors ligne',
+                sousTitre: 'Actions en attente de synchronisation.',
+                ecran: const FileHorsLigneScreen(),
+              ),
+              const Divider(height: 1),
+              _ligneConfiance(
+                context: context,
+                iconeLucide: 'git-branch',
+                titre: 'Qualité et bascule',
+                sousTitre: 'Contrôles et bascule de version.',
+                ecran: const QualiteBasculeScreen(),
+              ),
+              const Divider(height: 1),
+              _ligneConfiance(
+                context: context,
+                iconeLucide: 'hard-drive',
+                titre: 'Sauvegarde et Drive',
+                sousTitre: 'Sauvegarde locale et Google Drive.',
+                ecran: Theme(
+                  data: AppTheme.themeAdmin(Theme.of(context)),
+                  child: const SauvegardeScreen(),
+                ),
+              ),
+              const Divider(height: 1),
+              _ligneConfiance(
+                context: context,
+                iconeLucide: 'credit-card',
+                titre: 'Mon abonnement',
+                sousTitre: 'État et renouvellement de l’abonnement.',
+                ecran: const AbonnementScreen(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Onglet Rôles (maquette, vue 7) : rôles, zone critique,
   /// application, langue et données, URL de l'API réelle (super-admin).
   Widget _ongletRoles(
@@ -860,6 +953,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       enfants: [
         const SectionTitle(title: 'Rôles'),
         _sectionRoles(),
+        if (estEgliseTest || state.isSuperAdmin)
+          const SectionTitle(title: 'Avertissements'),
         if (estEgliseTest) ...[
           const SectionTitle(title: 'Supprimer cette église', taille: 12),
           Card(
@@ -891,7 +986,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               height: 24,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                            : const Icon(Icons.chevron_right),
+                            : const IconeLucide(nom: 'chevron-right'),
                     onTap: _suppressionEnCours ? null : _supprimerEglise,
                   ),
                 ],
@@ -929,7 +1024,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'Changer l’URL déconnecte la session en cours : reconnectez-vous ensuite avec votre compte réel.',
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 13),
                   ),
                 ],
               ),
@@ -944,7 +1039,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.info_outline),
+                  leading: IconeLucide(nom: 'info'),
                   title: Text(
                     AppConfig.appName,
                     style: TextStyle(fontSize: 13.5),
@@ -962,7 +1057,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Langue et données',
                     style: TextStyle(fontSize: 13.5),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(

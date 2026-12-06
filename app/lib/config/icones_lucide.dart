@@ -1,0 +1,251 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+/// Icônes SVG Lucide de la maquette Charismatic corrigée
+/// (maquette-charismatic-corrigee-2026-12-05.html, sha256 28b575ff) :
+/// tracés exacts de lucide-static v1.88.0, SVG 24x24, fill none,
+/// stroke currentColor, stroke-width 2, linecap et linejoin round.
+/// La taille et la couleur viennent du widget [IconeLucide],
+/// comme [Icon] : [couleur] reprend l'[IconTheme] ambiant.
+/// Jamais de MaterialIcons de remplacement sur les écrans de la
+/// maquette : chaque nom Lucide de la maquette est ici, clé kebab
+/// dans [IconesLucide.parNom].
+abstract final class IconesLucide {
+  IconesLucide._();
+
+  static const String menu = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /> </svg>';
+
+  static const String chevronDown = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m6 9 6 6 6-6" /> </svg>';
+
+  static const String messageCircle = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /> </svg>';
+
+  static const String bell = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /> </svg>';
+
+  static const String home = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> </svg>';
+
+  static const String bookOpen = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /> </svg>';
+
+  static const String users = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /> </svg>';
+
+  static const String wallet = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /> <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /> </svg>';
+
+  static const String layoutDashboard = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /> </svg>';
+
+  static const String messageCircleQuestion = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /> </svg>';
+
+  static const String x = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg>';
+
+  static const String network = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <rect x="16" y="16" width="6" height="6" rx="1" /> <rect x="2" y="16" width="6" height="6" rx="1" /> <rect x="9" y="2" width="6" height="6" rx="1" /> <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /> <path d="M12 12V8" /> </svg>';
+
+  static const String tent = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M3.5 21 14 3" /> <path d="M20.5 21 10 3" /> <path d="M15.5 21 12 15l-3.5 6" /> <path d="M2 21h20" /> </svg>';
+
+  static const String chevronRight = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m9 18 6-6-6-6" /> </svg>';
+
+  static const String settings = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /> </svg>';
+
+  static const String info = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /> </svg>';
+
+  static const String logOut = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /> </svg>';
+
+  static const String arrowLeft = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /> </svg>';
+
+  static const String check = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M20 6 9 17l-5-5" /> </svg>';
+
+  static const String checkCircle2 = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> <path d="m16 9-5.5 5.5L8 12" /> </svg>';
+
+  static const String badgeCheck = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76" /> <path d="m16 9-5.5 5.5L8 12" /> </svg>';
+
+  static const String radio = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M16.247 7.761a6 6 0 0 1 0 8.478" /> <path d="M19.075 4.933a10 10 0 0 1 0 14.134" /> <path d="M4.925 19.067a10 10 0 0 1 0-14.134" /> <path d="M7.753 16.239a6 6 0 0 1 0-8.478" /> <circle cx="12" cy="12" r="2" /> </svg>';
+
+  static const String plus = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M5 12h14" /> <path d="M12 5v14" /> </svg>';
+
+  static const String userCheck = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m16 11 2 2 4-4" /> <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> </svg>';
+
+  static const String sparkles = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /> </svg>';
+
+  static const String heartHandshake = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762" /> </svg>';
+
+  static const String arrowRight = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /> </svg>';
+
+  static const String calendarPlus = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M16 18h6" /> <path d="M16 2v3" /> <path d="M19 15v6" /> <path d="M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3" /> <path d="M3 9h18" /> <path d="M8 2v3" /> </svg>';
+
+  static const String plusCircle = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> <path d="M8 12h8" /> <path d="M12 8v8" /> </svg>';
+
+  static const String qrCode = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <rect width="5" height="5" x="3" y="3" rx="1" /> <rect width="5" height="5" x="16" y="3" rx="1" /> <rect width="5" height="5" x="3" y="16" rx="1" /> <path d="M21 16h-3a2 2 0 0 0-2 2v3" /> <path d="M21 21v.01" /> <path d="M12 7v3a2 2 0 0 1-2 2H7" /> <path d="M3 12h.01" /> <path d="M12 3h.01" /> <path d="M12 16v.01" /> <path d="M16 12h1" /> <path d="M21 12v.01" /> <path d="M12 21v-1" /> </svg>';
+
+  static const String megaphone = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" /> <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" /> <path d="M8 6v8" /> </svg>';
+
+  static const String search = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /> </svg>';
+
+  static const String scanLine = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M7 12h10" /> </svg>';
+
+  static const String ticket = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /> </svg>';
+
+  static const String download = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg>';
+
+  static const String image = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /> </svg>';
+
+  static const String calendar = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> </svg>';
+
+  static const String mapPin = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /> </svg>';
+
+  static const String route = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" /> <circle cx="18" cy="19" r="3" /> <circle cx="6" cy="5" r="3" /> </svg>';
+
+  static const String calendarHeart = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12.127 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5.125" /> <path d="M14.62 17.8A2.25 2.25 0 1 1 18 14.836a2.25 2.25 0 1 1 3.38 2.966l-2.626 2.856a.998.998 0 0 1-1.507 0z" /> <path d="M16 2v3" /> <path d="M3 9h18" /> <path d="M8 2v3" /> </svg>';
+
+  static const String copy = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /> </svg>';
+
+  static const String refreshCw = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /> </svg>';
+
+  static const String calendarClock = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M16 2v3" /> <path d="M17 15.5v1.7l1 .625" /> <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" /> <path d="M3 9h9.873" /> <path d="M8 2v3" /> <circle cx="17" cy="17" r="5" /> </svg>';
+
+  static const String wifiOff = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 20h.01" /> <path d="M8.5 16.429a5 5 0 0 1 7 0" /> <path d="M5 12.859a10 10 0 0 1 5.17-2.69" /> <path d="M19 12.859a10 10 0 0 0-2.007-1.523" /> <path d="M2 8.82a15 15 0 0 1 4.177-2.643" /> <path d="M22 8.82a15 15 0 0 0-11.288-3.764" /> <path d="m2 2 20 20" /> </svg>';
+
+  static const String gitBranch = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M15 6a9 9 0 0 0-9 9V3" /> <circle cx="18" cy="6" r="3" /> <circle cx="6" cy="18" r="3" /> </svg>';
+
+  static const String hardDrive = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10 16h.01" /> <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /> <path d="M21.946 12.013H2.054" /> <path d="M6 16h.01" /> </svg>';
+
+  static const String creditCard = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <rect width="20" height="14" x="2" y="5" rx="2" /> <line x1="2" x2="22" y1="10" y2="10" /> <path d="M6 14h2" /> </svg>';
+
+  static const String send = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /> </svg>';
+
+  static const String church = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10 9h4" /> <path d="M12 7v5" /> <path d="M14 21v-3a2 2 0 0 0-4 0v3" /> <path d="m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9" /> <path d="M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14" /> </svg>';
+
+  static const String mic = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /> </svg>';
+
+  static const String video = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /> <rect x="2" y="6" width="14" height="12" rx="2" /> </svg>';
+
+  static const String flame = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" /> </svg>';
+
+  static const String usersRound = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /> </svg>';
+
+  static const String calendarDays = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="M8 13h.01" /> <path d="M12 13h.01" /> <path d="M16 13h.01" /> <path d="M8 17h.01" /> <path d="M12 17h.01" /> <path d="M16 17h.01" /> </svg>';
+
+  static const String fileText = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /> </svg>';
+
+  static const String calendarCheck = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m9 15 2 2 4-4" /> </svg>';
+
+  static const String messageSquareHeart = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /> <path d="M7.5 9.5c0 .687.265 1.383.697 1.844l3.009 3.264a1.14 1.14 0 0 0 .407.314 1 1 0 0 0 .783-.004 1.14 1.14 0 0 0 .398-.31l3.008-3.264A2.77 2.77 0 0 0 16.5 9.5 2.5 2.5 0 0 0 12 8a2.5 2.5 0 0 0-4.5 1.5" /> </svg>';
+
+  static const String clock = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /> </svg>';
+
+  static const String scale = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M12 3v18" /> <path d="m19 8 3 8a5 5 0 0 1-6 0zV7" /> <path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" /> <path d="m5 8 3 8a5 5 0 0 1-6 0zV7" /> <path d="M7 21h10" /> </svg>';
+
+  static const String building2 = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M10 12h4" /> <path d="M10 8h4" /> <path d="M14 21v-3a2 2 0 0 0-4 0v3" /> <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /> <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /> </svg>';
+
+  static const String award = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" /> <circle cx="12" cy="8" r="6" /> </svg>';
+
+  static const String scrollText = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M15 12h-5" /> <path d="M15 8h-5" /> <path d="M19 17V5a2 2 0 0 0-2-2H4" /> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /> </svg>';
+
+  static const String folder = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /> </svg>';
+
+  static const String droplets = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05" /> <path d="M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" /> </svg>';
+
+  static const String heart = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> </svg>';
+
+  static const String cake = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"> <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8" /> <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1" /> <path d="M2 21h20" /> <path d="M7 8v3" /> <path d="M12 8v3" /> <path d="M17 8v3" /> <path d="M7 4h.01" /> <path d="M12 4h.01" /> <path d="M17 4h.01" /> </svg>';
+
+  /// Accès par nom Lucide (kebab), utilisé par [IconeLucide].
+  static const Map<String, String> parNom = {
+    'menu': menu,
+    'chevron-down': chevronDown,
+    'message-circle': messageCircle,
+    'bell': bell,
+    'home': home,
+    'book-open': bookOpen,
+    'users': users,
+    'wallet': wallet,
+    'layout-dashboard': layoutDashboard,
+    'message-circle-question': messageCircleQuestion,
+    'x': x,
+    'network': network,
+    'tent': tent,
+    'chevron-right': chevronRight,
+    'settings': settings,
+    'info': info,
+    'log-out': logOut,
+    'arrow-left': arrowLeft,
+    'check': check,
+    'check-circle-2': checkCircle2,
+    'badge-check': badgeCheck,
+    'radio': radio,
+    'plus': plus,
+    'user-check': userCheck,
+    'sparkles': sparkles,
+    'heart-handshake': heartHandshake,
+    'arrow-right': arrowRight,
+    'calendar-plus': calendarPlus,
+    'plus-circle': plusCircle,
+    'qr-code': qrCode,
+    'megaphone': megaphone,
+    'search': search,
+    'scan-line': scanLine,
+    'ticket': ticket,
+    'download': download,
+    'image': image,
+    'calendar': calendar,
+    'map-pin': mapPin,
+    'route': route,
+    'calendar-heart': calendarHeart,
+    'copy': copy,
+    'refresh-cw': refreshCw,
+    'calendar-clock': calendarClock,
+    'wifi-off': wifiOff,
+    'git-branch': gitBranch,
+    'hard-drive': hardDrive,
+    'credit-card': creditCard,
+    'send': send,
+    'church': church,
+    'mic': mic,
+    'video': video,
+    'flame': flame,
+    'users-round': usersRound,
+    'calendar-days': calendarDays,
+    'file-text': fileText,
+    'calendar-check': calendarCheck,
+    'message-square-heart': messageSquareHeart,
+    'clock': clock,
+    'scale': scale,
+    'building-2': building2,
+    'award': award,
+    'scroll-text': scrollText,
+    'folder': folder,
+    'droplets': droplets,
+    'heart': heart,
+    'cake': cake,
+  };
+}
+
+/// Icône SVG Lucide : [nom] parmi [IconesLucide.parNom], [couleur]
+/// (currentColor du SVG) et [taille] en px. Sans couleur, reprend
+/// la couleur de l'[IconTheme] ambiant, comme [Icon].
+class IconeLucide extends StatelessWidget {
+  const IconeLucide({
+    super.key,
+    required this.nom,
+    this.couleur,
+    this.taille = 24,
+  });
+
+  final String nom;
+  final Color? couleur;
+  final double taille;
+
+  @override
+  Widget build(BuildContext context) {
+    final svg = IconesLucide.parNom[nom];
+    assert(svg != null, 'Icône Lucide inconnue : $nom');
+    if (svg == null) return SizedBox.square(dimension: taille);
+    final couleurFinale = couleur ??
+        IconTheme.of(context).color ??
+        Theme.of(context).iconTheme.color;
+    return SvgPicture.string(
+      svg,
+      width: taille,
+      height: taille,
+      colorFilter: couleurFinale == null
+          ? null
+          : ColorFilter.mode(couleurFinale, BlendMode.srcIn),
+    );
+  }
+}

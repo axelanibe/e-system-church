@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cultes.dart';
@@ -94,9 +95,9 @@ class _PresencesScreenState extends State<PresencesScreen> {
   Color _statutColor(String statut) {
     switch (statut) {
       case 'present':
-        return AppTheme.vertFonce;
+        return PaletteAdmin.vert;
       case 'absent':
-        return AppTheme.rougeErreur;
+        return PaletteAdmin.rouge;
       case 'excuse':
         return Colors.orange;
       default:
@@ -162,19 +163,19 @@ class _PresencesScreenState extends State<PresencesScreen> {
                         StatCard(
                           label: 'Pointages',
                           value: '$total',
-                          icon: Icons.how_to_reg_outlined,
+                          iconeLucide: 'user-check',
                         ),
                         StatCard(
                           label: 'Présents',
                           value: '${stats.presents}',
-                          icon: Icons.check_circle_outline,
-                          color: AppTheme.vertFonce,
+                          iconeLucide: 'check-circle-2',
+                          color: PaletteAdmin.vert,
                         ),
                         StatCard(
                           label: 'Absents',
                           value: '${stats.absents}',
                           icon: Icons.cancel_outlined,
-                          color: AppTheme.rougeErreur,
+                          color: PaletteAdmin.rouge,
                         ),
                         StatCard(
                           label: 'Taux de présence',
@@ -260,7 +261,7 @@ class _PresencesScreenState extends State<PresencesScreen> {
                 );
                 final qrButton = IconButton.outlined(
                   onPressed: _scanner,
-                  icon: const Icon(Icons.qr_code_scanner),
+                  icon: const IconeLucide(nom: 'qr-code'),
                   tooltip: 'Scanner une carte',
                 );
                 final pointerButton = FilledButton(
@@ -322,7 +323,7 @@ class _PresencesScreenState extends State<PresencesScreen> {
                   final rsvp = snapshot.data!;
                   return Card(
                     child: ExpansionTile(
-                      leading: const Icon(Icons.event_available_outlined),
+                      leading: const IconeLucide(nom: 'calendar-check'),
                       title: const Text(
                         'Confirmations « Je serai présent »',
                       ),
@@ -389,7 +390,7 @@ class _PresencesScreenState extends State<PresencesScreen> {
                           .toList();
                       if (items.isEmpty) {
                         return EmptyState(
-                          icon: Icons.how_to_reg_outlined,
+                          icone: const IconeLucide(nom: 'user-check'),
                           message: snapshot.data!.isEmpty
                               ? 'Aucune présence.'
                               : 'Aucune présence ne correspond à la recherche.',

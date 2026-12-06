@@ -133,14 +133,14 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
                           value: formatMontant(
                               totaux.attenduFcfa, state.devise),
                           icon: Icons.account_balance_wallet_outlined,
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                         ),
                         StatCard(
                           label: 'En caisse',
                           value: formatMontant(
                               totaux.caisseNetFcfa, state.devise),
                           icon: Icons.trending_up,
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                         ),
                         StatCard(
                           label: 'Écart total',
@@ -148,8 +148,8 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
                               totaux.ecartFcfa, state.devise),
                           icon: Icons.swap_horiz,
                           color: totaux.ecartFcfa != 0
-                              ? AppTheme.rougeErreur
-                              : AppTheme.violetProfond,
+                              ? PaletteAdmin.rouge
+                              : PaletteAdmin.violet,
                         ),
                       ],
                     );
@@ -209,14 +209,14 @@ class RapprochementCanalTile extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: ligne.alerte
-                    ? AppTheme.rougeErreur
-                    : AppTheme.violetProfond,
+                    ? PaletteAdmin.rouge
+                    : PaletteAdmin.violet,
               ),
             ),
             if (ligne.alerte)
               const StatusChip(
                 label: 'Écart',
-                color: AppTheme.rougeErreur,
+                color: PaletteAdmin.rouge,
               ),
           ],
         ),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/abonnement.dart';
+import '../models/activites.dart';
 import '../models/announcement.dart';
 import '../models/cultes.dart';
 import '../models/pastoral.dart';
@@ -10,20 +12,20 @@ import '../models/rapport.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
+import '../widgets/carte_programme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
 import '../widgets/soft_button.dart';
 import '../widgets/soft_card.dart';
-import 'annonces_screen.dart';
+import 'activites_screen.dart';
+import 'diffuser_annonce_dialog.dart';
 import 'contribution_form_screen.dart';
+import 'cultes_direct_screen.dart';
 import 'cultes_screen.dart';
 import 'identite_institutionnelle_screen.dart';
-import 'mon_eglise_screen.dart';
 import 'pastoral_screen.dart';
 import 'presences_screen.dart';
-import 'prieres_screen.dart';
 import 'rapports_mere_screen.dart';
-import 'rapports_recus_screen.dart';
 
 /// Période du sélecteur du tableau de bord (pastilles, modèle Facebook).
 enum PeriodeTableauBord { aujourdHui, septJours, trenteJours }
@@ -61,9 +63,14 @@ int joursPeriodeTableauBord(PeriodeTableauBord periode) {
   final jour =
       DateTime(reference.year, reference.month, reference.day);
   final duree = joursPeriodeTableauBord(periode);
-  final debut = jour.subtract(Duration(days: duree - 1));
-  final finPrec = debut.subtract(const Duration(days: 1));
-  final debutPrec = finPrec.subtract(Duration(days: duree - 1));
+  // Arithmétique de calendrier (année, mois, jour), pas de Durée :
+  // une soustraction de Durée traverse le changement d'heure et
+  // décale l'heure (minuit devient 01:00 après le 1er novembre).
+  final debut =
+      DateTime(jour.year, jour.month, jour.day - (duree - 1));
+  final finPrec = DateTime(debut.year, debut.month, debut.day - 1);
+  final debutPrec =
+      DateTime(finPrec.year, finPrec.month, finPrec.day - (duree - 1));
   return (debut: debut, fin: jour, debutPrec: debutPrec, finPrec: finPrec);
 }
 
@@ -105,31 +112,6 @@ List<String> signauxAttention({
     signaux.add('Caisse de $moisPrecedent non clôturée.');
   }
   return signaux;
-}
-
-/// Nombre d'alertes de la section « À traiter » (maquette
-/// Charismatic OS, accueil admin) : demandes de prière nouvelles,
-/// alertes du radar des absences, demandes d'adhésion, rapports et
-/// transferts, anniversaires et nouveaux membres, et NCC manquant
-/// quand il est connu. Un NCC inconnu (identité illisible) ne
-/// compte pas : sans donnée, pas d'alerte inventée. Les demandes de
-/// prière n'ont pas de champ d'urgence côté serveur : ce sont les
-/// nouvelles, non encore prises en charge, qui sont à traiter.
-int compterAlertesATraiter({
-  required int prieresNouvelles,
-  required int alertesRadar,
-  required int liaisonsEnAttente,
-  required int rapportsTransferts,
-  required int anniversairesNouveaux,
-  required bool? nccManquant,
-}) {
-  var total = prieresNouvelles +
-      alertesRadar +
-      liaisonsEnAttente +
-      rapportsTransferts +
-      anniversairesNouveaux;
-  if (nccManquant == true) total += 1;
-  return total;
 }
 
 /// « AAAA-MM-JJ » pour une date seule.
@@ -178,6 +160,10 @@ class _DashboardData {
   final List<Announcement> annonces;
   final List<Culte> cultes;
 
+  /// Activités de l'église (section « Activités à venir ») : la
+  /// section ne garde que les publiées à venir.
+  final List<Activite> activites;
+
   const _DashboardData({
     required this.membresTotal,
     required this.presencesJour,
@@ -206,15 +192,15 @@ class _DashboardData {
     required this.rapport,
     required this.annonces,
     required this.cultes,
+    required this.activites,
   });
 }
 
 /// Tableau de bord (maquette Membres Finances, écrans 19 et 36, le même
 /// écran pour la mère et pour l'annexe) : carte « Culte du jour »,
 /// « Chiffres de mon église », « Résumé financier » avec le lien vers
-/// Finances, « À traiter », « Mes annexes » (mère) ou
-/// « Mon église mère » (annexe), actions rapides (Nouveau culte,
-/// Nouvelle annonce) et annonces récentes. Rien d'inventé : que des
+/// Finances, « Mon église mère » (annexe), actions rapides
+/// (Nouveau culte, Annonce). Rien d'inventé : que des
 /// données réelles, et des états vides quand il n'y a rien. L'espace
 /// fidèle ne s'ouvre pas depuis l'admin (périmètres étanches) : pas
 /// d'aperçu fidèle ici. La Plateforme (super admin) ne s'ouvre pas
@@ -223,7 +209,13 @@ class _DashboardData {
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int> onAller;
 
-  const DashboardScreen({super.key, required this.onAller});
+  /// Aller à Membres sur l’onglet demandé (0 Liste, 5 Check-in
+  /// Enfants). Sans lui, les cartes Membres, Présences et Visiteurs
+  /// ouvrent l’onglet Membres sans préciser l’onglet.
+  final ValueChanged<int>? onAllerMembres;
+
+  const DashboardScreen(
+      {super.key, required this.onAller, this.onAllerMembres});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -260,7 +252,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       try {
         rapport = await api.getRapport();
       } catch (_) {
-        rapport = null; // Une sous-église admin n'a pas de réseau : on ignore.
+        rapport = null; // Une annexe admin n'a pas de réseau : on ignore.
       }
     }
     final maintenant = DateTime.now();
@@ -441,7 +433,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         transfertsRattachements = 0;
       }
     }
-    // NCC manquant (maquette Charismatic OS, « À traiter ») :
+    // NCC manquant (alerte joignable par Identité) :
     // lecture seule de l'identité, admin seulement. Sans identité
     // lisible, pas de ligne : rien d'inventé.
     if (state.isAdmin) {
@@ -485,6 +477,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (_) {
       cultes = []; // Sans culte lisible, la carte « Aujourd'hui » reste vide.
     }
+    // Activités à venir (maquette) : la section d'accueil ne garde que
+    // les publiées à venir ; sans activités lisibles, elle est masquée.
+    List<Activite> activites = [];
+    try {
+      activites = await api.getActivites();
+    } catch (_) {
+      activites = [];
+    }
     return _DashboardData(
       membresTotal: membres.total,
       presencesJour: presencesJour,
@@ -513,6 +513,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       rapport: rapport,
       annonces: annonces,
       cultes: cultes,
+      activites: activites,
     );
   }
 
@@ -521,6 +522,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _libelleCartePeriode(String base) {
     if (_periode == PeriodeTableauBord.aujourdHui) return '$base du jour';
     return '$base · ${joursPeriodeTableauBord(_periode)} jours';
+  }
+
+  /// Activités à venir (maquette) : publiées, date non passée, triées
+  /// par date. Les brouillons et les passées ne sortent pas sur
+  /// l'accueil (ils restent visibles dans la vue Activités à venir).
+  List<Activite> _activitesAVenir(List<Activite> activites) {
+    final maintenant = DateTime.now();
+    final aVenir = activites.where((a) {
+      final d = a.date;
+      return a.publiee && d != null && !d.isBefore(maintenant);
+    }).toList();
+    aVenir.sort((a, b) => a.date!.compareTo(b.date!));
+    return aVenir;
   }
 
   /// Culte du jour (maquette, vue 1) : le culte dont la date est
@@ -539,24 +553,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return duJour.isEmpty ? null : duJour.first;
   }
 
-  /// Annonces récentes : les 3 dernières, date la plus récente d'abord.
-  List<Announcement> _annoncesRecentes(List<Announcement> annonces) {
-    final triees = List<Announcement>.of(annonces);
-    triees.sort((a, b) {
-      final da = a.createdAt;
-      final db = b.createdAt;
-      if (da == null && db == null) return 0;
-      if (da == null) return 1;
-      if (db == null) return -1;
-      return db.compareTo(da);
-    });
-    return triees.take(3).toList();
-  }
-
   void _ouvrir(BuildContext context, Widget ecran) {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ecran),
     );
+  }
+
+  /// Aller à Membres sur l’onglet demandé quand la coque le permet,
+  /// sinon à l’onglet Membres sans préciser l’onglet.
+  void _allerMembres(int onglet) {
+    final allerMembres = widget.onAllerMembres;
+    if (allerMembres != null) {
+      allerMembres(onglet);
+    } else {
+      widget.onAller(2);
+    }
   }
 
   @override
@@ -594,15 +605,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       borderRadius: BorderRadius.circular(AppRadii.lg),
                     ),
                     padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: InkWell(
+                      onTap: () => _ouvrir(context,
+                          const IdentiteInstitutionnelleScreen()),
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                      child: EnteteEspace(
+                        eglise: church,
+                        couleurAvatarRepli: PaletteAdmin.violet,
+                      ),
+                    ),
+                  )
+                else
+                  InkWell(
+                    onTap: () => _ouvrir(
+                        context, const IdentiteInstitutionnelleScreen()),
+                    borderRadius: BorderRadius.circular(AppRadii.lg),
                     child: EnteteEspace(
                       eglise: church,
                       couleurAvatarRepli: PaletteAdmin.violet,
                     ),
-                  )
-                else
-                  EnteteEspace(
-                    eglise: church,
-                    couleurAvatarRepli: PaletteAdmin.violet,
                   ),
                 const SizedBox(height: AppSpacing.md),
                 // Sélecteur de période (pastilles, modèle Facebook) :
@@ -637,7 +658,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     }
                     final data = snapshot.data!;
                     final culteDuJour = _culteDuJour(data.cultes);
-                    final recentes = _annoncesRecentes(data.annonces);
                     // Signaux d'attention, uniquement à partir de données
                     // déjà chargées : la carte ne s'affiche que s'il y
                     // en a au moins un.
@@ -663,8 +683,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         // dégradé violet dans les deux cas, y compris
                         // quand aucun culte n'est programmé : la
                         // maquette montre le héros en dégradé même
-                        // sans culte. Aucun chiffre inventé.
-                        Container(
+                        // sans culte. Aucun chiffre inventé. Tout le
+                        // héros est cliquable : culte en direct s’il
+                        // y en a un, création de culte sinon. Le
+                        // bouton interne « Programmer un culte »
+                        // garde son action propre.
+                        InkWell(
+                          onTap: () {
+                            if (culteDuJour != null) {
+                              _ouvrir(context, const CultesDirectScreen());
+                            } else {
+                              ouvrirNouveauCulte(context);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(AppRadii.lg),
+                          child: Container(
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
                               begin: Alignment.topLeft,
@@ -725,10 +758,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(
-                                      Icons.calendar_today_outlined,
-                                      color: Colors.white,
-                                      size: 22,
+                                    const IconeLucide(
+                                      nom: 'radio',
+                                      couleur: Colors.white,
+                                      taille: 22,
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
@@ -784,6 +817,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: AppSpacing.sm),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    // Maquette Charismatic : bouton
+                                    // principal violet fond, texte blanc
+                                    // (thème admin), même cible que
+                                    // l'action rapide « Nouveau culte ».
+                                    onPressed: () =>
+                                        ouvrirNouveauCulte(context),
+                                    icon: const IconeLucide(nom: 'plus', taille: 16),
+                                    label: const Text(
+                                      'Programmer un culte',
+                                    ),
+                                  ),
+                                ),
                               ] else
                                 Container(
                                   width: double.infinity,
@@ -830,6 +879,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                             ],
                           ),
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         // Chiffres de mon église (maquette, écrans 19
@@ -851,7 +901,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 StatCard(
                                   label: 'Membres',
                                   value: '${data.membresTotal}',
-                                  icon: Icons.people_outline,
+                                  iconeLucide: 'users',
                                   tailleValeur: 22,
                                   color: PaletteAdmin.violet,
                                   // Variation du total = nouveaux de la
@@ -861,21 +911,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   variation: texteVariation(
                                       data.nouveauxMembres,
                                       data.nouveauxMembresPrecedents),
+                                  onTap: () => _allerMembres(0),
                                 ),
                                 StatCard(
                                   label: _libelleCartePeriode('Présences'),
                                   value: '${data.presencesJour}',
-                                  icon: Icons.how_to_reg_outlined,
+                                  iconeLucide: 'user-check',
                                   tailleValeur: 22,
                                   color: PaletteAdmin.vert,
                                   variation: texteVariation(
                                       data.presencesJour,
                                       data.presencesPrecedentes),
+                                  onTap: () => _allerMembres(5),
                                 ),
                                 StatCard(
                                   label: _libelleCartePeriode('Visiteurs'),
                                   value: '${data.visiteursJour}',
-                                  icon: Icons.person_outline,
+                                  iconeLucide: 'sparkles',
                                   tailleValeur: 22,
                                   color: PaletteAdmin.violet,
                                   // Liste tronquée à 100 : la variation
@@ -885,11 +937,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ? null
                                       : texteVariation(data.visiteursJour,
                                           data.visiteursPrecedents),
+                                  onTap: () => _allerMembres(0),
                                 ),
                                 StatCard(
                                   label: 'Nouveaux membres',
                                   value: '${data.nouveauxMembres}',
-                                  icon: Icons.person_add_outlined,
+                                  iconeLucide: 'heart-handshake',
                                   tailleValeur: 22,
                                   color: PaletteAdmin.violet,
                                   variation: texteVariation(
@@ -898,7 +951,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   aide: data.nouveauxMembres == 0
                                       ? 'Aucun nouveau membre'
                                       : null,
-                                  onTap: () => widget.onAller(1),
+                                  onTap: () =>
+                                      _ouvrir(context, const PastoralScreen()),
                                 ),
                               ],
                             );
@@ -929,7 +983,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   ),
                                 ),
                                 InkWell(
-                                  onTap: () => widget.onAller(2),
+                                  onTap: () => widget.onAller(3),
                                   borderRadius: BorderRadius.circular(
                                       AppRadii.pill),
                                   child: const Padding(
@@ -955,24 +1009,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   titre: 'Entrées',
                                   valeur: formatFcfa(data.entreesJour),
                                   tailleValeur: 17,
+                                  onTap: () => widget.onAller(3),
                                 ),
                                 const Divider(),
                                 _LigneChiffre(
                                   titre: 'Sorties',
                                   valeur: formatFcfa(data.sortiesJour),
                                   tailleValeur: 17,
+                                  onTap: () => widget.onAller(3),
                                 ),
                                 const Divider(),
                                 _LigneChiffre(
                                   titre: 'Cotisations du mois',
                                   valeur: formatFcfa(data.cotisationsMois),
                                   tailleValeur: 17,
+                                  onTap: () => widget.onAller(3),
                                 ),
                                 const Divider(),
                                 _LigneChiffre(
                                   titre: 'Caisse',
                                   valeur: formatFcfa(data.caisse),
                                   tailleValeur: 17,
+                                  onTap: () => widget.onAller(3),
                                 ),
                               ],
                             ),
@@ -995,7 +1053,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 enfants: [
                                   if (state.canManageMembers)
                                     _ActionRapide(
-                                      icone: Icons.church_outlined,
+                                      icone: 'calendar-plus',
                                       titre: 'Nouveau culte',
                                       sousTitre: (church?.isMere ?? false)
                                           ? 'Créer le prochain culte de l’église'
@@ -1004,8 +1062,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                   if (state.canManageFinances)
                                     _ActionRapide(
-                                      icone:
-                                          Icons.volunteer_activism_outlined,
+                                      icone: 'plus-circle',
                                       titre: 'Dîme / Don',
                                       sousTitre:
                                           'Enregistrer une dîme ou un don',
@@ -1016,7 +1073,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                   if (state.canManageMembers)
                                     _ActionRapide(
-                                      icone: Icons.qr_code_scanner_outlined,
+                                      icone: 'qr-code',
                                       titre: 'Check-in',
                                       sousTitre:
                                           'Pointer les présences au culte',
@@ -1025,287 +1082,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                   if (state.isAdmin)
                                     _ActionRapide(
-                                      icone: Icons.campaign_outlined,
-                                      titre: 'Nouvelle annonce',
+                                      icone: 'megaphone',
+                                      titre: 'Annonce',
                                       sousTitre: (church?.isMere ?? false)
                                           ? 'Informer les membres de l’église'
                                           : 'Informer les membres de l’annexe',
-                                      onTap: () => _ouvrir(
-                                          context, const AnnoncesScreen()),
+                                      onTap: () => diffuserAnnonce(context),
                                     ),
                                 ],
                               );
                             },
                           ),
                         ],
-                        // À traiter (maquette Charismatic OS, accueil
-                        // admin) : l'ancienne section « En attente &
-                        // À suivre » devient « À traiter », avec les
-                        // mêmes compteurs et les mêmes liens directs,
-                        // plus les nouvelles lignes radar et NCC. Les
-                        // lignes ne s'affichent que quand leur compteur
-                        // est non nul ; sans alerte, l'état vide de la
-                        // maquette. « Demandes d’adhésion » n’a pas de
-                        // notion propre côté serveur : le compteur est
-                        // celui des demandes de rattachement en
-                        // attente, la notion réelle la plus proche.
-                        // « Rapports d’annexe & transferts » regroupe
-                        // les deux compteurs mère.
-                        if (state.isAdmin || state.canManageMembers) ...[
-                          Builder(
-                            builder: (context) {
-                              final rapportsTransferts =
-                                  data.rapportsRecus +
-                                      data.transfertsRattachements;
-                              final anniversairesNouveaux =
-                                  data.anniversairesJour +
-                                      data.nouveauxMembres;
-                              final totalAlertes = compterAlertesATraiter(
-                                prieresNouvelles: data.prieresNouvelles,
-                                alertesRadar: data.alertesRadar.length,
-                                liaisonsEnAttente: data.liaisonsEnAttente,
-                                rapportsTransferts: rapportsTransferts,
-                                anniversairesNouveaux: anniversairesNouveaux,
-                                nccManquant: data.nccManquant,
-                              );
-                              final lignes = <Widget>[
-                                if (state.canManageMembers &&
-                                    data.prieresNouvelles > 0)
-                                  _LigneChiffre(
-                                    titre: 'Nouvelles demandes de prière',
-                                    sousTitre:
-                                        'Non encore prises en charge',
-                                    valeur: '${data.prieresNouvelles}',
-                                    onTap: () => _ouvrir(
-                                        context, const PrieresScreen()),
+                        // Activités à venir (maquette Charismatic OS) :
+                        // programmes publiés à venir, mêmes cartes que
+                        // la vue, même décompte. Rien quand il n'y a
+                        // aucune activité à venir (accueil allégé, la
+                        // vue reste joignable par Services puis
+                        // Activités).
+                        if (_activitesAVenir(data.activites).isNotEmpty) ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Expanded(
+                                child: SectionTitle(
+                                  title: 'Activités à venir',
+                                ),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.only(bottom: 8),
+                                child: InkWell(
+                                  onTap: () => _ouvrir(
+                                    context,
+                                    const ActivitesScreen(),
                                   ),
-                                if (state.isAdmin &&
-                                    data.liaisonsEnAttente > 0)
-                                  _LigneChiffre(
-                                    titre: 'Demandes d’adhésion',
-                                    sousTitre:
-                                        'Visiteurs et nouveaux à valider',
-                                    valeur: '${data.liaisonsEnAttente}',
-                                    onTap: () => _ouvrir(
-                                        context, const MonEgliseScreen()),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.pill,
                                   ),
-                                if (state.isAdmin &&
-                                    (church?.isMere ?? false) &&
-                                    rapportsTransferts > 0)
-                                  _LigneChiffre(
-                                    titre:
-                                        'Rapports d’annexe & transferts',
-                                    sousTitre:
-                                        'Bilans annexes et rattachements',
-                                    valeur: '$rapportsTransferts',
-                                    onTap: () => _ouvrir(context,
-                                        const RapportsRecusScreen()),
-                                  ),
-                                if (state.canManageMembers &&
-                                    data.alertesRadar.isNotEmpty)
-                                  _LigneChiffre(
-                                    titre: 'Radar des absences',
-                                    sousTitre:
-                                        '${data.alertesRadar.first.membreNom} · '
-                                        '${data.alertesRadar.first.absencesConsecutives} '
-                                        '${data.alertesRadar.first.absencesConsecutives == 1 ? 'absence consécutive' : 'absences consécutives'}'
-                                        '${data.alertesRadar.first.membreMatricule == null || data.alertesRadar.first.membreMatricule!.isEmpty ? '' : ' · ${data.alertesRadar.first.membreMatricule}'}',
-                                    valeur: '${data.alertesRadar.length}',
-                                    onTap: () => _ouvrir(
-                                        context, const PastoralScreen()),
-                                  ),
-                                if (state.canManageMembers &&
-                                    anniversairesNouveaux > 0)
-                                  _LigneChiffre(
-                                    titre:
-                                        'Anniversaires & nouveaux membres',
-                                    sousTitre:
-                                        'À souhaiter et à accueillir',
-                                    valeur: '$anniversairesNouveaux',
-                                    onTap: () => _ouvrir(
-                                        context, const PastoralScreen()),
-                                  ),
-                                if (state.isAdmin &&
-                                    data.nccManquant == true)
-                                  _LigneChiffre(
-                                    titre: 'NCC manquant',
-                                    sousTitre:
-                                        'À renseigner pour le dépôt SYCEBNL',
-                                    valeur: 'À faire',
-                                    onTap: () => _ouvrir(
-                                        context,
-                                        const IdentiteInstitutionnelleScreen()),
-                                  ),
-                              ];
-                              return Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        0, 20, 0, 8),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            'À TRAITER',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelLarge
-                                                ?.copyWith(
-                                                  fontSize: 11.5,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary,
-                                                  letterSpacing: 1.2,
-                                                ),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding:
-                                              const EdgeInsets.symmetric(
-                                                  horizontal: 10,
-                                                  vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: totalAlertes == 0
-                                                ? PaletteAdmin.fondVert
-                                                : PaletteAdmin.orClair,
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                                    AppRadii.pill),
-                                          ),
-                                          child: Text(
-                                            totalAlertes == 0
-                                                ? 'Tout est à jour'
-                                                : totalAlertes == 1
-                                                    ? '1 alerte'
-                                                    : '$totalAlertes alertes',
-                                            style: TextStyle(
-                                              fontSize: AppFontSizes.s11,
-                                              fontWeight: FontWeight.bold,
-                                              color: totalAlertes == 0
-                                                  ? PaletteAdmin.vert
-                                                  : PaletteAdmin.violet,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  SoftCard(
-                                    child: lignes.isEmpty
-                                        ? const Text(
-                                            'Aucune alerte en attente. Tout est à jour.',
-                                            style: TextStyle(
-                                                fontSize: AppFontSizes.s13),
-                                          )
-                                        : Column(
-                                            children: [
-                                              for (var i = 0;
-                                                  i < lignes.length;
-                                                  i++) ...[
-                                                if (i > 0) const Divider(),
-                                                lignes[i],
-                                              ],
-                                            ],
-                                          ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                        if (data.rapport != null) ...[
-                          const SectionTitle(title: 'Mes annexes'),
-                          SoftCard(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                if (data.rapport!.sousEglises.isEmpty) ...[
-                                  if (church?.isMere ?? false) ...[
-                                    // État vide de la maquette, écran 19.
-                                    const Center(
-                                      child: Text(
-                                        'Aucun établissement relié',
-                                        textAlign: TextAlign.center,
-                                        // Maquette, écrans 19 et 36 : 13 px.
-                                        style: TextStyle(fontSize: AppFontSizes.s13),
-                                      ),
-                                    ),
-                                    const SizedBox(height: AppSpacing.xxs),
-                                    const Center(
-                                      child: Text(
-                                        'Aucune alerte d’annexe.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(fontSize: AppFontSizes.s13),
-                                      ),
-                                    ),
-                                  ] else
-                                    const Text(
-                                      'Votre église est une annexe : elle ne peut pas avoir de sous-église.',
-                                    ),
-                                ] else ...[
-                                  Text(
-                                    'Total de mes églises',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  // Design couleurs messagerie (16 nov.
-                                  // 2026) : compteurs du réseau en
-                                  // pastille or clair, texte violet.
-                                  Container(
-                                    padding:
-                                        const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: PaletteAdmin.orClair,
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadii.md),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
                                     ),
                                     child: Text(
-                                        '${pluriel(data.rapport!.totauxReseau.membresActifs, 'membre actif', 'membres actifs')} · '
-                                        '${pluriel(data.rapport!.totauxReseau.nombreContributions, 'contribution')} · '
-                                        '${formatFcfa(data.rapport!.totauxReseau.totalFcfa)}',
-                                        style: const TextStyle(
-                                          fontSize: AppFontSizes.s12_5,
-                                          fontWeight: FontWeight.bold,
-                                          color: PaletteAdmin.violet,
-                                        )),
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  const Divider(),
-                                  ...data.rapport!.sousEglises.map(
-                                    (s) => ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: const Icon(
-                                        Icons.account_tree_outlined,
-                                        color: PaletteAdmin.or,
-                                      ),
-                                      title: Text(
-                                        s.egliseNom,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: AppFontSizes.s13_5),
-                                      ),
-                                      subtitle: Text(
-                                          '${s.membresActifs} membres · ${formatFcfa(s.totalFcfa)}'
-                                          '${s.niveau == 1 ? '' : ' · niveau ${s.niveau}'}',
-                                          style: const TextStyle(fontSize: AppFontSizes.s11_5)),
-                                      trailing: Text(
-                                        '${s.nombreContributions} contributions',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      'Voir tout',
+                                      style: TextStyle(
+                                        fontSize: AppFontSizes.s12_5,
+                                        fontWeight: FontWeight.bold,
+                                        color: PaletteAdmin.violet,
                                       ),
                                     ),
                                   ),
-                                ],
-                              ],
-                            ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          _RangeeActivitesAVenir(
+                            activites: _activitesAVenir(data.activites),
                           ),
                         ],
                         // Mon église mère (annexe, maquette, écran 36) :
@@ -1386,118 +1220,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ],
-                        const SectionTitle(title: 'Annonces récentes'),
-                        if (recentes.isEmpty)
-                          SoftCard(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                // État vide de la projection, mot pour mot.
-                                Text(
-                                  'Aucune annonce',
-                                  // Maquette, écrans 19 et 36 : 14 px.
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(fontSize: AppFontSizes.s14),
-                                ),
-                                const SizedBox(height: AppSpacing.xxs),
-                                const Text(
-                                  'Les annonces publiées pour l’église s’afficheront ici.',
-                                  // Maquette, écrans 19 et 36 : 11,5 px.
-                                  style: TextStyle(fontSize: AppFontSizes.s11_5),
-                                ),
-                              ],
-                            ),
-                          )
-                        else
-                          SoftCard(
-                            child: Column(
-                              children: [
-                                ...recentes.map(
-                                  (a) => ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(
-                                        Icons.campaign_outlined),
-                                    title: Text(
-                                      a.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: AppFontSizes.s13_5),
-                                    ),
-                                    subtitle: Text(
-                                      '${a.body}'
-                                      '${a.createdAt == null ? '' : ' · ${formatDate(a.createdAt)}'}',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: AppFontSizes.s11_5),
-                                    ),
-                                    onTap: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              const AnnoncesScreen(),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
-                                    onPressed: () => _ouvrir(
-                                        context, const AnnoncesScreen()),
-                                    icon: const Icon(
-                                        Icons.campaign_outlined),
-                                    label: const Text('Toutes les annonces', style: TextStyle(fontSize: AppFontSizes.s13_5)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                       ],
                     );
                   },                ),
                 const SizedBox(height: AppSpacing.md),
-                // Rapports reçus, pour une mère (la carte « Mon
-                // église mère » de l'annexe est dans le FutureBuilder,
-                // elle a besoin des données chargées).
-                if (state.isAdmin &&
-                    (church?.isMere ?? false)) ...[
-                  const SectionTitle(title: 'Rapports reçus'),
-                  SoftCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Rapports reçus',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        const Text(
-                          'Lisez les rapports envoyés par vos '
-                          'églises annexes.',
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        BoutonDoux(
-                          label: 'Ouvrir les rapports reçus',
-                          icon: Icons.inbox_outlined,
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const RapportsRecusScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                // Rapports reçus : supprimé (maquette, 6 déc. 2026),
+                // les rapports vivent dans la fiche de chaque annexe
+                // (Mes annexes), un seul accès, pas de doublon.
               ],
             ),
           ),
@@ -1663,7 +1392,7 @@ class _GrilleCartes extends StatelessWidget {
 /// Une action rapide : carte avec icône or, titre et sous-titre
 /// (projection, IMG_4030). Toute la carte est cliquable.
 class _ActionRapide extends StatelessWidget {
-  final IconData icone;
+  final String icone;
   final String titre;
   final String sousTitre;
   final VoidCallback onTap;
@@ -1686,7 +1415,7 @@ class _ActionRapide extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icone, color: PaletteAdmin.or, size: 28),
+              IconeLucide(nom: icone, couleur: PaletteAdmin.or, taille: 28),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 titre,
@@ -1719,29 +1448,29 @@ class _ActionRapide extends StatelessWidget {
 }
 
 /// Une ligne de chiffres dans un groupe du tableau de bord
-/// (maquette, écrans 19 et 36) : titre, sous-titre facultatif et
-/// valeur à droite, cliquable quand un écran la détaille.
+/// (maquette, écrans 19 et 36) : titre et valeur à droite.
 class _LigneChiffre extends StatelessWidget {
   final String titre;
-  final String? sousTitre;
   final String valeur;
-  final VoidCallback? onTap;
-  // Maquette : compteurs 11,5 px (À traiter),
+  // Maquette : compteurs 11,5 px,
   // montants 17 px (Résumé financier).
   final double tailleValeur;
 
+  /// Ouvre l’onglet Finances (maquette : chaque ligne du résumé
+  /// financier est un raccourci vers Finances).
+  final VoidCallback? onTap;
+
   const _LigneChiffre({
     required this.titre,
-    this.sousTitre,
     required this.valeur,
-    this.onTap,
     this.tailleValeur = 11.5,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final sousTitre = this.sousTitre;
     return ListTile(
+      onTap: onTap,
       contentPadding: EdgeInsets.zero,
       title: Text(
         titre,
@@ -1749,14 +1478,6 @@ class _LigneChiffre extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSizes.s13_5),
       ),
-      subtitle: sousTitre == null
-          ? null
-          : Text(
-              sousTitre,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: AppFontSizes.s11_5),
-            ),
       trailing: Text(
         valeur,
         maxLines: 1,
@@ -1767,7 +1488,6 @@ class _LigneChiffre extends StatelessWidget {
           color: PaletteAdmin.violet,
         ),
       ),
-      onTap: onTap,
     );
   }
 }
@@ -1808,6 +1528,88 @@ class _MiniStatJour extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Rangée horizontale « Activités à venir » (maquette) : défilement de
+/// gauche à droite, aimantation par carte, sans barre de défilement
+/// visible, carte 85 % de la largeur sur mobile et 320 px sur grand
+/// écran, avec un aperçu de la suivante. La vue reste une liste
+/// verticale complète.
+class _RangeeActivitesAVenir extends StatefulWidget {
+  const _RangeeActivitesAVenir({required this.activites});
+
+  final List<Activite> activites;
+
+  @override
+  State<_RangeeActivitesAVenir> createState() =>
+      _RangeeActivitesAVenirState();
+}
+
+class _RangeeActivitesAVenirState extends State<_RangeeActivitesAVenir> {
+  PageController? _controleur;
+  double? _fraction;
+
+  @override
+  void dispose() {
+    _controleur?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeur = contraintes.maxWidth;
+        final fraction = largeur > 600 ? 320 / largeur : 0.85;
+        if (_controleur == null || _fraction != fraction) {
+          // L'ancien contrôleur est libéré après le cadre en cours :
+          // le détruire ici couperait la vue en cours de reconstruction.
+          final ancien = _controleur;
+          if (ancien != null) {
+            WidgetsBinding.instance
+                .addPostFrameCallback((_) => ancien.dispose());
+          }
+          _fraction = fraction;
+          _controleur = PageController(viewportFraction: fraction);
+        }
+        final api = context.read<AppState>().api;
+        final maintenant = DateTime.now();
+        Activite? prochaine;
+        for (final a in widget.activites) {
+          final d = a.date;
+          if (d == null || d.isBefore(maintenant)) continue;
+          prochaine = a;
+          break;
+        }
+        // Hauteur de la rangée : la carte grandit avec le texte (à
+        // Très grand, 1,3, le contenu demande ~415 px) ; sans cette
+        // marge, la colonne de la carte déborde de 95 px.
+        final echelle = MediaQuery.textScalerOf(context).scale(1);
+        final hauteur = 320 * echelle + 12;
+        return SizedBox(
+          height: hauteur,
+          child: PageView.builder(
+            controller: _controleur,
+            padEnds: false,
+            itemCount: widget.activites.length,
+            itemBuilder: (context, index) {
+              final activite = widget.activites[index];
+              return Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: CarteProgramme(
+                  activite: activite,
+                  avecCompteARebours: identical(activite, prochaine),
+                  urlPhoto: activite.photos.isNotEmpty
+                      ? api.urlPhotoActivite(activite.photos.first)
+                      : null,
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

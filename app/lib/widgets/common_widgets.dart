@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 
 /// Indicateur de chargement centré.
 class AppLoading extends StatelessWidget {
@@ -120,13 +121,13 @@ class BandeauLectureSeule extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: AppTheme.orClair,
+      color: PaletteAdmin.orClair,
       child: Row(
         children: [
           const Icon(
             Icons.lock_outline,
             size: 18,
-            color: AppTheme.orFonce,
+            color: PaletteAdmin.ambre,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -134,7 +135,7 @@ class BandeauLectureSeule extends StatelessWidget {
               'Abonnement expiré : l’application est en lecture seule. '
               'Renouvelez-le pour modifier à nouveau.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppTheme.violetProfond,
+                    color: PaletteAdmin.violet,
                     fontWeight: FontWeight.bold,
                   ),
             ),
@@ -145,15 +146,75 @@ class BandeauLectureSeule extends StatelessWidget {
   }
 }
 
+/// Ligne Retour (maquette Charismatic, mise en service,
+/// 6 déc. 2026) : bouton flèche 36 px, fond blanc, bordure
+/// #E7E1F2, coins 12, flèche violet #2D0A5E, libellé « Retour »
+/// 12 px semi-gras violet. En tête d'un sous-écran d'onglet
+/// (Membres, Finances) ou d'une feuille modale, elle revient à
+/// l'écran principal, jamais à l'accueil de l'onglet.
+class LigneRetour extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  /// Action affichée à droite, après un espaceur (maquette :
+  /// bouton + de création dans la barre de retour). Sans action,
+  /// le rendu ne change pas.
+  final Widget? action;
+
+  const LigneRetour({super.key, required this.onPressed, this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: PaletteAdmin.bordure),
+              borderRadius: BorderRadius.circular(AppRadii.md),
+            ),
+            child: const IconeLucide(
+              nom: 'arrow-left',
+              taille: 16,
+              couleur: PaletteAdmin.violet,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Text(
+          'Retour',
+          style: TextStyle(
+            fontSize: AppFontSizes.s12,
+            fontWeight: FontWeight.w600,
+            color: PaletteAdmin.violet,
+          ),
+        ),
+        if (action != null) ...[
+          const Spacer(),
+          action!,
+        ],
+      ],
+    );
+  }
+}
+
 /// État vide (liste sans élément).
 class EmptyState extends StatelessWidget {
   final IconData? icon;
 
-  /// Icône widget (SVG [IconeAdmin] de la maquette ESC, T2 icônes) :
+  /// Icône widget (SVG [IconeLucide] de la maquette, T2 icônes) :
   /// quand elle est donnée, elle remplace [icon]. L'un des deux est
   /// requis.
   final Widget? icone;
   final String message;
+
+  /// Deuxième ligne de l'état vide, sous le message (ex. aide à la
+  /// création). Absente quand elle n'est pas donnée.
+  final String? description;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -162,6 +223,7 @@ class EmptyState extends StatelessWidget {
     this.icon,
     this.icone,
     required this.message,
+    this.description,
     this.actionLabel,
     this.onAction,
   }) : assert(icon != null || icone != null,
@@ -195,6 +257,17 @@ class EmptyState extends StatelessWidget {
               // 13 pour .emptyline) ; 14 est la valeur la plus courante.
               style: const TextStyle(fontSize: 14),
             ),
+            if (description != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                description!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),
               FilledButton(onPressed: onAction, child: Text(actionLabel!)),
@@ -264,7 +337,10 @@ class StatusChip extends StatelessWidget {
 class StatCard extends StatelessWidget {
   final String label;
   final String value;
-  final IconData icon;
+  final IconData? icon;
+
+  /// Nom Lucide (maquette) : quand il est donné, il remplace [icon].
+  final String? iconeLucide;
   final Color? color;
   final String? aide;
   final String? variation;
@@ -276,14 +352,16 @@ class StatCard extends StatelessWidget {
     super.key,
     required this.label,
     required this.value,
-    required this.icon,
+    this.icon,
+    this.iconeLucide,
     this.color,
     this.aide,
     this.variation,
     this.onTap,
-    this.tailleValeur = 17,
+    this.tailleValeur = 18,
     this.tailleLibelle = AppFontSizes.s10,
-  });
+  }) : assert(icon != null || iconeLucide != null,
+            'StatCard : icon ou iconeLucide requis');
 
   @override
   Widget build(BuildContext context) {
@@ -326,11 +404,17 @@ class StatCard extends StatelessWidget {
                         .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Icon(
-                    icon,
-                    size: 15,
-                    color: color ?? PaletteAdmin.violet,
-                  ),
+                  child: iconeLucide != null
+                      ? IconeLucide(
+                          nom: iconeLucide!,
+                          taille: 15,
+                          couleur: color ?? PaletteAdmin.violet,
+                        )
+                      : Icon(
+                          icon!,
+                          size: 15,
+                          color: color ?? PaletteAdmin.violet,
+                        ),
                 ),
               ],
             ),
@@ -341,10 +425,13 @@ class StatCard extends StatelessWidget {
               child: Text(
                 value,
                 maxLines: 1,
-                style: AppTheme.styleCode.copyWith(
+                // Maquette : valeur 18 px Inter extra-gras #1A1423,
+                // pas de JetBrainsMono violet.
+                style: TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: tailleValeur,
-                  fontWeight: FontWeight.bold,
-                  color: color ?? PaletteAdmin.violet,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteAdmin.texte,
                 ),
               ),
             ),

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -449,158 +449,155 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
   demarrerPlanificateurSauvegarde(db);
 
   // -- Double authentification TOTP -------------------------------------------
-  app.get(
-    "/auth/2fa/etat",
-    { preHandler: [requireAuth(db)] },
-    async (req, reply) => {
-      try {
-        const { rows } = await db.query(
-          `SELECT actif FROM auth_2fa WHERE user_id = $1`,
-          [req.session.userId],
-        );
-        return reply.send({ actif: rows[0]?.actif === true });
-      } catch (e) {
-        return dbError(reply, e);
-      }
-    },
-  );
+  // Alias « /2fa/... » : l'application appelle le chemin court, le serveur ne définissait que « /auth/2fa/... » (Route inconnue).
+  const etat2fa = async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      const { rows } = await db.query(
+        `SELECT actif FROM auth_2fa WHERE user_id = $1`,
+        [req.session.userId],
+      );
+      return reply.send({ actif: rows[0]?.actif === true });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/auth/2fa/etat", "/2fa/etat"]) {
+    app.get(chemin, { preHandler: [requireAuth(db)] }, etat2fa);
+  }
 
-  app.post(
-    "/auth/2fa/demarrer",
-    { preHandler: [requireAuth(db), requireRole(...ROLES_2FA)] },
-    async (req, reply) => {
-      try {
-        const existant = await db.query(
-          `SELECT actif FROM auth_2fa WHERE user_id = $1`,
-          [req.session.userId],
-        );
-        if (existant.rows[0]?.actif === true) {
-          return reply.code(409).send({ error: "deja_active", message: "La double authentification est déjà active." });
-        }
-        const { rows: users } = await db.query(
-          `SELECT email FROM users WHERE id = $1`,
-          [req.session.userId],
-        );
-        const secret = genererSecretTOTP();
-        const chiffre = encryptSecret(secret);
-        await db.query(
-          `INSERT INTO auth_2fa (user_id, church_id, secret_chiffre, secret_iv, secret_tag, actif)
-           VALUES ($1, $2, $3, $4, $5, FALSE)
-           ON CONFLICT (user_id) DO UPDATE
-             SET secret_chiffre = EXCLUDED.secret_chiffre, secret_iv = EXCLUDED.secret_iv,
-                 secret_tag = EXCLUDED.secret_tag, actif = FALSE, verified_at = NULL`,
-          [req.session.userId, req.session.churchId, chiffre.valeur_chiffree, chiffre.iv, chiffre.tag],
-        );
-        // Le secret n'est renvoyé qu'ici, une seule fois, pour le QR Code.
-        return reply.send({
-          otpauth_uri: uriTOTP(secret, users[0]?.email as string),
-          secret,
-        });
-      } catch (e) {
-        return dbError(reply, e);
+  const demarrer2fa = async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      const existant = await db.query(
+        `SELECT actif FROM auth_2fa WHERE user_id = $1`,
+        [req.session.userId],
+      );
+      if (existant.rows[0]?.actif === true) {
+        return reply.code(409).send({ error: "deja_active", message: "La double authentification est déjà active." });
       }
-    },
-  );
+      const { rows: users } = await db.query(
+        `SELECT email FROM users WHERE id = $1`,
+        [req.session.userId],
+      );
+      const secret = genererSecretTOTP();
+      const chiffre = encryptSecret(secret);
+      await db.query(
+        `INSERT INTO auth_2fa (user_id, church_id, secret_chiffre, secret_iv, secret_tag, actif)
+         VALUES ($1, $2, $3, $4, $5, FALSE)
+         ON CONFLICT (user_id) DO UPDATE
+           SET secret_chiffre = EXCLUDED.secret_chiffre, secret_iv = EXCLUDED.secret_iv,
+               secret_tag = EXCLUDED.secret_tag, actif = FALSE, verified_at = NULL`,
+        [req.session.userId, req.session.churchId, chiffre.valeur_chiffree, chiffre.iv, chiffre.tag],
+      );
+      // Le secret n'est renvoyé qu'ici, une seule fois, pour le QR Code.
+      return reply.send({
+        otpauth_uri: uriTOTP(secret, users[0]?.email as string),
+        secret,
+      });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/auth/2fa/demarrer", "/2fa/demarrer"]) {
+    app.post(chemin, { preHandler: [requireAuth(db), requireRole(...ROLES_2FA)] }, demarrer2fa);
+  }
 
-  app.post(
-    "/auth/2fa/verifier",
-    { preHandler: [requireAuth(db), requireRole(...ROLES_2FA)] },
-    async (req, reply) => {
-      const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
-      if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid_input", message: "Code à 6 chiffres requis." });
-      }
-      try {
-        if (await compteVerrouille(db, req.session.userId)) {
-          return reply.code(423).send({
-            error: "locked",
-            message: "Compte verrouillé 15 minutes après 5 échecs.",
-          });
-        }
-        const { rows } = await db.query(
-          `SELECT secret_chiffre, secret_iv, secret_tag, actif FROM auth_2fa WHERE user_id = $1`,
-          [req.session.userId],
-        );
-        if (rows.length === 0) {
-          return reply.code(404).send({ error: "not_found", message: "Aucune activation en cours. Démarrez d'abord la double authentification." });
-        }
-        if (rows[0].actif === true) {
-          return reply.code(409).send({ error: "deja_active", message: "La double authentification est déjà active." });
-        }
-        const secret = decryptSecret({
-          valeur_chiffree: rows[0].secret_chiffre as string,
-          iv: rows[0].secret_iv as string,
-          tag: rows[0].secret_tag as string,
+  const verifier2fa = async (req: FastifyRequest, reply: FastifyReply) => {
+    const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: "Code à 6 chiffres requis." });
+    }
+    try {
+      if (await compteVerrouille(db, req.session.userId)) {
+        return reply.code(423).send({
+          error: "locked",
+          message: "Compte verrouillé 15 minutes après 5 échecs.",
         });
-        if (!verifierCodeTOTP(secret, parsed.data.code)) {
-          if (await echecCode2fa(db, reply, req.session.userId)) return;
-          return reply.code(401).send({ error: "code_invalide", message: "Code incorrect." });
-        }
-        await db.query(
-          `UPDATE auth_2fa SET actif = TRUE, verified_at = now() WHERE user_id = $1`,
-          [req.session.userId],
-        );
-        // Code juste : il prouve l'identité, le compteur d'échecs est remis à zéro.
-        await db.query(`UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1`, [req.session.userId]);
-        await auditLog(db, {
-          churchId: req.session.churchId,
-          userId: req.session.userId,
-          action: "auth.2fa_activee",
-          details: {},
-        });
-        return reply.send({ ok: true, actif: true });
-      } catch (e) {
-        return dbError(reply, e);
       }
-    },
-  );
+      const { rows } = await db.query(
+        `SELECT secret_chiffre, secret_iv, secret_tag, actif FROM auth_2fa WHERE user_id = $1`,
+        [req.session.userId],
+      );
+      if (rows.length === 0) {
+        return reply.code(404).send({ error: "not_found", message: "Aucune activation en cours. Démarrez d'abord la double authentification." });
+      }
+      if (rows[0].actif === true) {
+        return reply.code(409).send({ error: "deja_active", message: "La double authentification est déjà active." });
+      }
+      const secret = decryptSecret({
+        valeur_chiffree: rows[0].secret_chiffre as string,
+        iv: rows[0].secret_iv as string,
+        tag: rows[0].secret_tag as string,
+      });
+      if (!verifierCodeTOTP(secret, parsed.data.code)) {
+        if (await echecCode2fa(db, reply, req.session.userId)) return;
+        return reply.code(401).send({ error: "code_invalide", message: "Code incorrect." });
+      }
+      await db.query(
+        `UPDATE auth_2fa SET actif = TRUE, verified_at = now() WHERE user_id = $1`,
+        [req.session.userId],
+      );
+      // Code juste : il prouve l'identité, le compteur d'échecs est remis à zéro.
+      await db.query(`UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1`, [req.session.userId]);
+      await auditLog(db, {
+        churchId: req.session.churchId,
+        userId: req.session.userId,
+        action: "auth.2fa_activee",
+        details: {},
+      });
+      return reply.send({ ok: true, actif: true });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/auth/2fa/verifier", "/2fa/verifier"]) {
+    app.post(chemin, { preHandler: [requireAuth(db), requireRole(...ROLES_2FA)] }, verifier2fa);
+  }
 
-  app.post(
-    "/auth/2fa/desactiver",
-    { preHandler: [requireAuth(db), requireRole(...ROLES_2FA)] },
-    async (req, reply) => {
-      const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
-      if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid_input", message: "Code à 6 chiffres requis." });
-      }
-      try {
-        if (await compteVerrouille(db, req.session.userId)) {
-          return reply.code(423).send({
-            error: "locked",
-            message: "Compte verrouillé 15 minutes après 5 échecs.",
-          });
-        }
-        const { rows } = await db.query(
-          `SELECT secret_chiffre, secret_iv, secret_tag FROM auth_2fa WHERE user_id = $1 AND actif = TRUE`,
-          [req.session.userId],
-        );
-        if (rows.length === 0) {
-          return reply.code(404).send({ error: "not_found", message: "La double authentification n'est pas active." });
-        }
-        const secret = decryptSecret({
-          valeur_chiffree: rows[0].secret_chiffre as string,
-          iv: rows[0].secret_iv as string,
-          tag: rows[0].secret_tag as string,
+  const desactiver2fa = async (req: FastifyRequest, reply: FastifyReply) => {
+    const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: "Code à 6 chiffres requis." });
+    }
+    try {
+      if (await compteVerrouille(db, req.session.userId)) {
+        return reply.code(423).send({
+          error: "locked",
+          message: "Compte verrouillé 15 minutes après 5 échecs.",
         });
-        if (!verifierCodeTOTP(secret, parsed.data.code)) {
-          if (await echecCode2fa(db, reply, req.session.userId)) return;
-          return reply.code(401).send({ error: "code_invalide", message: "Code incorrect." });
-        }
-        await db.query(`DELETE FROM auth_2fa WHERE user_id = $1`, [req.session.userId]);
-        // Code juste : il prouve l'identité, le compteur d'échecs est remis à zéro.
-        await db.query(`UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1`, [req.session.userId]);
-        await auditLog(db, {
-          churchId: req.session.churchId,
-          userId: req.session.userId,
-          action: "auth.2fa_desactivee",
-          details: {},
-        });
-        return reply.send({ ok: true, actif: false });
-      } catch (e) {
-        return dbError(reply, e);
       }
-    },
-  );
+      const { rows } = await db.query(
+        `SELECT secret_chiffre, secret_iv, secret_tag FROM auth_2fa WHERE user_id = $1 AND actif = TRUE`,
+        [req.session.userId],
+      );
+      if (rows.length === 0) {
+        return reply.code(404).send({ error: "not_found", message: "La double authentification n'est pas active." });
+      }
+      const secret = decryptSecret({
+        valeur_chiffree: rows[0].secret_chiffre as string,
+        iv: rows[0].secret_iv as string,
+        tag: rows[0].secret_tag as string,
+      });
+      if (!verifierCodeTOTP(secret, parsed.data.code)) {
+        if (await echecCode2fa(db, reply, req.session.userId)) return;
+        return reply.code(401).send({ error: "code_invalide", message: "Code incorrect." });
+      }
+      await db.query(`DELETE FROM auth_2fa WHERE user_id = $1`, [req.session.userId]);
+      // Code juste : il prouve l'identité, le compteur d'échecs est remis à zéro.
+      await db.query(`UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1`, [req.session.userId]);
+      await auditLog(db, {
+        churchId: req.session.churchId,
+        userId: req.session.userId,
+        action: "auth.2fa_desactivee",
+        details: {},
+      });
+      return reply.send({ ok: true, actif: false });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/auth/2fa/desactiver", "/2fa/desactiver"]) {
+    app.post(chemin, { preHandler: [requireAuth(db), requireRole(...ROLES_2FA)] }, desactiver2fa);
+  }
 
   // -- Journal d'audit (lecture seule) -----------------------------------------
   app.get(
@@ -994,134 +991,131 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
   );
 
   // -- File d'actions hors ligne ----------------------------------------------------
-  app.post(
-    "/actions-hors-ligne",
-    { preHandler: [requireAuth(db), requireRole(...EQUIPE)] },
-    async (req, reply) => {
-      const parsed = z
-        .object({
-          type_action: z.enum(["presence.pointer", "contribution.creer"]),
-          charge: z.record(z.string(), z.unknown()),
-          cle_client: z.string().min(8).max(120),
-        })
-        .safeParse(req.body);
-      if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid_input", message: "Action hors ligne invalide." });
+  // Alias « /file-hors-ligne* » : l'application appelle la file par ce nom, le serveur ne définissait que « /actions-hors-ligne* » (Route inconnue).
+  const creerActionHorsLigne = async (req: FastifyRequest, reply: FastifyReply) => {
+    const parsed = z
+      .object({
+        type_action: z.enum(["presence.pointer", "contribution.creer"]),
+        charge: z.record(z.string(), z.unknown()),
+        cle_client: z.string().min(8).max(120),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: "Action hors ligne invalide." });
+    }
+    const data = parsed.data;
+    try {
+      const { rows } = await db.query(
+        `INSERT INTO actions_hors_ligne (church_id, user_id, type_action, charge, cle_client)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (church_id, cle_client) DO NOTHING RETURNING *`,
+        [req.session.churchId, req.session.userId, data.type_action, JSON.stringify(data.charge), data.cle_client],
+      );
+      if (rows.length > 0) {
+        return reply.code(201).send(rows[0]);
       }
-      const data = parsed.data;
-      try {
-        const { rows } = await db.query(
-          `INSERT INTO actions_hors_ligne (church_id, user_id, type_action, charge, cle_client)
-           VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (church_id, cle_client) DO NOTHING RETURNING *`,
-          [req.session.churchId, req.session.userId, data.type_action, JSON.stringify(data.charge), data.cle_client],
-        );
-        if (rows.length > 0) {
-          return reply.code(201).send(rows[0]);
-        }
-        const existant = await db.query(
-          `SELECT * FROM actions_hors_ligne WHERE church_id = $1 AND cle_client = $2`,
-          [req.session.churchId, data.cle_client],
-        );
-        return reply.send({ ...existant.rows[0], deja_enregistree: true });
-      } catch (e) {
-        return dbError(reply, e);
-      }
-    },
-  );
+      const existant = await db.query(
+        `SELECT * FROM actions_hors_ligne WHERE church_id = $1 AND cle_client = $2`,
+        [req.session.churchId, data.cle_client],
+      );
+      return reply.send({ ...existant.rows[0], deja_enregistree: true });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/actions-hors-ligne", "/file-hors-ligne"]) {
+    app.post(chemin, { preHandler: [requireAuth(db), requireRole(...EQUIPE)] }, creerActionHorsLigne);
+  }
 
-  app.get(
-    "/actions-hors-ligne",
-    { preHandler: [requireAuth(db), requireRole(...EQUIPE)] },
-    async (req, reply) => {
-      const parsed = paginationSchema
-        .extend({ statut: z.string().max(30).optional() })
-        .safeParse(req.query);
-      if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid_input", message: "Paramètres invalides." });
+  const listerActionsHorsLigne = async (req: FastifyRequest, reply: FastifyReply) => {
+    const parsed = paginationSchema
+      .extend({ statut: z.string().max(30).optional() })
+      .safeParse(req.query);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", message: "Paramètres invalides." });
+    }
+    const { limit, offset, statut } = parsed.data;
+    try {
+      const conditions = [`church_id = $1`];
+      const valeurs: unknown[] = [req.session.churchId];
+      // Seul l'admin voit la file de toute l'église ; les autres ne
+      // voient que leurs propres actions.
+      if (req.session.role !== "admin_eglise") {
+        valeurs.push(req.session.userId);
+        conditions.push(`user_id = $${valeurs.length}`);
       }
-      const { limit, offset, statut } = parsed.data;
-      try {
-        const conditions = [`church_id = $1`];
-        const valeurs: unknown[] = [req.session.churchId];
-        // Seul l'admin voit la file de toute l'église ; les autres ne
-        // voient que leurs propres actions.
-        if (req.session.role !== "admin_eglise") {
-          valeurs.push(req.session.userId);
-          conditions.push(`user_id = $${valeurs.length}`);
-        }
-        if (statut) {
-          valeurs.push(statut);
-          conditions.push(`statut = $${valeurs.length}`);
-        }
-        const where = `WHERE ${conditions.join(" AND ")}`;
-        const total = await db.query<{ n: string }>(
-          `SELECT count(*)::text AS n FROM actions_hors_ligne ${where}`,
-          valeurs,
-        );
-        const { rows } = await db.query(
-          `SELECT * FROM actions_hors_ligne ${where} ORDER BY created_at ASC
-           LIMIT $${valeurs.length + 1} OFFSET $${valeurs.length + 2}`,
-          [...valeurs, limit, offset],
-        );
-        return reply.send({ total: Number(total.rows[0]?.n ?? 0), items: rows });
-      } catch (e) {
-        return dbError(reply, e);
+      if (statut) {
+        valeurs.push(statut);
+        conditions.push(`statut = $${valeurs.length}`);
       }
-    },
-  );
+      const where = `WHERE ${conditions.join(" AND ")}`;
+      const total = await db.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM actions_hors_ligne ${where}`,
+        valeurs,
+      );
+      const { rows } = await db.query(
+        `SELECT * FROM actions_hors_ligne ${where} ORDER BY created_at ASC
+         LIMIT $${valeurs.length + 1} OFFSET $${valeurs.length + 2}`,
+        [...valeurs, limit, offset],
+      );
+      return reply.send({ total: Number(total.rows[0]?.n ?? 0), items: rows });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/actions-hors-ligne", "/file-hors-ligne"]) {
+    app.get(chemin, { preHandler: [requireAuth(db), requireRole(...EQUIPE)] }, listerActionsHorsLigne);
+  }
 
-  app.post(
-    "/actions-hors-ligne/rejouer-tout",
-    { preHandler: [requireAuth(db), requireRole(...ADMIN)] },
-    async (req, reply) => {
-      try {
-        const { rows } = await db.query(
-          `SELECT * FROM actions_hors_ligne
-            WHERE church_id = $1 AND statut IN ('en_attente', 'echouee')
-            ORDER BY created_at ASC`,
-          [req.session.churchId],
-        );
-        const details: { id: string; ok: boolean; erreur?: string }[] = [];
-        for (const action of rows) {
-          const resultat = await rejouerAction(db, action);
-          details.push({ id: action.id as string, ...resultat });
-        }
-        const rejouees = details.filter((d) => d.ok).length;
-        await auditLog(db, {
-          churchId: req.session.churchId,
-          userId: req.session.userId,
-          action: "actions_hors_ligne.rejouees",
-          details: { rejouees, echouees: details.length - rejouees },
-        });
-        return reply.send({ rejouees, echouees: details.length - rejouees, details });
-      } catch (e) {
-        return dbError(reply, e);
-      }
-    },
-  );
-
-  app.post(
-    "/actions-hors-ligne/:id/rejouer",
-    { preHandler: [requireAuth(db), requireRole(...EQUIPE)] },
-    async (req, reply) => {
-      try {
-        const { rows } = await db.query(
-          `SELECT * FROM actions_hors_ligne WHERE id = $1 AND church_id = $2`,
-          [(req.params as { id: string }).id, req.session.churchId],
-        );
-        if (rows.length === 0) {
-          return reply.code(404).send({ error: "not_found", message: "Action introuvable." });
-        }
-        const action = rows[0];
-        if (req.session.role !== "admin_eglise" && action.user_id !== req.session.userId) {
-          return reply.code(403).send({ error: "forbidden", message: "Cette action appartient à un autre utilisateur." });
-        }
+  const rejouerToutHorsLigne = async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      const { rows } = await db.query(
+        `SELECT * FROM actions_hors_ligne
+          WHERE church_id = $1 AND statut IN ('en_attente', 'echouee')
+          ORDER BY created_at ASC`,
+        [req.session.churchId],
+      );
+      const details: { id: string; ok: boolean; erreur?: string }[] = [];
+      for (const action of rows) {
         const resultat = await rejouerAction(db, action);
-        return reply.send({ id: action.id, ...resultat });
-      } catch (e) {
-        return dbError(reply, e);
+        details.push({ id: action.id as string, ...resultat });
       }
-    },
-  );
+      const rejouees = details.filter((d) => d.ok).length;
+      await auditLog(db, {
+        churchId: req.session.churchId,
+        userId: req.session.userId,
+        action: "actions_hors_ligne.rejouees",
+        details: { rejouees, echouees: details.length - rejouees },
+      });
+      return reply.send({ rejouees, echouees: details.length - rejouees, details });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/actions-hors-ligne/rejouer-tout", "/file-hors-ligne/rejouer-tout"]) {
+    app.post(chemin, { preHandler: [requireAuth(db), requireRole(...ADMIN)] }, rejouerToutHorsLigne);
+  }
+
+  const rejouerActionHorsLigne = async (req: FastifyRequest, reply: FastifyReply) => {
+    try {
+      const { rows } = await db.query(
+        `SELECT * FROM actions_hors_ligne WHERE id = $1 AND church_id = $2`,
+        [(req.params as { id: string }).id, req.session.churchId],
+      );
+      if (rows.length === 0) {
+        return reply.code(404).send({ error: "not_found", message: "Action introuvable." });
+      }
+      const action = rows[0];
+      if (req.session.role !== "admin_eglise" && action.user_id !== req.session.userId) {
+        return reply.code(403).send({ error: "forbidden", message: "Cette action appartient à un autre utilisateur." });
+      }
+      const resultat = await rejouerAction(db, action);
+      return reply.send({ id: action.id, ...resultat });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  };
+  for (const chemin of ["/actions-hors-ligne/:id/rejouer", "/file-hors-ligne/:id/rejouer"]) {
+    app.post(chemin, { preHandler: [requireAuth(db), requireRole(...EQUIPE)] }, rejouerActionHorsLigne);
+  }
 }

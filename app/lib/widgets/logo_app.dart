@@ -59,7 +59,7 @@ class EnteteEspace extends StatelessWidget {
   const EnteteEspace({
     super.key,
     required this.eglise,
-    this.couleurAvatarRepli = AppTheme.violetProfond,
+    this.couleurAvatarRepli = PaletteAdmin.violet,
   });
 
   @override
@@ -93,15 +93,21 @@ class EnteteEspace extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                eglise.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                // Maquette, écran 36 : nom d'église 15 px EXPL.
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
+              // Nom long sur une seule ligne : la police se réduit
+              // jusqu'à ce que le nom entier tienne (FittedBox,
+              // maquette 6 déc. 2026).
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  eglise.name,
+                  maxLines: 1,
+                  // Maquette, écran 36 : nom d'église 15 px EXPL.
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
               ),
               if (codeVille.isNotEmpty)
                 Text(
@@ -124,13 +130,13 @@ class EnteteEspace extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                           fontWeight: FontWeight.bold,
                           // Maquette, écran 36 : pastille 11,5 px.
                           fontSize: 11.5,
                         ),
                       ),
-                      backgroundColor: AppTheme.orClair,
+                      backgroundColor: PaletteAdmin.orClair,
                       side: BorderSide.none,
                       visualDensity: VisualDensity.compact,
                     ),

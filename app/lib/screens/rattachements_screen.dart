@@ -88,8 +88,8 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
 
   Widget _rattachementTile(Rattachement r, {required bool isRecue}) {
     final color = switch (r.status) {
-      'acceptee' => AppTheme.violetProfond,
-      'refusee' => AppTheme.rougeErreur,
+      'acceptee' => PaletteAdmin.violet,
+      'refusee' => PaletteAdmin.rouge,
       _ => Colors.orange,
     };
     return Card(
@@ -105,12 +105,12 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
             StatusChip(label: r.statusLabel, color: color),
             if (isRecue && r.status == 'en_attente') ...[
               IconButton(
-                icon: const Icon(Icons.check, color: AppTheme.violetProfond),
+                icon: const Icon(Icons.check, color: PaletteAdmin.violet),
                 tooltip: 'Accepter',
                 onPressed: () => _decide(r.id, true),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: AppTheme.rougeErreur),
+                icon: const Icon(Icons.close, color: PaletteAdmin.rouge),
                 tooltip: 'Refuser',
                 onPressed: () => _decide(r.id, false),
               ),

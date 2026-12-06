@@ -59,16 +59,29 @@ class BarreDuBas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badges = this.badges;
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
-      destinations: [
-        for (var i = 0; i < destinations.length; i++)
-          _avecBadge(
-            destinations[i],
-            badges == null ? null : badges[i],
-          ),
-      ],
+    // Zone sûre iPhone (maquette Charismatic, 6 déc. 2026) : marge
+    // interne basse égale au bas de la zone sûre, en plus de la marge
+    // basse de la barre, pour que son fond descende jusqu'au bord de
+    // l'écran et que les icônes restent au-dessus de la zone de
+    // l'indicateur d'accueil. Pas de SafeArea : il laisserait la zone
+    // sûre avec le fond de la coque, contrairement à la maquette.
+    final basZoneSure = MediaQuery.of(context).padding.bottom;
+    final couleurFond = NavigationBarTheme.of(context).backgroundColor ??
+        Theme.of(context).colorScheme.surfaceContainer;
+    return Container(
+      color: couleurFond,
+      padding: EdgeInsets.only(bottom: basZoneSure),
+      child: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: onDestinationSelected,
+        destinations: [
+          for (var i = 0; i < destinations.length; i++)
+            _avecBadge(
+              destinations[i],
+              badges == null ? null : badges[i],
+            ),
+        ],
+      ),
     );
   }
 }

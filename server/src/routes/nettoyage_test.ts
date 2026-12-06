@@ -49,7 +49,7 @@ const LIBELLES_TYPE: Record<ElementNettoyage["type"], string> = {
   contribution: "Contribution",
   campagne: "Campagne",
   attestation: "Attestation",
-  eglise: "Sous-église",
+  eglise: "Annexe",
 };
 
 async function collecterTest(
@@ -141,7 +141,7 @@ async function collecterTest(
     elements.push({
       type: "eglise",
       id: e.id,
-      label: `Sous-église ${e.name} (${e.code})`,
+      label: `Annexe ${e.name} (${e.code})`,
     });
   }
 

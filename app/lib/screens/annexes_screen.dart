@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/annexe.dart';
 import '../models/code_tutelle.dart';
+import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
@@ -32,6 +35,9 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
   List<Annexe> _annexes = [];
   bool _loading = true;
   String? _error;
+  // Clé de l’arbre : après une création d’annexe, une nouvelle clé
+  // force ArbreReseau à recharger son réseau.
+  Key _arbreKey = UniqueKey();
 
   @override
   void initState() {
@@ -78,6 +84,17 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
     );
   }
 
+  /// Création d’une annexe par le + de l’AppBar : le même flux que
+  /// le gros bouton retirait (tree_screen, demanderCreationAnnexe).
+  /// Après création, la liste des annexes et l’arbre se rechargent.
+  Future<void> _creerAnnexe() async {
+    final creee = await demanderCreationAnnexe(context);
+    if (creee && mounted) {
+      _load(q: _recherche.text.trim());
+      setState(() => _arbreKey = UniqueKey());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Poussé : une route poussée n’hérite pas du thème local de
@@ -88,41 +105,46 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
       child: Scaffold(
       appBar: AppBar(
         title: const Text('Mes annexes'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Tooltip(
+              message: 'Créer une nouvelle annexe',
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: FilledButton(
+                  onPressed: _creerAnnexe,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteAdmin.violet,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(36, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const IconeAdmin(
+                      nom: 'plus', couleur: Colors.white, taille: 20),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async => _load(q: _recherche.text.trim()),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
           children: [
-            // En-tête coloré (design couleurs messagerie, 16 nov.
-            // 2026) : référence Projection (.annexe-cover), fond
-            // carte, bordure or, phrase d'intro en bleu nuit.
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: AppTheme.or, width: 1.5),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Text(
-                'Mon église et ses annexes, transferts, rattachements, '
-                'alertes.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppTheme.violetProfond,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             TextField(
               controller: _recherche,
               decoration: const InputDecoration(
                 labelText: 'Rechercher une annexe',
                 hintText: 'Nom, code ESC-… ou ville',
                 hintStyle: TextStyle(fontSize: 13),
-                prefixIcon: Icon(Icons.search_outlined),
-                border: OutlineInputBorder(),
+                prefixIcon: IconeLucide(nom: 'search'),                border: OutlineInputBorder(),
               ),
               onChanged: _onRechercheChanged,
               onSubmitted: (value) {
@@ -130,58 +152,22 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                 _load(q: value.trim());
               },
             ),
-            const SectionTitle(title: 'Mon réseau'),
-            const ArbreReseau(),
-            const SectionTitle(title: 'Gérer les annexes'),
+            const SizedBox(height: 16),
+            // Une seule carte « Mon réseau » (maquette, vue Réseau,
+            // 6 déc. 2026) : arbre, lignes d’annexes, code de
+            // tutelle, transfert compact, rattachements et alertes.
+            // Le bandeau doré (doublon du sous-titre de l’en-tête)
+            // et la carte « Annexes » séparée ont disparu.
             Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.swap_horiz_outlined),
-                    title: const Text('Transferts de membres', style: TextStyle(fontSize: 13.5)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const TransfertsScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.group_add_outlined),
-                    title: const Text('Demandes de rattachement', style: TextStyle(fontSize: 13.5)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const RattachementsScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading:
-                        const Icon(Icons.warning_amber_outlined),
-                    title: const Text('Alertes des annexes', style: TextStyle(fontSize: 13.5)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const AlertesMereScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SectionTitle(title: 'Code de tutelle'),
-            const _CodeTutelleSection(),
-            const SectionTitle(title: 'Annexes'),
-            if (_loading)
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _EnTeteMonReseau(),
+                    const SizedBox(height: 12),
+                    ArbreReseau(key: _arbreKey),
+                    const SizedBox(height: 12),            if (_loading)
               const AppLoading()
             else if (_error != null)
               AppError(
@@ -191,100 +177,171 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
             else if (_annexes.isEmpty)
               // Doublon (Tranche 4, 21 nov. 2026) : l'état vide ne
               // propose plus « Voir les demandes de rattachement » —
-              // la carte « Gérer les annexes » ci-dessus contient
-              // déjà cette entrée en permanence. Une seule entrée
-              // par fonctionnalité (motif PR #151).
+              // la ligne « Demandes de rattachement » ci-dessous
+              // contient déjà cette entrée en permanence. Une seule
+              // entrée par fonctionnalité (motif PR #151).
               EmptyState(
-                icon: Icons.account_tree_outlined,
-                message: _recherche.text.trim().isNotEmpty
+                icone: const IconeLucide(nom: 'network'),                message: _recherche.text.trim().isNotEmpty
                     ? 'Aucune annexe ne correspond à « ${_recherche.text.trim()} ».'
                     : 'Aucune annexe rattachée.',
               )
             else
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _annexes.length,
-                itemBuilder: (context, i) {
-                  final a = _annexes[i];
-                  return Card(
-                    child: ListTile(
-                      leading: const Icon(
-                          Icons.account_tree_outlined),
-                      title: Text(
-                        a.egliseNom,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                      subtitle: Text(
-                        '${a.egliseCode} · ${a.egliseVille ?? ''}'
-                        '${a.niveau == 1 ? '' : ' · niveau ${a.niveau}'}',
-                        maxLines: 2,
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: Column(
-                        mainAxisAlignment:
-                            MainAxisAlignment.center,
-                        crossAxisAlignment:
-                            CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${a.membresActifs} membres',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                    fontWeight:
-                                        FontWeight.bold),
-                          ),
-                          Text(
-                            formatFcfa(a.totalFcfa),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall,
-                          ),
-                        ],
-                      ),
-                      onTap: () async {
-                        final supprimee =
-                            await Navigator.of(context).push(
-                          MaterialPageRoute<bool>(
-                            builder: (_) =>
-                                AnnexeDetailScreen(
-                                    annexeId: a.egliseId),
-                          ),
-                        );
-                        if (supprimee == true && context.mounted) {
-                          showSuccess(
-                              context, 'Annexe supprimée.');
-                          _load(
-                              q: _recherche.text.trim());
-                        }
-                      },
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ..._annexes.map(
+                    (a) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _ligneAnnexe(a),                    ),
+                  ),
+                  Text(
+                    'Total du réseau : ${pluriel(_totalMembres, 'membre')} · ${formatFcfa(_totalFcfa)}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: PaletteAdmin.texteAttenue,
                     ),
-                  );
-                },
+                  ),
+                ],
               ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            const _TransfertCompact(),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            // Demandes de rattachement et alertes des annexes ne
+            // sont joignables nulle part ailleurs (ni tiroir, ni
+            // Services, ni tableau de bord qui n’en montre qu’un
+            // compteur) : elles restent, en lignes compactes dans
+            // cette même carte, sans jamais disparaître.
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.group_add_outlined),
+              title: const Text('Demandes de rattachement',
+                  style: TextStyle(fontSize: 13.5)),
+              trailing: const IconeAdmin(nom: 'chevron-right'),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const RattachementsScreen(),
+                  ),
+                );
+              },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.warning_amber_outlined),
+              title: const Text('Alertes des annexes',
+                  style: TextStyle(fontSize: 13.5)),
+              trailing: const IconeAdmin(nom: 'chevron-right'),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AlertesMereScreen(),
+                  ),
+                );
+              },
+            ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
     ));
   }
+
+  int get _totalMembres =>
+      _annexes.fold(0, (total, a) => total + a.membresActifs);
+  int get _totalFcfa =>
+      _annexes.fold(0, (total, a) => total + a.totalFcfa);
+
+  /// Ligne d’annexe dans la carte Mon réseau (maquette, vue
+  /// Réseau) : fond doux, cliquable vers le détail, comme avant.
+  /// Un [Material] porte le fond et la bordure : un [Container]
+  /// coloré autour du [ListTile] masquerait son encre et fait
+  /// échouer le test (ListTile dans un DecoratedBox coloré).
+  Widget _ligneAnnexe(Annexe a) {
+    return Material(
+      color: PaletteAdmin.surfaceDouce,
+      shape: const RoundedRectangleBorder(
+        side: BorderSide(color: PaletteAdmin.bordure),
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: const IconeAdmin(nom: 'network'),
+        // Nom long sur une seule ligne : la police se réduit
+        // jusqu'à ce que le nom entier tienne (FittedBox,
+        // maquette 6 déc. 2026).
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            a.egliseNom,
+            maxLines: 1,
+            style: const TextStyle(fontSize: 13.5),
+          ),
+        ),
+        // Code sur une seule ligne : il ne se coupe plus en deux
+        // (maquette 6 déc. 2026).
+        subtitle: Text(
+          '${a.egliseCode} · ${a.egliseVille ?? ''}'
+          '${a.niveau == 1 ? '' : ' · niveau ${a.niveau}'}',
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${a.membresActifs} membres',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.bold),
+            ),
+            Text(
+              formatFcfa(a.totalFcfa),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        onTap: () async {
+          final supprimee = await Navigator.of(context).push(
+            MaterialPageRoute<bool>(
+              builder: (_) => AnnexeDetailScreen(annexeId: a.egliseId),
+            ),
+          );
+          if (supprimee == true && mounted) {
+            showSuccess(context, 'Annexe supprimée.');
+            _load(q: _recherche.text.trim());
+          }
+        },
+      ),
+    );
+  }
 }
 
-/// Code de tutelle (maquette, écran 12) : le code actuel affiché,
-/// régénération avec confirmation (l'ancien code s'arrête
-/// immédiatement). Réutilise l'API de codes de tutelle existante
-/// (`GET /codes-tutelle`, création puis annulation de l'ancien).
-class _CodeTutelleSection extends StatefulWidget {
-  const _CodeTutelleSection();
+/// En-tête de la carte Mon réseau (maquette, vue Réseau, 6 déc.
+/// 2026) : titre à gauche, code de tutelle à droite (libellé, valeur
+/// mono gras violet, Copier et Régénérer en petites icônes 28 px).
+/// La ligne séparée a disparu. Réutilise l'API de codes de tutelle
+/// existante (`GET /codes-tutelle`, création puis annulation de
+/// l'ancien), garde la confirmation avant régénération et le message
+/// de succès.
+class _EnTeteMonReseau extends StatefulWidget {
+  const _EnTeteMonReseau();
 
   @override
-  State<_CodeTutelleSection> createState() => _CodeTutelleSectionState();
+  State<_EnTeteMonReseau> createState() => _EnTeteMonReseauState();
 }
 
-class _CodeTutelleSectionState extends State<_CodeTutelleSection> {
+class _EnTeteMonReseauState extends State<_EnTeteMonReseau> {
   late Future<List<CodeTutelle>> _future;
   bool _traitement = false;
 
@@ -343,78 +400,284 @@ class _CodeTutelleSectionState extends State<_CodeTutelleSection> {
     return FutureBuilder<List<CodeTutelle>>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry: _refresh,
-          );
-        }
-        final codes = snapshot.data ?? const <CodeTutelle>[];
-        final actif =
-            codes.where((c) => c.estActif).firstOrNull;
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      const TextSpan(
-                        text: 'Code actuel : ',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 10.5),
-                      ),
-                      TextSpan(
-                        text: actif?.code ??
-                            'Aucun code généré pour l’instant',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ],
+        // La ligne de droite (libellé + valeur + icônes) ne tient
+        // pas sur un téléphone étroit : le libellé disparaît sous
+        // 340 px de largeur d’en-tête, la valeur et les icônes
+        // restent, le libellé complet reste dans les infobulles.
+        Widget ligneFin(bool avecLibelle) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            );
+          }
+          if (snapshot.hasError) {
+            return _icone28(
+              icone: 'refresh-cw',
+              info: 'Réessayer',
+              onPressed: _refresh,
+            );
+          }
+          final codes = snapshot.data ?? const <CodeTutelle>[];
+          final actif = codes.where((c) => c.estActif).firstOrNull;
+          return Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (avecLibelle) ...[
+                const Text(
+                  'Code de tutelle',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: PaletteAdmin.texteAttenue,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Ce code sert aux demandes de rattachement des annexes. '
-                  'Le régénérer arrête immédiatement l’ancien code : '
-                  'confirmation demandée avant.',
-                  style: TextStyle(fontSize: 12.5),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  actif?.code ?? 'Aucun code généré pour l’instant',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: PaletteAdmin.violet,
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    if (actif != null)
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          Clipboard.setData(
-                              ClipboardData(text: actif.code));
-                          showSuccess(context, 'Code copié.');
-                        },
-                        icon: const Icon(Icons.copy_outlined),
-                        label: const Text('Copier', style: TextStyle(fontSize: 13.5)),
-                      ),
-                    if (actif != null) const SizedBox(width: 8),
-                    if (estMere)
-                      FilledButton.icon(
-                        onPressed:
-                            _traitement ? null : () => _regenerer(actif),
-                        icon: const Icon(Icons.refresh_outlined),
-                        label: const Text('Régénérer le code', style: TextStyle(fontSize: 13.5)),
-                      ),
-                  ],
+              ),
+              if (actif != null) ...[
+                const SizedBox(width: 4),
+                _icone28(
+                  icone: 'copy',
+                  info: 'Copier le code de tutelle',
+                  onPressed: () {
+                    Clipboard.setData(
+                        ClipboardData(text: actif.code));
+                    showSuccess(context, 'Code copié.');
+                  },                ),
+              ],
+              if (estMere) ...[
+                const SizedBox(width: 4),
+                _icone28(
+                  icone: 'refresh-cw',
+                  info: 'Régénérer le code de tutelle',
+                  onPressed:
+                      _traitement ? null : () => _regenerer(actif),
                 ),
               ],
+            ],
+          );
+        }
+
+        return LayoutBuilder(
+          builder: (context, contraintes) => Row(
+            children: [
+              const Text(
+                'Mon réseau',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: ligneFin(contraintes.maxWidth >= 340),
+              ),
+            ),
+          ],
+        ),
         );
       },
+    );
+  }
+
+  /// Petite icône 28 px, comme dans la maquette (SVG Lucide, voir
+  /// [IconesAdmin]).
+  Widget _icone28({
+    required String icone,
+    required String info,
+    required VoidCallback? onPressed,
+  }) {
+    return SizedBox(
+      width: 28,
+      height: 28,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        iconSize: 14,
+        tooltip: info,
+        icon: IconeAdmin(nom: icone, taille: 14),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+/// Transfert inter-annexes, version compacte (maquette, vue Réseau) :
+/// champ matricule + Vérifier, sans paragraphe d’explication. La
+/// vérification reprend la logique de TransfertsScreen (membre
+/// retrouvé par matricule exacte) ; le transfert complet (code
+/// d’arrivée, motif, envoi) reste dans TransfertsScreen, ouvert avec
+/// le membre pré-rempli. Aucun membre inventé : le résultat affiché
+/// vient de l’API.
+class _TransfertCompact extends StatefulWidget {
+  const _TransfertCompact();
+
+  @override
+  State<_TransfertCompact> createState() => _TransfertCompactState();
+}
+
+class _TransfertCompactState extends State<_TransfertCompact> {
+  final _matricule = TextEditingController();
+  bool _verificationEnCours = false;
+  Member? _membreVerifie;
+  String? _membreIntrouvable;
+
+  @override
+  void dispose() {
+    _matricule.dispose();
+    super.dispose();
+  }
+
+  /// La saisie a changé depuis la vérification : le résultat affiché
+  /// ne vaut plus.
+  void _invalider() {
+    if (_membreVerifie != null || _membreIntrouvable != null) {
+      setState(() {
+        _membreVerifie = null;
+        _membreIntrouvable = null;
+      });
+    }
+  }
+
+  Future<void> _verifier() async {
+    final matricule = _matricule.text.trim().toUpperCase();
+    if (matricule.isEmpty) {
+      showApiError(context, 'Saisissez le matricule du membre.');
+      return;
+    }
+    setState(() {
+      _verificationEnCours = true;
+      _membreVerifie = null;
+      _membreIntrouvable = null;
+    });
+    Member? membre;
+    try {
+      final page =
+          await context.read<AppState>().api.getMembers(q: matricule);
+      membre = page.membres
+          .where((m) => m.matricule.toUpperCase() == matricule)
+          .firstOrNull;
+    } catch (_) {
+      membre = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _verificationEnCours = false;
+      _membreVerifie = membre;
+      _membreIntrouvable =
+          membre == null ? 'Membre introuvable pour ce matricule.' : null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Transfert inter-annexes',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _matricule,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  hintText: 'Matricule du membre',
+                  hintStyle: TextStyle(fontSize: 12),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                onChanged: (_) => _invalider(),
+                onSubmitted: (_) => _verifier(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: _verificationEnCours ? null : _verifier,
+              child: _verificationEnCours
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Vérifier',
+                      style: TextStyle(fontSize: 13.5)),
+            ),
+          ],
+        ),
+        if (_membreVerifie != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const IconeAdmin(
+                nom: 'check',
+                couleur: PaletteAdmin.violet,
+                taille: 18,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${_membreVerifie!.fullName} (${_membreVerifie!.matricule})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteAdmin.violet,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TransfertsScreen(
+                        initialMatricule:
+                            _matricule.text.trim().toUpperCase(),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Ouvrir le transfert',
+                    style: TextStyle(fontSize: 12.5)),
+              ),
+            ],
+          ),
+        ],
+        if (_membreIntrouvable != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _membreIntrouvable!,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -442,7 +705,7 @@ class StatMini extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color ?? AppTheme.violetProfond),
+            Icon(icon, color: color ?? PaletteAdmin.violet),
             const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,

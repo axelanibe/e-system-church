@@ -33,11 +33,11 @@ class RapportChiffres {
       );
 }
 
-/// Agrégats d'une sous-église (vue `v_rapports_consolides`, récursive).
+/// Agrégats d'une annexe (vue `v_rapports_consolides`, récursive).
 class RapportSousEglise {
   final String egliseId;
   final String egliseNom;
-  final int niveau; // 1 = sous-église directe, 2 = antenne, …
+  final int niveau; // 1 = annexe directe, 2 = antenne, …
   final int membresActifs;
   final int nombreContributions;
   final int totalFcfa;
@@ -120,7 +120,7 @@ class RapportDetailBranche {
   final String egliseCode;
   final String egliseNom;
   final String? egliseVille;
-  final int niveau; // 0 = mon église, 1 = sous-église directe, 2 = antenne, …
+  final int niveau; // 0 = mon église, 1 = annexe directe, 2 = antenne, …
   final int membresActifs;
   final Map<String, ContributionTotals> totaux;
   final int entreesFcfa;

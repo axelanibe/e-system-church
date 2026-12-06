@@ -16,7 +16,7 @@ void main() {
     expect(eglise.isMere, isTrue);
   });
 
-  test('Sous-église : avec mère, isMere est faux', () {
+  test('Annexe : avec mère, isMere est faux', () {
     const eglise = Church(
       id: 'e2',
       code: 'ESC-BBBBBB',
@@ -35,11 +35,11 @@ void main() {
     // Sur or, le violet profond (7,53:1) passe devant le blanc (2,24:1).
     expect(
       ChurchAvatar.texteSur(const Color(0xFFD4A72C)),
-      const Color(0xFF2A0059),
+      const Color(0xFF2D0A5E),
     );
     expect(
       ChurchAvatar.texteSur(const Color(0xFFF7F0DA)),
-      const Color(0xFF2A0059),
+      const Color(0xFF2D0A5E),
     );
   });
 

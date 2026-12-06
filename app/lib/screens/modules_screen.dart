@@ -1,32 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'activites_screen.dart';
 import 'attestations_screen.dart';
-import 'bible_fidele_screen.dart';
 import 'cultes_direct_screen.dart';
 import 'departements_screen.dart';
-import 'ecole_biblique_screen.dart';
 import 'gouvernance_screen.dart';
-import 'identite_institutionnelle_screen.dart';
 import 'messages_admin_screen.dart';
 import 'pastoral_screen.dart';
 import 'patrimoine_screen.dart';
 import 'prieres_screen.dart';
 import 'rapports_culte_activite_screen.dart';
-import 'rapports_recus_screen.dart';
 import 'rendez_vous_admin_screen.dart';
 import 'serviteurs_screen.dart';
 import 'temoignages_screen.dart';
 
-/// Modules de l'église (maquette, écran 21) : 16 cartes, les 13 de la
-/// maquette plus « Identité institutionnelle » (phase 2), en dernière
+/// Modules de l'église (maquette, écran 21) : 13 cartes, les 13 de la
+/// maquette, moins « Identité de l'église » (retirée de Services,
+/// 6 déc. 2026, accès par le nom de l'église), en dernière
 /// position, « Activités » (V1, migration 039), après « Cultes en
 /// direct », et « Témoignages » (lot 3c, migration 041), après
-/// « Prières » : la maquette ne parle d'aucune carte Activités,
+/// « Prières », moins « Rapports d'annexe » (rapports dans la fiche
+/// annexe, 6 déc. 2026) et « Bible et école » (carte sur l'accueil,
+/// 6 déc. 2026) : la maquette ne parle d'aucune carte Activités,
 /// c'est le placement retenu. La carte « Messagerie » ajoutée par la
 /// tranche T-Msg-1 a été retirée (design couleurs messagerie,
 /// 16 nov. 2026) : la messagerie est désormais un onglet de la barre
@@ -46,8 +45,8 @@ import 'temoignages_screen.dart';
 /// elle part au tiroir (tranche T6) ; entre-temps elle reste joignable
 /// par la section Mes annexes du tableau de bord. La carte « Rapports
 /// de culte » (T3) va dans « Cultes, vie & formation ».
-/// La carte « Bible et école » ouvre les vrais écrans Bible de la T9 :
-/// la lecture d'abord, l'école biblique par le bouton de la barre.
+/// « Bible et école » a quitté la grille (maquette, 6 déc. 2026) :
+/// la carte vit sur l'accueil, entre À traiter et Mon réseau.
 /// La carte « Messages admin » ouvre MessagesAdminScreen, l'écran
 /// dédié de l'administration (contrat : `MessagesAdminScreen`,
 /// constructeur par défaut).
@@ -87,97 +86,79 @@ class _ModulesScreenState extends State<ModulesScreen> {
       'departements',
       'Départements',
       'Familles, cellules, enfants & jeunesse',
-      Icons.groups_outlined,
+      'users-round',
     ),
     (
       'cultes',
       'Cultes en direct',
-      'Conducteur chronométré, transposition, portes',
-      Icons.schedule_outlined,
+      'Conducteur chronométré & portes',
+      'video',
     ),
     (
       'activites',
       'Activités',
       'Sorties, réunions, formations.',
-      Icons.event_outlined,
+      'calendar-days',
     ),
     (
       'pastoral',
       'Suivi pastoral',
-      'Radar, parcours, visites, accompagnements',
-      Icons.track_changes_outlined,
+      'Visites, radars et accompagnements',
+      'heart-handshake',
     ),
     (
       'serviteurs',
       'Serviteurs',
       'Affectations et planning.',
-      Icons.handshake_outlined,
-    ),
-    (
-      'bible',
-      'Bible et école',
-      'Lecture, cours et progression.',
-      Icons.menu_book_outlined,
+      'calendar-check',
     ),
     (
       'gouvernance',
       'Gouvernance',
       'Mandats, procès-verbaux, documents.',
-      Icons.verified_outlined,
+      'scale',
     ),
     (
       'patrimoine',
       'Patrimoine',
       'Biens, salles et maintenance.',
-      Icons.home_work_outlined,
+      'building-2',
     ),
     (
       'prieres',
       'Prières',
       'Demandes de prière des membres',
-      Icons.favorite_outline,
+      'flame',
     ),
     (
       'temoignages',
       'Témoignages',
-      'Témoignages des membres, modérés par l’église.',
-      Icons.mic_outlined,
-    ),
-    (
-      'rapports',
-      'Rapports d’annexe',
-      'Bilans reçus des annexes.',
-      Icons.description_outlined,
+      'Témoignages modérés par l’église',
+      'message-square-heart',
     ),
     (
       'rapportsCulte',
       'Rapports de culte',
       'Comptes rendus de cultes et d’activités.',
-      Icons.assignment_outlined,
+      'file-text',
     ),
     (
       'rendezVous',
       'Rendez-vous',
       'Demandes et créneaux pastoraux.',
-      Icons.event_available_outlined,
+      'clock',
     ),
     (
       'attestations',
-      'Attestations d’actes',
+      'Actes & certificats',
       'Baptêmes, mariages et attestations.',
-      Icons.badge_outlined,
+      'award',
     ),
     (
       'messages',
       'Messages admin',
       'Messages de l’administration aux églises',
-      Icons.message_outlined,
-    ),
-    (
-      'identite',
-      'Identité institutionnelle',
-      'Logo, coordonnées et modèles hérités.',
-      Icons.account_balance_outlined,
+      'send',
     ),
   ];
 
@@ -192,7 +173,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
   static const _groupes = [
     (
       'Cultes, vie & formation',
-      ['departements', 'cultes', 'activites', 'bible', 'rapportsCulte'],
+      ['departements', 'cultes', 'activites', 'rapportsCulte'],
     ),
     (
       'Suivi & accompagnement',
@@ -204,9 +185,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
         'gouvernance',
         'patrimoine',
         'attestations',
-        'rapports',
         'messages',
-        'identite',
       ],
     ),
   ];
@@ -225,7 +204,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
   }
 
   bool _correspond(
-    (String, String, String, IconData) module,
+    (String, String, String, String) module,
   ) {
     if (_query.isEmpty) return true;
     return module.$2.toLowerCase().contains(_query) ||
@@ -255,33 +234,6 @@ class _ModulesScreenState extends State<ModulesScreen> {
         _pousser(context, const PastoralScreen());
       case 'serviteurs':
         _pousser(context, const ServiteursScreen());
-      case 'bible':
-        // La Bible est un écran sans Scaffold propre : on l'habille
-        // ici, comme dans l'accueil fidèle. L'école biblique, qui a
-        // sa propre barre, s'ouvre par le bouton de la barre.
-        _pousser(
-          context,
-          Scaffold(
-            appBar: AppBar(
-              title: const Text('Bible et école biblique'),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.school_outlined),
-                  tooltip: 'École biblique',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => Theme(
-                        data: themeAdmin,
-                        child: const EcoleBibliqueScreen(),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            body: const BibleFideleScreen(),
-          ),
-        );
       case 'gouvernance':
         _pousser(context, const GouvernanceScreen());
       case 'patrimoine':
@@ -300,16 +252,12 @@ class _ModulesScreenState extends State<ModulesScreen> {
       case 'messages':
         // Écran admin de messages dédié (maquette, écran 31).
         _pousser(context, const MessagesAdminScreen());
-      case 'rapports':
-        _pousser(context, const RapportsRecusScreen());
       case 'rapportsCulte':
         _pousser(context, const RapportsCulteActiviteScreen());
       case 'rendezVous':
         _pousser(context, const RendezVousAdminScreen());
       case 'attestations':
         _pousser(context, const AttestationsScreen());
-      case 'identite':
-        _pousser(context, const IdentiteInstitutionnelleScreen());
     }
   }
 
@@ -348,9 +296,14 @@ class _ModulesScreenState extends State<ModulesScreen> {
         builder: (context, constraints) {
           // Maquette, écran 21 : 2 colonnes, sur mobile comme sur
           // bureau (correction écarts web20 : 3 colonnes sur bureau
-          // avant).
+          // avant). Largeur bornée à 760 px et centrée : sans borne,
+          // les tuiles devenaient des rectangles presque vides de
+          // plus de 600 px de large sur bureau.
           const crossAxisCount = 2;
-          return CustomScrollView(
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                 child: Container(
@@ -369,7 +322,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
                     ),
                     label: 'Rechercher un module',
                     // Maquette ESC (T2 icônes) : SVG recherche.
-                    iconePrefixe: const IconeAdmin(nom: 'recherche'),
+                    iconePrefixe: const IconeLucide(nom: 'search'),
                     dansCarte: true,
                   ),
                 ),
@@ -410,6 +363,8 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   ),
                 ),
             ],
+              ),
+            ),
           );
         },
       ),
@@ -480,7 +435,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
   /// écart 10 px).
   Widget _grille(
     int crossAxisCount,
-    List<(String, String, String, IconData)> modules,
+    List<(String, String, String, String)> modules,
   ) {
     return GridView.count(
       crossAxisCount: crossAxisCount,
@@ -513,7 +468,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
     String cible,
     String titre,
     String description,
-    IconData icone,
+    String icone,
   ) {
     return Container(
       decoration: BoxDecoration(
@@ -539,10 +494,10 @@ class _ModulesScreenState extends State<ModulesScreen> {
                       color: PaletteAdmin.surfaceDouce,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(
-                      icone,
-                      size: 18,
-                      color: PaletteAdmin.violet,
+                    child: IconeLucide(
+                      nom: icone,
+                      taille: 18,
+                      couleur: PaletteAdmin.violet,
                     ),
                   ),
                   const SizedBox(width: 8),

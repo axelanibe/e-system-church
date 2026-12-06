@@ -174,7 +174,7 @@ class _LigneCarte extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: AppTheme.orClair,
+          backgroundColor: PaletteAdmin.orClair,
           backgroundImage: membre.photoUrl != null
               ? NetworkImage(membre.photoUrl!)
               : null,
@@ -206,7 +206,7 @@ class _LigneCarte extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.bordure),
+                border: Border.all(color: PaletteAdmin.bordure),
               ),
               child: QrImageView(
                 data: _qrData(context),

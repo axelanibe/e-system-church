@@ -138,21 +138,21 @@ class _ClotureCaisseScreenState extends State<ClotureCaisseScreen> {
                           value: formatMontant(
                               donnees.solde.solde, state.devise),
                           icon: Icons.account_balance_wallet_outlined,
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                         ),
                         StatCard(
                           label: 'Entrées',
                           value: formatMontant(
                               donnees.solde.entrees, state.devise),
                           icon: Icons.trending_up,
-                          color: AppTheme.violetProfond,
+                          color: PaletteAdmin.violet,
                         ),
                         StatCard(
                           label: 'Sorties',
                           value: formatMontant(
                               donnees.solde.sorties, state.devise),
                           icon: Icons.trending_down,
-                          color: AppTheme.rougeErreur,
+                          color: PaletteAdmin.rouge,
                         ),
                       ],
                     );
@@ -272,13 +272,13 @@ class _ClotureCaisseScreenState extends State<ClotureCaisseScreen> {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: cloture.ecartFcfa != 0
-                                    ? AppTheme.rougeErreur
-                                    : AppTheme.violetProfond,
+                                    ? PaletteAdmin.rouge
+                                    : PaletteAdmin.violet,
                               ),
                             ),
                             const StatusChip(
                               label: 'Verrouillée',
-                              color: AppTheme.violetProfond,
+                              color: PaletteAdmin.violet,
                             ),
                           ],
                         ),

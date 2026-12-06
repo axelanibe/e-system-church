@@ -241,7 +241,7 @@ class _ListeTab extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
                         leading: const Icon(Icons.label_outline,
-                            color: AppTheme.or),
+                            color: PaletteAdmin.or),
                         title: Text(item.libelle,
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: item.niveau == null
@@ -253,7 +253,7 @@ class _ListeTab extends StatelessWidget {
                             if (item.archive)
                               StatusChip(
                                   label: t.archive,
-                                  color: AppTheme.orAttention),
+                                  color: PaletteAdmin.ambre),
                             IconButton(
                               icon: Icon(item.archive
                                   ? Icons.unarchive_outlined

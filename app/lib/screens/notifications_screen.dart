@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/confiance.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -144,7 +145,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   if (_erreur != null)
                     Card(
-                      color: AppTheme.rougeErreur.withValues(alpha: 0.08),
+                      color: PaletteAdmin.rouge.withValues(alpha: 0.08),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(_erreur!),
@@ -152,7 +153,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   if (_message != null)
                     Card(
-                      color: AppTheme.vertFonce.withValues(alpha: 0.08),
+                      color: PaletteAdmin.vert.withValues(alpha: 0.08),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(_message!),
@@ -165,9 +166,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Card(
                     child: ListTile(
                       leading: const CircleAvatar(
-                        backgroundColor: AppTheme.orClair,
-                        child: Icon(Icons.notifications_outlined,
-                            color: AppTheme.orFonce),
+                        backgroundColor: PaletteAdmin.orClair,
+                        child: IconeLucide(nom: 'bell',
+                            couleur: PaletteAdmin.ambre),
                       ),
                       title: const Text(
                         'Fournisseur',
@@ -180,7 +181,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             : 'Aucun fournisseur configuré — clé API dans Réglages',
                         style: const TextStyle(fontSize: 11.5),
                       ),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const IconeLucide(nom: 'chevron-right'),
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -271,12 +272,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     Card(
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: AppTheme.orClair,
+                          backgroundColor: PaletteAdmin.orClair,
                           child: Icon(
                             notification.canal == 'sms'
                                 ? Icons.sms_outlined
                                 : Icons.notifications_outlined,
-                            color: AppTheme.orFonce,
+                            color: PaletteAdmin.ambre,
                           ),
                         ),
                         title: Text(notification.titre, style: const TextStyle(fontSize: 13.5)),

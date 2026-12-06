@@ -3,6 +3,7 @@ import '../config/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../models/annexe.dart';
+import '../models/rapport_annexe.dart';
 import '../models/suppression_eglise.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -23,17 +24,100 @@ class AnnexeDetailScreen extends StatefulWidget {
 
 class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
   late Future _future;
+
+  /// Rapports reçus de toutes les annexes, filtrés par nom
+  /// d'église expéditrice dans la section Rapports reçus.
+  late Future<List<RapportAnnexe>> _rapportsFuture;
   bool _actionEnCours = false;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getAnnexeDetail(widget.annexeId);
+    _rapportsFuture =
+        context.read<AppState>().api.getRapportsRecus();
   }
 
   void _refresh() {
-    setState(() => _future =
-        context.read<AppState>().api.getAnnexeDetail(widget.annexeId));
+    setState(() {
+      _future =
+          context.read<AppState>().api.getAnnexeDetail(widget.annexeId);
+      _rapportsFuture =
+          context.read<AppState>().api.getRapportsRecus();
+    });
+  }
+
+  /// Libellé du statut : une annexe active est « Connectée »
+  /// (maquette), tout autre statut s'affiche tel quel.
+  String _libelleStatut(String statut) =>
+      statut == 'active' ? 'Connectée' : statut;
+
+  /// Une ligne d'information : libellé à gauche, valeur à droite.
+  Widget _ligneInfo(String libelle, String valeur, {bool mono = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: PaletteAdmin.texteAttenue,
+          ),
+        ),
+        Text(
+          valeur,
+          style:
+              mono
+                  ? AppTheme.styleCode.copyWith(fontSize: 13.5)
+                  : const TextStyle(fontSize: 13.5),
+        ),
+      ],
+    );
+  }
+
+  /// Une carte de rapport reçu : type, date, chiffres et message
+  /// éventuel. Même contenu que l'ancienne vue autonome, sans le
+  /// nom de l'église expéditrice : c'est cette annexe.
+  Widget _carteRapport(RapportAnnexe r) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              r.typeLibelle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (r.creeLe != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                formatDate(r.creeLe),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: PaletteAdmin.texteAttenue,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'Membres ${r.membres} · Recettes '
+              '${formatFcfa(r.recettesFcfa)} · Dépenses '
+              '${formatFcfa(r.depensesFcfa)} · Solde '
+              '${formatFcfa(r.soldeFcfa)}',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            if (r.message != null && r.message!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(r.message!, style: const TextStyle(fontSize: 13.5)),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   /// Modification d'une annexe par sa mère : nom, ville, téléphone,
@@ -203,7 +287,12 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Poussé : une route poussée n’hérite pas du thème local de
+    // la coquille, l’écran s’enveloppe lui-même dans le thème
+    // admin (correction écarts web20).
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Détail de l’annexe')),
       body: FutureBuilder(
         future: _future,
@@ -264,6 +353,109 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                     label: const Text('Modifier'),
                   ),
                 ],
+                // Maquette Charismatic, 6 déc. 2026 : les rapports
+                // vivent dans la fiche de l'annexe. Informations
+                // (code, membres, statut) puis Rapports reçus.
+                const SectionTitle(title: 'Informations'),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        _ligneInfo('Code', d.code, mono: true),
+                        const Divider(color: PaletteAdmin.bordure),
+                        _ligneInfo(
+                          'Membres',
+                          pluriel(d.membresActifs, 'membre'),
+                        ),
+                        const Divider(color: PaletteAdmin.bordure),
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Statut',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: PaletteAdmin.texteAttenue,
+                              ),
+                            ),
+                            Text(
+                              _libelleStatut(d.status),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    d.status == 'active'
+                                        ? PaletteAdmin.vert
+                                        : PaletteAdmin.ambre,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SectionTitle(title: 'Rapports reçus'),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    'Les rapports envoyés par cette annexe arrivent ici, '
+                    'et aussi par e-mail.',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                ),
+                FutureBuilder<List<RapportAnnexe>>(
+                  future: _rapportsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState ==
+                        ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(
+                          child: CircularProgressIndicator(),
+                        ),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return AppError(
+                        message: snapshot.error.toString(),
+                        onRetry:
+                            () => setState(
+                              () =>
+                                  _rapportsFuture =
+                                      context
+                                          .read<AppState>()
+                                          .api
+                                          .getRapportsRecus(),
+                            ),
+                      );
+                    }
+                    // Le serveur ne renvoie que le nom de l'église
+                    // expéditrice, pas son identifiant : le filtre
+                    // se fait sur le nom exact.
+                    final rapports =
+                        (snapshot.data ?? [])
+                            .where((r) => r.egliseNom == d.name)
+                            .toList();
+                    if (rapports.isEmpty) {
+                      return const EmptyState(
+                        icon: Icons.inbox_outlined,
+                        message:
+                            'Aucun rapport reçu.\n'
+                            'Les bilans envoyés par cette annexe '
+                            'apparaîtront ici.',
+                      );
+                    }
+                    return Column(
+                      children:
+                          rapports
+                              .map((r) => _carteRapport(r))
+                              .toList(),
+                    );
+                  },
+                ),
                 const SectionTitle(title: 'Chiffres'),
                 GridView.count(
                   crossAxisCount: 2,
@@ -282,13 +474,13 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                       label: 'Entrées confirmées',
                       value: formatFcfa(d.totalFcfa),
                       icon: Icons.trending_up,
-                      color: AppTheme.violetProfond,
+                      color: PaletteAdmin.violet,
                     ),
                     StatMini(
                       label: 'Dépenses confirmées',
                       value: formatFcfa(d.depensesFcfa),
                       icon: Icons.trending_down,
-                      color: AppTheme.rougeErreur,
+                      color: PaletteAdmin.rouge,
                     ),
                     StatMini(
                       label: 'Contributions',
@@ -321,7 +513,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                 else
                   ...d.modules.map((m) => ListTile(
                         leading: const Icon(Icons.check_circle_outlined,
-                            color: AppTheme.violetProfond),
+                            color: PaletteAdmin.violet),
                         title: Text(m.label),
                         subtitle: m.noyau ? const Text('Noyau') : null,
                       )),
@@ -355,6 +547,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
           );
         },
       ),
-    );
+    ));
   }
 }

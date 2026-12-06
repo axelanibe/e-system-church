@@ -3,7 +3,7 @@ import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/messagerie.dart';
 import 'package:esystem_church/screens/abonnement_screen.dart';
 import 'package:esystem_church/screens/activites_screen.dart';
-import 'package:esystem_church/screens/annonces_screen.dart';
+import 'package:esystem_church/screens/diffuser_annonce_dialog.dart';
 import 'package:esystem_church/screens/annexes_screen.dart';
 import 'package:esystem_church/screens/attestations_screen.dart';
 import 'package:esystem_church/screens/cultes_direct_screen.dart';
@@ -24,12 +24,13 @@ import 'package:esystem_church/screens/patrimoine_screen.dart';
 import 'package:esystem_church/screens/prieres_screen.dart';
 import 'package:esystem_church/screens/rapports_culte_activite_screen.dart';
 import 'package:esystem_church/screens/rapports_mere_screen.dart';
-import 'package:esystem_church/screens/rapports_recus_screen.dart';
+import 'package:esystem_church/screens/annexe_detail_screen.dart';
 import 'package:esystem_church/screens/rendez_vous_admin_screen.dart';
 import 'package:esystem_church/screens/serviteurs_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/widgets/short_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,7 +40,7 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
 /// Correction des 4 écarts restants de web20 (base fb39d6b) :
-/// tiroir admin fond #F8F6FC, pages secondaires admin sous le thème
+/// tiroir admin fond blanc, pages secondaires admin sous le thème
 /// admin (#2D0A5E, fond #F8F6FC), grille Modules 2 colonnes sur
 /// bureau, en-tête de la Messagerie membre horizontal. Données
 /// EXEMPLE uniquement, jamais réelles.
@@ -110,7 +111,8 @@ Future<void> _pomper(
 }
 
 /// Le thème admin de l'écran poussé : le Scaffold est sous un
-/// Theme dont le fond est #F8F6FC et le primaire #2D0A5E.
+/// Theme dont le fond est #F8F6FC et le primaire #2D0A5E, en-tête
+/// blanc (maquette Charismatic, S1).
 void _expectThemeAdmin(WidgetTester tester) {
   final theme = tester.widget<Theme>(
     find
@@ -119,12 +121,12 @@ void _expectThemeAdmin(WidgetTester tester) {
   );
   expect(theme.data.scaffoldBackgroundColor, PaletteAdmin.fond);
   expect(theme.data.colorScheme.primary, PaletteAdmin.violet);
-  expect(theme.data.appBarTheme.backgroundColor, PaletteAdmin.violet);
+  expect(theme.data.appBarTheme.backgroundColor, Colors.white);
 }
 
 void main() {
   group('Tiroir admin', () {
-    testWidgets('fond #F8F6FC sur tout le tiroir', (tester) async {
+    testWidgets('fond blanc sur tout le tiroir', (tester) async {
       final api = await _connecter(tester);
       final cle = GlobalKey<ScaffoldState>();
       await tester.pumpWidget(
@@ -150,7 +152,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final tiroir = tester.widget<Drawer>(find.byType(Drawer));
-      expect(tiroir.backgroundColor, PaletteAdmin.fond);
+      expect(tiroir.backgroundColor, Colors.white);
       expect(tester.takeException(), isNull);
     });
   });
@@ -159,20 +161,51 @@ void main() {
     testWidgets('Mes annexes sous le thème admin', (tester) async {
       await _pomper(tester, const AnnexesScreen());
       expect(find.text('Mes annexes'), findsWidgets);
+      // Lot Mes annexes rangée (maquette 6 déc. 2026) : une seule
+      // carte « Mon réseau », bandeau doré et carte « Annexes »
+      // séparée retirés, transfert compact présent.
+      expect(find.text('Mon réseau'), findsOneWidget);
+      expect(find.text('Transfert inter-annexes'), findsOneWidget);
+      expect(find.text('Code de tutelle'), findsOneWidget);
+      expect(find.text('Demandes de rattachement'), findsOneWidget);
+      expect(find.text('Alertes des annexes'), findsOneWidget);
+      // Le + de création est dans l’AppBar, pas un gros bouton.
+      expect(find.byTooltip('Créer une nouvelle annexe'), findsOneWidget);
+      expect(find.text('Créer une sous-église'), findsNothing);
+      expect(
+          find.text(
+              'Mon église et ses annexes, transferts, rattachements, alertes.'),
+          findsNothing);
+      expect(find.text('Gérer les annexes'), findsNothing);
+      expect(find.text('Transferts de membres'), findsNothing);
       _expectThemeAdmin(tester);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Rapports reçus sous le thème admin', (tester) async {
-      await _pomper(tester, const RapportsRecusScreen());
-      expect(find.text('Rapports reçus'), findsWidgets);
-      _expectThemeAdmin(tester);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('Annonces récentes sous le thème admin', (tester) async {
-      await _pomper(tester, const AnnoncesScreen());
-      expect(find.text('Annonces'), findsWidgets);
+    testWidgets('Modale Diffuser une annonce sous le thème admin',
+        (tester) async {
+      // La modale hérite du thème de l'appelant (tableau de bord
+      // sous themeAdmin en production) : l'écran de test
+      // l'enveloppe dans le thème admin.
+      await _pomper(
+        tester,
+        Builder(
+          builder: (context) => Theme(
+            data: AppTheme.themeAdmin(Theme.of(context)),
+            child: Scaffold(
+              body: FilledButton(
+                onPressed: () => diffuserAnnonce(context),
+                child: const Text('Ouvrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Ouvrir'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Diffuser une annonce'), findsOneWidget);
+      expect(find.text('Annonces récentes'), findsOneWidget);
       _expectThemeAdmin(tester);
       expect(tester.takeException(), isNull);
     });
@@ -192,6 +225,7 @@ void main() {
       'Mon église': const MonEgliseScreen(),
       'Suivi pastoral': const PastoralScreen(),
       'Rapports de la mère': const RapportsMereScreen(),
+      'Détail de l’annexe': const AnnexeDetailScreen(annexeId: 'demo'),
       'Départements': const DepartementsScreen(),
       'Cultes en direct': const CultesDirectScreen(),
       'Activités': const ActivitesScreen(),
@@ -333,7 +367,71 @@ void main() {
       );
       final libelles =
           onglets.evaluate().map((e) => (e.widget as Text).data).toList();
-      expect(libelles, ['Accueil', 'Membres', 'Finances', 'Modules']);
+      expect(libelles, ['Accueil', 'Bible', 'Membres', 'Finances', 'Services']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('barre du bas fixe après défilement du tableau de bord',
+        (tester) async {
+      final api = await _connecter(tester);
+      tester.view.physicalSize = const Size(390, 580);
+      tester.view.devicePixelRatio = 1.0;
+      // Zone sûre iPhone simulée : 34 px en bas (indicateur d'accueil).
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
+            ChangeNotifierProvider<PreferencesLocales>.value(
+              value: PreferencesLocales(),
+            ),
+          ],
+          child: const MaterialApp(home: HomeScreen()),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      while (tester.takeException() != null) {}
+      expect(find.byType(NavigationBar), findsOneWidget);
+      // La barre descend jusqu'au bord de l'écran, jamais coupée, et
+      // ses libellés restent au-dessus de la zone sûre (34 px). La
+      // mesure porte sur BarreDuBas : la NavigationBar est dedans,
+      // au-dessus de la marge de zone sûre, son bas est à 546.
+      final barre = tester.getRect(find.byType(BarreDuBas));
+      expect(barre.bottom, 580);
+      final libelles = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byType(Text),
+      );
+      for (var i = 0; i < libelles.evaluate().length; i++) {
+        expect(
+          tester.getRect(libelles.at(i)).bottom,
+          lessThanOrEqualTo(580 - 34),
+        );
+      }
+      // L'assistant flottant, placé par le Scaffold au-dessus de la
+      // barre, remonte seul avec elle.
+      final assistant =
+          tester.getRect(find.byType(FloatingActionButton));
+      expect(assistant.bottom, lessThanOrEqualTo(barre.top));
+      expect(find.byType(FloatingActionButton).hitTestable(),
+          findsOneWidget);
+      // Le tableau de bord défile sous la barre, qui reste en place.
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -800),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      final barreApres = tester.getRect(find.byType(BarreDuBas));
+      expect(barreApres.top, greaterThanOrEqualTo(0));
+      expect(barreApres.bottom, 580);
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -138,6 +138,7 @@ try {
   check("inscription 201", r.status === 201 && !!d.token, JSON.stringify(d));
   const tokAdmin2 = d.token;
   const codeFidele = d.church.code_fidele;
+  const codeEglise = d.church.code;
   const moi = await j(await fetch(`${BASE}/moi/eglise`, { headers: { Authorization: `Bearer ${tokAdmin2}` } }));
   check("téléphone admin normalisé en base", moi.user?.phone === "+225747123405", JSON.stringify(moi.user));
   const eglise2 = (await q(`SELECT phone FROM churches WHERE code = $1`, [d.church.code]))[0];
@@ -161,6 +162,35 @@ try {
   r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Tél 3", email: "membre-tel3@example.ci", telephone: "abc", mot_de_passe: "Test1234!", code_eglise: codeFidele, channel: "web" }) });
   d = await j(r);
   check("téléphone invalide, 400", r.status === 400, JSON.stringify(d));
+
+  console.log("Inscription membre par code, e-mail ou téléphone seul :");
+  // Les nouvelles églises reçoivent le code fidèle dérivé du code de
+  // tutelle : le code enregistré est le dérivé.
+  const codeDerive = `ESC-F-${codeEglise.replace(/\D/g, "")}`;
+  check("code enregistré égal au code dérivé", codeDerive === codeFidele, `${codeDerive} vs ${codeFidele}`);
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Tél Seul", telephone: "07 47 12 34 09", mot_de_passe: "Test1234!", code_eglise: codeFidele, channel: "web" }) });
+  d = await j(r);
+  check("téléphone seul, code enregistré, 201, matricule renvoyé", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  const membreTelSeul = (await q(`SELECT email FROM users WHERE phone = '+225747123409'`))[0];
+  check("téléphone seul, e-mail null en base", membreTelSeul?.email === null, JSON.stringify(membreTelSeul));
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Mail Seul", email: "membre-mail-seul@example.ci", mot_de_passe: "Test1234!", code_eglise: codeDerive, channel: "web" }) });
+  d = await j(r);
+  check("e-mail seul, code dérivé, 201, matricule renvoyé", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Sans Contact", mot_de_passe: "Test1234!", code_eglise: codeFidele, channel: "web" }) });
+  d = await j(r);
+  check("ni e-mail ni téléphone, 400", r.status === 400, JSON.stringify(d));
+  // Église semée par le test (ESC-TEL01) : code enregistré ESC-F-0001,
+  // dérivé ESC-F-01, différents — les deux doivent être acceptés.
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Ancien", email: "membre-ancien@example.ci", telephone: "07 47 12 34 10", mot_de_passe: "Test1234!", code_eglise: "ESC-F-0001", channel: "web" }) });
+  d = await j(r);
+  check("code fidèle enregistré ancien, 201", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Derive", email: "membre-derive@example.ci", telephone: "07 47 12 34 11", mot_de_passe: "Test1234!", code_eglise: "ESC-F-01", channel: "web" }) });
+  d = await j(r);
+  check("code fidèle dérivé d’un ancien code, 201", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  r = await login({ identifiant: "07 47 12 34 09", password: "Test1234!" });
+  check("membre téléphone seul connecté par téléphone, 200", r.status === 200 && !!r.d.token, JSON.stringify(r.d));
+  r = await login({ identifiant: "membre-mail-seul@example.ci", password: "Test1234!" });
+  check("membre e-mail seul connecté par e-mail, 200", r.status === 200 && !!r.d.token, JSON.stringify(r.d));
   r = await login({ identifiant: "07 47 12 34 06", password: "Test1234!" });
   check("nouveau membre connecté par téléphone, 200", r.status === 200 && !!r.d.token, JSON.stringify(r.d));
 } finally {

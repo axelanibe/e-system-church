@@ -191,7 +191,7 @@ class AppState extends ChangeNotifier {
   /// route indisponible laissent simplement la lecture seule à faux.
   Future<void> _chargerAbonnement() async {
     try {
-      _abonnement = await _api.getMonAbonnement();
+      _abonnement = await api.getMonAbonnement();
     } catch (_) {
       _abonnement = null;
     }
@@ -289,8 +289,8 @@ class AppState extends ChangeNotifier {
   /// appliquée tout de suite (connexion).
   Future<FideleInscriptionResult> registerMembreParCode({
     required String nomPrenom,
-    required String email,
-    required String telephone,
+    String? email,
+    String? telephone,
     required String password,
     required String codeEglise,
     String? birthDate,
@@ -298,7 +298,10 @@ class AppState extends ChangeNotifier {
     String? department,
     String? fonction,
   }) async {
-    final result = await _api.registerMembreParCode(
+    // Par le getter `api` (et non le champ `_api`) : les tests
+    // remplacent le service par le faux service en surchargeant
+    // le getter, la session doit suivre le même service.
+    final result = await api.registerMembreParCode(
       nomPrenom: nomPrenom,
       email: email,
       telephone: telephone,

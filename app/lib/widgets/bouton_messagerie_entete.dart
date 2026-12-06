@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 
 /// Bouton Messagerie en en-tête de la coquille admin (maquette ESC,
 /// T3 en-tête) : même modèle que `_BoutonMessagerie` de l'espace
@@ -27,8 +27,8 @@ class BoutonMessagerieEnTete extends StatelessWidget {
       children: [
         IconButton(
           onPressed: onPressed,
-          icon: const IconeAdmin(
-            nom: 'discussion',
+          icon: const IconeLucide(
+            nom: 'message-circle',
             couleur: PaletteAdmin.violet,
           ),
           tooltip: 'Messagerie',

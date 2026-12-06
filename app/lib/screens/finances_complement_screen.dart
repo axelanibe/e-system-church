@@ -546,14 +546,14 @@ class _FinancesComplementScreenState extends State<FinancesComplementScreen> {
   Color _depenseColor(String statut) {
     switch (statut) {
       case 'payee':
-        return AppTheme.violetProfond;
+        return PaletteAdmin.violet;
       case 'validee_pasteur':
       case 'validee_tresorier':
         return AppTheme.bleuFonce;
       case 'soumise':
         return Colors.orange;
       case 'refusee':
-        return AppTheme.rougeErreur;
+        return PaletteAdmin.rouge;
       default:
         return Colors.grey;
     }
@@ -974,13 +974,13 @@ class _FinancesComplementScreenState extends State<FinancesComplementScreen> {
                         label: 'Entrées',
                         value: formatMontant(solde.entrees, state.devise),
                         icon: Icons.trending_up,
-                        color: AppTheme.violetProfond,
+                        color: PaletteAdmin.violet,
                       ),
                       StatCard(
                         label: 'Sorties',
                         value: formatMontant(solde.sorties, state.devise),
                         icon: Icons.trending_down,
-                        color: AppTheme.rougeErreur,
+                        color: PaletteAdmin.rouge,
                       ),
                     ],
                   );
@@ -1244,7 +1244,7 @@ class _FinancesComplementScreenState extends State<FinancesComplementScreen> {
                             const EmptyState(
                               icon: Icons.account_tree_outlined,
                               message:
-                                  'Aucune sous-église rattachée.',
+                                  'Aucune annexe rattachée.',
                             )
                           else
                             ...rapport.parBranche.map((b) {
@@ -1424,7 +1424,7 @@ class _FinancesComplementScreenState extends State<FinancesComplementScreen> {
                         const SizedBox(width: 8),
                         const StatusChip(
                           label: 'Dépassement',
-                          color: AppTheme.rougeErreur,
+                          color: PaletteAdmin.rouge,
                         ),
                       ],
                     ],

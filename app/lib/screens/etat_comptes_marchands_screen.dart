@@ -133,7 +133,7 @@ class _CompteCard extends StatelessWidget {
                 StatusChip(
                   label: configure ? 'Configuré' : 'Non configuré',
                   color: configure
-                      ? AppTheme.violetProfond
+                      ? PaletteAdmin.violet
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ],

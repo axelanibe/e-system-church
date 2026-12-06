@@ -148,8 +148,8 @@ abstract class ApiService {
   /// de tutelle (ESC-…, réservé aux églises qui se rattachent).
   Future<FideleInscriptionResult> registerMembreParCode({
     required String nomPrenom,
-    required String email,
-    required String telephone,
+    String? email,
+    String? telephone,
     required String password,
     required String codeEglise,
     String? birthDate,
@@ -603,6 +603,25 @@ abstract class ApiService {
   });
 
   Future<void> deleteActivite(String id);
+
+  /// Téléverse une photo de programme (base64, PNG/JPG, ≤ 2 Mo, 4 au
+  /// plus) ; renvoie l'URL de la photo (`photo_url`). Même pattern que
+  /// le logo d'église ([uploadLogo]).
+  Future<String> uploadPhotoActivite({
+    required String activiteId,
+    required String base64,
+    String? filename,
+  });
+
+  /// Retire une photo d'un programme, par son nom de fichier.
+  Future<void> supprimerPhotoActivite({
+    required String activiteId,
+    required String fichier,
+  });
+
+  /// URL complète d'une photo de programme (`/activites-photos/…`,
+  /// route publique, sans jeton).
+  String urlPhotoActivite(String chemin);
 
   // -- Dépôt SYCEBNL (V1, migration 043) -------------------------------------
   // Registres qui rendent les états SYCEBNL complets : immobilisations,

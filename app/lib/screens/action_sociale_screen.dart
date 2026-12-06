@@ -248,7 +248,7 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
                         label: b.statutLabel,
                         color: b.statut == 'clos'
                             ? Colors.grey
-                            : AppTheme.violetProfond,
+                            : PaletteAdmin.violet,
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
@@ -310,8 +310,8 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
                       StatusChip(
                         label: a.statutLabel,
                         color: a.statut == 'annulee'
-                            ? AppTheme.rougeErreur
-                            : AppTheme.violetProfond,
+                            ? PaletteAdmin.rouge
+                            : PaletteAdmin.violet,
                       ),
                       if (a.statut == 'prevue')
                         IconButton(

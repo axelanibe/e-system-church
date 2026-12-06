@@ -16,7 +16,7 @@ import 'faux_donnees.dart';
 /// Correction des 3 restes de web21 (base 50fb47cf) :
 /// 1. en-tête de la Messagerie, titre et compteur sur une seule
 /// ligne, membre et admin, à 390 px comme à 1920 px ;
-/// 2. zone d'en-tête du tiroir admin en #F8F6FC ;
+/// 2. zone d'en-tête du tiroir admin blanche (en-têtes blancs, S1) ;
 /// 3. Mon abonnement, barre « 1 an » sélectionnée et bandeau
 /// IMPORTANT en #2D0A5E. Données EXEMPLE uniquement, jamais réelles.
 class _EtatFaux extends AppState {
@@ -152,8 +152,8 @@ void main() {
     }
   });
 
-  group('Tiroir admin, en-tête #F8F6FC', () {
-    testWidgets('fond #F8F6FC sur la zone d’en-tête', (tester) async {
+  group('Tiroir admin, en-tête blanche', () {
+    testWidgets('fond blanc sur la zone d’en-tête', (tester) async {
       final api = await _connecter(tester);
       final cle = GlobalKey<ScaffoldState>();
       await tester.pumpWidget(
@@ -180,10 +180,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         tester.widget<Drawer>(find.byType(Drawer)).backgroundColor,
-        PaletteAdmin.fond,
+        Colors.white,
       );
       // La zone d'en-tête (avatar, nom, Église mère) porte son
-      // propre fond #F8F6FC, elle ne dépend plus du tiroir.
+      // propre fond blanc, elle ne dépend plus du tiroir.
       final entete = tester.widget<Container>(
         find.byWidgetPredicate(
           (w) =>
@@ -191,7 +191,7 @@ void main() {
               w.padding == const EdgeInsets.fromLTRB(16, 48, 16, 16),
         ),
       );
-      expect(entete.color, PaletteAdmin.fond);
+      expect(entete.color, Colors.white);
       // Les cartes de section restent blanches.
       final cartes = find.byWidgetPredicate(
         (w) =>

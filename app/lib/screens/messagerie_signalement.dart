@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/messagerie.dart';
 import '../services/api_service.dart';
+import '../widgets/common_widgets.dart';
 
 /// Feuille de signalement (T-Msg-4).
 ///
@@ -101,6 +102,8 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          LigneRetour(onPressed: () => Navigator.of(context).pop()),
+          const SizedBox(height: 12),
           const Text(
             'Signaler',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),

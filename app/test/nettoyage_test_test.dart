@@ -11,7 +11,7 @@ void main() {
         {'type': 'contribution', 'id': 'c2', 'label': 'Dépense 500 FCFA (TEST-DEP-001)'},
         {'type': 'campagne', 'id': 'ca1', 'label': 'Campagne TEST Campagne Audit (objectif 10 000 FCFA)'},
         {'type': 'membre', 'id': 'm1', 'label': 'Membre TEST Membre Audit (M-0001)'},
-        {'type': 'eglise', 'id': 'e1', 'label': 'Sous-église TEST Sous-église Audit (ESC-PWBYKY)'},
+        {'type': 'eglise', 'id': 'e1', 'label': 'Annexe TEST Annexe Audit (ESC-PWBYKY)'},
       ],
       'total': 7,
     });

@@ -87,7 +87,7 @@ class _CartePortefeuilleScreenState extends State<CartePortefeuilleScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               Card(
-                color: AppTheme.violetProfond,
+                color: PaletteAdmin.violet,
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -108,7 +108,7 @@ class _CartePortefeuilleScreenState extends State<CartePortefeuilleScreen> {
                         Text(
                           carte.matricule!,
                           style: AppTheme.styleCode.copyWith(
-                            color: AppTheme.or,
+                            color: PaletteAdmin.or,
                             fontSize: 16,
                           ),
                         ),
@@ -158,7 +158,7 @@ class _CartePortefeuilleScreenState extends State<CartePortefeuilleScreen> {
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.info_outline,
-                      color: AppTheme.orAttention),
+                      color: PaletteAdmin.ambre),
                   title: Text(t.aucunCompteWallet),
                 ),
               ),

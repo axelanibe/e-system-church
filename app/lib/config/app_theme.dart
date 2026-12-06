@@ -386,14 +386,17 @@ class AppTheme {
   }
 
   /// Thème de l'espace admin (maquette ESC, correction des écarts,
-  /// 1er décembre 2026) : la palette admin remplace celle du logo
+  /// 1er décembre 2026, mise en service de la maquette Charismatic,
+  /// 6 décembre 2026) : la palette admin remplace celle du logo
   /// dans la coquille admin seulement, l'espace membre garde
   /// [themeMembre] et le thème global n'est pas touché. Appliqué par
   /// la coquille admin (HomeScreen) : il descend aux 4 onglets.
   /// Une route poussée n'hérite pas du thème local de la coquille
   /// (vérifié par test : la page poussée voit le thème global), les
-  /// écrans admin poussés depuis le tiroir (Réglages, Qualité et
-  /// bascule) s'enveloppent donc eux-mêmes.
+  /// écrans admin poussés s'enveloppent donc eux-mêmes.
+  /// Maquette : en-tête blanc, titre violet #2D0A5E 17 px, bordure
+  /// #E7E1F2, onglets sur fond #F3EEFA, sélection blanc, pastilles
+  /// d'icônes #F3EEFA, bouton flottant or #E5A910, Inter partout.
   static ThemeData themeAdmin(ThemeData base) {
     final scheme = base.colorScheme.copyWith(
       primary: PaletteAdmin.violet,
@@ -416,13 +419,75 @@ class AppTheme {
           side: const BorderSide(color: PaletteAdmin.bordure),
         ),
       ),
+      // En-tête blanc de la maquette : titre violet 17 px, bordure
+      // #E7E1F2 en bas, sans bandeau violet.
       appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: PaletteAdmin.violet,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: PaletteAdmin.violet,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const Border(
+          bottom: BorderSide(color: PaletteAdmin.bordure),
+        ),
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Inter',
+          color: PaletteAdmin.violet,
+          fontSize: 17,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      // Puces de filtre : sélection violet #2D0A5E, texte blanc,
+      // coche or #E5A910.
+      chipTheme: const ChipThemeData(
+        backgroundColor: Colors.white,
+        selectedColor: PaletteAdmin.violet,
+        checkmarkColor: PaletteAdmin.or,
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          color: PaletteAdmin.violet,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+        side: BorderSide(color: PaletteAdmin.bordure),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+        ),
+      ),
+      // Onglets : fond #F3EEFA posé par l'écran, sélectionné fond
+      // blanc texte violet, sans soulignement or.
+      tabBarTheme: const TabBarThemeData(
+        labelColor: PaletteAdmin.violet,
+        unselectedLabelColor: PaletteAdmin.texteAttenue,
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13.5,
+          fontWeight: FontWeight.bold,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+        indicator: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+      ),
+      // Bouton flottant or #E5A910, texte violet foncé #1E1035.
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: PaletteAdmin.or,
+        foregroundColor: PaletteAdmin.violetFonce,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: PaletteAdmin.or,
+        // Onglet actif : fond #F3EEFA, pas de pastille or.
+        indicatorColor: PaletteAdmin.surfaceDouce,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
@@ -441,7 +506,7 @@ class AppTheme {
       ),
       navigationRailTheme: const NavigationRailThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: PaletteAdmin.or,
+        indicatorColor: PaletteAdmin.surfaceDouce,
         selectedIconTheme: IconThemeData(color: PaletteAdmin.violet),
         unselectedIconTheme: IconThemeData(color: PaletteAdmin.texteAttenue),
         selectedLabelTextStyle: TextStyle(
@@ -456,8 +521,10 @@ class AppTheme {
           color: PaletteAdmin.texteAttenue,
         ),
       ),
-      // Maquette : titres violet #2D0A5E, corps texte #1A1423.
+      // Maquette : Inter partout, titres violet #2D0A5E, corps
+      // texte #1A1423.
       textTheme: base.textTheme.apply(
+        fontFamily: 'Inter',
         displayColor: PaletteAdmin.violet,
         bodyColor: PaletteAdmin.texte,
       ),

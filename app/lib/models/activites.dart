@@ -11,6 +11,9 @@ class Activite {
   final String? lieu;
   final String? responsable;
   final String statut; // brouillon | publié
+  /// Photos du programme (migration 051) : URLs `/activites-photos/…`,
+  /// 4 au plus. Vide = pas de photo, la carte n'en affiche aucune.
+  final List<String> photos;
   final DateTime? createdAt;
   /// Le fidèle a confirmé sa présence à cette activité
   /// (« Je serai présent », table activite_rsvp, migration 040).
@@ -25,6 +28,7 @@ class Activite {
     this.lieu,
     this.responsable,
     this.statut = 'brouillon',
+    this.photos = const [],
     this.createdAt,
     this.seraiPresent = false,
   });
@@ -37,6 +41,10 @@ class Activite {
         lieu: json['lieu'] as String?,
         responsable: json['responsable'] as String?,
         statut: json['statut'] as String? ?? 'brouillon',
+        photos: (json['photos'] as List?)
+                ?.map((p) => p.toString())
+                .toList() ??
+            const [],
         createdAt: parseDate(json['created_at'] as String?),
         seraiPresent: json['serai_present'] as bool? ?? false,
       );

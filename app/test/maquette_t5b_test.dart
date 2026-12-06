@@ -101,9 +101,8 @@ void main() {
           await _defilerJusqua(tester, find.text('Rapports de culte'));
         }
       }
-      // « Attestations d’actes » correspond aux « Actes &
-      // certificats » de la maquette.
-      await _defilerJusqua(tester, find.text('Attestations d’actes'));
+      // « Actes & certificats » de la maquette.
+      await _defilerJusqua(tester, find.text('Actes & certificats'));
       expect(find.text('Mes annexes'), findsNothing);
       expect(tester.takeException(), isNull);
     });

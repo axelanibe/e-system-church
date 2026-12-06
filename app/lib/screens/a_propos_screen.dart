@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
 
@@ -30,7 +31,7 @@ class AProposScreen extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
                   decoration: BoxDecoration(
-                    color: AppTheme.violetProfond,
+                    color: PaletteAdmin.violet,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Column(
@@ -53,7 +54,7 @@ class AProposScreen extends StatelessWidget {
                         'L’église sans frontières',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: AppTheme.or,
+                          color: PaletteAdmin.or,
                           fontSize: 13,
                         ),
                       ),
@@ -122,7 +123,7 @@ class AProposScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       ListTile(
-                        leading: Icon(Icons.info_outline),
+                        leading: IconeLucide(nom: 'info'),
                         title: Text(
                             'Version ${AppConfig.appVersion}',
                             style: TextStyle(fontSize: 13.5)),
@@ -168,7 +169,7 @@ class _UtiliteLigne extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icone, color: AppTheme.or),
+      leading: Icon(icone, color: PaletteAdmin.or),
       title: Text(
         qui,
         style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),

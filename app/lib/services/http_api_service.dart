@@ -421,8 +421,8 @@ class HttpApiService implements ApiService {
   @override
   Future<FideleInscriptionResult> registerMembreParCode({
     required String nomPrenom,
-    required String email,
-    required String telephone,
+    String? email,
+    String? telephone,
     required String password,
     required String codeEglise,
     String? birthDate,
@@ -432,8 +432,8 @@ class HttpApiService implements ApiService {
   }) async {
     final data = await _call('POST', '/auth/inscription-par-code', body: {
       'nom_prenom': nomPrenom,
-      'email': email,
-      'telephone': telephone,
+      if (email != null) 'email': email,
+      if (telephone != null) 'telephone': telephone,
       'mot_de_passe': password,
       'code_eglise': codeEglise,
       if (birthDate != null) 'birth_date': birthDate,
@@ -1657,6 +1657,33 @@ class HttpApiService implements ApiService {
   @override
   Future<void> deleteActivite(String id) async {
     await _call('DELETE', '/activites/$id');
+  }
+
+  @override
+  Future<String> uploadPhotoActivite({
+    required String activiteId,
+    required String base64,
+    String? filename,
+  }) async {
+    final data = await _call('POST', '/activites/$activiteId/photos', body: {
+      'image_base64': base64,
+      if (filename != null) 'filename': filename,
+    });
+    return data['photo_url'] as String;
+  }
+
+  @override
+  Future<void> supprimerPhotoActivite({
+    required String activiteId,
+    required String fichier,
+  }) async {
+    await _call('DELETE', '/activites/$activiteId/photos/$fichier');
+  }
+
+  @override
+  String urlPhotoActivite(String chemin) {
+    if (chemin.isEmpty) return '';
+    return '$baseUrl$chemin';
   }
 
   // -- Dépôt SYCEBNL (V1, migration 043) -------------------------------------

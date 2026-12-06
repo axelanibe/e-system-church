@@ -896,14 +896,14 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                                           children: [
                                             IconButton(
                                               icon: const Icon(Icons.check,
-                                                  color: AppTheme.bleuNuit),
+                                                  color: PaletteAdmin.violet),
                                               tooltip: 'Valider',
                                               onPressed: () =>
                                                   _decider(d, true),
                                             ),
                                             IconButton(
                                               icon: const Icon(Icons.close,
-                                                  color: AppTheme.rougeErreur),
+                                                  color: PaletteAdmin.rouge),
                                               tooltip: 'Refuser',
                                               onPressed: () =>
                                                   _decider(d, false),
@@ -985,7 +985,7 @@ class _ChoixCouleurState extends State<_ChoixCouleur> {
   Color _couleur(String hex) {
     final nettoye = hex.replaceFirst('#', '');
     final valeur = int.tryParse('FF$nettoye', radix: 16);
-    return valeur == null ? AppTheme.bleuNuit : Color(valeur);
+    return valeur == null ? PaletteAdmin.violet : Color(valeur);
   }
 
   @override

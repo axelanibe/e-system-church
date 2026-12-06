@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, generateChurchCode, generateFideleCode } from "../auth.js";
+import { auditLog, codeFideleDerive, generateChurchCode } from "../auth.js";
 import { dbError, estAnnexe, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
 
@@ -68,7 +68,7 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
       if (!parsed.success) {
         return reply.code(400).send({
           error: "invalid_input",
-          message: "Données de la sous-église invalides.",
+          message: "Données de l’annexe invalides.",
           details: parsed.error.issues.map((i) => i.message),
         });
       }
@@ -101,18 +101,12 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           if (clash.rowCount === 0) break;
           if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
         }
-        let codeFidele = "";
-        for (let attempt = 0; attempt < 50; attempt++) {
-          codeFidele = generateFideleCode();
-          const clash = await client.query(
-            `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
-            [codeFidele.slice(-4)],
-          );
-          // Même nombre que le code de tutelle généré juste avant pour
-          // cette église (pas encore inséré, donc invisible ci-dessus).
-          if (clash.rowCount === 0 && codeFidele.slice(-4) !== code.slice(-4)) break;
-          if (attempt === 49) throw new Error("Impossible de générer un code fidèle unique.");
-        }
+        // Le code fidèle est dérivé du code de tutelle (ESC-F- + les
+        // chiffres du code) : pas de tirage aléatoire, et l'unicité est
+        // déjà garantie — le suffixe est celui du code de tutelle, vérifié
+        // unique entre les deux colonnes `code` et `code_fidele` juste
+        // avant l'insertion (la boucle ci-dessus).
+        const codeFidele = codeFideleDerive(code);
 
         const { rows } = await client.query(
           `INSERT INTO churches (code, code_fidele, name, city, phone, email, parent_church_id, status)

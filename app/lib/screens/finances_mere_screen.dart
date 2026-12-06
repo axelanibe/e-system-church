@@ -68,7 +68,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
   /// Libellé du niveau d'une branche dans le réseau de la mère.
   static String niveauLabel(int niveau) {
     if (niveau == 0) return 'Mon église';
-    if (niveau == 1) return 'Sous-église';
+    if (niveau == 1) return 'Annexe';
     return 'Antenne · niveau $niveau';
   }
 
@@ -221,7 +221,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
   /// Carte du total consolidé, commune aux deux dispositions.
   Widget _carteTotaux(BuildContext context, RapportDetailConsolide rapport) {
     return Card(
-      color: AppTheme.orClair,
+      color: PaletteAdmin.orClair,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -246,7 +246,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                     value: formatFcfa(rapport.entreesFcfa),
                     // Bleu nuit : le vert vif Colors.green est
                     // illisible en texte sur fond clair.
-                    color: AppTheme.violetProfond,
+                    color: PaletteAdmin.violet,
                   ),
                 ),
                 Expanded(
@@ -255,7 +255,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                     value: formatFcfa(rapport.depensesFcfa),
                     // Rouge de la palette : le rouge vif Colors.red est
                     // illisible en texte sur fond clair.
-                    color: AppTheme.rougeErreur,
+                    color: PaletteAdmin.rouge,
                   ),
                 ),
                 Expanded(
@@ -264,7 +264,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                     value: formatFcfa(rapport.soldeFcfa),
                     // Présences : le bleu vif Colors.blue est illisible
                     // en texte sur fond clair.
-                    color: AppTheme.violetProfond,
+                    color: PaletteAdmin.violet,
                   ),
                 ),
               ],

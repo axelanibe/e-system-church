@@ -17,7 +17,9 @@ import '../widgets/common_widgets.dart';
 /// par nom, code ESC-… ou ville ; la suite ne se charge qu'au défilement.
 /// L'église active est en tête de la première page et cochée. Toucher
 /// une ligne change d'église et revient à l'écran précédent, sans
-/// recharger toute l'application.
+/// recharger toute l'application. Une église mère ne bascule pas vers
+/// une église locale (maquette, 6 déc. 2026) : la ligne d'une annexe
+/// reste visible, elle explique pourquoi elle ne bascule pas.
 class MesEglisesScreen extends StatefulWidget {
   const MesEglisesScreen({super.key});
 
@@ -129,6 +131,19 @@ class _MesEglisesScreenState extends State<MesEglisesScreen> {
       Navigator.of(context).pop();
       return;
     }
+    // Une église mère ne bascule pas vers une église locale
+    // (maquette, 6 déc. 2026) : la mère voit son réseau, elle ne
+    // descend pas dans une annexe.
+    if ((state.church?.isMere ?? false) && !membership.church.isMere) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Une église mère ne bascule pas vers une église locale.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _basculeEnCours = membership.church.id);
     try {
       await state.switchChurch(membership.church.id);
@@ -223,10 +238,16 @@ class _MesEglisesScreenState extends State<MesEglisesScreen> {
                           return ListTile(
                             leading:
                                 ChurchAvatar(church: church, radius: 18),
-                            title: Text(
-                              church.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            // Nom long sur une seule ligne : la police
+                            // se réduit jusqu'à ce que le nom entier
+                            // tienne (FittedBox, maquette 6 déc. 2026).
+                            title: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                church.name,
+                                maxLines: 1,
+                              ),
                             ),
                             subtitle: Text(
                               '${church.code}'

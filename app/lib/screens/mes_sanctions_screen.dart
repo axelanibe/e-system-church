@@ -114,7 +114,7 @@ class _MesSanctionsScreenState extends State<MesSanctionsScreen> {
         title: const Text('Mes sanctions'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
-          child: Container(height: 3, color: AppTheme.or),
+          child: Container(height: 3, color: PaletteAdmin.or),
         ),
       ),
       body: _chargement
@@ -151,7 +151,7 @@ class _MesSanctionsScreenState extends State<MesSanctionsScreen> {
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AppTheme.violetProfond,
+                                        color: PaletteAdmin.violet,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
@@ -170,7 +170,7 @@ class _MesSanctionsScreenState extends State<MesSanctionsScreen> {
                                       heureCourteConversation(sanction.date),
                                       style: const TextStyle(
                                         fontSize: 12,
-                                        color: AppTheme.orFonce,
+                                        color: PaletteAdmin.ambre,
                                       ),
                                     ),
                                   ],
@@ -191,7 +191,7 @@ class _MesSanctionsScreenState extends State<MesSanctionsScreen> {
                                           : 'Le délai de recours de $delaiRecoursJours jours est dépassé.',
                                   style: const TextStyle(
                                     fontSize: 13,
-                                    color: AppTheme.orFonce,
+                                    color: PaletteAdmin.ambre,
                                   ),
                                 ),
                                 if (sanction.contestable &&

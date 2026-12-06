@@ -1,22 +1,227 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/carte_programme.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/liste_avec_fab.dart';
 import '../models/rsvp.dart';
 
-/// Ouvre le dialogue « Nouvelle activité » (ou la modification d'une
+/// Photo d'un programme : choisie (octets, pas encore envoyée) ou déjà
+/// sur le serveur (URL `/activites-photos/…`).
+class PhotoProgramme {
+  const PhotoProgramme({this.bytes, this.url, required this.nom});
+
+  /// Octets lus du sélecteur (jamais un chemin de fichier, web compris).
+  final Uint8List? bytes;
+
+  /// URL serveur, pour une photo déjà publiée.
+  final String? url;
+
+  /// Nom du fichier.
+  final String nom;
+}
+
+/// Section « Photo » de la modale Publier un programme (compositeur CP,
+/// `page_connexion.dart` `_Compositeur`) : 4 au plus, aperçu « Photo
+/// i sur n » quand plus d'une (le nom du fichier quand une seule),
+/// retrait par photo. Le choix du fichier est injecté ([onChoisir])
+/// pour rester testable sans sélecteur système.
+class SectionPhotosProgramme extends StatefulWidget {
+  const SectionPhotosProgramme({
+    super.key,
+    required this.photosInitiales,
+    required this.onChoisir,
+    required this.onChanged,
+  });
+
+  final List<PhotoProgramme> photosInitiales;
+  final Future<PhotoProgramme?> Function() onChoisir;
+  final ValueChanged<List<PhotoProgramme>> onChanged;
+
+  @override
+  State<SectionPhotosProgramme> createState() =>
+      _SectionPhotosProgrammeState();
+}
+
+class _SectionPhotosProgrammeState extends State<SectionPhotosProgramme> {
+  late List<PhotoProgramme> _photos = [...widget.photosInitiales];
+
+  Future<void> _ajouter() async {
+    if (_photos.length >= 4) return;
+    final photo = await widget.onChoisir();
+    if (photo == null || !mounted) return;
+    setState(() => _photos = [..._photos, photo]);
+    widget.onChanged(_photos);
+  }
+
+  void _retirer(int index) {
+    setState(() => _photos = [..._photos]..removeAt(index));
+    widget.onChanged(_photos);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Photo',
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (_photos.length < 4)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _ajouter,
+                icon: const IconeAdmin(nom: 'image', taille: 18),
+                label: const Text('Ajouter une photo · 4 au plus'),
+              ),
+            ),
+          for (var i = 0; i < _photos.length; i++) ...[
+            const SizedBox(height: 8),
+            _ApercuPhotoProgramme(
+              photo: _photos[i],
+              libelle: _photos.length == 1
+                  ? _photos[i].nom
+                  : 'Photo ${i + 1} sur ${_photos.length}',
+              onRetirer: () => _retirer(i),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ApercuPhotoProgramme extends StatelessWidget {
+  const _ApercuPhotoProgramme({
+    required this.photo,
+    required this.libelle,
+    required this.onRetirer,
+  });
+
+  final PhotoProgramme photo;
+  final String libelle;
+  final VoidCallback onRetirer;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = photo.bytes;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 32,
+              height: 32,
+              child: bytes != null
+                  ? Image.memory(
+                      bytes,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const IconeAdmin(
+                        nom: 'image',
+                        taille: 18,
+                      ),
+                    )
+                  : photo.url != null
+                      ? Image.network(
+                          photo.url!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const IconeAdmin(
+                            nom: 'image',
+                            taille: 18,
+                          ),
+                        )
+                      : const IconeAdmin(nom: 'image', taille: 18),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              libelle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onRetirer,
+            icon: const IconeAdmin(nom: 'fermer', taille: 18),
+            tooltip: 'Retirer',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Choix d'une photo de programme : sélecteur de fichier, image, 2 Mo
+/// max, octets lus (comme le logo d'église), jamais un chemin.
+Future<PhotoProgramme?> choisirPhotoProgramme(BuildContext context) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    final file = result?.files.single;
+    if (file == null) return null;
+    if (file.size > 2 * 1024 * 1024) {
+      if (context.mounted) {
+        showApiError(context, 'La photo doit peser 2 Mo au maximum.');
+      }
+      return null;
+    }
+    final bytes = file.bytes;
+    if (bytes == null) {
+      if (context.mounted) {
+        showApiError(context, 'Impossible de lire ce fichier.');
+      }
+      return null;
+    }
+    return PhotoProgramme(bytes: bytes, nom: file.name);
+  } catch (e) {
+    if (context.mounted) showApiError(context, e);
+    return null;
+  }
+}
+
+/// Ouvre le dialogue « Publier un programme » (ou la modification d'une
 /// activité existante quand [activite] est fournie) : titre, description,
-/// date et heure, lieu, responsable (nom libre), statut brouillon ou
-/// publié. La date et l'heure sont combinées comme pour le culte
-/// (« AAAA-MM-JJ HH:mm »).
+/// date et heure, lieu, photo (4 au plus), responsable (nom libre),
+/// statut brouillon ou publié. La date et l'heure sont combinées comme
+/// pour le culte (« AAAA-MM-JJ HH:mm »). Les photos choisies sont
+/// téléversées après la création (ou la mise à jour), les photos
+/// retirées sont supprimées du serveur.
 Future<void> ouvrirActivite(
   BuildContext context, {
   Activite? activite,
@@ -54,11 +259,16 @@ Future<void> ouvrirActivite(
   }
   if (!context.mounted) return;
   String? responsableNom = opt(responsableController);
+  // Photos : celles du serveur au départ, la section tient la liste
+  // courante à jour.
+  var photosChoisies = (activite?.photos ?? const <String>[])
+      .map((u) => PhotoProgramme(url: u, nom: u.split('/').last))
+      .toList();
 
   await showCreateDialog(
     context: context,
-    title: activite == null ? 'Nouvelle activité' : 'Modifier l’activité',
-    saveLabel: activite == null ? 'Créer l’activité' : 'Enregistrer',
+    title: activite == null ? 'Publier un programme' : 'Modifier l’activité',
+    saveLabel: activite == null ? 'Publier le programme' : 'Enregistrer',
     fields: [
       mentionChampsObligatoires,
       dialogTextField(
@@ -82,6 +292,11 @@ Future<void> ouvrirActivite(
         controller: lieuController,
         label: 'Lieu',
         aide: 'Ex. Temple principal',
+      ),
+      SectionPhotosProgramme(
+        photosInitiales: photosChoisies,
+        onChoisir: () => choisirPhotoProgramme(context),
+        onChanged: (photos) => photosChoisies = photos,
       ),
       ChampResponsableNomLibre(
         membres: membres,
@@ -110,8 +325,20 @@ Future<void> ouvrirActivite(
       try {
         final dateHeure =
             '${dateController.text.trim()} ${heureController.text.trim()}';
+        final nouvelles =
+            photosChoisies.where((p) => p.bytes != null).toList();
+        Future<void> envoyerPhotos(String activiteId) async {
+          for (final photo in nouvelles) {
+            await api.uploadPhotoActivite(
+              activiteId: activiteId,
+              base64: base64Encode(photo.bytes!),
+              filename: photo.nom,
+            );
+          }
+        }
+
         if (activite == null) {
-          await api.createActivite(
+          final creee = await api.createActivite(
             titre: titreController.text.trim(),
             description: opt(descriptionController),
             dateHeure: dateHeure,
@@ -119,10 +346,18 @@ Future<void> ouvrirActivite(
             responsable: responsableNom,
             statut: statut,
           );
+          await envoyerPhotos(creee.id);
           if (context.mounted) {
             showSuccess(context, 'Activité créée.');
           }
         } else {
+          final gardees = photosChoisies
+              .where((p) => p.url != null)
+              .map((p) => p.url!)
+              .toList();
+          final retirees = (activite.photos)
+              .where((u) => !gardees.contains(u))
+              .toList();
           await api.updateActivite(
             activite.id,
             titre: titreController.text.trim(),
@@ -132,6 +367,13 @@ Future<void> ouvrirActivite(
             responsable: responsableNom,
             statut: statut,
           );
+          await envoyerPhotos(activite.id);
+          for (final url in retirees) {
+            await api.supprimerPhotoActivite(
+              activiteId: activite.id,
+              fichier: url.split('/').last,
+            );
+          }
           if (context.mounted) {
             showSuccess(context, 'Activité mise à jour.');
           }
@@ -144,10 +386,11 @@ Future<void> ouvrirActivite(
   );
 }
 
-/// Écran « Activités » (V1, migration 039) : liste des activités de
-/// l'église, triées par date, avec pastille de statut ; créer,
-/// modifier, publier et dépublier, supprimer. Les brouillons ne sont
-/// visibles que côté admin, jamais côté fidèle.
+/// Écran « Activités à venir » (maquette Charismatic OS) : programmes
+/// publiés par l'église, chaque programme est une carte violet profond
+/// avec le décompte animé sur le prochain ; créer, modifier, publier
+/// et dépublier, supprimer. Les brouillons ne sont visibles que côté
+/// admin, jamais côté fidèle.
 class ActivitesScreen extends StatefulWidget {
   const ActivitesScreen({super.key});
 
@@ -157,10 +400,6 @@ class ActivitesScreen extends StatefulWidget {
 
 class _ActivitesScreenState extends State<ActivitesScreen> {
   late Future<List<Activite>> _future;
-
-  // La liste est-elle vide ? Sert à masquer le FAB quand l'état vide
-  // affiche déjà le bouton de création (un seul bouton, pas deux).
-  bool _listeVide = false;
 
   @override
   void initState() {
@@ -283,20 +522,61 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Activités')),
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () =>
-                  ouvrirActivite(context, onEnregistre: _refresh),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Nouvelle activité',
-                style: TextStyle(fontSize: 13.5),
+        appBar: AppBar(
+          // Retour Lucide (maquette, barre de retour) quand l'écran a
+          // été poussé ; rien à la racine.
+          leading: ModalRoute.of(context)?.canPop == true
+              ? IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  tooltip: 'Retour',
+                  icon: const IconeLucide(nom: 'arrow-left', taille: 22),
+                )
+              : null,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Activités à venir'),
+              Text(
+                'Programmes publiés par l’église',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+          ),
+          // Création par l'icône + (maquette, barre de retour) : bouton
+          // violet 36 px, plus Lucide blanche, même modale.
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: IconButton(
+                  onPressed: () =>
+                      ouvrirActivite(context, onEnregistre: _refresh),
+                  tooltip: 'Nouveau programme',
+                  style: IconButton.styleFrom(
+                    backgroundColor: PaletteAdmin.violet,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(36, 36),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const IconeLucide(
+                    nom: 'plus',
+                    taille: 20,
+                    couleur: Colors.white,
+                  ),
+                ),
               ),
             ),
-      body: ListeAvecFab(
-        child: FutureBuilder<List<Activite>>(
+          ],
+        ),
+        body: FutureBuilder<List<Activite>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -317,50 +597,50 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                 if (db == null) return -1;
                 return da.compareTo(db);
               });
-            if (activites.isEmpty != _listeVide) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _listeVide != activites.isEmpty) {
-                  setState(() => _listeVide = activites.isEmpty);
-                }
-              });
-            }
             if (activites.isEmpty) {
-              return EmptyState(
-                icon: Icons.event_outlined,
-                message: 'Aucune activité planifiée',
-                actionLabel: 'Nouvelle activité',
-                onAction: () =>
-                    ouvrirActivite(context, onEnregistre: _refresh),
+              return const EmptyState(
+                icone: IconeLucide(nom: 'calendar-days'),
+                message: 'Aucune activité.',
+                description:
+                    'Créez une sortie, une réunion ou une formation.',
               );
             }
+            // Le prochain programme est le premier dont la date n'est
+            // pas passée : c'est lui qui porte le décompte animé.
+            final maintenant = DateTime.now();
+            Activite? prochaine;
+            for (final a in activites) {
+              final d = a.date;
+              if (d == null || d.isBefore(maintenant)) continue;
+              prochaine = a;
+              break;
+            }
+            final api = context.read<AppState>().api;
             return RefreshIndicator(
               onRefresh: () async => _refresh(),
               child: ListView.builder(
+                padding: const EdgeInsets.all(16),
                 itemCount: activites.length,
                 itemBuilder: (context, index) {
                   final activite = activites[index];
-                  return Card(
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ListTile(
-                          leading: const Icon(Icons.event_outlined),
-                          title: Text(
-                            activite.titre,
-                            style: const TextStyle(fontSize: 13.5),
-                          ),
-                          subtitle: Text(
-                            [
-                              formatDateTimeSansDecalage(activite.date),
-                              if (activite.lieu != null) activite.lieu,
-                              if (activite.responsable != null)
-                                'Avec ${activite.responsable}',
-                            ].join(' · '),
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
+                        CarteProgramme(
+                          activite: activite,
+                          avecCompteARebours:
+                              identical(activite, prochaine),
+                          urlPhoto: activite.photos.isNotEmpty
+                              ? api.urlPhotoActivite(
+                                  activite.photos.first,
+                                )
+                              : null,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Row(                            children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -368,15 +648,15 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: activite.publiee
-                                      ? AppTheme.or
-                                      : AppTheme.bordure,
+                                      ? PaletteAdmin.or
+                                      : PaletteAdmin.bordure,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   activite.publiee ? 'Publié' : 'Brouillon',
                                   style: TextStyle(
                                     color: activite.publiee
-                                        ? AppTheme.violetProfond
+                                        ? PaletteAdmin.violet
                                         : Theme.of(context)
                                             .colorScheme
                                             .onSurfaceVariant,
@@ -385,6 +665,7 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                                   ),
                                 ),
                               ),
+                              const Spacer(),
                               IconButton(
                                 icon: Icon(
                                   activite.publiee
@@ -423,15 +704,14 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                               const EdgeInsets.fromLTRB(16, 0, 16, 8),
                           child: TextButton.icon(
                             onPressed: () => _voirConfirmations(activite),
-                            icon: const Icon(
-                              Icons.how_to_reg_outlined,
-                              size: 18,
+                            icon: const IconeLucide(
+                              nom: 'user-check',
+                              taille: 18,
                             ),
                             label: const Text(
                               'Confirmations « Je serai présent »',
                               style: TextStyle(fontSize: 12.5),
-                            ),
-                          ),
+                            ),                          ),
                         ),
                       ],
                     ),
@@ -442,6 +722,6 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
           },
         ),
       ),
-    ));
+    );
   }
 }

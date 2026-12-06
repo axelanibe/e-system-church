@@ -14,7 +14,10 @@ import '../widgets/common_widgets.dart';
 /// double acceptation, le membre change d'église et reçoit un nouveau
 /// matricule dans l'église d'arrivée ; l'ancienne branche ne le voit plus.
 class TransfertsScreen extends StatefulWidget {
-  const TransfertsScreen({super.key});
+  /// Matricule pré-rempli (vérification compacte de Mes annexes).
+  final String? initialMatricule;
+
+  const TransfertsScreen({super.key, this.initialMatricule});
 
   @override
   State<TransfertsScreen> createState() => _TransfertsScreenState();
@@ -40,6 +43,11 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getTransferts();
+    if (widget.initialMatricule != null &&
+        widget.initialMatricule!.trim().isNotEmpty) {
+      _matriculeController.text =
+          widget.initialMatricule!.trim().toUpperCase();
+    }
   }
 
   @override
@@ -190,8 +198,8 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
   Widget _transfertTile(TransfertMembre t,
       {required bool aTraiter, required bool emis}) {
     final color = switch (t.status) {
-      'accepte' => AppTheme.violetProfond,
-      'refuse' || 'annule' => AppTheme.rougeErreur,
+      'accepte' => PaletteAdmin.violet,
+      'refuse' || 'annule' => PaletteAdmin.rouge,
       _ => Colors.orange,
     };
     return Card(
@@ -401,7 +409,7 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                                           'Nom et matricule — affichés après vérification',
                                   style: _membreVerifie != null
                                       ? const TextStyle(
-                                          color: AppTheme.violetProfond,
+                                          color: PaletteAdmin.violet,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12.5,
                                         )
@@ -432,7 +440,7 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                                           'Nom et code — affichés après vérification',
                                   style: _egliseVerifiee != null
                                       ? const TextStyle(
-                                          color: AppTheme.violetProfond,
+                                          color: PaletteAdmin.violet,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12.5,
                                         )

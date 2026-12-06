@@ -195,7 +195,7 @@ class _VisiteursScreenState extends State<VisiteursScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     child: ListTile(
                       leading: const Icon(Icons.person_add_alt_1_outlined,
-                          color: AppTheme.or),
+                          color: PaletteAdmin.or),
                       title: Text(v.nom,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
@@ -204,7 +204,7 @@ class _VisiteursScreenState extends State<VisiteursScreen> {
                       trailing: v.statut == 'devenu_membre'
                           ? StatusChip(
                               label: t.devenirMembre,
-                              color: AppTheme.violetProfond)
+                              color: PaletteAdmin.violet)
                           : TextButton(
                               onPressed: () => _devenirMembre(v),
                               child: Text(t.devenirMembre),

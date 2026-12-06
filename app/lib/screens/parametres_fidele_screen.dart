@@ -90,7 +90,8 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                     ListTile(
                       leading: const Icon(Icons.person_outline),
                       title: Text(profil.user.fullName, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: Text(profil.user.email, style: const TextStyle(fontSize: 11.5)),
+                      subtitle: Text(profil.user.email ?? '',
+                          style: const TextStyle(fontSize: 11.5)),
                     ),
                     if (profil.user.phone != null)
                       ListTile(

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../widgets/carte_membre_visuelle.dart';
@@ -172,7 +173,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                     child: FilledButton.icon(
                       onPressed:
                           _telechargementEnCours ? null : _telecharger,
-                      icon: const Icon(Icons.download_outlined),
+                      icon: const IconeLucide(nom: 'download'),
                       label: const Text('Télécharger ma carte'),
                     ),
                   ),
@@ -181,7 +182,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: () => _copierCode(qrData),
-                      icon: const Icon(Icons.copy_outlined),
+                      icon: const IconeLucide(nom: 'copy'),
                       label: const Text('Copier mon code'),
                     ),
                   ),

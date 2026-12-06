@@ -43,7 +43,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 12 noms de la maquette sont définis', (_) async {
+    testWidgets('les 33 noms sont définis', (_) async {
       expect(
         IconesAdmin.parNom.keys.toSet(),
         {
@@ -59,6 +59,30 @@ void main() {
           'cube',
           'discussion',
           'fermer',
+          // Lucide (maquette Charismatic, 6 déc. 2026) : activités,
+          // code fidèle, retours, messagerie, cartes du tableau
+          // de bord et Mes annexes.
+          'calendar',
+          'map-pin',
+          'image',
+          'arrow-left',
+          'copie',
+          'cle',
+          'message',
+          'message-circle',
+          'send',
+          'users',
+          'user-check',
+          'sparkles',
+          'heart-handshake',
+          'wallet',
+          'church',
+          'video',
+          'copy',
+          'refresh-cw',
+          'network',
+          'chevron-right',
+          'check',
         },
       );
     });

@@ -426,14 +426,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                                   children: [
                                     IconButton(
                                       icon: const Icon(Icons.check,
-                                          color: AppTheme.violetProfond),
+                                          color: PaletteAdmin.violet),
                                       tooltip: 'Autoriser',
                                       onPressed: () => _setAutorisationStatut(
                                           a, 'autorisee'),
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.close,
-                                          color: AppTheme.rougeErreur),
+                                          color: PaletteAdmin.rouge),
                                       tooltip: 'Refuser',
                                       onPressed: () => _setAutorisationStatut(
                                           a, 'refusee'),
@@ -447,9 +447,9 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                                           ? 'Refusée'
                                           : a.statut,
                                   color: a.statut == 'autorisee'
-                                      ? AppTheme.violetProfond
+                                      ? PaletteAdmin.violet
                                       : a.statut == 'refusee'
-                                          ? AppTheme.rougeErreur
+                                          ? PaletteAdmin.rouge
                                           : Colors.orange,
                                 ),
                         ),
@@ -565,7 +565,7 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
         _query = '';
         _searchController.clear();
       }),
-      indicatorColor: AppTheme.or,
+      indicatorColor: PaletteAdmin.or,
       indicatorWeight: 3,
       labelColor: Colors.white,
       unselectedLabelColor: Colors.white60,
@@ -649,7 +649,7 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
           body: Column(
             children: [
               Container(
-                color: AppTheme.violetProfond,
+                color: PaletteAdmin.violet,
                 child: Row(
                   children: [
                     Expanded(child: onglets),

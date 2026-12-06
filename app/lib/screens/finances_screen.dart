@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/contribution.dart';
@@ -12,7 +12,6 @@ import 'campagnes_screen.dart';
 import 'contribution_form_screen.dart';
 import 'attestations_annuelles_screen.dart';
 import 'dons_nature_screen.dart';
-import 'etat_comptes_marchands_screen.dart';
 import 'finances_completes_screen.dart';
 import 'finances_mere_screen.dart';
 import 'nouvelle_depense_screen.dart';
@@ -33,8 +32,16 @@ class FinancesScreen extends StatefulWidget {
 class _FinancesScreenState extends State<FinancesScreen> {
   String? _typeFilter;
   String? _statusFilter;
-  /// Sous-onglet (maquette de refonte) : 0 Contributions,
-  /// 1 Finances complètes.
+
+  /// Historique : recherche locale et pagination côté client
+  /// (l'API ne pagine pas les contributions), 20 lignes affichées.
+  static const int _limiteHistorique = 20;
+  final _rechercheHistoriqueController = TextEditingController();
+  String _rechercheHistorique = '';
+  int _historiqueAffiche = _limiteHistorique;
+  /// Sous-onglet (maquette Charismatic, mise en service) :
+  /// 0 Contributions, 1 Comptabilité et clôture (Mobile Money,
+  /// SYCEBNL et clôture vivent en sections dans ce 2e onglet).
   int _sousOnglet = 0;
   late Future<ContributionPage> _future;
 
@@ -42,6 +49,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
   void initState() {
     super.initState();
     _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _rechercheHistoriqueController.dispose();
+    super.dispose();
   }
 
   Future<ContributionPage> _load() {
@@ -100,19 +113,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
     return Scaffold(
       body: Column(
         children: [
-          // Maquette, écrans 2–3 : sous-titre de l'écran Finances. E8.
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Contributions, caisse et clôtures de l’église.',
-                style: TextStyle(fontSize: 12.5),
-              ),
-            ),
-          ),
+          // Sous-titre supprimé : la coque (HomeScreen) l'affiche
+          // déjà, il se répétait ici.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: _SousOnglets(
               index: _sousOnglet,
               onChange: (i) => setState(() {
@@ -121,6 +125,18 @@ class _FinancesScreenState extends State<FinancesScreen> {
               }),
             ),
           ),
+          // Retour vers Contributions (maquette, 6 déc. 2026) :
+          // visible dès qu'on quitte l'onglet Contributions.
+          if (_sousOnglet != 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: LigneRetour(
+                onPressed: () => setState(() {
+                  _sousOnglet = 0;
+                  _future = _load();
+                }),
+              ),
+            ),
           Expanded(
             child: _sousOnglet == 1
                 ? const ContenuFinancesCompletes()
@@ -137,6 +153,20 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   );
                 }
                 final page = snapshot.data!;
+                // Historique filtré par la recherche locale (libellé,
+                // membre, moyen de paiement), puis paginé côté client.
+                final requete = _rechercheHistorique.toLowerCase();
+                final historique =
+                    page.contributions.where((c) {
+                      if (requete.isEmpty) return true;
+                      return c.typeLabel.toLowerCase().contains(requete) ||
+                          (c.membreNom ?? '')
+                              .toLowerCase()
+                              .contains(requete) ||
+                          c.paymentLabel.toLowerCase().contains(requete);
+                    }).toList();
+                final historiqueAffiche =
+                    historique.take(_historiqueAffiche).toList();
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
                   child: ListView(
@@ -170,6 +200,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               onSelected: (_) {
                                 setState(() {
                                   _typeFilter = entry.value;
+                                  _historiqueAffiche = _limiteHistorique;
                                   _future = _load();
                                 });
                               },
@@ -191,6 +222,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               onSelected: (_) {
                                 setState(() {
                                   _statusFilter = entry.value;
+                                  _historiqueAffiche = _limiteHistorique;
                                   _future = _load();
                                 });
                               },
@@ -204,14 +236,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       // offrandes, dons, dépenses), absente de la
                       // maquette, est supprimée. E8.
                       // Outils & suivis annexes (maquette, vue 3) :
-                      // accordéon au-dessus de l'historique. Les 9
+                      // accordéon au-dessus de l'historique. Les 8
                       // lignes ouvrent leurs écrans existants, rien
                       // de nouveau à créer. « Finances des annexes »
                       // ne s'affiche que pour une église mère : une
-                      // annexe voit donc 8 lignes.
+                      // annexe voit donc 7 lignes. « État des comptes
+                      // marchands » est supprimé (mise en service,
+                      // 6 déc. 2026) : il double Réglages, onglet
+                      // Clés API.
                       ExpansionTile(
                         title: Text(
-                          'Outils & suivis annexes (${(state.church?.isMere ?? false) ? 9 : 8})',
+                          'Outils & suivis annexes (${(state.church?.isMere ?? false) ? 8 : 7})',
                           style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.bold),
@@ -225,7 +260,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         child: ListTile(
                           leading: const Icon(Icons.volunteer_activism_outlined),
                           title: const Text('Campagnes de collecte', style: TextStyle(fontSize: 13.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () async {
                             await Navigator.of(context).push(
                               MaterialPageRoute(
@@ -244,7 +279,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           subtitle:
                               const Text('Suivi des promesses',
                                   style: TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () async {
                             await Navigator.of(context).push(
                               MaterialPageRoute(
@@ -263,7 +298,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           subtitle:
                               const Text('Enregistrement et suivi',
                                   style: TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () async {
                             await Navigator.of(context).push(
                               MaterialPageRoute(
@@ -281,7 +316,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           subtitle:
                               const Text('Ce que les membres voient',
                                   style: TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -296,7 +331,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           leading:
                               const Icon(Icons.account_balance_outlined),
                           title: const Text('Budget & caisse', style: TextStyle(fontSize: 13.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -315,7 +350,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           subtitle:
                               const Text('Saisie d’une dépense',
                                   style: TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () async {
                             await Navigator.of(context).push(
                               MaterialPageRoute(
@@ -324,24 +359,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               ),
                             );
                             _refresh();
-                          },
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.store_outlined),
-                          title: const Text('État des comptes marchands', style: TextStyle(fontSize: 13.5)),
-                          subtitle: const Text(
-                              'Wave, Orange Money, MTN — consultation seulement · Configuration et clés : Réglages uniquement.',
-                              style: TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const EtatComptesMarchandsScreen(),
-                              ),
-                            );
                           },
                         ),
                       ),
@@ -356,7 +373,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             subtitle: const Text(
                                 'Totaux par annexe, lecture seule · Gestion des annexes : Mes annexes',
                                 style: TextStyle(fontSize: 11.5)),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: const IconeLucide(nom: 'chevron-right'),
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -380,7 +397,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           subtitle: const Text(
                               'Total des cotisations de l’année',
                               style: TextStyle(fontSize: 11.5)),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const IconeLucide(nom: 'chevron-right'),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -394,19 +411,36 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      if (page.contributions.isEmpty)
+                      const SectionTitle(title: 'Historique'),
+                      TextField(
+                        controller: _rechercheHistoriqueController,
+                        onChanged: (v) => setState(() {
+                          _rechercheHistorique = v.trim();
+                          _historiqueAffiche = _limiteHistorique;
+                        }),
+                        decoration: const InputDecoration(
+                          labelText: 'Rechercher dans l’historique…',
+                          prefixIcon: IconeLucide(nom: 'search'),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (historique.isEmpty)
                         EmptyState(
                           icon: Icons.account_balance_wallet_outlined,
-                          message: switch (_typeFilter) {
-                            'depense' => 'Aucune dépense trouvée.',
-                            'dime' => 'Aucune dîme trouvée.',
-                            'offrande' => 'Aucune offrande trouvée.',
-                            'don' => 'Aucun don trouvé.',
-                            _ => 'Aucune contribution pour l’instant.',
-                          },
+                          message:
+                              _rechercheHistorique.isNotEmpty
+                                  ? 'Aucune contribution ne correspond à « $_rechercheHistorique ».'
+                                  : switch (_typeFilter) {
+                                    'depense' => 'Aucune dépense trouvée.',
+                                    'dime' => 'Aucune dîme trouvée.',
+                                    'offrande' => 'Aucune offrande trouvée.',
+                                    'don' => 'Aucun don trouvé.',
+                                    _ => 'Aucune contribution pour l’instant.',
+                                  },
                         )
-                      else
-                        ...page.contributions.map(
+                      else ...[
+                        ...historiqueAffiche.map(
                           (c) => Card(
                             child: ListTile(
                               leading: CircleAvatar(
@@ -438,6 +472,36 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             ),
                           ),
                         ),
+                        if (historiqueAffiche.length < historique.length)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Affichage ${historiqueAffiche.length} sur ${historique.length}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: PaletteAdmin.texteAttenue,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton(
+                                    onPressed: () => setState(
+                                      () => _historiqueAffiche +=
+                                          _limiteHistorique,
+                                    ),
+                                    child: const Text(
+                                      'Afficher plus',
+                                      style: TextStyle(fontSize: 13.5),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 );
@@ -449,8 +513,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
       floatingActionButton: _sousOnglet == 0 && state.canManageFinances
           ? FloatingActionButton.extended(
               onPressed: _openForm,
+              // Maquette Charismatic : bouton principal violet
+              // fond, texte blanc (et non or du thème).
+              backgroundColor: PaletteAdmin.violet,
+              foregroundColor: Colors.white,
               // Maquette ESC (T2 icônes) : SVG plus pour « Ajouter ».
-              icon: const IconeAdmin(nom: 'plus'),
+              icon: const IconeLucide(nom: 'plus'),
               label: const Text('Ajouter', style: TextStyle(fontSize: 13.5)),
             )
           : null,
@@ -458,8 +526,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 }
 
-/// Sous-onglets Contributions / Finances complètes (maquette de
-/// refonte) : segment actif en carte blanche sur fond gris.
+/// Sous-onglets Contributions / Comptabilité et clôture
+/// (maquette Charismatic) : segment actif en carte blanche sur
+/// fond #F3EEFA.
 class _SousOnglets extends StatelessWidget {
   final int index;
   final ValueChanged<int> onChange;
@@ -470,7 +539,7 @@ class _SousOnglets extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: PaletteAdmin.bordure.withValues(alpha: 0.45),
+        color: PaletteAdmin.surfaceDouce,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(4),
@@ -497,7 +566,7 @@ class _SousOnglets extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    i == 0 ? 'Contributions' : 'Finances complètes',
+                    i == 0 ? 'Contributions' : 'Comptabilité et clôture',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12.5,
@@ -505,7 +574,7 @@ class _SousOnglets extends StatelessWidget {
                           index == i ? FontWeight.bold : FontWeight.normal,
                       color: index == i
                           ? PaletteAdmin.violet
-                          : PaletteAdmin.violet.withValues(alpha: 0.6),
+                          : PaletteAdmin.texteAttenue,
                     ),
                   ),
                 ),

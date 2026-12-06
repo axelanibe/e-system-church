@@ -287,12 +287,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Grille Modules : plus de carte Messagerie', (tester) async {
+    testWidgets('Grille Services : plus de carte Messagerie', (tester) async {
       await _pomperAccueil(tester);
-      await tester.tap(_onglet('Modules'));
+      await tester.tap(_onglet('Services'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await _defilerJusqua(tester, find.text('Identité institutionnelle'));
+      await _defilerJusqua(tester, find.text('Messages admin'));
       expect(
         find.descendant(
           of: find.byType(CustomScrollView).first,
@@ -305,9 +305,9 @@ void main() {
   });
 
   group('Carte Mes annexes retirée de la grille (T5b)', () {
-    testWidgets('Plus de carte Mes annexes dans Modules', (tester) async {
+    testWidgets('Plus de carte Mes annexes dans Services', (tester) async {
       await _pomper(tester, const ModulesScreen());
-      await _defilerJusqua(tester, find.text('Identité institutionnelle'));
+      await _defilerJusqua(tester, find.text('Actes & certificats'));
       // Décision d'Axel, 30 nov. 2026, 14 h 40 : la carte part au
       // tiroir (T6), joignable entre-temps par le tableau de bord.
       expect(find.text('Mes annexes'), findsNothing);

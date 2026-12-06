@@ -391,8 +391,8 @@ class _BiensScreenState extends State<BiensScreen> {
                                 trailing: StatusChip(
                                   label: r.statutLabel,
                                   color: r.statut == 'annulee'
-                                      ? AppTheme.rougeErreur
-                                      : AppTheme.violetProfond,
+                                      ? PaletteAdmin.rouge
+                                      : PaletteAdmin.violet,
                                 ),
                               )),
                         const SizedBox(height: 80),

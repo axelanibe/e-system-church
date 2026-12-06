@@ -357,7 +357,7 @@ class _MandatsScreenState extends State<MandatsScreen> {
                   children: [
                     StatusChip(
                       label: m.statutLabel,
-                      color: m.enCours ? AppTheme.violetProfond : Colors.grey,
+                      color: m.enCours ? PaletteAdmin.violet : Colors.grey,
                     ),
                     if (m.enCours)
                       IconButton(
@@ -451,7 +451,7 @@ class _MandatsScreenState extends State<MandatsScreen> {
                       StatusChip(
                         label: pv.statutLabel,
                         color: pv.statut == 'signe'
-                            ? AppTheme.violetProfond
+                            ? PaletteAdmin.violet
                             : Colors.grey,
                       ),
                       if (pv.statut == 'brouillon')

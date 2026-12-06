@@ -136,7 +136,10 @@ class ConversationMessagerie {
   /// Vide pour un groupe permanent ou sans date de fin.
   String get libelleTemporaire {
     if (!estTemporaire || dateFin == null) return '';
-    final fin = dateFin!.toLocal();
+    // Date de fin telle que le serveur la donne (minuit UTC = la
+    // date elle-même) : pas de conversion locale, sinon la date
+    // recule d'un jour (heure d'hiver, UTC-5).
+    final fin = dateFin!;
     final jour = fin.day.toString().padLeft(2, '0');
     final mois = fin.month.toString().padLeft(2, '0');
     return 'Temporaire · jusqu’au $jour/$mois/${fin.year}';

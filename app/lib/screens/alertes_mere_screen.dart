@@ -126,7 +126,7 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
                           ? Icons.warning_amber_outlined
                           : Icons.check_circle_outline,
                       color: a.estOuverte
-                          ? AppTheme.orAttention
+                          ? PaletteAdmin.ambre
                           : Colors.green,
                     ),
                     title: Text(_libelleType(a, t),
@@ -141,7 +141,7 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
                           )
                         : StatusChip(
                             label: t.alerteTraitee,
-                            color: AppTheme.violetProfond),
+                            color: PaletteAdmin.violet),
                   ),
                 );
               },
