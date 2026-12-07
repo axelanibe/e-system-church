@@ -178,9 +178,7 @@ void main() {
       await _pomper(tester, const CarteFideleScreen(), api);
       expect(
         find.text(
-          'La carte affiche le visuel seul : photo, nom, matricule, '
-          'établissement et QR. Les modifications se font depuis le '
-          'profil.',
+          'Présentez ce QR à l’entrée pour la vérification de présence.',
         ),
         findsOneWidget,
       );

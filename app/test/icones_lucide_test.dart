@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 77 noms Lucide de la maquette sont définis',
+    testWidgets('les 95 noms Lucide de la maquette sont définis',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -78,6 +78,26 @@ void main() {
           'plus',
           'user-check',
           'sparkles',
+          // Espace membre, remplacements Material vers Lucide
+          // (refonte web28, point 1).
+          'circle-alert',
+          'receipt',
+          'search-x',
+          'mail',
+          'id-card',
+          'eye',
+          'trash-2',
+          'type',
+          'circle',
+          'circle-play',
+          'phone',
+          'user',
+          'lock',
+          'chevron-up',
+          'pencil',
+          'circle-check',
+          'sun',
+          'message-square',
           'heart-handshake',
           'arrow-right',
           'calendar-plus',

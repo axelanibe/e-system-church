@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/icones_lucide.dart';
 
 import '../widgets/common_widgets.dart';
 
@@ -14,7 +15,7 @@ class CampsFideleScreen extends StatelessWidget {
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(16),
         child: EmptyState(
-          icon: Icons.event_outlined,
+          icone: IconeLucide(nom: 'calendar', taille: 22),
           message: 'Aucun camp pour le moment. '
               'Vos inscriptions aux camps apparaîtront ici.',
         ),

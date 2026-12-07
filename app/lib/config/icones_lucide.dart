@@ -5,6 +5,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 /// (maquette-charismatic-corrigee-2026-12-05.html, sha256 28b575ff) :
 /// tracés exacts de lucide-static v1.88.0, SVG 24x24, fill none,
 /// stroke currentColor, stroke-width 2, linecap et linejoin round.
+/// Rendu tiroir partout (web28) : [IconeLucide] amincit le trait
+/// en proportion inverse de la taille, le trait effectif reste
+/// celui du tiroir à 16 px, quelle que soit la taille demandée.
 /// La taille et la couleur viennent du widget [IconeLucide],
 /// comme [Icon] : [couleur] reprend l'[IconTheme] ambiant.
 /// Jamais de MaterialIcons de remplacement sur les écrans de la
@@ -167,6 +170,42 @@ abstract final class IconesLucide {
 
   static const String flashlight = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 13v1" /> <path d="M17 2a1 1 0 0 1 1 1v4a3 3 0 0 1-.6 1.8l-.6.8A4 4 0 0 0 16 12v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-8a4 4 0 0 0-.8-2.4l-.6-.8A3 3 0 0 1 6 7V3a1 1 0 0 1 1-1z" /> <path d="M6 6h12" /> </svg>';
 
+static const String circleAlert = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> <line x1="12" x2="12" y1="8" y2="12" /> <line x1="12" x2="12.01" y1="16" y2="16" /> </svg>';
+
+  static const String receipt = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 17V7" /> <path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8" /> <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /> </svg>';
+
+  static const String searchX = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="m13.5 8.5-5 5" /> <path d="m8.5 8.5 5 5" /> <circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /> </svg>';
+
+  static const String mail = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" /> <rect x="2" y="4" width="20" height="16" rx="2" /> </svg>';
+
+  static const String idCard = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M13 19a4 4 0 0 0-8 0" /> <path d="M16 10h2" /> <path d="M16 14h2" /> <circle cx="9" cy="12" r="3" /> <rect x="2" y="5" width="20" height="14" rx="2" /> </svg>';
+
+  static const String eye = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" /> </svg>';
+
+  static const String trash2 = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /> </svg>';
+
+  static const String type = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 4v16" /> <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /> <path d="M9 20h6" /> </svg>';
+
+  static const String circle = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> </svg>';
+
+  static const String circlePlay = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" /> <circle cx="12" cy="12" r="10" /> </svg>';
+
+  static const String phone = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /> </svg>';
+
+  static const String user = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /> </svg>';
+
+  static const String lock = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /> </svg>';
+
+  static const String chevronUp = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="m18 15-6-6-6 6" /> </svg>';
+
+  static const String pencil = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /> </svg>';
+
+  static const String circleCheck = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="10" /> <path d="m16 9-5.5 5.5L8 12" /> </svg>';
+
+  static const String sun = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /> </svg>';
+
+  static const String messageSquare = '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /> </svg>';
+
   /// Accès par nom Lucide (kebab), utilisé par [IconeLucide].
   static const Map<String, String> parNom = {
     'menu': menu,
@@ -246,6 +285,24 @@ abstract final class IconesLucide {
     'chevron-left': chevronLeft,
     'graduation-cap': graduationCap,
     'flashlight': flashlight,
+'circle-alert': circleAlert,
+    'receipt': receipt,
+    'search-x': searchX,
+    'mail': mail,
+    'id-card': idCard,
+    'eye': eye,
+    'trash-2': trash2,
+    'type': type,
+    'circle': circle,
+    'circle-play': circlePlay,
+    'phone': phone,
+    'user': user,
+    'lock': lock,
+    'chevron-up': chevronUp,
+    'pencil': pencil,
+    'circle-check': circleCheck,
+    'sun': sun,
+    'message-square': messageSquare,
   };
 }
 
@@ -266,9 +323,20 @@ class IconeLucide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final svg = IconesLucide.parNom[nom];
-    assert(svg != null, 'Icône Lucide inconnue : $nom');
-    if (svg == null) return SizedBox.square(dimension: taille);
+    final svgBrut = IconesLucide.parNom[nom];
+    assert(svgBrut != null, 'Icône Lucide inconnue : $nom');
+    if (svgBrut == null) return SizedBox.square(dimension: taille);
+    // Rendu tiroir partout (web28) : le trait est fin à 16 px
+    // (1,33 px effectif). Les icônes plus grandes gardaient
+    // stroke-width 2, donc un trait plus épais. On amincit le
+    // trait en proportion inverse de la taille pour garder le
+    // même trait fin que le tiroir à toute taille. La bulle
+    // Messenger (remplie, sans stroke-width) n'est pas touchée.
+    final trait = taille > 0 ? (2 * 16 / taille).toStringAsFixed(2) : '2';
+    final svg = svgBrut.replaceFirst(
+      'stroke-width="2"',
+      'stroke-width="$trait"',
+    );
     final couleurFinale = couleur ??
         IconTheme.of(context).color ??
         Theme.of(context).iconTheme.color;

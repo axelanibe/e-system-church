@@ -207,7 +207,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Concordance Strong'), findsOneWidget);
       expect(find.text('Dictionnaire'), findsOneWidget);
-      expect(find.text('Verset du jour'), findsOneWidget);
+      // Verset du jour retiré de l'onglet Bible (refonte web28,
+      // point 5) : il reste sur l'accueil seulement.
+      expect(find.text('Verset du jour'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -353,13 +355,17 @@ void main() {
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      for (final libelle in ['Ma Bible', 'Mes cotisations', 'Mon journal']) {
+      for (final libelle in [
+        'Ma Bible',
+        'Mes cotisations',
+        'Mon journal',
+        'Messagerie',
+      ]) {
         expect(find.text(libelle), findsOneWidget);
         expect(tester.widget<Text>(find.text(libelle)).maxLines, 1);
       }
-      // La Messagerie n’est plus une tuile : elle est en haut à droite
-      // de l’accueil, façon Messenger.
-      expect(find.text('Messagerie'), findsNothing);
+      // La Messagerie est de nouveau une tuile des accès rapides
+      // (refonte web28, point 3), en plus du bouton en haut à droite.
       expect(find.text('Ouvrir →'), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
@@ -370,7 +376,7 @@ void main() {
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Voir le détail'), findsOneWidget);
       await _demonter(tester);
       expect(tester.takeException(), isNull);

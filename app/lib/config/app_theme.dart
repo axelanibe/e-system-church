@@ -612,11 +612,11 @@ abstract final class AppFontSizes {
 /// royal #2E0B54, accent #4C1685, or #F5B81C, or texte #B47B00,
 /// fond #F7F6FA, cartes blanches bordure #EAE6F2, surface douce
 /// #F2ECF9, texte #181222, texte secondaire #645B73. Le second arrêt
-/// du dégradé du héros (#45127A) vient de la maquette.
+/// du dégradé du héros (#3D106E) est l'arrêt central de la maquette.
 abstract final class PaletteMembre {
   static const Color violetRoyal = Color(0xFF2E0B54);
   static const Color accent = Color(0xFF4C1685);
-  static const Color degradeSecondaire = Color(0xFF45127A);
+  static const Color degradeSecondaire = Color(0xFF3D106E);
   static const Color or = Color(0xFFF5B81C);
   static const Color orTexte = Color(0xFFB47B00);
   static const Color fond = Color(0xFFF7F6FA);

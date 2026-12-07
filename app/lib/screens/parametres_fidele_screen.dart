@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/fidele.dart';
@@ -88,38 +89,38 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.person_outline),
+                      leading: const IconeLucide(nom: 'user'),
                       title: Text(profil.user.fullName, style: const TextStyle(fontSize: 13.5)),
                       subtitle: Text(profil.user.email ?? '',
                           style: const TextStyle(fontSize: 11.5)),
                     ),
                     if (profil.user.phone != null)
                       ListTile(
-                        leading: const Icon(Icons.phone_outlined),
+                        leading: const IconeLucide(nom: 'phone'),
                         title: Text(profil.user.phone!, style: const TextStyle(fontSize: 13.5)),
                       ),
                     if (profil.matricule != null)
                       ListTile(
-                        leading: const Icon(Icons.badge_outlined),
+                        leading: const IconeLucide(nom: 'id-card'),
                         title: Text('Matricule : ${profil.matricule}', style: const TextStyle(fontSize: 13.5)),
                       ),
                     ListTile(
-                      leading: const Icon(Icons.church_outlined),
+                      leading: const IconeLucide(nom: 'church'),
                       title: Text(eglise.name, style: const TextStyle(fontSize: 13.5)),
                       subtitle: eglise.city == null || eglise.city!.isEmpty
                           ? null
                           : Text(eglise.city!, style: const TextStyle(fontSize: 11.5)),
                     ),
                     ListTile(
-                      leading: const Icon(Icons.lock_outline),
+                      leading: const IconeLucide(nom: 'lock'),
                       title: const Text('Changer mon mot de passe', style: TextStyle(fontSize: 13.5)),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const IconeLucide(nom: 'chevron-right'),
                       onTap: _changerMotDePasse,
                     ),
                     ListTile(
-                      leading: const Icon(Icons.visibility_outlined),
+                      leading: const IconeLucide(nom: 'eye'),
                       title: const Text('Qui a consulté ma fiche', style: TextStyle(fontSize: 13.5)),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const IconeLucide(nom: 'chevron-right'),
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -132,26 +133,19 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                   ],
                 ),
               ),
-              const SectionTitle(title: 'Notifications'),
-              const Card(
-                child: ListTile(
-                  leading: Icon(Icons.notifications_outlined),
-                  title: Text('Notifications', style: TextStyle(fontSize: 13.5)),
-                ),
-              ),
               const SectionTitle(title: 'Langue'),
               Card(
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.language_outlined),
+                      leading: const IconeLucide(nom: 'languages'),
                       title: const Text('Langue de l’application', style: TextStyle(fontSize: 13.5)),
                       subtitle: Text(
                         context.watch<PreferencesLocales>().estAnglais
                             ? 'Anglais'
                             : 'Français',
                       ),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const IconeLucide(nom: 'chevron-right'),
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -161,13 +155,13 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                       },
                     ),
                     ListTile(
-                      leading: const Icon(Icons.text_fields_outlined),
+                      leading: const IconeLucide(nom: 'type'),
                       title: const Text('Taille du texte', style: TextStyle(fontSize: 13.5)),
                       subtitle: Text(
                         T12Strings(context.watch<PreferencesLocales>().estAnglais)
                             .nomTailleTexte(context.watch<PreferencesLocales>().tailleTexte),
                       ),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const IconeLucide(nom: 'chevron-right'),
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -182,9 +176,9 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
               const SectionTitle(title: 'Aide'),
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.info_outline),
+                  leading: const IconeLucide(nom: 'info'),
                   title: const Text('Aide', style: TextStyle(fontSize: 13.5)),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () => _aide(profil),
                 ),
               ),

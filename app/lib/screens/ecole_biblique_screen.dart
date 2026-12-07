@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/ecole_biblique.dart';
@@ -164,7 +165,7 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
           ? FloatingActionButton(
               onPressed: _createCours,
               tooltip: 'Nouveau cours',
-              child: const Icon(Icons.add),
+              child: const IconeLucide(nom: 'plus'),
             )
           : null,
       body: Column(
@@ -188,7 +189,7 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
           if (snapshot.hasError) {
             return Center(
               child: EmptyState(
-                icon: Icons.error_outline,
+                icone: const IconeLucide(nom: 'circle-alert', taille: 22),
                 message: 'Impossible de charger les cours : ${snapshot.error}',
               ),
             );
@@ -197,7 +198,7 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
           if (cours.isEmpty) {
             return const Center(
               child: EmptyState(
-                icon: Icons.school_outlined,
+                icone: IconeLucide(nom: 'graduation-cap', taille: 22),
                 message:
                     'Aucun cours publié. Les cours créés par la structure '
                     'apparaîtront ici, leçon par leçon.',
@@ -219,7 +220,7 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
                   final inscription = inscriptions[c.id];
                   return Card(
                     child: ListTile(
-                      leading: const Icon(Icons.school_outlined),
+                      leading: const IconeLucide(nom: 'graduation-cap'),
                       title: Text(c.titre),
                       subtitle: Text(
                         [
@@ -239,7 +240,7 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
                             Chip(label: Text(inscription.statutLabel)),
                           if (peutGerer)
                             IconButton(
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const IconeLucide(nom: 'trash-2'),
                               tooltip: 'Supprimer le cours',
                               onPressed: () => _deleteCours(c),
                             ),
@@ -471,7 +472,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 await _createLecon(lecons.length + 1);
               },
               tooltip: 'Nouvelle leçon',
-              child: const Icon(Icons.add),
+              child: const IconeLucide(nom: 'plus'),
             )
           : null,
       body: ListView(
@@ -563,7 +564,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
               }
               if (snapshot.hasError) {
                 return EmptyState(
-                  icon: Icons.error_outline,
+                  icone: const IconeLucide(nom: 'circle-alert', taille: 22),
                   message:
                       'Impossible de charger les leçons : ${snapshot.error}',
                 );
@@ -571,7 +572,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
               final lecons = snapshot.data ?? [];
               if (lecons.isEmpty) {
                 return const EmptyState(
-                  icon: Icons.menu_book_outlined,
+                  icone: IconeLucide(nom: 'book-open', taille: 22),
                   message: 'Aucune leçon dans ce cours pour l’instant.',
                 );
               }
@@ -595,7 +596,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                             trailing: peutGerer
                                 ? IconButton(
                                     icon:
-                                        const Icon(Icons.delete_outline),
+                                        const IconeLucide(nom: 'trash-2'),
                                     tooltip: 'Supprimer la leçon',
                                     onPressed: () => _deleteLecon(l),
                                   )
@@ -624,7 +625,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
         }
         if (snapshot.hasError) {
           return EmptyState(
-            icon: Icons.error_outline,
+            icone: const IconeLucide(nom: 'circle-alert', taille: 22),
             message: 'Impossible de charger votre inscription : ${snapshot.error}',
           );
         }
@@ -637,7 +638,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: _cours.actif ? _inscrire : null,
-                icon: const Icon(Icons.school_outlined),
+                icon: const IconeLucide(nom: 'graduation-cap'),
                 label: const Text('M’inscrire à ce cours'),
               ),
               if (!_cours.actif)
@@ -667,7 +668,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 }
                 if (progressionSnapshot.hasError) {
                   return EmptyState(
-                    icon: Icons.error_outline,
+                    icone: const IconeLucide(nom: 'circle-alert', taille: 22),
                     message:
                         'Progression indisponible : ${progressionSnapshot.error}',
                   );
@@ -675,7 +676,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 final progression = progressionSnapshot.data;
                 if (progression == null) {
                   return const EmptyState(
-                    icon: Icons.school_outlined,
+                    icone: IconeLucide(nom: 'graduation-cap', taille: 22),
                     message: 'Aucune leçon dans ce cours.',
                   );
                 }
@@ -693,14 +694,9 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                     const SizedBox(height: 8),
                     ...progression.lecons.map((l) => Card(
                           child: ListTile(
-                            leading: Icon(
-                              l.termine
-                                  ? Icons.check_circle
-                                  : Icons.radio_button_unchecked,
-                              color: l.termine
+                            leading: IconeLucide(nom: l.termine ? 'check-circle-2' : 'circle', couleur: l.termine
                                   ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
+                                  : null),
                             title: Text(l.titre),
                             subtitle: l.referenceBiblique != null
                                 ? Text(l.referenceBiblique!)
@@ -726,7 +722,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () => _desinscrire(inscription),
-              icon: const Icon(Icons.exit_to_app),
+              icon: const IconeLucide(nom: 'log-out'),
               label: const Text('Me désinscrire'),
             ),
           ],

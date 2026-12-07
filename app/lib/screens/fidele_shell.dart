@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/common_widgets.dart';
@@ -47,8 +48,6 @@ class _FideleShellState extends State<FideleShell> {
     'Clavardage',
   ];
 
-  void _allerAccueil() => setState(() => _index = 0);
-
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 900;
@@ -56,20 +55,20 @@ class _FideleShellState extends State<FideleShell> {
 
     const destinations = [
       NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home_outlined),
+          icon: IconeLucide(nom: 'home'),
+          selectedIcon: IconeLucide(nom: 'home'),
           label: 'Accueil'),
       NavigationDestination(
-          icon: Icon(Icons.menu_book_outlined),
-          selectedIcon: Icon(Icons.menu_book_outlined),
+          icon: IconeLucide(nom: 'book-open'),
+          selectedIcon: IconeLucide(nom: 'book-open'),
           label: 'Bible'),
       NavigationDestination(
-          icon: Icon(Icons.badge_outlined),
-          selectedIcon: Icon(Icons.badge_outlined),
+          icon: IconeLucide(nom: 'id-card'),
+          selectedIcon: IconeLucide(nom: 'id-card'),
           label: 'Carte'),
       NavigationDestination(
-          icon: Icon(Icons.mail_outline),
-          selectedIcon: Icon(Icons.mail_outline),
+          icon: IconeLucide(nom: 'mail'),
+          selectedIcon: IconeLucide(nom: 'mail'),
           label: 'Clavardage'),
     ];
 
@@ -95,7 +94,7 @@ class _FideleShellState extends State<FideleShell> {
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
-        drawer: TiroirFidele(onAllerAccueil: _allerAccueil),
+        drawer: const TiroirFidele(),
         body: Row(
         children: [
           if (wide)
@@ -122,7 +121,7 @@ class _FideleShellState extends State<FideleShell> {
                     leading: courant == 0
                         ? Builder(
                             builder: (context) => IconButton(
-                              icon: const Icon(Icons.menu),
+                              icon: const IconeLucide(nom: 'menu'),
                               tooltip: 'Menu',
                               onPressed: () =>
                                   Scaffold.of(context).openDrawer(),
@@ -146,10 +145,13 @@ class _FideleShellState extends State<FideleShell> {
                   builder: (_) => const AssistantFideleScreen(),
                 ),
               ),
-              tooltip: 'Assistant e-System',
-              backgroundColor: PaletteMembre.or,
-              foregroundColor: PaletteMembre.violetRoyal,
-              child: const Icon(Icons.smart_toy_outlined),
+              tooltip: 'ESC assistant',
+              backgroundColor: Colors.white,
+              child: const IconeLucide(
+                nom: 'message-circle-question',
+                taille: 28,
+                couleur: PaletteMembre.violetRoyal,
+              ),
             )
           : null,
       bottomNavigationBar: wide

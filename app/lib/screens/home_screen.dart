@@ -378,12 +378,13 @@ class _HomeScreenState extends State<HomeScreen> {
       // seulement, sans arrière-fond, aucun cercle, aucun
       // Assistant flottant (correction web27, point 6) : il porte son
       // nom, « ESC assistant », sans point d'interrogation. Bouton
-      // étendu, fond or du thème, texte violet. Il ouvre la même vue
-      // Assistant que le tiroir ouvrait avant. Les écrans poussés ont
-      // leur propre coque, ils ne le voient pas : il ne flotte que
-      // sur l'accueil.
+      // circulaire blanc, fond transparent autour, icône Lucide
+      // message-circle-question violette, sans robot. Il ouvre la
+      // même vue Assistant que le tiroir ouvrait avant. Les écrans
+      // poussés ont leur propre coque, ils ne le voient pas : il ne
+      // flotte que sur l'accueil.
       floatingActionButton: courant == 0
-          ? FloatingActionButton.extended(
+          ? FloatingActionButton(
               tooltip: 'ESC assistant',
               onPressed: () {
                 Navigator.of(context).push(
@@ -396,17 +397,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 );
               },
-              icon: const IconeLucide(
-                nom: 'sparkles',
-                taille: 20,
-                couleur: PaletteAdmin.violetFonce,
-              ),
-              label: const Text(
-                'ESC assistant',
-                style: TextStyle(
-                  color: PaletteAdmin.violetFonce,
-                  fontWeight: FontWeight.bold,
-                ),
+              backgroundColor: Colors.white,
+              child: const IconeLucide(
+                nom: 'message-circle-question',
+                taille: 28,
+                couleur: PaletteAdmin.violet,
               ),
             )
           : null,

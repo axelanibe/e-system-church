@@ -225,8 +225,13 @@ Finder _verset(String texte) => find.byWidgetPredicate(
           widget is RichText && widget.text.toPlainText().contains(texte),
     );
 
+/// Choisit un livre dans le sélecteur. Le dialogue s'ouvre sur le
+/// testament du livre chargé seul au départ (chapitre du jour), pas
+/// forcément l'Ancien : on choisit l'onglet Ancien avant le livre.
 Future<void> _choisirLivre(WidgetTester tester, String nom) async {
   await tester.tap(find.byKey(const Key('selecteur-livre')));
+  await _attendre(tester);
+  await tester.tap(find.text('Ancien'));
   await _attendre(tester);
   await tester.tap(find.text(nom));
   await _attendre(tester);
@@ -351,14 +356,14 @@ void main() {
     });
   });
 
-  group('Écran Bible : verset du jour et grille des chapitres', () {
-    testWidgets('la carte Verset du jour montre la référence du jour',
+  group('Écran Bible : chapitre du jour chargé seul au départ', () {
+    testWidgets('le chapitre du jour est affiché, sans carte Verset du jour',
         (tester) async {
       await _pomperBible(tester);
       final ref = referenceVersetDuJour();
       final attendu =
-          '${_ApiBibleT3.nomLivre(ref.code)} ${ref.chapitre}:${ref.verset}';
-      expect(find.text('Verset du jour'), findsOneWidget);
+          '${_ApiBibleT3.nomLivre(ref.code)} — chapitre ${ref.chapitre}';
+      expect(find.text('Verset du jour'), findsNothing);
       expect(find.text(attendu), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
