@@ -34,10 +34,14 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -in android/upload-keystore.jks.enc -out android/upload-keystore.jks -pass pass:"$ANDROID_KEYSTORE_DECRYPT_PASSWORD"
           cat > android/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyPassword=$ANDROID_KEY_PASSWORD
+          keyPassword=$ANDROID_KEYSTORE_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
           storeFile=upload-keystore.jks
           EOF
+          # Le keystore est en PKCS12 : la cle est chiffree avec le mot de
+          # passe du magasin, un mot de passe de cle different est ignore
+          # par keytool mais rejete par Gradle (« Given final block not
+          # properly padded »). Les deux mots de passe sont donc identiques.
         env:
           ANDROID_KEYSTORE_DECRYPT_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_DECRYPT_PASSWORD }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
