@@ -18,6 +18,8 @@ import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import type { Pool } from "pg";
 import { getDb } from "./db.js";
+import { getJwtSecret } from "./auth.js";
+import { requireEcritureAutorisee } from "./lecture_seule.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerMotDePasseRoutes } from "./routes/mot_de_passe.js";
 import { registerFideleRoutes } from "./routes/fidele.js";
@@ -166,6 +168,13 @@ export function buildApp(db: Pool) {
       }
     },
   );
+
+  // Verrouillage de l'essai et de l'abonnement (point O) : quand
+  // l'église de la session (ou sa mère) est en lecture seule, le serveur
+  // refuse les écritures, sauf abonnement et paiement pour débloquer.
+  // Les lectures restent libres. Le secret JWT est lu à chaque requête
+  // par `getJwtSecret`, pour ne pas le résoudre au démarrage.
+  app.addHook("preHandler", requireEcritureAutorisee(db, getJwtSecret));
 
   registerAuthRoutes(app, db);
   registerMotDePasseRoutes(app, db);

@@ -66,15 +66,17 @@ async function main() {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
   const exec = promisify(execFile);
+  // Secret de test seulement, jamais utilisé en production.
+  const JWT_SECRET = 'test-secret-abonnements-32-caracteres-min';
   await exec('node', ['dist/migrate.js'], {
     cwd: 'server',
-    env: { ...process.env, DATABASE_URL },
+    env: { ...process.env, DATABASE_URL, JWT_SECRET },
   });
 
   // Démarrage de l'API.
   const api = spawn('node', ['dist/index.js'], {
     cwd: 'server',
-    env: { ...process.env, DATABASE_URL, PORT: String(PORT) },
+    env: { ...process.env, DATABASE_URL, PORT: String(PORT), JWT_SECRET },
     stdio: 'pipe',
   });
   try {
@@ -93,40 +95,66 @@ async function main() {
     if (!pret) return;
 
     // --- Préparation : église mère et annexe ---
+    // Forme d'inscription actuelle : eglise / admin imbriqués.
     const mere = await appel('POST', '/auth/register', null, {
-      nom_eglise: 'Église mère EXEMPLE',
-      nom_complet: 'Admin EXEMPLE',
-      email: 'admin-exemple-p3@example.com',
-      mot_de_passe: 'MotDePasse123!',
-      telephone: '+2250102030405',
+      eglise: { name: 'Église mère EXEMPLE', city: 'Abidjan', phone: '+2250102030405' },
+      admin: {
+        full_name: 'Admin EXEMPLE',
+        email: 'admin-exemple-p3@example.com',
+        password: 'MotDePasse123!',
+        phone: '+22507000011',
+      },
+      channel: 'web',
     });
     verifier('inscription église mère', mere.statut === 201, mere.texte);
     const jetonMere = mere.json?.token;
     const egliseMereId = mere.json?.church?.id;
 
     const annexe = await appel('POST', '/auth/register', null, {
-      nom_eglise: 'Annexe EXEMPLE',
-      nom_complet: 'Admin annexe EXEMPLE',
-      email: 'admin-annexe-exemple-p3@example.com',
-      mot_de_passe: 'MotDePasse123!',
-      telephone: '+2250504030201',
-      code_tutelle: mere.json?.church?.code,
+      eglise: {
+        name: 'Annexe EXEMPLE',
+        city: 'Abidjan',
+        phone: '+2250504030201',
+        parent_code: mere.json?.church?.code,
+      },
+      admin: {
+        full_name: 'Admin annexe EXEMPLE',
+        email: 'admin-annexe-exemple-p3@example.com',
+        password: 'MotDePasse123!',
+        phone: '+22507000012',
+      },
+      channel: 'web',
     });
     verifier('inscription annexe', annexe.statut === 201, annexe.texte);
     const jetonAnnexe = annexe.json?.token;
+
+    // L'annexe ne devient annexe qu'une fois sa demande acceptée par la mère.
+    const demandes = await appel('GET', '/rattachements', jetonMere);
+    const demande = (demandes.json?.recues ?? []).find(
+      (r) => r.eglise_id === annexe.json?.church?.id,
+    );
+    if (demande) {
+      const accepte = await appel('POST', `/rattachements/${demande.id}/accepter`, jetonMere);
+      verifier('mère accepte le rattachement', accepte.statut === 200, accepte.texte);
+    }
 
     // --- GET /moi/abonnement ---
     const sansJeton = await appel('GET', '/moi/abonnement', null);
     verifier('GET /moi/abonnement sans jeton = 401', sansJeton.statut === 401);
 
     const aboMere = await appel('GET', '/moi/abonnement', jetonMere);
+    // Essai créé à l'inscription (point O) : statut essai, 200 000,
+    // expiration dans 30 jours, lecture libre.
+    const dans30j = new Date();
+    dans30j.setUTCDate(dans30j.getUTCDate() + 30);
     verifier(
-      'mère sans ligne : actif, 200 000, expiration nulle',
+      'mère en essai : statut essai, 200 000, expiration +30 j',
       aboMere.statut === 200 &&
         aboMere.json?.est_annexe === false &&
-        aboMere.json?.abonnement?.statut === 'actif' &&
+        aboMere.json?.abonnement?.statut === 'essai' &&
         aboMere.json?.abonnement?.montant_fcfa === 200000 &&
-        aboMere.json?.abonnement?.date_expiration === null &&
+        String(aboMere.json?.abonnement?.date_expiration ?? '').slice(0, 10) ===
+          dans30j.toISOString().slice(0, 10) &&
         aboMere.json?.abonnement?.lecture_seule === false,
       aboMere.texte,
     );
@@ -142,14 +170,15 @@ async function main() {
     );
 
     // Ligne d'abonnement expirée depuis plus de 30 jours : lecture seule.
+    // La ligne d'essai existe déjà (créée à l'inscription) : on la met à
+    // jour au lieu d'insérer (UNIQUE church_id).
     const base = new Client({ connectionString: DATABASE_URL });
     await base.connect();
     await base.query(
-      `INSERT INTO abonnements
-         (church_id, plan, duree_annees, montant_fcfa, statut,
-          date_debut, date_expiration)
-       VALUES ($1, 'annuel', 1, 200000, 'expire',
-               '2025-01-01', '2025-06-01')`,
+      `UPDATE abonnements
+          SET statut = 'expire', date_debut = '2025-01-01',
+              date_expiration = '2025-06-01'
+        WHERE church_id = $1`,
       [egliseMereId],
     );
 

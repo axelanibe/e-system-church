@@ -1,0 +1,152 @@
+import jwt from "jsonwebtoken";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { Pool, PoolClient } from "pg";
+
+/**
+ * Verrouillage de l'essai et de l'abonnement (point O).
+ *
+ * Règles décidées par Axel :
+ * - toute nouvelle église naît avec un essai gratuit de 30 jours
+ *   (voir `creerEssai`, appelé à la création de l'église) ;
+ * - après l'expiration, 30 jours de grâce, puis lecture seule ;
+ * - en lecture seule, le serveur refuse les écritures, sauf les routes
+ *   d'abonnement et de paiement, pour que l'église puisse payer et
+ *   débloquer ; les lectures restent libres ;
+ * - l'abonnement appartient à l'église mère et couvre ses annexes :
+ *   le verrouillage se calcule toujours sur la mère (premier ancêtre).
+ *
+ * Le verrouillage se calcule à la lecture, jamais par un cron : un
+ * abonnement payé d'un an épuisé verrouille comme un essai expiré, dès
+ * que sa date d'expiration + la grâce est dépassée, quel que soit le
+ * statut stocké (aucun code ne passe le statut à 'expire').
+ */
+
+// Essai gratuit 30 jours, grâce 30 jours avant la lecture seule.
+export const ESSAI_JOURS = 30;
+export const GRACE_JOURS = 30;
+// Tarif annuel validé par Axel le 12 novembre 2026 (comme TARIFS[1]
+// dans routes/abonnements.ts) : montant de la ligne d'essai.
+export const MONTANT_ANNUEL_FCFA = 200000;
+
+/**
+ * Fragment SQL : vrai quand l'abonnement est en lecture seule, c'est-à-dire
+ * quand sa date d'expiration + la grâce est dépassée. `$1` vaut le nombre
+ * de jours de grâce. Le statut stocké n'intervient pas : un essai expiré
+ * verrouille comme un abonnement payé épuisé, sans transition en base.
+ */
+export const LECTURE_SEULE_SQL =
+  `(date_expiration IS NOT NULL AND date_expiration + ($1 || ' days')::interval < CURRENT_DATE)`;
+
+/**
+ * Vrai si l'église (ou sa mère, pour une annexe) est en lecture seule.
+ * Sans ligne d'abonnement, l'église est considérée active (défaut
+ * « vierge » de GET /moi/abonnement) : jamais verrouillée.
+ * Église inconnue : faux, `requireAuth` répondra 401 ensuite.
+ */
+export async function estLectureSeule(
+  db: Pool | PoolClient,
+  churchId: string,
+): Promise<boolean> {
+  const { rows: racines } = await db.query<{ id: string }>(
+    `WITH RECURSIVE ancetres AS (
+       SELECT id, parent_church_id FROM churches WHERE id = $1
+       UNION ALL
+       SELECT c.id, c.parent_church_id FROM churches c
+         JOIN ancetres a ON c.id = a.parent_church_id
+     )
+     SELECT id FROM ancetres WHERE parent_church_id IS NULL LIMIT 1`,
+    [churchId],
+  );
+  if (racines.length === 0) return false;
+  const { rows } = await db.query<{ lecture_seule: boolean }>(
+    `SELECT ${LECTURE_SEULE_SQL} AS lecture_seule
+       FROM abonnements WHERE church_id = $2`,
+    [String(GRACE_JOURS), racines[0].id],
+  );
+  return rows.length > 0 && rows[0].lecture_seule === true;
+}
+
+/**
+ * Crée la ligne d'essai d'une nouvelle église : statut 'essai', début
+ * aujourd'hui, expiration dans 30 jours. Idempotente (ON CONFLICT).
+ * À appeler dans la transaction de création de l'église.
+ */
+export async function creerEssai(
+  client: PoolClient,
+  churchId: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO abonnements
+       (church_id, plan, duree_annees, montant_fcfa, statut,
+        date_debut, date_expiration)
+     VALUES ($1, 'annuel', 1, $2, 'essai',
+             CURRENT_DATE, CURRENT_DATE + $3::integer)
+     ON CONFLICT (church_id) DO NOTHING`,
+    [churchId, MONTANT_ANNUEL_FCFA, ESSAI_JOURS],
+  );
+}
+
+// Méthodes HTTP qui écrivent : refusées en lecture seule.
+const METHODES_ECRITURE = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+// Préfixes toujours ouverts en écriture, même en lecture seule :
+// - /auth/ : connexion, inscription, rafraîchissement, mot de passe,
+//   changement d'église active (gestion de session, pas du contenu) ;
+// - /webhooks/ : notifications des moyens de paiement (sans jeton) ;
+// - /plateforme/ : gestion de la plateforme par le super admin ;
+// - /moi/abonnement : validation d'un code promo, et futurs paiements
+//   d'abonnement, pour débloquer ;
+// - /paiements/ : exécution d'un paiement (dons, cotisations).
+const PREFIXES_EXEMPTES = [
+  "/auth/",
+  "/webhooks/",
+  "/plateforme/",
+  "/moi/abonnement",
+  "/paiements/",
+];
+
+/** Vrai si le chemin de route reste ouvert en écriture en lecture seule. */
+export function estRouteExemptee(chemin: string): boolean {
+  if (PREFIXES_EXEMPTES.some((prefixe) => chemin.startsWith(prefixe))) {
+    return true;
+  }
+  // /eglises/:id/paiements... : configuration et test des moyens de
+  // paiement de l'église.
+  return chemin.split("/").includes("paiements");
+}
+
+/**
+ * preHandler global (point O) : refuse les écritures quand l'église de
+ * la session (ou sa mère) est en lecture seule, avec 403 `lecture_seule`.
+ * Les lectures passent toujours. Sans jeton, ou jeton invalide, on laisse
+ * passer : `requireAuth` répondra 401 ensuite. Le secret JWT est lu par
+ * `lireSecret`, à chaque requête, pour ne pas le résoudre au démarrage
+ * (le serveur doit démarrer sans lui, comme aujourd'hui).
+ */
+export function requireEcritureAutorisee(
+  db: Pool,
+  lireSecret: () => string,
+) {
+  return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    if (!METHODES_ECRITURE.has(req.method)) return;
+    const chemin = req.routeOptions?.url ?? req.url;
+    if (estRouteExemptee(chemin)) return;
+    const autorisation = req.headers.authorization ?? "";
+    if (!autorisation.startsWith("Bearer ")) return;
+    let contenu: unknown;
+    try {
+      contenu = jwt.verify(autorisation.slice(7), lireSecret());
+    } catch {
+      return;
+    }
+    const egliseId = (contenu as { churchId?: string }).churchId;
+    if (!egliseId) return;
+    if (await estLectureSeule(db, egliseId)) {
+      reply.code(403).send({
+        error: "lecture_seule",
+        message:
+          "Abonnement expiré : l'application est en lecture seule. Renouvelez l'abonnement pour écrire de nouveau.",
+      });
+    }
+  };
+}

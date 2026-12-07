@@ -6,6 +6,7 @@ import { z } from "zod";
 import { decryptSecret } from "./paiements_crypto.js";
 import { seedPostesPrevisibles } from "./postes_previsibles.js";
 import { verifierCodeTOTP } from "./totp.js";
+import { creerEssai } from "./lecture_seule.js";
 
 // ---------------------------------------------------------------------------
 // Constantes (mêmes règles que SanteCI Connect)
@@ -626,6 +627,11 @@ export async function registerChurch(
       [code, codeFidele, eglise.name, eglise.city, eglisePhone, eglise.email ?? null],
     );
     const church = churchRows[0];
+
+    // Essai gratuit 30 jours (point O) : la nouvelle église naît avec
+    // une ligne d'abonnement 'essai' ; après l'expiration + 30 jours
+    // de grâce, le serveur la met en lecture seule (voir lecture_seule.ts).
+    await creerEssai(client, church.id);
 
     // Départements, fonctions et postes pré-enregistrés (listes par défaut).
     await seedCatalogues(client, church.id);
