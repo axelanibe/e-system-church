@@ -66,7 +66,7 @@ jobs:
           # contraintes violées par les données de test). Réparation à
           # prévoir dans une tranche à part ; ne pas les réintroduire
           # silencieusement dans la boucle.
-          EXCLUS="test-abonnements-p3.mjs test-espace-fidele-p1.mjs test-lot-b-t1-rbac.mjs test-nettoyage-test.mjs test-plan-comptable.mjs test-rattachement-body-json.mjs test-rendez-vous-p4.mjs test-suppression-eglise.mjs test-sycebnl-p6.mjs"
+          EXCLUS="test-espace-fidele-p1.mjs test-lot-b-t1-rbac.mjs test-nettoyage-test.mjs test-plan-comptable.mjs test-rattachement-body-json.mjs test-rendez-vous-p4.mjs test-suppression-eglise.mjs test-sycebnl-p6.mjs"
           for test in server/test-*.mjs; do
             case " $EXCLUS " in *" $(basename "$test") "*) echo "exclu (échec préexistant) : $test"; continue;; esac
             echo "== $test"
