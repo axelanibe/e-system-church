@@ -222,8 +222,9 @@ void main() {
       await _pomper(tester, const ModulesScreen());
       await _defilerJusqua(tester, find.text('Départements'));
       expect(find.text('Tous les modules'), findsNothing);
-      // Carte blanche, pastille 40x40 #F3EEFA, icône 18 px violette,
-      // chevron à droite 16 px (maquette Charismatic, point 9).
+      // Carte blanche, pastille 40x40 couleur à 10 %, icône 20 px
+      // violette, chevron à droite 16 px (maquette Refonte UI,
+      // web29 : la pastille est la couleur de l'icône à 10 %).
       final tuile = find.byWidgetPredicate(
         (w) =>
             w is Container &&
@@ -236,7 +237,7 @@ void main() {
             w is Container &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).color ==
-                PaletteAdmin.surfaceDouce,
+                PaletteAdmin.violet.withValues(alpha: 0.1),
       );
       expect(pastille, findsWidgets);
       expect(

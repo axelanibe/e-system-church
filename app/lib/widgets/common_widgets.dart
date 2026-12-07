@@ -91,8 +91,10 @@ class AppError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline,
-                size: 48, color: Theme.of(context).colorScheme.error),
+            IconeLucide(
+                nom: 'circle-alert',
+                taille: 48,
+                couleur: Theme.of(context).colorScheme.error),
             const SizedBox(height: 12),
             Text(messageErreurSimple(message), textAlign: TextAlign.center),
             if (onRetry != null) ...[
@@ -124,10 +126,10 @@ class BandeauLectureSeule extends StatelessWidget {
       color: PaletteAdmin.orClair,
       child: Row(
         children: [
-          const Icon(
-            Icons.lock_outline,
-            size: 18,
-            color: PaletteAdmin.ambre,
+          const IconeLucide(
+            nom: 'lock',
+            taille: 18,
+            couleur: PaletteAdmin.ambre,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -382,7 +384,7 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = Card(
       child: Padding(
-        // Vertical 12 : la pastille d'icône de 28 px tient dans
+        // Vertical 12 : la pastille d'icône de 32 px tient dans
         // les grilles plates (ratio 1,9) sans débordement.
         padding:
             const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
@@ -412,17 +414,17 @@ class StatCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  width: 28,
-                  height: 28,
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
                     color: (color ?? PaletteAdmin.violet)
                         .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: iconeLucide != null
                       ? IconeLucide(
                           nom: iconeLucide!,
-                          taille: 14,
+                          taille: 17,
                           couleur: color ?? PaletteAdmin.violet,
                         )
                       : Icon(

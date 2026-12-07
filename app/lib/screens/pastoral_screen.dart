@@ -215,15 +215,12 @@ class _PastoralScreenState extends State<PastoralScreen> {
                     icone: 'route',
                     libelle: 'Parcours',
                     couleurIcone: PaletteAdmin.violet,
-                    couleurFond: PaletteAdmin.surfaceDouce,
                     onTap: () => _nouveau(1),
                   ),
                   _celluleAction(
                     icone: 'home',
                     libelle: 'Visite',
                     couleurIcone: PaletteAdmin.vert,
-                    // Vert très clair de la maquette (emerald-50).
-                    couleurFond: const Color(0xFFECFDF5),
                     onTap: () => _nouveau(2),
                   ),
                 ],
@@ -235,15 +232,12 @@ class _PastoralScreenState extends State<PastoralScreen> {
                     icone: 'heart-handshake',
                     libelle: 'Accompagnement',
                     couleurIcone: PaletteAdmin.or,
-                    // Violet très clair de la maquette (purple-50).
-                    couleurFond: const Color(0xFFFAF5FF),
                     onTap: () => _nouveau(3),
                   ),
                   _celluleAction(
                     icone: 'calendar-heart',
                     libelle: 'Événements de vie',
                     couleurIcone: PaletteAdmin.ambre,
-                    couleurFond: PaletteAdmin.orClair,
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -262,12 +256,13 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }
 
   /// Une cellule de la carte Actions pastorales : pastille 36 px
-  /// avec l'icône, libellé 11 px centré sur 2 lignes au maximum.
+  /// (couleur de l'icône à 10 % d'opacité, maquette Refonte UI,
+  /// web29) avec l'icône, libellé 11 px centré sur 2 lignes au
+  /// maximum.
   Widget _celluleAction({
     required String icone,
     required String libelle,
     required Color couleurIcone,
-    required Color couleurFond,
     required VoidCallback onTap,
   }) {
     return Expanded(
@@ -280,7 +275,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: couleurFond,
+                color: couleurIcone.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: IconeLucide(nom: icone, taille: 18, couleur: couleurIcone),

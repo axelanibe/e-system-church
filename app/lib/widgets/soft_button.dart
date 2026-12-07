@@ -8,23 +8,30 @@ class BoutonDoux extends StatelessWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
 
+  /// Icône widget (SVG [IconeLucide] de la maquette) : quand elle
+  /// est donnée, elle remplace [icon].
+  final Widget? icone;
+
   const BoutonDoux({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
+    this.icone,
   });
 
   @override
   Widget build(BuildContext context) {
-    final button = icon == null
+    final iconWidget =
+        icone ?? (icon == null ? null : Icon(icon));
+    final button = iconWidget == null
         ? FilledButton(
             onPressed: onPressed,
             child: Text(label),
           )
         : FilledButton.icon(
             onPressed: onPressed,
-            icon: Icon(icon),
+            icon: iconWidget,
             label: Text(label),
           );
     return SizedBox(width: double.infinity, child: button);
