@@ -31,8 +31,8 @@ jobs:
       - run: flutter analyze
       - name: Préparer la signature de publication
         run: |
-          openssl enc -d -aes-256-cbc -pbkdf2 -in ../android/upload-keystore.jks.enc -out ../android/upload-keystore.jks -pass pass:"$ANDROID_KEYSTORE_DECRYPT_PASSWORD"
-          cat > ../android/key.properties <<EOF
+          openssl enc -d -aes-256-cbc -pbkdf2 -in android/upload-keystore.jks.enc -out android/upload-keystore.jks -pass pass:"$ANDROID_KEYSTORE_DECRYPT_PASSWORD"
+          cat > android/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
