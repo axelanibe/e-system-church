@@ -2,6 +2,11 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import {
+  ESSAI_JOURS,
+  GRACE_JOURS,
+  LECTURE_SEULE_SQL,
+} from "../lecture_seule.js";
 
 /**
  * Tranche P3 — Mon abonnement : abonnement annuel de l'église mère
@@ -21,8 +26,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 // Tarifs validés par Axel le 12 novembre 2026, remises déjà incluses.
 const TARIFS: Record<number, number> = { 1: 200000, 3: 540000, 10: 1600000 };
-const ESSAI_JOURS = 30;
-const GRACE_JOURS = 30;
+// Durées d'essai et de grâce : voir lecture_seule.ts (point O).
 
 const codePromoSchema = z.object({
   code: z.string().min(1).max(50),
@@ -69,9 +73,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
         const { rows } = await db.query(
           `SELECT plan, duree_annees, montant_fcfa, statut,
                   date_debut, date_expiration,
-                  (statut = 'expire' AND date_expiration IS NOT NULL
-                     AND date_expiration + ($1 || ' days')::interval
-                         < CURRENT_DATE) AS lecture_seule
+                  ${LECTURE_SEULE_SQL} AS lecture_seule
              FROM abonnements WHERE church_id = $2`,
           [String(GRACE_JOURS), mere.id],
         );
