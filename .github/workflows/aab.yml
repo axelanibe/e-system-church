@@ -1,0 +1,51 @@
+# e-System Church — AAB signée pour Play Store
+# Construction de l'Android App Bundle par GitHub Actions, déclenchement manuel seulement.
+# Signature de publication : le keystore chiffré est dans le dépôt
+# (app/android/upload-keystore.jks.enc, AES-256), le mot de passe
+# de déchiffrement et les mots de passe du keystore sont dans les
+# secrets GitHub (ANDROID_KEYSTORE_DECRYPT_PASSWORD,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD).
+# La version vient de pubspec.yaml.
+# L'AAB est téléversée dans Play Console, pas publiée directement.
+name: AAB
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+          cache-key: 'flutter-3.47.9-:os:-:channel:-:arch:'
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze
+      - name: Préparer la signature de publication
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in ../android/upload-keystore.jks.enc -out ../android/upload-keystore.jks -pass pass:"$ANDROID_KEYSTORE_DECRYPT_PASSWORD"
+          cat > ../android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+        env:
+          ANDROID_KEYSTORE_DECRYPT_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_DECRYPT_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - run: flutter build appbundle --flavor prod --release --verbose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e-system-church-aab
+          path: app/build/app/outputs/bundle/prodRelease/*.aab
+          retention-days: 14
