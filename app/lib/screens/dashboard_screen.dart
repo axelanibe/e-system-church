@@ -959,9 +959,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 StatCard(
                                   label: 'Nouveaux membres',
                                   value: '${data.nouveauxMembres}',
-                                  iconeLucide: 'heart-handshake',
+                                  iconeLucide: 'heart',
                                   tailleValeur: 22,
-                                  color: PaletteAdmin.or,
+                                  color: PaletteAdmin.rose,
                                   variation: texteVariation(
                                       data.nouveauxMembres,
                                       data.nouveauxMembresPrecedents),
@@ -1122,8 +1122,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       icone: 'calendar-plus',
                                       titre: 'Culte',
                                       couleur: PaletteAdmin.violet,
-                                      couleurPastille:
-                                          PaletteAdmin.surfaceDouce,
                                       onTap: () => ouvrirNouveauCulte(context),
                                     ),
                                   if (state.canManageFinances)
@@ -1131,8 +1129,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       icone: 'plus-circle',
                                       titre: 'Dîme / Don',
                                       couleur: PaletteAdmin.vert,
-                                      couleurPastille:
-                                          PaletteAdmin.fondVert,
                                       onTap: () => _ouvrir(
                                           context,
                                           const ContributionFormScreen(
@@ -1143,8 +1139,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       icone: 'qr-code',
                                       titre: 'Check-in',
                                       couleur: PaletteAdmin.ambre,
-                                      couleurPastille:
-                                          PaletteAdmin.orClair,
                                       onTap: () => _ouvrir(
                                           context, const PresencesScreen()),
                                     ),
@@ -1153,8 +1147,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       icone: 'megaphone',
                                       titre: 'Annonce',
                                       couleur: PaletteAdmin.violet,
-                                      couleurPastille:
-                                          PaletteAdmin.surfaceDouce,
                                       onTap: () => diffuserAnnonce(context),
                                     ),
                                 ],
@@ -1274,7 +1266,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 BoutonDoux(
                                   label:
                                       'Envoyer un rapport à mon église mère',
-                                  icon: Icons.email_outlined,
+                                  icone: const IconeLucide(
+                                      nom: 'mail', taille: 18),
                                   onPressed: () {
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
@@ -1376,10 +1369,10 @@ class _CarteAttention extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.warning_amber_outlined,
-                color: PaletteAdmin.or,
-                size: 20,
+              const IconeLucide(
+                nom: 'circle-alert',
+                taille: 20,
+                couleur: PaletteAdmin.or,
               ),
               const SizedBox(width: AppSpacing.xs),
               Text(
@@ -1457,21 +1450,20 @@ class _GrilleCartes extends StatelessWidget {
   }
 }
 
-/// Une action rapide (maquette, point 14) : carte blanche,
-/// icône 16 px dans une pastille 36 px colorée par action,
-/// libellé 11 px centré. Toute la carte est cliquable.
+/// Une action rapide (maquette Refonte UI, web29) : carte blanche,
+/// icône 21 px dans une pastille 44 px (couleur à 10 % d'opacité,
+/// comme la maquette), libellé 11 px centré. Toute la carte est
+/// cliquable.
 class _ActionRapide extends StatelessWidget {
   final String icone;
   final String titre;
   final Color couleur;
-  final Color couleurPastille;
   final VoidCallback onTap;
 
   const _ActionRapide({
     required this.icone,
     required this.titre,
     required this.couleur,
-    required this.couleurPastille,
     required this.onTap,
   });
 
@@ -1488,14 +1480,14 @@ class _ActionRapide extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: couleurPastille,
-                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  color: couleur.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppRadii.lg),
                 ),
                 child: IconeLucide(
-                    nom: icone, couleur: couleur, taille: 16),
+                    nom: icone, couleur: couleur, taille: 21),
               ),
               const SizedBox(height: 6),
               Text(

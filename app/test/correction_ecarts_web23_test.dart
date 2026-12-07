@@ -125,14 +125,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Lot icônes Lucide : les 4 KPI portent l'icône Lucide de la
-      // maquette (users, user-check, sparkles, heart-handshake),
-      // plus aucune MaterialIcons.
+      // Lot icônes maquette Refonte UI (web29) : les 4 KPI portent
+      // l'icône Lucide de la maquette (users, user-check, sparkles,
+      // heart), plus aucune MaterialIcons.
       for (final nom in [
         'users',
         'user-check',
         'sparkles',
-        'heart-handshake',
+        'heart',
       ]) {
         expect(
           find.byWidgetPredicate((w) => w is IconeLucide && w.nom == nom),

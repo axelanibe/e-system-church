@@ -310,7 +310,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(16, 24, 16, 16),
                     child: EmptyState(
-                      icon: Icons.search_off_outlined,
+                      icone: IconeLucide(nom: 'search-x'),
                       message: 'Aucun module ne correspond à votre recherche.',
                     ),
                   ),
@@ -408,6 +408,14 @@ class _ModulesScreenState extends State<ModulesScreen> {
     String description,
     String icone,
   ) {
+    // Maquette Refonte UI (web29) : couleur de l'icône par module
+    // (Suivi pastoral vert, Prières ambre, les autres violet),
+    // pastille = couleur à 10 % d'opacité.
+    final couleurIcone = switch (icone) {
+      'heart-handshake' => PaletteAdmin.vert,
+      'flame' => PaletteAdmin.ambre,
+      _ => PaletteAdmin.violet,
+    };
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -425,13 +433,13 @@ class _ModulesScreenState extends State<ModulesScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: PaletteAdmin.surfaceDouce,
-                  borderRadius: BorderRadius.circular(10),
+                  color: couleurIcone.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: IconeLucide(
                   nom: icone,
-                  taille: 18,
-                  couleur: PaletteAdmin.violet,
+                  taille: 20,
+                  couleur: couleurIcone,
                 ),
               ),
               const SizedBox(width: 12),
