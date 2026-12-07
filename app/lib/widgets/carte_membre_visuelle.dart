@@ -39,6 +39,14 @@ class CarteMembreVisuelle extends StatelessWidget {
     this.vertical = false,
   });
 
+  /// Deux initiales (prénom + nom), comme le héros et la maquette.
+  String _initiales(String nom) {
+    final mots = nom.trim().split(RegExp(r'\s+'));
+    final lettres = mots.where((m) => m.isNotEmpty).take(2).map((m) => m[0]);
+    final initiales = lettres.join().toUpperCase();
+    return initiales.isEmpty ? '?' : initiales;
+  }
+
   @override
   Widget build(BuildContext context) {
     final eglise = context.read<AppState>().church;
@@ -47,7 +55,7 @@ class CarteMembreVisuelle extends StatelessWidget {
     // la ligne « Annexe » s'affiche alors, sans migration.
     final estAnnexe = eglise?.parentChurchId != null;
     if (vertical) {
-      return _passVertical(context, nomEglise, estAnnexe, eglise?.code);
+      return _passVertical(context, nomEglise, eglise?.code);
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -56,7 +64,12 @@ class CarteMembreVisuelle extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF2A0059), Color(0xFF3D0073)],
+            colors: [
+              PaletteMembre.violetRoyal,
+              PaletteMembre.degradeSecondaire,
+              PaletteMembre.accent,
+            ],
+            stops: [0, 0.55, 1],
           ),
         ),
         child: Column(
@@ -107,7 +120,7 @@ class CarteMembreVisuelle extends StatelessWidget {
                             Text(
                               'Matricule : ${member.matricule}',
                               style: AppTheme.styleCode.copyWith(
-                                color: AppTheme.or,
+                                color: PaletteMembre.or,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -121,15 +134,15 @@ class CarteMembreVisuelle extends StatelessWidget {
                         height: 40,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppTheme.violetProfond,
+                          color: PaletteMembre.violetRoyal,
                           borderRadius: BorderRadius.circular(11),
                           border:
-                              Border.all(color: AppTheme.or, width: 2),
+                              Border.all(color: PaletteMembre.or, width: 2),
                         ),
                         child: const Text(
                           'ESC',
                           style: TextStyle(
-                            color: AppTheme.or,
+                            color: PaletteMembre.or,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -217,7 +230,7 @@ class CarteMembreVisuelle extends StatelessWidget {
                 ],
               ),
             ),
-            Container(height: 6, color: AppTheme.or),
+            Container(height: 6, color: PaletteMembre.or),
           ],
         ),
       ),
@@ -231,7 +244,6 @@ class CarteMembreVisuelle extends StatelessWidget {
   Widget _passVertical(
     BuildContext context,
     String? nomEglise,
-    bool estAnnexe,
     String? codeEglise,
   ) {
     final church = context.read<AppState>().church;
@@ -255,6 +267,7 @@ class CarteMembreVisuelle extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            clipBehavior: Clip.antiAlias,
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -267,63 +280,86 @@ class CarteMembreVisuelle extends StatelessWidget {
                 stops: [0, 0.55, 1],
               ),
             ),
-            child: Column(
+            child: Stack(
               children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: PaletteMembre.or,
-                      width: 2,
+                // Lueur or radiale en haut à droite (maquette
+                // pass-head::after) : cercle 150 px, or 0,4 vers
+                // transparent, comme le héros.
+                Positioned(
+                  right: -50,
+                  top: -60,
+                  child: Container(
+                    width: 150,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          PaletteMembre.or.withValues(alpha: 0.4),
+                          PaletteMembre.or.withValues(alpha: 0),
+                        ],
+                        stops: const [0, 0.68],
+                      ),
                     ),
-                    color: Colors.white.withValues(alpha: 0.12),
-                    image: member.photoUrl != null
-                        ? DecorationImage(
-                            image: NetworkImage(member.photoUrl!),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
                   ),
-                  alignment: Alignment.center,
-                  child: member.photoUrl == null
-                      ? Text(
-                          member.fullName.isNotEmpty
-                              ? member.fullName[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(
-                            fontSize: 19,
+                ),
+                Column(
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: PaletteMembre.or,
+                          width: 2,
+                        ),
+                        color: Colors.white.withValues(alpha: 0.12),
+                        image: member.photoUrl != null
+                            ? DecorationImage(
+                                image: NetworkImage(member.photoUrl!),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: member.photoUrl == null
+                          ? Text(
+                              _initiales(member.fullName),
+                              style: const TextStyle(
+                                fontSize: 19,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      member.fullName,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
+                            fontSize: 18,
                           ),
-                        )
-                      : null,
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  member.fullName,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${member.matricule}'
-                  '${church?.isMere == true ? ' · Église mère' : ''}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${member.matricule}'
+                      '${church?.isMere == true ? ' · Église mère' : ''}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -336,8 +372,6 @@ class CarteMembreVisuelle extends StatelessWidget {
                   _lignePass(context, 'Église', nomEglise),
                 if (codeEglise != null && codeEglise.isNotEmpty)
                   _lignePass(context, 'Code église', codeEglise),
-                if (estAnnexe && nomEglise != null)
-                  _lignePass(context, 'Annexe', '$nomEglise · $codeEglise'),
                 if (member.createdAt != null)
                   _lignePass(
                     context,

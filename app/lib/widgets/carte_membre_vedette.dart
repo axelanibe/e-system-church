@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../services/preferences_locales.dart';
 
@@ -144,11 +145,7 @@ class CarteMembreVedette extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
-                                    Icons.church_outlined,
-                                    size: 12,
-                                    color: PaletteMembre.orSurViolet,
-                                  ),
+                                  const IconeLucide(nom: 'church', taille: 12, couleur: PaletteMembre.orSurViolet),
                                   const SizedBox(width: 5),
                                   Text(
                                     'Église mère',
@@ -271,11 +268,7 @@ class CarteMembreVedette extends StatelessWidget {
                                   ),
                             ),
                             const SizedBox(width: 2),
-                            const Icon(
-                              Icons.chevron_right,
-                              size: 15,
-                              color: PaletteMembre.or,
-                            ),
+                            const IconeLucide(nom: 'chevron-right', taille: 15, couleur: PaletteMembre.or),
                           ],
                         ),
                       ),
@@ -313,11 +306,7 @@ class _BoutonQr extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.qr_code_2_outlined,
-                size: 22,
-                color: PaletteMembre.violetRoyal,
-              ),
+              IconeLucide(nom: 'qr-code', taille: 22, couleur: PaletteMembre.violetRoyal),
               Text(
                 'QR',
                 style: TextStyle(

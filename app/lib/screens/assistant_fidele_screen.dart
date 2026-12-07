@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/cultes.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -345,7 +346,7 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
                   width: 48,
                   height: 48,
                   child: IconButton(
-                    icon: const Icon(Icons.send),
+                    icon: const IconeLucide(nom: 'send'),
                     tooltip: 'Envoyer',
                     color: Colors.white,
                     style: IconButton.styleFrom(

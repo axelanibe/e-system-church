@@ -188,9 +188,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'La carte affiche le visuel seul : photo, nom, matricule, '
-                    'établissement et QR. Les modifications se font depuis le '
-                    'profil.',
+                    'Présentez ce QR à l’entrée pour la vérification de présence.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/us_restantes.dart';
 import '../services/preferences_locales.dart';
 import '../services/t12_strings.dart';
@@ -91,7 +92,7 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
         title: Text(t.transparence),
         actions: [
           IconButton(
-            icon: const Icon(Icons.calendar_month_outlined),
+            icon: const IconeLucide(nom: 'calendar-days'),
             tooltip: _periode,
             onPressed: _choisirPeriode,
           ),
@@ -160,7 +161,7 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
                       child: StatCard(
                         label: t.recettes,
                         value: formatMontant(d.totalRecettesFcfa, devise),
-                        icon: Icons.trending_up,
+                        iconeLucide: 'trending-up',
                         color: AppTheme.violetProfond,
                       ),
                     ),
@@ -169,7 +170,7 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
                       child: StatCard(
                         label: t.depenses,
                         value: formatMontant(d.totalDepensesFcfa, devise),
-                        icon: Icons.trending_down,
+                        iconeLucide: 'trending-down',
                         color: AppTheme.rougeErreur,
                       ),
                     ),
@@ -179,7 +180,7 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
                 StatCard(
                   label: t.solde,
                   value: formatMontant(d.soldeFcfa, devise),
-                  icon: Icons.account_balance_wallet_outlined,
+                  iconeLucide: 'wallet',
                   color: d.soldeFcfa < 0
                       ? AppTheme.rougeErreur
                       : AppTheme.violetProfond,

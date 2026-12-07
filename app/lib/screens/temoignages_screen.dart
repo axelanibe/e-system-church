@@ -125,7 +125,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
           }
           if (snapshot.hasError) {
             return EmptyState(
-              icon: Icons.error_outline,
+              icone: const IconeLucide(nom: 'circle-alert', taille: 22),
               message: 'Impossible de charger les témoignages.',
               actionLabel: 'Réessayer',
               onAction: _recharger,
@@ -165,7 +165,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
                         IconButton(
                           tooltip: 'Supprimer',
                           onPressed: _actionEnCours ? null : () => _supprimer(t),
-                          icon: const Icon(Icons.delete_outlined),
+                          icon: const IconeLucide(nom: 'trash-2'),
                         ),
                         TextButton(
                           onPressed: _actionEnCours
@@ -203,7 +203,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
                         IconButton(
                           tooltip: 'Supprimer',
                           onPressed: () => _supprimer(t),
-                          icon: const Icon(Icons.delete_outlined),
+                          icon: const IconeLucide(nom: 'trash-2'),
                         ),
                       ],
                     ),
@@ -335,11 +335,7 @@ class _CarteTemoignage extends StatelessWidget {
                     ),
                   ),
                   if (t.estVideo || t.estAudio)
-                    const Icon(
-                      Icons.play_circle_outlined,
-                      color: PaletteAdmin.violet,
-                      size: 28,
-                    ),
+                    const IconeLucide(nom: 'circle-play', taille: 28, couleur: PaletteAdmin.violet),
                 ],
               ),
               if (t.texte.isNotEmpty) ...[

@@ -17,7 +17,6 @@ class FideleHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const FideleHomeContenu(
       titreOutils: 'Actions rapides',
-      priereAvantCamps: false,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../models/profil.dart';
 import '../state/app_state.dart';
@@ -210,7 +211,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back, size: 18),
+                    icon: const IconeLucide(nom: 'arrow-left', taille: 18),
                     label: const Text(
                       'Retour au menu',
                       style: TextStyle(fontSize: 13.5),
@@ -231,10 +232,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                         children: [
                           Row(
                             children: [
-                              const Icon(
-                                Icons.check_circle_outline,
-                                color: AppTheme.orFonce,
-                              ),
+                              const IconeLucide(nom: 'check-circle-2', couleur: AppTheme.orFonce),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -303,7 +301,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           onPressed: _choisirDate,
-                          icon: const Icon(Icons.calendar_month_outlined),
+                          icon: const IconeLucide(nom: 'calendar-days'),
                           label: Text(_dateTexte, style: const TextStyle(fontSize: 13.5)),
                         ),
                         const SizedBox(height: 12),

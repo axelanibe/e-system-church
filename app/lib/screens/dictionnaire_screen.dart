@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/bible.dart';
@@ -15,7 +16,12 @@ import '../widgets/common_widgets.dart';
 class DictionnaireScreen extends StatefulWidget {
   final String langue; // fra | eng
 
-  const DictionnaireScreen({super.key, this.langue = 'fra'});
+  /// Sans barre (tiroir de la Bible) : le contenu seul, sans
+  /// Scaffold ni AppBar. Vrai par défaut pour l'usage en écran.
+  final bool avecBarre;
+
+  const DictionnaireScreen(
+      {super.key, this.langue = 'fra', this.avecBarre = true});
 
   @override
   State<DictionnaireScreen> createState() => _DictionnaireScreenState();
@@ -53,61 +59,63 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
   @override
   Widget build(BuildContext context) {
     final enFrancais = widget.langue == 'fra';
+    final contenu = ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  enFrancais
+                      ? 'Dictionnaire biblique en français (Aquifer Open '
+                          'Bible Dictionary). Cherchez une personne, un '
+                          'lieu ou un terme.'
+                      : 'Bible dictionary in English (Aquifer Open Bible '
+                          'Dictionary). Search for a person, a place or a '
+                          'term.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _rechercheController,
+                  decoration: InputDecoration(
+                    labelText: enFrancais
+                        ? 'Rechercher un mot (ex. Moïse)'
+                        : 'Search for a word (e.g. Moses)',
+                    prefixIcon: const IconeLucide(nom: 'search'),
+                  ),
+                  textInputAction: TextInputAction.search,
+                  onChanged: (v) => _recherche = v,
+                  onSubmitted: (_) => _lancerRecherche(),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: _lancerRecherche,
+                    icon: const IconeLucide(nom: 'search'),
+                    label: const Text('Rechercher'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (_resultatsFuture != null && _articleChoisi == null)
+                  _resultatsRecherche(),
+                if (_articleChoisi != null) _detailArticle(_articleChoisi!),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    if (!widget.avecBarre) return contenu;
     return Scaffold(
       appBar: AppBar(
           title: Text(
               'Dictionnaire biblique (${enFrancais ? 'français' : 'anglais'})')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    enFrancais
-                        ? 'Dictionnaire biblique en français (Aquifer Open '
-                            'Bible Dictionary). Cherchez une personne, un '
-                            'lieu ou un terme.'
-                        : 'Bible dictionary in English (Aquifer Open Bible '
-                            'Dictionary). Search for a person, a place or a '
-                            'term.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _rechercheController,
-                    decoration: InputDecoration(
-                      labelText: enFrancais
-                          ? 'Rechercher un mot (ex. Moïse)'
-                          : 'Search for a word (e.g. Moses)',
-                      prefixIcon: const Icon(Icons.search),
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onChanged: (v) => _recherche = v,
-                    onSubmitted: (_) => _lancerRecherche(),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      onPressed: _lancerRecherche,
-                      icon: const Icon(Icons.search),
-                      label: const Text('Rechercher'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_resultatsFuture != null && _articleChoisi == null)
-                    _resultatsRecherche(),
-                  if (_articleChoisi != null) _detailArticle(_articleChoisi!),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      body: contenu,
     );
   }
 
@@ -120,14 +128,14 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
         }
         if (snapshot.hasError) {
           return EmptyState(
-            icon: Icons.error_outline,
+            icone: const IconeLucide(nom: 'circle-alert', taille: 22),
             message: 'Recherche impossible : ${snapshot.error}',
           );
         }
         final resultats = snapshot.data ?? [];
         if (resultats.isEmpty) {
           return const EmptyState(
-            icon: Icons.search_off_outlined,
+            icone: IconeLucide(nom: 'search-x', taille: 22),
             message: 'Aucun article trouvé.',
           );
         }
@@ -146,7 +154,7 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const IconeLucide(nom: 'chevron-right'),
                     onTap: () => _ouvrirArticle(a),
                   ),
                 )),
@@ -164,7 +172,7 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
           children: [
             TextButton.icon(
               onPressed: () => setState(() => _articleChoisi = null),
-              icon: const Icon(Icons.arrow_back),
+              icon: const IconeLucide(nom: 'arrow-left'),
               label: const Text('Retour aux résultats'),
             ),
           ],

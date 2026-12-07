@@ -108,7 +108,7 @@ void main() {
       final jour = DateTime.now().toUtc().add(const Duration(days: 1));
       api.definirCultes([_culteServeurUtc(jour)]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Culte du dimanche EXEMPLE'), findsOneWidget);
       expect(find.textContaining(_heureAffichee(jour)), findsOneWidget);
       expect(find.textContaining(_heureAffichee(jour, '09:00')), findsNothing);

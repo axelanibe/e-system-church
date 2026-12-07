@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -95,12 +96,12 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
               ButtonSegment(
                 value: 0,
                 label: Text('Secrétariat / Église'),
-                icon: Icon(Icons.church_outlined),
+                icon: IconeLucide(nom: 'church'),
               ),
               ButtonSegment(
                 value: 1,
                 label: Text('Groupes & Ministères'),
-                icon: Icon(Icons.groups_outlined),
+                icon: IconeLucide(nom: 'users'),
               ),
             ],
             selected: {_onglet},
@@ -139,7 +140,7 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
               child: Row(
                 children: [
                   const CircleAvatar(
-                    child: Icon(Icons.church_outlined),
+                    child: IconeLucide(nom: 'church'),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -192,9 +193,11 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Text(
-                              'Bonjour, bienvenue dans la messagerie de '
-                              'votre église. Écrivez votre message, le '
-                              'secrétariat vous répondra ici.',
+                              'Bonjour, bienvenue dans votre espace. '
+                              'Écrivez ici au secrétariat de votre église : '
+                              'attestations, questions sur les cotisations, '
+                              'sujets de prière. Les réponses se lisent dans '
+                              'l’application.',
                             ),
                           ),
                         ),
@@ -215,11 +218,6 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                                 },
                               ),
                           ],
-                        ),
-                        const SizedBox(height: 12),
-                        const EmptyState(
-                          icon: Icons.mail_outline,
-                          message: 'Aucun message.',
                         ),
                       ],
                     )
@@ -337,7 +335,7 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                                 color: PaletteMembre.violetRoyal,
                               ),
                             )
-                          : const Icon(Icons.send_outlined),
+                          : const IconeLucide(nom: 'send'),
                     ),
                   ),
                 ],
@@ -361,7 +359,7 @@ class _GroupesVides extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const EmptyState(
-      icon: Icons.groups_outlined,
+      icone: IconeLucide(nom: 'users', taille: 22),
       message: 'Aucun groupe pour le moment. Les groupes et ministères '
           'de votre église apparaîtront ici.',
     );

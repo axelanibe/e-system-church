@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/announcement.dart';
 import '../models/attestation.dart';
-import '../models/contribution.dart';
 import '../models/cultes.dart';
 import '../models/fidele.dart';
-import '../models/presences.dart';
 import '../screens/culte_detail_fidele_screen.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -24,43 +23,31 @@ import '../screens/cotisations_screen.dart';
 import '../screens/journal_screen.dart';
 import '../screens/mes_attestations_screen.dart';
 import '../screens/messagerie_liste_screen.dart';
-import '../screens/recherche_globale_screen.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../services/verset_du_jour.dart';
 
-/// Contenu partagé des deux écrans d'accueil fidèle (tranche 3,
-/// E-FI1) : « fidele-accueil » (onglet Accueil de la coquille
-/// fidèle) et « membre » (Espace membre, ouvert depuis Modules).
-/// Mêmes données, même chargement, mêmes sections, seul l'ordre
-/// des blocs et la section outils changent, selon la projection :
-/// - fidele-accueil : « Actions rapides », 3 outils (Ma Bible, Mes
-///   cotisations, Mon journal), camps et attestations avant Prière
-///   du jour et Sujet de prière privé. La Messagerie est en haut à
-///   droite de l’accueil, façon Messenger.
-/// - membre : « Actions rapides », 3 outils, Prière du jour et Sujet
-///   de prière privé avant camps et attestations.
-/// Contenu seul, sans Scaffold ni barre : la coquille fidèle
+/// Contenu de l'accueil fidèle (tranche 3, E-FI1) : « fidele-accueil »
+/// (onglet Accueil de la coquille fidèle) et « membre » (Espace membre,
+/// ouvert depuis Modules). Mêmes données, même chargement, mêmes
+/// sections, seul le titre des outils change selon la projection.
+/// Ordre refonte web28 : salutation (devise sous le nom, une seule
+/// fois), héros carte, Prochain culte, Activités, Actions rapides
+/// (4 tuiles dont Messagerie), Mon Parcours, Verset du jour (carte
+/// blanche, lien « Lire le chapitre »), Mon église en accordéons.
+/// Sans barre de recherche, sans Chiffres, sans formulaire Sujet de
+/// prière privé (les demandes passent par la Messagerie), sans devise
+/// en bas. Contenu seul, sans Scaffold ni barre : la coquille fidèle
 /// fournit l'écran et la barre du bas. En-tête, carte membre premium,
 /// prochain culte avec compte à rebours et « Je serai présent »,
-/// Mon Parcours, chiffres réels, Mes camps, Mes attestations,
-/// Prière du jour, Sujet de prière privé, devise. Rien d'inventé :
-/// que des données réelles, et des états vides chaleureux quand
-/// il n'y a rien.
+/// Mon Parcours, Verset du jour, Prière du jour, Mes camps,
+/// Mes attestations, Annonces. Rien d'inventé : que des données
+/// réelles, et des états vides chaleureux quand il n'y a rien.
 class FideleHomeContenu extends StatefulWidget {
   /// Titre de la section outils : « Mes accès » ou
   /// « Actions rapides ».
   final String titreOutils;
 
-  /// Conservé pour l'appelant : l'ordre des blocs est désormais fixé
-  /// par la maquette (écran 37), Prière du jour et Sujet de prière
-  /// privé avant Mes camps et Mes attestations, pour les deux écrans.
-  final bool priereAvantCamps;
-
-  const FideleHomeContenu({
-    super.key,
-    required this.titreOutils,
-    required this.priereAvantCamps,
-  });
+  const FideleHomeContenu({super.key, required this.titreOutils});
 
   @override
   State<FideleHomeContenu> createState() => _FideleHomeContenuState();
@@ -71,8 +58,6 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   late Future<MaCarte?> _carteFuture;
   late Future<List<Culte>> _cultesFuture;
   late Future<List<Activite>> _activitesFuture;
-  late Future<List<Presence>> _presencesFuture;
-  late Future<List<Contribution>> _contributionsFuture;
   late Future<List<Attestation>> _attestationsFuture;
   late Future<List<Announcement>> _annoncesFuture;
 
@@ -111,8 +96,6 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
         return !jour.isBefore(aujourdHui);
       }).toList();
     });
-    _presencesFuture = api.getMesPresences();
-    _contributionsFuture = api.getMesContributions();
     _attestationsFuture = api.getMesAttestations();
     _annoncesFuture = api.getMesAnnonces();
     // « Activités à venir » (V1, migration 039) : publiées à venir de
@@ -268,14 +251,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                     },
                   ),
                   const SizedBox(height: 8),
-                  _BarreRechercheAccueil(
-                    onOuvrir: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const RechercheGlobaleScreen(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SectionTitle(title: 'Prochain culte'),
                   _ProchainCulte(
                     future: _cultesFuture,
                     rsvpParCulte: _rsvpParCulte,
@@ -288,25 +264,6 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                     rsvpParActivite: _rsvpParActivite,
                     onBasculerPresence: _basculerPresenceActivite,
                   ),
-                  const SizedBox(height: 8),
-                  _ParcoursSection(future: _carteFuture),
-                  const SizedBox(height: 8),
-                  _ChiffresSection(
-                    presencesFuture: _presencesFuture,
-                    contributionsFuture: _contributionsFuture,
-                    attestationsFuture: _attestationsFuture,
-                  ),
-                  const SizedBox(height: 8),
-                  // Ordre maquette de refonte : Prochain culte,
-                  // Activités, Mon Parcours, chiffres, Verset du jour
-                  // et Prière du jour dans une seule bannière pliable,
-                  // Actions rapides, Sujet de prière privé, puis les
-                  // sections secondaires en accordéons sous « Mon
-                  // église », et la devise. Le Sujet de prière privé
-                  // reste sur l'accueil : c'est la seule entrée vers
-                  // le formulaire de prière, la coquille fidèle n'a
-                  // pas d'onglet Prière.
-                  const _VersetPriereBanniere(),
                   const SizedBox(height: 8),
                   SectionTitle(title: widget.titreOutils),
                   _GrilleOutils(
@@ -335,21 +292,34 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                         builder: (_) => const JournalScreen(),
                       ),
                     ),
+                    onMessagerie: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MessagerieListeScreen(),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  const SectionTitle(title: 'Sujet de prière privé'),
-                  _SujetPriereSection(profilFuture: _profilFuture),
+                  // Ordre refonte web28 : salutation, héros carte,
+                  // Prochain culte, Activités, Actions rapides,
+                  // Mon Parcours, Verset du jour (carte blanche),
+                  // Mon église en accordéons. Sans barre de recherche,
+                  // sans Chiffres, sans formulaire Sujet de prière
+                  // privé (les demandes passent par la Messagerie),
+                  // sans devise en bas (elle est sous le nom).
+                  _ParcoursSection(future: _carteFuture),
+                  const SizedBox(height: 8),
+                  const _VersetPriereBanniere(),
                   const SizedBox(height: 8),
                   const SectionTitle(title: 'Mon église'),
                   const _AccordeonMonEglise(
                     titre: 'Mes camps',
-                    icone: Icons.event_outlined,
+                    icone: 'calendar',
                     enfant: _CampsVide(),
                   ),
                   const SizedBox(height: 8),
                   _AccordeonMonEglise(
                     titre: 'Mes attestations',
-                    icone: Icons.receipt_long_outlined,
+                    icone: 'receipt',
                     enfant: _AttestationsResume(
                       future: _attestationsFuture,
                       onVoir: _voirMesAttestations,
@@ -358,18 +328,8 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                   const SizedBox(height: 8),
                   _AccordeonMonEglise(
                     titre: 'Annonces de mon église',
-                    icone: Icons.campaign_outlined,
+                    icone: 'megaphone',
                     enfant: _AnnoncesEgliseSection(future: _annoncesFuture),
-                  ),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: Text(
-                      'Tu es un don de Dieu',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: PaletteMembre.orTexte,
-                            fontSize: 12.5,
-                          ),
-                    ),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -383,9 +343,9 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
 }
 
 /// Salutation de l'accueil (refonte) : « Bonjour, Prénom », église
-/// et date d'adhésion, devise en or, et cloche de notification.
-/// Le profil et la carte sont chargés ici, l'en-tête de l'église
-/// ne dépend plus d'eux.
+/// et date d'adhésion, devise en or, et bouton Messagerie (bulle
+/// CP). Le profil et la carte sont chargés ici, l'en-tête de
+/// l'église ne dépend plus d'eux.
 class _Salutation extends StatelessWidget {
   final Future<FideleProfil> profilFuture;
   final Future<MaCarte?> carteFuture;
@@ -464,7 +424,6 @@ class _Salutation extends StatelessWidget {
               ),
             ),
             _BoutonMessagerie(nonLus: messagerieNonLus),
-            _ClocheNotifications(nonLus: messagerieNonLus),
           ],
         );
       },
@@ -472,10 +431,10 @@ class _Salutation extends StatelessWidget {
   }
 }
 
-/// Bouton Messagerie façon Messenger, en haut à droite de
-/// l’accueil : pastille or avec le vrai nombre de conversations
-/// non lues (même calcul que la tuile avant elle), cachée à zéro.
-/// Un toucher ouvre la liste des conversations. Le fil privé vers
+/// Bouton Messagerie, bulle CP, en haut à droite de l’accueil :
+/// pastille or avec le vrai nombre de conversations non lues
+/// (même calcul que la tuile avant elle), cachée à zéro. Un
+/// toucher ouvre la liste des conversations. Le fil privé vers
 /// l’église reste l’onglet Clavardage, jamais confondu avec ce canal.
 class _BoutonMessagerie extends StatelessWidget {
   final int nonLus;
@@ -493,69 +452,8 @@ class _BoutonMessagerie extends StatelessWidget {
               builder: (_) => const MessagerieListeScreen(),
             ),
           ),
-          icon: const Icon(
-            Icons.chat_bubble_outline,
-            color: PaletteMembre.violetRoyal,
-          ),
+          icon: const IconeLucide(nom: 'messenger', couleur: PaletteMembre.violetRoyal),
           tooltip: 'Messagerie',
-        ),
-        if (nonLus > 0)
-          Positioned(
-            right: 6,
-            top: 6,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: const BoxDecoration(
-                color: PaletteMembre.or,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '$nonLus',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: PaletteMembre.violetRoyal,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Cloche de notification (refonte) : pastille or seulement quand
-/// il y a une notification non lue. Un toucher ouvre la messagerie
-/// s'il y en a, sinon un message discret.
-class _ClocheNotifications extends StatelessWidget {
-  final int nonLus;
-
-  const _ClocheNotifications({required this.nonLus});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        IconButton(
-          onPressed: () {
-            if (nonLus > 0) {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const MessagerieListeScreen(),
-                ),
-              );
-            } else {
-              showSuccess(context, 'Aucune nouvelle notification.');
-            }
-          },
-          icon: const Icon(
-            Icons.notifications_outlined,
-            color: PaletteMembre.violetRoyal,
-          ),
-          tooltip: 'Notifications',
         ),
         if (nonLus > 0)
           Positioned(
@@ -589,7 +487,7 @@ class _ClocheNotifications extends StatelessWidget {
 /// quand il n'y a rien.
 class _AccordeonMonEglise extends StatelessWidget {
   final String titre;
-  final IconData icone;
+  final String icone;
   final Widget enfant;
 
   const _AccordeonMonEglise({
@@ -602,7 +500,11 @@ class _AccordeonMonEglise extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ExpansionTile(
-        leading: Icon(icone, color: PaletteMembre.violetRoyal, size: 20),
+        leading: IconeLucide(
+          nom: icone,
+          couleur: PaletteMembre.violetRoyal,
+          taille: 20,
+        ),
         title: Text(
           titre,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -621,55 +523,11 @@ class _AccordeonMonEglise extends StatelessWidget {
   }
 }
 
-/// Barre de recherche de l'accueil fidèle (T2, modèle CP) : un faux
-/// champ, sous le héros. Un toucher ouvre la recherche globale.
-class _BarreRechercheAccueil extends StatelessWidget {
-  final VoidCallback onOuvrir;
-
-  const _BarreRechercheAccueil({required this.onOuvrir});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOuvrir,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).dividerColor),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.search, color: Theme.of(context).hintColor),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Rechercher dans l’application',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).hintColor,
-                      ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Grille des accès du fidèle (refonte) : 3 tuiles compactes,
-/// Ma Bible, Mes cotisations, Mon journal. Icône dans un carré doux
-/// + libellé sur UNE ligne, sans description ni « Ouvrir → ».
-/// L'école biblique s'ouvre depuis l'onglet Bible, le rendez-vous
-/// depuis le tiroir, la Messagerie depuis le bouton en haut à droite
-/// de l'accueil : un seul point d'entrée chacun. Le fil privé
+/// Grille des accès du fidèle (refonte) : 4 tuiles compactes,
+/// Ma Bible, Mes cotisations, Mon journal, Messagerie (maquette).
+/// Icône dans un carré doux + libellé sur UNE ligne, sans
+/// description ni « Ouvrir → ». L'école biblique s'ouvre depuis
+/// l'onglet Bible, le rendez-vous depuis le tiroir. Le fil privé
 /// « Message à mon église » (P1) reste accessible par l'onglet
 /// « Clavardage », inchangé : jamais deux entrées pour la même
 /// fonction.
@@ -677,11 +535,13 @@ class _GrilleOutils extends StatelessWidget {
   final VoidCallback onBible;
   final VoidCallback onCotisations;
   final VoidCallback onJournal;
+  final VoidCallback onMessagerie;
 
   const _GrilleOutils({
     required this.onBible,
     required this.onCotisations,
     required this.onJournal,
+    required this.onMessagerie,
   });
 
   @override
@@ -695,19 +555,24 @@ class _GrilleOutils extends StatelessWidget {
       childAspectRatio: 2.6,
       children: [
         _TuileAcces(
-          icone: Icons.menu_book_outlined,
+          icone: 'book-open',
           titre: 'Ma Bible',
           onTap: onBible,
         ),
         _TuileAcces(
-          icone: Icons.account_balance_wallet_outlined,
+          icone: 'wallet',
           titre: 'Mes cotisations',
           onTap: onCotisations,
         ),
         _TuileAcces(
-          icone: Icons.edit_outlined,
+          icone: 'pencil',
           titre: 'Mon journal',
           onTap: onJournal,
+        ),
+        _TuileAcces(
+          icone: 'message-square',
+          titre: 'Messagerie',
+          onTap: onMessagerie,
         ),
       ],
     );
@@ -715,7 +580,7 @@ class _GrilleOutils extends StatelessWidget {
 }
 
 class _TuileAcces extends StatelessWidget {
-  final IconData icone;
+  final String icone;
   final String titre;
   final VoidCallback onTap;
 
@@ -742,10 +607,10 @@ class _TuileAcces extends StatelessWidget {
                   color: PaletteMembre.surfaceDouce,
                   borderRadius: BorderRadius.circular(AppRadii.md),
                 ),
-                child: Icon(
-                  icone,
-                  color: PaletteMembre.violetRoyal,
-                  size: 22,
+                child: IconeLucide(
+                  nom: icone,
+                  couleur: PaletteMembre.violetRoyal,
+                  taille: 22,
                 ),
               ),
               const SizedBox(width: 10),
@@ -794,11 +659,7 @@ class _PresenceConfirmee extends StatelessWidget {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.check_circle_outline,
-                size: 18,
-                color: AppTheme.vertFonce,
-              ),
+              IconeLucide(nom: 'check-circle-2', taille: 18, couleur: AppTheme.vertFonce),
               SizedBox(width: 6),
               // Texte élastique : dans la carte carrousel (272 px
               // utiles), la police large des tests dépasse la
@@ -875,7 +736,7 @@ class _ProchainCulte extends StatelessWidget {
         final culte = dates.isEmpty ? null : dates.first;
         if (culte == null) {
           return const EmptyState(
-            icon: Icons.event_outlined,
+            icone: IconeLucide(nom: 'calendar', taille: 22),
             message: 'Aucun culte à venir',
           );
         }
@@ -892,16 +753,8 @@ class _ProchainCulte extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text(
-                    'Prochain culte',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: PaletteMembre.violetRoyal,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -1011,7 +864,7 @@ class _ProchainCulte extends StatelessWidget {
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: () => onBasculerPresence(culte, true),
-                    icon: const Icon(Icons.event_available_outlined),
+                    icon: const IconeLucide(nom: 'calendar-check'),
                     label: const Text(
                       'Je serai présent',
                       style: TextStyle(fontSize: 13.5),
@@ -1072,7 +925,7 @@ class _ParcoursSection extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.route_outlined, size: 28),
+                  const IconeLucide(nom: 'route', taille: 28),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -1085,19 +938,36 @@ class _ParcoursSection extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Vos étapes, une par une, au rythme de votre croissance.',
-                style: TextStyle(fontSize: 12),
-              ),
               const SizedBox(height: 12),
-              LinearProgressIndicator(
-                value: faites / 4,
-                backgroundColor:
-                    Theme.of(context).colorScheme.surfaceContainerHighest,
-                color: PaletteMembre.or,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
+              // Barre en dégradé accent vers or (maquette ligne 206),
+              // pas de barre pleine or : LinearProgressIndicator ne
+              // porte pas de dégradé, on dessine la piste et la
+              // partie remplie.
+              Container(
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: faites / 4,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            PaletteMembre.accent,
+                            PaletteMembre.or,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               _EtapeParcours(
@@ -1152,7 +1022,7 @@ class _EtapeParcours extends StatelessWidget {
             child: faite
                 // T13, D02 : jamais de blanc sur or (2,24:1, icône
                 // 16 px incluse). Bleu nuit sur or : 7,36:1.
-                ? const Icon(Icons.check, size: 16, color: PaletteMembre.violetRoyal)
+                ? const IconeLucide(nom: 'check', taille: 16, couleur: PaletteMembre.violetRoyal)
                 : Text(
                     '$numero',
                     style: Theme.of(context)
@@ -1171,105 +1041,7 @@ class _EtapeParcours extends StatelessWidget {
                   ?.copyWith(fontSize: 13.5),
             ),
           ),
-          Text(
-            faite ? 'Étape faite.' : 'Étape à venir.',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontSize: 12),
-          ),
         ],
-      ),
-    );
-  }
-}
-
-/// Chiffres réels du serveur : présences, contributions, attestations.
-class _ChiffresSection extends StatelessWidget {
-  final Future<List<Presence>> presencesFuture;
-  final Future<List<Contribution>> contributionsFuture;
-  final Future<List<Attestation>> attestationsFuture;
-
-  const _ChiffresSection({
-    required this.presencesFuture,
-    required this.contributionsFuture,
-    required this.attestationsFuture,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<List<dynamic>>>(
-      future: Future.wait(
-          [presencesFuture, contributionsFuture, attestationsFuture]),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        final presences = snapshot.data?[0] as List<Presence>? ?? [];
-        final contributions =
-            snapshot.data?[1] as List<Contribution>? ?? [];
-        final attestations =
-            snapshot.data?[2] as List<Attestation>? ?? [];
-        return Row(
-          children: [
-            Expanded(
-              child: _ChiffreCarte(
-                valeur: '${presences.length}',
-                libelle: 'Présences',
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _ChiffreCarte(
-                valeur: '${contributions.length}',
-                libelle: 'Contributions',
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _ChiffreCarte(
-                valeur: '${attestations.length}',
-                libelle: 'Attestations',
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _ChiffreCarte extends StatelessWidget {
-  final String valeur;
-  final String libelle;
-
-  const _ChiffreCarte({required this.valeur, required this.libelle});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-        child: Column(
-          children: [
-            Text(
-              valeur,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              libelle,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(fontSize: 10),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1283,14 +1055,16 @@ class _CampsVide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const EmptyState(
-      icon: Icons.event_outlined,
+      icone: IconeLucide(nom: 'calendar', taille: 22),
       message: 'Aucun camp pour le moment. '
           'Vos inscriptions aux camps apparaîtront ici.',
     );
   }
 }
 
-/// Mes attestations : compteur et lien vers l'écran, état vide sinon.
+/// Mes attestations : un seul état, sans les trois couches
+/// (texte, puce, état vide). Zéro document : une ligne, avec le
+/// renvoi vers la Messagerie (maquette). Sinon, le bouton voir.
 class _AttestationsResume extends StatelessWidget {
   final Future<List<Attestation>> future;
   final VoidCallback onVoir;
@@ -1306,42 +1080,29 @@ class _AttestationsResume extends StatelessWidget {
           return const AppLoading();
         }
         final n = snapshot.data?.length ?? 0;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Certificats et attestations reçus.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            Chip(label: Text('$n document${n > 1 ? 's' : ''}', style: const TextStyle(fontSize: 11.5))),
-            const SizedBox(height: 8),
-            if (n == 0)
-              const EmptyState(
-                icon: Icons.receipt_long_outlined,
-                message: 'Aucune attestation pour le moment. '
-                    'Vos attestations délivrées par la structure '
-                    'apparaîtront ici.',
-              )
-            else
-              FilledButton.icon(
-                onPressed: onVoir,
-                icon: const Icon(Icons.receipt_long_outlined),
-                label: const Text('Voir mes attestations', style: TextStyle(fontSize: 13.5)),
-              ),
-          ],
+        if (n == 0) {
+          return Text(
+            '0 document pour le moment. Demandez une attestation '
+            'depuis la Messagerie, onglet Secrétariat.',
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(fontSize: 12),
+          );
+        }
+        return FilledButton.icon(
+          onPressed: onVoir,
+          icon: const IconeLucide(nom: 'receipt'),
+          label: const Text('Voir mes attestations', style: TextStyle(fontSize: 13.5)),
         );
       },
     );
   }
 }
 
-/// Verset du jour et Prière du jour dans une seule bannière
-/// pliable en dégradé (refonte) : le verset calendaire, le même
-/// dans l'écran Bible, texte chargé depuis les données LSG, jamais
+/// Verset du jour et Prière du jour dans une seule carte blanche
+/// pliable (refonte web28) : le verset calendaire, le même dans
+/// l'écran Bible, texte chargé depuis les données LSG, jamais
 /// inventé ; en dessous, la Prière du jour garde la phrase d'Axel
 /// « Un moment calme pour commencer la journée. » avec la mention
 /// discrète « Texte à confirmer par la structure » : le vrai texte
@@ -1365,139 +1126,170 @@ class _VersetPriereBanniereState extends State<_VersetPriereBanniere> {
     _versetFuture = chargerVersetDuJour(context.read<AppState>().api);
   }
 
+  void _lireLeChapitre() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Bible et école biblique'),
+          ),
+          body: const BibleFideleScreen(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            PaletteMembre.violetRoyal,
-            PaletteMembre.degradeSecondaire,
-            PaletteMembre.accent,
-          ],
-          stops: [0, 0.55, 1],
-        ),
+    return SoftCard(
+      child: InkWell(
+        onTap: () => setState(() => _deplie = !_deplie),
         borderRadius: BorderRadius.circular(AppRadii.lg),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => setState(() => _deplie = !_deplie),
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_stories_outlined,
-                      color: PaletteMembre.or,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Verset du jour',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: AppFontSizes.s14,
-                            ),
-                      ),
-                    ),
-                    Icon(
-                      _deplie
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
-                if (_deplie) ...[
-                  const SizedBox(height: 10),
-                  FutureBuilder<VersetDuJour>(
-                    future: _versetFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState ==
-                          ConnectionState.waiting) {
-                        return const Center(
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const IconeLucide(
+                    nom: 'book-open',
+                    taille: 20,
+                    couleur: PaletteMembre.violetRoyal,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Verset du jour',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(
+                            color: PaletteMembre.texte,
+                            fontWeight: FontWeight.bold,
+                            fontSize: AppFontSizes.s14,
                           ),
-                        );
-                      }
-                      final verset = snapshot.data;
-                      if (verset == null) return const SizedBox.shrink();
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '« ${verset.texte} »',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontSize: AppFontSizes.s13_5,
-                                ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            verset.reference,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: PaletteMembre.or,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: AppFontSizes.s11_5,
-                                ),
-                          ),
-                        ],
-                      );
-                    },
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    height: 1,
-                    color: Colors.white.withValues(alpha: 0.18),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Prière du jour',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: AppFontSizes.s13_5,
-                        ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Un moment calme pour commencer la journée.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: AppFontSizes.s13,
-                        ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Texte à confirmer par la structure.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.6),
-                          fontStyle: FontStyle.italic,
-                          fontSize: AppFontSizes.s11_5,
-                        ),
+                  IconeLucide(
+                    nom: _deplie ? 'chevron-up' : 'chevron-down',
+                    couleur: PaletteMembre.texteSecondaire,
                   ),
                 ],
+              ),
+              if (_deplie) ...[
+                const SizedBox(height: 10),
+                FutureBuilder<VersetDuJour>(
+                  future: _versetFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState ==
+                        ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(),
+                      );
+                    }
+                    final verset = snapshot.data;
+                    if (verset == null) return const SizedBox.shrink();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '« ${verset.texte} »',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(
+                                color: PaletteMembre.texte,
+                                fontSize: AppFontSizes.s13_5,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          verset.reference,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                color: PaletteMembre.orTexte,
+                                fontWeight: FontWeight.bold,
+                                fontSize: AppFontSizes.s11_5,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        // Version et lien sur une ligne quand la place
+                        // suffit, le lien passe à la ligne sinon : pas
+                        // de débordement, même en très grand texte.
+                        Wrap(
+                          children: [
+                            Text(
+                              'Louis Segond 1910 · ',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: PaletteMembre.texteSecondaire,
+                                    fontSize: AppFontSizes.s11_5,
+                                  ),
+                            ),
+                            TextButton(
+                              onPressed: _lireLeChapitre,
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Lire le chapitre',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: PaletteMembre.accent,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: AppFontSizes.s11_5,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  height: 1,
+                  color: PaletteMembre.bordure,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Prière du jour',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: PaletteMembre.texte,
+                        fontWeight: FontWeight.bold,
+                        fontSize: AppFontSizes.s13_5,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Un moment calme pour commencer la journée.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteMembre.texteSecondaire,
+                        fontSize: AppFontSizes.s13,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Texte à confirmer par la structure.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: PaletteMembre.texteSecondaire,
+                        fontStyle: FontStyle.italic,
+                        fontSize: AppFontSizes.s11_5,
+                      ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -1543,7 +1335,7 @@ class _ActivitesAVenirSection extends StatelessWidget {
           });
         if (activites.isEmpty) {
           return const EmptyState(
-            icon: Icons.event_outlined,
+            icone: IconeLucide(nom: 'calendar', taille: 22),
             message: 'Aucune activité à venir',
           );
         }
@@ -1570,11 +1362,7 @@ class _ActivitesAVenirSection extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(
-                              Icons.event_outlined,
-                              color: PaletteMembre.violetRoyal,
-                              size: 20,
-                            ),
+                            const IconeLucide(nom: 'calendar', taille: 20, couleur: PaletteMembre.violetRoyal),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -1617,9 +1405,7 @@ class _ActivitesAVenirSection extends StatelessWidget {
                                 child: FilledButton.icon(
                                   onPressed: () =>
                                       onBasculerPresence(activite, true),
-                                  icon: const Icon(
-                                    Icons.event_available_outlined,
-                                  ),
+                                  icon: const IconeLucide(nom: 'calendar-check'),
                                   label: const Text(
                                     'Je serai présent',
                                     style: TextStyle(fontSize: 13.5),
@@ -1655,7 +1441,7 @@ class _AnnoncesEgliseSection extends StatelessWidget {
         final annonces = (snapshot.data ?? const <Announcement>[]).take(3).toList();
         if (annonces.isEmpty) {
           return const EmptyState(
-            icon: Icons.campaign_outlined,
+            icone: IconeLucide(nom: 'megaphone', taille: 22),
             message: 'Aucune annonce de mon église',
           );
         }
@@ -1664,7 +1450,7 @@ class _AnnoncesEgliseSection extends StatelessWidget {
             for (final a in annonces)
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.campaign_outlined),
+                  leading: const IconeLucide(nom: 'megaphone'),
                   title: Text(a.title, style: const TextStyle(fontSize: 13.5)),
                   subtitle: Text(
                     a.body,
@@ -1677,144 +1463,6 @@ class _AnnoncesEgliseSection extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// Sujet de prière privé : attend le profil pour rattacher le
-/// sujet au membre, ne montre rien tant que le profil n'est pas là.
-class _SujetPriereSection extends StatelessWidget {
-  final Future<FideleProfil> profilFuture;
-
-  const _SujetPriereSection({required this.profilFuture});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<FideleProfil>(
-      future: profilFuture,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const SizedBox.shrink();
-        }
-        final profil = snapshot.data!;
-        return _SujetPrierePrive(
-          memberId: profil.memberId,
-          membreNom: profil.user.fullName,
-        );
-      },
-    );
-  }
-}
-
-/// Sujet de prière privé : déposer un sujet de prière privé, coché
-/// confidentiel par défaut. Le sujet part par la route existante
-/// des demandes de prière, rattaché au membre quand le compte est
-/// lié. Aucun texte de prière inventé : la Bible reste un
-/// emplacement prêt, son texte sera branché depuis la source
-/// fournie par la structure, jamais inventé.
-class _SujetPrierePrive extends StatefulWidget {
-  final String? memberId;
-  final String membreNom;
-
-  const _SujetPrierePrive({required this.memberId, required this.membreNom});
-
-  @override
-  State<_SujetPrierePrive> createState() => _SujetPrierePriveState();
-}
-
-class _SujetPrierePriveState extends State<_SujetPrierePrive> {
-  final _sujetController = TextEditingController();
-  final _detailsController = TextEditingController();
-  var _confidentiel = true;
-  var _envoi = false;
-
-  @override
-  void dispose() {
-    _sujetController.dispose();
-    _detailsController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _deposer() async {
-    final sujet = _sujetController.text.trim();
-    if (sujet.length < 2) {
-      showApiError(context, 'Écrivez votre sujet de prière.');
-      return;
-    }
-    setState(() => _envoi = true);
-    try {
-      await context.read<AppState>().api.createDemandePriere(
-            sujet: sujet,
-            memberId: widget.memberId,
-            demandeurNom: widget.membreNom,
-            details: _detailsController.text.trim().isEmpty
-                ? null
-                : _detailsController.text.trim(),
-            confidentiel: _confidentiel,
-          );
-      if (!mounted) return;
-      _sujetController.clear();
-      _detailsController.clear();
-      showSuccess(context, 'Votre sujet de prière a été déposé.');
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _envoi = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Ma demande de prière',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontSize: 10.5),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _sujetController,
-            decoration: const InputDecoration(
-              labelText: 'Écrire ma demande *',
-              helperText: 'Ex. Prière pour ma famille, pour ma santé.',
-              helperMaxLines: 2,
-            ),
-            maxLength: 300,
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _detailsController,
-            decoration: const InputDecoration(
-              labelText: 'Détails (facultatif)',
-              helperText: 'Précisez si vous le souhaitez.',
-              helperMaxLines: 2,
-            ),
-            maxLines: 3,
-          ),
-          SwitchListTile(
-            title: const Text('Demande confidentielle', style: TextStyle(fontSize: 13.5)),
-            subtitle: const Text('Seuls les responsables de prière la lisent.', style: TextStyle(fontSize: 11.5)),
-            value: _confidentiel,
-            onChanged: (v) => setState(() => _confidentiel = v),
-          ),
-          const Text(
-            'Pour soi-même seulement — jamais au nom d’un autre. '
-            'Confidentielle : seuls les responsables de prière la lisent.',
-            style: TextStyle(fontSize: 11.5),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _envoi ? null : _deposer,
-            icon: const Icon(Icons.favorite_outline),
-            label: Text(_envoi ? 'Envoi…' : 'Envoyer ma demande', style: const TextStyle(fontSize: 13.5)),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -341,23 +341,28 @@ Finder _verset(String texte) => find.byWidgetPredicate(
           widget is RichText && widget.text.toPlainText().contains(texte),
     );
 
-/// Choisit un livre dans le sélecteur (testament Ancien par défaut).
+/// Choisit un livre dans le sélecteur. Le dialogue s'ouvre sur le
+/// testament du livre chargé seul au départ (chapitre du jour), pas
+/// forcément l'Ancien : on choisit l'onglet Ancien avant le livre.
 Future<void> _choisirLivre(WidgetTester tester, String nom) async {
   await tester.tap(find.byKey(const Key('selecteur-livre')));
+  await _attendre(tester);
+  await tester.tap(find.text('Ancien'));
   await _attendre(tester);
   await tester.tap(find.text(nom));
   await _attendre(tester);
 }
 
 void main() {
-  group('Bible, refonte écran 40 : trois cartes, pas de grille', () {
-    testWidgets('les trois cartes sont présentes, sans grille ni pastilles',
+  group('Bible, refonte web28 : lecture seule, pas de grille', () {
+    testWidgets('la lecture seule est présente, sans École ni Progression',
         (tester) async {
       await _pomper(tester);
       expect(find.text('Bible'), findsOneWidget);
-      expect(find.text('École biblique, cours'), findsOneWidget);
-      expect(find.text('Ma progression'), findsOneWidget);
-      expect(find.text('Ouvrir l’école biblique'), findsOneWidget);
+      expect(find.text('École biblique, cours'), findsNothing);
+      expect(find.text('Ma progression'), findsNothing);
+      expect(find.text('Verset du jour'), findsNothing);
+      expect(find.text('Ouvrir l’école biblique'), findsNothing);
       expect(find.byType(GridView), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
       expect(tester.takeException(), isNull);
@@ -432,10 +437,8 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await _attendre(tester);
       expect(find.text('1 PASSAGE(S) TROUVÉ(S)'), findsOneWidget);
-      // La référence apparaît deux fois : dans le résultat de
-      // recherche et dans la carte Verset du jour (le verset du jour
-      // du faux service retombe sur Psaumes 23:1). On vise le
-      // résultat, dans sa tuile.
+      // La référence apparaît dans le résultat de recherche : on
+      // vise le résultat, dans sa tuile.
       final resultat = find.descendant(
         of: find.byType(ListTile),
         matching: find.text('Psaumes 23:1'),
@@ -461,19 +464,11 @@ void main() {
       await tester.tap(find.text('King James Version'));
       await _attendre(tester);
       expect(find.text('Genesis — chapitre 1'), findsOneWidget);
-      // Même visée que ci-dessus : le verset numéroté du chapitre,
-      // pas la carte Verset du jour quand elle tombe sur Genèse 1:1.
+      // On vise le verset numéroté du chapitre, pas un autre
+      // affichage du même texte.
       expect(
           _verset('1 In the beginning God created the heaven and the earth'),
           findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('progression partagée : 50 %, 1 leçon sur 2',
-        (tester) async {
-      await _pomper(tester);
-      expect(find.text('50 %'), findsOneWidget);
-      expect(find.text('1 leçon(s) terminée(s) sur 2.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -483,19 +478,6 @@ void main() {
       await _choisirLivre(tester, 'Genèse');
       expect(find.text('Genèse — chapitre 1'), findsOneWidget);
       expect(find.text('Bible'), findsOneWidget);
-      // La page est plus haute qu'avant (grille des chapitres,
-      // cartes Reprendre et Verset du jour) : la Progression est
-      // sous le pli, on descend la voir au lieu de l'attendre en
-      // haut de page.
-      await tester.scrollUntilVisible(
-        find.text('Ma progression'),
-        500,
-        scrollable: find.ancestor(
-          of: find.byKey(const Key('selecteur-livre')),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      expect(find.text('Ma progression'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/bible.dart';
@@ -13,7 +14,11 @@ import '../widgets/common_widgets.dart';
 /// consultable : aucun lien mot à mot avec les versets — la LS1910
 /// française n'a pas de numéros Strong natifs.
 class ConcordanceScreen extends StatefulWidget {
-  const ConcordanceScreen({super.key});
+  /// Sans barre (tiroir de la Bible) : le contenu seul, sans
+  /// Scaffold ni AppBar. Vrai par défaut pour l'usage en écran.
+  final bool avecBarre;
+
+  const ConcordanceScreen({super.key, this.avecBarre = true});
 
   @override
   State<ConcordanceScreen> createState() => _ConcordanceScreenState();
@@ -49,53 +54,55 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Concordance Strong')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Lexiques hébreu et grec de James Strong. Cherchez '
-                    'par numéro (ex. H1, G1) ou par mot (ex. father, '
-                    'amour, logos).',
-                    style: Theme.of(context).textTheme.bodyMedium,
+    final contenu = ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Lexiques hébreu et grec de James Strong. Cherchez '
+                  'par numéro (ex. H1, G1) ou par mot (ex. father, '
+                  'amour, logos).',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _rechercheController,
+                  decoration: const InputDecoration(
+                    labelText: 'Numéro Strong ou mot (ex. H1, father)',
+                    prefixIcon: IconeLucide(nom: 'search'),
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _rechercheController,
-                    decoration: const InputDecoration(
-                      labelText: 'Numéro Strong ou mot (ex. H1, father)',
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onChanged: (v) => _recherche = v,
-                    onSubmitted: (_) => _lancerRecherche(),
+                  textInputAction: TextInputAction.search,
+                  onChanged: (v) => _recherche = v,
+                  onSubmitted: (_) => _lancerRecherche(),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: _lancerRecherche,
+                    icon: const IconeLucide(nom: 'search'),
+                    label: const Text('Rechercher'),
                   ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      onPressed: _lancerRecherche,
-                      icon: const Icon(Icons.search),
-                      label: const Text('Rechercher'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_resultatsFuture != null && _entreeChoisie == null)
-                    _resultatsRecherche(),
-                  if (_entreeChoisie != null) _detailEntree(_entreeChoisie!),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                if (_resultatsFuture != null && _entreeChoisie == null)
+                  _resultatsRecherche(),
+                if (_entreeChoisie != null) _detailEntree(_entreeChoisie!),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+    if (!widget.avecBarre) return contenu;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Concordance Strong')),
+      body: contenu,
     );
   }
 
@@ -108,14 +115,14 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
         }
         if (snapshot.hasError) {
           return EmptyState(
-            icon: Icons.error_outline,
+            icone: const IconeLucide(nom: 'circle-alert', taille: 22),
             message: 'Recherche impossible : ${snapshot.error}',
           );
         }
         final resultats = snapshot.data ?? [];
         if (resultats.isEmpty) {
           return const EmptyState(
-            icon: Icons.search_off_outlined,
+            icone: IconeLucide(nom: 'search-x', taille: 22),
             message: 'Aucune entrée trouvée.',
           );
         }
@@ -132,7 +139,7 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const IconeLucide(nom: 'chevron-right'),
                     onTap: () => _choisirEntree(e),
                   ),
                 )),
@@ -150,7 +157,7 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
           children: [
             TextButton.icon(
               onPressed: () => setState(() => _entreeChoisie = null),
-              icon: const Icon(Icons.arrow_back),
+              icon: const IconeLucide(nom: 'arrow-left'),
               label: const Text('Retour aux résultats'),
             ),
           ],

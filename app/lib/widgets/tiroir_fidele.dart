@@ -2,31 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import 'common_widgets.dart';
 import '../screens/a_propos_screen.dart';
-import '../screens/camps_fidele_screen.dart';
-import '../screens/mes_attestations_screen.dart';
 import '../screens/parametres_fidele_screen.dart';
 import '../screens/rendez_vous_screen.dart';
 import '../screens/temoignages_screen.dart';
 import '../screens/transparence_screen.dart';
 
 /// Tiroir hamburger de l’espace membre : en-tête identité du membre
-/// (nom, matricule, église, données réelles de l’accueil), recherche
-/// qui filtre les entrées, et exactement les entrées du menu Plus,
-/// dans le même ordre, avec les mêmes navigations. Mon journal et
-/// Mes cotisations restent seulement dans les accès rapides, pas ici.
-/// Méditation, Bureau et Établissements n’existent pas dans l’espace
-/// membre : aucune entrée créée pour eux.
+/// (photo ou initiales, nom, matricule, église, données réelles de
+/// l’accueil), recherche qui filtre les entrées, et les entrées du
+/// menu Plus, dans le même ordre, avec les mêmes navigations.
+/// Mes camps et Mes attestations restent seulement dans les
+/// accordéons « Mon église » de l’accueil, pas ici. Prière du jour
+/// et Sujet de prière privé sont sur l’accueil, pas ici. Mon journal
+/// et Mes cotisations restent seulement dans les accès rapides, pas
+/// ici. Méditation, Bureau et Établissements n’existent pas dans
+/// l’espace membre : aucune entrée créée pour eux.
 class TiroirFidele extends StatefulWidget {
-  /// Appelé pour revenir sur l’accueil (Prière du jour, Sujet de
-  /// prière privé, affichés sur l’accueil).
-  final VoidCallback? onAllerAccueil;
-
-  const TiroirFidele({super.key, this.onAllerAccueil});
+  const TiroirFidele({super.key});
 
   @override
   State<TiroirFidele> createState() => _TiroirFideleState();
@@ -57,7 +55,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
 
   List<_EntreeTiroir> get _entrees => [
         _EntreeTiroir(
-          icone: Icons.event_available_outlined,
+          icone: 'calendar-check',
           titre: 'Prendre rendez-vous',
           onTap: (context) => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -66,25 +64,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
           ),
         ),
         _EntreeTiroir(
-          icone: Icons.event_outlined,
-          titre: 'Mes camps',
-          onTap: (context) => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const CampsFideleScreen(),
-            ),
-          ),
-        ),
-        _EntreeTiroir(
-          icone: Icons.receipt_long_outlined,
-          titre: 'Mes attestations',
-          onTap: (context) => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const MesAttestationsScreen(),
-            ),
-          ),
-        ),
-        _EntreeTiroir(
-          icone: Icons.mic_outlined,
+          icone: 'mic',
           titre: 'Témoignages',
           onTap: (context) => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -93,17 +73,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
           ),
         ),
         _EntreeTiroir(
-          icone: Icons.wb_sunny_outlined,
-          titre: 'Prière du jour',
-          onTap: (context) => widget.onAllerAccueil?.call(),
-        ),
-        _EntreeTiroir(
-          icone: Icons.volunteer_activism_outlined,
-          titre: 'Sujet de prière privé',
-          onTap: (context) => widget.onAllerAccueil?.call(),
-        ),
-        _EntreeTiroir(
-          icone: Icons.visibility_outlined,
+          icone: 'eye',
           titre: 'Transparence financière',
           onTap: (context) => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -112,7 +82,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
           ),
         ),
         _EntreeTiroir(
-          icone: Icons.settings_outlined,
+          icone: 'settings',
           titre: 'Paramètres',
           onTap: (context) => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -121,7 +91,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
           ),
         ),
         _EntreeTiroir(
-          icone: Icons.info_outline,
+          icone: 'info',
           titre: 'À propos',
           onTap: (context) => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -191,16 +161,21 @@ class _TiroirFideleState extends State<TiroirFidele> {
                           CircleAvatar(
                             radius: 24,
                             backgroundColor: PaletteMembre.or,
-                            child: Text(
-                              _initiales(
-                                profil?.user.fullName ?? '',
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: AppFontSizes.s16,
-                                color: PaletteMembre.violetRoyal,
-                              ),
-                            ),
+                            backgroundImage: profil?.user.photoUrl != null
+                                ? NetworkImage(profil!.user.photoUrl!)
+                                : null,
+                            child: profil?.user.photoUrl == null
+                                ? Text(
+                                    _initiales(
+                                      profil?.user.fullName ?? '',
+                                    ),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: AppFontSizes.s16,
+                                      color: PaletteMembre.violetRoyal,
+                                    ),
+                                  )
+                                : null,
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
@@ -257,7 +232,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
                 controller: _rechercheController,
                 decoration: const InputDecoration(
                   hintText: 'Rechercher…',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: IconeLucide(nom: 'search'),
                 ),
                 textInputAction: TextInputAction.search,
                 onChanged: (valeur) => setState(() => _recherche = valeur),
@@ -266,7 +241,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
             Expanded(
               child: filtrees.isEmpty
                   ? const EmptyState(
-                      icon: Icons.search_off_outlined,
+                      icone: IconeLucide(nom: 'search-x', taille: 22),
                       message: 'Aucune entrée trouvée.',
                     )
                   : ListView(
@@ -274,9 +249,9 @@ class _TiroirFideleState extends State<TiroirFidele> {
                       children: [
                         for (final entree in filtrees)
                           ListTile(
-                            leading: Icon(
-                              entree.icone,
-                              color: PaletteMembre.violetRoyal,
+                            leading: IconeLucide(
+                              nom: entree.icone,
+                              couleur: PaletteMembre.violetRoyal,
                             ),
                             title: Text(
                               entree.titre,
@@ -284,14 +259,14 @@ class _TiroirFideleState extends State<TiroirFidele> {
                                 fontSize: AppFontSizes.s13_5,
                               ),
                             ),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: const IconeLucide(nom: 'chevron-right'),
                             onTap: () => _aller(context, entree),
                           ),
                         const Divider(),
                         ListTile(
-                          leading: const Icon(
-                            Icons.logout,
-                            color: Colors.red,
+                          leading: const IconeLucide(
+                            nom: 'log-out',
+                            couleur: Colors.red,
                           ),
                           title: const Text(
                             'Se déconnecter',
@@ -321,7 +296,7 @@ class _TiroirFideleState extends State<TiroirFidele> {
 }
 
 class _EntreeTiroir {
-  final IconData icone;
+  final String icone;
   final String titre;
   final void Function(BuildContext context) onTap;
 

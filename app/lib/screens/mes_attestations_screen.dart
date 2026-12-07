@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -84,7 +85,7 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
           final items = snapshot.data!;
           if (items.isEmpty) {
             return const EmptyState(
-              icon: Icons.description_outlined,
+              icone: IconeLucide(nom: 'file-text', taille: 22),
               message: 'Aucune attestation.',
             );
           }
@@ -101,7 +102,7 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
                 if (items.any((a) => a.estDon)) const SizedBox(height: 12),
                 ...items.map((a) => Card(
                       child: ListTile(
-                        leading: const Icon(Icons.description_outlined),
+                        leading: const IconeLucide(nom: 'file-text'),
                         title: Text(a.estDon && a.totalFcfa != null
                             ? '${a.annee} — ${formatFcfa(a.totalFcfa!)}'
                             : '${a.libelle} — ${a.annee}'),
@@ -118,7 +119,7 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
                           ],
                         ),
                         trailing: IconButton(
-                          icon: const Icon(Icons.download_outlined),
+                          icon: const IconeLucide(nom: 'download'),
                           tooltip: 'Télécharger le PDF',
                           onPressed: () => _telecharger(a),
                         ),
