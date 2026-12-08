@@ -64,7 +64,7 @@ jobs:
           python3 - << 'PY'
           import plistlib
           info = plistlib.load(open('build/ios/iphoneos/Runner.app/Info.plist','rb'))
-          assert info['CFBundleIdentifier'] == 'ci.esystemchurch.esystem_church', info['CFBundleIdentifier']
+          assert info['CFBundleIdentifier'] == 'ci.esystemchurch.esystem-church', info['CFBundleIdentifier']
           assert info['CFBundleShortVersionString'] == '0.1.0', info['CFBundleShortVersionString']
           assert info['CFBundleVersion'] == '1', info['CFBundleVersion']
           print('Identifiant, version 0.1.0 et build 1 verifies dans Runner.app.')
