@@ -1,0 +1,96 @@
+# e-System Church — IPA iOS sans signature
+# Construction de l'IPA par GitHub Actions, déclenchement manuel seulement.
+# Sans signature de distribution pour l'instant : l'inscription Apple est
+# en attente (exemption ou C$119), aucun certificat ni profil n'est en place.
+# L'IPA produite est non signée, elle ne s'installe pas sur un téléphone,
+# elle prouve seulement que la construction iOS compile (greffons, Swift,
+# actifs embarqués). La version vient de pubspec.yaml (0.1.0+1).
+# Cible iOS 15.5, pas 13.0 : mobile_scanner 7.5.0 exige iOS 15.5 et
+# firebase_core / firebase_messaging exigent iOS 15.0, donc une
+# construction en 13.0 échoue à l'installation des greffons CocoaPods.
+# Même correction que pour CONNEXION PROPHÉTIQUE le 23 novembre 2026.
+# Le Podfile n'existe pas dans le dépôt : `flutter pub get` le crée
+# depuis le gabarit Flutter, puis ce flux pose la plateforme à 15.5
+# avant la construction. Le Podfile.lock produit est archivé, à
+# commiter ensuite dans le dépôt.
+# Manque connu : GoogleService-Info.plist est absent (Runner/), donc
+# Firebase ne s'initialise pas sur iOS et les notifications push sont
+# indisponibles tant que le fichier n'est pas ajouté. Il faut créer le
+# client OAuth iOS dans Google Cloud pour le projet Firebase
+# e-system-church et déposer le fichier dans app/ios/Runner/.
+name: iOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+          cache-key: 'flutter-3.47.9-:os:-:channel:-:arch:'
+      - name: Verifier CocoaPods
+        run: |
+          pod --version || sudo gem install cocoapods
+      - run: flutter pub get
+        working-directory: app
+      - name: Preparer le Podfile a la cible 15.5
+        working-directory: app
+        run: |
+          set -e
+          test -f ios/Podfile
+          sed -i '' "s/^# platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+          grep -q "platform :ios, '15.5'" ios/Podfile || \
+            sed -i '' "1i\\
+          platform :ios, '15.5'
+          " ios/Podfile
+          grep "platform :ios" ios/Podfile
+      - run: flutter analyze
+        working-directory: app
+      - run: flutter build ios --release --no-codesign --verbose
+        working-directory: app
+      - name: Verifier l'application iOS
+        working-directory: app
+        run: |
+          set -e
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP"
+          test -s "$APP/Runner"
+          python3 - << 'PY'
+          import plistlib
+          info = plistlib.load(open('build/ios/iphoneos/Runner.app/Info.plist','rb'))
+          assert info['CFBundleIdentifier'] == 'ci.esystemchurch.esystem_church', info['CFBundleIdentifier']
+          assert info['CFBundleShortVersionString'] == '0.1.0', info['CFBundleShortVersionString']
+          assert info['CFBundleVersion'] == '1', info['CFBundleVersion']
+          print('Identifiant, version 0.1.0 et build 1 verifies dans Runner.app.')
+          PY
+          ls -lh "$APP"
+      - name: Empaqueter l'IPA non signee
+        working-directory: app
+        run: |
+          set -e
+          rm -rf Payload e-system-church-non-signee.ipa
+          mkdir Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r -y e-system-church-non-signee.ipa Payload
+          ls -lh e-system-church-non-signee.ipa
+          test -s e-system-church-non-signee.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e-system-church-ipa-non-signee
+          path: app/e-system-church-non-signee.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-podfile-et-lock
+          path: |
+            app/ios/Podfile
+            app/ios/Podfile.lock
+          if-no-files-found: warn
+          retention-days: 14
