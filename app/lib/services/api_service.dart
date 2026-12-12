@@ -365,6 +365,24 @@ abstract class ApiService {
 
   Future<AnnexeDetail> getAnnexeDetail(String id);
 
+  /// Membres d'une annexe en nominatif, lecture seule (mère admin
+  /// seulement, côté serveur). Recherche et pagination serveur.
+  Future<AnnexeMembresPage> getAnnexeMembres(
+    String id, {
+    String? q,
+    int limit = 50,
+    int offset = 0,
+  });
+
+  /// Finances d'une annexe en détail, lecture seule : soldes,
+  /// contributions et dépenses récentes paginées.
+  Future<AnnexeFinances> getAnnexeFinances(
+    String id, {
+    int limit = 20,
+    int contributionsOffset = 0,
+    int depensesOffset = 0,
+  });
+
   Future<List<CodeTutelle>> getCodesTutelle();
 
   Future<CodeTutelle> createCodeTutelle();

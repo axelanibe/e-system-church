@@ -2153,6 +2153,48 @@ class FauxApiService implements ApiService {
     throw const ApiException('Annexe introuvable (démo).');
   }
 
+  /// Membres d'annexe en démo : page vide, aucun nominatif inventé.
+  /// Les tests du détail annexe remplacent ces méthodes par un faux
+  /// dédié avec ses propres données.
+  @override
+  Future<AnnexeMembresPage> getAnnexeMembres(
+    String id, {
+    String? q,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    await _latence();
+    _requireAuth();
+    return const AnnexeMembresPage(membres: [], total: 0);
+  }
+
+  @override
+  Future<AnnexeFinances> getAnnexeFinances(
+    String id, {
+    int limit = 20,
+    int contributionsOffset = 0,
+    int depensesOffset = 0,
+  }) async {
+    await _latence();
+    _requireAuth();
+    return const AnnexeFinances(
+      soldeCaisseFcfa: 0,
+      entreesCaisseFcfa: 0,
+      sortiesCaisseFcfa: 0,
+      nombreMouvementsCaisse: 0,
+      totalContributionsConfirmeesFcfa: 0,
+      nombreContributionsConfirmees: 0,
+      depensesPayeesFcfa: 0,
+      nombreDepensesPayees: 0,
+      depensesContributionsConfirmeesFcfa: 0,
+      totalDepensesFcfa: 0,
+      contributionsRecentes: [],
+      contributionsTotal: 0,
+      depensesRecentes: [],
+      depensesTotal: 0,
+    );
+  }
+
   @override
   Future<List<CodeTutelle>> getCodesTutelle() async {
     await _latence();

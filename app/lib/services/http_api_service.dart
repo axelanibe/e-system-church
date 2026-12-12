@@ -1107,6 +1107,44 @@ class HttpApiService implements ApiService {
       AnnexeDetail.fromJson(await _call('GET', '/annexes/$id'));
 
   @override
+  Future<AnnexeMembresPage> getAnnexeMembres(
+    String id, {
+    String? q,
+    int limit = 50,
+    int offset = 0,
+  }) async =>
+      AnnexeMembresPage.fromJson(
+        await _call(
+          'GET',
+          '/annexes/$id/membres',
+          query: {
+            if (q != null && q.isNotEmpty) 'q': q,
+            'limit': '$limit',
+            'offset': '$offset',
+          },
+        ),
+      );
+
+  @override
+  Future<AnnexeFinances> getAnnexeFinances(
+    String id, {
+    int limit = 20,
+    int contributionsOffset = 0,
+    int depensesOffset = 0,
+  }) async =>
+      AnnexeFinances.fromJson(
+        await _call(
+          'GET',
+          '/annexes/$id/finances',
+          query: {
+            'limit': '$limit',
+            'contributions_offset': '$contributionsOffset',
+            'depenses_offset': '$depensesOffset',
+          },
+        ),
+      );
+
+  @override
   Future<List<CodeTutelle>> getCodesTutelle() async {
     final data = await _call('GET', '/codes-tutelle');
     return (data['codes'] as List<dynamic>)
