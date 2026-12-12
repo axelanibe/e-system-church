@@ -75,6 +75,17 @@ class ConversationMessagerie {
   /// masquée et une note s'affiche.
   final bool reponsesDesactivees;
 
+  /// Participants nominatifs, détail seulement (lot 7) : vide dans
+  /// la liste, rempli par `GET /messagerie/conversations/:id`.
+  final List<ParticipantConversation> participants;
+
+  /// Ma fiche membre, détail seulement (lot 7).
+  final String? monMemberId;
+
+  /// Vrai si j'ai bloqué l'autre participant d'une directe (lot 7).
+  /// Le blocage de l'autre n'est jamais dit.
+  final bool autreBloque;
+
   const ConversationMessagerie({
     required this.id,
     required this.type,
@@ -86,7 +97,18 @@ class ConversationMessagerie {
     this.dernierMessage,
     this.nonLus = 0,
     this.reponsesDesactivees = false,
+    this.participants = const [],
+    this.monMemberId,
+    this.autreBloque = false,
   });
+
+  /// L'autre participant d'une directe, quand le détail est chargé.
+  ParticipantConversation? get autreParticipant {
+    for (final p in participants) {
+      if (p.memberId != monMemberId) return p;
+    }
+    return null;
+  }
 
   factory ConversationMessagerie.fromJson(Map<String, dynamic> json) {
     DateTime? lireDate(Object? valeur) {
@@ -106,6 +128,15 @@ class ConversationMessagerie {
           json['reponses_desactivees'] as bool? ??
           json['replies_disabled'] as bool? ??
           false,
+      participants:
+          (json['participants'] as List<dynamic>? ?? [])
+              .map(
+                (e) =>
+                    ParticipantConversation.fromJson(e as Map<String, dynamic>),
+              )
+              .toList(),
+      monMemberId: json['mon_member_id'] as String?,
+      autreBloque: json['autre_bloque'] as bool? ?? false,
     );
   }
 
@@ -124,8 +155,7 @@ class ConversationMessagerie {
       dateFin: dateFin,
       dernierMessage: dernierMessage ?? this.dernierMessage,
       nonLus: nonLus ?? this.nonLus,
-      reponsesDesactivees:
-          reponsesDesactivees ?? this.reponsesDesactivees,
+      reponsesDesactivees: reponsesDesactivees ?? this.reponsesDesactivees,
     );
   }
 
@@ -146,8 +176,7 @@ class ConversationMessagerie {
   }
 
   /// Vrai pour un groupe (département ou église), faux pour une directe.
-  bool get estGroupe =>
-      type == 'groupe_departement' || type == 'groupe_eglise';
+  bool get estGroupe => type == 'groupe_departement' || type == 'groupe_eglise';
 }
 
 /// Un message texte d'une conversation.
@@ -459,9 +488,10 @@ class Signalement {
       targetId: (json['target_id'] ?? '').toString(),
       motif: (json['reason'] ?? json['motif'] ?? 'other').toString(),
       description: json['description'] as String?,
-      evidence: json['evidence_snapshot'] is Map<String, dynamic>
-          ? json['evidence_snapshot'] as Map<String, dynamic>
-          : null,
+      evidence:
+          json['evidence_snapshot'] is Map<String, dynamic>
+              ? json['evidence_snapshot'] as Map<String, dynamic>
+              : null,
       routedTo: (json['routed_to'] ?? 'local').toString(),
       routedToChurchId: json['routed_to_church_id'] as String?,
       statut: (json['status'] ?? json['statut'] ?? 'pending').toString(),
@@ -481,8 +511,7 @@ class Signalement {
       ((evidence?['content'] ?? evidence?['title'] ?? '')).toString();
 
   /// Auteur du contenu figé, quand le serveur le renvoie.
-  String get evidenceAuteur =>
-      ((evidence?['sender_nom'] ?? '')).toString();
+  String get evidenceAuteur => ((evidence?['sender_nom'] ?? '')).toString();
 
   /// Date du contenu figé, quand le serveur la renvoie.
   DateTime? get evidenceDate {
@@ -558,8 +587,7 @@ class RecoursMessagerie {
       signalementId:
           (json['report_id'] ?? json['signalement_id'] ?? '').toString(),
       actionId:
-          (json['moderation_action_id'] ?? json['action_id'] ?? '')
-              .toString(),
+          (json['moderation_action_id'] ?? json['action_id'] ?? '').toString(),
       motif: json['reason'] as String?,
       statut: (json['status'] ?? json['statut'] ?? 'pending').toString(),
       createdAt: lireDate(json['created_at']),
@@ -603,8 +631,8 @@ class SanctionMessagerie {
 
     final date = lireDate(json['created_at'] ?? json['date']);
     final contesterAvant = lireDate(json['contester_avant']);
-    final contestable = json['contestable'] as bool? ??
-        (date != null && peutContester(date));
+    final contestable =
+        json['contestable'] as bool? ?? (date != null && peutContester(date));
 
     return SanctionMessagerie(
       id: (json['action_id'] ?? json['id'] ?? '').toString(),
@@ -674,4 +702,44 @@ String? trouverMonMembreId(List<Member> membres, String? monEmail) {
     if (membre.email?.toLowerCase() == email) return membre.id;
   }
   return null;
+}
+
+/// Participant nominatif d'une conversation (détail, lot 7).
+class ParticipantConversation {
+  final String memberId;
+  final String fullName;
+
+  const ParticipantConversation({
+    required this.memberId,
+    required this.fullName,
+  });
+
+  factory ParticipantConversation.fromJson(Map<String, dynamic> json) =>
+      ParticipantConversation(
+        memberId: json['member_id'] as String,
+        fullName: json['full_name'] as String? ?? '',
+      );
+}
+
+/// Utilisateur bloqué par moi (`GET /messagerie/blocages`, lot 7).
+class UtilisateurBloque {
+  final String memberId;
+  final String fullName;
+  final DateTime? createdAt;
+
+  const UtilisateurBloque({
+    required this.memberId,
+    required this.fullName,
+    this.createdAt,
+  });
+
+  factory UtilisateurBloque.fromJson(Map<String, dynamic> json) =>
+      UtilisateurBloque(
+        memberId: json['member_id'] as String,
+        fullName: json['full_name'] as String? ?? '',
+        createdAt:
+            json['created_at'] == null
+                ? null
+                : DateTime.tryParse(json['created_at'] as String),
+      );
 }

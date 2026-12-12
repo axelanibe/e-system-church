@@ -11,6 +11,7 @@ import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 import 'chaine_priere_screen.dart';
 
 /// Module 5 — Demandes de prière et messages internes.
@@ -85,7 +86,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
   Color _demandeColor(String statut) {
     switch (statut) {
       case 'nouvelle':
-        return Colors.orange;
+        return PaletteEsc.texteSecondaire;
       case 'en_cours':
         return AppTheme.bleuFonce;
       case 'terminee':
@@ -133,13 +134,15 @@ class _PrieresScreenState extends State<PrieresScreen> {
           onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Membre concerné',
-          aide: 'Pour qui prie-t-on ? Choisissez un membre de la base, '
+          aide:
+              'Pour qui prie-t-on ? Choisissez un membre de la base, '
               'ou créez-le sur place s’il n’y est pas encore.',
         ),
         dialogTextField(
           controller: demandeurController,
           label: 'Nom du demandeur',
-          aide: 'Nom de la personne qui demande, s’il diffère du membre '
+          aide:
+              'Nom de la personne qui demande, s’il diffère du membre '
               'concerné.',
         ),
         dialogTextField(
@@ -149,13 +152,14 @@ class _PrieresScreenState extends State<PrieresScreen> {
           maxLines: 3,
         ),
         StatefulBuilder(
-          builder: (context, setDialogState) => CheckboxListTile(
-            title: const Text('Confidentiel'),
-            value: confidentiel,
-            contentPadding: EdgeInsets.zero,
-            onChanged: (v) =>
-                setDialogState(() => confidentiel = v ?? false),
-          ),
+          builder:
+              (context, setDialogState) => CheckboxListTile(
+                title: const Text('Confidentiel'),
+                value: confidentiel,
+                contentPadding: EdgeInsets.zero,
+                onChanged:
+                    (v) => setDialogState(() => confidentiel = v ?? false),
+              ),
         ),
       ],
       isValid: () => sujetController.text.trim().length >= 2,
@@ -163,16 +167,18 @@ class _PrieresScreenState extends State<PrieresScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createDemandePriere(
-                sujet: sujetController.text.trim(),
-                memberId: memberId,
-                demandeurNom: demandeurController.text.trim().isEmpty
+            sujet: sujetController.text.trim(),
+            memberId: memberId,
+            demandeurNom:
+                demandeurController.text.trim().isEmpty
                     ? null
                     : demandeurController.text.trim(),
-                details: detailsController.text.trim().isEmpty
+            details:
+                detailsController.text.trim().isEmpty
                     ? null
                     : detailsController.text.trim(),
-                confidentiel: confidentiel,
-              );
+            confidentiel: confidentiel,
+          );
           if (mounted) showSuccess(context, 'Demande de prière créée.');
           _refresh();
         } catch (e) {
@@ -182,13 +188,12 @@ class _PrieresScreenState extends State<PrieresScreen> {
     );
   }
 
-  Future<void> _setDemandeStatut(
-      DemandePriere demande, String statut) async {
+  Future<void> _setDemandeStatut(DemandePriere demande, String statut) async {
     try {
-      await context
-          .read<AppState>()
-          .api
-          .setDemandePriereStatut(demande.id, statut);
+      await context.read<AppState>().api.setDemandePriereStatut(
+        demande.id,
+        statut,
+      );
       if (mounted) showSuccess(context, 'Demande mise à jour.');
       _refresh();
     } catch (e) {
@@ -219,7 +224,8 @@ class _PrieresScreenState extends State<PrieresScreen> {
           onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Destinataire',
-          aide: 'À qui s’adresse ce message ? Choisissez un membre de la '
+          aide:
+              'À qui s’adresse ce message ? Choisissez un membre de la '
               'base, ou créez-le sur place s’il n’y est pas encore.',
         ),
         dialogTextField(
@@ -229,17 +235,18 @@ class _PrieresScreenState extends State<PrieresScreen> {
           maxLines: 4,
         ),
       ],
-      isValid: () =>
-          sujetController.text.trim().length >= 2 &&
-          corpsController.text.trim().isNotEmpty,
+      isValid:
+          () =>
+              sujetController.text.trim().length >= 2 &&
+              corpsController.text.trim().isNotEmpty,
       messageInvalide: 'Entrez un sujet (2 lettres au minimum) et un message.',
       onSave: () async {
         try {
           await context.read<AppState>().api.createMessageInterne(
-                sujet: sujetController.text.trim(),
-                corps: corpsController.text.trim(),
-                destinataireId: destinataireId,
-              );
+            sujet: sujetController.text.trim(),
+            corps: corpsController.text.trim(),
+            destinataireId: destinataireId,
+          );
           if (mounted) showSuccess(context, 'Message envoyé.');
           _refresh();
         } catch (e) {
@@ -267,12 +274,13 @@ class _PrieresScreenState extends State<PrieresScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final entry in <String, String?>{
-                  'Toutes': null,
-                  'Nouvelles': 'nouvelle',
-                  'En cours': 'en_cours',
-                  'Terminées': 'terminee',
-                }.entries)
+                for (final entry
+                    in <String, String?>{
+                      'Toutes': null,
+                      'Nouvelles': 'nouvelle',
+                      'En cours': 'en_cours',
+                      'Terminées': 'terminee',
+                    }.entries)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
@@ -306,9 +314,8 @@ class _PrieresScreenState extends State<PrieresScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((d) => _matches(d.sujet))
-                  .toList();
+              final items =
+                  snapshot.data!.where((d) => _matches(d.sujet)).toList();
               if (items.isEmpty != _demandesVides) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted && _demandesVides != items.isEmpty) {
@@ -319,9 +326,10 @@ class _PrieresScreenState extends State<PrieresScreen> {
               if (items.isEmpty) {
                 return EmptyState(
                   icone: const IconeLucide(nom: 'flame'),
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucune demande.'
-                      : 'Aucune demande ne correspond à la recherche.',
+                  message:
+                      snapshot.data!.isEmpty
+                          ? 'Aucune demande.'
+                          : 'Aucune demande ne correspond à la recherche.',
                   actionLabel: 'Créer une demande',
                   onAction: () => _createDemande(membres),
                 );
@@ -360,58 +368,73 @@ class _PrieresScreenState extends State<PrieresScreen> {
                                 ),
                             ],
                           ),
-                          onTap: peutGerer ? () async {
-                            String? choix;
-                            await showDialog<void>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: Text(d.sujet),
-                                content: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (d.demandeurNom != null)
-                                      Text('Demandé par : ${d.demandeurNom}'),
-                                    if (d.createdAt != null)
-                                      Text(
-                                          'Le ${formatDate(d.createdAt)}'),
-                                    Text(
-                                        'Statut actuel : ${_demandeLabel(d.statut)}'),
-                                    if (d.details != null &&
-                                        d.details!.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(d.details!),
-                                    ],
-                                  ],
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(),
-                                    child: const Text('Fermer'),
-                                  ),
-                                  if (d.statut != 'en_cours')
-                                    TextButton(
-                                      onPressed: () {
-                                        choix = 'en_cours';
-                                        Navigator.of(ctx).pop();
-                                      },
-                                      child: const Text('Passer en cours'),
-                                    ),
-                                  if (d.statut != 'terminee')
-                                    TextButton(
-                                      onPressed: () {
-                                        choix = 'terminee';
-                                        Navigator.of(ctx).pop();
-                                      },
-                                      child: const Text('Marquer terminée'),
-                                    ),
-                                ],
-                              ),
-                            );
-                            if (choix != null) {
-                              await _setDemandeStatut(d, choix!);
-                            }
-                          } : null,
+                          onTap:
+                              peutGerer
+                                  ? () async {
+                                    String? choix;
+                                    await showDialog<void>(
+                                      context: context,
+                                      builder:
+                                          (ctx) => AlertDialog(
+                                            title: Text(d.sujet),
+                                            content: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                if (d.demandeurNom != null)
+                                                  Text(
+                                                    'Demandé par : ${d.demandeurNom}',
+                                                  ),
+                                                if (d.createdAt != null)
+                                                  Text(
+                                                    'Le ${formatDate(d.createdAt)}',
+                                                  ),
+                                                Text(
+                                                  'Statut actuel : ${_demandeLabel(d.statut)}',
+                                                ),
+                                                if (d.details != null &&
+                                                    d.details!.isNotEmpty) ...[
+                                                  const SizedBox(height: 8),
+                                                  Text(d.details!),
+                                                ],
+                                              ],
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed:
+                                                    () =>
+                                                        Navigator.of(ctx).pop(),
+                                                child: const Text('Fermer'),
+                                              ),
+                                              if (d.statut != 'en_cours')
+                                                TextButton(
+                                                  onPressed: () {
+                                                    choix = 'en_cours';
+                                                    Navigator.of(ctx).pop();
+                                                  },
+                                                  child: const Text(
+                                                    'Passer en cours',
+                                                  ),
+                                                ),
+                                              if (d.statut != 'terminee')
+                                                TextButton(
+                                                  onPressed: () {
+                                                    choix = 'terminee';
+                                                    Navigator.of(ctx).pop();
+                                                  },
+                                                  child: const Text(
+                                                    'Marquer terminée',
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                    );
+                                    if (choix != null) {
+                                      await _setDemandeStatut(d, choix!);
+                                    }
+                                  }
+                                  : null,
                         ),
                       );
                     },
@@ -447,9 +470,8 @@ class _PrieresScreenState extends State<PrieresScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((m) => _matches(m.sujet))
-                  .toList();
+              final items =
+                  snapshot.data!.where((m) => _matches(m.sujet)).toList();
               if (items.isEmpty != _messagesVides) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted && _messagesVides != items.isEmpty) {
@@ -460,9 +482,10 @@ class _PrieresScreenState extends State<PrieresScreen> {
               if (items.isEmpty) {
                 return EmptyState(
                   icone: const IconeLucide(nom: 'send'),
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucun message.'
-                      : 'Aucun message ne correspond à la recherche.',
+                  message:
+                      snapshot.data!.isEmpty
+                          ? 'Aucun message.'
+                          : 'Aucun message ne correspond à la recherche.',
                   actionLabel: 'Écrire un message',
                   onAction: () => _createMessage(membres),
                 );
@@ -502,74 +525,80 @@ class _PrieresScreenState extends State<PrieresScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Prières'),
-          bottom: TabBar(
-            isScrollable: true,
-            onTap: (i) => setState(() {
-              _tab = i;
-              _query = '';
-              _searchController.clear();
-            }),
-            tabs: const [
-              Tab(text: 'Demandes de prière'),
-              Tab(text: 'Messages internes'),
-              Tab(text: 'Chaîne de prière'),
+        length: 3,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Prières'),
+            bottom: TabBar(
+              isScrollable: true,
+              onTap:
+                  (i) => setState(() {
+                    _tab = i;
+                    _query = '';
+                    _searchController.clear();
+                  }),
+              tabs: const [
+                Tab(text: 'Demandes de prière'),
+                Tab(text: 'Messages internes'),
+                Tab(text: 'Chaîne de prière'),
+              ],
+            ),
+
+            actions: [
+              if (!(((_tab == 2) ||
+                  (_tab == 0 && _demandesVides) ||
+                  (_tab == 1 && _messagesVides))))
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: BoutonCreationPlus(
+                    tooltip: _tab == 0 ? 'Nouvelle demande' : 'Nouveau message',
+                    onPressed: () async {
+                      try {
+                        final membres = (await _membresFuture).membres;
+                        if (!mounted) return;
+                        if (_tab == 0) {
+                          await _createDemande(membres);
+                        } else {
+                          await _createMessage(membres);
+                        }
+                      } catch (e) {
+                        if (context.mounted) showApiError(context, e);
+                      }
+                    },
+                  ),
+                ),
             ],
           ),
-        ),
-        body: FutureBuilder<MemberPage>(
-          future: _membresFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: () => setState(() {
-                  _membresFuture =
-                      context.read<AppState>().api.getMembers();
-                }),
+          body: FutureBuilder<MemberPage>(
+            future: _membresFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const AppLoading();
+              }
+              if (snapshot.hasError) {
+                return AppError(
+                  message: snapshot.error.toString(),
+                  onRetry:
+                      () => setState(() {
+                        _membresFuture =
+                            context.read<AppState>().api.getMembers();
+                      }),
+                );
+              }
+              final membres = snapshot.data!.membres;
+              return TabBarView(
+                children: [
+                  _demandesTab(membres),
+                  _messagesTab(membres),
+                  const ChainePriereContenu(),
+                ],
               );
-            }
-            final membres = snapshot.data!.membres;
-            return TabBarView(
-              children: [
-                _demandesTab(membres),
-                _messagesTab(membres),
-                const ChainePriereContenu(),
-              ],
-            );
-          },
+            },
+          ),
+          // L'onglet Chaîne de prière n'a pas de bouton d'action
+          // global : prendre ou libérer se fait sur chaque créneau.
         ),
-        // L'onglet Chaîne de prière n'a pas de bouton d'action
-        // global : prendre ou libérer se fait sur chaque créneau.
-        floatingActionButton: ((_tab == 2) ||
-                (_tab == 0 && _demandesVides) ||
-                (_tab == 1 && _messagesVides))
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () async {
-                  try {
-                    final membres = (await _membresFuture).membres;
-                    if (!mounted) return;
-                    if (_tab == 0) {
-                      await _createDemande(membres);
-                    } else {
-                      await _createMessage(membres);
-                    }
-                  } catch (e) {
-                    if (context.mounted) showApiError(context, e);
-                  }
-                },
-                icon: const IconeLucide(nom: 'plus'),
-                label: Text(
-                    _tab == 0 ? 'Nouvelle demande' : 'Nouveau message'),
-              ),
       ),
-    ));
+    );
   }
 }

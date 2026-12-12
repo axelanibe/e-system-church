@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/liste_avec_fab.dart';
 
 /// Promesses de don avec échéancier (US4).
@@ -29,7 +30,7 @@ class PromessesScreen extends StatefulWidget {
 class _PromessesScreenState extends State<PromessesScreen> {
   late Future<List<Promesse>> _future;
 
-  // La liste est-elle vide ? Sert à masquer le FAB quand l'état vide
+  // La liste est-elle vide ? Sert à masquer le plus quand l'état vide
   // affiche déjà le bouton de création (un seul bouton, pas deux).
   bool _listeVide = false;
 
@@ -192,14 +193,19 @@ class _PromessesScreenState extends State<PromessesScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(title: Text(t.promesses)),
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _creer,
-              icon: const Icon(Icons.add),
-              label: Text(t.nouvellePromesse, style: const TextStyle(fontSize: 13.5)),
+      appBar: AppBar(
+        title: Text(t.promesses),
+        actions: [
+          if (!_listeVide)
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: BoutonCreationPlus(
+                tooltip: t.nouvellePromesse,
+                onPressed: _creer,
+              ),
             ),
+        ],
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -336,7 +342,7 @@ class _PromesseCardState extends State<_PromesseCard> {
       margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
         leading:
-            const Icon(Icons.handshake_outlined, color: PaletteAdmin.or),
+            const Icon(Icons.handshake_outlined, color: PaletteEsc.bleu),
         title: Text(
           p.membreNom ?? formatMontant(p.montantTotalFcfa, 'FCFA'),
           maxLines: 1,
@@ -356,10 +362,10 @@ class _PromesseCardState extends State<_PromesseCard> {
                       ? t.promesseTerminee
                       : t.promesseStatutAnnulee),
           color: enRetard
-              ? PaletteAdmin.rouge
+              ? PaletteEsc.rouge
               : p.estEnCours
-                  ? PaletteAdmin.ambre
-                  : PaletteAdmin.violet,
+                  ? PaletteEsc.texteSecondaire
+                  : PaletteEsc.texte,
         ),
         onExpansionChanged: (ouvert) {
           if (ouvert && _detail == null) {
@@ -372,8 +378,8 @@ class _PromesseCardState extends State<_PromesseCard> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: LinearProgressIndicator(
               value: p.progression,
-              backgroundColor: PaletteAdmin.fond,
-              color: PaletteAdmin.or,
+              backgroundColor: PaletteEsc.surface,
+              color: PaletteEsc.bleu,
             ),
           ),
           FutureBuilder<Promesse>(
@@ -408,8 +414,8 @@ class _PromesseCardState extends State<_PromesseCard> {
                               ? Icons.check_circle_outline
                               : Icons.schedule_outlined,
                           color: e.estRecue
-                              ? Colors.green
-                              : PaletteAdmin.ambre,
+                              ? PaletteEsc.bleu
+                              : PaletteEsc.texteSecondaire,
                         ),
                         title: Text(formatMontant(e.montantFcfa, 'FCFA'), style: const TextStyle(fontSize: 13.5)),
                         subtitle: Text(formatDateSeule(

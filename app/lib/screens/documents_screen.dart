@@ -7,6 +7,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// T10 — Documents classés : statuts, règlements, modèles et courriers
 /// entrants / sortants, avec recherche et filtres. Un modèle est un
@@ -21,14 +22,26 @@ class DocumentsScreen extends StatefulWidget {
 class _DocumentsScreenState extends State<DocumentsScreen> {
   final _contenuKey = GlobalKey<ContenuDocumentsState>();
 
-  // La liste est-elle vide ? Sert à masquer le FAB quand l'état vide
+  // La liste est-elle vide ? Sert à masquer le plus quand l'état vide
   // affiche déjà le bouton de création (un seul bouton, pas deux).
   bool _listeVide = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Documents')),
+      appBar: AppBar(
+        title: const Text('Documents'),
+        actions: [
+          if (!(_listeVide))
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: BoutonCreationPlus(
+                tooltip: 'Ajouter',
+                onPressed: () => _contenuKey.currentState?.creer(),
+              ),
+            ),
+        ],
+      ),
       body: ContenuDocuments(
         key: _contenuKey,
         onVideChange: (vide) {
@@ -37,13 +50,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           }
         },
       ),
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _contenuKey.currentState?.creer(),
-              icon: const Icon(Icons.add),
-              label: const Text('Ajouter', style: TextStyle(fontSize: 13.5)),
-            ),
     );
   }
 }
@@ -51,8 +57,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 /// Contenu de l'écran Documents, sans Scaffold ni barre : le même
 /// contenu sert à DocumentsScreen et à l'onglet Documents du hub
 /// Mandats (maquette, écran 7). La création se déclenche depuis le
-/// FAB du parent, par `creer()` ; le vide se signale par
-/// [onVideChange] pour masquer ce FAB quand l'état vide a déjà son
+/// plus du parent, par `creer()` ; le vide se signale par
+/// [onVideChange] pour masquer ce plus quand l'état vide a déjà son
 /// bouton.
 class ContenuDocuments extends StatefulWidget {
   final ValueChanged<bool>? onVideChange;
@@ -102,10 +108,10 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
   void _refresh() {
     setState(() {
       _future = context.read<AppState>().api.getDocuments(
-            q: _query.isEmpty ? null : _query,
-            categorie: _categorie,
-            sens: _sens,
-          );
+        q: _query.isEmpty ? null : _query,
+        categorie: _categorie,
+        sens: _sens,
+      );
     });
   }
 
@@ -114,7 +120,7 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
     return v.isEmpty ? null : v;
   }
 
-  /// Ouvre le dialogue de création (appelé par le FAB du parent).
+  /// Ouvre le dialogue de création (appelé par le plus du parent).
   Future<void> creer() async {
     final titreController = TextEditingController();
     final referenceController = TextEditingController();
@@ -168,13 +174,13 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createDocument(
-                titre: titreController.text.trim(),
-                categorie: categorie,
-                sens: sens,
-                reference: _opt(referenceController),
-                description: _opt(descriptionController),
-                dateDocument: _opt(dateController),
-              );
+            titre: titreController.text.trim(),
+            categorie: categorie,
+            sens: sens,
+            reference: _opt(referenceController),
+            description: _opt(descriptionController),
+            dateDocument: _opt(dateController),
+          );
           if (mounted) showSuccess(context, 'Document créé.');
           _refresh();
         } catch (e) {
@@ -219,12 +225,18 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
                 child: DropdownButton<String?>(
                   value: _categorie,
                   isExpanded: true,
-                  items: _categories.entries
-                      .map((e) => DropdownMenuItem(
-                            value: e.key,
-                            child: Text(e.value, style: const TextStyle(fontSize: 13.5)),
-                          ))
-                      .toList(),
+                  items:
+                      _categories.entries
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(
+                                e.value,
+                                style: const TextStyle(fontSize: 13.5),
+                              ),
+                            ),
+                          )
+                          .toList(),
                   onChanged: (v) {
                     _categorie = v;
                     _refresh();
@@ -236,12 +248,18 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
                 child: DropdownButton<String?>(
                   value: _sens,
                   isExpanded: true,
-                  items: _sensOptions.entries
-                      .map((e) => DropdownMenuItem(
-                            value: e.key,
-                            child: Text(e.value, style: const TextStyle(fontSize: 13.5)),
-                          ))
-                      .toList(),
+                  items:
+                      _sensOptions.entries
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(
+                                e.value,
+                                style: const TextStyle(fontSize: 13.5),
+                              ),
+                            ),
+                          )
+                          .toList(),
                   onChanged: (v) {
                     _sens = v;
                     _refresh();
@@ -272,7 +290,8 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
                 return EmptyState(
                   icon: Icons.folder_outlined,
                   // État vide de la maquette, écran 7.
-                  message: 'Aucun document classé\nStatuts, règlements et décisions officielles se classent ici.',
+                  message:
+                      'Aucun document classé\nStatuts, règlements et décisions officielles se classent ici.',
                   actionLabel: 'Ajouter un document',
                   onAction: creer,
                 );
@@ -288,7 +307,10 @@ class ContenuDocumentsState extends State<ContenuDocuments> {
                         leading: const CircleAvatar(
                           child: Icon(Icons.folder_outlined),
                         ),
-                        title: Text(d.titre, style: const TextStyle(fontSize: 13.5)),
+                        title: Text(
+                          d.titre,
+                          style: const TextStyle(fontSize: 13.5),
+                        ),
                         subtitle: Text(
                           '${d.categorieLabel}'
                           '${d.sens != null ? ' · ${d.sensLabel}' : ''}'

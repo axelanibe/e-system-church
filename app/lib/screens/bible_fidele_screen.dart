@@ -7,10 +7,12 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/bible.dart';
 import '../services/api_service.dart';
+import '../services/lecture_audio_bible.dart';
 import '../services/preferences_locales.dart';
 import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/vitrine_esc.dart';
 import 'concordance_screen.dart';
 import 'dictionnaire_screen.dart';
 
@@ -24,7 +26,23 @@ import 'dictionnaire_screen.dart';
 /// l'API (mode réel) ou des assets bundlés (mode démo) ; il n'est
 /// jamais inventé.
 class BibleFideleScreen extends StatefulWidget {
-  const BibleFideleScreen({super.key});
+  const BibleFideleScreen({
+    super.key,
+    this.codeInitial,
+    this.chapitreInitial,
+    this.versetInitial,
+    this.lecteurAudio,
+  });
+
+  /// Position demandée, par exemple depuis la recherche globale.
+  /// Le chapitre s'ouvre et le verset est surligné.
+  final String? codeInitial;
+  final int? chapitreInitial;
+  final int? versetInitial;
+
+  /// Voix du téléphone, injectable en test. Aucune voix réelle
+  /// n'est exigée par les tests.
+  final LecteurAudioBible? lecteurAudio;
 
   @override
   State<BibleFideleScreen> createState() => _BibleFideleScreenState();
@@ -33,6 +51,13 @@ class BibleFideleScreen extends StatefulWidget {
 class _BibleFideleScreenState extends State<BibleFideleScreen>
     with SingleTickerProviderStateMixin {
   int _testament = 0; // 0 = Ancien, 1 = Nouveau (filtre du sélecteur seul)
+  int? _versetSurligne;
+  late final LecteurAudioBible _lecteurAudio;
+  bool _lectureAudio = false;
+  int? _versetLu;
+  int _totalVersetsLus = 0;
+  List<VersetBible> _versetsAudio = const [];
+  int _indexAudio = 0;
   String _version = 'lsg1910';
   String _rechercheTexte = '';
   LivreBible? _livreChoisi;
@@ -58,6 +83,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   void initState() {
     super.initState();
     _controleurOutils = TabController(length: 2, vsync: this);
+    _lecteurAudio = widget.lecteurAudio ?? VoixTelephoneBible();
+    _versetSurligne = widget.versetInitial;
     final api = context.read<AppState>().api;
     _versionsFuture = api.getVersionsBible();
     _livresFuture = _chargerLivres();
@@ -78,8 +105,31 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       return;
     }
     if (!mounted || livres.isEmpty) return;
-    final position =
-        context.read<PreferencesLocales>().derniereLecture;
+    if (widget.codeInitial != null) {
+      LivreBible? livreTrouve;
+      for (final l in livres) {
+        if (l.code == widget.codeInitial) livreTrouve = l;
+      }
+      if (livreTrouve != null) {
+        final livre = livreTrouve;
+        final chapitre = (widget.chapitreInitial ?? 1).clamp(
+          1,
+          livre.chapitres,
+        );
+        setState(() {
+          _livreChoisi = livre;
+          _chapitreChoisi = chapitre;
+          _chapitreFuture = _api.getChapitreBible(
+            code: livre.code,
+            chapitre: chapitre,
+            version: _version,
+          );
+        });
+        _defilerVersVerset();
+        return;
+      }
+    }
+    final position = context.read<PreferencesLocales>().derniereLecture;
     if (position != null) {
       LivreBible? livreTrouve;
       for (final l in livres) {
@@ -93,7 +143,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           _livreChoisi = livre;
           _chapitreChoisi = chapitre;
           _chapitreFuture = _api.getChapitreBible(
-              code: livre.code, chapitre: chapitre, version: _version);
+            code: livre.code,
+            chapitre: chapitre,
+            version: _version,
+          );
         });
         return;
       }
@@ -112,14 +165,16 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       }
     }
     final livre = livreTrouve ?? livres.first;
-    final chapitre = livreTrouve == null
-        ? 1
-        : verset!.chapitre.clamp(1, livre.chapitres);
+    final chapitre =
+        livreTrouve == null ? 1 : verset!.chapitre.clamp(1, livre.chapitres);
     setState(() {
       _livreChoisi = livre;
       _chapitreChoisi = chapitre;
       _chapitreFuture = _api.getChapitreBible(
-          code: livre.code, chapitre: chapitre, version: _version);
+        code: livre.code,
+        chapitre: chapitre,
+        version: _version,
+      );
     });
     // Le chapitre par défaut (verset du jour ou Genèse 1) n'est
     // pas une position de lecture : « Reprendre ma lecture » reste
@@ -132,6 +187,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   @override
   void dispose() {
+    _lecteurAudio.arreter();
     _controleurOutils.dispose();
     _rechercheTexteController.dispose();
     _defilement.dispose();
@@ -146,7 +202,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     final livre = _livreChoisi;
     if (livre == null) return;
     context.read<PreferencesLocales>().definirLecture(
-        code: livre.code, chapitre: _chapitreChoisi, version: _version);
+      code: livre.code,
+      chapitre: _chapitreChoisi,
+      version: _version,
+    );
   }
 
   /// Changer de version garde le livre et le chapitre quand le canon
@@ -154,6 +213,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   /// de lecture est conservée, seul le texte est rechargé.
   void _choisirVersion(String version) {
     if (version == _version) return;
+    _arreterAudio();
     final code = _livreChoisi?.code;
     final chapitre = _chapitreChoisi;
     setState(() {
@@ -174,7 +234,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
         _livreChoisi = livre;
         _chapitreChoisi = chapitreGarde;
         _chapitreFuture = _api.getChapitreBible(
-            code: livre.code, chapitre: chapitreGarde, version: _version);
+          code: livre.code,
+          chapitre: chapitreGarde,
+          version: _version,
+        );
       });
       _memoriserLecture();
       _defilerVersTexte();
@@ -182,18 +245,23 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   }
 
   void _choisirLivre(LivreBible livre) {
+    _arreterAudio();
     setState(() {
       _livreChoisi = livre;
       _chapitreChoisi = 1;
       _modeRecherche = false;
       _chapitreFuture = _api.getChapitreBible(
-          code: livre.code, chapitre: 1, version: _version);
+        code: livre.code,
+        chapitre: 1,
+        version: _version,
+      );
     });
     _memoriserLecture();
     _defilerVersTexte();
   }
 
   void _choisirChapitre(int chapitre, {bool defiler = true}) {
+    _arreterAudio();
     final livre = _livreChoisi;
     if (livre == null) return;
     final garde = chapitre.clamp(1, livre.chapitres);
@@ -201,7 +269,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       _chapitreChoisi = garde;
       _modeRecherche = false;
       _chapitreFuture = _api.getChapitreBible(
-          code: livre.code, chapitre: garde, version: _version);
+        code: livre.code,
+        chapitre: garde,
+        version: _version,
+      );
     });
     _memoriserLecture();
     // Précédent, Suivant et grille ne défilent pas : le membre est
@@ -233,10 +304,186 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       _chapitreChoisi = chapitreGarde;
       _modeRecherche = false;
       _chapitreFuture = _api.getChapitreBible(
-          code: livre.code, chapitre: chapitreGarde, version: _version);
+        code: livre.code,
+        chapitre: chapitreGarde,
+        version: _version,
+      );
     });
     _memoriserLecture();
     _defilerVersTexte();
+  }
+
+  void _defilerVersVerset() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final verset = _versetSurligne ?? _versetLu;
+      if (verset == null || !mounted) return;
+      final contexte = _clesVersets[verset]?.currentContext;
+      if (contexte != null) {
+        Scrollable.ensureVisible(
+          contexte,
+          duration: const Duration(milliseconds: 300),
+          alignment: 0.2,
+        );
+      }
+    });
+  }
+
+  final _clesVersets = <int, GlobalKey>{};
+
+  GlobalKey _cleVerset(int numero) =>
+      _clesVersets.putIfAbsent(numero, () => GlobalKey());
+
+  /// Un seul bouton Écouter et Arrêter. La voix du téléphone lit
+  /// le texte réel, verset par verset, avec suivi du verset lu.
+  /// À la fin du chapitre, le chapitre suivant démarre seul.
+  Future<void> _basculerAudio(
+    List<VersetBible> versets, {
+    int depuis = 0,
+  }) async {
+    if (_lectureAudio) {
+      await _arreterAudio();
+      return;
+    }
+    if (versets.isEmpty) return;
+    setState(() {
+      _lectureAudio = true;
+      _versetsAudio = versets;
+      _totalVersetsLus = versets.length;
+      _indexAudio = depuis.clamp(0, versets.length - 1);
+    });
+    _lireVersetAudio();
+  }
+
+  Future<void> _arreterAudio() async {
+    if (!_lectureAudio && _versetLu == null) return;
+    await _lecteurAudio.arreter();
+    if (!mounted) return;
+    setState(() {
+      _lectureAudio = false;
+      _versetLu = null;
+    });
+  }
+
+  void _lireVersetAudio() {
+    if (!_lectureAudio || !mounted) return;
+    if (_indexAudio >= _versetsAudio.length) {
+      final livre = _livreChoisi;
+      if (livre != null && _chapitreChoisi < livre.chapitres) {
+        _chapitreSuivantAudio();
+      } else {
+        _arreterAudio();
+      }
+      return;
+    }
+    final verset = _versetsAudio[_indexAudio];
+    setState(() {
+      _versetLu = verset.numero;
+      _versetSurligne = verset.numero;
+    });
+    _defilerVersVerset();
+    _lecteurAudio.parler(
+      verset.texte,
+      langue: _version == 'kjv' ? 'en-US' : 'fr-FR',
+      onFin: () {
+        if (!_lectureAudio || !mounted) return;
+        _indexAudio++;
+        _lireVersetAudio();
+      },
+    );
+  }
+
+  Future<void> _chapitreSuivantAudio() async {
+    final livre = _livreChoisi;
+    if (livre == null) return;
+    final suivant = _chapitreChoisi + 1;
+    setState(() {
+      _chapitreChoisi = suivant;
+      _modeRecherche = false;
+      _chapitreFuture = _api.getChapitreBible(
+        code: livre.code,
+        chapitre: suivant,
+        version: _version,
+      );
+    });
+    _memoriserLecture();
+    try {
+      final chapitre = await _chapitreFuture;
+      if (!mounted || !_lectureAudio || chapitre == null) return;
+      setState(() {
+        _versetsAudio = chapitre.versets;
+        _totalVersetsLus = chapitre.versets.length;
+        _indexAudio = 0;
+      });
+      _lireVersetAudio();
+    } catch (_) {
+      await _arreterAudio();
+    }
+  }
+
+  /// Toucher un verset : favori local, ou écoute depuis ce verset.
+  Future<void> _menuVerset(
+    VersetBible verset,
+    List<VersetBible> versets,
+  ) async {
+    final livre = _livreChoisi;
+    if (livre == null) return;
+    final preferences = context.read<PreferencesLocales>();
+    final favori = VersetFavori(
+      code: livre.code,
+      chapitre: _chapitreChoisi,
+      verset: verset.numero,
+      version: _version,
+    );
+    final estFavori = preferences.estFavori(favori);
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LigneRetour(onPressed: () => Navigator.of(ctx).pop()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                  child: Text(
+                    '${livre.nom} $_chapitreChoisi:${verset.numero}',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const IconeLucide(nom: 'book-open'),
+                  title: Text(
+                    estFavori ? 'Retirer des favoris' : 'Ajouter aux favoris',
+                  ),
+                  onTap: () => Navigator.of(ctx).pop('favori'),
+                ),
+                ListTile(
+                  leading: const IconeLucide(nom: 'circle-play'),
+                  title: const Text('Écouter depuis ce verset'),
+                  onTap: () => Navigator.of(ctx).pop('ecouter'),
+                ),
+              ],
+            ),
+          ),
+    );
+    if (!mounted) return;
+    if (choix == 'favori') {
+      final ajoute = await preferences.basculerFavori(favori);
+      if (mounted) {
+        showSuccess(
+          context,
+          ajoute ? 'Verset ajouté aux favoris.' : 'Favori retiré.',
+        );
+      }
+    } else if (choix == 'ecouter') {
+      await _arreterAudio();
+      final index = versets.indexWhere((v) => v.numero == verset.numero);
+      await _basculerAudio(versets, depuis: index < 0 ? 0 : index);
+    }
   }
 
   /// Ouvre le tiroir Outils d'étude sur l'onglet demandé (0 :
@@ -257,8 +504,11 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final contexte = _cleTexte.currentContext;
       if (contexte != null && mounted) {
-        Scrollable.ensureVisible(contexte,
-            duration: const Duration(milliseconds: 300), alignment: 0.0);
+        Scrollable.ensureVisible(
+          contexte,
+          duration: const Duration(milliseconds: 300),
+          alignment: 0.0,
+        );
       }
     });
   }
@@ -291,12 +541,16 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     setState(() {
       _livreChoisi = livre;
       _chapitreChoisi = resultat.chapitre;
+      _versetSurligne = resultat.verset;
       _modeRecherche = false;
       _chapitreFuture = _api.getChapitreBible(
-          code: resultat.code, chapitre: resultat.chapitre, version: _version);
+        code: resultat.code,
+        chapitre: resultat.chapitre,
+        version: _version,
+      );
     });
     _memoriserLecture();
-    _defilerVersTexte();
+    _defilerVersVerset();
   }
 
   List<LivreBible> _livresParTestament(List<LivreBible> livres, int testament) {
@@ -309,51 +563,64 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   /// testament n'est qu'un filtre de cette liste : il n'efface jamais
   /// le livre en cours de lecture.
   Future<void> _ouvrirSelecteurLivre(List<LivreBible> livres) async {
-    var testament = _livreChoisi == null
-        ? _testament
-        : (_livreChoisi!.testament == 'nouveau' ? 1 : 0);
+    var testament =
+        _livreChoisi == null
+            ? _testament
+            : (_livreChoisi!.testament == 'nouveau' ? 1 : 0);
     final choix = await showDialog<LivreBible>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          title: const Text('Livre'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 400,
-            child: Column(
-              children: [
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('Ancien')),
-                    ButtonSegment(value: 1, label: Text('Nouveau')),
-                  ],
-                  selected: {testament},
-                  onSelectionChanged: (s) => setStateDialog(() {
-                    testament = s.first;
-                  }),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView(
-                    children: _livresParTestament(livres, testament)
-                        .map((livre) => ListTile(
-                              title: Text(livre.nom),
-                              subtitle: Text(
-                                  '${livre.chapitres} chapitres'),
-                              trailing: _livreChoisi?.code == livre.code
-                                  ? const IconeLucide(nom: 'check')
-                                  : null,
-                              onTap: () =>
-                                  Navigator.of(context).pop(livre),
-                            ))
-                        .toList(),
+      builder:
+          (context) => StatefulBuilder(
+            builder:
+                (context, setStateDialog) => AlertDialog(
+                  title: const Text('Livre'),
+                  content: SizedBox(
+                    width: double.maxFinite,
+                    height: 400,
+                    child: Column(
+                      children: [
+                        SegmentedButton<int>(
+                          segments: const [
+                            ButtonSegment(value: 0, label: Text('Ancien')),
+                            ButtonSegment(value: 1, label: Text('Nouveau')),
+                          ],
+                          selected: {testament},
+                          onSelectionChanged:
+                              (s) => setStateDialog(() {
+                                testament = s.first;
+                              }),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: ListView(
+                            children:
+                                _livresParTestament(livres, testament)
+                                    .map(
+                                      (livre) => ListTile(
+                                        title: Text(livre.nom),
+                                        subtitle: Text(
+                                          '${livre.chapitres} chapitres',
+                                        ),
+                                        trailing:
+                                            _livreChoisi?.code == livre.code
+                                                ? const IconeLucide(
+                                                  nom: 'check',
+                                                )
+                                                : null,
+                                        onTap:
+                                            () => Navigator.of(
+                                              context,
+                                            ).pop(livre),
+                                      ),
+                                    )
+                                    .toList(),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
           ),
-        ),
-      ),
     );
     if (choix != null) {
       setState(() => _testament = choix.testament == 'nouveau' ? 1 : 0);
@@ -366,86 +633,95 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   Future<void> _ouvrirSelecteurChapitre() async {
     final livre = _livreChoisi;
     if (livre == null) return;
-    final numeroController =
-        TextEditingController(text: '$_chapitreChoisi');
+    final numeroController = TextEditingController(text: '$_chapitreChoisi');
     final choix = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${livre.nom} : chapitre'),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 400,
-          child: Column(
-            children: [
-              TextField(
-                key: const Key('numero-chapitre'),
-                controller: numeroController,
-                keyboardType: TextInputType.number,
-                style: const TextStyle(fontSize: 16),
-                decoration: const InputDecoration(
-                  labelText: 'Numéro du chapitre',
-                  hintText: '1',
-                ),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (v) => Navigator.of(context)
-                    .pop(int.tryParse(v.trim())),
+      builder:
+          (context) => AlertDialog(
+            title: Text('${livre.nom} : chapitre'),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 400,
+              child: Column(
+                children: [
+                  TextField(
+                    key: const Key('numero-chapitre'),
+                    controller: numeroController,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(fontSize: 16),
+                    decoration: const InputDecoration(
+                      labelText: 'Numéro du chapitre',
+                      hintText: '1',
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onSubmitted:
+                        (v) =>
+                            Navigator.of(context).pop(int.tryParse(v.trim())),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      onPressed:
+                          () => Navigator.of(
+                            context,
+                          ).pop(int.tryParse(numeroController.text.trim())),
+                      child: const Text('Aller'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        for (
+                          var debut = 1;
+                          debut <= livre.chapitres;
+                          debut += 10
+                        ) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                            child: Text(
+                              'Chapitres $debut à '
+                              '${(debut + 9).clamp(1, livre.chapitres)}',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: PaletteEsc.texte,
+                              ),
+                            ),
+                          ),
+                          for (
+                            var n = debut;
+                            n < debut + 10 && n <= livre.chapitres;
+                            n++
+                          )
+                            ListTile(
+                              title: Text('Chapitre $n'),
+                              trailing:
+                                  _chapitreChoisi == n
+                                      ? const IconeLucide(nom: 'check')
+                                      : null,
+                              onTap: () => Navigator.of(context).pop(n),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(
-                      int.tryParse(numeroController.text.trim())),
-                  child: const Text('Aller'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var debut = 1;
-                        debut <= livre.chapitres;
-                        debut += 10) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: Text(
-                          'Chapitres $debut à '
-                          '${(debut + 9).clamp(1, livre.chapitres)}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelLarge
-                              ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary),
-                        ),
-                      ),
-                      for (var n = debut;
-                          n < debut + 10 && n <= livre.chapitres;
-                          n++)
-                        ListTile(
-                          title: Text('Chapitre $n'),
-                          trailing: _chapitreChoisi == n
-                              ? const IconeLucide(nom: 'check')
-                              : null,
-                          onTap: () => Navigator.of(context).pop(n),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
     if (choix != null) _choisirChapitre(choix);
   }
 
   @override
   Widget build(BuildContext context) {
-    final largeurTiroir =
-        math.min(420.0, MediaQuery.of(context).size.width * 0.92);
+    final largeurTiroir = math.min(
+      420.0,
+      MediaQuery.of(context).size.width * 0.92,
+    );
     return Scaffold(
       key: _cleEchafaudage,
       endDrawer: Drawer(
@@ -453,15 +729,13 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
         child: Column(
           children: [
             const DrawerHeader(
-              decoration: BoxDecoration(
-                color: PaletteMembre.violetRoyal,
-              ),
+              decoration: BoxDecoration(color: PaletteEsc.blanc),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Outils d’étude',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: PaletteEsc.texte,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -470,7 +744,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             ),
             TabBar(
               controller: _controleurOutils,
-              labelColor: PaletteMembre.violetRoyal,
+              labelColor: PaletteEsc.texte,
+              unselectedLabelColor: PaletteEsc.texteSecondaire,
+              indicatorColor: PaletteEsc.texte,
               tabs: const [
                 Tab(text: 'Concordance Strong'),
                 Tab(text: 'Dictionnaire'),
@@ -496,11 +772,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
             controller: _defilement,
-            padding: const EdgeInsets.all(16),
-            children: [
-              _carteReprendre(),
-              _carteLecture(),
-            ],
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            children: [_carteReprendre(), _carteLecture()],
           ),
         ),
       ),
@@ -526,39 +799,20 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
               if (l.code == position.code) livre = l;
             }
             if (livre == null) return const SizedBox.shrink();
-            final chapitre =
-                position.chapitre.clamp(1, livre.chapitres);
+            final chapitre = position.chapitre.clamp(1, livre.chapitres);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('Reprendre ma lecture',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${livre.nom} — Chapitre $chapitre '
-                          'sur ${livre.chapitres}',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => _reprendreLecture(position),
-                          icon: const IconeLucide(nom: 'book-open'),
-                          label: const Text('Reprendre'),
-                        ),
-                      ],
-                    ),
-                  ),
+                const TitreSectionEsc(titre: 'Reprendre ma lecture'),
+                LignePlateEsc(
+                  icone: 'book-open',
+                  titre:
+                      '${livre.nom} — Chapitre $chapitre '
+                      'sur ${livre.chapitres}',
+                  sousTitre: 'Reprendre',
+                  onTap: () => _reprendreLecture(position),
+                  separateur: false,
                 ),
-                const SizedBox(height: 12),
               ],
             );
           },
@@ -571,170 +825,241 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   /// pour le canon, recherche de passages à un seul métier, Livre et
   /// Chapitre côte à côte, texte dans la même carte.
   Widget _carteLecture() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Bible',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            FutureBuilder<List<VersionBible>>(
-              future: _versionsFuture,
-              builder: (context, snapshot) {
-                final versions = snapshot.data ?? const <VersionBible>[];
-                if (versions.isEmpty) return const SizedBox.shrink();
-                return DropdownButtonFormField<String>(
-                  key: const Key('selecteur-version'),
-                  initialValue: _version,
-                  isExpanded: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Version'),
-                  items: versions
-                      .map((v) => DropdownMenuItem(
-                          value: v.id, child: Text(v.nom)))
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TitreListeEsc(titre: 'Bible'),
+        const SizedBox(height: 12),
+        FutureBuilder<List<VersionBible>>(
+          future: _versionsFuture,
+          builder: (context, snapshot) {
+            final versions = snapshot.data ?? const <VersionBible>[];
+            if (versions.isEmpty) return const SizedBox.shrink();
+            return DropdownButtonFormField<String>(
+              key: const Key('selecteur-version'),
+              initialValue: _version,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Version'),
+              items:
+                  versions
+                      .map(
+                        (v) =>
+                            DropdownMenuItem(value: v.id, child: Text(v.nom)),
+                      )
                       .toList(),
-                  onChanged: (v) {
-                    if (v != null) _choisirVersion(v);
-                  },
-                );
+              onChanged: (v) {
+                if (v != null) _choisirVersion(v);
               },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('recherche-passages'),
-              controller: _rechercheTexteController,
-              style: const TextStyle(fontSize: 16),
-              decoration: InputDecoration(
-                labelText: 'Rechercher dans la Bible',
-                // Conteneur fixe 48 px (correction web27) : le
-                // préfixe impose 48 px minimum à son enfant, ce
-                // qui gonflait la loupe à 48 px. Le conteneur
-                // recentre le SVG à 16 px.
-                prefixIcon: const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: IconeLucide(nom: 'search', taille: 16),
-                  ),
-                ),
-                suffixIcon: IconButton(
-                  icon: const IconeLucide(nom: 'search', taille: 16),
-                  tooltip: 'Rechercher',
-                  onPressed: _lancerRechercheTexte,
-                ),
-              ),
-              textInputAction: TextInputAction.search,
-              onChanged: (v) => _rechercheTexte = v,
-              onSubmitted: (_) => _lancerRechercheTexte(),
-            ),
-            const SizedBox(height: 12),
-            if (_modeRecherche) _resultatsRecherche(),
-            if (!_modeRecherche)
-              FutureBuilder<List<LivreBible>>(
-                future: _livresFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const Center(
-                        child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    return EmptyState(
-                      icone: const IconeLucide(
-                          nom: 'book-open', taille: 26),
-                      message:
-                          'Impossible de charger la Bible : ${snapshot.error}',
-                    );
-                  }
-                  final livres = snapshot.data ?? const <LivreBible>[];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        ChampRechercheEsc(
+          key: const Key('recherche-passages'),
+          controller: _rechercheTexteController,
+          aide: 'Rechercher dans la Bible',
+          onChanged: (v) => _rechercheTexte = v,
+          onSubmitted: (_) => _lancerRechercheTexte(),
+        ),
+        const SizedBox(height: 12),
+        if (_modeRecherche) _resultatsRecherche(),
+        if (!_modeRecherche)
+          FutureBuilder<List<LivreBible>>(
+            future: _livresFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return EmptyState(
+                  icone: const IconeLucide(nom: 'book-open', taille: 26),
+                  message: 'Impossible de charger la Bible : ${snapshot.error}',
+                );
+              }
+              final livres = snapshot.data ?? const <LivreBible>[];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _BoutonSelecteur(
-                              key: const Key('selecteur-livre'),
-                              libelle: 'Livre',
-                              valeur: _livreChoisi?.nom ?? 'Choisir',
-                              onTap: () => _ouvrirSelecteurLivre(livres),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: _BoutonSelecteur(
-                              key: const Key('selecteur-chapitre'),
-                              libelle: 'Chapitre',
-                              valeur: _livreChoisi == null
+                      Expanded(
+                        child: _BoutonSelecteur(
+                          key: const Key('selecteur-livre'),
+                          libelle: 'Livre',
+                          valeur: _livreChoisi?.nom ?? 'Choisir',
+                          onTap: () => _ouvrirSelecteurLivre(livres),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: _BoutonSelecteur(
+                          key: const Key('selecteur-chapitre'),
+                          libelle: 'Chapitre',
+                          valeur:
+                              _livreChoisi == null
                                   ? 'Choisir'
                                   : '$_chapitreChoisi / ${_livreChoisi!.chapitres}',
-                              onTap: _livreChoisi == null
+                          onTap:
+                              _livreChoisi == null
                                   ? null
                                   : _ouvrirSelecteurChapitre,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        key: _cleTexte,
-                        child: _livreChoisi == null
-                            ? const Center(
-                                child: CircularProgressIndicator())
-                            : _lectureChapitre(),
+                        ),
                       ),
                     ],
-                  );
-                },
-              ),
-            const SizedBox(height: 8),
-            ExpansionTile(
-              title: const Text(
-                'Outils d’étude',
-                style: TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                'Concordance et dictionnaire.',
-                style: TextStyle(fontSize: 11.5),
-              ),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _ouvrirOutil(0),
-                        icon: const IconeLucide(nom: 'languages'),
-                        label: const Text(
-                          'Concordance Strong',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _ouvrirOutil(1),
-                        icon: const IconeLucide(nom: 'book'),
-                        label: const Text(
-                          'Dictionnaire',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    key: _cleTexte,
+                    child:
+                        _livreChoisi == null
+                            ? const Center(child: CircularProgressIndicator())
+                            : _lectureChapitre(),
+                  ),
+                ],
+              );
+            },
+          ),
+        const TitreSectionEsc(titre: 'Mes favoris'),
+        _favoris(),
+        const TitreSectionEsc(titre: 'Outils d’étude'),
+        LignePlateEsc(
+          icone: 'languages',
+          titre: 'Concordance Strong',
+          sousTitre: 'Lexique hébreu et grec',
+          onTap: () => _ouvrirOutil(0),
         ),
+        LignePlateEsc(
+          icone: 'book',
+          titre: 'Dictionnaire',
+          sousTitre: 'Articles du dictionnaire biblique',
+          onTap: () => _ouvrirOutil(1),
+        ),
+        LignePlateEsc(
+          icone: 'users',
+          titre: 'Personnages',
+          sousTitre: 'Personnages de la Bible',
+          onTap: _ouvrirPersonnages,
+          separateur: false,
+        ),
+      ],
+    );
+  }
+
+  /// Favoris locaux, lignes plates. Le texte se relit dans le
+  /// chapitre réel, rien n'est copié ni inventé.
+  Widget _favoris() {
+    return Consumer<PreferencesLocales>(
+      builder: (context, preferences, _) {
+        final favoris = preferences.favorisBible;
+        if (favoris.isEmpty) {
+          return const EtatVideEsc(
+            message:
+                'Aucun verset favori. Touchez un verset pour '
+                'l’ajouter.',
+          );
+        }
+        return FutureBuilder<List<LivreBible>>(
+          future: _livresFuture,
+          builder: (context, snapshot) {
+            final livres = snapshot.data ?? const <LivreBible>[];
+            String nomLivre(String code) {
+              for (final l in livres) {
+                if (l.code == code) return l.nom;
+              }
+              return code;
+            }
+
+            return Column(
+              children: [
+                for (var i = 0; i < favoris.length; i++)
+                  LignePlateEsc(
+                    icone: 'book-open',
+                    titre:
+                        '${nomLivre(favoris[i].code)} '
+                        '${favoris[i].chapitre}:${favoris[i].verset}',
+                    sousTitre:
+                        favoris[i].version == 'kjv'
+                            ? 'King James Version'
+                            : 'Louis Segond 1910',
+                    separateur: i < favoris.length - 1,
+                    onTap: () => _ouvrirFavori(favoris[i]),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _ouvrirFavori(VersetFavori favori) async {
+    await _arreterAudio();
+    if (favori.version != _version) {
+      setState(() {
+        _version = favori.version;
+        _livresFuture = _chargerLivres();
+      });
+    }
+    final livres = await _livresFuture;
+    if (!mounted) return;
+    LivreBible? livreTrouve;
+    for (final l in livres) {
+      if (l.code == favori.code) livreTrouve = l;
+    }
+    if (livreTrouve == null) return;
+    final livre = livreTrouve;
+    final chapitre = favori.chapitre.clamp(1, livre.chapitres);
+    setState(() {
+      _livreChoisi = livre;
+      _chapitreChoisi = chapitre;
+      _versetSurligne = favori.verset;
+      _modeRecherche = false;
+      _chapitreFuture = _api.getChapitreBible(
+        code: livre.code,
+        chapitre: chapitre,
+        version: _version,
+      );
+    });
+    _memoriserLecture();
+    _defilerVersVerset();
+  }
+
+  /// Personnages : aucune liste fournie dans les données de
+  /// l'application. État honnête, dictionnaire réel en secours.
+  void _ouvrirPersonnages() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => Scaffold(
+              appBar: AppBar(title: const Text('Personnages')),
+              body: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                children: [
+                  const EtatVideEsc(
+                    message:
+                        'Aucune liste de personnages n’est fournie '
+                        'dans l’application pour le moment.',
+                  ),
+                  const TitreSectionEsc(titre: 'Chercher un personnage'),
+                  LignePlateEsc(
+                    icone: 'book',
+                    titre: 'Dictionnaire biblique',
+                    sousTitre: 'Articles réels du dictionnaire',
+                    separateur: false,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => DictionnaireScreen(
+                                langue: _langueDictionnaire,
+                              ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
       ),
     );
   }
@@ -751,8 +1076,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed:
-                    _chapitreChoisi > 1 ? _chapitrePrecedent : null,
+                onPressed: _chapitreChoisi > 1 ? _chapitrePrecedent : null,
                 icon: const IconeLucide(nom: 'chevron-left'),
                 label: const Text('Précédent'),
               ),
@@ -760,9 +1084,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _chapitreChoisi < livre.chapitres
-                    ? _chapitreSuivant
-                    : null,
+                onPressed:
+                    _chapitreChoisi < livre.chapitres ? _chapitreSuivant : null,
                 icon: const IconeLucide(nom: 'chevron-right'),
                 label: const Text('Suivant'),
               ),
@@ -817,8 +1140,10 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             Row(
               children: [
                 Expanded(
-                    child: SectionTitle(
-                        title: '${resultats.length} passage(s) trouvé(s)')),
+                  child: SectionTitle(
+                    title: '${resultats.length} passage(s) trouvé(s)',
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() => _modeRecherche = false),
                   child: const Text('Retour à la lecture'),
@@ -826,20 +1151,21 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
               ],
             ),
             const SizedBox(height: 8),
-            ...resultats.map((r) => Card(
-                  child: ListTile(
-                    title: Text(
-                      r.texte,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(r.reference,
-                        style: const TextStyle(fontSize: 11.5)),
-                    trailing:
-                        const IconeLucide(nom: 'chevron-right'),
-                    onTap: () => _ouvrirResultat(r),
-                  ),
-                )),
+            ...resultats.map(
+              (r) => ListTile(
+                title: Text(
+                  r.texte,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  r.reference,
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                trailing: const IconeLucide(nom: 'chevron-right'),
+                onTap: () => _ouvrirResultat(r),
+              ),
+            ),
           ],
         );
       },
@@ -869,57 +1195,92 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             message: 'Chapitre introuvable.',
           );
         }
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: PaletteMembre.surfaceDouce,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${livre.nom} — chapitre $_chapitreChoisi',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                _version == 'kjv'
-                    ? 'King James Version'
-                    : 'Louis Segond 1910',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              ...chapitre.versets.map((v) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: RichText(
-                      text: TextSpan(
-                        style: Theme.of(context).textTheme.bodyLarge,
-                        children: [
-                          TextSpan(
-                            text: '${v.numero} ',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary,
-                            ),
-                          ),
-                          TextSpan(text: v.texte),
-                        ],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${livre.nom} — chapitre $_chapitreChoisi',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            Text(
+              _version == 'kjv' ? 'King James Version' : 'Louis Segond 1910',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child:
+                  _lectureAudio
+                      ? OutlinedButton.icon(
+                        onPressed: () => _basculerAudio(chapitre.versets),
+                        icon: const IconeLucide(nom: 'x'),
+                        label: const Text('Arrêter'),
+                      )
+                      : FilledButton.icon(
+                        onPressed: () => _basculerAudio(chapitre.versets),
+                        icon: const IconeLucide(nom: 'circle-play'),
+                        label: const Text('Écouter'),
                       ),
-                    ),
-                  )),
+            ),
+            if (_lectureAudio && _versetLu != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Verset $_versetLu sur $_totalVersetsLus',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
             ],
-          ),
+            const SizedBox(height: 16),
+            ...chapitre.versets.map((v) {
+              final surligne =
+                  v.numero == _versetLu || v.numero == _versetSurligne;
+              return InkWell(
+                key: _cleVerset(v.numero),
+                onTap: () => _menuVerset(v, chapitre.versets),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: surligne ? PaletteEsc.surface : PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: RichText(
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 17,
+                        height: 1.5,
+                        color: PaletteEsc.texte,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '${v.numero} ',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                        TextSpan(text: v.texte),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ],
         );
       },
     );
   }
-
 }
 
 /// Sélecteur compact, comme la maquette : libellé et valeur, bordure,
@@ -941,13 +1302,13 @@ class _BoutonSelecteur extends StatelessWidget {
     final desactive = onTap == null;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(14),
+          color: PaletteEsc.surface,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
@@ -955,20 +1316,18 @@ class _BoutonSelecteur extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(libelle,
-                      style: Theme.of(context).textTheme.bodySmall),
+                  Text(libelle, style: Theme.of(context).textTheme.bodySmall),
                   Text(
                     valeur,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: desactive
-                          ? Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant
-                          : null,
+                      color:
+                          desactive
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : null,
                     ),
                   ),
                 ],
@@ -999,18 +1358,18 @@ class _BoutonChapitre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleurs = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        width: 44,
-        height: 36,
+        width: 48,
+        height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: actif ? couleurs.primary : null,
+          color: actif ? PaletteEsc.boutonSecondaire : PaletteEsc.blanc,
           border: Border.all(
-              color: actif ? couleurs.primary : couleurs.outlineVariant),
+            color: actif ? PaletteEsc.texte : PaletteEsc.bordure,
+          ),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
@@ -1018,7 +1377,7 @@ class _BoutonChapitre extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: actif ? FontWeight.bold : FontWeight.normal,
-            color: actif ? couleurs.onPrimary : null,
+            color: PaletteEsc.texte,
           ),
         ),
       ),

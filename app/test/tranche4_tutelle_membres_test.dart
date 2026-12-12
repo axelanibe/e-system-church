@@ -28,67 +28,56 @@ class _EtatFaux extends AppState {
 
 void main() {
   group('Doublon annexes (PR #151, report tutelle)', () {
-    testWidgets(
-      'État vide : une seule entrée vers les rattachements',
-      (tester) async {
-        final api = FauxApiService();
-        await tester.runAsync(
-          () => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: DemoAccounts.password,
-          ),
-        );
-        // Écran haut : l'état vide des annexes est sous l'arbre du
-        // réseau, il faut que la ListView le construise.
-        tester.view.physicalSize = const Size(390, 2400);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        await tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api),
-              ),
-              ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales(),
-              ),
-            ],
-            child: const MaterialApp(home: AnnexesScreen()),
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 3));
-        await tester.pumpAndSettle();
-        // La liste est vide (FauxApiService.getAnnexes renvoie []) :
-        // la carte vide « Aucune annexe rattachée. » est retirée
-        // (correction web27, point 12) : rien ne s'affiche au milieu.
-        expect(find.text('Aucune annexe rattachée.'), findsNothing);
-        // …mais plus le bouton d'état vide vers les rattachements :
-        // la carte « Gérer les annexes » contient déjà cette entrée.
-        expect(
-          find.text('Voir les demandes de rattachement'),
-          findsNothing,
-        );
-        expect(find.text('Demandes de rattachement'), findsOneWidget);
-      },
-    );
+    testWidgets('État vide : une seule entrée vers les rattachements', (
+      tester,
+    ) async {
+      final api = FauxApiService();
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: DemoAccounts.password,
+        ),
+      );
+      // Écran haut : l'état vide des annexes est sous l'arbre du
+      // réseau, il faut que la ListView le construise.
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
+            ChangeNotifierProvider<PreferencesLocales>.value(
+              value: PreferencesLocales(),
+            ),
+          ],
+          child: const MaterialApp(home: AnnexesScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      // La liste est vide (FauxApiService.getAnnexes renvoie []) :
+      // la carte vide « Aucune annexe rattachée. » est retirée
+      // (correction web27, point 12) : rien ne s'affiche au milieu.
+      expect(find.text('Aucune annexe rattachée.'), findsNothing);
+      // …mais plus le bouton d'état vide vers les rattachements :
+      // la carte « Gérer les annexes » contient déjà cette entrée.
+      expect(find.text('Voir les demandes de rattachement'), findsNothing);
+      expect(find.text('Demandes de rattachement'), findsOneWidget);
+    });
   });
 
   group('Formulaire fidèle (report espace membres)', () {
-    testWidgets(
-      'Rejoindre mon église : mention (*) et aide sur le code',
-      (tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(home: RegisterFideleScreen()),
-        );
-        expect(find.text('(*) Champs obligatoires'), findsOneWidget);
-        expect(
-          find.text('Ex. ESC-F-1234 — code reçu de votre église'),
-          findsOneWidget,
-        );
-      },
-    );
+    testWidgets('Rejoindre mon église : code grand centré et aide', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: RegisterFideleScreen()));
+      expect(find.text('Code de l’église'), findsOneWidget);
+      expect(find.text('ESC-F-1234'), findsOneWidget);
+      expect(find.text('Rejoindre'), findsOneWidget);
+    });
   });
 
   group('Validations partagées (PR #152)', () {

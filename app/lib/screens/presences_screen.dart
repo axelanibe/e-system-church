@@ -1,85 +1,151 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/cultes.dart';
+import '../models/member.dart';
 import '../models/presences.dart';
 import '../models/rsvp.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/lot4_esc.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/vitrine_esc.dart';
 import 'qr_scan_screen.dart';
 
-/// Module 3 — Feuille de présence : choix du culte, pointage par
-/// matricule, liste des présents et statistiques.
-class PresencesScreen extends StatefulWidget {
+/// Présences, lot 4. Segment Présences de l'onglet Cultes, et
+/// écran autonome depuis l'accueil. Choix du culte, recherche de
+/// membre, pointage par matricule, scanner existant gardé,
+/// confirmations « Je serai présent », liste des présences avec
+/// compte exact et pagination honnête par pages de 100, l'API ne
+/// pagine pas les présences. Lecture seule, aucun pointage.
+class PresencesScreen extends StatelessWidget {
   const PresencesScreen({super.key});
 
   @override
-  State<PresencesScreen> createState() => _PresencesScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      appBar: AppBar(title: const Text('Présences')),
+      body: const ContenuPresences(),
+    );
+  }
 }
 
-class _PresencesScreenState extends State<PresencesScreen> {
+/// Contenu des présences, sans barre de titre, pour le segment.
+class ContenuPresences extends StatefulWidget {
+  const ContenuPresences({super.key});
+
+  @override
+  State<ContenuPresences> createState() => _ContenuPresencesState();
+}
+
+class _ContenuPresencesState extends State<ContenuPresences> {
+  static const int _page = 100;
+
   final _matriculeController = TextEditingController();
-  final _searchController = TextEditingController();
-  String _query = '';
+  final _rechercheMembreController = TextEditingController();
+  final _recherchePresenceController = TextEditingController();
+  String _requeteMembre = '';
+  String _requetePresence = '';
   String? _culteId;
+  int _affichees = _page;
+  bool _pointageEnCours = false;
 
   late Future<PresenceStats> _statsFuture;
   late Future<List<Culte>> _cultesFuture;
+  late Future<List<Member>> _membresFuture;
   Future<List<Presence>>? _presencesFuture;
   Future<RsvpListe>? _rsvpFuture;
 
   @override
   void initState() {
     super.initState();
-    _statsFuture = context.read<AppState>().api.getPresenceStats();
-    _cultesFuture = context.read<AppState>().api.getCultes();
+    final api = context.read<AppState>().api;
+    _statsFuture = api.getPresenceStats();
+    _cultesFuture = api.getCultes();
+    _membresFuture = chargerTousMembres(api);
   }
 
   @override
   void dispose() {
     _matriculeController.dispose();
-    _searchController.dispose();
+    _rechercheMembreController.dispose();
+    _recherchePresenceController.dispose();
     super.dispose();
   }
 
   void _refresh() {
+    final api = context.read<AppState>().api;
     setState(() {
-      _statsFuture = context.read<AppState>().api.getPresenceStats();
+      _statsFuture = api.getPresenceStats();
+      _cultesFuture = api.getCultes();
+      _membresFuture = chargerTousMembres(api);
       if (_culteId != null) {
-        _presencesFuture =
-            context.read<AppState>().api.getPresences(culteId: _culteId);
-        _rsvpFuture =
-            context.read<AppState>().api.getRsvpCulte(_culteId!);
+        _presencesFuture = api.getPresences(culteId: _culteId);
+        _rsvpFuture = api.getRsvpCulte(_culteId!);
       }
     });
   }
 
-  Future<void> _pointer() async {
-    final matricule = _matriculeController.text.trim();
-    if (matricule.isEmpty || _culteId == null) {
+  void _choisirCulte(String? value) {
+    final api = context.read<AppState>().api;
+    setState(() {
+      _culteId = value;
+      _affichees = _page;
+      _presencesFuture =
+          value == null ? null : api.getPresences(culteId: value);
+      _rsvpFuture = value == null ? null : api.getRsvpCulte(value);
+    });
+  }
+
+  Future<void> _pointer({String? matricule, String? memberId}) async {
+    if (context.read<AppState>().lectureSeule) {
+      showApiError(
+        context,
+        'Lecture seule, le pointage est bloqué pendant l’essai expiré.',
+      );
+      return;
+    }
+    if (_culteId == null) {
+      showApiError(context, 'Choisissez d’abord un culte.');
+      return;
+    }
+    final code = matricule?.trim() ?? '';
+    if (code.isEmpty && memberId == null) {
       showApiError(context, 'Choisissez un culte et saisissez un matricule.');
       return;
     }
+    setState(() => _pointageEnCours = true);
     try {
       await context.read<AppState>().api.pointerPresence(
-            matricule: matricule,
-            culteId: _culteId,
-            statut: 'present',
-            mode: 'manuel',
-          );
-      if (mounted) showSuccess(context, 'Présence pointée.');
+        matricule: code.isEmpty ? null : code,
+        memberId: memberId,
+        culteId: _culteId,
+        statut: 'present',
+        mode: 'manuel',
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Présence pointée.');
       _matriculeController.clear();
       _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _pointageEnCours = false);
     }
   }
 
   Future<void> _scanner() async {
+    if (context.read<AppState>().lectureSeule) {
+      showApiError(
+        context,
+        'Lecture seule, le pointage est bloqué pendant l’essai expiré.',
+      );
+      return;
+    }
     if (_culteId == null) {
       showApiError(context, 'Choisissez d’abord un culte.');
       return;
@@ -92,284 +158,209 @@ class _PresencesScreenState extends State<PresencesScreen> {
     if (mounted) _refresh();
   }
 
-  Color _statutColor(String statut) {
-    switch (statut) {
-      case 'present':
-        return PaletteAdmin.vert;
-      case 'absent':
-        return PaletteAdmin.rouge;
-      case 'excuse':
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  String _statutLabel(String statut) {
-    switch (statut) {
-      case 'present':
-        return 'Présent';
-      case 'absent':
-        return 'Absent';
-      case 'excuse':
-        return 'Excusé';
-      default:
-        return statut;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Présences'),
-      ),
-      body: Column(
-        children: [
-          FutureBuilder<PresenceStats>(
-            future: _statsFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: AppLoading(),
-                );
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final stats = snapshot.data!;
-              final total = stats.total;
-              final taux = total > 0
-                  ? '${((stats.presents / total) * 100).round()} %'
-                  : '—';
-              return Padding(
-                padding: const EdgeInsets.all(16),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final crossAxisCount =
-                        constraints.maxWidth > 600 ? 4 : 2;
-                    return GridView.count(
-                      crossAxisCount: crossAxisCount,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 1.6,
-                      children: [
-                        StatCard(
-                          label: 'Pointages',
-                          value: '$total',
-                          iconeLucide: 'user-check',
+    final state = context.watch<AppState>();
+    final lectureSeule = state.lectureSeule;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => _refresh(),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              children: [
+                FutureBuilder<PresenceStats>(
+                  future: _statsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppLoading();
+                    }
+                    if (snapshot.hasError) {
+                      return AppError(
+                        message: snapshot.error.toString(),
+                        onRetry: _refresh,
+                      );
+                    }
+                    final stats = snapshot.data!;
+                    final taux =
+                        stats.total > 0
+                            ? '${((stats.presents / stats.total) * 100).round()} %'
+                            : 'Non calculé';
+                    return ChiffresEsc(
+                      chiffres: [
+                        (
+                          valeur: '${stats.total}',
+                          libelle: 'Pointages',
+                          onTap: null,
                         ),
-                        StatCard(
-                          label: 'Présents',
-                          value: '${stats.presents}',
-                          iconeLucide: 'check-circle-2',
-                          color: PaletteAdmin.vert,
+                        (
+                          valeur: '${stats.presents}',
+                          libelle: 'Présents',
+                          onTap: null,
                         ),
-                        StatCard(
-                          label: 'Absents',
-                          value: '${stats.absents}',
-                          icon: Icons.cancel_outlined,
-                          color: PaletteAdmin.rouge,
+                        (
+                          valeur: '${stats.absents}',
+                          libelle: 'Absents',
+                          onTap: null,
                         ),
-                        StatCard(
-                          label: 'Taux de présence',
-                          value: taux,
-                          icon: Icons.percent_outlined,
-                        ),
+                        (valeur: taux, libelle: 'Taux', onTap: null),
                       ],
                     );
                   },
                 ),
-              );
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: FutureBuilder<List<Culte>>(
-              future: _cultesFuture,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return AppError(
-                    message: snapshot.error.toString(),
-                    onRetry: _refresh,
-                  );
-                }
-                final cultes = snapshot.data ?? const <Culte>[];
-                return DropdownButtonFormField<String>(
-                  initialValue: _culteId,
-                  // Pleine largeur : sans isExpanded, le bouton prend la
-                  // largeur intrinsèque de l'item sélectionné et déborde
-                  // de ~300 px sur écran étroit (libellé « titre — date »).
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Culte',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: cultes
-                      .map((c) => DropdownMenuItem<String>(
-                            value: c.id,
-                            child: Text(
-                              '${c.titre} — ${afficherDateTimeSansDecalage(c.dateHeure)}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _culteId = value;
-                      _presencesFuture = value == null
-                          ? null
-                          : context
-                              .read<AppState>()
-                              .api
-                              .getPresences(culteId: value);
-                      _rsvpFuture = value == null
-                          ? null
-                          : context
-                              .read<AppState>()
-                              .api
-                              .getRsvpCulte(value);
-                    });
+                const TitreSectionEsc(titre: 'Culte'),
+                FutureBuilder<List<Culte>>(
+                  future: _cultesFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppLoading();
+                    }
+                    if (snapshot.hasError) {
+                      return AppError(
+                        message: snapshot.error.toString(),
+                        onRetry: _refresh,
+                      );
+                    }
+                    final cultes = snapshot.data!;
+                    if (cultes.isEmpty) {
+                      return const EtatVideEsc(
+                        message: 'Aucun culte planifié.',
+                      );
+                    }
+                    return DropdownButtonFormField<String>(
+                      initialValue: _culteId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Culte',
+                        hintText: 'Choisir un culte',
+                      ),
+                      items:
+                          cultes
+                              .map(
+                                (c) => DropdownMenuItem<String>(
+                                  value: c.id,
+                                  child: Text(
+                                    '${c.titre} · ${afficherDateTimeSansDecalage(c.dateHeure)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 16),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                      onChanged: _choisirCulte,
+                    );
                   },
-                );
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            // En largeur étroite, champ seul sur une ligne, boutons QR et
-            // « Pointer » sur la suivante : la rangée rigide coupait le
-            // bouton QR pris entre le champ et « Pointer ».
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final field = TextField(
-                  controller: _matriculeController,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _pointer(),
-                  decoration: const InputDecoration(
-                    labelText: 'Matricule du membre',
-                    border: OutlineInputBorder(),
-                    isDense: true,
+                ),
+                const TitreSectionEsc(titre: 'Pointer un membre'),
+                if (lectureSeule)
+                  const EtatVideEsc(
+                    message:
+                        'Lecture seule, le pointage est bloqué pendant '
+                        'l’essai expiré.',
+                  )
+                else ...[
+                  RecherchePiluleEsc(
+                    controller: _rechercheMembreController,
+                    hint: 'Rechercher un membre',
+                    onChanged:
+                        (v) => setState(
+                          () => _requeteMembre = v.trim().toLowerCase(),
+                        ),
                   ),
-                );
-                final qrButton = IconButton.outlined(
-                  onPressed: _scanner,
-                  icon: const IconeLucide(nom: 'qr-code'),
-                  tooltip: 'Scanner une carte',
-                );
-                final pointerButton = FilledButton(
-                  onPressed: _pointer,
-                  child: const Text('Pointer'),
-                );
-                if (constraints.maxWidth < 480) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  if (_requeteMembre.isNotEmpty)
+                    FutureBuilder<List<Member>>(
+                      future: _membresFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Padding(
+                            padding: EdgeInsets.only(top: 12),
+                            child: AppLoading(),
+                          );
+                        }
+                        if (snapshot.hasError) {
+                          return AppError(
+                            message: snapshot.error.toString(),
+                            onRetry: _refresh,
+                          );
+                        }
+                        final membres =
+                            snapshot.data!
+                                .where(
+                                  (m) =>
+                                      m.fullName.toLowerCase().contains(
+                                        _requeteMembre,
+                                      ) ||
+                                      m.matricule.toLowerCase().contains(
+                                        _requeteMembre,
+                                      ),
+                                )
+                                .toList();
+                        if (membres.isEmpty) {
+                          return const EtatVideEsc(
+                            message:
+                                'Aucun membre ne correspond à la recherche.',
+                          );
+                        }
+                        return Column(
+                          children: [
+                            CompteLignesEsc(
+                              texte: pluriel(membres.length, 'membre'),
+                            ),
+                            for (final membre in membres.take(_page))
+                              LigneMembreEsc(
+                                membre: membre,
+                                sousTitre: membre.matricule,
+                                onTap:
+                                    _pointageEnCours
+                                        ? null
+                                        : () => _pointer(memberId: membre.id),
+                              ),
+                            if (membres.length > _page)
+                              const EtatVideEsc(
+                                message:
+                                    'Affichage des 100 premiers résultats, '
+                                    'précisez la recherche.',
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      field,
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          qrButton,
-                          const SizedBox(width: 8),
-                          Expanded(child: pointerButton),
-                        ],
+                      Expanded(
+                        child: TextField(
+                          controller: _matriculeController,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (v) => _pointer(matricule: v),
+                          style: const TextStyle(fontSize: 16),
+                          decoration: const InputDecoration(
+                            labelText: 'Matricule du membre',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      BoutonRondGris(
+                        icone: 'qr-code',
+                        tooltip: 'Scanner une carte',
+                        onPressed: _scanner,
                       ),
                     ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: field),
-                    const SizedBox(width: 8),
-                    qrButton,
-                    const SizedBox(width: 8),
-                    pointerButton,
-                  ],
-                );
-              },
-            ),
-          ),
-          searchField(
-            controller: _searchController,
-            onChanged: (v) => setState(() => _query = v.trim()),
-            label: 'Rechercher un présent',
-          ),
-          // Confirmations « Je serai présent » (lot 3b) : qui a confirmé
-          // pour le culte choisi, avec le compteur. Distinct du pointage
-          // ci-dessous : une confirmation n'est pas une présence pointée.
-          if (_culteId != null && _rsvpFuture != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: FutureBuilder<RsvpListe>(
-                future: _rsvpFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const AppLoading();
-                  }
-                  if (snapshot.hasError) {
-                    return AppError(
-                      message: snapshot.error.toString(),
-                      onRetry: _refresh,
-                    );
-                  }
-                  final rsvp = snapshot.data!;
-                  return Card(
-                    child: ExpansionTile(
-                      leading: const IconeLucide(nom: 'calendar-check'),
-                      title: const Text(
-                        'Confirmations « Je serai présent »',
-                      ),
-                      subtitle: Text(
-                        rsvp.total == 0
-                            ? 'Aucune confirmation pour ce culte'
-                            : '${rsvp.total} membre${rsvp.total > 1 ? 's' : ''}'
-                                ' confirmé${rsvp.total > 1 ? 's' : ''}',
-                      ),
-                      children: [
-                        if (rsvp.confirmes.isEmpty)
-                          const ListTile(
-                            title: Text(
-                              'Aucune confirmation pour ce culte.',
-                            ),
-                          )
-                        else
-                          for (final c in rsvp.confirmes)
-                            ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.person_outline),
-                              ),
-                              title: Text(c.membreNom),
-                              subtitle: Text(
-                                [
-                                  if (c.membreMatricule != null)
-                                    c.membreMatricule!,
-                                  if (c.createdAt != null)
-                                    afficherDateTime(c.createdAt),
-                                ].join(' · '),
-                              ),
-                            ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          Expanded(
-            child: _presencesFuture == null
-                ? const SizedBox.shrink()
-                : FutureBuilder<List<Presence>>(
-                    future: _presencesFuture,
+                  ),
+                ],
+                if (_culteId != null && _rsvpFuture != null) ...[
+                  const TitreSectionEsc(
+                    titre: 'Confirmations « Je serai présent »',
+                  ),
+                  FutureBuilder<RsvpListe>(
+                    future: _rsvpFuture,
                     builder: (context, snapshot) {
-                      if (snapshot.connectionState ==
-                          ConnectionState.waiting) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
                         return const AppLoading();
                       }
                       if (snapshot.hasError) {
@@ -378,51 +369,127 @@ class _PresencesScreenState extends State<PresencesScreen> {
                           onRetry: _refresh,
                         );
                       }
-                      final items = snapshot.data!
-                          .where((p) =>
-                              _query.isEmpty ||
-                              (p.membreNom ?? '')
-                                  .toLowerCase()
-                                  .contains(_query.toLowerCase()) ||
-                              p.memberId
-                                  .toLowerCase()
-                                  .contains(_query.toLowerCase()))
-                          .toList();
-                      if (items.isEmpty) {
-                        return EmptyState(
-                          icone: const IconeLucide(nom: 'user-check'),
-                          message: snapshot.data!.isEmpty
-                              ? 'Aucune présence.'
-                              : 'Aucune présence ne correspond à la recherche.',
+                      final rsvp = snapshot.data!;
+                      if (rsvp.confirmes.isEmpty) {
+                        return const EtatVideEsc(
+                          message: 'Aucune confirmation pour ce culte.',
                         );
                       }
-                      return RefreshIndicator(
-                        onRefresh: () async => _refresh(),
-                        child: ListView.builder(
-                          itemCount: items.length,
-                          itemBuilder: (context, index) {
-                            final p = items[index];
-                            return ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.person_outline),
-                              ),
-                              title: Text(p.membreNom ?? p.memberId),
-                              subtitle: Text(
-                                afficherDateTime(p.pointeAt),
-                              ),
-                              trailing: StatusChip(
-                                label: _statutLabel(p.statut),
-                                color: _statutColor(p.statut),
-                              ),
-                            );
-                          },
-                        ),
+                      return Column(
+                        children: [
+                          CompteLignesEsc(
+                            texte: pluriel(
+                              rsvp.total,
+                              'membre confirmé',
+                              'membres confirmés',
+                            ),
+                          ),
+                          for (final c in rsvp.confirmes)
+                            LigneValeurEsc(
+                              icone: 'user-check',
+                              titre: c.membreNom,
+                              sousTitre: [
+                                if (c.membreMatricule != null)
+                                  c.membreMatricule!,
+                                if (c.createdAt != null)
+                                  afficherDateTime(c.createdAt),
+                              ].join(' · '),
+                            ),
+                        ],
                       );
                     },
                   ),
+                ],
+                const TitreSectionEsc(titre: 'Présences du culte'),
+                if (_presencesFuture == null)
+                  const EtatVideEsc(
+                    message: 'Choisissez un culte pour voir ses présences.',
+                  )
+                else ...[
+                  RecherchePiluleEsc(
+                    controller: _recherchePresenceController,
+                    hint: 'Rechercher un présent',
+                    onChanged:
+                        (v) => setState(() {
+                          _requetePresence = v.trim().toLowerCase();
+                          _affichees = _page;
+                        }),
+                  ),
+                  FutureBuilder<List<Presence>>(
+                    future: _presencesFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: AppLoading(),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return AppError(
+                          message: snapshot.error.toString(),
+                          onRetry: _refresh,
+                        );
+                      }
+                      final toutes = snapshot.data!;
+                      final items =
+                          toutes
+                              .where(
+                                (p) =>
+                                    _requetePresence.isEmpty ||
+                                    (p.membreNom ?? '').toLowerCase().contains(
+                                      _requetePresence,
+                                    ) ||
+                                    p.memberId.toLowerCase().contains(
+                                      _requetePresence,
+                                    ),
+                              )
+                              .toList();
+                      if (items.isEmpty) {
+                        return EtatVideEsc(
+                          message:
+                              toutes.isEmpty
+                                  ? 'Aucune présence pour ce culte.'
+                                  : 'Aucune présence ne correspond à la recherche.',
+                        );
+                      }
+                      final affichees = items.take(_affichees).toList();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          CompteLignesEsc(
+                            texte: pluriel(items.length, 'présence'),
+                          ),
+                          for (final p in affichees)
+                            LigneValeurEsc(
+                              icone: 'user-check',
+                              titre: p.membreNom ?? p.memberId,
+                              sousTitre: afficherDateTime(p.pointeAt),
+                              statut: p.statutLabel,
+                              statutAlerte: p.statut == 'absent',
+                            ),
+                          PaginationEsc(
+                            affichees: affichees.length,
+                            total: items.length,
+                            onPlus: () => setState(() => _affichees += _page),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+        if (!lectureSeule)
+          BoutonPrincipalBas(
+            label: 'Pointer',
+            onPressed:
+                _pointageEnCours
+                    ? null
+                    : () => _pointer(matricule: _matriculeController.text),
+          ),
+      ],
     );
   }
 }

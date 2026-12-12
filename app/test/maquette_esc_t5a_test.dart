@@ -35,10 +35,12 @@ class _EtatFaux extends AppState {
 
 Future<FauxApiService> _apiConnecte(WidgetTester tester) async {
   final api = FauxApiService();
-  await tester.runAsync(() => api.login(
-        identifiant: DemoAccounts.adminEmail,
-        password: DemoAccounts.password,
-      ));
+  await tester.runAsync(
+    () => api.login(
+      identifiant: DemoAccounts.adminEmail,
+      password: DemoAccounts.password,
+    ),
+  );
   return api;
 }
 
@@ -50,69 +52,51 @@ void _tailleTelephone(WidgetTester tester) {
 }
 
 void main() {
-  group('T5a — Accueil : Culte du jour, Résumé financier, À traiter', () {
-    testWidgets('les trois blocs de la maquette sont présents',
-        (tester) async {
+  group('Accueil lot 2 : Culte du jour, chiffres, actions', () {
+    testWidgets('les blocs de la vitrine sont présents', (tester) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api)),
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
           child: MaterialApp(
-            home: Scaffold(
-              body: DashboardScreen(onAller: (_) {}),
-            ),
+            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       // Culte du jour : données de démo datées, aucun culte
-      // aujourd’hui, donc l’état vide de la maquette.
+      // aujourd’hui, donc l’état vide honnête en bloc gris.
       expect(find.text('Culte du jour'), findsOneWidget);
-      expect(find.text('Aucun culte programmé aujourd’hui'),
-          findsOneWidget);
-      expect(find.text('Aucun culte'), findsOneWidget);
-      // L’ancienne carte « Prochain culte » n’existe plus.
+      expect(find.text('Aucun culte programmé aujourd’hui'), findsOneWidget);
       expect(find.text('Prochain culte'), findsNothing);
 
-      // Synthèse financière (point 14), avec le lien vers l’onglet
-      // Finances.
-      expect(find.text('Synthèse financière'), findsOneWidget);
-      expect(find.text('Finances'), findsOneWidget);
-      expect(find.text('Entrées'), findsOneWidget);
-      expect(find.text('Sorties'), findsOneWidget);
-      expect(find.text('Cotisations du mois'), findsOneWidget);
-      expect(find.text('Caisse disponible'), findsOneWidget);
-      expect(find.text('CONTRIBUTIONS DU JOUR'), findsNothing);
+      // Chiffres réels en quatre cellules, actions rapides,
+      // bouton bleu bas. La synthèse financière vit dans
+      // l’onglet Finances, pas sur l’accueil.
+      expect(find.text('Chiffres de mon église'), findsOneWidget);
+      expect(find.text('Synthèse financière'), findsNothing);
+      expect(find.text('Actions rapides'), findsOneWidget);
+      expect(find.text('Nouveau culte'), findsOneWidget);
+      expect(find.text('Scanner les présences'), findsOneWidget);
 
-      // À traiter retiré de l’accueil (maquette, 6 déc. 2026) :
-      // ses alertes restent joignables par Prières, Suivi pastoral,
-      // Identité et par le Centre de notifications, rien d’inventé.
-      expect(find.text('À TRAITER'), findsNothing);
-      expect(find.text('EN ATTENTE & À SUIVRE'), findsNothing);
-      expect(find.text('Nouvelles demandes de prière'), findsNothing);
-      expect(find.text('Demandes d’adhésion'), findsNothing);
-      expect(find.text('NCC manquant'), findsNothing);
-      expect(find.text('3 alertes'), findsNothing);
-      expect(find.text('Absences, anniversaires & nouveaux'),
-          findsNothing);
-      expect(find.text('MEMBRES À SUIVRE'), findsNothing);
-      expect(find.text('DEMANDES EN ATTENTE'), findsNothing);
-      // Données de démo : des prières en attente, donc pas de
-      // pastille « Tout à jour ».
+      // Aucun bloc À traiter sur l’accueil, une ligne discrète
+      // au maximum, premier élément et compteur réel, lot 5.
+      expect(find.text('À traiter'), findsOneWidget);
       expect(find.text('Tout à jour'), findsNothing);
     });
   });
 
-  group('T5a — Membres : onglet Cellules', () {
-    testWidgets('5 onglets, Cellules affiche l’état vide honnête',
-        (tester) async {
+  group('Lot 3 — Membres : segment Cellules', () {
+    testWidgets('4 segments, Cellules affiche les cellules réelles', (
+      tester,
+    ) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
       await tester.pumpWidget(
@@ -125,63 +109,59 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Liste'), findsOneWidget);
-      expect(find.text('Fiche'), findsOneWidget);
+      expect(find.text('Tous'), findsOneWidget);
+      expect(find.text('Départements'), findsOneWidget);
       expect(find.text('Familles'), findsOneWidget);
       expect(find.text('Cellules'), findsOneWidget);
-      expect(find.text('Anniversaires'), findsOneWidget);
+      expect(find.text('Anniversaires'), findsNothing);
+      expect(find.text('Check-in Enfants'), findsNothing);
 
-      await tester.ensureVisible(find.text('Cellules'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Cellules'));
       await tester.pumpAndSettle();
-      expect(find.text('Aucune cellule.'), findsOneWidget);
-      expect(
-          find.text(
-              'Les cellules de maison et groupes de proximité apparaîtront ici.'),
-          findsOneWidget);
+      expect(find.text('Cellule Cocody'), findsOneWidget);
     });
   });
 
-  group('T5a — Finances : accordéon Outils & suivis annexes', () {
-    testWidgets('l’accordéon ouvre ses écrans existants', (tester) async {
+  group('Finances : outils et suivis en lignes plates', () {
+    testWidgets('les outils sont visibles sans accordéon', (tester) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
-      await tester.pumpWidget(MaterialApp(
-        home: ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-          child: const FinancesScreen(),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeNotifierProvider<AppState>.value(
+            value: _EtatFaux(api),
+            child: const FinancesScreen(),
+          ),
         ),
-      ));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-
-      // Église de démo sans session AppState : l’église courante
-      // est nulle, « Finances des annexes » (mère seulement) est
-      // masquée, l’accordéon compte 7 lignes. L’accordéon ne
-      // construit ses enfants que déplié (maintainState faux par
-      // défaut). « État des comptes marchands » est supprimé (mise
-      // en service, 6 déc. 2026) : il double Réglages, onglet Clés
-      // API.
-      await tester.scrollUntilVisible(
-        find.text('Outils & suivis annexes (7)'),
-        400,
-        scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Outils & suivis annexes (7)'), findsOneWidget);
-      expect(find.text('Campagnes de collecte'), findsNothing);
-
-      await tester.tap(find.text('Outils & suivis annexes (7)'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
-      expect(find.text('Campagnes de collecte'), findsOneWidget);
-      expect(find.text('Promesses de don'), findsOneWidget);
-      expect(find.text('Dons en nature'), findsOneWidget);
-      expect(find.text('Transparence financière'), findsOneWidget);
-      expect(find.text('Budget & caisse'), findsOneWidget);
-      expect(find.text('Dépenses'), findsWidgets);
-      expect(find.text('État des comptes marchands'), findsNothing);
+
+      // Lot 4 : plus d’accordéon, plus de ligne Budget & caisse.
+      // Le budget vit dans la section Dépenses. Église courante
+      // nulle ici, Finances des annexes reste masquée.
+      final scrollVertical = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      );
+      await tester.scrollUntilVisible(
+        find.text('Outils et suivis'),
+        400,
+        scrollable: scrollVertical.first,
+      );
+      expect(find.text('Outils et suivis'), findsOneWidget);
+      // Campagnes débranchées au lot 5.
+      expect(find.text('Campagnes de collecte'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Attestations annuelles'),
+        400,
+        scrollable: scrollVertical.first,
+      );
+      expect(find.text('Promesses de don'), findsWidgets);
       expect(find.text('Attestations annuelles'), findsOneWidget);
+      expect(find.text('Budget & caisse'), findsNothing);
+      expect(find.text('État des comptes marchands'), findsNothing);
       expect(find.text('Finances des annexes'), findsNothing);
     });
   });

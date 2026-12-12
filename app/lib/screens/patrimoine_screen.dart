@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../models/finances.dart';
 import '../models/gouvernance.dart';
 import '../state/app_state.dart';
@@ -14,6 +13,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// T10 — Patrimoine : bâtiments et biens avec valeur, assurance, photo
 /// et code d'inventaire ; maintenance reliée aux dépenses.
@@ -107,76 +107,82 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
         ),
         dialogTextField(controller: assuranceController, label: 'Assurance'),
         StatefulBuilder(
-          builder: (dialogContext, setDialogState) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      final result =
-                          await FilePicker.platform.pickFiles(
-                        type: FileType.image,
-                        withData: true,
-                      );
-                      final file = result?.files.single;
-                      if (file == null) return;
-                      if (file.size > 2 * 1024 * 1024) {
-                        if (mounted) {
-                          showApiError(context,
-                              'La photo doit peser 2 Mo au maximum.');
+          builder:
+              (dialogContext, setDialogState) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final result = await FilePicker.platform.pickFiles(
+                            type: FileType.image,
+                            withData: true,
+                          );
+                          final file = result?.files.single;
+                          if (file == null) return;
+                          if (file.size > 2 * 1024 * 1024) {
+                            if (mounted) {
+                              showApiError(
+                                context,
+                                'La photo doit peser 2 Mo au maximum.',
+                              );
+                            }
+                            return;
+                          }
+                          final bytes = file.bytes;
+                          if (bytes == null) {
+                            if (mounted) {
+                              showApiError(
+                                context,
+                                'Impossible de lire cette photo.',
+                              );
+                            }
+                            return;
+                          }
+                          final ext = (file.extension ?? 'jpg').toLowerCase();
+                          setDialogState(() {
+                            photoBytes = bytes;
+                            photoNom = file.name;
+                            photoMime =
+                                ext == 'png' ? 'image/png' : 'image/jpeg';
+                          });
+                        } catch (e) {
+                          if (mounted) showApiError(context, e);
                         }
-                        return;
-                      }
-                      final bytes = file.bytes;
-                      if (bytes == null) {
-                        if (mounted) {
-                          showApiError(
-                              context, 'Impossible de lire cette photo.');
-                        }
-                        return;
-                      }
-                      final ext =
-                          (file.extension ?? 'jpg').toLowerCase();
-                      setDialogState(() {
-                        photoBytes = bytes;
-                        photoNom = file.name;
-                        photoMime =
-                            ext == 'png' ? 'image/png' : 'image/jpeg';
-                      });
-                    } catch (e) {
-                      if (mounted) showApiError(context, e);
-                    }
-                  },
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: Text(photoNom ?? 'Ajouter une photo', style: const TextStyle(fontSize: 13)),
+                      },
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(
+                        photoNom ?? 'Ajouter une photo',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Appareil photo ou galerie',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Appareil photo ou galerie',
-                  style: TextStyle(fontSize: 11),
-                ),
-              ],
-            ),
-          ),
+              ),
         ),
-        dialogTextField(
-            controller: codeController, label: 'Code d’inventaire'),
+        dialogTextField(controller: codeController, label: 'Code d’inventaire'),
       ],
       isValid: () => nomController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createBienPatrimoine(
-                nom: nomController.text.trim(),
-                categorie: categorie,
-                valeurFcfa: int.tryParse(valeurController.text.trim()),
-                assurance: _opt(assuranceController),
-                photoUrl: photoBytes == null
+            nom: nomController.text.trim(),
+            categorie: categorie,
+            valeurFcfa: int.tryParse(valeurController.text.trim()),
+            assurance: _opt(assuranceController),
+            photoUrl:
+                photoBytes == null
                     ? null
                     : 'data:${photoMime ?? 'image/jpeg'};base64,${base64Encode(photoBytes!)}',
-                codeInventaire: _opt(codeController),
-              );
+            codeInventaire: _opt(codeController),
+          );
           if (mounted) showSuccess(context, 'Bien créé.');
           _refresh();
         } catch (e) {
@@ -198,17 +204,21 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
     final prestataireController = TextEditingController();
     // Maquette, écran 8 : quand aucun bien n'existe, le champ Bien
     // affiche « Aucun bien — ajoutez d'abord un bien ».
-    final champBien = biens.isEmpty
-        ? const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text('Aucun bien — ajoutez d’abord un bien', style: TextStyle(fontSize: 12.5)),
-          )
-        : dialogDropdown<String?>(
-            value: bienId,
-            label: 'Bien *',
-            options: {for (final b in biens) b.id: b.nom},
-            onChanged: (v) => bienId = v,
-          );
+    final champBien =
+        biens.isEmpty
+            ? const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Aucun bien — ajoutez d’abord un bien',
+                style: TextStyle(fontSize: 12.5),
+              ),
+            )
+            : dialogDropdown<String?>(
+              value: bienId,
+              label: 'Bien *',
+              options: {for (final b in biens) b.id: b.nom},
+              onChanged: (v) => bienId = v,
+            );
     await showCreateDialog(
       context: context,
       title: 'Enregistrer une maintenance',
@@ -232,16 +242,16 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
           keyboardType: TextInputType.number,
         ),
         dialogTextField(
-            controller: prestataireController,
-            label: 'Prestataire (facultatif)'),
+          controller: prestataireController,
+          label: 'Prestataire (facultatif)',
+        ),
         dialogDropdown<String?>(
           value: depenseId,
           label: 'Dépense liée',
           options: {
             null: 'Aucune',
             for (final d in depenses)
-              d.id:
-                  '${d.reference ?? d.motif} · ${formatFcfa(d.montantFcfa)}',
+              d.id: '${d.reference ?? d.motif} · ${formatFcfa(d.montantFcfa)}',
           },
           onChanged: (v) => depenseId = v,
         ),
@@ -250,16 +260,16 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createMaintenancePatrimoine(
-                bienId: bienId!,
-                // L'API n'a pas de champ type ni prestataire : le
-                // type part comme description, le prestataire comme
-                // « réalisé par ».
-                description: _typesMaintenance[type] ?? 'Entretien',
-                dateMaintenance: _opt(dateController),
-                coutFcfa: int.tryParse(coutController.text.trim()),
-                realisePar: _opt(prestataireController),
-                depenseId: depenseId,
-              );
+            bienId: bienId!,
+            // L'API n'a pas de champ type ni prestataire : le
+            // type part comme description, le prestataire comme
+            // « réalisé par ».
+            description: _typesMaintenance[type] ?? 'Entretien',
+            dateMaintenance: _opt(dateController),
+            coutFcfa: int.tryParse(coutController.text.trim()),
+            realisePar: _opt(prestataireController),
+            depenseId: depenseId,
+          );
           if (mounted) showSuccess(context, 'Maintenance enregistrée.');
           _refresh();
         } catch (e) {
@@ -323,27 +333,27 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final b = items[index];
-              return ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.domain_outlined),
-                ),
-                title: Text(b.nom, style: const TextStyle(fontSize: 13.5)),
-                subtitle: Text(
-                  '${b.categorieLabel}'
-                  '${b.valeurFcfa != null ? ' · ${formatMontant(b.valeurFcfa!, state.devise)}' : ''}'
-                  '${b.codeInventaire != null ? ' · ${b.codeInventaire}' : ''}'
-                  '${b.assurance != null ? ' · ${b.assurance}' : ''}',
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Supprimer',
-                  onPressed: () => _supprimerBien(b),
-                ),
-              );
-            },
+                return ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.domain_outlined),
+                  ),
+                  title: Text(b.nom, style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(
+                    '${b.categorieLabel}'
+                    '${b.valeurFcfa != null ? ' · ${formatMontant(b.valeurFcfa!, state.devise)}' : ''}'
+                    '${b.codeInventaire != null ? ' · ${b.codeInventaire}' : ''}'
+                    '${b.assurance != null ? ' · ${b.assurance}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Supprimer',
+                    onPressed: () => _supprimerBien(b),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
         );
       },
     );
@@ -375,7 +385,8 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
           return EmptyState(
             icon: Icons.build_outlined,
             // État vide de la maquette, écran 8.
-            message: 'Aucune maintenance\nLes maintenances enregistrées s’afficheront ici.',
+            message:
+                'Aucune maintenance\nLes maintenances enregistrées s’afficheront ici.',
             actionLabel: 'Enregistrer une maintenance',
             onAction: () async {
               try {
@@ -396,22 +407,25 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final m = items[index];
-              return ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.build_outlined),
-                ),
-                title: Text(biensNoms[m.bienId] ?? 'Bien', style: const TextStyle(fontSize: 13.5)),
-                subtitle: Text(
-                  '${m.dateMaintenance != null ? '${afficherDate(m.dateMaintenance)} · ' : ''}'
-                  '${m.description}'
-                  '${m.coutFcfa != null ? ' · ${formatMontant(m.coutFcfa!, state.devise)}' : ''}'
-                  '${m.realisePar != null ? ' · ${m.realisePar}' : ''}',
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-              );
-            },
+                return ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.build_outlined),
+                  ),
+                  title: Text(
+                    biensNoms[m.bienId] ?? 'Bien',
+                    style: const TextStyle(fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    '${m.dateMaintenance != null ? '${afficherDate(m.dateMaintenance)} · ' : ''}'
+                    '${m.description}'
+                    '${m.coutFcfa != null ? ' · ${formatMontant(m.coutFcfa!, state.devise)}' : ''}'
+                    '${m.realisePar != null ? ' · ${m.realisePar}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
         );
       },
     );
@@ -425,84 +439,89 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Patrimoine'),
-          bottom: TabBar(
-            labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-            unselectedLabelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-            onTap: (i) => setState(() => _tab = i),
-            tabs: const [
-              Tab(text: 'Biens'),
-              Tab(text: 'Maintenance'),
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Patrimoine'),
+            bottom: TabBar(
+              labelStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+              onTap: (i) => setState(() => _tab = i),
+              tabs: const [Tab(text: 'Biens'), Tab(text: 'Maintenance')],
+            ),
+
+            actions: [
+              if (!(((_tab == 0 && _biensVides) ||
+                  (_tab == 1 && _maintenanceVides))))
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: BoutonCreationPlus(
+                    tooltip:
+                        _tab == 0
+                            ? 'Ajouter un bien'
+                            : 'Enregistrer une maintenance',
+                    onPressed: () async {
+                      try {
+                        if (_tab == 0) {
+                          await _createBien();
+                        } else {
+                          final biens = await _biensFuture;
+                          final depenses = await _depensesFuture;
+                          if (mounted) {
+                            await _createMaintenance(biens, depenses);
+                          }
+                        }
+                      } catch (e) {
+                        if (context.mounted) showApiError(context, e);
+                      }
+                    },
+                  ),
+                ),
+            ],
+          ),
+          body: Column(
+            children: [
+              // Maquette, écran 8 : sous-titre 12,5 px.
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Biens de l’église et maintenance.',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: FutureBuilder<List<BienPatrimoine>>(
+                  future: _biensFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppLoading();
+                    }
+                    if (snapshot.hasError) {
+                      return AppError(
+                        message: snapshot.error.toString(),
+                        onRetry: _refresh,
+                      );
+                    }
+                    final noms = {for (final b in snapshot.data!) b.id: b.nom};
+                    return TabBarView(
+                      children: [_biensTab(), _maintenanceTab(noms)],
+                    );
+                  },
+                ),
+              ),
             ],
           ),
         ),
-        body: Column(
-          children: [
-            // Maquette, écran 8 : sous-titre 12,5 px.
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Biens de l’église et maintenance.',
-                  style: TextStyle(fontSize: 12.5),
-                ),
-              ),
-            ),
-            Expanded(
-              child: FutureBuilder<List<BienPatrimoine>>(
-          future: _biensFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final noms = {for (final b in snapshot.data!) b.id: b.nom};
-            return TabBarView(
-              children: [
-                _biensTab(),
-                _maintenanceTab(noms),
-              ],
-            );
-          },
-              ),
-            ),
-          ],
-        ),
-        floatingActionButton: ((_tab == 0 && _biensVides) ||
-                (_tab == 1 && _maintenanceVides))
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () async {
-                  try {
-                    if (_tab == 0) {
-                      await _createBien();
-                    } else {
-                      final biens = await _biensFuture;
-                      final depenses = await _depensesFuture;
-                      if (mounted) {
-                        await _createMaintenance(biens, depenses);
-                      }
-                    }
-                  } catch (e) {
-                    if (context.mounted) showApiError(context, e);
-                  }
-                },
-                icon: const IconeLucide(nom: 'plus'),
-                label: Text(_tab == 0
-                    ? 'Ajouter un bien'
-                    : 'Enregistrer une maintenance',
-                    style: const TextStyle(fontSize: 13.5)),
-              ),
       ),
-    ));
+    );
   }
 }

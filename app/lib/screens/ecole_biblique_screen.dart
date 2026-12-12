@@ -7,6 +7,7 @@ import '../models/messagerie.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/progression_ecole.dart';
 import '../widgets/dialog_helpers.dart';
 
@@ -46,8 +47,8 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
     // Agrégat des progressions du membre, chargé une fois par
     // rafraîchissement (pas à chaque reconstruction).
     _progressionsFuture = _inscriptionsFuture.then(
-      (inscriptions) => Future.wait(
-          inscriptions.map((i) => api.getProgressionEcole(i.id))),
+      (inscriptions) =>
+          Future.wait(inscriptions.map((i) => api.getProgressionEcole(i.id))),
     );
   }
 
@@ -69,22 +70,25 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
       fields: [
         dialogTextField(controller: titreController, label: 'Titre du cours'),
         dialogTextField(
-            controller: descriptionController, label: 'Description'),
+          controller: descriptionController,
+          label: 'Description',
+        ),
         DropdownButtonFormField<String>(
           initialValue: niveau,
           decoration: const InputDecoration(labelText: 'Niveau'),
           items: const [
             DropdownMenuItem(value: 'debutant', child: Text('Débutant')),
             DropdownMenuItem(
-                value: 'intermediaire', child: Text('Intermédiaire')),
+              value: 'intermediaire',
+              child: Text('Intermédiaire'),
+            ),
             DropdownMenuItem(value: 'avance', child: Text('Avancé')),
           ],
           onChanged: (v) => niveau = v,
         ),
         DropdownButtonFormField<String>(
           initialValue: estBaptemeChoix,
-          decoration:
-              const InputDecoration(labelText: 'Cours de baptême'),
+          decoration: const InputDecoration(labelText: 'Cours de baptême'),
           items: const [
             DropdownMenuItem(value: 'non', child: Text('Non')),
             DropdownMenuItem(value: 'oui', child: Text('Oui')),
@@ -97,10 +101,8 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
             labelText: 'Durée du groupe de baptême',
           ),
           items: const [
-            DropdownMenuItem(
-                value: 'temporaire', child: Text('Temporaire')),
-            DropdownMenuItem(
-                value: 'permanent', child: Text('Permanent')),
+            DropdownMenuItem(value: 'temporaire', child: Text('Temporaire')),
+            DropdownMenuItem(value: 'permanent', child: Text('Permanent')),
           ],
           onChanged: (v) => groupeDureeType = v ?? 'temporaire',
         ),
@@ -123,13 +125,13 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createCoursEcole(
-                titre: titreController.text.trim(),
-                description: _opt(descriptionController),
-                niveau: niveau,
-                estBapteme: estBaptemeChoix == 'oui',
-                groupeDureeType: groupeDureeType,
-                groupeDureeMois: groupeDureeMois,
-              );
+            titre: titreController.text.trim(),
+            description: _opt(descriptionController),
+            niveau: niveau,
+            estBapteme: estBaptemeChoix == 'oui',
+            groupeDureeType: groupeDureeType,
+            groupeDureeMois: groupeDureeMois,
+          );
           if (mounted) showSuccess(context, 'Cours créé.');
           _refresh();
         } catch (e) {
@@ -160,107 +162,112 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
   Widget build(BuildContext context) {
     final peutGerer = context.watch<AppState>().canManageMembers;
     return Scaffold(
-      appBar: AppBar(title: const Text('École biblique')),
-      floatingActionButton: peutGerer
-          ? FloatingActionButton(
-              onPressed: _createCours,
-              tooltip: 'Nouveau cours',
-              child: const IconeLucide(nom: 'plus'),
-            )
-          : null,
+      appBar: AppBar(
+        title: const Text('École biblique'),
+        actions: [
+          if (peutGerer)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: BoutonCreationPlus(
+                tooltip: 'Nouveau cours',
+                onPressed: _createCours,
+              ),
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ProgressionEcole(future: _progressionsFuture),
-              ],
+              children: [ProgressionEcole(future: _progressionsFuture)],
             ),
           ),
           Expanded(
             child: FutureBuilder<List<CoursEcole>>(
               future: _coursFuture,
               builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: EmptyState(
-                icone: const IconeLucide(nom: 'circle-alert', taille: 22),
-                message: 'Impossible de charger les cours : ${snapshot.error}',
-              ),
-            );
-          }
-          final cours = snapshot.data ?? [];
-          if (cours.isEmpty) {
-            return const Center(
-              child: EmptyState(
-                icone: IconeLucide(nom: 'graduation-cap', taille: 22),
-                message:
-                    'Aucun cours publié. Les cours créés par la structure '
-                    'apparaîtront ici, leçon par leçon.',
-              ),
-            );
-          }
-          return FutureBuilder<List<InscriptionEcole>>(
-            future: _inscriptionsFuture,
-            builder: (context, inscriptionsSnapshot) {
-              final inscriptions = {
-                for (final i in inscriptionsSnapshot.data ?? [])
-                  i.coursId: i,
-              };
-              return ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: cours.length,
-                itemBuilder: (context, index) {
-                  final c = cours[index];
-                  final inscription = inscriptions[c.id];
-                  return Card(
-                    child: ListTile(
-                      leading: const IconeLucide(nom: 'graduation-cap'),
-                      title: Text(c.titre),
-                      subtitle: Text(
-                        [
-                          c.niveauLabel,
-                          if (c.estBapteme)
-                            'Cours de baptême · Groupe ${c.groupeDureeLabel}',
-                          if (c.description != null &&
-                              c.description!.isNotEmpty)
-                            c.description!,
-                          if (!c.actif) 'Fermé aux inscriptions',
-                        ].join(' — '),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (inscription != null)
-                            Chip(label: Text(inscription.statutLabel)),
-                          if (peutGerer)
-                            IconButton(
-                              icon: const IconeLucide(nom: 'trash-2'),
-                              tooltip: 'Supprimer le cours',
-                              onPressed: () => _deleteCours(c),
-                            ),
-                        ],
-                      ),
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => EcoleCoursDetailScreen(cours: c),
-                          ),
-                        );
-                        _refresh();
-                      },
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: EmptyState(
+                      icone: const IconeLucide(nom: 'circle-alert', taille: 22),
+                      message:
+                          'Impossible de charger les cours : ${snapshot.error}',
                     ),
                   );
-                },
-              );
-            },
-          );
-        },
+                }
+                final cours = snapshot.data ?? [];
+                if (cours.isEmpty) {
+                  return const Center(
+                    child: EmptyState(
+                      icone: IconeLucide(nom: 'graduation-cap', taille: 22),
+                      message:
+                          'Aucun cours publié. Les cours créés par la structure '
+                          'apparaîtront ici, leçon par leçon.',
+                    ),
+                  );
+                }
+                return FutureBuilder<List<InscriptionEcole>>(
+                  future: _inscriptionsFuture,
+                  builder: (context, inscriptionsSnapshot) {
+                    final inscriptions = {
+                      for (final i in inscriptionsSnapshot.data ?? [])
+                        i.coursId: i,
+                    };
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                      itemCount: cours.length,
+                      itemBuilder: (context, index) {
+                        final c = cours[index];
+                        final inscription = inscriptions[c.id];
+                        return Card(
+                          child: ListTile(
+                            leading: const IconeLucide(nom: 'graduation-cap'),
+                            title: Text(c.titre),
+                            subtitle: Text(
+                              [
+                                c.niveauLabel,
+                                if (c.estBapteme)
+                                  'Cours de baptême · Groupe ${c.groupeDureeLabel}',
+                                if (c.description != null &&
+                                    c.description!.isNotEmpty)
+                                  c.description!,
+                                if (!c.actif) 'Fermé aux inscriptions',
+                              ].join(' — '),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (inscription != null)
+                                  Chip(label: Text(inscription.statutLabel)),
+                                if (peutGerer)
+                                  IconButton(
+                                    icon: const IconeLucide(nom: 'trash-2'),
+                                    tooltip: 'Supprimer le cours',
+                                    onPressed: () => _deleteCours(c),
+                                  ),
+                              ],
+                            ),
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder:
+                                      (_) => EcoleCoursDetailScreen(cours: c),
+                                ),
+                              );
+                              _refresh();
+                            },
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],
@@ -278,8 +285,7 @@ class EcoleCoursDetailScreen extends StatefulWidget {
   const EcoleCoursDetailScreen({super.key, required this.cours});
 
   @override
-  State<EcoleCoursDetailScreen> createState() =>
-      _EcoleCoursDetailScreenState();
+  State<EcoleCoursDetailScreen> createState() => _EcoleCoursDetailScreenState();
 }
 
 class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
@@ -314,8 +320,9 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
 
   Future<void> _createLecon(int ordreSuivant) async {
     final titreController = TextEditingController();
-    final ordreController =
-        TextEditingController(text: ordreSuivant.toString());
+    final ordreController = TextEditingController(
+      text: ordreSuivant.toString(),
+    );
     final contenuController = TextEditingController();
     final referenceController = TextEditingController();
     await showCreateDialog(
@@ -331,8 +338,9 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
         ),
         dialogTextField(controller: contenuController, label: 'Contenu'),
         dialogTextField(
-            controller: referenceController,
-            label: 'Référence biblique (ex. Jean 3:16)'),
+          controller: referenceController,
+          label: 'Référence biblique (ex. Jean 3:16)',
+        ),
       ],
       isValid: () => titreController.text.trim().isNotEmpty,
       onSave: () async {
@@ -396,10 +404,14 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
   }
 
   Future<void> _terminerLecon(
-      InscriptionEcole inscription, LeconEcole lecon) async {
+    InscriptionEcole inscription,
+    LeconEcole lecon,
+  ) async {
     try {
       await _api.terminerLeconEcole(
-          inscriptionId: inscription.id, leconId: lecon.id);
+        inscriptionId: inscription.id,
+        leconId: lecon.id,
+      );
       if (mounted) showSuccess(context, 'Leçon marquée terminée.');
       setState(() {
         _progressionFuture = _api.getProgressionEcole(inscription.id);
@@ -415,7 +427,9 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
       setState(() => _cours = maj);
       if (mounted) {
         showSuccess(
-            context, actif ? 'Cours ouvert aux inscriptions.' : 'Cours fermé.');
+          context,
+          actif ? 'Cours ouvert aux inscriptions.' : 'Cours fermé.',
+        );
       }
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -426,8 +440,10 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
   /// groupe du cours ; la durée choisie ici règle ce groupe.
   Future<void> _basculerBapteme(bool estBapteme) async {
     try {
-      final maj =
-          await _api.updateCoursEcole(_cours.id, estBapteme: estBapteme);
+      final maj = await _api.updateCoursEcole(
+        _cours.id,
+        estBapteme: estBapteme,
+      );
       setState(() => _cours = maj);
       if (mounted) {
         showSuccess(
@@ -442,10 +458,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
     }
   }
 
-  Future<void> _changerDureeGroupe({
-    String? dureeType,
-    int? dureeMois,
-  }) async {
+  Future<void> _changerDureeGroupe({String? dureeType, int? dureeMois}) async {
     try {
       final maj = await _api.updateCoursEcole(
         _cours.id,
@@ -463,24 +476,31 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
     final peutGerer = context.watch<AppState>().canManageMembers;
     final estMembre = context.watch<AppState>().isMembre;
     return Scaffold(
-      appBar: AppBar(title: Text(_cours.titre)),
-      floatingActionButton: peutGerer
-          ? FloatingActionButton(
-              onPressed: () async {
-                final lecons = await _leconsFuture;
-                if (!mounted) return;
-                await _createLecon(lecons.length + 1);
-              },
-              tooltip: 'Nouvelle leçon',
-              child: const IconeLucide(nom: 'plus'),
-            )
-          : null,
+      appBar: AppBar(
+        title: Text(_cours.titre),
+        actions: [
+          if (peutGerer)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: BoutonCreationPlus(
+                tooltip: 'Nouvelle leçon',
+                onPressed: () async {
+                  final lecons = await _leconsFuture;
+                  if (!mounted) return;
+                  await _createLecon(lecons.length + 1);
+                },
+              ),
+            ),
+        ],
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           if (_cours.description != null && _cours.description!.isNotEmpty)
-            Text(_cours.description!,
-                style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              _cours.description!,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -490,10 +510,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 Row(
                   children: [
                     const Text('Ouvert aux inscriptions'),
-                    Switch(
-                      value: _cours.actif,
-                      onChanged: _basculerActif,
-                    ),
+                    Switch(value: _cours.actif, onChanged: _basculerActif),
                   ],
                 )
               else if (!_cours.actif)
@@ -524,8 +541,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                     ChoiceChip(
                       label: Text(libelle),
                       selected: _cours.groupeDureeType == valeur,
-                      onSelected: (_) =>
-                          _changerDureeGroupe(dureeType: valeur),
+                      onSelected: (_) => _changerDureeGroupe(dureeType: valeur),
                     ),
                 ],
               ),
@@ -540,9 +556,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                     for (final mois in dureesGroupeMois)
                       DropdownMenuItem(
                         value: mois,
-                        child: Text(
-                          mois == 1 ? '1 mois' : '$mois mois',
-                        ),
+                        child: Text(mois == 1 ? '1 mois' : '$mois mois'),
                       ),
                   ],
                   onChanged: (valeur) {
@@ -577,33 +591,37 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 );
               }
               return Column(
-                children: lecons
-                    .map((l) => Card(
-                          child: ListTile(
-                            leading: CircleAvatar(child: Text('${l.ordre}')),
-                            title: Text(l.titre),
-                            subtitle: Text(
-                              [
-                                if (l.referenceBiblique != null &&
-                                    l.referenceBiblique!.isNotEmpty)
-                                  l.referenceBiblique!,
-                                if (l.contenu != null && l.contenu!.isNotEmpty)
-                                  l.contenu!,
-                              ].join(' — '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                children:
+                    lecons
+                        .map(
+                          (l) => Card(
+                            child: ListTile(
+                              leading: CircleAvatar(child: Text('${l.ordre}')),
+                              title: Text(l.titre),
+                              subtitle: Text(
+                                [
+                                  if (l.referenceBiblique != null &&
+                                      l.referenceBiblique!.isNotEmpty)
+                                    l.referenceBiblique!,
+                                  if (l.contenu != null &&
+                                      l.contenu!.isNotEmpty)
+                                    l.contenu!,
+                                ].join(' — '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing:
+                                  peutGerer
+                                      ? IconButton(
+                                        icon: const IconeLucide(nom: 'trash-2'),
+                                        tooltip: 'Supprimer la leçon',
+                                        onPressed: () => _deleteLecon(l),
+                                      )
+                                      : null,
                             ),
-                            trailing: peutGerer
-                                ? IconButton(
-                                    icon:
-                                        const IconeLucide(nom: 'trash-2'),
-                                    tooltip: 'Supprimer la leçon',
-                                    onPressed: () => _deleteLecon(l),
-                                  )
-                                : null,
                           ),
-                        ))
-                    .toList(),
+                        )
+                        .toList(),
               );
             },
           ),
@@ -626,7 +644,8 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
         if (snapshot.hasError) {
           return EmptyState(
             icone: const IconeLucide(nom: 'circle-alert', taille: 22),
-            message: 'Impossible de charger votre inscription : ${snapshot.error}',
+            message:
+                'Impossible de charger votre inscription : ${snapshot.error}',
           );
         }
         final inscriptions = snapshot.data ?? [];
@@ -657,7 +676,8 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SectionTitle(
-                title: 'Votre progression — ${inscription.statutLabel}'),
+              title: 'Votre progression — ${inscription.statutLabel}',
+            ),
             const SizedBox(height: 8),
             FutureBuilder<ProgressionCours>(
               future: _progressionFuture,
@@ -684,37 +704,50 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     LinearProgressIndicator(
-                        value: progression.total == 0
-                            ? 0
-                            : progression.terminees / progression.total),
+                      value:
+                          progression.total == 0
+                              ? 0
+                              : progression.terminees / progression.total,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       '${progression.terminees} / ${progression.total} leçon(s) — ${progression.pourcentage} %',
                     ),
                     const SizedBox(height: 8),
-                    ...progression.lecons.map((l) => Card(
-                          child: ListTile(
-                            leading: IconeLucide(nom: l.termine ? 'check-circle-2' : 'circle', couleur: l.termine
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null),
-                            title: Text(l.titre),
-                            subtitle: l.referenceBiblique != null
-                                ? Text(l.referenceBiblique!)
-                                : null,
-                            trailing: l.termine
-                                ? const Chip(label: Text('Terminée'))
-                                : FilledButton(
+                    ...progression.lecons.map(
+                      (l) => Card(
+                        child: ListTile(
+                          leading: IconeLucide(
+                            nom: l.termine ? 'check-circle-2' : 'circle',
+                            couleur:
+                                l.termine
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                          ),
+                          title: Text(l.titre),
+                          subtitle:
+                              l.referenceBiblique != null
+                                  ? Text(l.referenceBiblique!)
+                                  : null,
+                          trailing:
+                              l.termine
+                                  ? const Chip(label: Text('Terminée'))
+                                  : FilledButton(
                                     onPressed: () async {
                                       final lecons = await _leconsFuture;
                                       final complete = lecons.firstWhere(
-                                          (x) => x.id == l.id);
+                                        (x) => x.id == l.id,
+                                      );
                                       await _terminerLecon(
-                                          inscription, complete);
+                                        inscription,
+                                        complete,
+                                      );
                                     },
                                     child: const Text('Terminer'),
                                   ),
-                          ),
-                        )),
+                        ),
+                      ),
+                    ),
                   ],
                 );
               },

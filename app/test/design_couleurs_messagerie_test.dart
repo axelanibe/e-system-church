@@ -4,7 +4,6 @@ import 'package:esystem_church/screens/fidele_home_screen.dart';
 import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/messagerie_conversation_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
-import 'package:esystem_church/screens/modules_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -111,23 +110,8 @@ Future<void> _pomperAccueil(WidgetTester tester) async {
 }
 
 /// Libellé d'onglet dans la barre du bas.
-Finder _onglet(String libelle) => find.descendant(
-  of: find.byType(NavigationBar),
-  matching: find.text(libelle),
-);
-
-/// Fait défiler la grille Modules jusqu'à faire apparaître [cible].
-Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
-  for (var i = 0; i < 10; i++) {
-    if (cible.evaluate().isNotEmpty) return;
-    await tester.drag(
-      find.byType(CustomScrollView).first,
-      const Offset(0, -400),
-    );
-    await tester.pump(const Duration(milliseconds: 200));
-  }
-  expect(cible, findsWidgets);
-}
+Finder _onglet(String libelle) =>
+    find.descendant(of: find.byType(BarreDuBas), matching: find.text(libelle));
 
 /// Sème une conversation directe avec un message, avant d'afficher
 /// l'écran (il ne charge qu'une fois, à l'ouverture).
@@ -154,16 +138,6 @@ Future<(FauxApiService, ConversationMessagerie)> _semerConversation(
   });
   return (api, conversation);
 }
-
-/// Pastille or à bordure blanche (badge de non lus, tuile fidèle).
-Finder _pastilleOr() => find.byWidgetPredicate((w) {
-  if (w is! Container) return false;
-  final decoration = w.decoration;
-  if (decoration is! BoxDecoration) return false;
-  if (decoration.color != PaletteMembre.or) return false;
-  final border = decoration.border;
-  return border is Border && border.top.color == Colors.white;
-});
 
 /// Liseré or 3 px sous la barre de la messagerie.
 /// Liseré or 3 px sous la barre de la messagerie. La liste admin
@@ -241,8 +215,8 @@ void main() {
         ),
       );
       await tester.pump();
+      // Pastille bleue maison du lot 1, pas le Badge Material.
       expect(find.text('3'), findsOneWidget);
-      expect(find.byType(Badge), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -259,7 +233,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(Badge), findsNothing);
+      expect(find.text('3'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -287,45 +261,13 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Grille Services : plus de carte Messagerie', (tester) async {
+    testWidgets('Menu : aucune entrée Messagerie en double', (tester) async {
       await _pomperAccueil(tester);
-      await tester.tap(_onglet('Services'));
+      await tester.tap(_onglet('Menu'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      // Ancre de défilement (correction web27, point F) : « Messages
-      // admin » a quitté Services pour le tiroir ; « Rendez-vous »,
-      // dernière tuile, révèle toute la grille.
-      await _defilerJusqua(tester, find.text('Rendez-vous'));
-      expect(
-        find.descendant(
-          of: find.byType(CustomScrollView).first,
-          matching: find.text('Messagerie'),
-        ),
-        findsNothing,
-      );
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('Carte Mes annexes retirée de la grille (T5b)', () {
-    testWidgets('Plus de carte Mes annexes dans Services', (tester) async {
-      await _pomper(tester, const ModulesScreen());
-      // Ancre de défilement (correction web27, point F) : « Actes &
-      // certificats » a quitté Services pour le tiroir ; « Rendez-vous »,
-      // dernière tuile, révèle toute la grille.
-      await _defilerJusqua(tester, find.text('Rendez-vous'));
-      // Décision d'Axel, 30 nov. 2026, 14 h 40 : la carte part au
-      // tiroir (T6), joignable entre-temps par le tableau de bord.
-      expect(find.text('Mes annexes'), findsNothing);
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Card &&
-              w.shape is RoundedRectangleBorder &&
-              (w.shape as RoundedRectangleBorder).side.color == AppTheme.or,
-        ),
-        findsNothing,
-      );
+      // La Messagerie vit en en-tête seulement, aucune entrée Menu.
+      expect(find.text('Messagerie'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -339,20 +281,19 @@ void main() {
       // Maquette ESC, vue Messagerie : titre, compteur, bouton or
       // « + Nouveau », carte blanche. Plus de bandeau dégradé.
       expect(find.text('0 conversations'), findsOneWidget);
-      expect(find.text('+ Nouveau'), findsOneWidget);
+      expect(find.byTooltip('Nouveau message'), findsOneWidget);
       expect(find.text('Non lues'), findsOneWidget);
       expect(find.text('Nouvelle conversation'), findsWidgets);
       final chip = tester.widget<ChoiceChip>(find.byType(ChoiceChip).first);
       expect(chip.selected, isTrue);
-      // Maquette ESC (T1 couleurs) : le filtre actif de la liste
-      // admin prend le violet de la maquette, pas celui du logo.
-      expect(chip.selectedColor, PaletteAdmin.violet);
-      expect(_lisereOr(PaletteAdmin.or), findsOneWidget);
+      // Lot 6 : filtre actif gris, aucun liseré coloré.
+      expect(chip.selectedColor, PaletteEsc.boutonSecondaire);
+      expect(_lisereOr(PaletteAdmin.or), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-      'Conversation : avatar violet plein, aperçu gras, sans pastille de type',
+      'Conversation : avatar gris, aperçu gras, sans pastille de type',
       (tester) async {
         final (api, _) = await _semerConversation(tester);
         final etat = _EtatFaux(api);
@@ -375,15 +316,14 @@ void main() {
         // Façon Messenger : l’aperçu suffit, plus de pastille de type.
         expect(find.text('Directe'), findsNothing);
         expect(find.text('Shalom, bienvenue !'), findsOneWidget);
-        // Maquette ESC, vue Messagerie : rond violet plein, initiales
-        // blanches, sans dégradé.
+        // Lot 6 : rond gris, initiales noires, sans dégradé.
         expect(
           find.byWidgetPredicate((w) {
             if (w is! Container) return false;
             final decoration = w.decoration;
             if (decoration is! BoxDecoration) return false;
             return decoration.shape == BoxShape.circle &&
-                decoration.color == PaletteAdmin.violet &&
+                decoration.color == PaletteEsc.boutonSecondaire &&
                 decoration.gradient == null;
           }),
           findsOneWidget,
@@ -394,7 +334,7 @@ void main() {
   });
 
   group('Identité messagerie, conversation', () {
-    testWidgets('Liseré or et horodatage or foncé', (tester) async {
+    testWidgets('Aucun liseré, horodatage gris', (tester) async {
       final (api, conversation) = await _semerConversation(tester);
       await tester.pumpWidget(
         MultiProvider(
@@ -416,10 +356,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Shalom, bienvenue !'), findsOneWidget);
-      expect(_lisereOr(PaletteAdmin.or), findsOneWidget);
+      expect(_lisereOr(PaletteAdmin.or), findsNothing);
       expect(
         find.byWidgetPredicate(
-          (w) => w is Text && w.style?.color == PaletteAdmin.ambre,
+          (w) => w is Text && w.style?.color == PaletteEsc.texteSecondaire,
         ),
         findsWidgets,
       );
@@ -427,51 +367,34 @@ void main() {
     });
   });
 
-  group('Accueil fidèle', () {
-    testWidgets('Héros en dégradé violet royal, textes blancs', (tester) async {
+  group('Accueil fidèle lot 2', () {
+    testWidgets('salutation sobre, devise en gris, aucun dégradé', (
+      tester,
+    ) async {
       await _pomperFidele(tester);
       expect(find.textContaining('Bonjour'), findsOneWidget);
-      // La salutation porte la devise en or, le héros porte le nom
-      // en blanc sur le dégradé violet royal. La connexion de ce
-      // test est admin, donc sans matricule : on ne l'attend pas ici.
-      expect(find.text('Tu es un don de Dieu'), findsWidgets);
-      expect(find.text('Admin Grâce Divine'), findsOneWidget);
+      final devise = tester.widget<Text>(find.text('Tu es un don de Dieu'));
+      expect(devise.style?.color, PaletteEsc.texteSecondaire);
       expect(
         find.byWidgetPredicate((w) {
           if (w is! Container) return false;
           final decoration = w.decoration;
-          if (decoration is! BoxDecoration) return false;
-          final gradient = decoration.gradient;
-          return gradient is LinearGradient &&
-              gradient.colors.contains(PaletteMembre.violetRoyal) &&
-              gradient.colors.contains(PaletteMembre.accent);
+          return decoration is BoxDecoration && decoration.gradient != null;
         }),
-        findsWidgets,
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Bouton Messagerie, sans doublon P1', (tester) async {
+    testWidgets('Messagerie retirée de l’accueil, sans doublon', (
+      tester,
+    ) async {
       await _pomperFidele(tester);
-      expect(find.byTooltip('Messagerie'), findsOneWidget);
+      // La messagerie vit dans l’en-tête de la coquille, pas
+      // dans le contenu de l’accueil.
+      expect(find.byTooltip('Messagerie'), findsNothing);
+      expect(find.text('Messagerie'), findsNothing);
       expect(find.text('Message à mon église'), findsNothing);
-      expect(_pastilleOr(), findsNothing);
-      // Le bouton ouvre la nouvelle messagerie.
-      await tester.tap(find.byTooltip('Messagerie'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('0 conversations'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('Bouton Messagerie : pastille de non lus', (tester) async {
-      final (api, _) = await _semerConversation(tester);
-      await _pomperFidele(tester, api: api);
-      expect(find.byTooltip('Messagerie'), findsOneWidget);
-      // Une conversation non lue : la pastille or « 1 » sur le bouton
-      // (et sur la cloche, même compte).
-      expect(find.text('1'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

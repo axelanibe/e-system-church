@@ -1,11 +1,10 @@
 import 'package:esystem_church/widgets/bouton_messagerie_entete.dart';
 import 'package:esystem_church/widgets/en_tete_clair.dart';
-import 'package:esystem_church/widgets/logo_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// T3 en-tête : bouton Messagerie en en-tête de la coquille admin,
-/// pastille or cachée à zéro, visible avec le nombre sinon, toucher
+/// pastille bleue cachée à zéro, visible avec le nombre sinon, toucher
 /// qui appelle onPressed ; et paramètre `actions` d'EnTeteClair,
 /// rendu quand il est renseigné, inchangé quand il est absent.
 void main() {
@@ -83,7 +82,7 @@ void main() {
       await tester.pump();
       expect(find.text('Accueil administrateur'), findsOneWidget);
       expect(find.byTooltip('Messagerie'), findsOneWidget);
-      expect(find.byType(LogoApp), findsOneWidget);
+
       expect(tester.takeException(), isNull);
     });
 
@@ -97,7 +96,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Accueil administrateur'), findsOneWidget);
-      expect(find.byType(LogoApp), findsOneWidget);
+
       expect(find.byType(IconButton), findsNothing);
       expect(tester.takeException(), isNull);
     });

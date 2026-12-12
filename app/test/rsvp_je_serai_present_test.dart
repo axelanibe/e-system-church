@@ -142,7 +142,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.text('Aucune confirmation pour ce culte'),
+        find.text('Aucune confirmation pour ce culte.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

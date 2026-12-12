@@ -45,45 +45,12 @@ class CarteMembreVedette extends StatelessWidget {
             : photoUrl;
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            PaletteMembre.violetRoyal,
-            PaletteMembre.degradeSecondaire,
-            PaletteMembre.accent,
-          ],
-          stops: [0, 0.55, 1],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: PaletteMembre.violetRoyal.withValues(alpha: 0.28),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
-          ),
-        ],
+        color: PaletteEsc.blanc,
+        border: Border.all(color: PaletteEsc.bordure),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Stack(
         children: [
-          Positioned(
-            right: -70,
-            top: -80,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    PaletteMembre.or.withValues(alpha: 0.35),
-                    PaletteMembre.or.withValues(alpha: 0),
-                  ],
-                  stops: const [0, 0.68],
-                ),
-              ),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
@@ -96,29 +63,28 @@ class CarteMembreVedette extends StatelessWidget {
                       height: 52,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: PaletteMembre.or,
-                          width: 2,
-                        ),
-                        color: Colors.white.withValues(alpha: 0.12),
-                        image: photoAffichee != null
-                            ? DecorationImage(
-                                image: NetworkImage(photoAffichee),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
+                        border: Border.all(color: PaletteEsc.bordure),
+                        color: PaletteEsc.boutonSecondaire,
+                        image:
+                            photoAffichee != null
+                                ? DecorationImage(
+                                  image: NetworkImage(photoAffichee),
+                                  fit: BoxFit.cover,
+                                )
+                                : null,
                       ),
                       alignment: Alignment.center,
-                      child: photoAffichee == null
-                          ? Text(
-                              _initiales(profil.user.fullName),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: AppFontSizes.s18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            )
-                          : null,
+                      child:
+                          photoAffichee == null
+                              ? Text(
+                                _initiales(profil.user.fullName),
+                                style: const TextStyle(
+                                  color: PaletteEsc.texte,
+                                  fontSize: AppFontSizes.s18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                              : null,
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
@@ -132,12 +98,8 @@ class CarteMembreVedette extends StatelessWidget {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: PaletteMembre.or
-                                    .withValues(alpha: 0.16),
-                                border: Border.all(
-                                  color: PaletteMembre.or
-                                      .withValues(alpha: 0.55),
-                                ),
+                                color: PaletteEsc.surface,
+
                                 borderRadius: BorderRadius.circular(
                                   AppRadii.pill,
                                 ),
@@ -145,44 +107,63 @@ class CarteMembreVedette extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const IconeLucide(nom: 'church', taille: 12, couleur: PaletteMembre.orSurViolet),
+                                  const IconeLucide(
+                                    nom: 'church',
+                                    taille: 12,
+                                    couleur: PaletteEsc.bleu,
+                                  ),
                                   const SizedBox(width: 5),
                                   Text(
                                     'Église mère',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color:
-                                              PaletteMembre.orSurViolet,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: AppFontSizes.s11,
-                                        ),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelSmall?.copyWith(
+                                      color: PaletteEsc.bleu,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: AppFontSizes.s11,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                          if (church.isMere)
-                            const SizedBox(height: 6),
-                          Text(
-                            profil.user.fullName,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: AppFontSizes.s20,
-                                ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          if (church.isMere) const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              profil.user.fullName,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                color: PaletteEsc.texte,
+                                fontWeight: FontWeight.bold,
+                                fontSize: AppFontSizes.s20,
+                              ),
+                            ),
+                          ),
+                          const Text(
+                            'Tu es un don de Dieu',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                          const Text(
+                            'ESC',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: PaletteEsc.bleu,
+                            ),
                           ),
                           if (profil.matricule != null) ...[
                             const SizedBox(height: 3),
                             Text(
                               'ID · ${profil.matricule}',
                               style: AppTheme.styleCode.copyWith(
-                                color: Colors.white.withValues(alpha: 0.85),
+                                color: PaletteEsc.texteSecondaire,
                                 fontWeight: FontWeight.w600,
                                 fontSize: AppFontSizes.s13_5,
                               ),
@@ -200,12 +181,8 @@ class CarteMembreVedette extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 Container(
                   padding: const EdgeInsets.only(top: 13),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: PaletteEsc.bordure)),
                   ),
                   child: Row(
                     children: [
@@ -217,28 +194,25 @@ class CarteMembreVedette extends StatelessWidget {
                               church.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: AppFontSizes.s13,
-                                  ),
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.copyWith(
+                                color: PaletteEsc.texte,
+                                fontWeight: FontWeight.bold,
+                                fontSize: AppFontSizes.s13,
+                              ),
                             ),
                             const SizedBox(height: 1),
                             Text(
                               'Code église · ${church.code}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color: Colors.white
-                                        .withValues(alpha: 0.72),
-                                    fontSize: AppFontSizes.s11_5,
-                                  ),
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodySmall?.copyWith(
+                                color: PaletteEsc.texteSecondaire,
+                                fontSize: AppFontSizes.s11_5,
+                              ),
                             ),
                           ],
                         ),
@@ -258,17 +232,20 @@ class CarteMembreVedette extends StatelessWidget {
                           children: [
                             Text(
                               'Ma carte',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                    color: PaletteMembre.or,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: AppFontSizes.s13_5,
-                                  ),
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.copyWith(
+                                color: PaletteEsc.bleu,
+                                fontWeight: FontWeight.bold,
+                                fontSize: AppFontSizes.s13_5,
+                              ),
                             ),
                             const SizedBox(width: 2),
-                            const IconeLucide(nom: 'chevron-right', taille: 15, couleur: PaletteMembre.or),
+                            const IconeLucide(
+                              nom: 'chevron-right',
+                              taille: 15,
+                              couleur: PaletteEsc.bleu,
+                            ),
                           ],
                         ),
                       ),
@@ -293,9 +270,9 @@ class _BoutonQr extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(15),
-      elevation: 4,
+      color: PaletteEsc.boutonSecondaire,
+      borderRadius: BorderRadius.circular(12),
+      elevation: 0,
       shadowColor: Colors.black.withValues(alpha: 0.22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -306,13 +283,17 @@ class _BoutonQr extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconeLucide(nom: 'qr-code', taille: 22, couleur: PaletteMembre.violetRoyal),
+              IconeLucide(
+                nom: 'qr-code',
+                taille: 22,
+                couleur: PaletteEsc.texte,
+              ),
               Text(
                 'QR',
                 style: TextStyle(
                   fontSize: AppFontSizes.s10,
                   fontWeight: FontWeight.bold,
-                  color: PaletteMembre.violetRoyal,
+                  color: PaletteEsc.texte,
                 ),
               ),
             ],

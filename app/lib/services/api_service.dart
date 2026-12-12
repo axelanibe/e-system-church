@@ -77,11 +77,12 @@ abstract class ApiService {
   /// `plateforme: true`, seule une connexion Plateforme est acceptée
   /// (admin de la plateforme ou aide) ; sinon, seules les connexions
   /// églises et membres le sont.
-  Future<AuthResult> login(
-      {required String identifiant,
-      required String password,
-      bool plateforme = false,
-      String? code2fa});
+  Future<AuthResult> login({
+    required String identifiant,
+    required String password,
+    bool plateforme = false,
+    String? code2fa,
+  });
 
   Future<AuthResult> register({
     required String churchName,
@@ -114,7 +115,10 @@ abstract class ApiService {
   Future<void> initPassword({required String token, required String password});
 
   /// Changement de mot de passe (connecté) : vérifie l'ancien.
-  Future<void> changePassword({required String ancien, required String nouveau});
+  Future<void> changePassword({
+    required String ancien,
+    required String nouveau,
+  });
 
   /// Invitation par l'admin : crée le compte (sans mot de passe) et renvoie
   /// le lien d'invitation à transmettre. `memberId` lie la fiche membre.
@@ -161,6 +165,21 @@ abstract class ApiService {
   /// Mon profil fidèle (`GET /moi`) : utilisateur, église, rôle, membre lié.
   Future<FideleProfil> getMoi();
 
+  /// Modifie mon profil (`PATCH /moi/profil`, lot 7) : nom, e-mail
+  /// ou téléphone. Chaîne vide : retirer le contact si l'autre
+  /// reste. La photo n'est pas modifiable, aucun stockage durable
+  /// côté serveur. Rend l'utilisateur à jour.
+  Future<AppUser> modifierProfil({
+    String? fullName,
+    String? email,
+    String? phone,
+  });
+
+  /// Supprime mon compte (`DELETE /moi/compte`, lot 7), confirmation
+  /// par mot de passe. Données personnelles effacées côté serveur,
+  /// sessions révoquées. L'appelant déconnecte ensuite.
+  Future<void> supprimerCompte({required String motDePasse});
+
   /// Demandes de liaison en attente de mon église (admin).
   Future<List<DemandeLiaison>> getDemandesLiaison();
 
@@ -202,8 +221,10 @@ abstract class ApiService {
   /// (`POST /messagerie/jetons`, tranche push FCM) : le serveur envoie
   /// ensuite les nouveaux messages en push. `plateforme` vaut `android`,
   /// `ios` ou `web`.
-  Future<void> enregistrerJetonPush(
-      {required String jeton, required String plateforme});
+  Future<void> enregistrerJetonPush({
+    required String jeton,
+    required String plateforme,
+  });
 
   /// Retirer le jeton FCM de cet appareil (`DELETE /messagerie/jetons`,
   /// à la déconnexion) : plus aucune notification push sur cet appareil.
@@ -365,6 +386,24 @@ abstract class ApiService {
 
   Future<AnnexeDetail> getAnnexeDetail(String id);
 
+  /// Membres d'une annexe en nominatif, lecture seule (mère admin
+  /// seulement, côté serveur). Recherche et pagination serveur.
+  Future<AnnexeMembresPage> getAnnexeMembres(
+    String id, {
+    String? q,
+    int limit = 50,
+    int offset = 0,
+  });
+
+  /// Finances d'une annexe en détail, lecture seule : soldes,
+  /// contributions et dépenses récentes paginées.
+  Future<AnnexeFinances> getAnnexeFinances(
+    String id, {
+    int limit = 20,
+    int contributionsOffset = 0,
+    int depensesOffset = 0,
+  });
+
   Future<List<CodeTutelle>> getCodesTutelle();
 
   Future<CodeTutelle> createCodeTutelle();
@@ -381,9 +420,13 @@ abstract class ApiService {
   /// Sans `egliseId` : sa propre église TEST (admin d'église seulement).
   /// Avec `egliseId` : une annexe directe (mère) ou n'importe quelle
   /// annexe (super admin). Côté serveur.
-  Future<SuppressionEgliseApercu> getSuppressionEgliseApercu({String? egliseId});
+  Future<SuppressionEgliseApercu> getSuppressionEgliseApercu({
+    String? egliseId,
+  });
 
-  Future<SuppressionEgliseResultat> executerSuppressionEglise({String? egliseId});
+  Future<SuppressionEgliseResultat> executerSuppressionEglise({
+    String? egliseId,
+  });
 
   Future<TransfertsResult> getTransferts();
 
@@ -400,14 +443,15 @@ abstract class ApiService {
   // -- Membres ---------------------------------------------------------------
   // createdFrom / createdTo : filtre par date de création, « AAAA-MM-JJ »
   // (tableau de bord, nouveaux membres d'une période).
-  Future<MemberPage> getMembers(
-      {String? q,
-      String? department,
-      String? status,
-      int? limit,
-      int? offset,
-      String? createdFrom,
-      String? createdTo});
+  Future<MemberPage> getMembers({
+    String? q,
+    String? department,
+    String? status,
+    int? limit,
+    int? offset,
+    String? createdFrom,
+    String? createdTo,
+  });
 
   Future<Member> getMember(String id);
 
@@ -426,19 +470,21 @@ abstract class ApiService {
     String? dateConversion,
   });
 
-  Future<Member> updateMember(String id,
-      {required String fullName,
-      String? phone,
-      String? email,
-      String? birthDate,
-      String? sexe,
-      String? department,
-      String? fonction,
-      String? poste,
-      String? cellGroup,
-      String? status,
-      String? dateMariage,
-      String? dateConversion});
+  Future<Member> updateMember(
+    String id, {
+    required String fullName,
+    String? phone,
+    String? email,
+    String? birthDate,
+    String? sexe,
+    String? department,
+    String? fonction,
+    String? poste,
+    String? cellGroup,
+    String? status,
+    String? dateMariage,
+    String? dateConversion,
+  });
 
   Future<void> deleteMember(String id);
 
@@ -484,8 +530,11 @@ abstract class ApiService {
 
   Future<List<MembreStatut>> getMembreStatuts(String memberId);
 
-  Future<MembreStatut> changerStatutMembre(String memberId,
-      {required String statut, String? motif});
+  Future<MembreStatut> changerStatutMembre(
+    String memberId, {
+    required String statut,
+    String? motif,
+  });
 
   Future<List<Bapteme>> getBaptemes({String? memberId});
 
@@ -497,8 +546,10 @@ abstract class ApiService {
     String? certificatNumero,
   });
 
-  Future<List<LienParentEnfant>> getLiensParentEnfant(
-      {String? enfantMemberId, String? parentMemberId});
+  Future<List<LienParentEnfant>> getLiensParentEnfant({
+    String? enfantMemberId,
+    String? parentMemberId,
+  });
 
   Future<LienParentEnfant> createLienParentEnfant({
     required String parentMemberId,
@@ -550,6 +601,34 @@ abstract class ApiService {
   });
 
   Future<void> deleteCellule(String id);
+
+  /// Affectations membre et département (`/membre-departements`),
+  /// toutes les pages, limite serveur de 100 par page respectée.
+  Future<List<MembreDepartement>> getMembreDepartements({
+    String? memberId,
+    String? departementId,
+  });
+
+  Future<MembreDepartement> ajouterMembreDepartement({
+    required String memberId,
+    required String departementId,
+  });
+
+  Future<void> retirerMembreDepartement(String id);
+
+  /// Affectations membre et cellule (`/membre-cellules`), toutes
+  /// les pages, limite serveur de 100 par page respectée.
+  Future<List<MembreCellule>> getMembreCellules({
+    String? memberId,
+    String? celluleId,
+  });
+
+  Future<MembreCellule> ajouterMembreCellule({
+    required String memberId,
+    required String celluleId,
+  });
+
+  Future<void> retirerMembreCellule(String id);
 
   /// Fiche membre enrichie (`GET /membres/:id/complet` : membre, historique
   /// des statuts, baptême, départements, cellules, enfants, parents).
@@ -735,8 +814,11 @@ abstract class ApiService {
   });
 
   // -- Présences (module 3) --------------------------------------------------
-  Future<List<Presence>> getPresences(
-      {String? culteId, String? eventId, String? memberId});
+  Future<List<Presence>> getPresences({
+    String? culteId,
+    String? eventId,
+    String? memberId,
+  });
 
   Future<Presence> pointerPresence({
     String? matricule,
@@ -795,8 +877,11 @@ abstract class ApiService {
 
   Future<CaisseSolde> getCaisseSolde();
 
-  Future<RapportFinancier> getRapportFinancier(
-      {int? annee, String? from, String? to});
+  Future<RapportFinancier> getRapportFinancier({
+    int? annee,
+    String? from,
+    String? to,
+  });
 
   // -- Finances (contributions, existant) ------------------------------------
   Future<ContributionPage> getContributions({String? type, String? status});
@@ -877,7 +962,10 @@ abstract class ApiService {
 
   Future<void> cloturerCampagne(String id);
 
-  Future<Contribution> affecterContributionCampagne(String id, String? campagneId);
+  Future<Contribution> affecterContributionCampagne(
+    String id,
+    String? campagneId,
+  );
 
   // -- Attestations annuelles de dons (US3, trésorier / admin) --------------
   /// Liste de mon église, filtres par année et par type. Génère pour tous
@@ -905,16 +993,18 @@ abstract class ApiService {
 
   /// Nouvelle attestation qui annule l'ancienne (motif obligatoire).
   /// Pour un événement, seuls les champs fournis changent.
-  Future<Attestation> corrigerAttestation(String id,
-      {required String motif,
-      String? dateEvenement,
-      String? lieu,
-      String? officiant,
-      String? conjointNom,
-      String? pereNom,
-      String? mereNom,
-      String? parrainNom,
-      String? marraineNom});
+  Future<Attestation> corrigerAttestation(
+    String id, {
+    required String motif,
+    String? dateEvenement,
+    String? lieu,
+    String? officiant,
+    String? conjointNom,
+    String? pereNom,
+    String? mereNom,
+    String? parrainNom,
+    String? marraineNom,
+  });
 
   /// PDF de l'attestation (octets bruts, contenu figé).
   Future<Uint8List> telechargerAttestationPdf(String id);
@@ -923,15 +1013,19 @@ abstract class ApiService {
   /// Envoie le tracé dessiné d'une attestation : points normalisés 0..1
   /// et image PNG (200 Ko maximum côté serveur). 409 si déjà signée,
   /// 403 pour un membre simple. `nomAffiche` est le nom du signataire.
-  Future<Signature> signerAttestation(String id,
-      {required List<Offset> points,
-      required Uint8List imagePng,
-      String? nomAffiche});
+  Future<Signature> signerAttestation(
+    String id, {
+    required List<Offset> points,
+    required Uint8List imagePng,
+    String? nomAffiche,
+  });
 
   /// Signature d'un document déjà signé, ou null s'il n'y en a aucune
   /// (404). `documentType` : `attestation` ou `proces_verbal`.
-  Future<Signature?> getSignature(
-      {required String documentType, required String documentId});
+  Future<Signature?> getSignature({
+    required String documentType,
+    required String documentId,
+  });
 
   // -- Communication : prières et messages (module 5) ------------------------
   Future<List<DemandePriere>> getDemandesPriere({String? statut});
@@ -984,8 +1078,11 @@ abstract class ApiService {
 
   /// Machine à états d'un rendez-vous (T6) : confirme exige un créneau
   /// (400 sinon), refuse depuis en attente, annule depuis confirmé.
-  Future<RendezVous> setRendezVousStatut(String id, String statut,
-      {String? creneau});
+  Future<RendezVous> setRendezVousStatut(
+    String id,
+    String statut, {
+    String? creneau,
+  });
 
   /// Créneaux du pasteur, côté admin (migration 033, E-RV1) : tous
   /// les créneaux de mon église, triés par période puis création.
@@ -1014,12 +1111,15 @@ abstract class ApiService {
   /// Tableau des cas ouverts (T6) : accompagnements en cours, par
   /// défaut les personnes en difficulté, triés par le serveur
   /// (priorité puis ancienneté).
-  Future<List<Accompagnement>> getCasOuverts(
-      {String type = 'difficulte', String? priorite});
+  Future<List<Accompagnement>> getCasOuverts({
+    String type = 'difficulte',
+    String? priorite,
+  });
 
   /// Rencontres datées d'un accompagnement (T6).
   Future<List<RencontreAccompagnement>> getRencontresAccompagnement(
-      String accompagnementId);
+    String accompagnementId,
+  );
 
   Future<RencontreAccompagnement> createRencontreAccompagnement({
     required String accompagnementId,
@@ -1028,11 +1128,12 @@ abstract class ApiService {
   });
 
   /// Priorité d'un accompagnement (T6) : basse, normale, haute, urgente.
-  Future<Accompagnement> setAccompagnementPriorite(
-      String id, String priorite);
+  Future<Accompagnement> setAccompagnementPriorite(String id, String priorite);
 
-  Future<List<VisitePastorale>> getVisitesPastorales(
-      {String? statut, String? type});
+  Future<List<VisitePastorale>> getVisitesPastorales({
+    String? statut,
+    String? type,
+  });
 
   Future<VisitePastorale> createVisitePastorale({
     required String memberId,
@@ -1043,8 +1144,10 @@ abstract class ApiService {
     String? lieu,
   });
 
-  Future<List<Accompagnement>> getAccompagnements(
-      {String? type, String? statut});
+  Future<List<Accompagnement>> getAccompagnements({
+    String? type,
+    String? statut,
+  });
 
   Future<Accompagnement> createAccompagnement({
     required String memberId,
@@ -1318,7 +1421,9 @@ abstract class ApiService {
     String? responsableMemberId,
   });
 
-  Future<List<MaintenanceMateriel>> getMaintenanceMateriel({String? materielId});
+  Future<List<MaintenanceMateriel>> getMaintenanceMateriel({
+    String? materielId,
+  });
 
   Future<MaintenanceMateriel> createMaintenanceMateriel({
     required String materielId,
@@ -1369,7 +1474,10 @@ abstract class ApiService {
 
   Future<void> deleteMandat(String id);
 
-  Future<List<ProcesVerbal>> getProcesVerbaux({String? statut, String? reunionId});
+  Future<List<ProcesVerbal>> getProcesVerbaux({
+    String? statut,
+    String? reunionId,
+  });
 
   Future<ProcesVerbal> createProcesVerbal({
     String? reunionId,
@@ -1381,10 +1489,12 @@ abstract class ApiService {
 
   /// Signature dessinée d'un procès-verbal (V1) : remplace l'ancienne
   /// signature texte (PATCH). Mêmes règles que [signerAttestation].
-  Future<Signature> signerProcesVerbal(String id,
-      {required List<Offset> points,
-      required Uint8List imagePng,
-      String? nomAffiche});
+  Future<Signature> signerProcesVerbal(
+    String id, {
+    required List<Offset> points,
+    required Uint8List imagePng,
+    String? nomAffiche,
+  });
 
   /// PDF d'un procès-verbal (octets bruts, avec la signature).
   Future<Uint8List> telechargerProcesVerbalPdf(String id);
@@ -1392,8 +1502,11 @@ abstract class ApiService {
   Future<void> deleteProcesVerbal(String id);
 
   /// Documents classés, avec recherche et filtres (catégorie, sens).
-  Future<List<GouvernanceDocument>> getDocuments(
-      {String? q, String? categorie, String? sens});
+  Future<List<GouvernanceDocument>> getDocuments({
+    String? q,
+    String? categorie,
+    String? sens,
+  });
 
   Future<GouvernanceDocument> createDocument({
     required String titre,
@@ -1447,7 +1560,9 @@ abstract class ApiService {
 
   Future<void> deleteBienPatrimoine(String id);
 
-  Future<List<MaintenancePatrimoine>> getMaintenancePatrimoine({String? bienId});
+  Future<List<MaintenancePatrimoine>> getMaintenancePatrimoine({
+    String? bienId,
+  });
 
   Future<MaintenancePatrimoine> createMaintenancePatrimoine({
     required String bienId,
@@ -1471,8 +1586,11 @@ abstract class ApiService {
   /// correspondantes, le serveur refuse le reste (403).
   Future<Uint8List> exporterFinancesDetailPdf({String? from, String? to});
 
-  Future<Uint8List> exporterFinancesResumePdf(
-      {String? from, String? to, int? annee});
+  Future<Uint8List> exporterFinancesResumePdf({
+    String? from,
+    String? to,
+    int? annee,
+  });
 
   Future<Uint8List> exporterCultesPdf({String? from, String? to});
 
@@ -1498,8 +1616,11 @@ abstract class ApiService {
     required bool estRecurrente,
   });
 
-  Future<List<BudgetMensuel>> getBudgetsMensuels(
-      {int? annee, int? mois, String? posteId});
+  Future<List<BudgetMensuel>> getBudgetsMensuels({
+    int? annee,
+    int? mois,
+    String? posteId,
+  });
 
   /// Crée ou remplace le budget mensuel d'un poste.
   Future<BudgetMensuel> creerBudgetMensuel({
@@ -1528,12 +1649,14 @@ abstract class ApiService {
   });
 
   /// Prévu mensuel contre réel, par catégorie et par poste.
-  Future<SuiviMensuel> getSuiviMensuel(
-      {required int annee, required int mois});
+  Future<SuiviMensuel> getSuiviMensuel({required int annee, required int mois});
 
   /// Budgets mensuels par département (tranche T7).
-  Future<List<BudgetDepartement>> getBudgetsDepartements(
-      {int? annee, int? mois, String? departementId});
+  Future<List<BudgetDepartement>> getBudgetsDepartements({
+    int? annee,
+    int? mois,
+    String? departementId,
+  });
 
   /// Crée ou remplace le budget mensuel d'un département.
   Future<BudgetDepartement> creerBudgetDepartement({
@@ -1546,20 +1669,26 @@ abstract class ApiService {
   Future<void> supprimerBudgetDepartement(String id);
 
   /// Prévu mensuel contre réel, par département, avec alerte de dépassement.
-  Future<SuiviDepartements> getSuiviDepartements(
-      {required int annee, required int mois});
+  Future<SuiviDepartements> getSuiviDepartements({
+    required int annee,
+    required int mois,
+  });
 
   /// Rapport des dépenses, mensuel (mois donné) ou annuel.
-  Future<RapportPlanComptable> getRapportPlanComptable(
-      {required int annee, int? mois});
+  Future<RapportPlanComptable> getRapportPlanComptable({
+    required int annee,
+    int? mois,
+  });
 
   /// Le même rapport en PDF (octets).
-  Future<Uint8List> exporterRapportPlanComptablePdf(
-      {required int annee, int? mois});
+  Future<Uint8List> exporterRapportPlanComptablePdf({
+    required int annee,
+    int? mois,
+  });
+
   /// Export PDF d'un état SYCEBNL (`bilan`, `compte_resultat`, `flux` ou
   /// `notes`), généré depuis la vraie comptabilité (tranche P6).
-  Future<Uint8List> exporterSycebnlPdf(
-      {required String etat, int? annee});
+  Future<Uint8List> exporterSycebnlPdf({required String etat, int? annee});
 
   /// Données JSON des quatre états SYCEBNL pour l'écran (mêmes sommes
   /// que l'export PDF). Admin et trésorier, sans passer par
@@ -1611,8 +1740,7 @@ abstract class ApiService {
   /// Modifie l'identité (`PATCH /identite`, admin de la mère seulement) :
   /// seuls les champs présents dans [champs] sont modifiés. Renvoie
   /// l'identité résolue.
-  Future<IdentiteInstitutionnelle> patchIdentite(
-      Map<String, dynamic> champs);
+  Future<IdentiteInstitutionnelle> patchIdentite(Map<String, dynamic> champs);
 
   Future<RoleEglise> setRole(String userId, String role);
 
@@ -1662,8 +1790,11 @@ abstract class ApiService {
   /// Mes églises, paginées + recherche (nom, code, ville) :
   /// `GET /moi/eglises`, 50 par page par défaut. L'église active est
   /// en tête de la première page.
-  Future<MesEglisesPage> listerMesEglises(
-      {String? recherche, int page = 1, int limite = 50});
+  Future<MesEglisesPage> listerMesEglises({
+    String? recherche,
+    int page = 1,
+    int limite = 50,
+  });
 
   // -- Paiements par pays et clés API (module 14) ---------------------------
   /// Catalogue des fournisseurs pour un pays (`CI`, `SN`, `KE`, `INTL`).
@@ -1817,8 +1948,10 @@ abstract class ApiService {
   });
 
   /// Notifications de la boîte d'envoi (`GET /notifications`).
-  Future<List<NotificationConfiance>> getNotifications(
-      {String? statut, String? canal});
+  Future<List<NotificationConfiance>> getNotifications({
+    String? statut,
+    String? canal,
+  });
 
   /// Crée une notification en file (`POST /notifications`). Tant
   /// qu'aucun fournisseur n'est choisi, rien n'est envoyé.
@@ -1914,10 +2047,7 @@ abstract class ApiService {
     required String libelle,
     String? niveau,
   });
-  Future<ListeConfigurable> updateListeConfigurable(
-    String id, {
-    bool? archive,
-  });
+  Future<ListeConfigurable> updateListeConfigurable(String id, {bool? archive});
   Future<void> deleteListeConfigurable(String id);
   Future<List<String>> getStatutsMembre();
 
@@ -2029,10 +2159,19 @@ abstract class ApiService {
   Future<List<RecoursMessagerie>> getRecoursSignalement(String id);
 
   /// Répond à un recours (resolved = favorable, dismissed = rejet).
-  Future<RecoursMessagerie> traiterRecours(
-    String id, {
-    required String statut,
-  });
+  Future<RecoursMessagerie> traiterRecours(String id, {required String statut});
+
+  /// Bloque un membre (`POST /messagerie/blocages`, lot 7). En
+  /// directe, les envois sont ensuite refusés des deux côtés. En
+  /// groupe, ses messages sont masqués chez moi. La personne
+  /// bloquée n'est pas avertie.
+  Future<void> bloquerMembre(String memberId);
+
+  /// Débloque un membre (`DELETE /messagerie/blocages/:id`, lot 7).
+  Future<void> debloquerMembre(String memberId);
+
+  /// Mes utilisateurs bloqués (`GET /messagerie/blocages`, lot 7).
+  Future<List<UtilisateurBloque>> getUtilisateursBloques();
 
   /// Base de l'API et jeton JWT courant : le client WebSocket s'y
   /// connecte (`wss://<base>/messagerie/ws?token=<jeton>`).

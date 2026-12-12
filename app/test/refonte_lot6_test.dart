@@ -1,0 +1,610 @@
+import 'dart:io';
+
+import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/models/activites.dart';
+import 'package:esystem_church/models/auth.dart';
+import 'package:esystem_church/models/bible.dart';
+import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/models/fidele.dart';
+import 'package:esystem_church/models/messagerie.dart';
+import 'package:esystem_church/models/temoignage.dart';
+import 'package:esystem_church/models/us_restantes.dart';
+import 'package:esystem_church/screens/bible_fidele_screen.dart';
+import 'package:esystem_church/screens/camps_fidele_screen.dart';
+import 'package:esystem_church/screens/carte_fidele_screen.dart';
+import 'package:esystem_church/screens/cartes_membres_screen.dart';
+import 'package:esystem_church/screens/chaine_priere_screen.dart';
+import 'package:esystem_church/screens/cotisations_screen.dart';
+import 'package:esystem_church/screens/fidele_shell.dart';
+import 'package:esystem_church/screens/journal_screen.dart';
+import 'package:esystem_church/screens/menu_fidele_screen.dart';
+import 'package:esystem_church/screens/messagerie_liste_screen.dart';
+import 'package:esystem_church/screens/parametres_fidele_screen.dart';
+import 'package:esystem_church/screens/rendez_vous_screen.dart';
+import 'package:esystem_church/screens/temoignages_screen.dart';
+import 'package:esystem_church/screens/transparence_screen.dart';
+import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/lecture_audio_bible.dart';
+import 'package:esystem_church/services/messagerie_lecture_service.dart';
+import 'package:esystem_church/services/preferences_locales.dart';
+import 'package:esystem_church/state/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'faux_api_service.dart';
+import 'faux_donnees.dart';
+
+/// Refonte complète, lot 6. Fidèle complet à 390 px.
+/// Données EXEMPLE uniquement, jamais réelles.
+class _ApiLot6 extends FauxApiService {
+  @override
+  Future<List<VersionBible>> getVersionsBible() async => const [
+    VersionBible(
+      id: 'lsg1910',
+      nom: 'Louis Segond 1910',
+      langue: 'fr',
+      livres: 2,
+      versets: 6,
+    ),
+    VersionBible(
+      id: 'kjv',
+      nom: 'King James Version',
+      langue: 'en',
+      livres: 2,
+      versets: 6,
+    ),
+  ];
+
+  @override
+  Future<List<LivreBible>> getLivresBible({String version = 'lsg1910'}) async =>
+      [
+        LivreBible(
+          code: 'GEN',
+          nom: version == 'kjv' ? 'Genesis' : 'Genèse',
+          testament: 'ancien',
+          chapitres: 2,
+        ),
+        const LivreBible(
+          code: 'PSA',
+          nom: 'Psaumes',
+          testament: 'ancien',
+          chapitres: 2,
+        ),
+      ];
+
+  @override
+  Future<ChapitreBible> getChapitreBible({
+    required String code,
+    required int chapitre,
+    String version = 'lsg1910',
+  }) async => ChapitreBible(
+    livre: code == 'GEN' ? 'Genèse' : 'Psaumes',
+    code: code,
+    chapitre: chapitre,
+    chapitres: 2,
+    versets: const [
+      VersetBible(numero: 1, texte: 'Texte Exemple du premier verset.'),
+      VersetBible(numero: 2, texte: 'Texte Exemple du second verset.'),
+    ],
+  );
+
+  @override
+  Future<List<ResultatRechercheBible>> rechercherBible(
+    String terme, {
+    String version = 'lsg1910',
+  }) async => const [
+    ResultatRechercheBible(
+      livre: 'Psaumes',
+      code: 'PSA',
+      chapitre: 2,
+      verset: 2,
+      texte: 'Texte Exemple du second verset.',
+    ),
+  ];
+
+  @override
+  Future<List<ConversationMessagerie>> getConversationsMessagerie() async => [
+    ConversationMessagerie(
+      id: 'conv-exemple',
+      type: 'directe',
+      title: 'Awa Exemple Au Nom Très Long',
+      lastMessageAt: DateTime(2026, 12, 12, 10),
+    ),
+  ];
+
+  @override
+  Future<List<MessageMessagerie>> getMessagesConversation(
+    String conversationId, {
+    int limit = 100,
+    int offset = 0,
+  }) async => [
+    MessageMessagerie(
+      id: 'msg-exemple',
+      conversationId: conversationId,
+      senderId: 'autre-exemple',
+      content: 'Bonjour Exemple',
+      createdAt: DateTime(2026, 12, 12, 10),
+    ),
+  ];
+
+  @override
+  Future<List<RendezVous>> getMesRendezVous() async => const [
+    RendezVous(
+      id: 'rdv-exemple',
+      dateSouhaitee: '2026-12-20',
+      creneau: 'Matin Exemple',
+      motif: 'Entretien Exemple',
+      statut: 'confirme',
+    ),
+  ];
+
+  @override
+  Future<List<Activite>> getMesActivites() async => const [
+    Activite(
+      id: 'camp-exemple',
+      titre: 'Camp Exemple',
+      description: 'Camp de prière Exemple',
+      dateHeure: '2027-01-10T09:00',
+      lieu: 'Lieu Exemple',
+      statut: 'publié',
+    ),
+    Activite(
+      id: 'culte-exemple',
+      titre: 'Culte Exemple',
+      dateHeure: '2027-01-11T09:00',
+      statut: 'publié',
+    ),
+  ];
+
+  @override
+  Future<TemoignagesPageData> getTemoignages() async =>
+      const TemoignagesPageData(
+        fil: [
+          Temoignage(
+            id: 'tem-exemple',
+            auteurNom: 'Awa Exemple',
+            texte: 'Témoignage Exemple',
+            typeMedia: 'audio',
+            statut: 'approuve',
+          ),
+        ],
+      );
+
+  @override
+  Future<Transparence> getTransparence({String? periode}) async =>
+      const Transparence(
+        eglise: 'Église Exemple',
+        periode: '2026-12',
+        totauxParType: [
+          TotalParType(type: 'cotisation', totalFcfa: 100000, nombre: 2),
+        ],
+        depensesParPoste: [
+          DepenseParPoste(poste: 'Loyer Exemple', totalFcfa: 40000),
+        ],
+        totalRecettesFcfa: 100000,
+        totalDepensesFcfa: 40000,
+        soldeFcfa: 60000,
+      );
+}
+
+class _AudioFaux implements LecteurAudioBible {
+  final List<String> textes = [];
+  void Function()? onFin;
+  bool arrete = false;
+
+  @override
+  Future<void> parler(
+    String texte, {
+    required String langue,
+    required void Function() onFin,
+  }) async {
+    textes.add('$langue $texte');
+    this.onFin = onFin;
+  }
+
+  @override
+  Future<void> arreter() async {
+    arrete = true;
+  }
+}
+
+class _StockageFaux {
+  final Map<String, String> valeurs = {};
+
+  Future<Object?> handler(MethodCall appel) async {
+    final args = appel.arguments as Map?;
+    final cle = args?['key'] as String?;
+    switch (appel.method) {
+      case 'read':
+        return valeurs[cle];
+      case 'write':
+        valeurs[cle!] = args!['value'] as String;
+        return null;
+      case 'delete':
+        valeurs.remove(cle);
+        return null;
+      case 'deleteAll':
+        valeurs.clear();
+        return null;
+      case 'readAll':
+        return Map<String, String>.from(valeurs);
+      case 'containsKey':
+        return valeurs.containsKey(cle);
+      default:
+        return null;
+    }
+  }
+}
+
+class _EtatLot6 extends AppState {
+  _EtatLot6(this._api, {this.admin = false});
+
+  final ApiService _api;
+  final bool admin;
+
+  @override
+  ApiService get api => _api;
+
+  @override
+  Church? get church => _eglise;
+
+  @override
+  AppUser? get user => const AppUser(
+    id: 'fidele-exemple',
+    email: 'fidele@example.ci',
+    fullName: 'Fidèle Exemple Au Nom Très Long',
+  );
+
+  @override
+  bool get isAdmin => admin;
+
+  @override
+  bool get isMembre => !admin;
+
+  @override
+  bool get canManageMembers => admin;
+}
+
+const _eglise = Church(
+  id: 'eglise-exemple',
+  code: 'ESC-0001',
+  name: 'Église Exemple',
+  city: 'Abidjan',
+  status: 'active',
+);
+
+Future<_ApiLot6> _apiConnectee(WidgetTester tester, String email) async {
+  final api = _ApiLot6();
+  await tester.runAsync(
+    () => api.login(identifiant: email, password: DemoAccounts.password),
+  );
+  return api;
+}
+
+Future<void> _pomper(
+  WidgetTester tester,
+  Widget ecran,
+  AppState etat, {
+  double hauteur = 844,
+  PreferencesLocales? preferences,
+}) async {
+  tester.view.physicalSize = Size(390, hauteur);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: etat),
+        ChangeNotifierProvider<PreferencesLocales>.value(
+          value: preferences ?? PreferencesLocales(),
+        ),
+      ],
+      child: MaterialApp(theme: AppTheme.theme, home: ecran),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+void _sansFlottant(WidgetTester tester) {
+  expect(find.byType(FloatingActionButton), findsNothing);
+  expect(tester.takeException(), isNull);
+}
+
+void main() {
+  const canal = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  late _StockageFaux stockage;
+
+  setUp(() {
+    MessagerieLectureService.instance.reinitialiserPourTests();
+    stockage = _StockageFaux();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canal, stockage.handler);
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canal, null);
+  });
+
+  group('Bible fidèle à 390 px', () {
+    testWidgets('audio un bouton, suivi verset, favori local', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      final audio = _AudioFaux();
+      await _pomper(
+        tester,
+        Scaffold(body: BibleFideleScreen(lecteurAudio: audio)),
+        _EtatLot6(api),
+        hauteur: 2400,
+      );
+      expect(find.text('Bible'), findsOneWidget);
+      expect(find.text('Écouter'), findsOneWidget);
+      expect(find.text('Arrêter'), findsNothing);
+      expect(find.text('Personnages'), findsOneWidget);
+      expect(find.text('Mes favoris'), findsOneWidget);
+      await tester.tap(find.text('Écouter'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Arrêter'), findsOneWidget);
+      expect(find.text('Verset 1 sur 2'), findsOneWidget);
+      expect(audio.textes.single, contains('fr-FR'));
+      audio.onFin?.call();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Verset 2 sur 2'), findsOneWidget);
+      await tester.tap(find.text('Arrêter'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Écouter'), findsOneWidget);
+      expect(audio.arrete, isTrue);
+      final verset = find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().contains('premier verset'),
+      );
+      await tester.tap(verset);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Ajouter aux favoris'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining(':1'), findsWidgets);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('recherche positionne au chapitre et au verset', (
+      tester,
+    ) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const Scaffold(
+          body: BibleFideleScreen(
+            codeInitial: 'PSA',
+            chapitreInitial: 2,
+            versetInitial: 2,
+          ),
+        ),
+        _EtatLot6(api),
+        hauteur: 1600,
+      );
+      expect(find.text('Psaumes — chapitre 2'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+  });
+
+  group('Carte fidèle à 390 px', () {
+    testWidgets('recto verso plein écran, aucun blocage', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const Scaffold(body: CarteFideleScreen()),
+        _EtatLot6(api),
+        hauteur: 1600,
+      );
+      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('ESC'), findsOneWidget);
+      expect(find.textContaining('Aucun blocage'), findsOneWidget);
+      await tester.tap(find.text('Verso'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Expiration'), findsOneWidget);
+      expect(find.text('Aucune date d’expiration fournie'), findsOneWidget);
+      await tester.tap(find.text('Plein écran'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Ma carte'), findsWidgets);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('impression revenue dans Cartes des membres seulement', (
+      tester,
+    ) async {
+      final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
+      await _pomper(
+        tester,
+        const CartesMembresScreen(),
+        _EtatLot6(api, admin: true),
+        hauteur: 1600,
+      );
+      expect(find.text('Tout imprimer'), findsOneWidget);
+      _sansFlottant(tester);
+      final sources = Directory('lib').listSync(recursive: true);
+      var endroits = 0;
+      for (final entree in sources) {
+        if (entree is File && entree.path.endsWith('.dart')) {
+          if (entree.readAsStringSync().contains('ImpressionCartesScreen(') &&
+              !entree.path.endsWith('impression_cartes_screen.dart')) {
+            endroits++;
+            expect(entree.path, endsWith('cartes_membres_screen.dart'));
+          }
+        }
+      }
+      expect(endroits, 1);
+    });
+  });
+
+  group('Clavardage fidèle à 390 px', () {
+    testWidgets('liste plate, plus gris, fil église, envoi', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const Scaffold(
+          body: MessagerieListeScreen(sansAppBar: true, avecFilEglise: true),
+        ),
+        _EtatLot6(api),
+        hauteur: 1200,
+      );
+      expect(find.text('Clavardage'), findsOneWidget);
+      expect(find.byTooltip('Nouveau message'), findsOneWidget);
+      expect(find.text('Mon église'), findsOneWidget);
+      expect(find.text('Awa Exemple Au Nom Très Long'), findsOneWidget);
+      await tester.ensureVisible(find.text('Bonjour Exemple'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Bonjour Exemple'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Bonjour Exemple'), findsOneWidget);
+      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
+      expect(find.byTooltip('Envoyer'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+  });
+
+  group('Menu fidèle écrans principaux à 390 px', () {
+    testWidgets('cotisations, moyens réels, reçus', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(tester, const CotisationsScreen(), _EtatLot6(api));
+      expect(find.text('Total cotisé'), findsOneWidget);
+      expect(find.text('Payer ma cotisation'), findsOneWidget);
+      await tester.tap(find.text('Payer ma cotisation'));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Wave'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('journal, plus gris, catégories, édition directe', (
+      tester,
+    ) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(tester, const JournalScreen(), _EtatLot6(api));
+      expect(find.text('Mon journal'), findsWidgets);
+      expect(find.byTooltip('Nouvelle note'), findsOneWidget);
+      expect(find.text('Rêves'), findsOneWidget);
+      expect(find.text('Messages préparés'), findsOneWidget);
+      await tester.tap(find.byTooltip('Nouvelle note'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Nouvelle note'), findsOneWidget);
+      expect(find.text('Enregistrer'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('témoignages, plus créer, audio gardé', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(tester, const TemoignagesScreen(), _EtatLot6(api));
+      expect(find.byTooltip('Publier un témoignage'), findsOneWidget);
+      expect(find.text('Awa Exemple'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('rendez-vous, liste et statut réel', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const RendezVousScreen(),
+        _EtatLot6(api),
+        hauteur: 1600,
+      );
+      expect(find.text('Mes rendez-vous'), findsOneWidget);
+      expect(find.textContaining('Confirmé'), findsOneWidget);
+      expect(find.text('Demander ce rendez-vous'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('camps réels, inscription existante', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(tester, const CampsFideleScreen(), _EtatLot6(api));
+      expect(find.text('Camp Exemple'), findsOneWidget);
+      expect(find.text('Culte Exemple'), findsNothing);
+      expect(find.text('Je serai présent'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('transparence, chiffres globaux seulement', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const TransparenceScreen(),
+        _EtatLot6(api),
+        hauteur: 1600,
+      );
+      expect(find.textContaining('100'), findsWidgets);
+      expect(find.text('Cotisation'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('chaîne de prière et sujet privé', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const ChainePriereScreen(),
+        _EtatLot6(api),
+        hauteur: 2400,
+      );
+      expect(find.text('Chaîne de prière'), findsWidgets);
+      expect(find.text('Envoyer un sujet de prière privé'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('profil honnête, langue, taille texte', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const ParametresFideleScreen(),
+        _EtatLot6(api),
+        hauteur: 1600,
+      );
+      expect(find.text('Modifier mon profil'), findsOneWidget);
+      expect(find.text('Supprimer mon compte'), findsOneWidget);
+      expect(find.text('Langue de l’application'), findsOneWidget);
+      expect(find.text('Taille du texte'), findsOneWidget);
+      expect(find.text('Utilisateurs bloqués'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+  });
+
+  group('Onglets fidèle à 390 px', () {
+    for (final (onglet, titre) in [
+      (1, 'Bible'),
+      (2, 'Ma carte'),
+      (3, 'Clavardage'),
+      (4, 'Ma vie'),
+    ]) {
+      testWidgets('onglet $titre, aucun flottant, aucun accès admin', (
+        tester,
+      ) async {
+        final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+        await _pomper(
+          tester,
+          FideleShell(ongletInitial: onglet),
+          _EtatLot6(api),
+          hauteur: 1600,
+        );
+        expect(find.text(titre), findsWidgets);
+        expect(find.text('Cartes des membres'), findsNothing);
+        expect(find.text('Finances'), findsNothing);
+        _sansFlottant(tester);
+      });
+    }
+
+    testWidgets('menu fidèle sans entrée admin', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const Scaffold(body: MenuFideleScreen()),
+        _EtatLot6(api),
+        hauteur: 2400,
+      );
+      expect(find.text('Mes camps'), findsOneWidget);
+      expect(find.text('Transparence financière'), findsOneWidget);
+      expect(find.text('Cartes des membres'), findsNothing);
+      _sansFlottant(tester);
+    });
+  });
+}

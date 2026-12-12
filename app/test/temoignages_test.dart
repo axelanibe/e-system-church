@@ -73,9 +73,7 @@ Future<void> _pomper(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-        ),
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -160,12 +158,13 @@ void main() {
   });
 
   group('Page Témoignages', () {
-    testWidgets('aucun témoignage : état vide et bouton de publication',
-        (tester) async {
+    testWidgets('aucun témoignage : état vide et bouton de publication', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirTemoignages([]);
       await _pomper(tester, const TemoignagesScreen(), api);
-      expect(find.text('Publier un témoignage'), findsOneWidget);
+      expect(find.byTooltip('Publier un témoignage'), findsOneWidget);
       expect(
         find.text('Aucun témoignage approuvé pour le moment.'),
         findsOneWidget,
@@ -177,28 +176,32 @@ void main() {
     });
 
     testWidgets(
-        'fil approuvé, mes témoignages avec statut, file de modération',
-        (tester) async {
-      final api = await _connecter(tester);
-      api.definirTemoignages([_approuve, _enAttente, _rejete]);
-      await _pomper(tester, const TemoignagesScreen(), api);
-      // Fil : l'approuvé seulement.
-      expect(find.text('Le Seigneur m’a relevé EXEMPLE.'), findsWidgets);
-      // Mes témoignages : les trois, avec leur statut.
-      expect(find.text('Mes témoignages'), findsOneWidget);
-      expect(find.text('Approuvé'), findsOneWidget);
-      expect(find.text('En attente'), findsOneWidget);
-      expect(find.text('Rejeté'), findsOneWidget);
-      // Modération : l'en attente seulement.
-      expect(find.text('À modérer (1)'), findsOneWidget);
-      expect(find.text('Approuver'), findsOneWidget);
-      expect(find.text('Refuser'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await _demonter(tester);
-    });
+      'fil approuvé, mes témoignages avec statut, file de modération',
+      (tester) async {
+        final api = await _connecter(tester);
+        api.definirTemoignages([_approuve, _enAttente, _rejete]);
+        await _pomper(tester, const TemoignagesScreen(), api);
+        // Fil : l'approuvé seulement.
+        expect(find.text('Le Seigneur m’a relevé EXEMPLE.'), findsWidgets);
+        // Mes témoignages : les trois, avec leur statut.
+        expect(find.text('Mes témoignages'), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, -350));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Approuvé'), findsOneWidget);
+        expect(find.text('En attente'), findsOneWidget);
+        expect(find.text('Rejeté'), findsOneWidget);
+        // Modération : l'en attente seulement.
+        expect(find.text('À modérer (1)'), findsOneWidget);
+        expect(find.text('Approuver'), findsOneWidget);
+        expect(find.text('Refuser'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _demonter(tester);
+      },
+    );
 
-    testWidgets('approuver retire le témoignage de la modération',
-        (tester) async {
+    testWidgets('approuver retire le témoignage de la modération', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirTemoignages([_enAttente]);
       await _pomper(tester, const TemoignagesScreen(), api);
@@ -214,17 +217,15 @@ void main() {
   });
 
   group('Compositeur', () {
-    testWidgets('Publier désactivé sans texte ni média, actif avec texte',
-        (tester) async {
+    testWidgets('Publier désactivé sans texte ni média, actif avec texte', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const CreationTemoignageScreen(), api);
       final bouton = find.widgetWithText(FilledButton, 'Publier');
       expect(bouton, findsOneWidget);
       expect(tester.widget<FilledButton>(bouton).onPressed, isNull);
-      await tester.enterText(
-        find.byType(TextField),
-        'Témoignage EXEMPLE.',
-      );
+      await tester.enterText(find.byType(TextField), 'Témoignage EXEMPLE.');
       await tester.pump();
       expect(tester.widget<FilledButton>(bouton).onPressed, isNotNull);
       expect(tester.takeException(), isNull);

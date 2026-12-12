@@ -5,7 +5,7 @@ import 'package:esystem_church/models/fidele.dart';
 import 'package:esystem_church/screens/annexes_screen.dart';
 import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
-import 'package:esystem_church/widgets/short_drawer.dart';
+import 'package:esystem_church/screens/menu_admin_screen.dart';
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -21,17 +21,15 @@ import 'package:provider/provider.dart';
 
 void main() {
   group('Thème fondation', () {
-    test('palette du logo tranchée', () {
-      expect(AppTheme.fondPapier, const Color(0xFFF6F2FB));
-      expect(AppTheme.bordure, const Color(0xFFDDD3EE));
-      expect(AppTheme.violetProfond, const Color(0xFF2A0059));
-      expect(AppTheme.violetSecondaire, const Color(0xFF3D0073));
-      expect(AppTheme.or, const Color(0xFFE8B820));
-      expect(AppTheme.orFonce, const Color(0xFF8A6A12));
-      expect(AppTheme.orClair, const Color(0xFFF7ECC8));
-      expect(AppTheme.rougeErreur, const Color(0xFFB3261E));
-      expect(AppTheme.vertFonce, const Color(0xFF0C5B40));
-      expect(AppTheme.bleuFonce, const Color(0xFF1B4F72));
+    test('palette unique du lot 1', () {
+      expect(AppTheme.fondPapier, PaletteEsc.blanc);
+      expect(AppTheme.bordure, PaletteEsc.bordure);
+      expect(AppTheme.violetProfond, PaletteEsc.texte);
+      expect(AppTheme.or, PaletteEsc.bleu);
+      expect(AppTheme.orClair, PaletteEsc.surface);
+      expect(AppTheme.rougeErreur, PaletteEsc.rouge);
+      expect(AppTheme.vertFonce, PaletteEsc.bleu);
+      expect(AppTheme.bleuFonce, PaletteEsc.bleu);
     });
 
     test('contrastes des textes principaux au moins 4,5:1', () {
@@ -43,26 +41,26 @@ void main() {
         return (clair + 0.05) / (sombre + 0.05);
       }
 
-      const fond = AppTheme.fondPapier;
-      expect(contraste(AppTheme.violetProfond, fond), greaterThanOrEqualTo(4.5));
-      expect(contraste(AppTheme.orFonce, fond), greaterThanOrEqualTo(4.5));
-      expect(contraste(AppTheme.rougeErreur, fond),
+      expect(contraste(PaletteEsc.texte, PaletteEsc.blanc),
           greaterThanOrEqualTo(4.5));
-      expect(contraste(AppTheme.vertFonce, fond),
+      expect(contraste(PaletteEsc.texteSecondaire, PaletteEsc.blanc),
           greaterThanOrEqualTo(4.5));
-      expect(contraste(Colors.white, AppTheme.violetProfond),
+      expect(contraste(PaletteEsc.rouge, PaletteEsc.blanc),
           greaterThanOrEqualTo(4.5));
-      expect(contraste(AppTheme.violetProfond, AppTheme.or),
+      expect(contraste(PaletteEsc.texte, PaletteEsc.surface),
           greaterThanOrEqualTo(4.5));
-      expect(contraste(AppTheme.violetProfond, AppTheme.orClair),
+      expect(contraste(PaletteEsc.texte, PaletteEsc.boutonSecondaire),
           greaterThanOrEqualTo(4.5));
+      // Blanc sur bleu, texte gras du bouton principal, grand texte.
+      expect(contraste(Colors.white, PaletteEsc.bleu),
+          greaterThanOrEqualTo(3));
     });
 
-    test('typographies : Inter, Plus Jakarta Sans, JetBrains Mono', () {
+    test('typographies : Inter et JetBrains Mono', () {
       final textes = AppTheme.theme.textTheme;
       expect(textes.bodyMedium?.fontFamily, contains('Inter'));
-      expect(textes.headlineSmall?.fontFamily, contains('Jakarta'));
-      expect(textes.titleLarge?.fontFamily, contains('Jakarta'));
+      expect(textes.headlineSmall?.fontFamily, contains('Inter'));
+      expect(textes.titleLarge?.fontFamily, contains('Inter'));
       expect(textes.labelSmall?.fontFamily, contains('JetBrainsMono'));
       expect(AppTheme.styleCode.fontFamily, contains('JetBrainsMono'));
     });
@@ -231,7 +229,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Tiroir : les entrées de la maquette, une par fonction',
+    testWidgets('Menu : les entrées regroupées, une par fonction',
         (tester) async {
       // Fenêtre haute pour que tout le tiroir soit construit.
       tester.view.devicePixelRatio = 1.0;
@@ -239,26 +237,16 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
-        ChangeNotifierProvider<AppState>(
-          create: (_) => AppState(),
+        ChangeNotifierProvider<AppState>.value(
+          value: _EtatFaux(FauxApiService()),
           child: MaterialApp(
             theme: AppTheme.theme,
-            home: Scaffold(
-              drawer: TiroirCourt(onAller: (_) {}),
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                  child: const Text('Ouvrir'),
-                ),
-              ),
-            ),
+            home: const Scaffold(body: MenuAdminScreen()),
           ),
         ),
       );
-      await tester.pump();
-      await tester.tap(find.text('Ouvrir'));
-      await tester.pump();
-      // Les entrées de la maquette, tiroir latéral (celles sans condition de
+      await tester.pump(const Duration(seconds: 1));
+      // Les entrées du Menu, tiroir latéral (celles sans condition de
       // rôle sont visibles ici). Les 4 fonctionnalités paramètres
       // restantes vivent dans Réglages, onglet Outils (maquette,
       // 6 déc. 2026) : elles ne sont plus dans le tiroir. « Mon
@@ -266,13 +254,14 @@ void main() {
       // (correction web27, point N) : trop caché en 5e onglet de
       // Réglages. « Notifications » a quitté le tiroir (point B) :
       // la cloche de l'en-tête suffit.
+      // Lot 5 : groupes définitifs, Mon église remplace Réseau.
+      expect(find.text('Mon église'), findsNWidgets(2));
       for (final label in [
-        'RÉSEAU & PUBLICATIONS',
         'Mes annexes',
-        'COMPTE',
+        'Compte',
         'Réglages',
         'Mon abonnement',
-        'À propos de e-System Church',
+        'À propos',
         'Se déconnecter',
       ]) {
         expect(find.text(label), findsOneWidget);
@@ -283,11 +272,8 @@ void main() {
         'File hors ligne',
         'Qualité et bascule',
         'Sauvegarde et Drive',
-        'Notifications',
         'OUTILS',
         'Cultes et Présences',
-        'Prières',
-        'Serviteurs',
         'Rapports d’annexe',
         'Modules de l’église',
       ]) {
@@ -297,7 +283,7 @@ void main() {
     });
 
     testWidgets(
-        'Tiroir : les entrées Réseau & publications ouvrent leur écran',
+        'Menu : les entrées ouvrent leur écran',
         (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(800, 3000);
@@ -320,15 +306,7 @@ void main() {
           value: _EtatFaux(api),
           child: MaterialApp(
             theme: AppTheme.theme,
-            home: Scaffold(
-              drawer: TiroirCourt(onAller: (_) {}),
-              body: Builder(
-                builder: (context) => TextButton(
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                  child: const Text('Ouvrir'),
-                ),
-              ),
-            ),
+            home: const Scaffold(body: MenuAdminScreen()),
           ),
         ),
       );
@@ -336,8 +314,6 @@ void main() {
 
       Future<void> ouvrirDepuisTiroir(
           String libelle, Type typeEcran) async {
-        await tester.tap(find.text('Ouvrir'));
-        await tester.pumpAndSettle();
         await tester.tap(find.text(libelle));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));

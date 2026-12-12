@@ -2,7 +2,6 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/screens/assistant_fidele_screen.dart';
-import 'package:esystem_church/screens/fidele_home_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
@@ -12,9 +11,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-/// Tiroir hamburger, messagerie façon Messenger, onglet Clavardage
-/// et assistant automatisé de l’espace membre. Données EXEMPLE
-/// uniquement, jamais de données réelles.
+/// Refonte lots 1, 5 et 6 : aucun hamburger, aucun bouton
+/// flottant. Cinq onglets fidèle, Menu complet, messagerie en
+/// en-tête et onglet Clavardage, assistant dans le Menu.
+/// Données EXEMPLE uniquement, jamais de données réelles.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -22,6 +22,9 @@ class _EtatFaux extends AppState {
 
   @override
   ApiService get api => _api;
+
+  @override
+  bool get isMembre => true;
 }
 
 const _culteAvenir = Culte(
@@ -35,8 +38,8 @@ const _culteAvenir = Culte(
 Future<FauxApiService> _connecter(WidgetTester tester) async {
   final api = FauxApiService();
   await tester.runAsync(
-    () => api.login(
-        identifiant: DemoAccounts.membreEmail, password: 'demo1234'),
+    () =>
+        api.login(identifiant: DemoAccounts.membreEmail, password: 'demo1234'),
   );
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1.0;
@@ -75,26 +78,32 @@ Future<void> _demonter(WidgetTester tester) async {
   await tester.pumpWidget(const MaterialApp(home: SizedBox()));
 }
 
-Future<void> _ouvrirTiroir(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Menu'));
+/// Ouvre l'onglet Menu, cinquième onglet de la coquille fidèle.
+Future<void> _ouvrirMenu(WidgetTester tester) async {
+  await tester.tap(find.text('Menu').last);
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(seconds: 3));
 }
-
-Finder _dansTiroir(Finder finder) =>
-    find.descendant(of: find.byType(Drawer), matching: finder);
 
 void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
-  group('Barre du bas : 4 onglets, Clavardage, pas de Plus', () {
-    testWidgets('Accueil, Bible, Carte, Clavardage ; ni Plus ni Messages',
-        (tester) async {
+  group('Barre du bas : 5 onglets, Clavardage et Menu', () {
+    testWidgets('Accueil, Bible, Carte, Clavardage, Menu ; ni Plus', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleShell(ongletInitial: 0), api);
-      for (final libelle in ['Accueil', 'Bible', 'Carte', 'Clavardage']) {
+      for (final libelle in [
+        'Accueil',
+        'Bible',
+        'Carte',
+        'Clavardage',
+        'Menu',
+      ]) {
         expect(find.text(libelle), findsWidgets);
       }
       expect(find.text('Plus'), findsNothing);
@@ -103,108 +112,85 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('l’onglet Clavardage ouvre le fil privé vers l’église',
-        (tester) async {
+    testWidgets('l’onglet Clavardage ouvre la liste, fil église en tête', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleShell(ongletInitial: 3), api);
-      expect(find.text('Secrétariat / Église'), findsOneWidget);
-      expect(find.text('Groupes & Ministères'), findsOneWidget);
+      expect(find.text('Clavardage'), findsWidgets);
+      expect(find.text('Mon église'), findsOneWidget);
+      expect(find.byTooltip('Nouveau message'), findsOneWidget);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
   });
 
-  group('Tiroir hamburger', () {
-    testWidgets('en-tête identité réelle et 6 entrées, dans l’ordre',
-        (tester) async {
+  group('Menu fidèle, aucun hamburger', () {
+    testWidgets('identité réelle et entrées uniques du Menu', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleShell(ongletInitial: 0), api);
-      await _ouvrirTiroir(tester);
-      expect(find.byType(Drawer), findsOneWidget);
-      expect(_dansTiroir(find.text('Awa Koné')), findsOneWidget);
-      expect(_dansTiroir(find.text('GD-001')), findsOneWidget);
-      expect(
-        _dansTiroir(find.text('Grâce Divine — Plateau')),
-        findsOneWidget,
-      );
-      const entrees = [
+      expect(find.byTooltip('Menu'), findsNothing);
+      expect(find.byType(Drawer), findsNothing);
+      await _ouvrirMenu(tester);
+      expect(find.text('Awa Koné'), findsWidgets);
+      for (final entree in [
+        'À traiter',
+        'Mon journal',
+        'Mes cotisations',
+        'Mes attestations',
+        'Mes camps',
         'Prendre rendez-vous',
         'Témoignages',
+      ]) {
+        expect(find.text(entree), findsOneWidget, reason: entree);
+      }
+      await tester.scrollUntilVisible(
+        find.text('Se déconnecter'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      for (final entree in [
+        'Chaîne de prière',
+        'École biblique',
         'Transparence financière',
-        'Paramètres',
+        'Assistant ESC',
+        'Réglages',
         'À propos',
         'Se déconnecter',
-      ];
-      for (final entree in entrees) {
-        expect(_dansTiroir(find.text(entree)), findsOneWidget);
+      ]) {
+        expect(find.text(entree), findsOneWidget, reason: entree);
       }
-      // Mes camps et Mes attestations restent seulement dans les
-      // accordéons « Mon église », Prière du jour et Sujet de
-      // prière privé sur l'accueil (refonte web28, point 6).
-      expect(_dansTiroir(find.text('Mes camps')), findsNothing);
-      expect(_dansTiroir(find.text('Mes attestations')), findsNothing);
-      expect(_dansTiroir(find.text('Prière du jour')), findsNothing);
-      expect(_dansTiroir(find.text('Sujet de prière privé')), findsNothing);
-      // Pas de doublon avec les accès rapides, pas d’entrées qui
-      // n’existent pas dans l’espace membre.
-      expect(_dansTiroir(find.text('Mon journal')), findsNothing);
-      expect(_dansTiroir(find.text('Mes cotisations')), findsNothing);
-      expect(_dansTiroir(find.text('Méditation')), findsNothing);
-      expect(_dansTiroir(find.text('Bureau')), findsNothing);
-      expect(_dansTiroir(find.text('Établissements')), findsNothing);
+      // Aucun doublon avec les onglets Bible, Carte, Clavardage.
+      expect(find.text('Messagerie'), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('la recherche filtre les entrées', (tester) async {
+    testWidgets('recherche pilule du Menu présente', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
-      await _pomper(tester, const FideleShell(ongletInitial: 0), api);
-      await _ouvrirTiroir(tester);
-      final champ = find.byWidgetPredicate(
-        (w) =>
-            w is TextField &&
-            w.decoration?.hintText == 'Rechercher…',
-      );
-      expect(champ, findsOneWidget);
-      await tester.enterText(champ, 'témoignage');
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(_dansTiroir(find.text('Témoignages')), findsOneWidget);
-      expect(_dansTiroir(find.text('Paramètres')), findsNothing);
-      await _demonter(tester);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('Mes camps absent du tiroir, dans l’accordéon Mon église',
-        (tester) async {
-      final api = await _connecter(tester);
-      api.definirCultes([_culteAvenir]);
-      api.definirActivites([]);
-      await _pomper(tester, const FideleShell(ongletInitial: 0), api);
-      await _ouvrirTiroir(tester);
-      expect(_dansTiroir(find.text('Mes camps')), findsNothing);
-      expect(_dansTiroir(find.text('Mes attestations')), findsNothing);
+      await _pomper(tester, const FideleShell(ongletInitial: 4), api);
+      expect(find.textContaining('Rechercher'), findsWidgets);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('Messagerie façon Messenger', () {
-    testWidgets('bouton en haut à droite de l’accueil, ouvre la liste',
-        (tester) async {
+    testWidgets('bouton en en-tête de la coquille, ouvre la liste', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
-      await _pomper(tester, const FideleHomeScreen(), api);
+      await _pomper(tester, const FideleShell(ongletInitial: 0), api);
       expect(find.byTooltip('Messagerie'), findsOneWidget);
-      // La Messagerie est aussi une tuile des accès rapides
-      // (refonte web28, point 3), en plus du bouton en haut à droite.
-      expect(find.text('Messagerie'), findsOneWidget);
       await tester.tap(find.byTooltip('Messagerie'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
@@ -215,31 +201,35 @@ void main() {
   });
 
   group('Assistant automatisé', () {
-    testWidgets('bouton flottant blanc sur l’accueil, mention automatique',
-        (tester) async {
+    testWidgets('aucun flottant, assistant dans le Menu', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleShell(ongletInitial: 0), api);
-      expect(find.byTooltip('ESC assistant'), findsOneWidget);
-      await tester.tap(find.byTooltip('ESC assistant'));
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byTooltip('ESC assistant'), findsNothing);
+      await _ouvrirMenu(tester);
+      await tester.scrollUntilVisible(
+        find.text('Assistant ESC'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      await tester.tap(find.text('Assistant ESC'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Assistant e-System'), findsWidgets);
+      expect(find.text('Assistant ESC'), findsWidgets);
       expect(find.text('Réponses automatiques'), findsOneWidget);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('prochain culte réel, carte, question inconnue',
-        (tester) async {
+    testWidgets('prochain culte réel, carte, question inconnue', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
-      await _pomper(
-        tester,
-        const AssistantFideleScreen(),
-        api,
-      );
+      await _pomper(tester, const AssistantFideleScreen(), api);
       expect(find.text('Réponses automatiques'), findsOneWidget);
       await tester.tap(find.text('Quel est le prochain culte ?'));
       await tester.pump(const Duration(milliseconds: 300));
@@ -251,8 +241,7 @@ void main() {
       expect(find.textContaining('sans paiement'), findsOneWidget);
       final champ = find.byWidgetPredicate(
         (w) =>
-            w is TextField &&
-            w.decoration?.hintText == 'Écrire une question…',
+            w is TextField && w.decoration?.hintText == 'Écrire une question…',
       );
       await tester.enterText(champ, 'Quel temps fera-t-il demain ?');
       await tester.tap(find.byTooltip('Envoyer'));
@@ -274,8 +263,10 @@ void main() {
         'Aucun culte à venir pour le moment.',
       );
       expect(
-        reponseAssistant('quel est le prochain culte ?',
-            prochainCulte: _culteAvenir),
+        reponseAssistant(
+          'quel est le prochain culte ?',
+          prochainCulte: _culteAvenir,
+        ),
         contains('Culte EXEMPLE'),
       );
       expect(

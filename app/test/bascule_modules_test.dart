@@ -1,6 +1,7 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/screens/home_screen.dart';
+import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -8,11 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-/// Bascule Services (maquette, écran 1) : la barre du bas est
-/// Accueil, Bible, Membres, Finances, Services (Messagerie hors de la
-/// barre depuis le 1er déc. 2026, seule entrée : le bouton en
-/// en-tête) ; Départements n'est plus un onglet, il reste joignable
-/// par sa carte dans la grille Services.
+/// Refonte lots 1 et 5 : la barre du bas admin est Accueil,
+/// Membres, Cultes, Finances, Menu. Messagerie hors de la barre,
+/// entrée en en-tête. Départements vit dans Membres, segment
+/// Départements, jamais dans le Menu.
 /// Aucun appel réseau : le faux service sert des listes vides.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
@@ -80,22 +80,20 @@ Future<void> _pomper(WidgetTester tester) async {
 }
 
 /// Libellé d'onglet dans la barre du bas.
-Finder _onglet(String libelle) => find.descendant(
-  of: find.byType(NavigationBar),
-  matching: find.text(libelle),
-);
+Finder _onglet(String libelle) =>
+    find.descendant(of: find.byType(BarreDuBas), matching: find.text(libelle));
 
 void main() {
-  testWidgets('Barre du bas : Accueil, Bible, Membres, Finances, Services', (
+  testWidgets('Barre du bas : Accueil, Membres, Cultes, Finances, Menu', (
     tester,
   ) async {
     await _pomper(tester);
     for (final libelle in [
       'Accueil',
-      'Bible',
       'Membres',
+      'Cultes',
       'Finances',
-      'Services',
+      'Menu',
     ]) {
       expect(_onglet(libelle), findsOneWidget);
     }
@@ -104,40 +102,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Services : l’onglet ouvre la grille, Départements y reste', (
+  testWidgets('Menu : entrées uniques, Départements dans Membres', (
     tester,
   ) async {
     await _pomper(tester);
-    await tester.tap(_onglet('Services'));
+    await tester.tap(_onglet('Menu'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    // T5b : les épinglés sont en tête, « Départements » est dans le
-    // premier groupe, sous le pli sur téléphone.
-    expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Départements'),
-      400,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('Départements'), findsOneWidget);
-    await tester.tap(find.text('Départements'));
+    expect(find.text('Mon église'), findsWidgets);
+    // Départements ne vit pas dans le Menu, il vit dans Membres.
+    expect(find.text('Départements'), findsNothing);
+    await tester.tap(_onglet('Membres'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(BackButton), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    // Le retour garde la position de défilement : on remonte en
-    // haut, où l'en-tête vit (les en-têtes hors écran sortent de
-    // l'arbre des slivers).
-    await tester.scrollUntilVisible(
-      find.text('MODULES ÉPINGLÉS'),
-      -400,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
+    expect(find.text('Départements'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

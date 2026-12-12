@@ -8,6 +8,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// T10 — Réunions du conseil et décisions. Les procès-verbaux ont
 /// déménagé dans le hub Mandats et nominations (maquette, écran 7) :
@@ -74,17 +75,18 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
           maxLines: 3,
         ),
       ],
-      isValid: () =>
-          titreController.text.trim().isNotEmpty &&
-          dateController.text.trim().isNotEmpty,
+      isValid:
+          () =>
+              titreController.text.trim().isNotEmpty &&
+              dateController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createReunionConseil(
-                titre: titreController.text.trim(),
-                dateReunion: dateController.text.trim(),
-                lieu: _opt(lieuController),
-                ordreDuJour: _opt(ordreController),
-              );
+            titre: titreController.text.trim(),
+            dateReunion: dateController.text.trim(),
+            lieu: _opt(lieuController),
+            ordreDuJour: _opt(ordreController),
+          );
           if (mounted) showSuccess(context, 'Réunion créée.');
           _refresh();
         } catch (e) {
@@ -107,10 +109,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
         dialogDropdown<String?>(
           value: reunionId,
           label: 'Réunion',
-          options: {
-            null: 'Aucune',
-            for (final r in reunions) r.id: r.titre,
-          },
+          options: {null: 'Aucune', for (final r in reunions) r.id: r.titre},
           onChanged: (v) => reunionId = v,
         ),
         dialogTextField(controller: titreController, label: 'Titre'),
@@ -129,11 +128,11 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createDecision(
-                reunionId: reunionId,
-                titre: titreController.text.trim(),
-                description: _opt(descriptionController),
-                dateDecision: _opt(dateController),
-              );
+            reunionId: reunionId,
+            titre: titreController.text.trim(),
+            description: _opt(descriptionController),
+            dateDecision: _opt(dateController),
+          );
           if (mounted) showSuccess(context, 'Décision créée.');
           _refresh();
         } catch (e) {
@@ -142,8 +141,6 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
       },
     );
   }
-
-
 
   Future<void> _supprimerReunion(ReunionConseil reunion) async {
     final confirmed = await confirmDelete(
@@ -174,7 +171,6 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
       if (mounted) showApiError(context, e);
     }
   }
-
 
   Widget _reunionsTab() {
     return FutureBuilder<List<ReunionConseil>>(
@@ -212,36 +208,37 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final r = items[index];
-              return ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.event_available_outlined),
-                ),
-                title: Text(r.titre, style: const TextStyle(fontSize: 13.5)),
-                subtitle: Text(
-                  '${afficherDateTime(r.dateReunion)}'
-                  '${r.lieu != null ? ' · ${r.lieu}' : ''}',
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    StatusChip(
-                      label: r.statutLabel,
-                      color: r.statut == 'annulee'
-                          ? PaletteAdmin.rouge
-                          : PaletteAdmin.violet,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Supprimer',
-                      onPressed: () => _supprimerReunion(r),
-                    ),
-                  ],
-                ),
-              );
-            },
+                return ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.event_available_outlined),
+                  ),
+                  title: Text(r.titre, style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(
+                    '${afficherDateTime(r.dateReunion)}'
+                    '${r.lieu != null ? ' · ${r.lieu}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusChip(
+                        label: r.statutLabel,
+                        color:
+                            r.statut == 'annulee'
+                                ? PaletteAdmin.rouge
+                                : PaletteAdmin.violet,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Supprimer',
+                        onPressed: () => _supprimerReunion(r),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
         );
       },
     );
@@ -290,41 +287,41 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final d = items[index];
-              return ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.gavel_outlined),
-                ),
-                title: Text(d.titre, style: const TextStyle(fontSize: 13.5)),
-                subtitle: Text(
-                  '${d.reunionId != null ? '${reunionsNoms[d.reunionId] ?? '—'} · ' : ''}'
-                  '${d.dateDecision != null ? afficherDate(d.dateDecision) : 'Date à compléter'}',
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    StatusChip(
-                      label: d.statutLabel,
-                      color: d.statut == 'rejetee'
-                          ? PaletteAdmin.rouge
-                          : PaletteAdmin.violet,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Supprimer',
-                      onPressed: () => _supprimerDecision(d),
-                    ),
-                  ],
-                ),
-              );
-            },
+                return ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.gavel_outlined),
+                  ),
+                  title: Text(d.titre, style: const TextStyle(fontSize: 13.5)),
+                  subtitle: Text(
+                    '${d.reunionId != null ? '${reunionsNoms[d.reunionId] ?? '—'} · ' : ''}'
+                    '${d.dateDecision != null ? afficherDate(d.dateDecision) : 'Date à compléter'}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusChip(
+                        label: d.statutLabel,
+                        color:
+                            d.statut == 'rejetee'
+                                ? PaletteAdmin.rouge
+                                : PaletteAdmin.violet,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Supprimer',
+                        onPressed: () => _supprimerDecision(d),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
         );
       },
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -336,20 +333,46 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
           title: const Text('Conseil et décisions'),
           bottom: TabBar(
             isScrollable: true,
-            labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
-            unselectedLabelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+            labelStyle: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+            ),
             onTap: (i) => setState(() => _tab = i),
-            tabs: const [
-              Tab(text: 'Réunions'),
-              Tab(text: 'Décisions'),
-            ],
+            tabs: const [Tab(text: 'Réunions'), Tab(text: 'Décisions')],
           ),
+
+          actions: [
+            if (!(((_tab == 0 && _reunionsVides) ||
+                (_tab == 1 && _decisionsVides))))
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: BoutonCreationPlus(
+                  tooltip: 'Ajouter',
+                  onPressed: () async {
+                    try {
+                      final reunions = await _reunionsFuture;
+                      if (!mounted) return;
+                      if (_tab == 0) {
+                        await _createReunion();
+                      } else {
+                        await _createDecision(reunions);
+                      }
+                    } catch (e) {
+                      if (context.mounted) showApiError(context, e);
+                    }
+                  },
+                ),
+              ),
+          ],
         ),
         body: FutureBuilder<List<ReunionConseil>>(
           future: _reunionsFuture,
           builder: (context, reunionsSnapshot) {
-            if (reunionsSnapshot.connectionState ==
-                ConnectionState.waiting) {
+            if (reunionsSnapshot.connectionState == ConnectionState.waiting) {
               return const AppLoading();
             }
             if (reunionsSnapshot.hasError) {
@@ -359,36 +382,13 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
               );
             }
             final reunionsNoms = {
-              for (final r in reunionsSnapshot.data!) r.id: r.titre
+              for (final r in reunionsSnapshot.data!) r.id: r.titre,
             };
             return TabBarView(
-              children: [
-                _reunionsTab(),
-                _decisionsTab(reunionsNoms),
-              ],
+              children: [_reunionsTab(), _decisionsTab(reunionsNoms)],
             );
           },
         ),
-        floatingActionButton: ((_tab == 0 && _reunionsVides) ||
-                (_tab == 1 && _decisionsVides))
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () async {
-                  try {
-                    final reunions = await _reunionsFuture;
-                    if (!mounted) return;
-                    if (_tab == 0) {
-                      await _createReunion();
-                    } else {
-                      await _createDecision(reunions);
-                    }
-                  } catch (e) {
-                    if (context.mounted) showApiError(context, e);
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Ajouter', style: TextStyle(fontSize: 13.5)),
-              ),
       ),
     );
   }

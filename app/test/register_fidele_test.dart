@@ -31,16 +31,15 @@ Future<AppState> _pomper(
   // sans greffon en test, la lecture et l'écriture répondent null.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('flutter_secure_storage'),
-    (call) async => null,
-  );
+        const MethodChannel('flutter_secure_storage'),
+        (call) async => null,
+      );
   addTearDown(
-    () => TestDefaultBinaryMessengerBinding.instance
-        .defaultBinaryMessenger
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('flutter_secure_storage'),
-      null,
-    ),
+          const MethodChannel('flutter_secure_storage'),
+          null,
+        ),
   );
   // Écran haut : le bouton est sous le formulaire, il faut que la
   // vue le contienne pour que le tap l'atteigne.
@@ -71,29 +70,14 @@ Future<void> _remplir(
   required String contact,
   String motDePasse = 'Test1234!',
 }) async {
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Code de l’église *'),
-    code,
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Nom *'),
-    nom,
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Prénom *'),
-    prenom,
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Téléphone ou e-mail *'),
-    contact,
-  );
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Mot de passe *'),
-    motDePasse,
-  );
-  await tester.ensureVisible(find.text('Créer mon compte'));
+  await tester.enterText(find.byType(TextFormField).at(0), code);
+  await tester.enterText(find.byType(TextFormField).at(1), nom);
+  await tester.enterText(find.byType(TextFormField).at(2), prenom);
+  await tester.enterText(find.byType(TextFormField).at(3), contact);
+  await tester.enterText(find.byType(TextFormField).at(4), motDePasse);
+  await tester.ensureVisible(find.text('Rejoindre'));
   await tester.pump();
-  await tester.tap(find.text('Créer mon compte'));
+  await tester.tap(find.text('Rejoindre'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pumpAndSettle();
@@ -101,62 +85,54 @@ Future<void> _remplir(
 
 void main() {
   group('Inscription fidèle (e-mail ou téléphone)', () {
-    testWidgets(
-      'téléphone seul : envoie le téléphone sans e-mail',
-      (tester) async {
-        final api = FauxApiService();
-        final etat = await _pomper(tester, api: api);
-        await _remplir(
-          tester,
-          code: 'ESC-F-0001',
-          nom: 'Laurent',
-          prenom: 'Katia',
-          contact: '07 07 07 07 07',
-        );
-        expect(etat.isLoggedIn, isTrue);
-        expect(etat.user?.fullName, 'Katia Laurent');
-        expect(etat.user?.phone, '+225 07 07 07 07 07');
-        expect(etat.user?.email, isNull);
-      },
-    );
+    testWidgets('téléphone seul : envoie le téléphone sans e-mail', (
+      tester,
+    ) async {
+      final api = FauxApiService();
+      final etat = await _pomper(tester, api: api);
+      await _remplir(
+        tester,
+        code: 'ESC-F-0001',
+        nom: 'Laurent',
+        prenom: 'Katia',
+        contact: '07 07 07 07 07',
+      );
+      expect(etat.isLoggedIn, isTrue);
+      expect(etat.user?.fullName, 'Katia Laurent');
+      expect(etat.user?.phone, '+225 07 07 07 07 07');
+      expect(etat.user?.email, isNull);
+    });
 
-    testWidgets(
-      'e-mail seul : envoie l’e-mail sans téléphone',
-      (tester) async {
-        final api = FauxApiService();
-        final etat = await _pomper(tester, api: api);
-        await _remplir(
-          tester,
-          code: 'ESC-F-0001',
-          nom: 'Laurent',
-          prenom: 'Katia',
-          contact: 'katia@example.ci',
-        );
-        expect(etat.isLoggedIn, isTrue);
-        expect(etat.user?.fullName, 'Katia Laurent');
-        expect(etat.user?.email, 'katia@example.ci');
-        expect(etat.user?.phone, isNull);
-      },
-    );
+    testWidgets('e-mail seul : envoie l’e-mail sans téléphone', (tester) async {
+      final api = FauxApiService();
+      final etat = await _pomper(tester, api: api);
+      await _remplir(
+        tester,
+        code: 'ESC-F-0001',
+        nom: 'Laurent',
+        prenom: 'Katia',
+        contact: 'katia@example.ci',
+      );
+      expect(etat.isLoggedIn, isTrue);
+      expect(etat.user?.fullName, 'Katia Laurent');
+      expect(etat.user?.email, 'katia@example.ci');
+      expect(etat.user?.phone, isNull);
+    });
 
-    testWidgets(
-      'code invalide : affiche le message du serveur',
-      (tester) async {
-        final api = FauxApiService();
-        final etat = await _pomper(tester, api: api);
-        await _remplir(
-          tester,
-          code: 'ESC-F-9999',
-          nom: 'Laurent',
-          prenom: 'Katia',
-          contact: 'katia@example.ci',
-        );
-        expect(etat.isLoggedIn, isFalse);
-        expect(
-          find.text('Code d’église invalide (démo).'),
-          findsOneWidget,
-        );
-      },
-    );
+    testWidgets('code invalide : affiche le message du serveur', (
+      tester,
+    ) async {
+      final api = FauxApiService();
+      final etat = await _pomper(tester, api: api);
+      await _remplir(
+        tester,
+        code: 'ESC-F-9999',
+        nom: 'Laurent',
+        prenom: 'Katia',
+        contact: 'katia@example.ci',
+      );
+      expect(etat.isLoggedIn, isFalse);
+      expect(find.text('Code d’église invalide (démo).'), findsOneWidget);
+    });
   });
 }

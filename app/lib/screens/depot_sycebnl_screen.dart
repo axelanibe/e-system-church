@@ -157,7 +157,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                 ),
                 const SizedBox(height: 12),
                 const Card(
-                  color: PaletteAdmin.orClair,
+                  color: PaletteEsc.surface,
                   child: Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
@@ -166,7 +166,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                       'suit, elle ne dépose pas elle-même.',
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: PaletteAdmin.violet,
+                        color: PaletteEsc.texte,
                       ),
                     ),
                   ),
@@ -221,7 +221,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.bold,
-                                  color: PaletteAdmin.violet,
+                                  color: PaletteEsc.texte,
                                 ),
                               ),
                             ),
@@ -238,8 +238,8 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                         LinearProgressIndicator(
                           value: depot.progressionSeuil,
                           minHeight: 10,
-                          backgroundColor: PaletteAdmin.bordure,
-                          color: PaletteAdmin.or,
+                          backgroundColor: PaletteEsc.bordure,
+                          color: PaletteEsc.bleu,
                           borderRadius: BorderRadius.circular(5),
                           semanticsLabel:
                               'Progression vers le seuil de dépôt SYCEBNL',
@@ -263,7 +263,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: depot.requis
-                                ? PaletteAdmin.violet
+                                ? PaletteEsc.texte
                                 : null,
                           ),
                         ),
@@ -343,13 +343,13 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: PaletteAdmin.or,
+                                color: PaletteEsc.bleu,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 depot.suivi?.statutLibelle ?? 'À préparer',
                                 style: const TextStyle(
-                                  color: PaletteAdmin.violet,
+                                  color: PaletteEsc.texte,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 11,
                                 ),

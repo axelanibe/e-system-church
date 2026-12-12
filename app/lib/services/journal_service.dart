@@ -8,6 +8,10 @@ class NoteJournal {
   final String id;
   final String titre;
   final String texte;
+
+  /// note, reve ou message_prepare. Les anciennes notes sans
+  /// catégorie restent des notes.
+  final String categorie;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -15,27 +19,32 @@ class NoteJournal {
     required this.id,
     required this.titre,
     required this.texte,
+    this.categorie = 'note',
     required this.createdAt,
     required this.updatedAt,
   });
 
   factory NoteJournal.fromJson(Map<String, dynamic> json) => NoteJournal(
-        id: json['id'] as String,
-        titre: json['titre'] as String? ?? '',
-        texte: json['texte'] as String? ?? '',
-        createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
-            DateTime.now(),
-        updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ??
-            DateTime.now(),
-      );
+    id: json['id'] as String,
+    titre: json['titre'] as String? ?? '',
+    texte: json['texte'] as String? ?? '',
+    categorie: json['categorie'] as String? ?? 'note',
+    createdAt:
+        DateTime.tryParse(json['created_at'] as String? ?? '') ??
+        DateTime.now(),
+    updatedAt:
+        DateTime.tryParse(json['updated_at'] as String? ?? '') ??
+        DateTime.now(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'titre': titre,
-        'texte': texte,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt.toIso8601String(),
-      };
+    'id': id,
+    'titre': titre,
+    'texte': texte,
+    'categorie': categorie,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+  };
 }
 
 /// Journal privé du fidèle, conservé sur l'appareil seulement
@@ -52,9 +61,10 @@ class JournalService {
     if (brut == null || brut.isEmpty) return [];
     try {
       final liste = jsonDecode(brut) as List<dynamic>;
-      final notes = liste
-          .map((e) => NoteJournal.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final notes =
+          liste
+              .map((e) => NoteJournal.fromJson(e as Map<String, dynamic>))
+              .toList();
       notes.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       return notes;
     } catch (_) {
@@ -71,6 +81,7 @@ class JournalService {
     String userId, {
     required String titre,
     required String texte,
+    String categorie = 'note',
   }) async {
     final notes = await lire(userId);
     final maintenant = DateTime.now();
@@ -78,6 +89,7 @@ class JournalService {
       id: 'n${maintenant.microsecondsSinceEpoch}',
       titre: titre,
       texte: texte,
+      categorie: categorie,
       createdAt: maintenant,
       updatedAt: maintenant,
     );
@@ -91,6 +103,7 @@ class JournalService {
     NoteJournal note, {
     required String titre,
     required String texte,
+    String? categorie,
   }) async {
     final notes = await lire(userId);
     final i = notes.indexWhere((n) => n.id == note.id);
@@ -99,6 +112,7 @@ class JournalService {
       id: note.id,
       titre: titre,
       texte: texte,
+      categorie: categorie ?? note.categorie,
       createdAt: note.createdAt,
       updatedAt: DateTime.now(),
     );
@@ -114,9 +128,7 @@ class JournalService {
   /// Exporte les notes en JSON (octets UTF-8, à partager ou à garder).
   Future<List<int>> exporterJson(String userId) async {
     final notes = await lire(userId);
-    return utf8.encode(
-      jsonEncode(notes.map((n) => n.toJson()).toList()),
-    );
+    return utf8.encode(jsonEncode(notes.map((n) => n.toJson()).toList()));
   }
 
   /// Importe des notes depuis un JSON, par fusion : les notes déjà
@@ -124,9 +136,10 @@ class JournalService {
   /// identifiant. Renvoie le nombre de notes ajoutées ou mises à jour.
   Future<int> importerJson(String userId, List<int> octets) async {
     final liste = jsonDecode(utf8.decode(octets)) as List<dynamic>;
-    final importees = liste
-        .map((e) => NoteJournal.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final importees =
+        liste
+            .map((e) => NoteJournal.fromJson(e as Map<String, dynamic>))
+            .toList();
     final notes = await lire(userId);
     var changes = 0;
     for (final importee in importees) {

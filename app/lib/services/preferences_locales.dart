@@ -47,8 +47,27 @@ class PositionLecture {
   });
 }
 
+/// Un verset favori, gardé sur l'appareil seulement. Le texte
+/// n'est pas copié ici, il se relit dans la Bible réelle.
+class VersetFavori {
+  final String code;
+  final int chapitre;
+  final int verset;
+  final String version;
+
+  const VersetFavori({
+    required this.code,
+    required this.chapitre,
+    required this.verset,
+    required this.version,
+  });
+
+  String get cle => '$code|$chapitre|$verset|$version';
+}
+
 class PreferencesLocales extends ChangeNotifier {
   static const _cleLangue = 'langue';
+  static const _cleFavorisBible = 'favoris_bible';
   static const _cleEconomique = 'mode_economique';
   static const _cleTailleTexte = 'taille_texte';
   static const _cleLecture = 'lecture_bible';
@@ -59,12 +78,19 @@ class PreferencesLocales extends ChangeNotifier {
   TailleTexte _tailleTexte = TailleTexte.normal;
   bool _initialise = false;
   PositionLecture? _derniereLecture;
+  List<VersetFavori> _favorisBible = const [];
+
+  /// Versets favoris du fidèle, sur l'appareil seulement.
+  List<VersetFavori> get favorisBible => _favorisBible;
+
+  bool estFavori(VersetFavori favori) =>
+      _favorisBible.any((f) => f.cle == favori.cle);
 
   /// Dernière position de lecture, null si rien n'a encore été lu.
   PositionLecture? get derniereLecture => _derniereLecture;
 
   PreferencesLocales([FlutterSecureStorage? stockage])
-      : _stockage = stockage ?? const FlutterSecureStorage();
+    : _stockage = stockage ?? const FlutterSecureStorage();
 
   String get langue => _langue;
   bool get estAnglais => _langue == 'en';
@@ -77,10 +103,15 @@ class PreferencesLocales extends ChangeNotifier {
     final langue = await _stockage.read(key: _cleLangue);
     if (langue == 'en' || langue == 'fr') _langue = langue!;
     _modeEconomique = await _stockage.read(key: _cleEconomique) == '1';
-    _tailleTexte =
-        TailleTexte.depuisValeur(await _stockage.read(key: _cleTailleTexte));
-    _derniereLecture =
-        _positionDepuisValeur(await _stockage.read(key: _cleLecture));
+    _tailleTexte = TailleTexte.depuisValeur(
+      await _stockage.read(key: _cleTailleTexte),
+    );
+    _derniereLecture = _positionDepuisValeur(
+      await _stockage.read(key: _cleLecture),
+    );
+    _favorisBible = _favorisDepuisValeur(
+      await _stockage.read(key: _cleFavorisBible),
+    );
     _initialise = true;
     notifyListeners();
   }
@@ -94,7 +125,10 @@ class PreferencesLocales extends ChangeNotifier {
       return null;
     }
     return PositionLecture(
-        code: parties[0], chapitre: chapitre, version: parties[2]);
+      code: parties[0],
+      chapitre: chapitre,
+      version: parties[2],
+    );
   }
 
   /// Mémorise la position de lecture en cours (livre ouvert,
@@ -104,11 +138,55 @@ class PreferencesLocales extends ChangeNotifier {
     required int chapitre,
     required String version,
   }) async {
-    _derniereLecture =
-        PositionLecture(code: code, chapitre: chapitre, version: version);
-    await _stockage.write(
-        key: _cleLecture, value: '$code|$chapitre|$version');
+    _derniereLecture = PositionLecture(
+      code: code,
+      chapitre: chapitre,
+      version: version,
+    );
+    await _stockage.write(key: _cleLecture, value: '$code|$chapitre|$version');
     notifyListeners();
+  }
+
+  static List<VersetFavori> _favorisDepuisValeur(String? valeur) {
+    if (valeur == null || valeur.isEmpty) return const [];
+    final favoris = <VersetFavori>[];
+    for (final entree in valeur.split(';')) {
+      final parties = entree.split('|');
+      if (parties.length != 4) continue;
+      final chapitre = int.tryParse(parties[1]);
+      final verset = int.tryParse(parties[2]);
+      if (parties[0].isEmpty || chapitre == null || verset == null) {
+        continue;
+      }
+      favoris.add(
+        VersetFavori(
+          code: parties[0],
+          chapitre: chapitre,
+          verset: verset,
+          version: parties[3],
+        ),
+      );
+    }
+    return favoris;
+  }
+
+  /// Ajoute ou retire un favori. Renvoie vrai si le verset est
+  /// favori après le geste.
+  Future<bool> basculerFavori(VersetFavori favori) async {
+    final liste = [..._favorisBible];
+    final i = liste.indexWhere((f) => f.cle == favori.cle);
+    if (i >= 0) {
+      liste.removeAt(i);
+    } else {
+      liste.add(favori);
+    }
+    _favorisBible = liste;
+    await _stockage.write(
+      key: _cleFavorisBible,
+      value: liste.map((f) => f.cle).join(';'),
+    );
+    notifyListeners();
+    return i < 0;
   }
 
   Future<void> definirLangue(String langue) async {

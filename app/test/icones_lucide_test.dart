@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 95 noms Lucide de la maquette sont définis',
+    testWidgets('les 96 noms Lucide sont définis, filtres du lot 3 compris',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -105,6 +105,7 @@ void main() {
           'qr-code',
           'megaphone',
           'search',
+          'sliders-horizontal',
           'scan-line',
           'ticket',
           'download',

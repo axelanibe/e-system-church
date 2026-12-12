@@ -100,8 +100,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
   /// acceptée, le serveur ne vérifie pas la durée.
   Future<Duration?> _dureeVideo(String? chemin) async {
     if (chemin == null || chemin.isEmpty) return null;
-    final controleur =
-        VideoPlayerController.networkUrl(Uri.file(chemin));
+    final controleur = VideoPlayerController.networkUrl(Uri.file(chemin));
     try {
       await controleur.initialize().timeout(const Duration(seconds: 10));
       return controleur.value.duration;
@@ -172,22 +171,28 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
           _erreur('Vidéo trop longue : 60 secondes au plus.');
           return;
         }
-        setState(() => _media = _MediaTemoignage(
-              nom: fichier.name,
-              octets: octets,
-              type: 'video',
-              mime: mime,
-              duree: duree,
-            ));
+        setState(
+          () =>
+              _media = _MediaTemoignage(
+                nom: fichier.name,
+                octets: octets,
+                type: 'video',
+                mime: mime,
+                duree: duree,
+              ),
+        );
         return;
       }
       if (!mounted) return;
-      setState(() => _media = _MediaTemoignage(
-            nom: fichier.name,
-            octets: octets,
-            type: 'photo',
-            mime: mime,
-          ));
+      setState(
+        () =>
+            _media = _MediaTemoignage(
+              nom: fichier.name,
+              octets: octets,
+              type: 'photo',
+              mime: mime,
+            ),
+      );
     } catch (_) {
       _erreur('Impossible de choisir le média.');
     }
@@ -220,13 +225,16 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
         _erreur('Audio trop long : 5 minutes au plus.');
         return;
       }
-      setState(() => _media = _MediaTemoignage(
-            nom: fichier.name,
-            octets: octets,
-            type: 'audio',
-            mime: mime,
-            duree: duree,
-          ));
+      setState(
+        () =>
+            _media = _MediaTemoignage(
+              nom: fichier.name,
+              octets: octets,
+              type: 'audio',
+              mime: mime,
+              duree: duree,
+            ),
+      );
     } catch (_) {
       _erreur('Impossible de choisir l’audio.');
     }
@@ -239,11 +247,11 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
     setState(() => _publicationEnCours = true);
     try {
       await context.read<AppState>().api.publierTemoignage(
-            texte: texte.isEmpty ? null : texte,
-            mediaOctets: media?.octets,
-            mediaNom: media?.nom,
-            mediaMime: media?.mime,
-          );
+        texte: texte.isEmpty ? null : texte,
+        mediaOctets: media?.octets,
+        mediaNom: media?.nom,
+        mediaMime: media?.mime,
+      );
       if (!mounted) return;
       showSuccess(
         context,
@@ -264,9 +272,10 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
     if (duree == null) return taille;
     final minutes = duree.inMinutes;
     final secondes = duree.inSeconds % 60;
-    final texteDuree = minutes > 0
-        ? '$minutes min ${secondes.toString().padLeft(2, '0')} s'
-        : '$secondes s';
+    final texteDuree =
+        minutes > 0
+            ? '$minutes min ${secondes.toString().padLeft(2, '0')} s'
+            : '$secondes s';
     return '$taille · $texteDuree';
   }
 
@@ -276,7 +285,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Publier un témoignage')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           const Text(
             'Écris ton témoignage, avec une photo, une vidéo ou un audio si tu veux. Il sera visible dans le fil seulement après validation par l’admin de l’église.',
@@ -338,7 +347,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
                             media.type == 'audio'
                                 ? Icons.mic_outlined
                                 : Icons.ondemand_video_outlined,
-                            color: PaletteAdmin.violet,
+                            color: PaletteEsc.texte,
                             size: 24,
                           ),
                           const SizedBox(width: 12),
@@ -355,9 +364,10 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
                                 Text(
                                   _tailleEtDuree(media),
                                   style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
+                                    color:
+                                        Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],

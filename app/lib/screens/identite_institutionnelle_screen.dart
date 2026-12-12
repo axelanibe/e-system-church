@@ -18,7 +18,10 @@ import '../widgets/flux_logo.dart';
 /// de la principale, paramètres des documents) ne sont pas éditables
 /// dans cette phase : ils ne sont ni affichés ni envoyés.
 class IdentiteInstitutionnelleScreen extends StatefulWidget {
-  const IdentiteInstitutionnelleScreen({super.key});
+  const IdentiteInstitutionnelleScreen({super.key, this.sansAppBar = false});
+
+  /// Sans barre de titre, intégré à l'écran fusionné du lot 5.
+  final bool sansAppBar;
 
   @override
   State<IdentiteInstitutionnelleScreen> createState() =>
@@ -300,7 +303,7 @@ class _IdentiteInstitutionnelleScreenState
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Identité institutionnelle')),
+      appBar: widget.sansAppBar ? null : AppBar(title: const Text('Identité institutionnelle')),
       body: FutureBuilder<IdentiteInstitutionnelle>(
         future: _future,
         builder: (context, snapshot) {

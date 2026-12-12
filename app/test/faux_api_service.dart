@@ -70,6 +70,35 @@ class FauxApiService implements ApiService {
   /// serveur (100 sur GET /membres, sinon 400).
   final List<int> limitesGetMembers = [];
 
+  /// Affectations membre et département de la démo, amorcées depuis
+  /// le département principal des membres de démonstration.
+  late final List<MembreDepartement> _membreDepartements = [
+    for (final membres in _data.membersByChurch.values)
+      for (final m in membres)
+        for (final d in _data.departements)
+          if (m.department == d.nom)
+            MembreDepartement(
+              id: 'demo-md-${m.id}-${d.id}',
+              memberId: m.id,
+              departementId: d.id,
+            ),
+  ];
+
+  /// Affectations membre et cellule de la démo, amorcées depuis le
+  /// groupe de maison des membres de démonstration.
+  late final List<MembreCellule> _membreCellules = [
+    for (final membres in _data.membersByChurch.values)
+      for (final m in membres)
+        for (final c in _data.cellules)
+          if (m.cellGroup != null &&
+              (m.cellGroup == c.nom || m.cellGroup == c.quartier))
+            MembreCellule(
+              id: 'demo-mc-${m.id}-${c.id}',
+              memberId: m.id,
+              celluleId: c.id,
+            ),
+  ];
+
   /// Église de chaque élément du seed ou créé en démo, par identifiant.
   /// Tout le seed appartient à Plateau ; chaque création est rattachée à
   /// l'église active au moment de sa création. Sert le filtre d'isolation :
@@ -159,9 +188,10 @@ class FauxApiService implements ApiService {
   /// Copie les types de culte du seed pour une église (nouvelle église ou
   /// antenne) : sans type, la création de culte serait impossible.
   void _dupliquerTypesCultes(String churchId) {
-    for (final type in _data.culteTypes
-        .where((t) => _itemChurch[t.id] == DemoIds.plateau)
-        .toList()) {
+    for (final type
+        in _data.culteTypes
+            .where((t) => _itemChurch[t.id] == DemoIds.plateau)
+            .toList()) {
       final copie = CulteType(
         id: _nextId('type'),
         nom: type.nom,
@@ -188,11 +218,16 @@ class FauxApiService implements ApiService {
   /// (oubli) n'est visible que depuis Plateau, l'église du seed — jamais
   /// depuis une autre église (isolation stricte).
   List<T> _visiblePour<T>(
-      List<T> list, String Function(T) idOf, String churchId) {
+    List<T> list,
+    String Function(T) idOf,
+    String churchId,
+  ) {
     return list
-        .where((e) =>
-            _itemChurch[idOf(e)] == churchId ||
-            (_itemChurch[idOf(e)] == null && churchId == DemoIds.plateau))
+        .where(
+          (e) =>
+              _itemChurch[idOf(e)] == churchId ||
+              (_itemChurch[idOf(e)] == null && churchId == DemoIds.plateau),
+        )
         .toList();
   }
 
@@ -204,26 +239,30 @@ class FauxApiService implements ApiService {
   /// éventuellement sur une période [debut, fin[ (dates « AAAA-MM-JJ »).
   int _depensesBudget(String churchId, {String? debut, String? fin}) {
     return _visiblePour(_data.depenses, (d) => d.id, churchId)
-        .where((d) =>
-            d.statut != 'refusee' &&
-            (debut == null ||
-                (d.dateDepense != null &&
-                    d.dateDepense!.compareTo(debut) >= 0)) &&
-            (fin == null ||
-                (d.dateDepense != null && d.dateDepense!.compareTo(fin) < 0)))
+        .where(
+          (d) =>
+              d.statut != 'refusee' &&
+              (debut == null ||
+                  (d.dateDepense != null &&
+                      d.dateDepense!.compareTo(debut) >= 0)) &&
+              (fin == null ||
+                  (d.dateDepense != null && d.dateDepense!.compareTo(fin) < 0)),
+        )
         .fold<int>(0, (s, d) => s + d.montantFcfa);
   }
 
   /// Nombre de dépenses du module Budget & caisse (même périmètre).
   int _nombreDepensesBudget(String churchId, {String? debut, String? fin}) {
     return _visiblePour(_data.depenses, (d) => d.id, churchId)
-        .where((d) =>
-            d.statut != 'refusee' &&
-            (debut == null ||
-                (d.dateDepense != null &&
-                    d.dateDepense!.compareTo(debut) >= 0)) &&
-            (fin == null ||
-                (d.dateDepense != null && d.dateDepense!.compareTo(fin) < 0)))
+        .where(
+          (d) =>
+              d.statut != 'refusee' &&
+              (debut == null ||
+                  (d.dateDepense != null &&
+                      d.dateDepense!.compareTo(debut) >= 0)) &&
+              (fin == null ||
+                  (d.dateDepense != null && d.dateDepense!.compareTo(fin) < 0)),
+        )
         .length;
   }
 
@@ -233,22 +272,26 @@ class FauxApiService implements ApiService {
   int _depensesConfirmees(String churchId, {String? debut, String? fin}) {
     final contributions = _confirmedOf(churchId)
         .where((c) => c.type == 'depense')
-        .where((c) =>
-            debut == null ||
-            (c.createdAt != null &&
-                c.createdAt!
-                        .toIso8601String()
-                        .substring(0, 10)
-                        .compareTo(debut) >=
-                    0))
-        .where((c) =>
-            fin == null ||
-            (c.createdAt != null &&
-                c.createdAt!
-                        .toIso8601String()
-                        .substring(0, 10)
-                        .compareTo(fin) <
-                    0))
+        .where(
+          (c) =>
+              debut == null ||
+              (c.createdAt != null &&
+                  c.createdAt!
+                          .toIso8601String()
+                          .substring(0, 10)
+                          .compareTo(debut) >=
+                      0),
+        )
+        .where(
+          (c) =>
+              fin == null ||
+              (c.createdAt != null &&
+                  c.createdAt!
+                          .toIso8601String()
+                          .substring(0, 10)
+                          .compareTo(fin) <
+                      0),
+        )
         .fold<int>(0, (s, c) => s + c.amountFcfa);
     return contributions + _depensesBudget(churchId, debut: debut, fin: fin);
   }
@@ -261,8 +304,7 @@ class FauxApiService implements ApiService {
   String _membrePassword = DemoAccounts.password;
   int _seq = 1000;
 
-  Future<void> _latence() =>
-      Future.delayed(const Duration(milliseconds: 120));
+  Future<void> _latence() => Future.delayed(const Duration(milliseconds: 120));
 
   String _nextId(String prefix) => 'demo-$prefix-${_seq++}';
 
@@ -272,29 +314,30 @@ class FauxApiService implements ApiService {
   }
 
   Church _withRole(Church eglise, String role) => Church(
-        id: eglise.id,
-        code: eglise.code,
-        name: eglise.name,
-        parentChurchId: eglise.parentChurchId,
-        city: eglise.city,
-        status: eglise.status,
-        role: role,
-        logoUrl: eglise.logoUrl,
-        couleurPrincipale: eglise.couleurPrincipale,
-        devise: eglise.devise,
-        fuseauHoraire: eglise.fuseauHoraire,
-        description: eglise.description,
-        horairesCultes: eglise.horairesCultes,
-      );
+    id: eglise.id,
+    code: eglise.code,
+    name: eglise.name,
+    parentChurchId: eglise.parentChurchId,
+    city: eglise.city,
+    status: eglise.status,
+    role: role,
+    logoUrl: eglise.logoUrl,
+    couleurPrincipale: eglise.couleurPrincipale,
+    devise: eglise.devise,
+    fuseauHoraire: eglise.fuseauHoraire,
+    description: eglise.description,
+    horairesCultes: eglise.horairesCultes,
+  );
 
   void _requireAuth() {
     if (_user == null) throw const ApiException('Non connecté (démo).');
   }
 
   AuthResult _buildAuth(AppUser user, Church church, String role) {
-    final memberships = _eglises.isEmpty
-        ? [Membership(church: _withRole(church, role), role: role)]
-        : _eglises;
+    final memberships =
+        _eglises.isEmpty
+            ? [Membership(church: _withRole(church, role), role: role)]
+            : _eglises;
     return AuthResult(
       token: 'demo-token-${user.id}',
       user: user,
@@ -320,9 +363,10 @@ class FauxApiService implements ApiService {
   }
 
   Member? _findMemberByMatricule(String matricule, {String? churchId}) {
-    final lists = churchId == null
-        ? _data.membersByChurch.values
-        : [_data.membersOf(churchId)];
+    final lists =
+        churchId == null
+            ? _data.membersByChurch.values
+            : [_data.membersOf(churchId)];
     for (final list in lists) {
       for (final m in list) {
         if (m.matricule == matricule) return m;
@@ -331,10 +375,11 @@ class FauxApiService implements ApiService {
     return null;
   }
 
-  List<Contribution> _confirmedOf(String churchId) => _data
-      .contributionsOf(churchId)
-      .where((c) => c.status == 'confirme')
-      .toList();
+  List<Contribution> _confirmedOf(String churchId) =>
+      _data
+          .contributionsOf(churchId)
+          .where((c) => c.status == 'confirme')
+          .toList();
 
   RapportChiffres _chiffres(String churchId) {
     final membres =
@@ -344,12 +389,17 @@ class FauxApiService implements ApiService {
       membresActifs: membres,
       nombreContributions: contributions.length,
       totalFcfa: contributions.fold<int>(
-          0, (sum, c) => sum + (c.type == 'depense' ? 0 : c.amountFcfa)),
+        0,
+        (sum, c) => sum + (c.type == 'depense' ? 0 : c.amountFcfa),
+      ),
     );
   }
 
-  Map<String, ContributionTotals> _totaux(List<Contribution> list,
-      {int depensesBudget = 0, int nombreDepensesBudget = 0}) {
+  Map<String, ContributionTotals> _totaux(
+    List<Contribution> list, {
+    int depensesBudget = 0,
+    int nombreDepensesBudget = 0,
+  }) {
     final map = <String, ContributionTotals>{};
     for (final c in list) {
       if (c.status != 'confirme') continue;
@@ -375,7 +425,9 @@ class FauxApiService implements ApiService {
   /// Bornes [debut, fin[ et libellé d'une période (mois, trimestre, année),
   /// ancrée sur le mois « AAAA-MM » (mois courant par défaut).
   ({String debut, String fin, String label}) _bornesPeriode(
-      String periode, String moisAncre) {
+    String periode,
+    String moisAncre,
+  ) {
     final annee = int.parse(moisAncre.substring(0, 4));
     final mois = int.parse(moisAncre.substring(5, 7));
     const noms = [
@@ -390,14 +442,14 @@ class FauxApiService implements ApiService {
       'septembre',
       'octobre',
       'novembre',
-      'décembre'
+      'décembre',
     ];
     String iso(int a, int m) => '$a-${m.toString().padLeft(2, '0')}-01';
     if (periode == 'annee') {
       return (
         debut: iso(annee, 1),
         fin: iso(annee + 1, 1),
-        label: 'Année $annee'
+        label: 'Année $annee',
       );
     }
     if (periode == 'trimestre') {
@@ -409,7 +461,7 @@ class FauxApiService implements ApiService {
       return (
         debut: iso(annee, debutMois),
         fin: iso(finA, finM),
-        label: '$trimestre${trimestre == 1 ? 'er' : 'e'} trimestre $annee'
+        label: '$trimestre${trimestre == 1 ? 'er' : 'e'} trimestre $annee',
       );
     }
     final finMois = mois + 1;
@@ -419,7 +471,7 @@ class FauxApiService implements ApiService {
     return (
       debut: iso(annee, mois),
       fin: iso(finA, finM),
-      label: '${nom[0].toUpperCase()}${nom.substring(1)} $annee'
+      label: '${nom[0].toUpperCase()}${nom.substring(1)} $annee',
     );
   }
 
@@ -433,16 +485,18 @@ class FauxApiService implements ApiService {
   /// Memberships de l'admin démo sur tout le réseau (mère + antennes).
   List<Membership> _reseauMemberships(String role) {
     return [
-      DemoIds.plateau,
-      DemoIds.yopougon,
-      DemoIds.bouake,
-      DemoIds.yamoussoukro,
-      DemoIds.sanPedro,
-    ]
-        .map((id) => Membership(
-              church: _withRole(_data.churchById(id)!, role),
-              role: role,
-            ))
+          DemoIds.plateau,
+          DemoIds.yopougon,
+          DemoIds.bouake,
+          DemoIds.yamoussoukro,
+          DemoIds.sanPedro,
+        ]
+        .map(
+          (id) => Membership(
+            church: _withRole(_data.churchById(id)!, role),
+            role: role,
+          ),
+        )
         .toList();
   }
 
@@ -471,21 +525,22 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<AuthResult> login(
-      {required String identifiant,
-      required String password,
-      bool plateforme = false,
-      String? code2fa}) async {
+  Future<AuthResult> login({
+    required String identifiant,
+    required String password,
+    bool plateforme = false,
+    String? code2fa,
+  }) async {
     await _latence();
     final idBrut = identifiant.trim();
     final mail = idBrut.toLowerCase();
-    final tel =
-        idBrut.contains('@') ? null : _normaliserTelephone(idBrut);
+    final tel = idBrut.contains('@') ? null : _normaliserTelephone(idBrut);
     if ((mail == DemoAccounts.adminEmail || tel == '+2257470001') &&
         password == _adminPassword) {
       if (plateforme) {
         throw const ApiException(
-            'Ce compte n’a pas d’accès Plateforme. Utilisez la connexion églises et membres.');
+          'Ce compte n’a pas d’accès Plateforme. Utilisez la connexion églises et membres.',
+        );
       }
       const user = AppUser(
         id: 'demo-user-admin',
@@ -506,7 +561,8 @@ class FauxApiService implements ApiService {
         password == _adminPassword) {
       if (!plateforme) {
         throw const ApiException(
-            'Ce compte Plateforme se connecte par « Connexion Plateforme ».');
+          'Ce compte Plateforme se connecte par « Connexion Plateforme ».',
+        );
       }
       const user = AppUser(
         id: 'demo-user-plateforme',
@@ -524,7 +580,8 @@ class FauxApiService implements ApiService {
         password == _membrePassword) {
       if (plateforme) {
         throw const ApiException(
-            'Ce compte n’a pas d’accès Plateforme. Utilisez la connexion églises et membres.');
+          'Ce compte n’a pas d’accès Plateforme. Utilisez la connexion églises et membres.',
+        );
       }
       const user = AppUser(
         id: 'demo-user-membre',
@@ -533,13 +590,16 @@ class FauxApiService implements ApiService {
         phone: '+225 07 47 12 34 01',
       );
       final church = _data.plateau;
-      _eglises = [Membership(church: _withRole(church, 'membre'), role: 'membre')];
+      _eglises = [
+        Membership(church: _withRole(church, 'membre'), role: 'membre'),
+      ];
       final result = _buildAuth(user, church, 'membre');
       _applyAuth(result);
       return result;
     }
     throw const ApiException(
-        'Identifiant ou mot de passe incorrect (démo). Utilisez « Entrer dans la démo ».');
+      'Identifiant ou mot de passe incorrect (démo). Utilisez « Entrer dans la démo ».',
+    );
   }
 
   @override
@@ -608,7 +668,10 @@ class FauxApiService implements ApiService {
       phone: adminPhone ?? churchPhone,
     );
     _eglises = [
-      Membership(church: _withRole(eglise, 'admin_eglise'), role: 'admin_eglise')
+      Membership(
+        church: _withRole(eglise, 'admin_eglise'),
+        role: 'admin_eglise',
+      ),
     ];
     final result = _buildAuth(user, eglise, 'admin_eglise');
     _applyAuth(result);
@@ -637,28 +700,33 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<void> resetPassword(
-      {required String token, required String password}) async {
+  Future<void> resetPassword({
+    required String token,
+    required String password,
+  }) async {
     await _latence();
     if (token.isEmpty) throw const ApiException('Lien invalide (démo).');
     _adminPassword = password;
   }
 
   @override
-  Future<void> initPassword(
-      {required String token, required String password}) async {
+  Future<void> initPassword({
+    required String token,
+    required String password,
+  }) async {
     await _latence();
     if (token.isEmpty) throw const ApiException('Lien invalide (démo).');
     _membrePassword = password;
   }
 
   @override
-  Future<void> changePassword(
-      {required String ancien, required String nouveau}) async {
+  Future<void> changePassword({
+    required String ancien,
+    required String nouveau,
+  }) async {
     await _latence();
     _requireAuth();
-    final actuel =
-        _role == 'membre' ? _membrePassword : _adminPassword;
+    final actuel = _role == 'membre' ? _membrePassword : _adminPassword;
     if (ancien != actuel) {
       throw const ApiException('Ancien mot de passe incorrect (démo).');
     }
@@ -710,7 +778,9 @@ class FauxApiService implements ApiService {
         phone: membre.phone,
       );
       final eglise = _data.plateau;
-      _eglises = [Membership(church: _withRole(eglise, 'membre'), role: 'membre')];
+      _eglises = [
+        Membership(church: _withRole(eglise, 'membre'), role: 'membre'),
+      ];
       final auth = _buildAuth(user, eglise, 'membre');
       _applyAuth(auth);
       return FideleInscriptionResult(
@@ -773,8 +843,7 @@ class FauxApiService implements ApiService {
     final emailNorm = email?.trim().toLowerCase();
     if (emailNorm != null &&
         emailNorm.isNotEmpty &&
-        membres.any(
-            (m) => m.email?.toLowerCase() == emailNorm)) {
+        membres.any((m) => m.email?.toLowerCase() == emailNorm)) {
       throw const ApiException('Cet e-mail est déjà utilisé (démo).');
     }
     final prefix = DemoSeed.matriculePrefix(eglise.id);
@@ -800,7 +869,9 @@ class FauxApiService implements ApiService {
       email: email?.trim(),
       phone: telephone?.trim(),
     );
-    _eglises = [Membership(church: _withRole(eglise, 'membre'), role: 'membre')];
+    _eglises = [
+      Membership(church: _withRole(eglise, 'membre'), role: 'membre'),
+    ];
     final auth = _buildAuth(user, eglise, 'membre');
     _applyAuth(auth);
     return FideleInscriptionResult(
@@ -826,19 +897,71 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<AppUser> modifierProfil({
+    String? fullName,
+    String? email,
+    String? phone,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final actuel = _user!;
+    final nouvelEmail =
+        email == null
+            ? actuel.email
+            : (email.trim().isEmpty ? null : email.trim().toLowerCase());
+    final nouveauPhone =
+        phone == null
+            ? actuel.phone
+            : (phone.trim().isEmpty ? null : phone.trim());
+    if (nouvelEmail == null && nouveauPhone == null) {
+      throw const ApiException(
+        'Gardez au moins un e-mail ou un téléphone pour vous connecter.',
+        400,
+        'invalid_input',
+      );
+    }
+    _user = AppUser(
+      id: actuel.id,
+      fullName: fullName?.trim() ?? actuel.fullName,
+      email: nouvelEmail,
+      phone: nouveauPhone,
+      photoUrl: actuel.photoUrl,
+    );
+    return _user!;
+  }
+
+  @override
+  Future<void> supprimerCompte({required String motDePasse}) async {
+    await _latence();
+    _requireAuth();
+    if (motDePasse.isEmpty) {
+      throw const ApiException(
+        'Mot de passe incorrect. Le compte n’a pas été supprimé.',
+        401,
+        'invalid_password',
+      );
+    }
+    compteSupprime = true;
+    _user = null;
+  }
+
+  @override
   Future<List<DemandeLiaison>> getDemandesLiaison() async {
     await _latence();
     _requireAuth();
-    return List.unmodifiable(_visible(_data.demandesLiaison
-        .where((d) => d.status == 'en_attente').toList(), (e) => e.id));
+    return List.unmodifiable(
+      _visible(
+        _data.demandesLiaison.where((d) => d.status == 'en_attente').toList(),
+        (e) => e.id,
+      ),
+    );
   }
 
   @override
   Future<void> decideDemandeLiaison(String id, {required bool accept}) async {
     await _latence();
     _requireAuth();
-    _data.demandesLiaison
-        .removeWhere((d) => d.id == id);
+    _data.demandesLiaison.removeWhere((d) => d.id == id);
   }
 
   // -- Lectures fidèle -------------------------------------------------------
@@ -878,10 +1001,7 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     return List.unmodifiable(
-      _visible(
-        _data.activites.where((a) => a.publiee).toList(),
-        (e) => e.id,
-      ),
+      _visible(_data.activites.where((a) => a.publiee).toList(), (e) => e.id),
     );
   }
 
@@ -899,17 +1019,21 @@ class FauxApiService implements ApiService {
   Future<List<Presence>> getMesPresences() async {
     await _latence();
     _requireAuth();
-    return List.unmodifiable(_visible(_data.presences
-        .where((p) => p.memberId == 'demo-m-001').toList(), (e) => e.id));
+    return List.unmodifiable(
+      _visible(
+        _data.presences.where((p) => p.memberId == 'demo-m-001').toList(),
+        (e) => e.id,
+      ),
+    );
   }
 
   @override
   Future<List<Contribution>> getMesContributions() async {
     await _latence();
     _requireAuth();
-    return List.unmodifiable(_data
-        .contributionsOf(_churchId)
-        .where((c) => c.memberId == 'demo-m-001'));
+    return List.unmodifiable(
+      _data.contributionsOf(_churchId).where((c) => c.memberId == 'demo-m-001'),
+    );
   }
 
   @override
@@ -925,8 +1049,7 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<MessageFidele> envoyerMessageFidele(
-      {required String corps}) async {
+  Future<MessageFidele> envoyerMessageFidele({required String corps}) async {
     await _latence();
     _requireAuth();
     return MessageFidele(
@@ -942,6 +1065,12 @@ class FauxApiService implements ApiService {
   // l'église active (la démo ne lie pas le compte à une fiche).
   final List<ConversationMessagerie> _conversationsMessagerie = [];
   final Map<String, List<MessageMessagerie>> _messagesMessagerie = {};
+
+  /// Blocages posés par moi (lot 7), par identifiant de membre.
+  final Set<String> _bloques = {};
+
+  /// Compte supprimé (lot 7) : les appels authentifiés échouent.
+  bool compteSupprime = false;
 
   @override
   String get baseUrl => 'https://faux.local';
@@ -970,7 +1099,21 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     for (final conversation in _conversationsMessagerie) {
-      if (conversation.id == id) return conversation;
+      if (conversation.id == id) {
+        final autre = conversation.autreParticipant;
+        return ConversationMessagerie(
+          id: conversation.id,
+          type: conversation.type,
+          title: conversation.title,
+          createdAt: conversation.createdAt,
+          lastMessageAt: conversation.lastMessageAt,
+          dureeType: conversation.dureeType,
+          dateFin: conversation.dateFin,
+          participants: conversation.participants,
+          monMemberId: conversation.monMemberId,
+          autreBloque: autre != null && _bloques.contains(autre.memberId),
+        );
+      }
     }
     throw const ApiException('Conversation introuvable (démo).', 404);
   }
@@ -996,21 +1139,42 @@ class FauxApiService implements ApiService {
       );
     }
     if (type != 'directe' &&
-        (participantMemberIds.isEmpty ||
-            (title?.trim().isEmpty ?? true))) {
+        (participantMemberIds.isEmpty || (title?.trim().isEmpty ?? true))) {
       throw const ApiException(
         'Un groupe demande un nom et au moins un membre (démo).',
       );
     }
+    if (type == 'directe' && _bloques.contains(participantMemberIds.first)) {
+      throw const ApiException(
+        'Conversation impossible avec ce membre.',
+        403,
+        'forbidden',
+      );
+    }
+    final moi = _moiMembreId();
+    String nomMembre(String id) {
+      for (final m in _data.membersOf(_churchId)) {
+        if (m.id == id) return m.fullName;
+      }
+      return id;
+    }
+
     final conversation = ConversationMessagerie(
       id: 'demo-conv-${DateTime.now().millisecondsSinceEpoch}',
       type: type,
       title: title?.trim(),
       createdAt: DateTime.now(),
+      participants: [
+        ParticipantConversation(memberId: moi, fullName: nomMembre(moi)),
+        for (final id in participantMemberIds)
+          ParticipantConversation(memberId: id, fullName: nomMembre(id)),
+      ],
+      monMemberId: moi,
       dureeType: dureeType,
-      dateFin: dureeType == 'temporaire' && dureeMois != null
-          ? DateTime.now().add(Duration(days: dureeMois * 30))
-          : null,
+      dateFin:
+          dureeType == 'temporaire' && dureeMois != null
+              ? DateTime.now().add(Duration(days: dureeMois * 30))
+              : null,
     );
     _conversationsMessagerie.add(conversation);
     _messagesMessagerie[conversation.id] = [];
@@ -1048,9 +1212,22 @@ class FauxApiService implements ApiService {
     if (content.trim().isEmpty) {
       throw const ApiException('Message vide (démo).');
     }
-    final moi = _data.membersOf(_churchId).isEmpty
-        ? 'demo-m-001'
-        : _data.membersOf(_churchId).first.id;
+    for (final c in _conversationsMessagerie) {
+      if (c.id == conversationId && c.type == 'directe') {
+        final autre = c.autreParticipant;
+        if (autre != null && _bloques.contains(autre.memberId)) {
+          throw const ApiException(
+            'Message non envoyé. Cette conversation est fermée.',
+            403,
+            'forbidden',
+          );
+        }
+      }
+    }
+    final moi =
+        _data.membersOf(_churchId).isEmpty
+            ? 'demo-m-001'
+            : _data.membersOf(_churchId).first.id;
     final message = MessageMessagerie(
       id: 'demo-msg-${DateTime.now().millisecondsSinceEpoch}',
       conversationId: conversationId,
@@ -1081,9 +1258,10 @@ class FauxApiService implements ApiService {
   final List<Signalement> _signalements = [];
   final List<RecoursMessagerie> _recours = [];
 
-  String _moiMembreId() => _data.membersOf(_churchId).isEmpty
-      ? 'demo-m-001'
-      : _data.membersOf(_churchId).first.id;
+  String _moiMembreId() =>
+      _data.membersOf(_churchId).isEmpty
+          ? 'demo-m-001'
+          : _data.membersOf(_churchId).first.id;
 
   MessageMessagerie _messageDemo(String conversationId, String messageId) {
     final messages = _messagesMessagerie[conversationId];
@@ -1195,9 +1373,8 @@ class FauxApiService implements ApiService {
         'created_at': cible.createdAt?.toIso8601String(),
       };
     } else if (targetType == 'conversation') {
-      final conversation = _conversationsMessagerie
-          .where((c) => c.id == targetId)
-          .firstOrNull;
+      final conversation =
+          _conversationsMessagerie.where((c) => c.id == targetId).firstOrNull;
       if (conversation == null) {
         throw const ApiException('Conversation introuvable (démo).', 404);
       }
@@ -1210,9 +1387,8 @@ class FauxApiService implements ApiService {
     } else {
       throw const ApiException('Cible inconnue (démo).');
     }
-    final route = motif == 'child_safety'
-        ? 'child_safety_referent'
-        : destinataire;
+    final route =
+        motif == 'child_safety' ? 'child_safety_referent' : destinataire;
     final signalement = Signalement(
       id: 'demo-report-${DateTime.now().millisecondsSinceEpoch}',
       targetType: targetType,
@@ -1365,8 +1541,9 @@ class FauxApiService implements ApiService {
             action: action.action,
             notes: action.notes,
             date: action.date,
-            contesterAvant:
-                action.date?.add(const Duration(days: delaiRecoursJours)),
+            contesterAvant: action.date?.add(
+              const Duration(days: delaiRecoursJours),
+            ),
             contestable: action.date != null && peutContester(action.date!),
             appelEnCours: _recours.any(
               (r) =>
@@ -1382,6 +1559,45 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<void> bloquerMembre(String memberId) async {
+    await _latence();
+    _requireAuth();
+    if (memberId == _moiMembreId()) {
+      throw const ApiException(
+        'Vous ne pouvez pas vous bloquer vous-même.',
+        400,
+        'invalid_input',
+      );
+    }
+    _bloques.add(memberId);
+  }
+
+  @override
+  Future<void> debloquerMembre(String memberId) async {
+    await _latence();
+    _requireAuth();
+    _bloques.remove(memberId);
+  }
+
+  @override
+  Future<List<UtilisateurBloque>> getUtilisateursBloques() async {
+    await _latence();
+    _requireAuth();
+    String nomMembre(String id) {
+      for (final m in _data.membersOf(_churchId)) {
+        if (m.id == id) return m.fullName;
+      }
+      return id;
+    }
+
+    final liste = [
+      for (final id in _bloques)
+        UtilisateurBloque(memberId: id, fullName: nomMembre(id)),
+    ]..sort((a, b) => a.fullName.compareTo(b.fullName));
+    return List.unmodifiable(liste);
+  }
+
+  @override
   Future<RecoursMessagerie> contesterSanction(
     String signalementId, {
     String? moderationActionId,
@@ -1390,9 +1606,8 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final signalement = await getSignalement(signalementId);
-    final sanctions = signalement.actions
-        .where((a) => a.action != 'rejeter')
-        .toList();
+    final sanctions =
+        signalement.actions.where((a) => a.action != 'rejeter').toList();
     if (sanctions.isEmpty) {
       throw const ApiException('Aucune sanction à contester (démo).', 409);
     }
@@ -1410,8 +1625,9 @@ class FauxApiService implements ApiService {
       motif: motif?.trim(),
       statut: 'pending',
       createdAt: DateTime.now(),
-      repondreAvant: DateTime.now()
-          .add(const Duration(days: delaiReponseRecoursJours)),
+      repondreAvant: DateTime.now().add(
+        const Duration(days: delaiReponseRecoursJours),
+      ),
     );
     _recours.add(recours);
     _remplacerSignalement(
@@ -1491,9 +1707,8 @@ class FauxApiService implements ApiService {
         rapporteurNom: signalement.rapporteurNom,
         escalade: signalement.escalade,
         actions: signalement.actions,
-        recours: signalement.recours
-            .map((r) => r.id == id ? traite : r)
-            .toList(),
+        recours:
+            signalement.recours.map((r) => r.id == id ? traite : r).toList(),
       ),
     );
     return traite;
@@ -1505,8 +1720,10 @@ class FauxApiService implements ApiService {
   final List<String> jetonsPushRetires = [];
 
   @override
-  Future<void> enregistrerJetonPush(
-      {required String jeton, required String plateforme}) async {
+  Future<void> enregistrerJetonPush({
+    required String jeton,
+    required String plateforme,
+  }) async {
     await _latence();
     _requireAuth();
     jetonsPushEnregistres.add(jeton);
@@ -1516,7 +1733,8 @@ class FauxApiService implements ApiService {
   Future<void> retirerJetonPush({required String jeton}) async {
     await _latence();
     _requireAuth();
-    jetonsPushRetires.add(jeton);  }
+    jetonsPushRetires.add(jeton);
+  }
 
   // -- Témoignages (lot 3c) : en mémoire, comme le reste du faux
   // service. « Mes témoignages » renvoie tous les témoignages
@@ -1558,15 +1776,18 @@ class FauxApiService implements ApiService {
       throw const ApiException('Ajoutez un texte ou un média (démo).');
     }
     if (textePropre.length > longueurMaxTexteTemoignage) {
-      throw const ApiException('Texte trop long : 2000 caractères au plus (démo).');
+      throw const ApiException(
+        'Texte trop long : 2000 caractères au plus (démo).',
+      );
     }
-    final typeMedia = mediaOctets == null
-        ? 'texte'
-        : (mediaMime ?? '').startsWith('image/')
+    final typeMedia =
+        mediaOctets == null
+            ? 'texte'
+            : (mediaMime ?? '').startsWith('image/')
             ? 'photo'
             : (mediaMime ?? '').startsWith('video/')
-                ? 'video'
-                : 'audio';
+            ? 'video'
+            : 'audio';
     final temoignage = Temoignage(
       id: 'demo-tem-${DateTime.now().millisecondsSinceEpoch}',
       auteurNom: 'Membre EXEMPLE',
@@ -1671,8 +1892,7 @@ class FauxApiService implements ApiService {
   Future<RsvpListe> getRsvpCulte(String culteId) async {
     await _latence();
     _requireAuth();
-    return _rsvpCultes[culteId] ??
-        const RsvpListe(total: 0, confirmes: []);
+    return _rsvpCultes[culteId] ?? const RsvpListe(total: 0, confirmes: []);
   }
 
   @override
@@ -1787,15 +2007,20 @@ class FauxApiService implements ApiService {
 
   // -- Rapports de culte / d’activité (T3, maquette admin ESC) --------------
   @override
-  Future<List<RapportCulteActivite>> getRapportsCulteActivite(
-      {String? type}) async {
+  Future<List<RapportCulteActivite>> getRapportsCulteActivite({
+    String? type,
+  }) async {
     await _latence();
     _requireAuth();
-    final liste = _rapportsCulteActivite
-        .where((r) => type == null || r.type == type)
-        .toList();
-    liste.sort((a, b) => (b.createdAt ?? DateTime(1970))
-        .compareTo(a.createdAt ?? DateTime(1970)));
+    final liste =
+        _rapportsCulteActivite
+            .where((r) => type == null || r.type == type)
+            .toList();
+    liste.sort(
+      (a, b) => (b.createdAt ?? DateTime(1970)).compareTo(
+        a.createdAt ?? DateTime(1970),
+      ),
+    );
     return liste;
   }
 
@@ -1818,9 +2043,7 @@ class FauxApiService implements ApiService {
     _requireAuth();
     EvenementRapport? evenement;
     if (type == 'culte' && culteId != null) {
-      final culte = _data.cultes
-          .where((c) => c.id == culteId)
-          .firstOrNull;
+      final culte = _data.cultes.where((c) => c.id == culteId).firstOrNull;
       if (culte != null) {
         evenement = EvenementRapport(
           id: culte.id,
@@ -1830,9 +2053,8 @@ class FauxApiService implements ApiService {
         );
       }
     } else if (type == 'activite' && activiteId != null) {
-      final activite = _data.activites
-          .where((a) => a.id == activiteId)
-          .firstOrNull;
+      final activite =
+          _data.activites.where((a) => a.id == activiteId).firstOrNull;
       if (activite != null) {
         evenement = EvenementRapport(
           id: activite.id,
@@ -1900,8 +2122,7 @@ class FauxApiService implements ApiService {
 
   // US3 : pas d'attestations dans le seed démo.
   @override
-  Future<List<Attestation>> getAttestations(
-          {int? annee, String? type}) async =>
+  Future<List<Attestation>> getAttestations({int? annee, String? type}) async =>
       [];
 
   @override
@@ -1920,27 +2141,29 @@ class FauxApiService implements ApiService {
     String? mereNom,
     String? parrainNom,
     String? marraineNom,
-  }) async =>
-      throw UnimplementedError('Attestations non gérées en démo.');
+  }) async => throw UnimplementedError('Attestations non gérées en démo.');
 
   @override
-  Future<Attestation> corrigerAttestation(String id,
-          {required String motif,
-          String? dateEvenement,
-          String? lieu,
-          String? officiant,
-          String? conjointNom,
-          String? pereNom,
-          String? mereNom,
-          String? parrainNom,
-          String? marraineNom}) async =>
-      throw UnimplementedError('Attestations non gérées en démo.');
+  Future<Attestation> corrigerAttestation(
+    String id, {
+    required String motif,
+    String? dateEvenement,
+    String? lieu,
+    String? officiant,
+    String? conjointNom,
+    String? pereNom,
+    String? mereNom,
+    String? parrainNom,
+    String? marraineNom,
+  }) async => throw UnimplementedError('Attestations non gérées en démo.');
 
   @override
-  Future<Signature> signerAttestation(String id,
-      {required List<Offset> points,
-      required Uint8List imagePng,
-      String? nomAffiche}) async {
+  Future<Signature> signerAttestation(
+    String id, {
+    required List<Offset> points,
+    required Uint8List imagePng,
+    String? nomAffiche,
+  }) async {
     return Signature(
       id: 'demo-sig-$id',
       signataireNom: nomAffiche ?? '',
@@ -1949,9 +2172,10 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<Signature?> getSignature(
-          {required String documentType, required String documentId}) async =>
-      null;
+  Future<Signature?> getSignature({
+    required String documentType,
+    required String documentId,
+  }) async => null;
 
   @override
   Future<Uint8List> telechargerAttestationPdf(String id) async =>
@@ -1971,14 +2195,13 @@ class FauxApiService implements ApiService {
   // -- Églises et arborescence ----------------------------------------------
 
   ChurchNode _nodeOf(Church eglise) {
-    final enfants = _data.churches
-        .where((e) => e.parentChurchId == eglise.id)
-        .map(_nodeOf)
-        .toList();
-    final membresActifs = _data
-        .membersOf(eglise.id)
-        .where((m) => m.status != 'inactif')
-        .length;
+    final enfants =
+        _data.churches
+            .where((e) => e.parentChurchId == eglise.id)
+            .map(_nodeOf)
+            .toList();
+    final membresActifs =
+        _data.membersOf(eglise.id).where((m) => m.status != 'inactif').length;
     return ChurchNode(
       id: eglise.id,
       code: eglise.code,
@@ -2001,8 +2224,14 @@ class FauxApiService implements ApiService {
     _requireAuth();
     return TreeResult(
       arbre: _nodeOf(_racine()),
-      demandesRattachement: List.unmodifiable(_visible(_data.rattachementsRecus
-          .where((r) => r.status == 'en_attente').toList(), (e) => e.id)),
+      demandesRattachement: List.unmodifiable(
+        _visible(
+          _data.rattachementsRecus
+              .where((r) => r.status == 'en_attente')
+              .toList(),
+          (e) => e.id,
+        ),
+      ),
     );
   }
 
@@ -2072,7 +2301,9 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     return RattachementsResult(
-      recues: List.unmodifiable(_visible(_data.rattachementsRecus, (e) => e.id)),
+      recues: List.unmodifiable(
+        _visible(_data.rattachementsRecus, (e) => e.id),
+      ),
       emises: List.unmodifiable(_visible(_data.rattachementsEmis, (e) => e.id)),
     );
   }
@@ -2106,8 +2337,7 @@ class FauxApiService implements ApiService {
   Future<void> decideRattachement(String id, {required bool accept}) async {
     await _latence();
     _requireAuth();
-    final index =
-        _data.rattachementsRecus.indexWhere((r) => r.id == id);
+    final index = _data.rattachementsRecus.indexWhere((r) => r.id == id);
     if (index < 0) throw const ApiException('Demande introuvable (démo).');
     final demande = _data.rattachementsRecus[index];
     _data.rattachementsRecus[index] = Rattachement(
@@ -2153,6 +2383,48 @@ class FauxApiService implements ApiService {
     throw const ApiException('Annexe introuvable (démo).');
   }
 
+  /// Membres d'annexe en démo : page vide, aucun nominatif inventé.
+  /// Les tests du détail annexe remplacent ces méthodes par un faux
+  /// dédié avec ses propres données.
+  @override
+  Future<AnnexeMembresPage> getAnnexeMembres(
+    String id, {
+    String? q,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    await _latence();
+    _requireAuth();
+    return const AnnexeMembresPage(membres: [], total: 0);
+  }
+
+  @override
+  Future<AnnexeFinances> getAnnexeFinances(
+    String id, {
+    int limit = 20,
+    int contributionsOffset = 0,
+    int depensesOffset = 0,
+  }) async {
+    await _latence();
+    _requireAuth();
+    return const AnnexeFinances(
+      soldeCaisseFcfa: 0,
+      entreesCaisseFcfa: 0,
+      sortiesCaisseFcfa: 0,
+      nombreMouvementsCaisse: 0,
+      totalContributionsConfirmeesFcfa: 0,
+      nombreContributionsConfirmees: 0,
+      depensesPayeesFcfa: 0,
+      nombreDepensesPayees: 0,
+      depensesContributionsConfirmeesFcfa: 0,
+      totalDepensesFcfa: 0,
+      contributionsRecentes: [],
+      contributionsTotal: 0,
+      depensesRecentes: [],
+      depensesTotal: 0,
+    );
+  }
+
   @override
   Future<List<CodeTutelle>> getCodesTutelle() async {
     await _latence();
@@ -2194,14 +2466,18 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<SuppressionEgliseApercu> getSuppressionEgliseApercu(
-      {String? egliseId}) async {
+  Future<SuppressionEgliseApercu> getSuppressionEgliseApercu({
+    String? egliseId,
+  }) async {
     await _latence();
     _requireAuth();
     // La démo n'a pas d'église à supprimer : aperçu vide.
     return SuppressionEgliseApercu(
       eglise: EgliseASupprimer(
-          id: _church.id, nom: _church.name, code: _church.code),
+        id: _church.id,
+        nom: _church.name,
+        code: _church.code,
+      ),
       annexes: const [],
       comptes: const {},
       utilisateursSupprimes: 0,
@@ -2209,13 +2485,17 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<SuppressionEgliseResultat> executerSuppressionEglise(
-      {String? egliseId}) async {
+  Future<SuppressionEgliseResultat> executerSuppressionEglise({
+    String? egliseId,
+  }) async {
     await _latence();
     _requireAuth();
     return SuppressionEgliseResultat(
       eglise: EgliseASupprimer(
-          id: _church.id, nom: _church.name, code: _church.code),
+        id: _church.id,
+        nom: _church.name,
+        code: _church.code,
+      ),
       annexes: const [],
       comptes: const {},
       utilisateursSupprimes: 0,
@@ -2230,16 +2510,22 @@ class FauxApiService implements ApiService {
     return TransfertsResult(
       aTraiter: list.where((t) => t.aTraiterPour(_churchId)).toList(),
       emises: list.where((t) => t.estDepartDe(_churchId)).toList(),
-      recues: list
-          .where((t) =>
-              t.egliseArriveeId == _churchId && !t.estDepartDe(_churchId))
-          .toList(),
-      historique: list
-          .where((t) =>
-              t.status != 'en_attente' &&
-              (t.estDepartDe(_churchId) ||
-                  t.egliseArriveeId == _churchId))
-          .toList(),
+      recues:
+          list
+              .where(
+                (t) =>
+                    t.egliseArriveeId == _churchId && !t.estDepartDe(_churchId),
+              )
+              .toList(),
+      historique:
+          list
+              .where(
+                (t) =>
+                    t.status != 'en_attente' &&
+                    (t.estDepartDe(_churchId) ||
+                        t.egliseArriveeId == _churchId),
+              )
+              .toList(),
     );
   }
 
@@ -2251,19 +2537,25 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
-    final membre = _findMemberByMatricule(matricule.trim().toUpperCase(),
-        churchId: _churchId);
+    final membre = _findMemberByMatricule(
+      matricule.trim().toUpperCase(),
+      churchId: _churchId,
+    );
     if (membre == null) {
       throw const ApiException('Matricule introuvable dans mon église (démo).');
     }
-    final destination =
-        _data.churchByCode(destinationCode.trim().toUpperCase());
+    final destination = _data.churchByCode(
+      destinationCode.trim().toUpperCase(),
+    );
     if (destination == null) {
-      throw const ApiException('Code de l’église d’arrivée introuvable (démo).');
+      throw const ApiException(
+        'Code de l’église d’arrivée introuvable (démo).',
+      );
     }
     if (destination.id == _churchId) {
       throw const ApiException(
-          'L’église d’arrivée est la même que celle de départ (démo).');
+        'L’église d’arrivée est la même que celle de départ (démo).',
+      );
     }
     final transfert = TransfertMembre(
       id: _nextId('tr'),
@@ -2299,8 +2591,10 @@ class FauxApiService implements ApiService {
   Future<void> decideTransfert(String id, {required bool accept}) async {
     await _latence();
     _requireAuth();
-    final t = _data.transferts
-        .firstWhere((e) => e.id == id, orElse: () => throw const ApiException('Transfert introuvable (démo).'));
+    final t = _data.transferts.firstWhere(
+      (e) => e.id == id,
+      orElse: () => throw const ApiException('Transfert introuvable (démo).'),
+    );
     var decisionDepart = t.decisionDepart;
     var decisionArrivee = t.decisionArrivee;
     if (t.egliseDepartId == _churchId) {
@@ -2308,7 +2602,9 @@ class FauxApiService implements ApiService {
     } else if (t.egliseArriveeId == _churchId) {
       decisionArrivee = accept ? 'accepte' : 'refuse';
     } else {
-      throw const ApiException('Ce transfert ne concerne pas mon église (démo).');
+      throw const ApiException(
+        'Ce transfert ne concerne pas mon église (démo).',
+      );
     }
     var status = t.status;
     if (decisionDepart == 'refuse' || decisionArrivee == 'refuse') {
@@ -2358,27 +2654,29 @@ class FauxApiService implements ApiService {
         );
         _data.membersOf(t.egliseDepartId).removeWhere((m) => m.id == membre.id);
         _data.membersOf(t.egliseArriveeId).add(nouveau);
-        _replaceTransfert(TransfertMembre(
-          id: maj.id,
-          membreId: maj.membreId,
-          membreNom: maj.membreNom,
-          ancienMatricule: maj.ancienMatricule,
-          nouveauMatricule: nouveau.matricule,
-          egliseDepartId: maj.egliseDepartId,
-          egliseDepartCode: maj.egliseDepartCode,
-          egliseDepartNom: maj.egliseDepartNom,
-          egliseDepartVille: maj.egliseDepartVille,
-          egliseArriveeId: maj.egliseArriveeId,
-          egliseArriveeCode: maj.egliseArriveeCode,
-          egliseArriveeNom: maj.egliseArriveeNom,
-          egliseArriveeVille: maj.egliseArriveeVille,
-          motif: maj.motif,
-          status: maj.status,
-          decisionDepart: maj.decisionDepart,
-          decisionArrivee: maj.decisionArrivee,
-          createdAt: maj.createdAt,
-          updatedAt: maj.updatedAt,
-        ));
+        _replaceTransfert(
+          TransfertMembre(
+            id: maj.id,
+            membreId: maj.membreId,
+            membreNom: maj.membreNom,
+            ancienMatricule: maj.ancienMatricule,
+            nouveauMatricule: nouveau.matricule,
+            egliseDepartId: maj.egliseDepartId,
+            egliseDepartCode: maj.egliseDepartCode,
+            egliseDepartNom: maj.egliseDepartNom,
+            egliseDepartVille: maj.egliseDepartVille,
+            egliseArriveeId: maj.egliseArriveeId,
+            egliseArriveeCode: maj.egliseArriveeCode,
+            egliseArriveeNom: maj.egliseArriveeNom,
+            egliseArriveeVille: maj.egliseArriveeVille,
+            motif: maj.motif,
+            status: maj.status,
+            decisionDepart: maj.decisionDepart,
+            decisionArrivee: maj.decisionArrivee,
+            createdAt: maj.createdAt,
+            updatedAt: maj.updatedAt,
+          ),
+        );
       }
     }
   }
@@ -2387,53 +2685,61 @@ class FauxApiService implements ApiService {
   Future<void> annulerTransfert(String id) async {
     await _latence();
     _requireAuth();
-    final t = _data.transferts
-        .firstWhere((e) => e.id == id, orElse: () => throw const ApiException('Transfert introuvable (démo).'));
-    _replaceTransfert(TransfertMembre(
-      id: t.id,
-      membreId: t.membreId,
-      membreNom: t.membreNom,
-      ancienMatricule: t.ancienMatricule,
-      nouveauMatricule: t.nouveauMatricule,
-      egliseDepartId: t.egliseDepartId,
-      egliseDepartCode: t.egliseDepartCode,
-      egliseDepartNom: t.egliseDepartNom,
-      egliseDepartVille: t.egliseDepartVille,
-      egliseArriveeId: t.egliseArriveeId,
-      egliseArriveeCode: t.egliseArriveeCode,
-      egliseArriveeNom: t.egliseArriveeNom,
-      egliseArriveeVille: t.egliseArriveeVille,
-      motif: t.motif,
-      status: 'annule',
-      decisionDepart: t.decisionDepart,
-      decisionArrivee: t.decisionArrivee,
-      createdAt: t.createdAt,
-      updatedAt: DateTime.now(),
-    ));
+    final t = _data.transferts.firstWhere(
+      (e) => e.id == id,
+      orElse: () => throw const ApiException('Transfert introuvable (démo).'),
+    );
+    _replaceTransfert(
+      TransfertMembre(
+        id: t.id,
+        membreId: t.membreId,
+        membreNom: t.membreNom,
+        ancienMatricule: t.ancienMatricule,
+        nouveauMatricule: t.nouveauMatricule,
+        egliseDepartId: t.egliseDepartId,
+        egliseDepartCode: t.egliseDepartCode,
+        egliseDepartNom: t.egliseDepartNom,
+        egliseDepartVille: t.egliseDepartVille,
+        egliseArriveeId: t.egliseArriveeId,
+        egliseArriveeCode: t.egliseArriveeCode,
+        egliseArriveeNom: t.egliseArriveeNom,
+        egliseArriveeVille: t.egliseArriveeVille,
+        motif: t.motif,
+        status: 'annule',
+        decisionDepart: t.decisionDepart,
+        decisionArrivee: t.decisionArrivee,
+        createdAt: t.createdAt,
+        updatedAt: DateTime.now(),
+      ),
+    );
   }
 
   // -- Membres ---------------------------------------------------------------
 
   @override
-  Future<MemberPage> getMembers(
-      {String? q,
-      String? department,
-      String? status,
-      int? limit,
-      int? offset,
-      String? createdFrom,
-      String? createdTo}) async {
+  Future<MemberPage> getMembers({
+    String? q,
+    String? department,
+    String? status,
+    int? limit,
+    int? offset,
+    String? createdFrom,
+    String? createdTo,
+  }) async {
     if (limit != null) limitesGetMembers.add(limit);
     await _latence();
     _requireAuth();
     var list = _data.membersOf(_churchId);
     if (q != null && q.trim().isNotEmpty) {
       final needle = q.trim().toLowerCase();
-      list = list
-          .where((m) =>
-              m.fullName.toLowerCase().contains(needle) ||
-              m.matricule.toLowerCase().contains(needle))
-          .toList();
+      list =
+          list
+              .where(
+                (m) =>
+                    m.fullName.toLowerCase().contains(needle) ||
+                    m.matricule.toLowerCase().contains(needle),
+              )
+              .toList();
     }
     if (department != null && department.isNotEmpty) {
       list = list.where((m) => m.department == department).toList();
@@ -2442,30 +2748,37 @@ class FauxApiService implements ApiService {
       list = list.where((m) => m.status == status).toList();
     }
     // Filtre par date de création (« AAAA-MM-JJ »), comme le serveur.
-    String? dateSeule(DateTime? d) => d == null
-        ? null
-        : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String? dateSeule(DateTime? d) =>
+        d == null
+            ? null
+            : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     if (createdFrom != null) {
-      list = list
-          .where((m) =>
-              dateSeule(m.createdAt) != null &&
-              dateSeule(m.createdAt)!.compareTo(createdFrom) >= 0)
-          .toList();
+      list =
+          list
+              .where(
+                (m) =>
+                    dateSeule(m.createdAt) != null &&
+                    dateSeule(m.createdAt)!.compareTo(createdFrom) >= 0,
+              )
+              .toList();
     }
     if (createdTo != null) {
-      list = list
-          .where((m) =>
-              dateSeule(m.createdAt) != null &&
-              dateSeule(m.createdAt)!.compareTo(createdTo) <= 0)
-          .toList();
+      list =
+          list
+              .where(
+                (m) =>
+                    dateSeule(m.createdAt) != null &&
+                    dateSeule(m.createdAt)!.compareTo(createdTo) <= 0,
+              )
+              .toList();
     }
     final total = list.length;
     final debut = (offset ?? 0).clamp(0, total);
-    final fin = limit == null
-        ? total
-        : (debut + limit).clamp(0, total);
+    final fin = limit == null ? total : (debut + limit).clamp(0, total);
     return MemberPage(
-        total: total, membres: List.unmodifiable(list.sublist(debut, fin)));
+      total: total,
+      membres: List.unmodifiable(list.sublist(debut, fin)),
+    );
   }
 
   @override
@@ -2518,19 +2831,21 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<Member> updateMember(String id,
-      {required String fullName,
-      String? phone,
-      String? email,
-      String? birthDate,
-      String? sexe,
-      String? department,
-      String? fonction,
-      String? poste,
-      String? cellGroup,
-      String? status,
-      String? dateMariage,
-      String? dateConversion}) async {
+  Future<Member> updateMember(
+    String id, {
+    required String fullName,
+    String? phone,
+    String? email,
+    String? birthDate,
+    String? sexe,
+    String? department,
+    String? fonction,
+    String? poste,
+    String? cellGroup,
+    String? status,
+    String? dateMariage,
+    String? dateConversion,
+  }) async {
     await _latence();
     _requireAuth();
     final list = _data.membersOf(_churchId);
@@ -2574,26 +2889,36 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final maintenant = DateTime.now();
-    final aujourdhui = DateTime(maintenant.year, maintenant.month, maintenant.day);
+    final aujourdhui = DateTime(
+      maintenant.year,
+      maintenant.month,
+      maintenant.day,
+    );
     final liste = <Anniversaire>[];
     for (final m in _data.membersOf(_churchId)) {
       final naissance = DateTime.tryParse(m.birthDate ?? '');
       if (naissance == null) continue;
       var prochain = DateTime(aujourdhui.year, naissance.month, naissance.day);
       if (prochain.isBefore(aujourdhui)) {
-        prochain = DateTime(aujourdhui.year + 1, naissance.month, naissance.day);
+        prochain = DateTime(
+          aujourdhui.year + 1,
+          naissance.month,
+          naissance.day,
+        );
       }
       final reste = prochain.difference(aujourdhui).inDays;
       if (reste <= jours) {
-        liste.add(Anniversaire(
-          id: m.id,
-          fullName: m.fullName,
-          matricule: m.matricule,
-          birthDate: m.birthDate!,
-          prochain: prochain,
-          joursRestants: reste,
-          ageAtteint: prochain.year - naissance.year,
-        ));
+        liste.add(
+          Anniversaire(
+            id: m.id,
+            fullName: m.fullName,
+            matricule: m.matricule,
+            birthDate: m.birthDate!,
+            prochain: prochain,
+            joursRestants: reste,
+            ageAtteint: prochain.year - naissance.year,
+          ),
+        );
       }
     }
     liste.sort((a, b) => a.joursRestants.compareTo(b.joursRestants));
@@ -2606,29 +2931,31 @@ class FauxApiService implements ApiService {
     _requireAuth();
     final cultes = {for (final c in _data.cultes) c.id: c};
     final evenements = {for (final e in _data.evenements) e.id: e};
-    final items = _data.presences
-        .where((p) => p.memberId == memberId)
-        .map((p) {
-          final culte = p.culteId == null ? null : cultes[p.culteId];
-          final evenement = p.eventId == null ? null : evenements[p.eventId];
-          final dateEvenement = culte?.date ??
-              (evenement == null
-                  ? null
-                  : DateTime.tryParse(evenement.dateDebut)) ??
-              p.pointeAt;
-          return FrequentationItem(
-            id: p.id,
-            statut: p.statut,
-            mode: p.mode,
-            pointeAt: p.pointeAt,
-            titre: culte?.titre ?? evenement?.titre,
-            dateEvenement: dateEvenement,
-            type: p.culteId != null ? 'culte' : 'evenement',
+    final items =
+        _data.presences.where((p) => p.memberId == memberId).map((p) {
+            final culte = p.culteId == null ? null : cultes[p.culteId];
+            final evenement = p.eventId == null ? null : evenements[p.eventId];
+            final dateEvenement =
+                culte?.date ??
+                (evenement == null
+                    ? null
+                    : DateTime.tryParse(evenement.dateDebut)) ??
+                p.pointeAt;
+            return FrequentationItem(
+              id: p.id,
+              statut: p.statut,
+              mode: p.mode,
+              pointeAt: p.pointeAt,
+              titre: culte?.titre ?? evenement?.titre,
+              dateEvenement: dateEvenement,
+              type: p.culteId != null ? 'culte' : 'evenement',
+            );
+          }).toList()
+          ..sort(
+            (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
+              a.dateEvenement ?? DateTime(1900),
+            ),
           );
-        })
-        .toList()
-      ..sort((a, b) => (b.dateEvenement ?? DateTime(1900))
-          .compareTo(a.dateEvenement ?? DateTime(1900)));
     return Frequentation(
       total: items.length,
       presents: items.where((i) => i.statut == 'present').length,
@@ -2647,8 +2974,7 @@ class FauxApiService implements ApiService {
     List<Map<String, String>>? lignes,
     Map<String, String>? mapping,
     String? nomFichier,
-  }) async =>
-      throw UnimplementedError('Import non géré en démo.');
+  }) async => throw UnimplementedError('Import non géré en démo.');
 
   @override
   Future<Map<String, dynamic>> confirmerImport({
@@ -2656,8 +2982,7 @@ class FauxApiService implements ApiService {
     List<Map<String, String>>? lignes,
     Map<String, String>? mapping,
     String? nomFichier,
-  }) async =>
-      throw UnimplementedError('Import non géré en démo.');
+  }) async => throw UnimplementedError('Import non géré en démo.');
 
   @override
   Future<List<Map<String, dynamic>>> historiqueImports() async =>
@@ -2705,14 +3030,20 @@ class FauxApiService implements ApiService {
   Future<List<MembreStatut>> getMembreStatuts(String memberId) async {
     await _latence();
     _requireAuth();
-    return List.unmodifiable(_visible(
+    return List.unmodifiable(
+      _visible(
         _data.statuts.where((s) => s.memberId == memberId).toList(),
-        (e) => e.id));
+        (e) => e.id,
+      ),
+    );
   }
 
   @override
-  Future<MembreStatut> changerStatutMembre(String memberId,
-      {required String statut, String? motif}) async {
+  Future<MembreStatut> changerStatutMembre(
+    String memberId, {
+    required String statut,
+    String? motif,
+  }) async {
     await _latence();
     _requireAuth();
     final membre = _findMember(memberId);
@@ -2729,9 +3060,10 @@ class FauxApiService implements ApiService {
     _tag(entree.id);
     // Statut riche -> statut simple, comme le serveur : suspendu, parti et
     // ancien deviennent « inactif », le détail reste dans statutRiche.
-    final nouveauStatut = statut == 'nouveau_converti'
-        ? 'nouveau_converti'
-        : (statut == 'suspendu' || statut == 'parti' || statut == 'ancien')
+    final nouveauStatut =
+        statut == 'nouveau_converti'
+            ? 'nouveau_converti'
+            : (statut == 'suspendu' || statut == 'parti' || statut == 'ancien')
             ? 'inactif'
             : 'actif';
     final maj = Member(
@@ -2800,8 +3132,10 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<LienParentEnfant>> getLiensParentEnfant(
-      {String? enfantMemberId, String? parentMemberId}) async {
+  Future<List<LienParentEnfant>> getLiensParentEnfant({
+    String? enfantMemberId,
+    String? parentMemberId,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.liens;
@@ -2872,12 +3206,16 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<Departement> updateDepartement(String id,
-      {required String nom}) async {
+  Future<Departement> updateDepartement(
+    String id, {
+    required String nom,
+  }) async {
     await _latence();
     _requireAuth();
     final index = _data.departements.indexWhere((e) => e.id == id);
-    if (index == -1) throw const ApiException('Département introuvable (démo).');
+    if (index == -1) {
+      throw const ApiException('Département introuvable (démo).');
+    }
     final ancien = _data.departements[index];
     final maj = Departement(
       id: ancien.id,
@@ -2997,18 +3335,100 @@ class FauxApiService implements ApiService {
     _itemChurch.remove(id);
   }
 
+  @override
+  Future<List<MembreDepartement>> getMembreDepartements({
+    String? memberId,
+    String? departementId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final idsEglise = _data.membersOf(_churchId).map((m) => m.id).toSet();
+    return List.unmodifiable(
+      _membreDepartements.where(
+        (a) =>
+            idsEglise.contains(a.memberId) &&
+            (memberId == null || a.memberId == memberId) &&
+            (departementId == null || a.departementId == departementId),
+      ),
+    );
+  }
+
+  @override
+  Future<MembreDepartement> ajouterMembreDepartement({
+    required String memberId,
+    required String departementId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final affectation = MembreDepartement(
+      id: _nextId('membre-departement'),
+      memberId: memberId,
+      departementId: departementId,
+    );
+    _membreDepartements.add(affectation);
+    return affectation;
+  }
+
+  @override
+  Future<void> retirerMembreDepartement(String id) async {
+    await _latence();
+    _requireAuth();
+    _membreDepartements.removeWhere((a) => a.id == id);
+  }
+
+  @override
+  Future<List<MembreCellule>> getMembreCellules({
+    String? memberId,
+    String? celluleId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final idsEglise = _data.membersOf(_churchId).map((m) => m.id).toSet();
+    return List.unmodifiable(
+      _membreCellules.where(
+        (a) =>
+            idsEglise.contains(a.memberId) &&
+            (memberId == null || a.memberId == memberId) &&
+            (celluleId == null || a.celluleId == celluleId),
+      ),
+    );
+  }
+
+  @override
+  Future<MembreCellule> ajouterMembreCellule({
+    required String memberId,
+    required String celluleId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final affectation = MembreCellule(
+      id: _nextId('membre-cellule'),
+      memberId: memberId,
+      celluleId: celluleId,
+    );
+    _membreCellules.add(affectation);
+    return affectation;
+  }
+
+  @override
+  Future<void> retirerMembreCellule(String id) async {
+    await _latence();
+    _requireAuth();
+    _membreCellules.removeWhere((a) => a.id == id);
+  }
+
   Map<String, dynamic> _memberJson(Member m) => {
-        'id': m.id,
-        'matricule': m.matricule,
-        'full_name': m.fullName,
-        'phone': m.phone,
-        'email': m.email,
-        'birth_date': m.birthDate,
-        'department': m.department,
-        'cell_group': m.cellGroup,
-        'status': m.status,
-        'created_at': m.createdAt?.toIso8601String(),
-      };
+    'id': m.id,
+    'matricule': m.matricule,
+    'full_name': m.fullName,
+    'phone': m.phone,
+    'email': m.email,
+    'birth_date': m.birthDate,
+    'department': m.department,
+    'cell_group': m.cellGroup,
+    'status': m.status,
+    'created_at': m.createdAt?.toIso8601String(),
+  };
 
   @override
   Future<Map<String, dynamic>> getMembreComplet(String memberId) async {
@@ -3016,74 +3436,96 @@ class FauxApiService implements ApiService {
     _requireAuth();
     final membre = _findMember(memberId);
     if (membre == null) throw const ApiException('Membre introuvable (démo).');
-    final statuts =
-        _data.statuts.where((s) => s.memberId == memberId).toList();
-    final bapteme = _data.baptemes
-        .where((b) => b.memberId == memberId)
-        .firstOrNull;
+    final statuts = _data.statuts.where((s) => s.memberId == memberId).toList();
+    final bapteme =
+        _data.baptemes.where((b) => b.memberId == memberId).firstOrNull;
     return {
       'membre': _memberJson(membre),
-      'historique_statuts': statuts
-          .map((s) => {
-                'id': s.id,
-                'member_id': s.memberId,
-                'statut': s.statut,
-                'ancien_statut': s.ancienStatut,
-                'motif': s.motif,
-                'created_at': s.createdAt?.toIso8601String(),
-              })
-          .toList(),
-      'bapteme': bapteme == null
-          ? null
-          : {
-              'id': bapteme.id,
-              'member_id': bapteme.memberId,
-              'date_bapteme': bapteme.dateBapteme,
-              'lieu': bapteme.lieu,
-              'pasteur': bapteme.pasteur,
-              'certificat_numero': bapteme.certificatNumero,
-              'created_at': bapteme.createdAt?.toIso8601String(),
-            },
-      'departements': _data.departements
-          .where((d) => d.responsableMemberId == memberId)
-          .map((d) => {
-                'id': d.id,
-                'nom': d.nom,
-                'description': d.description,
-                'responsable_member_id': d.responsableMemberId,
-              })
-          .toList(),
-      'cellules': _data.cellules
-          .where((c) => c.responsableMemberId == memberId)
-          .map((c) => {
-                'id': c.id,
-                'nom': c.nom,
-                'quartier': c.quartier,
-                'responsable_member_id': c.responsableMemberId,
-                'jour_reunion': c.jourReunion,
-                'heure_reunion': c.heureReunion,
-              })
-          .toList(),
-      'enfants': _data.liens
-          .where((l) => l.parentMemberId == memberId)
-          .map((l) => {
-                'id': l.id,
-                'parent_member_id': l.parentMemberId,
-                'enfant_member_id': l.enfantMemberId,
-                'lien': l.lien,
-                'statut': l.statut,
-              })
-          .toList(),
-      'parents': _data.liens
-          .where((l) => l.enfantMemberId == memberId)
-          .map((l) => {
-                'id': l.id,
-                'parent_member_id': l.parentMemberId,
-                'enfant_member_id': l.enfantMemberId,
-                'lien': l.lien,
-                'statut': l.statut,
-              })
-          .toList(),
+      'historique_statuts':
+          statuts
+              .map(
+                (s) => {
+                  'id': s.id,
+                  'member_id': s.memberId,
+                  'statut': s.statut,
+                  'ancien_statut': s.ancienStatut,
+                  'motif': s.motif,
+                  'created_at': s.createdAt?.toIso8601String(),
+                },
+              )
+              .toList(),
+      'bapteme':
+          bapteme == null
+              ? null
+              : {
+                'id': bapteme.id,
+                'member_id': bapteme.memberId,
+                'date_bapteme': bapteme.dateBapteme,
+                'lieu': bapteme.lieu,
+                'pasteur': bapteme.pasteur,
+                'certificat_numero': bapteme.certificatNumero,
+                'created_at': bapteme.createdAt?.toIso8601String(),
+              },
+      'departements':
+          _data.departements
+              .where(
+                (d) => _membreDepartements.any(
+                  (a) => a.memberId == memberId && a.departementId == d.id,
+                ),
+              )
+              .map(
+                (d) => {
+                  'id': d.id,
+                  'nom': d.nom,
+                  'description': d.description,
+                  'responsable_member_id': d.responsableMemberId,
+                },
+              )
+              .toList(),
+      'cellules':
+          _data.cellules
+              .where(
+                (c) => _membreCellules.any(
+                  (a) => a.memberId == memberId && a.celluleId == c.id,
+                ),
+              )
+              .map(
+                (c) => {
+                  'id': c.id,
+                  'nom': c.nom,
+                  'quartier': c.quartier,
+                  'responsable_member_id': c.responsableMemberId,
+                  'jour_reunion': c.jourReunion,
+                  'heure_reunion': c.heureReunion,
+                },
+              )
+              .toList(),
+      'enfants':
+          _data.liens
+              .where((l) => l.parentMemberId == memberId)
+              .map(
+                (l) => {
+                  'id': l.id,
+                  'parent_member_id': l.parentMemberId,
+                  'enfant_member_id': l.enfantMemberId,
+                  'lien': l.lien,
+                  'statut': l.statut,
+                },
+              )
+              .toList(),
+      'parents':
+          _data.liens
+              .where((l) => l.enfantMemberId == memberId)
+              .map(
+                (l) => {
+                  'id': l.id,
+                  'parent_member_id': l.parentMemberId,
+                  'enfant_member_id': l.enfantMemberId,
+                  'lien': l.lien,
+                  'statut': l.statut,
+                },
+              )
+              .toList(),
     };
   }
 
@@ -3362,8 +3804,7 @@ class FauxApiService implements ApiService {
       libelle: libelle ?? ancienne.libelle,
       dateAcquisition: dateAcquisition ?? ancienne.dateAcquisition,
       valeurAcquisition: valeurAcquisition ?? ancienne.valeurAcquisition,
-      amortissementCumule:
-          amortissementCumule ?? ancienne.amortissementCumule,
+      amortissementCumule: amortissementCumule ?? ancienne.amortissementCumule,
     );
     _data.immobilisations[index] = miseAJour;
     return miseAJour;
@@ -3593,9 +4034,12 @@ class FauxApiService implements ApiService {
   Future<List<OrdreCulteItem>> getOrdreCulte(String culteId) async {
     await _latence();
     _requireAuth();
-    return List.unmodifiable(_visible(
+    return List.unmodifiable(
+      _visible(
         _data.ordreCulte.where((o) => o.culteId == culteId).toList(),
-        (e) => e.id));
+        (e) => e.id,
+      ),
+    );
   }
 
   @override
@@ -3667,8 +4111,11 @@ class FauxApiService implements ApiService {
   // -- Présences ---------------------------------------------------------------
 
   @override
-  Future<List<Presence>> getPresences(
-      {String? culteId, String? eventId, String? memberId}) async {
+  Future<List<Presence>> getPresences({
+    String? culteId,
+    String? eventId,
+    String? memberId,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.presences;
@@ -3700,17 +4147,22 @@ class FauxApiService implements ApiService {
     if (memberId != null) {
       membre = _findMember(memberId);
     } else if (matricule != null) {
-      membre = _findMemberByMatricule(matricule.trim().toUpperCase(),
-          churchId: _churchId);
+      membre = _findMemberByMatricule(
+        matricule.trim().toUpperCase(),
+        churchId: _churchId,
+      );
     }
     if (membre == null) {
       throw const ApiException(
-          'Membre introuvable (démo) — vérifiez le matricule.');
+        'Membre introuvable (démo) — vérifiez le matricule.',
+      );
     }
-    final existant = _data.presences.indexWhere((p) =>
-        p.memberId == membre!.id &&
-        p.culteId == culteId &&
-        p.eventId == eventId);
+    final existant = _data.presences.indexWhere(
+      (p) =>
+          p.memberId == membre!.id &&
+          p.culteId == culteId &&
+          p.eventId == eventId,
+    );
     final presence = Presence(
       id: existant >= 0 ? _data.presences[existant].id : _nextId('presence'),
       eventId: eventId,
@@ -3738,30 +4190,36 @@ class FauxApiService implements ApiService {
     // fenêtre, tout l'historique ; avec, seuls les pointages datés
     // dans la fenêtre comptent.
     var list = _data.presences;
-    String? dateSeule(DateTime? d) => d == null
-        ? null
-        : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String? dateSeule(DateTime? d) =>
+        d == null
+            ? null
+            : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     if (from != null) {
-      list = list
-          .where((p) =>
-              dateSeule(p.pointeAt) != null &&
-              dateSeule(p.pointeAt)!.compareTo(from) >= 0)
-          .toList();
+      list =
+          list
+              .where(
+                (p) =>
+                    dateSeule(p.pointeAt) != null &&
+                    dateSeule(p.pointeAt)!.compareTo(from) >= 0,
+              )
+              .toList();
     }
     if (to != null) {
-      list = list
-          .where((p) =>
-              dateSeule(p.pointeAt) != null &&
-              dateSeule(p.pointeAt)!.compareTo(to) <= 0)
-          .toList();
+      list =
+          list
+              .where(
+                (p) =>
+                    dateSeule(p.pointeAt) != null &&
+                    dateSeule(p.pointeAt)!.compareTo(to) <= 0,
+              )
+              .toList();
     }
     final presents = list.where((p) => p.statut == 'present').length;
     final absents = list.where((p) => p.statut == 'absent').length;
     final excuses = list.where((p) => p.statut == 'excuse').length;
     final parCulte = <Map<String, dynamic>>[];
     for (final culte in _data.cultes) {
-      final items =
-          list.where((p) => p.culteId == culte.id).toList();
+      final items = list.where((p) => p.culteId == culte.id).toList();
       if (items.isEmpty) continue;
       parCulte.add({
         'culte_id': culte.id,
@@ -3772,8 +4230,7 @@ class FauxApiService implements ApiService {
     }
     final parMembre = <Map<String, dynamic>>[];
     for (final membre in _data.membersOf(_churchId)) {
-      final items =
-          list.where((p) => p.memberId == membre.id).toList();
+      final items = list.where((p) => p.memberId == membre.id).toList();
       if (items.isEmpty) continue;
       parMembre.add({
         'member_id': membre.id,
@@ -3795,7 +4252,9 @@ class FauxApiService implements ApiService {
   // -- Finances (module 4) ---------------------------------------------------
 
   @override
-  Future<List<PosteBudgetaire>> getPostesBudgetaires({String? categorie}) async {
+  Future<List<PosteBudgetaire>> getPostesBudgetaires({
+    String? categorie,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.postes;
@@ -3996,8 +4455,11 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<RapportFinancier> getRapportFinancier(
-      {int? annee, String? from, String? to}) async {
+  Future<RapportFinancier> getRapportFinancier({
+    int? annee,
+    String? from,
+    String? to,
+  }) async {
     await _latence();
     _requireAuth();
     // Avant, un seul mois en dur ('2026-11') et des dépenses globales (toutes
@@ -4006,39 +4468,44 @@ class FauxApiService implements ApiService {
     final anneeDemandee = annee ?? DateTime.now().year;
     final parMois = <Map<String, dynamic>>[];
     for (var m = 1; m <= 12; m++) {
-      final debut =
-          '$anneeDemandee-${m.toString().padLeft(2, '0')}-01';
+      final debut = '$anneeDemandee-${m.toString().padLeft(2, '0')}-01';
       final finMois = m + 1;
       final finA = finMois > 12 ? anneeDemandee + 1 : anneeDemandee;
       final finM = finMois > 12 ? 1 : finMois;
       final fin = '$finA-${finM.toString().padLeft(2, '0')}-01';
-      final contributionsMois = _confirmedOf(_churchId)
-          .where((c) => _dansPeriode(c.createdAt, debut, fin))
-          .toList();
+      final contributionsMois =
+          _confirmedOf(
+            _churchId,
+          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
       parMois.add({
-        'mois':
-            '$anneeDemandee-${m.toString().padLeft(2, '0')}',
+        'mois': '$anneeDemandee-${m.toString().padLeft(2, '0')}',
         'entrees': contributionsMois
             .where((c) => c.type != 'depense')
             .fold<int>(0, (s, c) => s + c.amountFcfa),
         'depenses': _depensesConfirmees(_churchId, debut: debut, fin: fin),
       });
     }
-    final parPoste = _visible(_data.postes, (p) => p.id)
-        .map((p) => {
-              'poste': p.nom,
-              'montant': _visible(_data.depenses, (d) => d.id)
-                  .where((d) => d.posteId == p.id)
-                  .fold<int>(0, (s, d) => s + d.montantFcfa),
-            })
-        .toList();
-    final parBranche = _data.churches
-        .where((e) => e.parentChurchId == _churchId || e.id == _churchId)
-        .map((e) => {
-              'eglise_nom': e.name,
-              'total_fcfa': _chiffres(e.id).totalFcfa,
-            })
-        .toList();
+    final parPoste =
+        _visible(_data.postes, (p) => p.id)
+            .map(
+              (p) => {
+                'poste': p.nom,
+                'montant': _visible(_data.depenses, (d) => d.id)
+                    .where((d) => d.posteId == p.id)
+                    .fold<int>(0, (s, d) => s + d.montantFcfa),
+              },
+            )
+            .toList();
+    final parBranche =
+        _data.churches
+            .where((e) => e.parentChurchId == _churchId || e.id == _churchId)
+            .map(
+              (e) => {
+                'eglise_nom': e.name,
+                'total_fcfa': _chiffres(e.id).totalFcfa,
+              },
+            )
+            .toList();
     return RapportFinancier(
       parMois: parMois,
       parPoste: parPoste,
@@ -4049,7 +4516,10 @@ class FauxApiService implements ApiService {
   // -- Finances (contributions) ----------------------------------------------
 
   @override
-  Future<ContributionPage> getContributions({String? type, String? status}) async {
+  Future<ContributionPage> getContributions({
+    String? type,
+    String? status,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.contributionsOf(_churchId);
@@ -4061,9 +4531,11 @@ class FauxApiService implements ApiService {
     }
     return ContributionPage(
       contributions: List.unmodifiable(list),
-      totaux: _totaux(_data.contributionsOf(_churchId),
-          depensesBudget: _depensesBudget(_churchId),
-          nombreDepensesBudget: _nombreDepensesBudget(_churchId)),
+      totaux: _totaux(
+        _data.contributionsOf(_churchId),
+        depensesBudget: _depensesBudget(_churchId),
+        nombreDepensesBudget: _nombreDepensesBudget(_churchId),
+      ),
     );
   }
 
@@ -4071,10 +4543,8 @@ class FauxApiService implements ApiService {
   Future<Contribution> getReceipt(String id) async {
     await _latence();
     _requireAuth();
-    final contribution = _data
-        .contributionsOf(_churchId)
-        .where((c) => c.id == id)
-        .firstOrNull;
+    final contribution =
+        _data.contributionsOf(_churchId).where((c) => c.id == id).firstOrNull;
     if (contribution == null) {
       throw const ApiException('Reçu introuvable (démo).');
     }
@@ -4240,7 +4710,9 @@ class FauxApiService implements ApiService {
 
   @override
   Future<Contribution> affecterContributionCampagne(
-      String id, String? campagneId) async {
+    String id,
+    String? campagneId,
+  ) async {
     throw const ApiException('Campagnes non disponibles en démo.');
   }
 
@@ -4376,7 +4848,8 @@ class FauxApiService implements ApiService {
     }
     if (cle.compareTo(aujourdHui) < 0) {
       throw const ApiException(
-          'Ce jour est passé : la chaîne de prière est en lecture seule.');
+        'Ce jour est passé : la chaîne de prière est en lecture seule.',
+      );
     }
     final pris = _chainePriereParJour.putIfAbsent(cle, () => []);
     if (pris.any((c) => c.heure == heure)) {
@@ -4385,7 +4858,9 @@ class FauxApiService implements ApiService {
     if (pris.any((c) => c.memberId == 'demo-m-001')) {
       throw const ApiException('Vous avez déjà pris un créneau ce jour-là.');
     }
-    pris.add(CreneauPriere(heure: heure, memberId: 'demo-m-001', prenom: 'Awa'));
+    pris.add(
+      CreneauPriere(heure: heure, memberId: 'demo-m-001', prenom: 'Awa'),
+    );
   }
 
   @override
@@ -4399,14 +4874,18 @@ class FauxApiService implements ApiService {
     }
     if (cle.compareTo(aujourdHui) < 0) {
       throw const ApiException(
-          'Ce jour est passé : la chaîne de prière est en lecture seule.');
+        'Ce jour est passé : la chaîne de prière est en lecture seule.',
+      );
     }
     final pris = _chainePriereParJour[cle] ?? const <CreneauPriere>[];
     final i = pris.indexWhere(
-        (c) => c.heure == heure && c.memberId == 'demo-m-001');
+      (c) => c.heure == heure && c.memberId == 'demo-m-001',
+    );
     if (i < 0) {
       throw const ApiException(
-          'Créneau introuvable, ou il ne vous appartient pas.', 404);
+        'Créneau introuvable, ou il ne vous appartient pas.',
+        404,
+      );
     }
     _chainePriereParJour[cle] = pris.where((c) => c.heure != heure).toList();
   }
@@ -4503,8 +4982,11 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<RendezVous> setRendezVousStatut(String id, String statut,
-      {String? creneau}) async {
+  Future<RendezVous> setRendezVousStatut(
+    String id,
+    String statut, {
+    String? creneau,
+  }) async {
     await _latence();
     _requireAuth();
     throw const ApiException('Rendez-vous introuvable (démo).');
@@ -4567,14 +5049,15 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<Accompagnement>> getCasOuverts(
-      {String type = 'difficulte', String? priorite}) async {
+  Future<List<Accompagnement>> getCasOuverts({
+    String type = 'difficulte',
+    String? priorite,
+  }) async {
     await _latence();
     _requireAuth();
     const ordre = {'urgente': 0, 'haute': 1, 'normale': 2, 'basse': 3};
-    var list = _data.accompagnements
-        .where((a) => a.statut == 'en_cours')
-        .toList();
+    var list =
+        _data.accompagnements.where((a) => a.statut == 'en_cours').toList();
     list = _visible(list, (e) => e.id);
     if (type != 'tous') {
       list = list.where((a) => a.type == type).toList();
@@ -4598,13 +5081,15 @@ class FauxApiService implements ApiService {
 
   @override
   Future<List<RencontreAccompagnement>> getRencontresAccompagnement(
-      String accompagnementId) async {
+    String accompagnementId,
+  ) async {
     await _latence();
     _requireAuth();
-    final list = _rencontres
-        .where((r) => r.accompagnementId == accompagnementId)
-        .toList()
-      ..sort((a, b) => b.dateRencontre.compareTo(a.dateRencontre));
+    final list =
+        _rencontres
+            .where((r) => r.accompagnementId == accompagnementId)
+            .toList()
+          ..sort((a, b) => b.dateRencontre.compareTo(a.dateRencontre));
     return List.unmodifiable(list);
   }
 
@@ -4630,7 +5115,9 @@ class FauxApiService implements ApiService {
 
   @override
   Future<Accompagnement> setAccompagnementPriorite(
-      String id, String priorite) async {
+    String id,
+    String priorite,
+  ) async {
     await _latence();
     _requireAuth();
     final i = _data.accompagnements.indexWhere((a) => a.id == id);
@@ -4651,8 +5138,10 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<VisitePastorale>> getVisitesPastorales(
-      {String? statut, String? type}) async {
+  Future<List<VisitePastorale>> getVisitesPastorales({
+    String? statut,
+    String? type,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.visites;
@@ -4694,8 +5183,10 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<Accompagnement>> getAccompagnements(
-      {String? type, String? statut}) async {
+  Future<List<Accompagnement>> getAccompagnements({
+    String? type,
+    String? statut,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.accompagnements;
@@ -4846,8 +5337,9 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<AutorisationSortie>> getAutorisationsSorties(
-      {String? statut}) async {
+  Future<List<AutorisationSortie>> getAutorisationsSorties({
+    String? statut,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.autorisations;
@@ -4883,7 +5375,9 @@ class FauxApiService implements ApiService {
 
   @override
   Future<AutorisationSortie> setAutorisationStatut(
-      String id, String statut) async {
+    String id,
+    String statut,
+  ) async {
     await _latence();
     _requireAuth();
     final i = _data.autorisations.indexWhere((a) => a.id == id);
@@ -5146,25 +5640,29 @@ class FauxApiService implements ApiService {
   Future<List<LivreBible>> _canon({String version = 'lsg1910'}) async {
     final enCache = _canonBible[version];
     if (enCache != null) return enCache;
-    final brut =
-        await rootBundle.loadString('assets/bible/$version/livres.json');
-    final liste = (jsonDecode(brut) as List)
-        .map((e) => LivreBible.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final brut = await rootBundle.loadString(
+      'assets/bible/$version/livres.json',
+    );
+    final liste =
+        (jsonDecode(brut) as List)
+            .map((e) => LivreBible.fromJson(e as Map<String, dynamic>))
+            .toList();
     _canonBible[version] = liste;
     return liste;
   }
 
-  Future<LivreBibleAsset> _livreBible(String code,
-      {String version = 'lsg1910'}) async {
+  Future<LivreBibleAsset> _livreBible(
+    String code, {
+    String version = 'lsg1910',
+  }) async {
     final maj = code.toUpperCase();
     final cle = '$version:$maj';
     final enCache = _livresBible[cle];
     if (enCache != null) return enCache;
-    final brut =
-        await rootBundle.loadString('assets/bible/$version/$maj.json');
-    final livre =
-        LivreBibleAsset.fromJson(jsonDecode(brut) as Map<String, dynamic>);
+    final brut = await rootBundle.loadString('assets/bible/$version/$maj.json');
+    final livre = LivreBibleAsset.fromJson(
+      jsonDecode(brut) as Map<String, dynamic>,
+    );
     _livresBible[cle] = livre;
     return livre;
   }
@@ -5174,29 +5672,32 @@ class FauxApiService implements ApiService {
     if (enCache != null) return enCache;
     final fichier =
         langue == 'hebreu' ? 'strong-hébreu.json' : 'strong-grec.json';
-    final brut =
-        await rootBundle.loadString('assets/bible/strong/$fichier');
+    final brut = await rootBundle.loadString('assets/bible/strong/$fichier');
     final lexique = Map<String, dynamic>.from(
-        jsonDecode(brut) as Map<String, dynamic>);
+      jsonDecode(brut) as Map<String, dynamic>,
+    );
     _lexiquesStrong[langue] = lexique;
     return lexique;
   }
 
-  Future<List<ArticleDictionnaire>> _dictionnaire(
-      {String langue = 'fra'}) async {
+  Future<List<ArticleDictionnaire>> _dictionnaire({
+    String langue = 'fra',
+  }) async {
     final enCache = _dictionnaires[langue];
     if (enCache != null) return enCache;
-    final brut = await rootBundle
-        .loadString('assets/bible/dictionnaire/dictionnaire-$langue.json');
+    final brut = await rootBundle.loadString(
+      'assets/bible/dictionnaire/dictionnaire-$langue.json',
+    );
     // Le JSON bundlé est compact (clés « t » / « c ») ; l'API renvoie
     // « titre » / « texte » — on traduit ici.
-    final articles = (jsonDecode(brut) as List).map((e) {
-      final entree = e as Map<String, dynamic>;
-      return ArticleDictionnaire(
-        titre: entree['t'] as String,
-        texte: entree['c'] as String,
-      );
-    }).toList();
+    final articles =
+        (jsonDecode(brut) as List).map((e) {
+          final entree = e as Map<String, dynamic>;
+          return ArticleDictionnaire(
+            titre: entree['t'] as String,
+            texte: entree['c'] as String,
+          );
+        }).toList();
     _dictionnaires[langue] = articles;
     return articles;
   }
@@ -5236,21 +5737,20 @@ class FauxApiService implements ApiService {
     // Totaux de versets vérifiés à la source (eBible.org) : LS1910
     // 31 170 versets, KJV 31 102 versets (voir SOURCES.md).
     const versets = {'lsg1910': 31170, 'kjv': 31102};
-    const noms = {
-      'lsg1910': 'Louis Segond 1910',
-      'kjv': 'King James Version',
-    };
+    const noms = {'lsg1910': 'Louis Segond 1910', 'kjv': 'King James Version'};
     const langues = {'lsg1910': 'fr', 'kjv': 'en'};
     final versions = <VersionBible>[];
     for (final id in ['lsg1910', 'kjv']) {
       final livres = await _canon(version: id);
-      versions.add(VersionBible(
-        id: id,
-        nom: noms[id]!,
-        langue: langues[id]!,
-        livres: livres.length,
-        versets: versets[id]!,
-      ));
+      versions.add(
+        VersionBible(
+          id: id,
+          nom: noms[id]!,
+          langue: langues[id]!,
+          livres: livres.length,
+          versets: versets[id]!,
+        ),
+      );
     }
     return versions;
   }
@@ -5295,13 +5795,15 @@ class FauxApiService implements ApiService {
         final chapitre = livre.chapitres[c];
         for (var v = 0; v < chapitre.length; v++) {
           if (_normaliser(chapitre[v]).contains(aiguille)) {
-            resultats.add(ResultatRechercheBible(
-              livre: livre.nom,
-              code: livre.code,
-              chapitre: c + 1,
-              verset: v + 1,
-              texte: chapitre[v],
-            ));
+            resultats.add(
+              ResultatRechercheBible(
+                livre: livre.nom,
+                code: livre.code,
+                chapitre: c + 1,
+                verset: v + 1,
+                texte: chapitre[v],
+              ),
+            );
             if (resultats.length >= 50) return resultats;
           }
         }
@@ -5318,8 +5820,9 @@ class FauxApiService implements ApiService {
     if (!RegExp(r'^[GH][0-9]{1,4}$').hasMatch(maj)) {
       throw const ApiException('Numéro Strong invalide (démo).');
     }
-    final lexique =
-        await _lexiqueStrong(maj.startsWith('H') ? 'hebreu' : 'grec');
+    final lexique = await _lexiqueStrong(
+      maj.startsWith('H') ? 'hebreu' : 'grec',
+    );
     final brut = lexique[maj] as Map<String, dynamic>?;
     if (brut == null) {
       throw const ApiException('Entrée Strong introuvable (démo).');
@@ -5328,9 +5831,8 @@ class FauxApiService implements ApiService {
       numero: maj,
       langue: maj.startsWith('H') ? 'hebreu' : 'grec',
       lemma: brut['lemma'] as String,
-      translit: (brut['translit'] as String?) ??
-          (brut['xlit'] as String?) ??
-          '',
+      translit:
+          (brut['translit'] as String?) ?? (brut['xlit'] as String?) ?? '',
       pron: brut['pron'] as String?,
       derivation: brut['derivation'] as String?,
       strongsDef: brut['strongs_def'] as String?,
@@ -5368,18 +5870,21 @@ class FauxApiService implements ApiService {
           brut['kjv_def'] as String? ?? '',
         ];
         if (champs.any((c) => _normaliser(c).contains(aiguille))) {
-          resultats.add(EntreeStrong(
-            numero: entree.key,
-            langue: langue,
-            lemma: brut['lemma'] as String,
-            translit: (brut['translit'] as String?) ??
-                (brut['xlit'] as String?) ??
-                '',
-            pron: brut['pron'] as String?,
-            derivation: brut['derivation'] as String?,
-            strongsDef: brut['strongs_def'] as String?,
-            kjvDef: brut['kjv_def'] as String?,
-          ));
+          resultats.add(
+            EntreeStrong(
+              numero: entree.key,
+              langue: langue,
+              lemma: brut['lemma'] as String,
+              translit:
+                  (brut['translit'] as String?) ??
+                  (brut['xlit'] as String?) ??
+                  '',
+              pron: brut['pron'] as String?,
+              derivation: brut['derivation'] as String?,
+              strongsDef: brut['strongs_def'] as String?,
+              kjvDef: brut['kjv_def'] as String?,
+            ),
+          );
         }
       }
     }
@@ -5499,7 +6004,8 @@ class FauxApiService implements ApiService {
     if (_data.leconsEcole.any((l) => l.coursId == id) ||
         _data.inscriptionsEcole.any((s) => s.coursId == id)) {
       throw const ApiException(
-          'Ce cours a encore des leçons ou des inscriptions (démo).');
+        'Ce cours a encore des leçons ou des inscriptions (démo).',
+      );
     }
     _data.coursEcole.removeWhere((c) => c.id == id);
   }
@@ -5508,10 +6014,9 @@ class FauxApiService implements ApiService {
   Future<List<LeconEcole>> getLeconsEcole({required String coursId}) async {
     await _latence();
     _requireAuth();
-    final lecons = _data.leconsEcole
-        .where((l) => l.coursId == coursId)
-        .toList()
-      ..sort((a, b) => a.ordre.compareTo(b.ordre));
+    final lecons =
+        _data.leconsEcole.where((l) => l.coursId == coursId).toList()
+          ..sort((a, b) => a.ordre.compareTo(b.ordre));
     return List.unmodifiable(_visible(lecons, (e) => e.id));
   }
 
@@ -5528,10 +6033,12 @@ class FauxApiService implements ApiService {
     if (!_data.coursEcole.any((c) => c.id == coursId)) {
       throw const ApiException('Cours introuvable (démo).');
     }
-    if (_data.leconsEcole
-        .any((l) => l.coursId == coursId && l.ordre == ordre)) {
+    if (_data.leconsEcole.any(
+      (l) => l.coursId == coursId && l.ordre == ordre,
+    )) {
       throw const ApiException(
-          'L’ordre de cette leçon existe déjà dans ce cours (démo).');
+        'L’ordre de cette leçon existe déjà dans ce cours (démo).',
+      );
     }
     final lecon = LeconEcole(
       id: _nextId('lecon'),
@@ -5561,10 +6068,12 @@ class FauxApiService implements ApiService {
     if (i < 0) throw const ApiException('Leçon introuvable (démo).');
     final l = _data.leconsEcole[i];
     final nouvelOrdre = ordre ?? l.ordre;
-    if (_data.leconsEcole.any((x) =>
-        x.coursId == l.coursId && x.ordre == nouvelOrdre && x.id != id)) {
+    if (_data.leconsEcole.any(
+      (x) => x.coursId == l.coursId && x.ordre == nouvelOrdre && x.id != id,
+    )) {
       throw const ApiException(
-          'L’ordre de cette leçon existe déjà dans ce cours (démo).');
+        'L’ordre de cette leçon existe déjà dans ce cours (démo).',
+      );
     }
     final maj = LeconEcole(
       id: l.id,
@@ -5614,8 +6123,9 @@ class FauxApiService implements ApiService {
     if (!_data.coursEcole.any((c) => c.id == coursId && c.actif)) {
       throw const ApiException('Cours introuvable ou fermé (démo).');
     }
-    if (_data.inscriptionsEcole
-        .any((s) => s.coursId == coursId && s.memberId == membre)) {
+    if (_data.inscriptionsEcole.any(
+      (s) => s.coursId == coursId && s.memberId == membre,
+    )) {
       throw const ApiException('Déjà inscrit à ce cours (démo).');
     }
     final inscription = InscriptionEcole(
@@ -5640,7 +6150,8 @@ class FauxApiService implements ApiService {
     _requireAuth();
     if (statut == 'termine') {
       throw const ApiException(
-          'Le statut « terminé » est posé automatiquement (démo).');
+        'Le statut « terminé » est posé automatiquement (démo).',
+      );
     }
     final i = _data.inscriptionsEcole.indexWhere((s) => s.id == id);
     if (i < 0) throw const ApiException('Inscription introuvable (démo).');
@@ -5669,25 +6180,28 @@ class FauxApiService implements ApiService {
   Future<ProgressionCours> getProgressionEcole(String inscriptionId) async {
     await _latence();
     _requireAuth();
-    final inscription =
-        _data.inscriptionsEcole.firstWhere((s) => s.id == inscriptionId,
-            orElse: () => throw const ApiException(
-                'Inscription introuvable (démo).'));
-    final terminees =
-        _data.progressionsEcole[inscriptionId] ?? <String>[];
-    final lecons = _data.leconsEcole
-        .where((l) => l.coursId == inscription.coursId)
-        .toList()
-      ..sort((a, b) => a.ordre.compareTo(b.ordre));
-    final lignes = lecons
-        .map((l) => ProgressionLecon(
-              id: l.id,
-              ordre: l.ordre,
-              titre: l.titre,
-              referenceBiblique: l.referenceBiblique,
-              termine: terminees.contains(l.id),
-            ))
-        .toList();
+    final inscription = _data.inscriptionsEcole.firstWhere(
+      (s) => s.id == inscriptionId,
+      orElse: () => throw const ApiException('Inscription introuvable (démo).'),
+    );
+    final terminees = _data.progressionsEcole[inscriptionId] ?? <String>[];
+    final lecons =
+        _data.leconsEcole
+            .where((l) => l.coursId == inscription.coursId)
+            .toList()
+          ..sort((a, b) => a.ordre.compareTo(b.ordre));
+    final lignes =
+        lecons
+            .map(
+              (l) => ProgressionLecon(
+                id: l.id,
+                ordre: l.ordre,
+                titre: l.titre,
+                referenceBiblique: l.referenceBiblique,
+                termine: terminees.contains(l.id),
+              ),
+            )
+            .toList();
     final total = lignes.length;
     final fait = lignes.where((l) => l.termine).length;
     return ProgressionCours(
@@ -5706,25 +6220,32 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
-    final inscription =
-        _data.inscriptionsEcole.firstWhere((s) => s.id == inscriptionId,
-            orElse: () => throw const ApiException(
-                'Inscription introuvable (démo).'));
-    final lecon = _data.leconsEcole.firstWhere((l) => l.id == leconId,
-        orElse: () =>
-            throw const ApiException('Leçon introuvable (démo).'));
+    final inscription = _data.inscriptionsEcole.firstWhere(
+      (s) => s.id == inscriptionId,
+      orElse: () => throw const ApiException('Inscription introuvable (démo).'),
+    );
+    final lecon = _data.leconsEcole.firstWhere(
+      (l) => l.id == leconId,
+      orElse: () => throw const ApiException('Leçon introuvable (démo).'),
+    );
     if (lecon.coursId != inscription.coursId) {
       throw const ApiException(
-          'Cette leçon n’appartient pas à ce cours (démo).');
+        'Cette leçon n’appartient pas à ce cours (démo).',
+      );
     }
-    final terminees =
-        _data.progressionsEcole.putIfAbsent(inscriptionId, () => []);
+    final terminees = _data.progressionsEcole.putIfAbsent(
+      inscriptionId,
+      () => [],
+    );
     if (!terminees.contains(leconId)) terminees.add(leconId);
     final total =
         _data.leconsEcole.where((l) => l.coursId == inscription.coursId).length;
-    if (total > 0 && terminees.length >= total && inscription.statut != 'termine') {
-      final i =
-          _data.inscriptionsEcole.indexWhere((s) => s.id == inscriptionId);
+    if (total > 0 &&
+        terminees.length >= total &&
+        inscription.statut != 'termine') {
+      final i = _data.inscriptionsEcole.indexWhere(
+        (s) => s.id == inscriptionId,
+      );
       _data.inscriptionsEcole[i] = InscriptionEcole(
         id: inscription.id,
         coursId: inscription.coursId,
@@ -5774,7 +6295,9 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<ReservationSalle>> getReservationsSalles({String? salleId}) async {
+  Future<List<ReservationSalle>> getReservationsSalles({
+    String? salleId,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.reservationsSalles;
@@ -5847,8 +6370,9 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<MaintenanceMateriel>> getMaintenanceMateriel(
-      {String? materielId}) async {
+  Future<List<MaintenanceMateriel>> getMaintenanceMateriel({
+    String? materielId,
+  }) async {
     await _latence();
     _requireAuth();
     var list = _data.maintenances;
@@ -5908,7 +6432,10 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<Decision>> getDecisions({String? statut, String? reunionId}) async {
+  Future<List<Decision>> getDecisions({
+    String? statut,
+    String? reunionId,
+  }) async {
     return const [];
   }
 
@@ -5955,7 +6482,10 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<ProcesVerbal>> getProcesVerbaux({String? statut, String? reunionId}) async {
+  Future<List<ProcesVerbal>> getProcesVerbaux({
+    String? statut,
+    String? reunionId,
+  }) async {
     return const [];
   }
 
@@ -5971,10 +6501,12 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<Signature> signerProcesVerbal(String id,
-      {required List<Offset> points,
-      required Uint8List imagePng,
-      String? nomAffiche}) async {
+  Future<Signature> signerProcesVerbal(
+    String id, {
+    required List<Offset> points,
+    required Uint8List imagePng,
+    String? nomAffiche,
+  }) async {
     return Signature(
       id: 'demo-sig-$id',
       signataireNom: nomAffiche ?? '',
@@ -5992,8 +6524,11 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<GouvernanceDocument>> getDocuments(
-      {String? q, String? categorie, String? sens}) async {
+  Future<List<GouvernanceDocument>> getDocuments({
+    String? q,
+    String? categorie,
+    String? sens,
+  }) async {
     return const [];
   }
 
@@ -6085,7 +6620,9 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<MaintenancePatrimoine>> getMaintenancePatrimoine({String? bienId}) async {
+  Future<List<MaintenancePatrimoine>> getMaintenancePatrimoine({
+    String? bienId,
+  }) async {
     return const [];
   }
 
@@ -6118,40 +6655,51 @@ class FauxApiService implements ApiService {
     final fin = bornes.fin;
     final membres = _data.membersOf(_churchId);
     final recettes = _confirmedOf(_churchId)
-        .where((c) =>
-            c.type != 'depense' && _dansPeriode(c.createdAt, debut, fin))
+        .where(
+          (c) => c.type != 'depense' && _dansPeriode(c.createdAt, debut, fin),
+        )
         .fold<int>(0, (s, c) => s + c.amountFcfa);
-    final depenses =
-        _depensesConfirmees(_churchId, debut: debut, fin: fin);
-    final reseau = _data.churches
-        .where((e) => e.parentChurchId == _churchId)
-        .map((e) => RapportSousEglise(
-              egliseId: e.id,
-              egliseNom: e.name,
-              niveau: 1,
-              membresActifs: _chiffres(e.id).membresActifs,
-              nombreContributions: _chiffres(e.id).nombreContributions,
-              totalFcfa: _chiffres(e.id).totalFcfa,
-            ))
-        .toList();
+    final depenses = _depensesConfirmees(_churchId, debut: debut, fin: fin);
+    final reseau =
+        _data.churches
+            .where((e) => e.parentChurchId == _churchId)
+            .map(
+              (e) => RapportSousEglise(
+                egliseId: e.id,
+                egliseNom: e.name,
+                niveau: 1,
+                membresActifs: _chiffres(e.id).membresActifs,
+                nombreContributions: _chiffres(e.id).nombreContributions,
+                totalFcfa: _chiffres(e.id).totalFcfa,
+              ),
+            )
+            .toList();
     return StatsGlobales(
       membresActifs: membres.where((m) => m.status != 'inactif').length,
       nouveauxConvertis:
           membres.where((m) => m.status == 'nouveau_converti').length,
-      baptemes: _visible(_data.baptemes, (b) => b.id)
-          .where((b) =>
-              b.dateBapteme.compareTo(debut) >= 0 &&
-              b.dateBapteme.compareTo(fin) < 0)
-          .length,
-      cultesMois: _visible(_data.cultes, (c) => c.id)
-          .where((c) =>
-              _dansPeriode(DateTime.tryParse(c.dateHeure), debut, fin))
-          .length,
-      presencesMois: _visible(_data.presences, (p) => p.id)
-          .where((p) =>
-              p.statut == 'present' &&
-              _dansPeriode(p.pointeAt, debut, fin))
-          .length,
+      baptemes:
+          _visible(_data.baptemes, (b) => b.id)
+              .where(
+                (b) =>
+                    b.dateBapteme.compareTo(debut) >= 0 &&
+                    b.dateBapteme.compareTo(fin) < 0,
+              )
+              .length,
+      cultesMois:
+          _visible(_data.cultes, (c) => c.id)
+              .where(
+                (c) => _dansPeriode(DateTime.tryParse(c.dateHeure), debut, fin),
+              )
+              .length,
+      presencesMois:
+          _visible(_data.presences, (p) => p.id)
+              .where(
+                (p) =>
+                    p.statut == 'present' &&
+                    _dansPeriode(p.pointeAt, debut, fin),
+              )
+              .length,
       recettesMoisFcfa: recettes,
       depensesMoisFcfa: depenses,
       reseau: reseau,
@@ -6167,13 +6715,15 @@ class FauxApiService implements ApiService {
       tampon.writeln('matricule;nom;email;telephone;departement;statut');
       for (final m in _data.membersOf(_churchId)) {
         tampon.writeln(
-            '${m.matricule};${m.fullName};${m.email ?? ''};${m.phone ?? ''};${m.department ?? ''};${m.status}');
+          '${m.matricule};${m.fullName};${m.email ?? ''};${m.phone ?? ''};${m.department ?? ''};${m.status}',
+        );
       }
     } else if (type == 'contributions') {
       tampon.writeln('date;type;montant_fcfa;moyen;statut;membre');
       for (final c in _data.contributionsOf(_churchId)) {
         tampon.writeln(
-            '${c.createdAt?.toIso8601String().substring(0, 10) ?? ''};${c.type};${c.amountFcfa};${c.paymentMethod};${c.status};${c.membreNom ?? ''}');
+          '${c.createdAt?.toIso8601String().substring(0, 10) ?? ''};${c.type};${c.amountFcfa};${c.paymentMethod};${c.status};${c.membreNom ?? ''}',
+        );
       }
     } else {
       throw const ApiException('Export inconnu (démo).');
@@ -6183,14 +6733,17 @@ class FauxApiService implements ApiService {
 
   // -- Exports PDF (tranche C) : non gérés en démo, comme les attestations.
   @override
-  Future<Uint8List> exporterFinancesDetailPdf(
-          {String? from, String? to}) async =>
-      throw UnimplementedError('Exports PDF non gérés en démo.');
+  Future<Uint8List> exporterFinancesDetailPdf({
+    String? from,
+    String? to,
+  }) async => throw UnimplementedError('Exports PDF non gérés en démo.');
 
   @override
-  Future<Uint8List> exporterFinancesResumePdf(
-          {String? from, String? to, int? annee}) async =>
-      throw UnimplementedError('Exports PDF non gérés en démo.');
+  Future<Uint8List> exporterFinancesResumePdf({
+    String? from,
+    String? to,
+    int? annee,
+  }) async => throw UnimplementedError('Exports PDF non gérés en démo.');
 
   @override
   Future<Uint8List> exporterCultesPdf({String? from, String? to}) async =>
@@ -6212,21 +6765,21 @@ class FauxApiService implements ApiService {
     String? description,
     String? categorieId,
     bool estRecurrente = false,
-  }) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
   Future<PosteBudgetaire> modifierPostePlanComptable({
     required String id,
     String? categorieId,
     required bool estRecurrente,
-  }) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
-  Future<List<BudgetMensuel>> getBudgetsMensuels(
-          {int? annee, int? mois, String? posteId}) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  Future<List<BudgetMensuel>> getBudgetsMensuels({
+    int? annee,
+    int? mois,
+    String? posteId,
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
   Future<BudgetMensuel> creerBudgetMensuel({
@@ -6234,8 +6787,7 @@ class FauxApiService implements ApiService {
     required int annee,
     required int mois,
     required int montantPrevu,
-  }) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
   Future<void> supprimerBudgetMensuel(String id) async =>
@@ -6254,18 +6806,20 @@ class FauxApiService implements ApiService {
     String? responsableDepense,
     String? responsableAutorisation,
     String? devise,
-  }) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
-  Future<SuiviMensuel> getSuiviMensuel(
-          {required int annee, required int mois}) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  Future<SuiviMensuel> getSuiviMensuel({
+    required int annee,
+    required int mois,
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
-  Future<List<BudgetDepartement>> getBudgetsDepartements(
-          {int? annee, int? mois, String? departementId}) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  Future<List<BudgetDepartement>> getBudgetsDepartements({
+    int? annee,
+    int? mois,
+    String? departementId,
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
   Future<BudgetDepartement> creerBudgetDepartement({
@@ -6273,31 +6827,34 @@ class FauxApiService implements ApiService {
     required int annee,
     required int mois,
     required int montantPrevu,
-  }) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
   Future<void> supprimerBudgetDepartement(String id) async =>
       throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
-  Future<SuiviDepartements> getSuiviDepartements(
-          {required int annee, required int mois}) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  Future<SuiviDepartements> getSuiviDepartements({
+    required int annee,
+    required int mois,
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
-  Future<RapportPlanComptable> getRapportPlanComptable(
-          {required int annee, int? mois}) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  Future<RapportPlanComptable> getRapportPlanComptable({
+    required int annee,
+    int? mois,
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
 
   @override
-  Future<Uint8List> exporterRapportPlanComptablePdf(
-          {required int annee, int? mois}) async =>
-      throw UnimplementedError('Plan comptable non géré en démo.');
+  Future<Uint8List> exporterRapportPlanComptablePdf({
+    required int annee,
+    int? mois,
+  }) async => throw UnimplementedError('Plan comptable non géré en démo.');
   @override
-  Future<Uint8List> exporterSycebnlPdf(
-          {required String etat, int? annee}) async =>
-      throw UnimplementedError('Exports PDF non gérés en démo.');
+  Future<Uint8List> exporterSycebnlPdf({
+    required String etat,
+    int? annee,
+  }) async => throw UnimplementedError('Exports PDF non gérés en démo.');
 
   @override
   Future<EtatsSycebnl> getDonneesSycebnl({required int annee}) async {
@@ -6320,29 +6877,31 @@ class FauxApiService implements ApiService {
 
   @override
   Future<Map<String, dynamic>> getSante() async => {
-        'status': 'ok',
-        'service': 'e-system-church-api',
-        // Même version que l’application en démo : le faux ne sert
-        // que les données simulées, jamais une version inventée.
-        'version': '0.1.0',
-      };
+    'status': 'ok',
+    'service': 'e-system-church-api',
+    // Même version que l’application en démo : le faux ne sert
+    // que les données simulées, jamais une version inventée.
+    'version': '0.1.0',
+  };
 
   @override
   Future<EgliseParametres> getParametres() async {
     await _latence();
     _requireAuth();
     return _data.parametresByChurch.putIfAbsent(
-        _churchId, () => _defaultParametres());
+      _churchId,
+      () => _defaultParametres(),
+    );
   }
 
   /// Paramètres vides à son nom pour une église sans paramètres.
   EgliseParametres _defaultParametres() => EgliseParametres(
-        egliseNom: _church.name,
-        egliseCode: _church.code,
-        ville: _church.city,
-        devise: _church.devise,
-        fuseauHoraire: _church.fuseauHoraire,
-      );
+    egliseNom: _church.name,
+    egliseCode: _church.code,
+    ville: _church.city,
+    devise: _church.devise,
+    fuseauHoraire: _church.fuseauHoraire,
+  );
 
   @override
   Future<EgliseParametres> saveParametres({
@@ -6368,7 +6927,9 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final p = _data.parametresByChurch.putIfAbsent(
-        _churchId, () => _defaultParametres());
+      _churchId,
+      () => _defaultParametres(),
+    );
     final maj = EgliseParametres(
       adresse: adresse ?? p.adresse,
       ville: ville ?? p.ville,
@@ -6380,8 +6941,7 @@ class FauxApiService implements ApiService {
       mtnNumero: mtnNumero ?? p.mtnNumero,
       devise: devise ?? p.devise,
       fuseauHoraire: fuseauHoraire ?? p.fuseauHoraire,
-      signataireNominations:
-          signataireNominations ?? p.signataireNominations,
+      signataireNominations: signataireNominations ?? p.signataireNominations,
       signataireProcesVerbaux:
           signataireProcesVerbaux ?? p.signataireProcesVerbaux,
       transparenceVisibleMembres:
@@ -6434,7 +6994,8 @@ class FauxApiService implements ApiService {
 
   @override
   Future<IdentiteInstitutionnelle> patchIdentite(
-      Map<String, dynamic> champs) async {
+    Map<String, dynamic> champs,
+  ) async {
     await _latence();
     _requireAuth();
     dernierPatchIdentite = Map<String, dynamic>.from(champs);
@@ -6481,11 +7042,13 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final eglise = _data.churchByCode(code.toUpperCase()) ?? _data.plateau;
-    final antennes = _data.churches
-        .where((e) => e.parentChurchId == eglise.id)
-        .toList();
+    final antennes =
+        _data.churches.where((e) => e.parentChurchId == eglise.id).toList();
     return ProfilEglise(
-      eglise: _withRole(eglise, eglise.id == _churchId ? _role! : 'admin_eglise'),
+      eglise: _withRole(
+        eglise,
+        eglise.id == _churchId ? _role! : 'admin_eglise',
+      ),
       pasteurPrincipal:
           eglise.id == DemoIds.plateau ? 'Pasteur Emmanuel Aka' : null,
       antennes: antennes,
@@ -6500,7 +7063,8 @@ class FauxApiService implements ApiService {
     // fidèle reste fixe pour toujours (décision de Bouf, 13/11/2026).
     if (type != 'tutelle') {
       throw const ApiException(
-          'Seul le code de tutelle peut être régénéré (démo).');
+        'Seul le code de tutelle peut être régénéré (démo).',
+      );
     }
     final eglise = _data.churchById(_churchId);
     if (eglise == null) throw const ApiException('Église introuvable (démo).');
@@ -6512,10 +7076,12 @@ class FauxApiService implements ApiService {
       _seq++;
       final suffixe = (_seq % 10000).toString().padLeft(4, '0');
       nouveau = 'ESC-$suffixe';
-    } while (_data.churches.any((c) =>
-        c.code.endsWith(nouveau.substring(nouveau.length - 4)) ||
-        (c.codeFidele?.endsWith(nouveau.substring(nouveau.length - 4)) ??
-            false)));
+    } while (_data.churches.any(
+      (c) =>
+          c.code.endsWith(nouveau.substring(nouveau.length - 4)) ||
+          (c.codeFidele?.endsWith(nouveau.substring(nouveau.length - 4)) ??
+              false),
+    ));
     final maj = Church(
       id: eglise.id,
       code: nouveau,
@@ -6621,18 +7187,22 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<MesEglisesPage> listerMesEglises(
-      {String? recherche, int page = 1, int limite = 50}) async {
+  Future<MesEglisesPage> listerMesEglises({
+    String? recherche,
+    int page = 1,
+    int limite = 50,
+  }) async {
     await _latence();
     _requireAuth();
     final q = recherche?.trim().toLowerCase() ?? '';
-    final toutes = _eglises.where((m) {
-      if (q.isEmpty) return true;
-      final c = m.church;
-      return c.name.toLowerCase().contains(q) ||
-          c.code.toLowerCase().contains(q) ||
-          (c.city ?? '').toLowerCase().contains(q);
-    }).toList();
+    final toutes =
+        _eglises.where((m) {
+          if (q.isEmpty) return true;
+          final c = m.church;
+          return c.name.toLowerCase().contains(q) ||
+              c.code.toLowerCase().contains(q) ||
+              (c.city ?? '').toLowerCase().contains(q);
+        }).toList();
     final debut = (page - 1) * limite;
     final fin = (debut + limite).clamp(0, toutes.length);
     final tranche =
@@ -6656,12 +7226,17 @@ class FauxApiService implements ApiService {
       type: 'mobile_money',
       champsRequis: [
         ChampPaiement(nom: 'api_key', label: 'Clé API', secret: true),
-        ChampPaiement(nom: 'marchand', label: 'Identifiant marchand', secret: false),
         ChampPaiement(
-            nom: 'webhook_secret',
-            label: 'Secret de signature du webhook Wave',
-            secret: true,
-            optionnel: true),
+          nom: 'marchand',
+          label: 'Identifiant marchand',
+          secret: false,
+        ),
+        ChampPaiement(
+          nom: 'webhook_secret',
+          label: 'Secret de signature du webhook Wave',
+          secret: true,
+          optionnel: true,
+        ),
       ],
     ),
     FournisseurPaiement(
@@ -6681,7 +7256,11 @@ class FauxApiService implements ApiService {
       type: 'mobile_money',
       champsRequis: [
         ChampPaiement(nom: 'api_key', label: 'Clé API', secret: true),
-        ChampPaiement(nom: 'abonnement', label: 'Clé d’abonnement', secret: true),
+        ChampPaiement(
+          nom: 'abonnement',
+          label: 'Clé d’abonnement',
+          secret: true,
+        ),
       ],
     ),
     FournisseurPaiement(
@@ -6709,7 +7288,11 @@ class FauxApiService implements ApiService {
       pays: ['INTL'],
       type: 'carte',
       champsRequis: [
-        ChampPaiement(nom: 'cle_publique', label: 'Clé publique', secret: false),
+        ChampPaiement(
+          nom: 'cle_publique',
+          label: 'Clé publique',
+          secret: false,
+        ),
         ChampPaiement(nom: 'cle_secrete', label: 'Clé secrète', secret: true),
       ],
     ),
@@ -6718,9 +7301,7 @@ class FauxApiService implements ApiService {
       nom: 'Virement bancaire',
       pays: ['INTL'],
       type: 'virement',
-      champsRequis: [
-        ChampPaiement(nom: 'iban', label: 'IBAN', secret: false),
-      ],
+      champsRequis: [ChampPaiement(nom: 'iban', label: 'IBAN', secret: false)],
     ),
     FournisseurPaiement(
       code: 'especes',
@@ -6732,7 +7313,9 @@ class FauxApiService implements ApiService {
   ];
 
   @override
-  Future<List<FournisseurPaiement>> getFournisseursPaiement({String? pays}) async {
+  Future<List<FournisseurPaiement>> getFournisseursPaiement({
+    String? pays,
+  }) async {
     await _latence();
     _requireAuth();
     if (pays == null || pays.isEmpty) return _fournisseurs;
@@ -6762,7 +7345,8 @@ class FauxApiService implements ApiService {
       orElse: () => throw const ApiException('Fournisseur inconnu (démo).'),
     );
     final existant = _data.paiements.indexWhere(
-        (p) => p.fournisseurCode == fournisseurCode);
+      (p) => p.fournisseurCode == fournisseurCode,
+    );
     final config = EglisePaiement(
       id: existant >= 0 ? _data.paiements[existant].id : _nextId('paiement'),
       fournisseurCode: fournisseur.code,
@@ -6772,14 +7356,17 @@ class FauxApiService implements ApiService {
       libelle: libelle,
       apercu: '•••• démo',
       actif: actif ?? true,
-      champs: fournisseur.champsRequis
-          .map((c) => ChampPaiementConfigure(
-                nom: c.nom,
-                label: c.label,
-                secret: c.secret,
-                configure: true,
-              ))
-          .toList(),
+      champs:
+          fournisseur.champsRequis
+              .map(
+                (c) => ChampPaiementConfigure(
+                  nom: c.nom,
+                  label: c.label,
+                  secret: c.secret,
+                  configure: true,
+                ),
+              )
+              .toList(),
     );
     if (existant >= 0) {
       _data.paiements[existant] = config;
@@ -6810,7 +7397,7 @@ class FauxApiService implements ApiService {
     // Aucun appel réel en démo : le test est simulé comme indisponible.
     return (
       ok: false,
-      message: 'Test désactivé en démo — aucun appel réel au fournisseur.'
+      message: 'Test désactivé en démo — aucun appel réel au fournisseur.',
     );
   }
 
@@ -6857,11 +7444,11 @@ class FauxApiService implements ApiService {
     _requireAuth();
     if (_church.parentChurchId != null) {
       throw const ApiException(
-          'Rapport consolidé réservé à l’église mère (démo).');
+        'Rapport consolidé réservé à l’église mère (démo).',
+      );
     }
-    final sousEglises = _data.churches
-        .where((e) => e.parentChurchId == _churchId)
-        .map((e) {
+    final sousEglises =
+        _data.churches.where((e) => e.parentChurchId == _churchId).map((e) {
           final c = _chiffres(e.id);
           return RapportSousEglise(
             egliseId: e.id,
@@ -6871,8 +7458,7 @@ class FauxApiService implements ApiService {
             nombreContributions: c.nombreContributions,
             totalFcfa: c.totalFcfa,
           );
-        })
-        .toList();
+        }).toList();
     final propre = _chiffres(_churchId);
     var totalMembres = propre.membresActifs;
     var totalContributions = propre.nombreContributions;
@@ -6903,36 +7489,47 @@ class FauxApiService implements ApiService {
     _requireAuth();
     if (_church.parentChurchId != null) {
       throw const ApiException(
-          'Rapport consolidé réservé à l’église mère (démo).');
+        'Rapport consolidé réservé à l’église mère (démo).',
+      );
     }
     final maintenant = DateTime.now();
-    final moisAncre = mois ??
+    final moisAncre =
+        mois ??
         '${maintenant.year}-${maintenant.month.toString().padLeft(2, '0')}';
     final bornes = _bornesPeriode(periode, moisAncre);
     final debut = bornes.debut;
     final fin = bornes.fin;
     final branches = <RapportDetailBranche>[];
-    final eglises = [_church, ..._data.churches.where((e) => e.parentChurchId == _churchId)];
+    final eglises = [
+      _church,
+      ..._data.churches.where((e) => e.parentChurchId == _churchId),
+    ];
     var entrees = 0;
     var depenses = 0;
     var membres = 0;
     final totaux = <String, ContributionTotals>{};
     for (var niveau = 0; niveau < eglises.length; niveau++) {
       final eglise = eglises[niveau];
-      final contributions = _confirmedOf(eglise.id)
-          .where((c) => _dansPeriode(c.createdAt, debut, fin))
-          .toList();
-      final depensesBudget =
-          _depensesBudget(eglise.id, debut: debut, fin: fin);
-      final nombreDepensesBudget =
-          _nombreDepensesBudget(eglise.id, debut: debut, fin: fin);
-      final totauxBranche = _totaux(contributions,
-          depensesBudget: depensesBudget,
-          nombreDepensesBudget: nombreDepensesBudget);
+      final contributions =
+          _confirmedOf(
+            eglise.id,
+          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
+      final depensesBudget = _depensesBudget(eglise.id, debut: debut, fin: fin);
+      final nombreDepensesBudget = _nombreDepensesBudget(
+        eglise.id,
+        debut: debut,
+        fin: fin,
+      );
+      final totauxBranche = _totaux(
+        contributions,
+        depensesBudget: depensesBudget,
+        nombreDepensesBudget: nombreDepensesBudget,
+      );
       final entreesBranche = contributions
           .where((c) => c.type != 'depense')
           .fold<int>(0, (s, c) => s + c.amountFcfa);
-      final depensesBranche = contributions
+      final depensesBranche =
+          contributions
               .where((c) => c.type == 'depense')
               .fold<int>(0, (s, c) => s + c.amountFcfa) +
           depensesBudget;
@@ -6946,19 +7543,21 @@ class FauxApiService implements ApiService {
           nombre: (precedent?.nombre ?? 0) + value.nombre,
         );
       });
-      branches.add(RapportDetailBranche(
-        egliseId: eglise.id,
-        egliseCode: eglise.code,
-        egliseNom: eglise.name,
-        egliseVille: eglise.city,
-        niveau: niveau,
-        membresActifs: _chiffres(eglise.id).membresActifs,
-        totaux: totauxBranche,
-        entreesFcfa: entreesBranche,
-        depensesFcfa: depensesBranche,
-        soldeFcfa: entreesBranche - depensesBranche,
-        transactions: contributions,
-      ));
+      branches.add(
+        RapportDetailBranche(
+          egliseId: eglise.id,
+          egliseCode: eglise.code,
+          egliseNom: eglise.name,
+          egliseVille: eglise.city,
+          niveau: niveau,
+          membresActifs: _chiffres(eglise.id).membresActifs,
+          totaux: totauxBranche,
+          entreesFcfa: entreesBranche,
+          depensesFcfa: depensesBranche,
+          soldeFcfa: entreesBranche - depensesBranche,
+          transactions: contributions,
+        ),
+      );
     }
     return RapportDetailConsolide(
       eglise: _church,
@@ -7029,8 +7628,7 @@ class FauxApiService implements ApiService {
       contributions += c.nombreContributions;
       total += c.totalFcfa;
     }
-    final meres =
-        _data.churches.where((e) => e.parentChurchId == null).length;
+    final meres = _data.churches.where((e) => e.parentChurchId == null).length;
     return ChiffresPlateforme(
       eglisesMeres: meres,
       branches: _data.churches.length - meres,
@@ -7038,8 +7636,7 @@ class FauxApiService implements ApiService {
       membresActifs: membres,
       nombreContributions: contributions,
       totalContributionsFcfa: total,
-      depensesFcfa:
-          _data.depenses.fold<int>(0, (s, d) => s + d.montantFcfa),
+      depensesFcfa: _data.depenses.fold<int>(0, (s, d) => s + d.montantFcfa),
     );
   }
 
@@ -7062,13 +7659,11 @@ class FauxApiService implements ApiService {
     if (_accesPlateforme.any((a) => a.email.toLowerCase() == mail)) {
       throw const ApiException('Cette personne a déjà un accès Plateforme.');
     }
-    final dejaMembre = mail == DemoAccounts.adminEmail ||
-        mail == DemoAccounts.membreEmail;
+    final dejaMembre =
+        mail == DemoAccounts.adminEmail || mail == DemoAccounts.membreEmail;
     final cree = AccesPlateforme(
       userId: _nextId('acces-plateforme'),
-      nom: nom?.trim().isNotEmpty == true
-          ? nom!.trim()
-          : mail.split('@')[0],
+      nom: nom?.trim().isNotEmpty == true ? nom!.trim() : mail.split('@')[0],
       email: mail,
       role: 'aide_plateforme',
       droits: droits,
@@ -7086,15 +7681,14 @@ class FauxApiService implements ApiService {
   Future<void> revoquerAccesPlateforme(String userId) async {
     await _latence();
     _requireAuth();
-    final index =
-        _accesPlateforme.indexWhere((a) => a.userId == userId);
+    final index = _accesPlateforme.indexWhere((a) => a.userId == userId);
     if (index < 0) {
-      throw const ApiException(
-          'Cette personne n’a pas d’accès Plateforme.');
+      throw const ApiException('Cette personne n’a pas d’accès Plateforme.');
     }
     if (_accesPlateforme[index].estSuperAdmin) {
       throw const ApiException(
-          'On ne révoque pas l’accès d’un admin de la plateforme.');
+        'On ne révoque pas l’accès d’un admin de la plateforme.',
+      );
     }
     _accesPlateforme.removeAt(index);
   }
@@ -7139,10 +7733,7 @@ class FauxApiService implements ApiService {
 
   /// État Drive servi aux tests (T7) : non connecté par défaut, chaque
   /// test règle l’état qu’il veut vérifier.
-  DriveStatut driveStatut = const DriveStatut(
-    configure: true,
-    connecte: false,
-  );
+  DriveStatut driveStatut = const DriveStatut(configure: true, connecte: false);
 
   /// Identifiants des sauvegardes envoyées sur Drive pendant la
   /// session (T7). Sert à prouver que le bouton envoie la bonne
@@ -7189,20 +7780,20 @@ class FauxApiService implements ApiService {
     String? notificationFournisseur,
     String? notificationCle,
     int? notificationPlafondMensuel,
-  }) async =>
-      ParametresConfiance(
-        sauvegardeFrequence: sauvegardeFrequence ?? 'jamais',
-        sauvegardeHeure: sauvegardeHeure ?? '03:00',
-        notificationFournisseur: notificationFournisseur,
-        notificationPlafondMensuel: notificationPlafondMensuel ?? 0,
-        notificationsActives: notificationsActives ?? false,
-        notificationsConfigurees: notificationFournisseur != null,
-      );
+  }) async => ParametresConfiance(
+    sauvegardeFrequence: sauvegardeFrequence ?? 'jamais',
+    sauvegardeHeure: sauvegardeHeure ?? '03:00',
+    notificationFournisseur: notificationFournisseur,
+    notificationPlafondMensuel: notificationPlafondMensuel ?? 0,
+    notificationsActives: notificationsActives ?? false,
+    notificationsConfigurees: notificationFournisseur != null,
+  );
 
   @override
-  Future<List<NotificationConfiance>> getNotifications(
-          {String? statut, String? canal}) async =>
-      const [];
+  Future<List<NotificationConfiance>> getNotifications({
+    String? statut,
+    String? canal,
+  }) async => const [];
 
   @override
   Future<NotificationConfiance> createNotification({
@@ -7229,8 +7820,7 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<List<ActionHorsLigne>> getActionsHorsLigne(
-          {String? statut}) async =>
+  Future<List<ActionHorsLigne>> getActionsHorsLigne({String? statut}) async =>
       const [];
 
   @override
@@ -7241,6 +7831,7 @@ class FauxApiService implements ApiService {
   Future<ActionHorsLigne> rejouerActionHorsLigne(String id) async {
     throw UnimplementedError('File hors ligne non gérée en démo.');
   }
+
   // -- US4 à US17 restantes (T12) : non gérées par le faux service,
   //    les écrans T12 ne sont pas pompés dans les tests. ---------------
   @override
@@ -7291,7 +7882,8 @@ class FauxApiService implements ApiService {
       throw UnimplementedError('Dons en nature non gérés par le faux service.');
 
   @override
-  Future<List<Visiteur>> getVisiteurs({String? statut, int? limit}) async => const [];
+  Future<List<Visiteur>> getVisiteurs({String? statut, int? limit}) async =>
+      const [];
 
   @override
   Future<Visiteur> createVisiteur({
@@ -7339,14 +7931,21 @@ class FauxApiService implements ApiService {
 
   @override
   Future<MesConsentements> getMesConsentements() async =>
-      const MesConsentements(whatsapp: false, smsRepli: false, evenementsVieMasques: []);
+      const MesConsentements(
+        whatsapp: false,
+        smsRepli: false,
+        evenementsVieMasques: [],
+      );
 
   @override
   Future<MesConsentements> saveMesConsentements({
     bool? whatsapp,
     bool? smsRepli,
-  }) async =>
-      const MesConsentements(whatsapp: false, smsRepli: false, evenementsVieMasques: []);
+  }) async => const MesConsentements(
+    whatsapp: false,
+    smsRepli: false,
+    evenementsVieMasques: [],
+  );
 
   @override
   Future<List<WhatsappConsentement>> getWhatsappConsentements() async =>
@@ -7363,8 +7962,9 @@ class FauxApiService implements ApiService {
       throw UnimplementedError('Alertes non gérées par le faux service.');
 
   @override
-  Future<List<ListeConfigurable>> getListesConfigurables({String? type}) async =>
-      const [];
+  Future<List<ListeConfigurable>> getListesConfigurables({
+    String? type,
+  }) async => const [];
 
   @override
   Future<ListeConfigurable> createListeConfigurable({
@@ -7395,7 +7995,9 @@ class FauxApiService implements ApiService {
   Future<List<ConsultationSensible>> getMesConsultations() async => const [];
 
   @override
-  Future<void> journaliserConsultation(String ressource,
-          {String? ressourceId}) async =>
+  Future<void> journaliserConsultation(
+    String ressource, {
+    String? ressourceId,
+  }) async =>
       throw UnimplementedError('Consultations non gérées par le faux service.');
 }

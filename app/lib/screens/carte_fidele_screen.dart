@@ -7,11 +7,12 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 
 /// Page Carte seule (tranche P1, refonte 24 novembre 2026) : seul le
 /// visuel de la carte, sans titre, sans paiement ni modification.
@@ -77,6 +78,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   late Future<MaCarte> _future;
   final GlobalKey _cleCarte = GlobalKey();
   bool _telechargementEnCours = false;
+  bool _verso = false;
 
   @override
   void initState() {
@@ -139,9 +141,10 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         if (snapshot.hasError) {
           return AppError(
             message: snapshot.error.toString(),
-            onRetry: () => setState(
-              () => _future = context.read<AppState>().api.getMaCarte(),
-            ),
+            onRetry:
+                () => setState(
+                  () => _future = context.read<AppState>().api.getMaCarte(),
+                ),
           );
         }
         final carte = snapshot.data!;
@@ -152,51 +155,77 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         // La carte visuelle seule, en pass vertical, avec ses deux
         // actions et la note de la projection en dessous : les
         // modifications se font depuis le profil.
+        final recto = RepaintBoundary(
+          key: _cleCarte,
+          child: CarteMembreVisuelle(
+            member: carte.member,
+            qrData: qrData,
+            vertical: true,
+          ),
+        );
+        final verso = _VersoCarte(carte: carte, qrData: qrData);
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  RepaintBoundary(
-                    key: _cleCarte,
-                    child: CarteMembreVisuelle(
-                      member: carte.member,
-                      qrData: qrData,
-                      vertical: true,
-                    ),
-                  ),
+                  const TitreListeEsc(titre: 'Ma carte'),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed:
-                          _telechargementEnCours ? null : _telecharger,
-                      icon: const IconeLucide(nom: 'download'),
-                      label: const Text('Télécharger ma carte'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _copierCode(qrData),
-                      icon: const IconeLucide(nom: 'copy'),
-                      label: const Text('Copier mon code'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Présentez ce QR à l’entrée pour la vérification de présence.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(
-                          color: PaletteMembre.texteSecondaire,
-                          fontSize: AppFontSizes.s12_5,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _BoutonFace(
+                          label: 'Recto',
+                          actif: !_verso,
+                          onTap: () => setState(() => _verso = false),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _BoutonFace(
+                          label: 'Verso',
+                          actif: _verso,
+                          onTap: () => setState(() => _verso = true),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _verso ? verso : recto,
+                  const SizedBox(height: 16),
+                  LignePlateEsc(
+                    icone: 'download',
+                    titre: 'Télécharger ma carte',
+                    sousTitre: 'Image PNG de ma carte',
+                    onTap: _telechargementEnCours ? null : _telecharger,
+                  ),
+                  LignePlateEsc(
+                    icone: 'copy',
+                    titre: 'Copier mon code',
+                    sousTitre: qrData,
+                    onTap: () => _copierCode(qrData),
+                  ),
+                  LignePlateEsc(
+                    icone: 'eye',
+                    titre: 'Plein écran',
+                    sousTitre: 'Afficher ma carte en grand',
+                    separateur: false,
+                    onTap: () => _pleinEcran(carte, qrData),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Présentez ce QR à l’entrée pour la vérification '
+                    'de présence. Carte libre, sans paiement. '
+                    'Aucun blocage lié aux cotisations.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
                   ),
                 ],
               ),
@@ -204,6 +233,124 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           ),
         );
       },
+    );
+  }
+
+  void _pleinEcran(MaCarte carte, String qrData) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => Scaffold(
+              backgroundColor: PaletteEsc.blanc,
+              appBar: AppBar(title: const Text('Ma carte')),
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child:
+                        _verso
+                            ? _VersoCarte(carte: carte, qrData: qrData)
+                            : CarteMembreVisuelle(
+                              member: carte.member,
+                              qrData: qrData,
+                              vertical: true,
+                            ),
+                  ),
+                ),
+              ),
+            ),
+      ),
+    );
+  }
+}
+
+/// Face de la carte, bouton gris sobre, cible de 48 px.
+class _BoutonFace extends StatelessWidget {
+  final String label;
+  final bool actif;
+  final VoidCallback onTap;
+
+  const _BoutonFace({
+    required this.label,
+    required this.actif,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          backgroundColor:
+              actif ? PaletteEsc.boutonSecondaire : PaletteEsc.surface,
+          foregroundColor: PaletteEsc.texte,
+          side: BorderSide(
+            color: actif ? PaletteEsc.texte : PaletteEsc.bordure,
+          ),
+        ),
+        child: Text(label),
+      ),
+    );
+  }
+}
+
+/// Verso de la carte, blanc sobre, données réelles seulement.
+/// Aucune date d'expiration n'est fournie par le serveur, la
+/// carte le dit honnêtement, sans rappel inventé.
+class _VersoCarte extends StatelessWidget {
+  final MaCarte carte;
+  final String qrData;
+
+  const _VersoCarte({required this.carte, required this.qrData});
+
+  @override
+  Widget build(BuildContext context) {
+    final membre = carte.member;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        border: Border.all(color: PaletteEsc.bordure),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'ESC',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: PaletteEsc.bleu,
+            ),
+          ),
+          const SizedBox(height: 16),
+          NomUneLigne(
+            texte: membre.fullName,
+            alignment: Alignment.center,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: PaletteEsc.texte,
+            ),
+          ),
+          const SizedBox(height: 12),
+          LignePlateEsc(titre: 'Matricule', sousTitre: membre.matricule),
+          LignePlateEsc(titre: 'Église', sousTitre: carte.church.name),
+          LignePlateEsc(titre: 'Code de vérification', sousTitre: qrData),
+          const LignePlateEsc(
+            titre: 'Expiration',
+            sousTitre: 'Aucune date d’expiration fournie',
+            separateur: false,
+          ),
+        ],
+      ),
     );
   }
 }

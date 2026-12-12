@@ -5,7 +5,7 @@ import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
-import 'package:esystem_church/widgets/short_drawer.dart';
+import 'package:esystem_church/screens/menu_admin_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -77,85 +77,38 @@ Future<void> _pomper(
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// Titre du corps de la Messagerie : le texte « Messagerie » existe
-/// deux fois (AppBar et corps), on prend celui sous l'AppBar.
-Element _titreCorps(WidgetTester tester) {
-  final titres = find.text('Messagerie').evaluate().toList();
-  titres.sort(
-    (a, b) =>
-        tester.getTopLeft(find.byWidget(a.widget)).dy.compareTo(
-          tester.getTopLeft(find.byWidget(b.widget)).dy,
-        ),
-  );
-  return titres.last;
-}
-
 void main() {
-  group('Messagerie, titre et compteur en ligne', () {
+  group('Messagerie, titre et compteur lot 6', () {
     for (final largeur in [390.0, 1920.0]) {
       for (final admin in [false, true]) {
-        testWidgets(
-          '${admin ? 'admin' : 'membre'} ${largeur.toInt()} px',
-          (tester) async {
-            tester.view.physicalSize = Size(largeur, 1080);
-            tester.view.devicePixelRatio = 1.0;
-            addTearDown(tester.view.resetPhysicalSize);
-            addTearDown(tester.view.resetDevicePixelRatio);
-            await _pomper(
-              tester,
-              const MessagerieListeScreen(),
-              admin: admin,
-              theme:
-                  admin
-                      ? AppTheme.themeAdmin(AppTheme.theme)
-                      : AppTheme.themeMembre(AppTheme.theme),
-            );
-            final titre = _titreCorps(tester);
-            final rectTitre = tester.getRect(find.byWidget(titre.widget));
-            final rectCompteur = tester.getRect(
-              find.textContaining('conversations'),
-            );
-            // Une seule ligne : même centre vertical, compteur à
-            // droite du titre, ni l'un ni l'autre écrasé en
-            // colonne lettre par lettre.
-            expect(
-              (rectTitre.center.dy - rectCompteur.center.dy).abs(),
-              lessThan(3),
-            );
-            expect(rectCompteur.left, greaterThan(rectTitre.left));
-            expect(rectTitre.width, greaterThan(50));
-            expect(rectCompteur.width, greaterThan(50));
-            // Une ligne : le titre tient sur une ligne, pas deux.
-            expect(rectTitre.height, lessThanOrEqualTo(22));
-            // Pas de vide au-dessus de la carte : la carte
-            // blanche (recherche) suit l'en-tête de près.
-            final carte = tester.getRect(
-              find
-                  .ancestor(
-                    of: find.byType(TextField).first,
-                    matching: find.byWidgetPredicate(
-                      (w) =>
-                          w is Container &&
-                          w.decoration is BoxDecoration &&
-                          (w.decoration as BoxDecoration).color ==
-                              Colors.white,
-                    ),
-                  )
-                  .first,
-            );
-            expect(carte.top - rectTitre.top, lessThan(100));
-            expect(find.text('+ Nouveau'), findsOneWidget);
-            expect(tester.takeException(), isNull);
-          },
-        );
+        testWidgets('${admin ? 'admin' : 'membre'} ${largeur.toInt()} px', (
+          tester,
+        ) async {
+          tester.view.physicalSize = Size(largeur, 1080);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          await _pomper(
+            tester,
+            const MessagerieListeScreen(),
+            admin: admin,
+            theme:
+                admin
+                    ? AppTheme.themeAdmin(AppTheme.theme)
+                    : AppTheme.themeMembre(AppTheme.theme),
+          );
+          expect(find.text('Messagerie'), findsWidgets);
+          expect(find.textContaining('conversations'), findsOneWidget);
+          expect(find.byTooltip('Nouveau message'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
       }
     }
   });
 
-  group('Tiroir admin, en-tête blanche', () {
-    testWidgets('fond blanc sur la zone d’en-tête', (tester) async {
+  group('Menu admin, fond blanc', () {
+    testWidgets('fond blanc, aucun tiroir', (tester) async {
       final api = await _connecter(tester);
-      final cle = GlobalKey<ScaffoldState>();
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -166,47 +119,19 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.themeAdmin(AppTheme.theme),
-            home: Scaffold(
-              key: cle,
-              drawer: TiroirCourt(onAller: (_) {}),
-              body: const SizedBox.shrink(),
-            ),
+            home: const Scaffold(body: MenuAdminScreen()),
           ),
         ),
       );
       await tester.pump();
-      cle.currentState!.openDrawer();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        tester.widget<Drawer>(find.byType(Drawer)).backgroundColor,
-        Colors.white,
-      );
-      // La zone d'en-tête (avatar, nom, Église mère) porte son
-      // propre fond blanc, elle ne dépend plus du tiroir.
-      final entete = tester.widget<Container>(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Container &&
-              w.padding == const EdgeInsets.fromLTRB(16, 48, 16, 16),
-        ),
-      );
-      expect(entete.color, Colors.white);
-      // Les cartes de section restent blanches.
-      final cartes = find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == Colors.white &&
-            (w.decoration as BoxDecoration).borderRadius ==
-                BorderRadius.circular(16),
-      );
-      expect(cartes, findsWidgets);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.text('À traiter'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
-  group('Mon abonnement, violet #2D0A5E', () {
+  group('Mon abonnement, identité lot 1', () {
     testWidgets('barre 1 an et bandeau IMPORTANT', (tester) async {
       await _pomper(tester, const AbonnementScreen());
       // Deux fonds violets #2D0A5E sur l'écran : la barre de
@@ -233,10 +158,7 @@ void main() {
             )
             .first,
       );
-      expect(
-        (barre.decoration as BoxDecoration).color,
-        PaletteAdmin.violet,
-      );
+      expect((barre.decoration as BoxDecoration).color, PaletteAdmin.violet);
       final bandeau = tester.widget<Container>(
         find
             .ancestor(
@@ -251,18 +173,14 @@ void main() {
             )
             .first,
       );
-      expect(
-        (bandeau.decoration as BoxDecoration).color,
-        PaletteAdmin.violet,
-      );
+      expect((bandeau.decoration as BoxDecoration).color, PaletteAdmin.violet);
       // Plus aucun fond #2A0059 sur l'écran.
       expect(
         find.byWidgetPredicate(
           (w) =>
               w is Container &&
               w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).color ==
-                  AppTheme.violetProfond,
+              (w.decoration as BoxDecoration).color == const Color(0xFF2A0059),
         ),
         findsNothing,
       );

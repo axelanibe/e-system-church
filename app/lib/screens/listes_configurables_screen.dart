@@ -35,8 +35,7 @@ const _types = [
   'departement',
 ];
 
-class _ListesConfigurablesScreenState
-    extends State<ListesConfigurablesScreen> {
+class _ListesConfigurablesScreenState extends State<ListesConfigurablesScreen> {
   String _type = 'role';
   late Future<List<ListeConfigurable>> _future;
 
@@ -46,20 +45,18 @@ class _ListesConfigurablesScreenState
     _future = _load();
   }
 
-  Future<List<ListeConfigurable>> _load() => context
-      .read<AppState>()
-      .api
-      .getListesConfigurables(type: _type);
+  Future<List<ListeConfigurable>> _load() =>
+      context.read<AppState>().api.getListesConfigurables(type: _type);
 
   void _refresh() => setState(() => _future = _load());
 
   String _titreType(String type, T12Strings t) => switch (type) {
-        'categorie_depense' => t.categoriesDepense,
-        'categorie_recette' => t.categoriesRecette,
-        'statut_membre' => t.statutsMembre,
-        'departement' => t.departements,
-        _ => t.roles,
-      };
+    'categorie_depense' => t.categoriesDepense,
+    'categorie_recette' => t.categoriesRecette,
+    'statut_membre' => t.statutsMembre,
+    'departement' => t.departements,
+    _ => t.roles,
+  };
 
   Future<void> _creer() async {
     final t = T12Strings(context.read<PreferencesLocales>().estAnglais);
@@ -71,25 +68,31 @@ class _ListesConfigurablesScreenState
       title: t.ajouterLibelle,
       saveLabel: t.enregistrer,
       fields: [
-        dialogTextField(
-            controller: libelleController, label: '${t.libelle} *'),
+        dialogTextField(controller: libelleController, label: '${t.libelle} *'),
         if (_type == 'role')
           StatefulBuilder(
-            builder: (context, setDialogState) =>
-                DropdownButtonFormField<String>(
-              initialValue: niveau,
-              decoration: InputDecoration(labelText: t.niveau),
-              items: const [
-                DropdownMenuItem(
-                    value: 'admin_eglise', child: Text('Administrateur')),
-                DropdownMenuItem(value: 'tresorier', child: Text('Trésorier')),
-                DropdownMenuItem(
-                    value: 'responsable_culte',
-                    child: Text('Responsable du culte')),
-                DropdownMenuItem(value: 'membre', child: Text('Membre')),
-              ],
-              onChanged: (v) => setDialogState(() => niveau = v ?? 'membre'),
-            ),
+            builder:
+                (context, setDialogState) => DropdownButtonFormField<String>(
+                  initialValue: niveau,
+                  decoration: InputDecoration(labelText: t.niveau),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'admin_eglise',
+                      child: Text('Administrateur'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'tresorier',
+                      child: Text('Trésorier'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'responsable_culte',
+                      child: Text('Responsable du culte'),
+                    ),
+                    DropdownMenuItem(value: 'membre', child: Text('Membre')),
+                  ],
+                  onChanged:
+                      (v) => setDialogState(() => niveau = v ?? 'membre'),
+                ),
           ),
       ],
       isValid: () => libelleController.text.trim().length >= 2,
@@ -101,18 +104,19 @@ class _ListesConfigurablesScreenState
         );
         if (mounted) {
           _refresh();
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(t.enregistre)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(t.enregistre)));
         }
       },
     );
   }
 
   Future<void> _basculerArchive(ListeConfigurable item) async {
-    await context
-        .read<AppState>()
-        .api
-        .updateListeConfigurable(item.id, archive: !item.archive);
+    await context.read<AppState>().api.updateListeConfigurable(
+      item.id,
+      archive: !item.archive,
+    );
     _refresh();
   }
 
@@ -120,20 +124,21 @@ class _ListesConfigurablesScreenState
     final t = T12Strings(context.read<PreferencesLocales>().estAnglais);
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(item.libelle),
-        content: Text(t.confirmer),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(t.annuler),
+      builder:
+          (context) => AlertDialog(
+            title: Text(item.libelle),
+            content: Text(t.confirmer),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(t.annuler),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(t.confirmer),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(t.confirmer),
-          ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     await context.read<AppState>().api.deleteListeConfigurable(item.id);
@@ -164,17 +169,17 @@ class _ListesConfigurablesScreenState
             ],
           ),
         ),
-        floatingActionButton: null,
         body: TabBarView(
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            for (final _ in _types) _ListeTab(
-              future: _future,
-              onRefresh: _refresh,
-              onCreer: _creer,
-              onBasculerArchive: _basculerArchive,
-              onSupprimer: _supprimer,
-            ),
+            for (final _ in _types)
+              _ListeTab(
+                future: _future,
+                onRefresh: _refresh,
+                onCreer: _creer,
+                onBasculerArchive: _basculerArchive,
+                onSupprimer: _supprimer,
+              ),
             const _SeuilsTab(),
           ],
         ),
@@ -223,12 +228,13 @@ class _ListeTab extends StatelessWidget {
               }
               if (snapshot.hasError) {
                 return AppError(
-                    message: t.erreurChargement, onRetry: onRefresh);
+                  message: t.erreurChargement,
+                  onRetry: onRefresh,
+                );
               }
               final items = snapshot.data ?? const [];
               if (items.isEmpty) {
-                return EmptyState(
-                    icon: Icons.list_outlined, message: t.vide);
+                return EmptyState(icon: Icons.list_outlined, message: t.vide);
               }
               return RefreshIndicator(
                 onRefresh: () async => onRefresh(),
@@ -240,27 +246,33 @@ class _ListeTab extends StatelessWidget {
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
-                        leading: const Icon(Icons.label_outline,
-                            color: PaletteAdmin.or),
-                        title: Text(item.libelle,
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: item.niveau == null
-                            ? null
-                            : Text(item.niveau!),
+                        leading: const Icon(
+                          Icons.label_outline,
+                          color: PaletteAdmin.or,
+                        ),
+                        title: Text(
+                          item.libelle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle:
+                            item.niveau == null ? null : Text(item.niveau!),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (item.archive)
                               StatusChip(
-                                  label: t.archive,
-                                  color: PaletteAdmin.ambre),
+                                label: t.archive,
+                                color: PaletteAdmin.ambre,
+                              ),
                             IconButton(
-                              icon: Icon(item.archive
-                                  ? Icons.unarchive_outlined
-                                  : Icons.archive_outlined),
-                              tooltip: item.archive
-                                  ? t.desarchiver
-                                  : t.archiver,
+                              icon: Icon(
+                                item.archive
+                                    ? Icons.unarchive_outlined
+                                    : Icons.archive_outlined,
+                              ),
+                              tooltip:
+                                  item.archive ? t.desarchiver : t.archiver,
                               onPressed: () => onBasculerArchive(item),
                             ),
                             IconButton(
@@ -328,16 +340,16 @@ class _SeuilsTabState extends State<_SeuilsTab> {
     final inactivite = int.tryParse(_inactiviteController.text) ?? 4;
     final baisse = int.tryParse(_baisseController.text) ?? 30;
     await context.read<AppState>().api.saveParametres(
-          montantDimeSuggere:
-              dimeTexte.isEmpty ? null : int.tryParse(dimeTexte),
-          effacerDimeSuggere: dimeTexte.isEmpty,
-          transparenceVisibleMembres: _transparence,
-          seuilInactiviteSemaines: inactivite,
-          seuilBaisseContributionsPct: baisse,
-        );
+      montantDimeSuggere: dimeTexte.isEmpty ? null : int.tryParse(dimeTexte),
+      effacerDimeSuggere: dimeTexte.isEmpty,
+      transparenceVisibleMembres: _transparence,
+      seuilInactiviteSemaines: inactivite,
+      seuilBaisseContributionsPct: baisse,
+    );
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(t.enregistre)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(t.enregistre)));
   }
 
   @override
@@ -351,9 +363,12 @@ class _SeuilsTabState extends State<_SeuilsTab> {
         }
         if (snapshot.hasError || snapshot.data == null) {
           return AppError(
-              message: t.erreurChargement,
-              onRetry: () => setState(
-                  () => _future = context.read<AppState>().api.getParametres()));
+            message: t.erreurChargement,
+            onRetry:
+                () => setState(
+                  () => _future = context.read<AppState>().api.getParametres(),
+                ),
+          );
         }
         _remplir(snapshot.data!);
         return ListView(

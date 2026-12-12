@@ -2,20 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../config/app_theme.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
+import '../models/presences.dart';
+import '../models/rsvp.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/liste_avec_fab.dart';
 import '../widgets/dialog_helpers.dart';
-import 'medias_screen.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/lot4_esc.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/vitrine_esc.dart';
+import 'checkin_enfants_screen.dart';
+import 'presences_screen.dart';
 import 'rapports_culte_activite_screen.dart';
 
-/// Module 2 — Cultes et programmes : types de culte, cultes (avec ordre
-/// du culte en détail) et événements spéciaux.
-/// Nom du jour de la semaine (0 = dimanche … 6 = samedi).
+/// Demande de segment pour CultesScreen, segment cible et numéro
+/// de série. 0 Cultes, 1 Présences, 2 Enfants.
+typedef DemandeSegmentCultes = ({int segment, int serie});
+
+/// Nom du jour de la semaine, 0 dimanche, 6 samedi.
 String _nomJour(int jour) {
   const noms = [
     'Dimanche',
@@ -29,19 +38,33 @@ String _nomJour(int jour) {
   return (jour >= 0 && jour < noms.length) ? noms[jour] : 'Jour $jour';
 }
 
+/// Cultes, lot 4. Trois segments, Cultes, Présences, Enfants.
+/// Liste plate des cultes réels, recherche pilule, plus gris en
+/// haut à droite pour créer un culte, trois points pour les
+/// actions secondaires, types, événements, export et médias.
+/// Détail avec programme, modérateur et participants réels.
+/// Présences et check-in enfants vivent dans leurs segments,
+/// logique existante préservée. Lecture seule, aucune écriture.
 class CultesScreen extends StatefulWidget {
-  const CultesScreen({super.key});
+  final int segmentInitial;
+  final bool afficheRetour;
+  final ValueNotifier<DemandeSegmentCultes?>? demandeSegment;
+
+  const CultesScreen({
+    super.key,
+    this.segmentInitial = 0,
+    this.afficheRetour = false,
+    this.demandeSegment,
+  });
 
   @override
   State<CultesScreen> createState() => _CultesScreenState();
 }
 
 class _CultesScreenState extends State<CultesScreen> {
-  int _tab = 0;
-  // Un bool par onglet : le FAB se masque quand l'onglet courant est vide.
-  final List<bool> _ongletVide = [false, false, false];
-  final _searchController = TextEditingController();
-  String _query = '';
+  late int _segment;
+  final _rechercheController = TextEditingController();
+  String _requete = '';
 
   late Future<List<Culte>> _cultesFuture;
   late Future<List<CulteType>> _typesFuture;
@@ -50,51 +73,43 @@ class _CultesScreenState extends State<CultesScreen> {
   @override
   void initState() {
     super.initState();
+    _segment = widget.segmentInitial.clamp(0, 2);
+    widget.demandeSegment?.addListener(_appliquerDemande);
+    _appliquerDemande();
     _refreshAll();
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    widget.demandeSegment?.removeListener(_appliquerDemande);
+    _rechercheController.dispose();
     super.dispose();
+  }
+
+  void _appliquerDemande() {
+    final demande = widget.demandeSegment?.value;
+    if (demande == null) return;
+    final segment = demande.segment.clamp(0, 2);
+    if (segment != _segment && mounted) {
+      setState(() => _segment = segment);
+    } else {
+      _segment = segment;
+    }
   }
 
   void _refreshAll() {
     final api = context.read<AppState>().api;
-    setState(() {
-      _cultesFuture = api.getCultes();
-      _typesFuture = api.getCulteTypes();
-      _evenementsFuture = api.getEvenementsSpeciaux();
-    });
+    _cultesFuture = api.getCultes();
+    _typesFuture = api.getCulteTypes();
+    _evenementsFuture = api.getEvenementsSpeciaux();
   }
 
   void _refresh() {
-    final api = context.read<AppState>().api;
-    setState(() {
-      if (_tab == 0) _cultesFuture = api.getCultes();
-      if (_tab == 1) _typesFuture = api.getCulteTypes();
-      if (_tab == 2) _evenementsFuture = api.getEvenementsSpeciaux();
-    });
-  }
-
-  Future<void> _deleteCulte(Culte culte) async {
-    final confirmed = await confirmDelete(
-      context,
-      'Supprimer définitivement le culte « ${culte.titre} » ?',
-    );
-    if (!confirmed) return;
-    if (!mounted) return;
-    try {
-      await context.read<AppState>().api.deleteCulte(culte.id);
-      if (mounted) showSuccess(context, 'Culte supprimé.');
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
+    setState(_refreshAll);
   }
 
   bool _matches(String text) =>
-      _query.isEmpty || text.toLowerCase().contains(_query.toLowerCase());
+      _requete.isEmpty || text.toLowerCase().contains(_requete);
 
   String? _opt(TextEditingController c) {
     final v = c.text.trim();
@@ -130,12 +145,12 @@ class _CultesScreenState extends State<CultesScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createCulteType(
-                nom: nomController.text.trim(),
-                jourSemaine: int.tryParse(jourController.text.trim()),
-                heureDebut: _opt(heureController),
-                dureeMinutes: int.tryParse(dureeController.text.trim()),
-                lieu: _opt(lieuController),
-              );
+            nom: nomController.text.trim(),
+            jourSemaine: int.tryParse(jourController.text.trim()),
+            heureDebut: _opt(heureController),
+            dureeMinutes: int.tryParse(dureeController.text.trim()),
+            lieu: _opt(lieuController),
+          );
           if (mounted) showSuccess(context, 'Type de culte créé.');
           _refresh();
         } catch (e) {
@@ -145,9 +160,6 @@ class _CultesScreenState extends State<CultesScreen> {
     );
   }
 
-  Future<void> _createCulte() async {
-    await ouvrirNouveauCulte(context, onCree: _refresh);
-  }
   Future<void> _createEvenement() async {
     final api = context.read<AppState>().api;
     final titreController = TextEditingController();
@@ -157,12 +169,11 @@ class _CultesScreenState extends State<CultesScreen> {
     final lieuController = TextEditingController();
     String? responsableNom;
     String type = 'autre';
-    // Membres de la base, pour « choisir ou créer » le responsable.
     List<Member> membres = [];
     try {
-      membres = (await api.getMembers(limit: 100)).membres;
+      membres = await chargerTousMembres(api);
     } catch (_) {
-      // La liste est facultative : le nom libre suffit.
+      // La liste est facultative, le nom libre suffit.
     }
     if (!mounted) return;
     await showCreateDialog(
@@ -192,9 +203,15 @@ class _CultesScreenState extends State<CultesScreen> {
           aide: 'Ex. Mariage de Koné et Yao',
         ),
         dialogDateField(
-            context: context, controller: debutController, label: 'Date de début *'),
+          context: context,
+          controller: debutController,
+          label: 'Date de début *',
+        ),
         dialogDateField(
-            context: context, controller: finController, label: 'Date de fin'),
+          context: context,
+          controller: finController,
+          label: 'Date de fin',
+        ),
         dialogTextField(
           controller: descriptionController,
           label: 'Description',
@@ -212,28 +229,31 @@ class _CultesScreenState extends State<CultesScreen> {
           onCreerMembre: creerMembreSurPlace(api),
           onMembreCree: (m) => membres.add(m),
           label: 'Responsable',
-          aide: 'Choisissez un membre de la base, créez-le s’il n’y est '
+          aide:
+              'Choisissez un membre de la base, créez-le s’il n’y est '
               'pas, ou tapez un nom.',
         ),
       ],
-      isValid: () =>
-          titreController.text.trim().length >= 2 &&
-          debutController.text.trim().isNotEmpty,
+      isValid:
+          () =>
+              titreController.text.trim().length >= 2 &&
+              debutController.text.trim().isNotEmpty,
       messageInvalide:
           'Entrez un titre (2 lettres au minimum) et une date de début.',
       onSave: () async {
         try {
           await context.read<AppState>().api.createEvenementSpecial(
-                type: type,
-                titre: titreController.text.trim(),
-                dateDebut: debutController.text.trim(),
-                dateFin: finController.text.trim().isEmpty
+            type: type,
+            titre: titreController.text.trim(),
+            dateDebut: debutController.text.trim(),
+            dateFin:
+                finController.text.trim().isEmpty
                     ? null
                     : finController.text.trim(),
-                description: _opt(descriptionController),
-                lieu: _opt(lieuController),
-                responsable: responsableNom,
-              );
+            description: _opt(descriptionController),
+            lieu: _opt(lieuController),
+            responsable: responsableNom,
+          );
           if (mounted) showSuccess(context, 'Événement créé.');
           _refresh();
         } catch (e) {
@@ -243,13 +263,9 @@ class _CultesScreenState extends State<CultesScreen> {
     );
   }
 
-  /// Export PDF de la liste des cultes avec présences : même mécanisme
-  /// de partage que les attestations (SharePlus). Tous les rôles de
-  /// l'église peuvent l'utiliser, comme la lecture des cultes.
   Future<void> _exporterCultesPdf() async {
     try {
-      final bytes =
-          await context.read<AppState>().api.exporterCultesPdf();
+      final bytes = await context.read<AppState>().api.exporterCultesPdf();
       final fileName =
           'cultes-${DateTime.now().toIso8601String().substring(0, 10)}.pdf';
       await SharePlus.instance.share(
@@ -266,48 +282,113 @@ class _CultesScreenState extends State<CultesScreen> {
     }
   }
 
-  Widget _cultesTab() {
-    return Column(
-      children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher un culte',
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: _exporterCultesPdf,
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Exporter en PDF', style: TextStyle(fontSize: 13.5)),
+  Future<void> _ouvrirPoints(bool lectureSeule) async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Cultes',
+      builder: (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!lectureSeule)
+              LignePlateEsc(
+                icone: 'calendar-plus',
+                titre: 'Nouveau type de culte',
+                onTap: () => Navigator.of(sheetContext).pop('type'),
+              ),
+            if (!lectureSeule)
+              LignePlateEsc(
+                icone: 'calendar-days',
+                titre: 'Nouvel événement spécial',
+                onTap: () => Navigator.of(sheetContext).pop('evenement'),
+              ),
+            LignePlateEsc(
+              icone: 'download',
+              titre: 'Exporter en PDF',
+              sousTitre: 'Cultes et présences',
+              separateur: false,
+              onTap: () => Navigator.of(sheetContext).pop('export'),
+            ),
+          ],
+        );
+      },
+    );
+    if (!mounted || choix == null) return;
+    switch (choix) {
+      case 'type':
+        await _createType();
+      case 'evenement':
+        await _createEvenement();
+      case 'export':
+        await _exporterCultesPdf();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final lectureSeule = state.lectureSeule;
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TitreEcranLot4(
+                  titre: 'Cultes',
+                  afficheRetour: widget.afficheRetour,
+                  tooltipPlus: 'Nouveau culte',
+                  onPlus:
+                      _segment == 0 && !lectureSeule
+                          ? () => ouvrirNouveauCulte(context, onCree: _refresh)
+                          : null,
+                  onPoints:
+                      _segment == 0 ? () => _ouvrirPoints(lectureSeule) : null,
+                ),
+                const SizedBox(height: 16),
+                SegmentsEsc(
+                  libelles: const ['Cultes', 'Présences', 'Enfants'],
+                  index: _segment,
+                  onChanged: (i) => setState(() => _segment = i),
+                ),
+              ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Card(
-            child: ListTile(
-              leading: const Icon(Icons.library_books_outlined),
-              title: const Text('Médias & bibliothèque', style: TextStyle(fontSize: 13.5)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const MediasScreen(),
-                  ),
-                );
-              },
-            ),
+          Expanded(
+            child: switch (_segment) {
+              1 => const ContenuPresences(),
+              2 => const ContenuCheckinEnfants(),
+              _ => _segmentCultes(lectureSeule),
+            },
           ),
-        ),
-        Expanded(
-          child: FutureBuilder<List<Culte>>(
+        ],
+      ),
+    );
+  }
+
+  Widget _segmentCultes(bool lectureSeule) {
+    return RefreshIndicator(
+      onRefresh: () async => _refresh(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          RecherchePiluleEsc(
+            controller: _rechercheController,
+            hint: 'Rechercher un culte',
+            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
+          ),
+          FutureBuilder<List<Culte>>(
             future: _cultesFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
+                return const Padding(
+                  padding: EdgeInsets.only(top: 24),
+                  child: AppLoading(),
+                );
               }
               if (snapshot.hasError) {
                 return AppError(
@@ -315,85 +396,59 @@ class _CultesScreenState extends State<CultesScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((c) => _matches(c.titre))
-                  .toList();
-              if (items.isEmpty != _ongletVide[0]) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _ongletVide[0] != items.isEmpty) {
-                    setState(() => _ongletVide[0] = items.isEmpty);
-                  }
-                });
-              }
+              final tous = snapshot.data!;
+              final items =
+                  tous
+                      .where(
+                        (c) =>
+                            _matches(c.titre) ||
+                            _matches(c.orateur ?? '') ||
+                            _matches(c.moderateur ?? '') ||
+                            _matches(c.theme ?? ''),
+                      )
+                      .toList();
               if (items.isEmpty) {
-                return EmptyState(
-                  icon: Icons.event_outlined,
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucun culte planifié.'
-                      : 'Aucun culte ne correspond à la recherche.',
-                  actionLabel: 'Planifier un culte',
-                  onAction: () async {
-                    if (mounted) await _createCulte();
-                  },
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: EtatVideEsc(
+                    message:
+                        tous.isEmpty
+                            ? 'Aucun culte planifié.'
+                            : 'Aucun culte ne correspond à la recherche.',
+                  ),
                 );
               }
-              return ListeAvecFab(
-                child: RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final culte = items[index];
-                      return ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.event_outlined),
-                        ),
-                        title: Text(culte.titre, style: const TextStyle(fontSize: 13.5)),
-                        subtitle: Text(
-                          '${afficherDateTimeSansDecalage(culte.dateHeure)}'
-                          '${culte.lieu != null ? ' · ${culte.lieu}' : ''}'
-                          '${culte.orateur != null ? ' · ${culte.orateur}' : ''}'
-                          '${culte.theme != null ? ' · ${culte.theme}' : ''}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              tooltip: 'Supprimer',
-                              onPressed: () => _deleteCulte(culte),
-                            ),
-                            const Icon(Icons.chevron_right),
-                          ],
-                        ),
-                        onTap: () => Navigator.of(context).push(
+              return Column(
+                children: [
+                  CompteLignesEsc(texte: pluriel(items.length, 'culte')),
+                  for (final culte in items)
+                    LigneValeurEsc(
+                      icone: 'church',
+                      titre: culte.titre,
+                      sousTitre: [
+                        afficherDateTimeSansDecalage(culte.dateHeure),
+                        if ((culte.lieu ?? '').isNotEmpty) culte.lieu!,
+                        if ((culte.orateur ?? '').isNotEmpty)
+                          'Conducteur : ${culte.orateur}',
+                        if ((culte.moderateur ?? '').isNotEmpty)
+                          'Modérateur : ${culte.moderateur}',
+                        if ((culte.theme ?? '').isNotEmpty) culte.theme!,
+                      ].join(' · '),
+                      onTap: () async {
+                        await Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => CulteDetailScreen(culte: culte),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                        );
+                        if (mounted) _refresh();
+                      },
+                    ),
+                ],
               );
             },
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _typesTab() {
-    return Column(
-      children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher un type de culte',
-        ),
-        Expanded(
-          child: FutureBuilder<List<CulteType>>(
+          const TitreSectionEsc(titre: 'Types de cultes'),
+          FutureBuilder<List<CulteType>>(
             future: _typesFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -405,67 +460,30 @@ class _CultesScreenState extends State<CultesScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((t) => _matches(t.nom))
-                  .toList();
-              if (items.isEmpty != _ongletVide[1]) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _ongletVide[1] != items.isEmpty) {
-                    setState(() => _ongletVide[1] = items.isEmpty);
-                  }
-                });
+              final types =
+                  snapshot.data!.where((t) => _matches(t.nom)).toList();
+              if (types.isEmpty) {
+                return const EtatVideEsc(message: 'Aucun type de culte.');
               }
-              if (items.isEmpty) {
-                return EmptyState(
-                  icon: Icons.category_outlined,
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucun type de culte.'
-                      : 'Aucun type ne correspond à la recherche.',
-                  actionLabel: 'Créer un type de culte',
-                  onAction: _createType,
-                );
-              }
-              return ListeAvecFab(
-                child: RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final t = items[index];
-                      return ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.category_outlined),
-                        ),
-                        title: Text(t.nom, style: const TextStyle(fontSize: 13.5)),
-                        subtitle: Text(
-                          '${t.jourSemaine != null ? _nomJour(t.jourSemaine!) : '—'}'
-                          '${t.heureDebut != null ? ' · ${t.heureDebut}' : ''}'
-                          '${t.dureeMinutes != null ? ' · ${t.dureeMinutes} min' : ''}'
-                          '${t.lieu != null ? ' · ${t.lieu}' : ''}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+              return Column(
+                children: [
+                  for (final t in types)
+                    LigneValeurEsc(
+                      icone: 'calendar-clock',
+                      titre: t.nom,
+                      sousTitre: [
+                        if (t.jourSemaine != null) _nomJour(t.jourSemaine!),
+                        if ((t.heureDebut ?? '').isNotEmpty) t.heureDebut!,
+                        if (t.dureeMinutes != null) '${t.dureeMinutes} min',
+                        if ((t.lieu ?? '').isNotEmpty) t.lieu!,
+                      ].join(' · '),
+                    ),
+                ],
               );
             },
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _evenementsTab() {
-    return Column(
-      children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher un événement',
-        ),
-        Expanded(
-          child: FutureBuilder<List<EvenementSpecial>>(
+          const TitreSectionEsc(titre: 'Événements spéciaux'),
+          FutureBuilder<List<EvenementSpecial>>(
             future: _evenementsFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -477,134 +495,58 @@ class _CultesScreenState extends State<CultesScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((e) => _matches(e.titre))
-                  .toList();
-              if (items.isEmpty != _ongletVide[2]) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _ongletVide[2] != items.isEmpty) {
-                    setState(() => _ongletVide[2] = items.isEmpty);
-                  }
-                });
+              final evenements =
+                  snapshot.data!.where((e) => _matches(e.titre)).toList();
+              if (evenements.isEmpty) {
+                return const EtatVideEsc(message: 'Aucun événement spécial.');
               }
-              if (items.isEmpty) {
-                return EmptyState(
-                  icon: Icons.celebration_outlined,
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucun événement spécial.'
-                      : 'Aucun événement ne correspond à la recherche.',
-                  actionLabel: 'Créer un événement',
-                  onAction: _createEvenement,
-                );
-              }
-              return ListeAvecFab(
-                child: RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final e = items[index];
-                      return ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.celebration_outlined),
-                        ),
-                        title: Text(e.titre, style: const TextStyle(fontSize: 13.5)),
-                        subtitle: Text(
-                          '${e.typeLabel} · ${afficherDate(e.dateDebut)}'
-                          '${e.lieu != null ? ' · ${e.lieu}' : ''}'
-                          '${e.responsable != null ? ' · ${e.responsable}' : ''}',
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+              return Column(
+                children: [
+                  for (final e in evenements)
+                    LigneValeurEsc(
+                      icone: 'calendar-days',
+                      titre: e.titre,
+                      sousTitre: [
+                        e.typeLabel,
+                        afficherDate(e.dateDebut),
+                        if ((e.lieu ?? '').isNotEmpty) e.lieu!,
+                        if ((e.responsable ?? '').isNotEmpty) e.responsable!,
+                      ].join(' · '),
+                    ),
+                ],
               );
             },
           ),
-        ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Cultes'),
-          bottom: TabBar(
-            labelStyle: const TextStyle(fontSize: 13.5),
-            unselectedLabelStyle: const TextStyle(fontSize: 13.5),
-            isScrollable: true,
-            onTap: (i) => setState(() {
-              _tab = i;
-              _query = '';
-              _searchController.clear();
-            }),
-            tabs: const [
-              Tab(text: 'Cultes'),
-              Tab(text: 'Types'),
-              Tab(text: 'Événements'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [_cultesTab(), _typesTab(), _evenementsTab()],
-        ),
-        floatingActionButton: _ongletVide[_tab]
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () async {
-                  if (_tab == 0) {
-                    await _createCulte();
-                  } else if (_tab == 1) {
-                    await _createType();
-                  } else {
-                    await _createEvenement();
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: Text(
-                  _tab == 0
-                      ? 'Nouveau culte'
-                      : _tab == 1
-                          ? 'Nouveau type'
-                          : 'Nouvel événement',
-                  style: const TextStyle(fontSize: 13.5),
-                ),
-              ),
+        ],
       ),
     );
   }
 }
 
-/// Formulaire « Nouveau culte » (maquette, écran 26) : Date et Heure
-/// séparées, Lieu, Conducteur choisi dans la liste des membres
-/// (obligatoire, son nom est stocké dans le champ `orateur` existant :
-/// le Conducteur EST l'orateur, aucun second champ Orateur),
-/// Thème facultatif (texte libre, champ `theme` existant),
-/// Modérateur facultatif choisi dans la liste des membres
-/// (migration 045, champ `moderateur`),
-/// bouton « Créer le culte ». Pas de champ Titre dans la maquette :
-/// le titre est dérivé du jour (« Culte du dimanche »), le serveur
-/// l'exige. Pas de champ Programme : ni le modèle de culte ni le
-/// serveur n'ont de champ pour le porter, il n'est pas inventé.
-/// Ouvert directement par l'action rapide « Nouveau culte » comme par
-/// le FAB de l'écran liste : il ne passe jamais par l'écran liste.
-Future<void> ouvrirNouveauCulte(BuildContext context,
-    {VoidCallback? onCree}) async {
+/// Formulaire « Nouveau culte ». Date et heure séparées, lieu,
+/// conducteur choisi dans la liste des membres, obligatoire, son
+/// nom est stocké dans le champ orateur existant, thème
+/// facultatif, modérateur facultatif. Membres chargés par pages
+/// de 100. Titre dérivé du jour, le serveur l'exige.
+Future<void> ouvrirNouveauCulte(
+  BuildContext context, {
+  VoidCallback? onCree,
+}) async {
+  if (context.read<AppState>().lectureSeule) {
+    showApiError(
+      context,
+      'Lecture seule, la création est bloquée pendant l’essai expiré.',
+    );
+    return;
+  }
   final api = context.read<AppState>().api;
   List<Member> membres;
   try {
-    membres = (await api.getMembers(limit: 100)).membres;
+    membres = await chargerTousMembres(api);
   } catch (e) {
     if (context.mounted) showApiError(context, e);
     return;
   }
-  // Plus de blocage quand la base est vide (Tranche Formulaires P0) :
-  // le conducteur se crée sur place, dans le dialogue.
   if (!context.mounted) return;
   final dateController = TextEditingController();
   final heureController = TextEditingController();
@@ -617,23 +559,19 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
     title: 'Nouveau culte',
     saveLabel: 'Créer le culte',
     fields: [
-      const Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Text(
-          'Programmer un culte : date, heure, lieu, conducteur, thème et '
-          'modérateur.',
-          style: TextStyle(fontSize: 12.5),
-        ),
-      ),
       mentionChampsObligatoires,
       dialogDateField(
-          context: context, controller: dateController, label: 'Date *'),
+        context: context,
+        controller: dateController,
+        label: 'Date *',
+      ),
       dialogTimeField(controller: heureController, label: 'Heure *'),
       dialogTextField(
-          controller: lieuController,
-          label: 'Lieu *',
-          hintText: 'Lieu du culte',
-          aide: 'Ex. Temple principal'),
+        controller: lieuController,
+        label: 'Lieu *',
+        hintText: 'Lieu du culte',
+        aide: 'Ex. Temple principal',
+      ),
       dialogTextField(
         controller: themeController,
         label: 'Thème',
@@ -648,7 +586,8 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
         onMembreCree: (m) => membres.add(m),
         label: 'Conducteur',
         obligatoire: true,
-        aide: 'Qui conduit ce culte ? Choisissez un membre de la base, '
+        aide:
+            'Qui conduit ce culte ? Choisissez un membre de la base, '
             'ou créez-le sur place s’il n’y est pas encore.',
       ),
       ChampMembreChoisirCreer(
@@ -658,34 +597,37 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
         onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => membres.add(m),
         label: 'Modérateur',
-        aide: 'Qui modère ce culte ? Facultatif, choisissez un membre '
+        aide:
+            'Qui modère ce culte ? Facultatif, choisissez un membre '
             'de la base, ou créez-le sur place s’il n’y est pas encore.',
       ),
     ],
-    isValid: () =>
-        dateController.text.trim().isNotEmpty &&
-        heureController.text.trim().isNotEmpty &&
-        lieuController.text.trim().isNotEmpty &&
-        conducteurId != null,
+    isValid:
+        () =>
+            dateController.text.trim().isNotEmpty &&
+            heureController.text.trim().isNotEmpty &&
+            lieuController.text.trim().isNotEmpty &&
+            conducteurId != null,
     messageInvalide:
         'Choisissez une date, une heure, un lieu et un conducteur.',
     onSave: () async {
       try {
         final date = parseDate(dateController.text.trim())!;
-        final conducteur =
-            membres.firstWhere((m) => m.id == conducteurId);
-        final moderateur = moderateurId == null
-            ? null
-            : membres.firstWhere((m) => m.id == moderateurId);
+        final conducteur = membres.firstWhere((m) => m.id == conducteurId);
+        final moderateur =
+            moderateurId == null
+                ? null
+                : membres.firstWhere((m) => m.id == moderateurId);
         await api.createCulte(
           titre: 'Culte du ${_nomJour(date.weekday % 7)}',
           dateHeure:
               '${dateController.text.trim()} ${heureController.text.trim()}',
           lieu: lieuController.text.trim(),
           orateur: conducteur.fullName,
-          theme: themeController.text.trim().isEmpty
-              ? null
-              : themeController.text.trim(),
+          theme:
+              themeController.text.trim().isEmpty
+                  ? null
+                  : themeController.text.trim(),
           moderateur: moderateur?.fullName,
         );
         if (context.mounted) showSuccess(context, 'Culte créé.');
@@ -697,7 +639,10 @@ Future<void> ouvrirNouveauCulte(BuildContext context,
   );
 }
 
-/// Détail d'un culte : ordre du culte avec ajout d'item.
+/// Détail d'un culte, lot 4. Informations réelles, programme,
+/// ordre du culte, participants pointés et confirmations, plus
+/// gris pour ajouter un élément, trois points pour le rapport
+/// et la suppression. Retour visible.
 class CulteDetailScreen extends StatefulWidget {
   final Culte culte;
 
@@ -708,33 +653,32 @@ class CulteDetailScreen extends StatefulWidget {
 }
 
 class _CulteDetailScreenState extends State<CulteDetailScreen> {
-  final _searchController = TextEditingController();
-  String _query = '';
-  late Future<List<OrdreCulteItem>> _future;
-
-  // La liste est-elle vide ? Sert à masquer le FAB quand l'état vide
-  // affiche déjà le bouton de création (un seul bouton, pas deux).
-  bool _listeVide = false;
+  final _rechercheController = TextEditingController();
+  String _requete = '';
+  late Future<List<OrdreCulteItem>> _programmeFuture;
+  late Future<List<Presence>> _presencesFuture;
+  late Future<RsvpListe> _rsvpFuture;
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    _charger();
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _rechercheController.dispose();
     super.dispose();
   }
 
-  Future<List<OrdreCulteItem>> _load() {
-    return context.read<AppState>().api.getOrdreCulte(widget.culte.id);
+  void _charger() {
+    final api = context.read<AppState>().api;
+    _programmeFuture = api.getOrdreCulte(widget.culte.id);
+    _presencesFuture = api.getPresences(culteId: widget.culte.id);
+    _rsvpFuture = api.getRsvpCulte(widget.culte.id);
   }
 
-  void _refresh() {
-    setState(() => _future = _load());
-  }
+  void _refresh() => setState(_charger);
 
   Future<void> _addItem() async {
     final titreController = TextEditingController();
@@ -744,7 +688,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
     final dureeController = TextEditingController();
     await showCreateDialog(
       context: context,
-      title: 'Ajouter un élément à l’ordre du culte',
+      title: 'Ajouter un élément au programme',
       saveLabel: 'Ajouter',
       fields: [
         dialogTextField(controller: titreController, label: 'Titre'),
@@ -754,9 +698,13 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
           keyboardType: TextInputType.number,
         ),
         dialogTextField(
-            controller: descriptionController, label: 'Description'),
+          controller: descriptionController,
+          label: 'Description',
+        ),
         dialogTextField(
-            controller: intervenantController, label: 'Intervenant'),
+          controller: intervenantController,
+          label: 'Intervenant',
+        ),
         dialogTextField(
           controller: dureeController,
           label: 'Durée en minutes',
@@ -767,18 +715,22 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createOrdreCulteItem(
-                culteId: widget.culte.id,
-                titre: titreController.text.trim(),
-                ordre: int.tryParse(ordreController.text.trim()) ?? 0,
-                description: descriptionController.text.trim().isEmpty
+            culteId: widget.culte.id,
+            titre: titreController.text.trim(),
+            ordre: int.tryParse(ordreController.text.trim()) ?? 0,
+            description:
+                descriptionController.text.trim().isEmpty
                     ? null
                     : descriptionController.text.trim(),
-                intervenant: intervenantController.text.trim().isEmpty
+            intervenant:
+                intervenantController.text.trim().isEmpty
                     ? null
                     : intervenantController.text.trim(),
-                dureeMinutes: int.tryParse(dureeController.text.trim()),
-              );
-          if (mounted) showSuccess(context, 'Élément ajouté à l’ordre du culte.');
+            dureeMinutes: int.tryParse(dureeController.text.trim()),
+          );
+          if (mounted) {
+            showSuccess(context, 'Élément ajouté au programme.');
+          }
           _refresh();
         } catch (e) {
           if (mounted) showApiError(context, e);
@@ -787,55 +739,214 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
     );
   }
 
+  Future<void> _deleteCulte() async {
+    final confirmed = await confirmDelete(
+      context,
+      'Supprimer définitivement le culte « ${widget.culte.titre} » ?',
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await context.read<AppState>().api.deleteCulte(widget.culte.id);
+      if (!mounted) return;
+      showSuccess(context, 'Culte supprimé.');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _ouvrirPoints(bool lectureSeule) async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: widget.culte.titre,
+      builder: (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!lectureSeule)
+              LignePlateEsc(
+                icone: 'file-text',
+                titre: 'Rédiger le rapport',
+                onTap: () => Navigator.of(sheetContext).pop('rapport'),
+              ),
+            if (!lectureSeule)
+              LignePlateEsc(
+                icone: 'x',
+                titre: 'Supprimer le culte',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('supprimer'),
+              ),
+          ],
+        );
+      },
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'rapport') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder:
+              (_) => NouveauRapportCulteActiviteScreen(
+                cultePreselectionne: widget.culte,
+              ),
+        ),
+      );
+    } else if (choix == 'supprimer') {
+      await _deleteCulte();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final culte = widget.culte;
+    final lectureSeule = context.watch<AppState>().lectureSeule;
     return Scaffold(
-      appBar: AppBar(title: Text(culte.titre)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${afficherDateTimeSansDecalage(culte.dateHeure)}'
-                  '${culte.lieu != null ? ' · ${culte.lieu}' : ''}',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                if (culte.orateur != null) Text('Orateur : ${culte.orateur}'),
-                if (culte.theme != null) Text('Thème : ${culte.theme}'),
-                if (culte.moderateur != null)
-                  Text('Modérateur : ${culte.moderateur}'),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => NouveauRapportCulteActiviteScreen(
-                          cultePreselectionne: culte,
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(Icons.assignment_outlined, size: 18),
-                    label: const Text('Rédiger le rapport'),
-                  ),
-                ),
-              ],
+      backgroundColor: PaletteEsc.blanc,
+      appBar: AppBar(
+        title: NomUneLigne(
+          texte: culte.titre,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: PaletteEsc.texte,
+          ),
+        ),
+        actions: [
+          if (!lectureSeule)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: BoutonPointsSecondaire(
+                onPressed: () => _ouvrirPoints(lectureSeule),
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          const SectionTitle(title: 'Ordre du culte'),
-          searchField(
-            controller: _searchController,
-            onChanged: (v) => setState(() => _query = v.trim()),
-            label: 'Rechercher un élément',
-          ),
-          Expanded(
-            child: FutureBuilder<List<OrdreCulteItem>>(
-              future: _future,
+          if (!lectureSeule)
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: BoutonCreationPlus(
+                tooltip: 'Ajouter un élément',
+                onPressed: _addItem,
+              ),
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => _refresh(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          children: [
+            BlocGrisEsc(
+              enfant: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  NomUneLigne(
+                    texte: culte.titre,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    [
+                      afficherDateTimeSansDecalage(culte.dateHeure),
+                      if ((culte.lieu ?? '').isNotEmpty) culte.lieu!,
+                    ].join(' · '),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+                  if ((culte.orateur ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Conducteur : ${culte.orateur}',
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ],
+                  if ((culte.moderateur ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Modérateur : ${culte.moderateur}',
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ],
+                  if ((culte.theme ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Thème : ${culte.theme}',
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const TitreSectionEsc(titre: 'Programme'),
+            RecherchePiluleEsc(
+              controller: _rechercheController,
+              hint: 'Rechercher un élément',
+              onChanged:
+                  (v) => setState(() => _requete = v.trim().toLowerCase()),
+            ),
+            FutureBuilder<List<OrdreCulteItem>>(
+              future: _programmeFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 16),
+                    child: AppLoading(),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return AppError(
+                    message: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final tous = snapshot.data!;
+                final items =
+                    tous
+                        .where(
+                          (i) =>
+                              _requete.isEmpty ||
+                              i.titre.toLowerCase().contains(_requete),
+                        )
+                        .toList();
+                if (items.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: EtatVideEsc(
+                      message:
+                          tous.isEmpty
+                              ? 'Aucun élément dans le programme.'
+                              : 'Aucun élément ne correspond à la recherche.',
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    CompteLignesEsc(texte: pluriel(items.length, 'élément')),
+                    for (final item in items)
+                      LigneValeurEsc(
+                        titre: '${item.ordre}. ${item.titre}',
+                        sousTitre: [
+                          if ((item.intervenant ?? '').isNotEmpty)
+                            item.intervenant!,
+                          if (item.dureeMinutes != null)
+                            '${item.dureeMinutes} min',
+                          if ((item.description ?? '').isNotEmpty)
+                            item.description!,
+                        ].join(' · '),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const TitreSectionEsc(titre: 'Participants pointés'),
+            FutureBuilder<List<Presence>>(
+              future: _presencesFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const AppLoading();
@@ -846,63 +957,74 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                     onRetry: _refresh,
                   );
                 }
-                final items = snapshot.data!
-                    .where((i) =>
-                        _query.isEmpty ||
-                        i.titre.toLowerCase().contains(_query.toLowerCase()))
-                    .toList();
-                if (items.isEmpty != _listeVide) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && _listeVide != items.isEmpty) {
-                      setState(() => _listeVide = items.isEmpty);
-                    }
-                  });
-                }
-                if (items.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.list_outlined,
-                    message: snapshot.data!.isEmpty
-                        ? 'Aucun élément dans l’ordre du culte.'
-                        : 'Aucun élément ne correspond à la recherche.',
-                    actionLabel: 'Ajouter un élément',
-                    onAction: _addItem,
+                final presences = snapshot.data!;
+                if (presences.isEmpty) {
+                  return const EtatVideEsc(
+                    message: 'Aucun participant pointé pour ce culte.',
                   );
                 }
-                return ListeAvecFab(
-                  child: RefreshIndicator(
-                    onRefresh: () async => _refresh(),
-                    child: ListView.builder(
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            child: Text('${item.ordre}'),
-                          ),
-                          title: Text(item.titre, style: const TextStyle(fontSize: 13.5)),
-                          subtitle: Text(
-                            '${item.intervenant ?? '—'}'
-                            '${item.dureeMinutes != null ? ' · ${item.dureeMinutes} min' : ''}'
-                            '${item.description != null ? ' · ${item.description}' : ''}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                        );
-                      },
+                return Column(
+                  children: [
+                    CompteLignesEsc(
+                      texte: pluriel(presences.length, 'participant'),
                     ),
-                  ),
+                    for (final p in presences)
+                      LigneValeurEsc(
+                        icone: 'user-check',
+                        titre: p.membreNom ?? p.memberId,
+                        sousTitre: afficherDateTime(p.pointeAt),
+                        statut: p.statutLabel,
+                        statutAlerte: p.statut == 'absent',
+                      ),
+                  ],
                 );
               },
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _addItem,
-              icon: const Icon(Icons.add),
-              label: const Text('Élément', style: TextStyle(fontSize: 13.5)),
+            const TitreSectionEsc(titre: 'Confirmations « Je serai présent »'),
+            FutureBuilder<RsvpListe>(
+              future: _rsvpFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
+                }
+                if (snapshot.hasError) {
+                  return AppError(
+                    message: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final rsvp = snapshot.data!;
+                if (rsvp.confirmes.isEmpty) {
+                  return const EtatVideEsc(
+                    message: 'Aucune confirmation pour ce culte.',
+                  );
+                }
+                return Column(
+                  children: [
+                    CompteLignesEsc(
+                      texte: pluriel(
+                        rsvp.total,
+                        'membre confirmé',
+                        'membres confirmés',
+                      ),
+                    ),
+                    for (final c in rsvp.confirmes)
+                      LigneValeurEsc(
+                        icone: 'calendar-check',
+                        titre: c.membreNom,
+                        sousTitre: [
+                          if (c.membreMatricule != null) c.membreMatricule!,
+                          if (c.createdAt != null)
+                            afficherDateTime(c.createdAt),
+                        ].join(' · '),
+                      ),
+                  ],
+                );
+              },
             ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -6,9 +6,11 @@ import '../config/icones_lucide.dart';
 import '../models/cultes.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import 'a_traiter_screen.dart';
 import 'cotisations_screen.dart';
+import 'finances_screen.dart';
 
-/// Assistant automatisé de l’espace membre : réponses prédéfinies,
+/// Assistant ESC, règles locales honnêtes, lot 5. Assistant automatisé : réponses prédéfinies,
 /// calculées uniquement à partir des vraies données de
 /// l’application. Local seulement, aucune écriture serveur, aucun
 /// appel IA, aucune réponse inventée, aucun texte biblique ou de
@@ -29,11 +31,13 @@ class _QuestionReponse {
 
   /// Ouvre l’écran lié, quand la réponse renvoie vers un écran.
   final Widget Function()? ouvrir;
+  final String? ouvrirLabel;
 
   const _QuestionReponse({
     required this.question,
     required this.reponse,
     this.ouvrir,
+    this.ouvrirLabel,
   });
 }
 
@@ -49,9 +53,10 @@ String reponseAssistant(String question, {Culte? prochainCulte}) {
       return 'Aucun culte à venir pour le moment.';
     }
     final lieu = culte.lieu ?? 'Lieu à confirmer';
-    final quand = culte.date == null
-        ? 'Date à confirmer'
-        : formatDateTimeSansDecalage(culte.date);
+    final quand =
+        culte.date == null
+            ? 'Date à confirmer'
+            : formatDateTimeSansDecalage(culte.date);
     return 'Prochain culte : ${culte.titre}, $quand, $lieu.';
   }
   if (normalisee.contains('carte')) {
@@ -79,11 +84,13 @@ class _MessageAssistant {
 
   /// Ouvre l’écran lié, quand la réponse renvoie vers un écran.
   final Widget Function()? ouvrir;
+  final String? ouvrirLabel;
 
   const _MessageAssistant({
     required this.texte,
     required this.deMoi,
     this.ouvrir,
+    this.ouvrirLabel,
   });
 }
 
@@ -92,7 +99,8 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
   final _defilementController = ScrollController();
   final List<_MessageAssistant> _messages = [
     const _MessageAssistant(
-      texte: 'Bonjour, je suis l’assistant e-System. '
+      texte:
+          'Bonjour, je suis l’assistant ESC. '
           'Posez-moi une question, ou choisissez un sujet ci-dessous.',
       deMoi: false,
     ),
@@ -115,17 +123,25 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
 
   Future<void> _chargerProchainCulte() async {
     try {
-      final cultes = await context.read<AppState>().api.getMesCultes();
+      final etat = context.read<AppState>();
+      final cultes =
+          etat.isMembre
+              ? await etat.api.getMesCultes()
+              : await etat.api.getCultes();
       final maintenant = DateTime.now();
-      final aujourdHui =
-          DateTime(maintenant.year, maintenant.month, maintenant.day);
-      final aVenir = cultes.where((c) {
-        final date = c.date;
-        if (date == null) return false;
-        final jour = DateTime(date.year, date.month, date.day);
-        return !jour.isBefore(aujourdHui);
-      }).toList()
-        ..sort((a, b) => a.date!.compareTo(b.date!));
+      final aujourdHui = DateTime(
+        maintenant.year,
+        maintenant.month,
+        maintenant.day,
+      );
+      final aVenir =
+          cultes.where((c) {
+              final date = c.date;
+              if (date == null) return false;
+              final jour = DateTime(date.year, date.month, date.day);
+              return !jour.isBefore(aujourdHui);
+            }).toList()
+            ..sort((a, b) => a.date!.compareTo(b.date!));
       if (mounted) {
         setState(() {
           _prochainCulte = aVenir.isEmpty ? null : aVenir.first;
@@ -138,50 +154,77 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
     }
   }
 
-  List<_QuestionReponse> get _suggestions => [
-        _QuestionReponse(
-          question: 'Quel est le prochain culte ?',
-          reponse: reponseAssistant(
-            'prochain culte',
-            prochainCulte: _prochainCulte,
-          ),
-        ),
-        const _QuestionReponse(
-          question: 'Comment avoir ma carte de membre ?',
-          reponse: 'Votre carte de membre s’affiche librement, sans '
-              'paiement, dans l’onglet Carte.',
-        ),
-        const _QuestionReponse(
-          question: 'Y a-t-il un camp à venir ?',
-          reponse: 'Pour le moment, aucun camp n’est affiché dans '
-              'Mes camps.',
-        ),
-        _QuestionReponse(
-          question: 'Où sont mes cotisations ?',
-          reponse: reponseAssistant('cotisations'),
-          ouvrir: () => const CotisationsScreen(),
-        ),
-        const _QuestionReponse(
-          question: 'Comment déposer un sujet de prière privé ?',
-          reponse: 'Votre sujet de prière privé se dépose depuis '
-              'l’accueil, dans « Sujet de prière privé ». Il reste '
-              'confidentiel : seuls les responsables de prière le '
-              'lisent.',
-        ),
-      ];
+  List<_QuestionReponse> _suggestionsPour(bool membre) => [
+    _QuestionReponse(
+      question: 'Quel est le prochain culte ?',
+      reponse: reponseAssistant(
+        'prochain culte',
+        prochainCulte: _prochainCulte,
+      ),
+    ),
+    if (membre) ...[
+      const _QuestionReponse(
+        question: 'Comment avoir ma carte de membre ?',
+        reponse:
+            'Votre carte de membre s’affiche librement, sans '
+            'paiement, dans l’onglet Carte.',
+      ),
+      const _QuestionReponse(
+        question: 'Y a-t-il un camp à venir ?',
+        reponse:
+            'Pour le moment, aucun camp n’est affiché dans '
+            'Mes camps.',
+      ),
+      _QuestionReponse(
+        question: 'Où sont mes cotisations ?',
+        reponse: reponseAssistant('cotisations'),
+        ouvrir: () => const CotisationsScreen(),
+        ouvrirLabel: 'Voir mes cotisations',
+      ),
+      const _QuestionReponse(
+        question: 'Comment déposer un sujet de prière privé ?',
+        reponse:
+            'Votre sujet de prière privé se dépose depuis '
+            'l’accueil, dans « Sujet de prière privé ». Il reste '
+            'confidentiel : seuls les responsables de prière le '
+            'lisent.',
+      ),
+    ] else ...[
+      _QuestionReponse(
+        question: 'Que dois-je traiter ?',
+        reponse:
+            'Les éléments en attente sont regroupés dans '
+            'À traiter, avec leur compteur réel.',
+        ouvrir: () => const ATraiterScreen(),
+        ouvrirLabel: 'Ouvrir À traiter',
+      ),
+      const _QuestionReponse(
+        question: 'Où sont les finances ?',
+        reponse:
+            'Les finances sont dans l’onglet Finances, en cinq '
+            'sections.',
+        ouvrir: _ouvrirFinances,
+        ouvrirLabel: 'Voir les finances',
+      ),
+    ],
+  ];
+
+  static Widget _ouvrirFinances() => const FinancesScreen(afficheRetour: true);
 
   void _poser(String question) {
     final texte = question.trim();
     if (texte.isEmpty) return;
-    final suggestion = _suggestions
-        .where((s) => s.question == texte)
-        .toList();
-    final reponse = suggestion.isNotEmpty
-        ? suggestion.first
-        : _QuestionReponse(
-            question: texte,
-            reponse: reponseAssistant(texte, prochainCulte: _prochainCulte),
-          );
+    final suggestion =
+        _suggestionsPour(
+          context.read<AppState>().isMembre,
+        ).where((s) => s.question == texte).toList();
+    final reponse =
+        suggestion.isNotEmpty
+            ? suggestion.first
+            : _QuestionReponse(
+              question: texte,
+              reponse: reponseAssistant(texte, prochainCulte: _prochainCulte),
+            );
     setState(() {
       _messages.add(_MessageAssistant(texte: texte, deMoi: true));
       _messages.add(
@@ -189,6 +232,7 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
           texte: reponse.reponse,
           deMoi: false,
           ouvrir: reponse.ouvrir,
+          ouvrirLabel: reponse.ouvrirLabel,
         ),
       );
     });
@@ -205,7 +249,7 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Assistant e-System')),
+      appBar: AppBar(title: const Text('Assistant ESC')),
       body: Column(
         children: [
           Container(
@@ -214,27 +258,28 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
               horizontal: AppSpacing.md,
               vertical: AppSpacing.xs,
             ),
-            color: PaletteMembre.surfaceDouce,
+            color: PaletteEsc.surface,
             child: const Text(
               'Réponses automatiques',
               style: TextStyle(
                 fontSize: AppFontSizes.s12_5,
                 fontWeight: FontWeight.bold,
-                color: PaletteMembre.violetRoyal,
+                color: PaletteEsc.texteSecondaire,
               ),
             ),
           ),
           Expanded(
             child: ListView.builder(
               controller: _defilementController,
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 final message = _messages[index];
                 return Align(
-                  alignment: message.deMoi
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
+                  alignment:
+                      message.deMoi
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       maxWidth: MediaQuery.of(context).size.width * 0.8,
@@ -246,16 +291,13 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
                         vertical: AppSpacing.xs,
                       ),
                       decoration: BoxDecoration(
-                        color: message.deMoi
-                            ? PaletteMembre.violetRoyal
-                            : Colors.white,
-                        borderRadius:
-                            BorderRadius.circular(AppRadii.md),
-                        border: message.deMoi
-                            ? null
-                            : Border.all(
-                                color: PaletteMembre.bordure,
-                              ),
+                        color:
+                            message.deMoi ? PaletteEsc.bleu : PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                        border:
+                            message.deMoi
+                                ? null
+                                : Border.all(color: PaletteEsc.bordure),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,21 +305,23 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
                           Text(
                             message.texte,
                             style: TextStyle(
-                              fontSize: AppFontSizes.s14,
-                              color: message.deMoi
-                                  ? Colors.white
-                                  : PaletteMembre.texte,
+                              fontSize: 16,
+                              color:
+                                  message.deMoi
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texte,
                             ),
                           ),
                           if (message.ouvrir != null) ...[
                             const SizedBox(height: AppSpacing.xs),
                             TextButton(
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => message.ouvrir!(),
-                                ),
-                              ),
-                              child: const Text('Voir mes cotisations'),
+                              onPressed:
+                                  () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => message.ouvrir!(),
+                                    ),
+                                  ),
+                              child: Text(message.ouvrirLabel ?? 'Ouvrir'),
                             ),
                           ],
                         ],
@@ -290,23 +334,18 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
           ),
           if (_charge)
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Wrap(
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: [
-                  for (final suggestion in _suggestions)
+                  for (final suggestion in _suggestionsPour(
+                    context.watch<AppState>().isMembre,
+                  ))
                     ActionChip(
                       label: Text(
                         suggestion.question,
-                        style: const TextStyle(
-                          fontSize: AppFontSizes.s12_5,
-                        ),
+                        style: const TextStyle(fontSize: AppFontSizes.s12_5),
                       ),
                       onPressed: () => _poser(suggestion.question),
                     ),
@@ -315,24 +354,26 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
             ),
           Container(
             padding: EdgeInsets.only(
-              left: AppSpacing.sm,
-              right: AppSpacing.sm,
-              top: AppSpacing.xs,
-              bottom: MediaQuery.of(context).viewInsets.bottom +
-                  AppSpacing.xs,
+              left: 20,
+              right: 20,
+              top: 8,
+              bottom: MediaQuery.of(context).viewInsets.bottom + 12,
             ),
-            color: Colors.white,
+            color: PaletteEsc.blanc,
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _saisieController,
+                    style: const TextStyle(fontSize: 16),
                     decoration: const InputDecoration(
                       hintText: 'Écrire une question…',
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(999)),
+                      ),
                       contentPadding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.sm,
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                     ),
                     minLines: 1,
@@ -348,9 +389,9 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
                   child: IconButton(
                     icon: const IconeLucide(nom: 'send'),
                     tooltip: 'Envoyer',
-                    color: Colors.white,
+                    color: PaletteEsc.blanc,
                     style: IconButton.styleFrom(
-                      backgroundColor: PaletteMembre.violetRoyal,
+                      backgroundColor: PaletteEsc.bleu,
                     ),
                     onPressed: () => _poser(_saisieController.text),
                   ),

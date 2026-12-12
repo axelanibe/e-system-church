@@ -36,23 +36,20 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
   }
 
   Future<void> _refresh() async {
-    setState(
-        () => _future = context.read<AppState>().api.getRattachements());
+    setState(() => _future = context.read<AppState>().api.getRattachements());
     await _future;
   }
 
   Future<void> _decide(String id, bool accept) async {
     try {
-      await context
-          .read<AppState>()
-          .api
-          .decideRattachement(id, accept: accept);
+      await context.read<AppState>().api.decideRattachement(id, accept: accept);
       if (!mounted) return;
       showSuccess(
-          context,
-          accept
-              ? 'Demande acceptée. Tous les modules de l’église sont activés.'
-              : 'Demande refusée.');
+        context,
+        accept
+            ? 'Demande acceptée. Tous les modules de l’église sont activés.'
+            : 'Demande refusée.',
+      );
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -71,13 +68,15 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       // de l'église mère : le serveur distingue les deux.
       final estTutelle = code.startsWith('ESC-T-');
       await context.read<AppState>().api.requestRattachement(
-            parentCode: code,
-            codeTutelle: estTutelle ? code : null,
-          );
+        parentCode: code,
+        codeTutelle: estTutelle ? code : null,
+      );
       if (!mounted) return;
       _codeController.clear();
-      showSuccess(context,
-          'Demande envoyée. Elle sera visible par l’église mère.');
+      showSuccess(
+        context,
+        'Demande envoyée. Elle sera visible par l’église mère.',
+      );
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -90,15 +89,16 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     final color = switch (r.status) {
       'acceptee' => PaletteAdmin.violet,
       'refusee' => PaletteAdmin.rouge,
-      _ => Colors.orange,
+      _ => PaletteEsc.texteSecondaire,
     };
     return Card(
       child: ListTile(
         leading: const Icon(Icons.group_add_outlined),
         title: Text(r.egliseNom, style: const TextStyle(fontSize: 13.5)),
         subtitle: Text(
-            '${r.egliseCode} · ${r.egliseVille ?? ''} · ${formatDate(r.createdAt)}',
-            style: const TextStyle(fontSize: 11.5)),
+          '${r.egliseCode} · ${r.egliseVille ?? ''} · ${formatDate(r.createdAt)}',
+          style: const TextStyle(fontSize: 11.5),
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -162,22 +162,21 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Rejoindre une église mère',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontSize: 15)),
+                          Text(
+                            'Rejoindre une église mère',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleMedium?.copyWith(fontSize: 15),
+                          ),
                           const SizedBox(height: 8),
                           // Maquette, écran 11 : champ pleine largeur,
                           // puis bouton pleine largeur dessous (pas
                           // côte à côte).
                           TextField(
                             controller: _codeController,
-                            textCapitalization:
-                                TextCapitalization.characters,
+                            textCapitalization: TextCapitalization.characters,
                             inputFormatters: [
-                              CodeInputFormatter(
-                                  expectedPrefix: 'ESC-'),
+                              CodeInputFormatter(expectedPrefix: 'ESC-'),
                             ],
                             decoration: const InputDecoration(
                               labelText: 'Code de l’église mère *',
@@ -192,7 +191,10 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: _sending ? null : _request,
-                            child: const Text('Envoyer la demande', style: TextStyle(fontSize: 13.5)),
+                            child: const Text(
+                              'Envoyer la demande',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
                           ),
                         ],
                       ),
@@ -207,7 +209,8 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                   )
                 else
                   ...result.recues.map(
-                      (r) => _rattachementTile(r, isRecue: true)),
+                    (r) => _rattachementTile(r, isRecue: true),
+                  ),
                 const SectionTitle(title: 'Demandes émises'),
                 if (result.emises.isEmpty)
                   const EmptyState(
@@ -216,7 +219,8 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                   )
                 else
                   ...result.emises.map(
-                      (r) => _rattachementTile(r, isRecue: false)),
+                    (r) => _rattachementTile(r, isRecue: false),
+                  ),
               ],
             ),
           );

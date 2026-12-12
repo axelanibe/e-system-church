@@ -9,6 +9,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// T10 — Action sociale : bénéficiaires et suivi des aides
 /// (vivres, financière, médicale, autre).
@@ -84,12 +85,12 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createBeneficiaire(
-                nom: nomController.text.trim(),
-                telephone: _opt(telephoneController),
-                adresse: _opt(adresseController),
-                besoin: _opt(besoinController),
-                memberId: memberId,
-              );
+            nom: nomController.text.trim(),
+            telephone: _opt(telephoneController),
+            adresse: _opt(adresseController),
+            besoin: _opt(besoinController),
+            memberId: memberId,
+          );
           if (mounted) showSuccess(context, 'Bénéficiaire créé.');
           _refresh();
         } catch (e) {
@@ -114,9 +115,7 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
         dialogDropdown<String?>(
           value: beneficiaireId,
           label: 'Bénéficiaire',
-          options: {
-            for (final b in beneficiaires) b.id: b.nom,
-          },
+          options: {for (final b in beneficiaires) b.id: b.nom},
           onChanged: (v) => beneficiaireId = v,
         ),
         dialogDropdown<String>(
@@ -150,12 +149,12 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createAide(
-                beneficiaireId: beneficiaireId!,
-                typeAide: typeAide,
-                montantFcfa: int.tryParse(montantController.text.trim()),
-                dateAide: _opt(dateController),
-                description: _opt(descriptionController),
-              );
+            beneficiaireId: beneficiaireId!,
+            typeAide: typeAide,
+            montantFcfa: int.tryParse(montantController.text.trim()),
+            dateAide: _opt(dateController),
+            description: _opt(descriptionController),
+          );
           if (mounted) showSuccess(context, 'Aide créée.');
           _refresh();
         } catch (e) {
@@ -246,9 +245,10 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
                     children: [
                       StatusChip(
                         label: b.statutLabel,
-                        color: b.statut == 'clos'
-                            ? Colors.grey
-                            : PaletteAdmin.violet,
+                        color:
+                            b.statut == 'clos'
+                                ? Colors.grey
+                                : PaletteAdmin.violet,
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
@@ -298,7 +298,8 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
                     child: Icon(Icons.handshake_outlined),
                   ),
                   title: Text(
-                      beneficiairesNoms[a.beneficiaireId] ?? 'Bénéficiaire'),
+                    beneficiairesNoms[a.beneficiaireId] ?? 'Bénéficiaire',
+                  ),
                   subtitle: Text(
                     '${a.typeLabel}'
                     '${a.montantFcfa != null ? ' · ${formatMontant(a.montantFcfa!, context.watch<AppState>().devise)}' : ''}'
@@ -309,9 +310,10 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
                     children: [
                       StatusChip(
                         label: a.statutLabel,
-                        color: a.statut == 'annulee'
-                            ? PaletteAdmin.rouge
-                            : PaletteAdmin.violet,
+                        color:
+                            a.statut == 'annulee'
+                                ? PaletteAdmin.rouge
+                                : PaletteAdmin.violet,
                       ),
                       if (a.statut == 'prevue')
                         IconButton(
@@ -344,11 +346,30 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
           title: const Text('Action sociale'),
           bottom: TabBar(
             onTap: (i) => setState(() => _tab = i),
-            tabs: const [
-              Tab(text: 'Bénéficiaires'),
-              Tab(text: 'Aides'),
-            ],
+            tabs: const [Tab(text: 'Bénéficiaires'), Tab(text: 'Aides')],
           ),
+
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: BoutonCreationPlus(
+                tooltip: 'Ajouter',
+                onPressed: () async {
+                  try {
+                    if (_tab == 0) {
+                      final membres = (await _membresFuture).membres;
+                      if (mounted) await _createBeneficiaire(membres);
+                    } else {
+                      final beneficiaires = await _beneficiairesFuture;
+                      if (mounted) await _createAide(beneficiaires);
+                    }
+                  } catch (e) {
+                    if (context.mounted) showApiError(context, e);
+                  }
+                },
+              ),
+            ),
+          ],
         ),
         body: FutureBuilder<List<Beneficiaire>>(
           future: _beneficiairesFuture,
@@ -362,33 +383,9 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
                 onRetry: _refresh,
               );
             }
-            final noms = {
-              for (final b in snapshot.data!) b.id: b.nom,
-            };
-            return TabBarView(
-              children: [
-                _beneficiairesTab(),
-                _aidesTab(noms),
-              ],
-            );
+            final noms = {for (final b in snapshot.data!) b.id: b.nom};
+            return TabBarView(children: [_beneficiairesTab(), _aidesTab(noms)]);
           },
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () async {
-            try {
-              if (_tab == 0) {
-                final membres = (await _membresFuture).membres;
-                if (mounted) await _createBeneficiaire(membres);
-              } else {
-                final beneficiaires = await _beneficiairesFuture;
-                if (mounted) await _createAide(beneficiaires);
-              }
-            } catch (e) {
-              if (context.mounted) showApiError(context, e);
-            }
-          },
-          icon: const Icon(Icons.add),
-          label: const Text('Ajouter'),
         ),
       ),
     );

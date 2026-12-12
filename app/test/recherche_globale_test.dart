@@ -37,7 +37,7 @@ Future<(AppState, FauxApiService)> _pomper(
   await tester.runAsync(
     () => api.login(
       identifiant: DemoAccounts.adminEmail,
-      password: DemoAccounts.password
+      password: DemoAccounts.password,
     ),
   );
   final etat = _EtatFaux(api);
@@ -107,12 +107,12 @@ void main() {
     ];
 
     ResultatsRecherche chercher(String requete) => rechercherContenus(
-          requete: requete,
-          annonces: annonces,
-          activites: activites,
-          cours: cours,
-          livres: livres,
-        );
+      requete: requete,
+      annonces: annonces,
+      activites: activites,
+      cours: cours,
+      livres: livres,
+    );
 
     test('requête vide : rien', () {
       expect(chercher('').estVide, isTrue);
@@ -144,56 +144,45 @@ void main() {
   });
 
   group('RechercheGlobaleScreen', () {
-    testWidgets('recherche groupée par source, sans résultat', (
+    testWidgets('recherche admin groupée par rôle, sans résultat', (
       tester,
     ) async {
       await _pomper(tester, const RechercheGlobaleScreen());
-      // Aucune requête : l'aide s'affiche, aucun résultat.
+      // Aucune requête : l'aide et l'assistant s'affichent.
       expect(find.textContaining('Tapez un mot pour chercher'), findsOneWidget);
-      expect(find.text('ANNONCES'), findsNothing);
-      // Une requête trouve le cours et le groupe Cours.
+      expect(find.text('Assistant ESC'), findsOneWidget);
+      // Une requête trouve un écran du catalogue admin.
       await tester.enterText(
         find.widgetWithText(TextField, 'Rechercher dans l’application'),
-        'psaumes',
+        'gouvernance',
       );
-      await tester.pump();
-      expect(find.text('Étude des Psaumes'), findsOneWidget);
-      expect(find.text('COURS'), findsOneWidget);
-      expect(find.text('ANNONCES'), findsNothing);
-      // Une autre requête trouve l'activité.
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Rechercher dans l’application'),
-        'jeunesse',
-      );
-      await tester.pump();
-      expect(find.text('Sortie jeunesse EXEMPLE'), findsOneWidget);
-      expect(find.text('ACTIVITÉS'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Écrans et actions'), findsOneWidget);
+      expect(find.text('Gouvernance'), findsOneWidget);
       // Sans résultat : le message le dit.
       await tester.enterText(
         find.widgetWithText(TextField, 'Rechercher dans l’application'),
         'zzzz',
       );
-      await tester.pump();
-      expect(find.text('Aucun résultat pour « zzzz ».') , findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Aucun résultat pour « zzzz ».'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('MessagerieListeScreen, recherche', () {
-    testWidgets('le champ filtre les conversations par titre', (
-      tester,
-    ) async {
+    testWidgets('le champ filtre les conversations par titre', (tester) async {
       final api = FauxApiService();
       await tester.runAsync(
         () => api.login(
           identifiant: DemoAccounts.adminEmail,
-          password: DemoAccounts.password
+          password: DemoAccounts.password,
         ),
       );
-      final membres = (await tester.runAsync(
-        () => api.getMembers(limit: 100),
-      ))!
-          .membres;
+      final membres =
+          (await tester.runAsync(() => api.getMembers(limit: 100)))!.membres;
       await tester.runAsync(
         () => api.creerConversationMessagerie(
           type: 'groupe_eglise',

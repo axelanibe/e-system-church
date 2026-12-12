@@ -23,6 +23,7 @@ import { requireEcritureAutorisee } from "./lecture_seule.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerMotDePasseRoutes } from "./routes/mot_de_passe.js";
 import { registerFideleRoutes } from "./routes/fidele.js";
+import { registerCompteRoutes } from "./routes/compte.js";
 import { registerEglisesRoutes } from "./routes/eglises.js";
 import { registerRattachementsRoutes } from "./routes/rattachements.js";
 import { registerMembresRoutes } from "./routes/membres.js";
@@ -179,6 +180,7 @@ export function buildApp(db: Pool) {
   registerAuthRoutes(app, db);
   registerMotDePasseRoutes(app, db);
   registerFideleRoutes(app, db);
+  registerCompteRoutes(app, db);
   registerEglisesRoutes(app, db);
   registerRattachementsRoutes(app, db);
   registerMembresRoutes(app, db);

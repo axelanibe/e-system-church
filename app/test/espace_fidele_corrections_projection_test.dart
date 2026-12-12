@@ -10,7 +10,7 @@ import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
-import 'package:esystem_church/widgets/en_tete_clair.dart';
+import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -108,17 +108,19 @@ void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
   group('Prochain culte : bouton Je serai présent', () {
-    testWidgets('sans culte daté à venir : carte masquée, état vide',
-        (tester) async {
+    testWidgets('sans culte daté à venir : carte masquée, état vide', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([]);
       // Sans activité non plus : le seul « Je serai présent » de
       // l'écran serait celui des activités.
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Prochain culte'), findsNothing);
+      // Titre de section toujours présent, état vide honnête.
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Je serai présent'), findsNothing);
-      expect(find.text('Aucun culte à venir'), findsOneWidget);
+      expect(find.text('Aucun culte à venir.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -135,23 +137,23 @@ void main() {
         ),
       ]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Prochain culte'), findsNothing);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Culte sans date EXEMPLE'), findsNothing);
-      expect(find.text('Aucun culte à venir'), findsOneWidget);
+      expect(find.text('Aucun culte à venir.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
 
-    testWidgets(
-        'avec un culte à venir : bouton actif, appui confirme puis '
+    testWidgets('avec un culte à venir : bouton actif, appui confirme puis '
         'Annuler annule', (tester) async {
       final api = await _connecter(tester);
       api.definirActivites([]);
       api.definirCultes([_culteAvenir]);
       await _pomper(tester, const FideleHomeScreen(), api);
       expect(find.text('Culte EXEMPLE'), findsOneWidget);
-      final bouton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Je serai présent'),
+      // Bouton secondaire gris du lot 2, jamais un second bleu.
+      final bouton = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Je serai présent'),
       );
       expect(bouton.onPressed, isNotNull);
       await tester.ensureVisible(find.text('Je serai présent'));
@@ -172,22 +174,21 @@ void main() {
   });
 
   group('Page Carte : visuel seul avec la note', () {
-    testWidgets('note de la projection sous le visuel, pas de titre',
-        (tester) async {
+    testWidgets('note sous le visuel, titre Ma carte, recto verso lot 6', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const CarteFideleScreen(), api);
-      expect(
-        find.text(
-          'Présentez ce QR à l’entrée pour la vérification de présence.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Carte'), findsNothing);
+      expect(find.textContaining('Présentez ce QR'), findsOneWidget);
+      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Recto'), findsOneWidget);
+      expect(find.text('Verso'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('coquille fidèle : pas d’en-tête sur l’onglet Carte',
-        (tester) async {
+    testWidgets('coquille fidèle : en-tête présent sur l’onglet Carte', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await tester.pumpWidget(
         MultiProvider(
@@ -197,21 +198,20 @@ void main() {
               value: PreferencesLocales(),
             ),
           ],
-          child: const MaterialApp(
-            home: FideleShell(ongletInitial: 2),
-          ),
+          child: const MaterialApp(home: FideleShell(ongletInitial: 2)),
         ),
       );
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(EnTeteClair), findsNothing);
+      expect(find.byType(EnTeteEsc), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('coquille fidèle : en-tête présent sur l’onglet Accueil',
-        (tester) async {
+    testWidgets('coquille fidèle : en-tête présent sur l’onglet Accueil', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await tester.pumpWidget(
         MultiProvider(
@@ -221,25 +221,24 @@ void main() {
               value: PreferencesLocales(),
             ),
           ],
-          child: const MaterialApp(
-            home: FideleShell(ongletInitial: 0),
-          ),
+          child: const MaterialApp(home: FideleShell(ongletInitial: 0)),
         ),
       );
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(EnTeteClair), findsOneWidget);
+      expect(find.byType(EnTeteEsc), findsOneWidget);
       expect(find.text('Accueil'), findsWidgets);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
   });
 
-  group('Prendre rendez-vous : pasteur et retour au menu', () {
-    testWidgets('nom du pasteur affiché, lien Retour au menu, retour '
-        'fonctionne', (tester) async {
+  group('Prendre rendez-vous : pasteur et retour visible', () {
+    testWidgets('nom du pasteur affiché, retour AppBar fonctionne', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await tester.pumpWidget(
         MultiProvider(
@@ -253,18 +252,20 @@ void main() {
           ],
           child: MaterialApp(
             home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const RendezVousScreen(),
+              builder:
+                  (context) => Scaffold(
+                    body: Center(
+                      child: FilledButton(
+                        onPressed:
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RendezVousScreen(),
+                              ),
+                            ),
+                        child: const Text('Ouvrir l’écran'),
                       ),
                     ),
-                    child: const Text('Ouvrir l’écran'),
                   ),
-                ),
-              ),
             ),
           ),
         ),
@@ -273,16 +274,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Prendre rendez-vous'), findsOneWidget);
-      expect(find.text('Retour au menu'), findsOneWidget);
+      expect(find.text('Mes rendez-vous'), findsOneWidget);
       expect(find.text('Pasteur de mon église'), findsOneWidget);
       expect(find.text('Pasteur Emmanuel Aka'), findsOneWidget);
       expect(
-        find.text(
-          'Le rendez-vous se fait avec le pasteur de votre église.',
-        ),
+        find.text('Le rendez-vous se fait avec le pasteur de votre église.'),
         findsNothing,
       );
-      await tester.tap(find.text('Retour au menu'));
+      await tester.pageBack();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Ouvrir l’écran'), findsOneWidget);
       expect(tester.takeException(), isNull);

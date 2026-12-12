@@ -46,9 +46,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   }
 
   void _refresh() => setState(() {
-        _future = context.read<AppState>().api.getMonAbonnement();
-        _promoValidee = null;
-      });
+    _future = context.read<AppState>().api.getMonAbonnement();
+    _promoValidee = null;
+  });
 
   int get _totalAffiche =>
       _promoValidee?.totalApres ?? tarifsAbonnement[_dureeAnnees]!;
@@ -62,9 +62,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     setState(() => _envoiPromo = true);
     try {
       final resultat = await context.read<AppState>().api.validerCodePromo(
-            code: code,
-            dureeAnnees: _dureeAnnees,
-          );
+        code: code,
+        dureeAnnees: _dureeAnnees,
+      );
       if (!mounted) return;
       // La réduction réelle s'affiche dans la carte sous le champ.
       setState(() => _promoValidee = resultat);
@@ -94,62 +94,68 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Mon abonnement')),
-      body: FutureBuilder<Abonnement>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Impossible de charger l’abonnement.'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _refresh,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: PaletteAdmin.or,
-                      foregroundColor: PaletteAdmin.violet,
+        appBar: AppBar(title: const Text('Mon abonnement')),
+        body: FutureBuilder<Abonnement>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Impossible de charger l’abonnement.'),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _refresh,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: PaletteAdmin.or,
+                        foregroundColor: PaletteAdmin.violet,
+                      ),
+                      child: const Text(
+                        'Réessayer',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                     ),
-                    child: const Text('Réessayer', style: TextStyle(fontSize: 13.5)),
-                  ),
-                ],
+                  ],
+                ),
+              );
+            }
+            final abonnement = snapshot.data!;
+            final vueAnnexe = widget.vueAnnexe || abonnement.estAnnexe;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child:
+                      vueAnnexe
+                          ? _VueAnnexe(egliseMereNom: abonnement.egliseMereNom)
+                          : _VueMere(
+                            abonnement: abonnement,
+                            dureeAnnees: _dureeAnnees,
+                            totalAffiche: _totalAffiche,
+                            promoValidee: _promoValidee,
+                            codePromo: _codePromo,
+                            envoiPromo: _envoiPromo,
+                            onDuree:
+                                (duree) => setState(() {
+                                  _dureeAnnees = duree;
+                                  _promoValidee = null;
+                                }),
+                            onAppliquer: _appliquerCodePromo,
+                            onRenouveler: _renouveler,
+                            estMere: estMere,
+                          ),
+                ),
               ),
             );
-          }
-          final abonnement = snapshot.data!;
-          final vueAnnexe = widget.vueAnnexe || abonnement.estAnnexe;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: vueAnnexe
-                    ? _VueAnnexe(egliseMereNom: abonnement.egliseMereNom)
-                    : _VueMere(
-                        abonnement: abonnement,
-                        dureeAnnees: _dureeAnnees,
-                        totalAffiche: _totalAffiche,
-                        promoValidee: _promoValidee,
-                        codePromo: _codePromo,
-                        envoiPromo: _envoiPromo,
-                        onDuree: (duree) => setState(() {
-                          _dureeAnnees = duree;
-                          _promoValidee = null;
-                        }),
-                        onAppliquer: _appliquerCodePromo,
-                        onRenouveler: _renouveler,
-                        estMere: estMere,
-                      ),
-              ),
-            ),
-          );
-        },
+          },
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -247,9 +253,7 @@ class _VueMere extends StatelessWidget {
                     'Date d’expiration : À compléter',
                     style: TextStyle(
                       fontSize: 13,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurfaceVariant,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   )
                 else
@@ -276,83 +280,94 @@ class _VueMere extends StatelessWidget {
                 // écran 13) : la carte choisie est violette, prix
                 // en or, les autres sont blanches à bordure.
                 Column(
-                  children: [1, 3, 10].map((duree) {
-                    final tarif = tarifsAbonnement[duree]!;
-                    final ancien = ancienTarifAbonnement(duree);
-                    final selectionnee = duree == dureeAnnees;
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: InkWell(
-                        onTap: () => onDuree(duree),
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 13, vertical: 12),
-                          decoration: BoxDecoration(
-                            // Carte choisie violette #2D0A5E
-                            // (restes web21), prix en or.
-                            color: selectionnee
-                                ? PaletteAdmin.violet
-                                : Colors.white,
+                  children:
+                      [1, 3, 10].map((duree) {
+                        final tarif = tarifsAbonnement[duree]!;
+                        final ancien = ancienTarifAbonnement(duree);
+                        final selectionnee = duree == dureeAnnees;
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: InkWell(
+                            onTap: () => onDuree(duree),
                             borderRadius: BorderRadius.circular(12),
-                            border: selectionnee
-                                ? null
-                                : Border.all(color: PaletteAdmin.bordure),
-                          ),
-                          child: Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '$duree ${duree == 1 ? 'an' : 'ans'}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: selectionnee
-                                      ? Colors.white
-                                      : PaletteAdmin.violet,
-                                ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                                vertical: 12,
                               ),
-                              Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.end,
+                              decoration: BoxDecoration(
+                                // Carte choisie violette #2D0A5E
+                                // (restes web21), prix en or.
+                                color:
+                                    selectionnee
+                                        ? PaletteAdmin.violet
+                                        : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    selectionnee
+                                        ? null
+                                        : Border.all(
+                                          color: PaletteAdmin.bordure,
+                                        ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    formatFcfa(tarif),
+                                    '$duree ${duree == 1 ? 'an' : 'ans'}',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: selectionnee
-                                          ? PaletteAdmin.or
-                                          : PaletteAdmin.violet,
+                                      color:
+                                          selectionnee
+                                              ? Colors.white
+                                              : PaletteAdmin.violet,
                                     ),
                                   ),
-                                  if (ancien != null)
-                                    Text(
-                                      'au lieu de ${formatFcfa(ancien)}',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: selectionnee
-                                            ? const Color(0xFFCFC4EE)
-                                            : PaletteAdmin.texteAttenue,
-                                        decoration:
-                                            TextDecoration.lineThrough,
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        formatFcfa(tarif),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                          color:
+                                              selectionnee
+                                                  ? PaletteAdmin.or
+                                                  : PaletteAdmin.violet,
+                                        ),
                                       ),
-                                    ),
+                                      if (ancien != null)
+                                        Text(
+                                          'au lieu de ${formatFcfa(ancien)}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color:
+                                                selectionnee
+                                                    ? PaletteEsc.surface
+                                                    : PaletteAdmin.texteAttenue,
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                        );
+                      }).toList(),
                 ),
                 const Divider(),
                 Text(
                   'Total pour $dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'} : ${formatFcfa(totalAffiche)}',
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.bold),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
@@ -389,10 +404,11 @@ class _VueMere extends StatelessWidget {
                             border: OutlineInputBorder(),
                             isDense: true,
                             contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
                           ),
-                          textCapitalization:
-                              TextCapitalization.characters,
+                          textCapitalization: TextCapitalization.characters,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -402,8 +418,10 @@ class _VueMere extends StatelessWidget {
                           backgroundColor: PaletteAdmin.or,
                           foregroundColor: PaletteAdmin.violet,
                         ),
-                        child: const Text('Appliquer',
-                            style: TextStyle(fontSize: 12.5)),
+                        child: const Text(
+                          'Appliquer',
+                          style: TextStyle(fontSize: 12.5),
+                        ),
                       ),
                     ],
                   ),
@@ -465,10 +483,7 @@ class _VueMere extends StatelessWidget {
               Text(
                 'Rappels avant l’expiration, puis 30 jours de grâce '
                 'avant la lecture seule.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: Color(0xFFCFC4EE),
-                ),
+                style: TextStyle(fontSize: 12.5, color: PaletteEsc.surface),
               ),
             ],
           ),
@@ -480,7 +495,10 @@ class _VueMere extends StatelessWidget {
             backgroundColor: PaletteAdmin.or,
             foregroundColor: PaletteAdmin.violet,
           ),
-          child: const Text('Renouveler mon abonnement', style: TextStyle(fontSize: 13.5)),
+          child: const Text(
+            'Renouveler mon abonnement',
+            style: TextStyle(fontSize: 13.5),
+          ),
         ),
         const SizedBox(height: 16),
         if (estMere) ...[

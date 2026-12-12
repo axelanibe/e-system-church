@@ -3,6 +3,7 @@ import 'faux_donnees.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/widgets/lot4_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -39,7 +40,7 @@ const _pastilles = [
 
 void main() {
   testWidgets(
-      'Finances, Contributions : le bouton Ajouter ne masque aucune pastille',
+      'Finances, Contributions : le plus Ajouter ne masque aucune pastille',
       (tester) async {
     final api = FauxApiService();
     // Temps réel : dans testWidgets l'horloge est fictive, le délai de
@@ -67,16 +68,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Contributions'), findsWidgets);
-    final fab = find.byType(FloatingActionButton);
+    expect(find.text('Vue d’ensemble'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final fab = find.byTooltip('Ajouter');
     expect(fab, findsOneWidget);
     const cadre = Rect.fromLTWH(0, 0, 390, 580);
 
-    // Les pastilles sont des ChoiceChip : on les cherche comme telles,
-    // pour ne pas confondre la pastille « Dépenses » avec la carte
-    // « Dépenses » de la liste (même libellé, autre widget).
+    // Les pastilles vivent dans FiltresPastillesEsc, lot 4. On les
+    // cherche là, pour ne pas confondre la pastille Dépenses avec
+    // le segment Dépenses, même libellé, autre widget.
     Finder pastille(String libelle) => find.descendant(
-          of: find.byType(ChoiceChip),
+          of: find.byType(FiltresPastillesEsc),
           matching: find.text(libelle),
         );
 
@@ -113,8 +115,18 @@ void main() {
           'masquees=${masquees()}');
     }
 
-    // Départ : les pastilles sont en tête de liste, visibles, et aucune
-    // n'est sous le bouton.
+    // Les pastilles suivent les chiffres de la vue d’ensemble.
+    // On descend jusqu’à elles, aucune n’est sous le bouton.
+    final scrollVertical = find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      pastille('Confirmées'),
+      300,
+      scrollable: scrollVertical.first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     mesurer('depart');
     expect(pastille('Confirmées'), findsOneWidget);
     expect(masquees(), isEmpty);
@@ -130,8 +142,12 @@ void main() {
           reason: 'pastille masquée au palier ${i + 1}');
     }
 
-    // Retour en haut : les pastilles sont de nouveau visibles, intactes.
-    await tester.drag(liste, const Offset(0, 800));
+    // Retour aux pastilles : visibles, intactes, non masquées.
+    await tester.scrollUntilVisible(
+      pastille('Confirmées'),
+      -300,
+      scrollable: scrollVertical.first,
+    );
     await tester.pump(const Duration(milliseconds: 300));
     mesurer('retour');
     expect(pastille('Confirmées'), findsOneWidget);
@@ -142,15 +158,9 @@ void main() {
     // s'arrête, ce qui laissait un minuteur en attente en fin de test.
     await tester.pumpAndSettle();
 
-    // En bas de liste, les pastilles sont entièrement au-dessus du bouton :
-    // la marge basse de la liste les laisse défiler au-dessus de lui.
+    // Le plus de création est en haut à droite, jamais flottant.
     final bouton = tester.getRect(fab);
-    for (final libelle in _pastilles) {
-      if (pastille(libelle).evaluate().isEmpty) continue;
-      final rect = tester.getRect(pastille(libelle));
-      expect(rect.bottom, lessThanOrEqualTo(bouton.top),
-          reason: '$libelle doit être au-dessus du bouton en bas de liste');
-    }
+    expect(bouton.top, lessThan(100));
     expect(masquees(), isEmpty);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

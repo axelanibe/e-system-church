@@ -6,6 +6,7 @@ import '../models/finances.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// Comptes bancaires de l'église (tranche T7) : banque ou Mobile Money,
 /// avec titulaire et numéro de compte. Les numéros Wave, Orange et MTN
@@ -218,7 +219,19 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
     return Theme(
       data: themeAdmin,
       child: Scaffold(
-      appBar: AppBar(title: const Text('Comptes bancaires')),
+      appBar: AppBar(
+        title: const Text('Comptes bancaires'),
+        actions: [
+          if (state.canManageFinances)
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: BoutonCreationPlus(
+                tooltip: 'Nouveau compte',
+                onPressed: () => _editer(),
+              ),
+            ),
+        ],
+      ),
       body: FutureBuilder<List<CompteBancaire>>(
         future: _future,
         builder: (context, snapshot) {
@@ -241,7 +254,7 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               itemCount: comptes.length,
               itemBuilder: (context, index) {
                 final compte = comptes[index];
@@ -278,17 +291,6 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
           );
         },
       ),
-      floatingActionButton: state.canManageFinances
-          ? FloatingActionButton.extended(
-              onPressed: () => _editer(),
-              // Maquette Charismatic : bouton principal violet fond,
-              // texte blanc (et non or du thème).
-              backgroundColor: PaletteAdmin.violet,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add),
-              label: const Text('Nouveau compte'),
-            )
-          : null,
       ),
     );
   }

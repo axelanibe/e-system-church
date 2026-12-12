@@ -26,6 +26,30 @@ import { notifierNouveauMessage } from "../fcm.js";
 /** Texte affiché à la place d'un message supprimé (doucement). */
 export const TEXTE_MESSAGE_SUPPRIME = "Message supprimé";
 
+/** Texte affiché à la place d'un message d'un utilisateur bloqué. */
+export const TEXTE_MESSAGE_BLOQUE = "Message masqué, utilisateur bloqué";
+
+/**
+ * Lot 7 : vrai si un blocage existe entre deux membres, dans un sens
+ * ou dans l'autre, dans cette église. Le sens n'est jamais révélé à
+ * l'autre partie : les refus restent génériques.
+ */
+async function blocageEntre(
+  db: Pool,
+  churchId: string,
+  a: string,
+  b: string,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM blocks
+      WHERE church_id = $1
+        AND ((blocker_id = $2 AND blocked_id = $3)
+          OR (blocker_id = $3 AND blocked_id = $2))`,
+    [churchId, a, b],
+  );
+  return rows.length > 0;
+}
+
 const uuid = z.string().uuid();
 
 const ROLES_MESSAGERIE = ["admin_eglise", "tresorier", "responsable_culte", "membre"];
@@ -203,6 +227,18 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
           });
         }
 
+        // Lot 7 : pas de conversation directe avec un membre bloqué,
+        // dans un sens ou dans l'autre. Refus générique.
+        if (parsed.data.type === "directe") {
+          const autre = participantIds.find((pid) => pid !== memberId)!;
+          if (await blocageEntre(db, churchId, memberId, autre)) {
+            return reply.code(403).send({
+              error: "forbidden",
+              message: "Conversation impossible avec ce membre.",
+            });
+          }
+        }
+
         const client = await db.connect();
         try {
           await client.query("BEGIN");
@@ -293,7 +329,35 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
         if (rows.length === 0) {
           return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
         }
-        return reply.send(rows[0]);
+        // Lot 7 : participants nominatifs et état de blocage, pour
+        // l'action Bloquer de l'écran conversation. Seul mon propre
+        // blocage est dit, jamais celui de l'autre.
+        const { rows: participants } = await db.query(
+          `SELECT cp.member_id, m.full_name
+             FROM conversation_participants cp
+             JOIN members m ON m.id = cp.member_id
+            WHERE cp.conversation_id = $1 AND cp.is_active = true
+            ORDER BY m.full_name`,
+          [id],
+        );
+        const autre = participants.find(
+          (p: { member_id: string }) => p.member_id !== memberId,
+        );
+        let autreBloque = false;
+        if (rows[0].type === "directe" && autre) {
+          const { rows: b } = await db.query(
+            `SELECT 1 FROM blocks
+              WHERE church_id = $1 AND blocker_id = $2 AND blocked_id = $3`,
+            [req.session.churchId, memberId, autre.member_id],
+          );
+          autreBloque = b.length > 0;
+        }
+        return reply.send({
+          ...rows[0],
+          participants,
+          mon_member_id: memberId,
+          autre_bloque: autreBloque,
+        });
       } catch (e) {
         return dbError(reply, e);
       }
@@ -342,6 +406,36 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
               new Date(muetJusqua).toLocaleString("fr-FR") +
               ".",
           });
+        }
+        // Lot 7 : en conversation directe, un blocage dans un sens
+        // ou dans l'autre refuse l'envoi, sans dire qui a bloqué.
+        // En groupe, l'envoi reste possible, les messages sont
+        // masqués chez la personne qui a bloqué.
+        const { rows: convTypeRows } = await db.query<{ type: string }>(
+          `SELECT type FROM conversations WHERE id = $1 AND church_id = $2`,
+          [id, req.session.churchId],
+        );
+        if (convTypeRows[0]?.type === "directe") {
+          const { rows: autres } = await db.query<{ member_id: string }>(
+            `SELECT member_id FROM conversation_participants
+              WHERE conversation_id = $1 AND member_id <> $2 AND is_active = true`,
+            [id, memberId],
+          );
+          for (const autre of autres) {
+            if (
+              await blocageEntre(
+                db,
+                req.session.churchId,
+                memberId,
+                autre.member_id,
+              )
+            ) {
+              return reply.code(403).send({
+                error: "forbidden",
+                message: "Message non envoyé. Cette conversation est fermée.",
+              });
+            }
+          }
         }
         if (depasseLimiteDebit(memberId)) {
           return reply.code(429).send({
@@ -424,13 +518,28 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
         // le fil garde sa trace sans montrer le contenu d'origine.
         const { rows } = await db.query(
           `SELECT id, conversation_id, sender_id,
-                  CASE WHEN deleted_at IS NOT NULL THEN $5 ELSE content END AS content,
+                  CASE
+                    WHEN deleted_at IS NOT NULL THEN $5
+                    WHEN sender_id IN (
+                      SELECT blocked_id FROM blocks
+                       WHERE church_id = $2 AND blocker_id = $7
+                    ) THEN $6
+                    ELSE content
+                  END AS content,
                   type, created_at, edited_at, deleted_at
              FROM messages
             WHERE conversation_id = $1 AND church_id = $2
             ORDER BY created_at ASC
             LIMIT $3 OFFSET $4`,
-          [id, req.session.churchId, limit, offset, TEXTE_MESSAGE_SUPPRIME],
+          [
+            id,
+            req.session.churchId,
+            limit,
+            offset,
+            TEXTE_MESSAGE_SUPPRIME,
+            TEXTE_MESSAGE_BLOQUE,
+            memberId,
+          ],
         );
         return reply.send(rows);
       } catch (e) {
@@ -581,6 +690,124 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
           },
         }).catch(() => undefined);
         return reply.send(masque);
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Blocages, lot 7. Bloquer, débloquer, liste des bloqués.
+  // Le blocage est personnel, dans l'église de la session. La
+  // personne bloquée n'est pas avertie. Le signalement reste
+  // disponible, routes de modération inchangées.
+  const blocageSchema = z.object({ member_id: uuid });
+
+  app.post(
+    "/messagerie/blocages",
+    { preHandler: [auth, gardeMessagerie] },
+    async (req, reply) => {
+      const parsed = blocageSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Membre à bloquer invalide.",
+        });
+      }
+      try {
+        const memberId = await ficheMembre(db, req.session.userId);
+        if (!memberId) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Votre compte n'est pas lié à une fiche membre.",
+          });
+        }
+        if (parsed.data.member_id === memberId) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Vous ne pouvez pas vous bloquer vous-même.",
+          });
+        }
+        const { rows: cible } = await db.query(
+          `SELECT id FROM members WHERE id = $1 AND church_id = $2`,
+          [parsed.data.member_id, req.session.churchId],
+        );
+        if (cible.length === 0) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Membre introuvable dans votre église.",
+          });
+        }
+        await db.query(
+          `INSERT INTO blocks (blocker_id, blocked_id, church_id)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (blocker_id, blocked_id, church_id) DO NOTHING`,
+          [memberId, parsed.data.member_id, req.session.churchId],
+        );
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "messagerie.utilisateur_bloque",
+          details: { blocked_member_id: parsed.data.member_id },
+        }).catch(() => undefined);
+        return reply.code(201).send({ bloque: true });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.delete(
+    "/messagerie/blocages/:memberId",
+    { preHandler: [auth, gardeMessagerie] },
+    async (req, reply) => {
+      const cibleId = (req.params as { memberId: string }).memberId;
+      if (!uuid.safeParse(cibleId).success) {
+        return reply
+          .code(404)
+          .send({ error: "not_found", message: "Blocage introuvable." });
+      }
+      try {
+        const memberId = await ficheMembre(db, req.session.userId);
+        if (!memberId) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Votre compte n'est pas lié à une fiche membre.",
+          });
+        }
+        await db.query(
+          `DELETE FROM blocks
+            WHERE church_id = $1 AND blocker_id = $2 AND blocked_id = $3`,
+          [req.session.churchId, memberId, cibleId],
+        );
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "messagerie.utilisateur_debloque",
+          details: { blocked_member_id: cibleId },
+        }).catch(() => undefined);
+        return reply.send({ bloque: false });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.get(
+    "/messagerie/blocages",
+    { preHandler: [auth, gardeMessagerie] },
+    async (req, reply) => {
+      try {
+        const memberId = await ficheMembre(db, req.session.userId);
+        if (!memberId) return reply.send([]);
+        const { rows } = await db.query(
+          `SELECT b.blocked_id AS member_id, m.full_name, b.created_at
+             FROM blocks b
+             JOIN members m ON m.id = b.blocked_id
+            WHERE b.church_id = $1 AND b.blocker_id = $2
+            ORDER BY m.full_name`,
+          [req.session.churchId, memberId],
+        );
+        return reply.send(rows);
       } catch (e) {
         return dbError(reply, e);
       }

@@ -9,7 +9,7 @@ import 'package:esystem_church/firebase_options.dart';
 import 'package:esystem_church/main.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/messages_admin_screen.dart';
-import 'package:esystem_church/screens/messages_fidele_screen.dart';
+import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/http_api_service.dart';
 import 'package:esystem_church/services/notifications_push_service.dart';
@@ -52,14 +52,16 @@ void main() {
     test('lit conversationId', () {
       const message = PushMessageRecue(conversationId: 'conv-1');
       expect(message.conversationId, 'conv-1');
-      final depuisDonnees =
-          PushMessageRecue.depuisDonnees({'conversationId': 'conv-2'});
+      final depuisDonnees = PushMessageRecue.depuisDonnees({
+        'conversationId': 'conv-2',
+      });
       expect(depuisDonnees.conversationId, 'conv-2');
     });
 
     test('accepte conversation_id', () {
-      final message =
-          PushMessageRecue.depuisDonnees({'conversation_id': 'conv-3'});
+      final message = PushMessageRecue.depuisDonnees({
+        'conversation_id': 'conv-3',
+      });
       expect(message.conversationId, 'conv-3');
     });
 
@@ -68,8 +70,7 @@ void main() {
       expect(message.conversationId, isNull);
       final vide = PushMessageRecue.depuisDonnees({});
       expect(vide.conversationId, isNull);
-      final videChaine =
-          PushMessageRecue.depuisDonnees({'conversationId': ''});
+      final videChaine = PushMessageRecue.depuisDonnees({'conversationId': ''});
       expect(videChaine.conversationId, isNull);
     });
 
@@ -114,14 +115,15 @@ void main() {
         password: DemoAccounts.password,
       );
       await api.enregistrerJetonPush(
-          jeton: 'jeton-test', plateforme: 'android');
+        jeton: 'jeton-test',
+        plateforme: 'android',
+      );
       expect(api.jetonsPushEnregistres, ['jeton-test']);
       await api.retirerJetonPush(jeton: 'jeton-test');
       expect(api.jetonsPushRetires, ['jeton-test']);
     });
 
-    testWidgets('HTTP : POST puis DELETE /messagerie/jetons',
-        (tester) async {
+    testWidgets('HTTP : POST puis DELETE /messagerie/jetons', (tester) async {
       final requetes = <http.Request>[];
       final client = MockClient((requete) async {
         requetes.add(requete);
@@ -132,17 +134,16 @@ void main() {
         token: 'jwt-test',
         client: client,
       );
-      await api.enregistrerJetonPush(
-          jeton: 'jeton-fcm', plateforme: 'android');
+      await api.enregistrerJetonPush(jeton: 'jeton-fcm', plateforme: 'android');
       await api.retirerJetonPush(jeton: 'jeton-fcm');
       expect(requetes, hasLength(2));
       expect(requetes[0].method, 'POST');
       expect(requetes[0].url.path, '/messagerie/jetons');
       expect(requetes[0].headers['authorization'], 'Bearer jwt-test');
-      expect(
-        jsonDecode(requetes[0].body),
-        {'jeton': 'jeton-fcm', 'plateforme': 'android'},
-      );
+      expect(jsonDecode(requetes[0].body), {
+        'jeton': 'jeton-fcm',
+        'plateforme': 'android',
+      });
       expect(requetes[1].method, 'DELETE');
       expect(requetes[1].url.path, '/messagerie/jetons');
       expect(requetes[1].headers['authorization'], 'Bearer jwt-test');
@@ -152,22 +153,10 @@ void main() {
 
   group('Ouverture de la conversation', () {
     test('écran selon le rôle', () {
-      expect(
-        ecranMessagesPourRole('membre'),
-        isA<FideleShell>(),
-      );
-      expect(
-        (ecranMessagesPourRole('membre') as FideleShell).ongletInitial,
-        3,
-      );
-      expect(
-        ecranMessagesPourRole('admin_eglise'),
-        isA<MessagesAdminScreen>(),
-      );
-      expect(
-        ecranMessagesPourRole(null),
-        isA<MessagesAdminScreen>(),
-      );
+      expect(ecranMessagesPourRole('membre'), isA<FideleShell>());
+      expect((ecranMessagesPourRole('membre') as FideleShell).ongletInitial, 3);
+      expect(ecranMessagesPourRole('admin_eglise'), isA<MessagesAdminScreen>());
+      expect(ecranMessagesPourRole(null), isA<MessagesAdminScreen>());
     });
   });
 
@@ -176,20 +165,19 @@ void main() {
     required bool membre,
   }) async {
     final api = FauxApiService();
-    await tester.runAsync(() => api.login(
-          identifiant: membre
-              ? DemoAccounts.membreEmail
-              : DemoAccounts.adminEmail,
-          password: DemoAccounts.password,
-        ));
+    await tester.runAsync(
+      () => api.login(
+        identifiant:
+            membre ? DemoAccounts.membreEmail : DemoAccounts.adminEmail,
+        password: DemoAccounts.password,
+      ),
+    );
     final service = NotificationsPushService.pourTest(api);
     final etat = _EtatFaux(api, membre: membre);
     final cle = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MultiProvider(
-        providers: [
-          ChangeNotifierProvider<AppState>.value(value: etat),
-        ],
+        providers: [ChangeNotifierProvider<AppState>.value(value: etat)],
         child: PontNotificationsPush(
           cleNavigateur: cle,
           creerService: (_) async => service,
@@ -211,12 +199,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(FideleShell), findsOneWidget);
-    expect(find.byType(MessagesFideleScreen), findsOneWidget);
+    expect(find.byType(MessagerieListeScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
     await service.dispose();
   });
 
-  testWidgets('toucher : ouvre les messages de l’administration',
-      (tester) async {
+  testWidgets('toucher : ouvre les messages de l’administration', (
+    tester,
+  ) async {
     final service = await pomperPont(tester, membre: false);
     service.simulerMessageAToucher(
       const PushMessageRecue(conversationId: 'conv-9'),
@@ -245,7 +235,8 @@ void main() {
     await tester.tap(find.text('Ouvrir'));
     await tester.pumpAndSettle();
     expect(find.byType(FideleShell), findsOneWidget);
-    expect(find.byType(MessagesFideleScreen), findsOneWidget);
+    expect(find.byType(MessagerieListeScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
     await service.dispose();
   });
 }

@@ -4,7 +4,7 @@ import 'package:esystem_church/models/member.dart';
 import 'package:esystem_church/screens/cartes_membres_screen.dart';
 import 'package:esystem_church/screens/impression_cartes_screen.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
-import 'package:esystem_church/screens/membres_screen.dart';
+import 'package:esystem_church/screens/menu_admin_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -33,13 +33,18 @@ class _EtatFaux extends AppState {
   bool get isAdmin => admin;
 }
 
-Future<void> _ouvrir(WidgetTester tester, Widget ecran,
-    {bool admin = true}) async {
+Future<void> _ouvrir(
+  WidgetTester tester,
+  Widget ecran, {
+  bool admin = true,
+}) async {
   final api = FauxApiService();
-  await tester.runAsync(() => api.login(
-        identifiant: DemoAccounts.adminEmail,
-        password: DemoAccounts.password,
-      ));
+  await tester.runAsync(
+    () => api.login(
+      identifiant: DemoAccounts.adminEmail,
+      password: DemoAccounts.password,
+    ),
+  );
   tester.view.physicalSize = const Size(390, 580);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -48,22 +53,26 @@ Future<void> _ouvrir(WidgetTester tester, Widget ecran,
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(
-            value: _EtatFaux(api, admin: admin)),
+          value: _EtatFaux(api, admin: admin),
+        ),
         ChangeNotifierProvider<PreferencesLocales>.value(
-            value: PreferencesLocales()),
+          value: PreferencesLocales(),
+        ),
       ],
       child: MaterialApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => ecran),
+          builder:
+              (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed:
+                        () => Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute(builder: (_) => ecran)),
+                    child: const Text('Ouvrir l’écran'),
+                  ),
                 ),
-                child: const Text('Ouvrir l’écran'),
               ),
-            ),
-          ),
         ),
       ),
     ),
@@ -85,8 +94,9 @@ const _membre = Member(
 
 void main() {
   group('Carte horizontale maquette', () {
-    testWidgets('nom, matricule en or, pastille ESC, QR, sans répétition',
-        (tester) async {
+    testWidgets('nom, matricule en or, pastille ESC, QR, sans répétition', (
+      tester,
+    ) async {
       await _ouvrir(
         tester,
         const MemberDetailScreen(
@@ -107,61 +117,52 @@ void main() {
   });
 
   group('Espace cartes', () {
-    testWidgets('admin : liste les cartes, tout imprimer, retour',
-        (tester) async {
+    testWidgets('admin : liste les cartes, retour', (tester) async {
       await _ouvrir(tester, const CartesMembresScreen());
       expect(find.text('Cartes des membres'), findsOneWidget);
       expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.text('Koffi Yao'), findsOneWidget);
       expect(find.text('Matricule : GD-001'), findsOneWidget);
+      // Lot 6 : impression revenue ici seulement.
       expect(find.text('Tout imprimer'), findsOneWidget);
-      expect(find.byIcon(Icons.print_outlined), findsWidgets);
       await tester.pageBack();
       await tester.pump();
       expect(find.text('Ouvrir l’écran'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('non admin : message réservé, pas de liste',
-        (tester) async {
+    testWidgets('non admin : message réservé, pas de liste', (tester) async {
       await _ouvrir(tester, const CartesMembresScreen(), admin: false);
-      expect(find.text('Accès réservé.'),
-          findsOneWidget);
+      expect(find.text('Accès réservé.'), findsOneWidget);
       expect(find.text('Awa Koné'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Membres ⋯ : entrée Cartes', (tester) async {
-      // Maquette (écran 1) : Importer, Cartes et Visiteurs sont
-      // groupés dans le menu « ⋯ » de Membres, plus de carte
-      // « Cartes de membre » dans les Modules (E-MO1).
-      await _ouvrir(tester, const MembresScreen());
-      await tester.tap(find.byTooltip('Plus'));
+    testWidgets('Menu : entrée Cartes des membres', (tester) async {
+      // Lot 3 : les cartes vivent dans le Menu et sur la fiche,
+      // plus en sous onglet de Membres.
+      await _ouvrir(tester, const Scaffold(body: MenuAdminScreen()));
+      await tester.scrollUntilVisible(find.text('Cartes des membres'), 300);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Cartes'));
+      await tester.tap(find.text('Cartes des membres'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Cartes des membres'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Cartes des membres'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('Impression des cartes', () {
-    testWidgets('vue d’impression : carte seule, bouton Imprimer',
-        (tester) async {
-      await _ouvrir(
-        tester,
-        const ImpressionCartesScreen(membres: [_membre]),
-      );
+    testWidgets('vue d’impression : carte seule, bouton Imprimer', (
+      tester,
+    ) async {
+      await _ouvrir(tester, const ImpressionCartesScreen(membres: [_membre]));
       expect(find.text('Imprimer une carte'), findsOneWidget);
       expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.text('Matricule : GD-001'), findsOneWidget);
       expect(find.text('Imprimer'), findsOneWidget);
-      expect(
-        find.textContaining('Graphiques d’arrière-plan'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Graphiques d’arrière-plan'), findsOneWidget);
       await tester.pageBack();
       await tester.pump();
       expect(find.text('Ouvrir l’écran'), findsOneWidget);

@@ -451,7 +451,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Premier message'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.byTooltip('Signaler'), findsOneWidget);
+      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
       // Le champ de saisie est à 16 px minimum (pas de zoom iPhone) :
       // sans taille en dur, il hérite du bodyLarge du thème (plancher
       // compensé dans AppTheme, taille_texte_test).
@@ -461,7 +461,11 @@ void main() {
       expect(theme.textTheme.bodyLarge?.fontSize, 16);
       // Signaler ouvre la feuille de signalement (T-Msg-4) : motif,
       // destinataire et phrase de visibilité avant envoi.
-      await tester.tap(find.byTooltip('Signaler'));
+      // Lot 7 : Signaler vit dans les trois points, avec Bloquer.
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Signaler'));
+      await tester.pumpAndSettle();
       await tester.pump();
       expect(find.text('Motif *'), findsOneWidget);
       expect(find.textContaining('ne verra jamais votre nom'), findsOneWidget);

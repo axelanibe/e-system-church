@@ -279,7 +279,7 @@ class _AttestationsAnnuellesScreenState
                                         ],
                                       )
                                     : const Icon(Icons.cancel_outlined,
-                                        color: PaletteAdmin.rouge),
+                                        color: PaletteEsc.rouge),
                               ),
                             ))
                         .toList(),

@@ -19,14 +19,83 @@ import {
  * GET /annexes/:id — détail d'une annexe : mêmes chiffres, dépenses
  *                     confirmées, cultes, présences, annonces, et état
  *                     de ses modules.
+ * GET /annexes/:id/membres  — membres de l'annexe en nominatif (nom,
+ *                     matricule, fonction, département, contact),
+ *                     recherche `?q=` et pagination `?limit=&offset=`
+ *                     avec `total` et `next_offset`.
+ * GET /annexes/:id/finances — soldes (caisse, contributions
+ *                     confirmées, dépenses), contributions récentes
+ *                     et dépenses récentes, chacune paginée avec
+ *                     son `total` et son `next_offset`
+ *                     (`contributions_offset` et `depenses_offset`
+ *                     avancent chaque liste séparément, `offset`
+ *                     vaut pour les deux).
  *
  * Admin de la mère seulement. L'annexe doit être une descendante de
- * l'église de la session, sinon 403. Que des agrégats, jamais de
- * données nominatives (membres, transactions) : la promesse de
- * `db/schema.sql` (agrégats seulement pour la mère) est respectée.
+ * l'église de la session, sinon 403 : l'annexe ne voit ni ses sœurs
+ * ni l'intérieur de la mère, un membre ne voit rien de tout cela.
+ * Décision d'Axel (12 déc. 2026) : la mère voit le nominatif de ses
+ * annexes, en lecture seule. Aucune route d'écriture ici, la mère
+ * n'écrit jamais dans l'annexe.
  */
 
+/** Pagination réelle : page bornée, suite par `next_offset`, jamais
+ *  de plafond sur le total accessible. */
+function pagination(query: { limit?: string; offset?: string }): {
+  limit: number;
+  offset: number;
+} | null {
+  const limit = query.limit === undefined ? 50 : Number(query.limit);
+  const offset = query.offset === undefined ? 0 : Number(query.offset);
+  if (
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 200 ||
+    !Number.isInteger(offset) ||
+    offset < 0
+  ) {
+    return null;
+  }
+  return { limit, offset };
+}
+
+/** Échappe les jokers LIKE d'une recherche libre. */
+function motifRecherche(q: string): string {
+  return `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
+  /**
+   * Garde commune du détail : l'église visée existe et est une
+   * descendante de l'église de la session. Renvoie son id, ou null
+   * après avoir envoyé 404 / 403.
+   */
+  async function annexeDescendante(
+    req: { params: unknown; session: { churchId: string } },
+    reply: {
+      code: (n: number) => { send: (b: unknown) => unknown };
+    },
+  ): Promise<string | null> {
+    const id = (req.params as { id: string }).id;
+    const { rows } = await db.query(`SELECT id FROM churches WHERE id = $1`, [
+      id,
+    ]);
+    if (rows.length === 0) {
+      reply
+        .code(404)
+        .send({ error: "not_found", message: "Église introuvable." });
+      return null;
+    }
+    if (!(await estDescendante(db, req.session.churchId, id))) {
+      reply.code(403).send({
+        error: "forbidden",
+        message: "Cette église n'est pas une de vos annexes.",
+      });
+      return null;
+    }
+    return id;
+  }
+
   app.get(
     "/annexes",
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
@@ -128,6 +197,247 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
           presences: Number(c.presences),
           annonces: Number(c.annonces),
           modules,
+        });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Membres de l'annexe en nominatif, lecture seule. --------------------
+  app.get(
+    "/annexes/:id/membres",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      try {
+        const page = pagination(req.query as { limit?: string; offset?: string });
+        if (!page) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Pagination invalide (limit 1 à 200, offset 0 ou plus).",
+          });
+        }
+        const id = await annexeDescendante(req, reply);
+        if (!id) return reply;
+        const q = ((req.query as { q?: string }).q ?? "").trim();
+        const conditions = ["m.church_id = $1"];
+        const values: unknown[] = [id];
+        if (q) {
+          values.push(motifRecherche(q));
+          const n = values.length;
+          conditions.push(
+            `(m.full_name ILIKE $${n} ESCAPE '\\' OR m.matricule ILIKE $${n} ESCAPE '\\'
+              OR m.fonction ILIKE $${n} ESCAPE '\\' OR m.department ILIKE $${n} ESCAPE '\\'
+              OR m.phone ILIKE $${n} ESCAPE '\\' OR m.email ILIKE $${n} ESCAPE '\\'
+              OR EXISTS (SELECT 1 FROM membre_departements md
+                          JOIN departements dep ON dep.id = md.departement_id
+                         WHERE md.member_id = m.id AND md.church_id = m.church_id
+                           AND md.statut = 'active' AND dep.nom ILIKE $${n} ESCAPE '\\'))`,
+          );
+        }
+        const where = `WHERE ${conditions.join(" AND ")}`;
+        const total = await db.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM members m ${where}`,
+          values,
+        );
+        const { rows } = await db.query(
+          `SELECT m.id, m.full_name, m.matricule, m.fonction,
+                  COALESCE(NULLIF(m.department, ''), dept.noms) AS department,
+                  dept.noms AS departements,
+                  m.phone, m.email, m.status
+             FROM members m
+             LEFT JOIN LATERAL (
+               SELECT string_agg(dep.nom, ', ' ORDER BY dep.nom) AS noms
+                 FROM membre_departements md
+                 JOIN departements dep ON dep.id = md.departement_id
+                WHERE md.member_id = m.id AND md.church_id = m.church_id
+                  AND md.statut = 'active'
+             ) dept ON true
+             ${where}
+            ORDER BY m.full_name ASC, m.matricule ASC
+            LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+          [...values, page.limit, page.offset],
+        );
+        const totalMembres = Number(total.rows[0]?.n ?? 0);
+        const nextOffset =
+          page.offset + rows.length < totalMembres
+            ? page.offset + rows.length
+            : null;
+        return reply.send({
+          membres: rows,
+          total: totalMembres,
+          limit: page.limit,
+          offset: page.offset,
+          next_offset: nextOffset,
+        });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Finances de l'annexe en détail, lecture seule. ----------------------
+  //    Soldes : caisse (caisse_mouvements, source de vérité T7),
+  //    contributions confirmées par type, dépenses (payées de la table
+  //    depenses + contributions de type depense confirmées, les deux
+  //    formes réelles de dépense de l'application). Contributions
+  //    récentes hors type depense, dépenses récentes des deux formes
+  //    réunies, chacune paginée avec total et next_offset.
+  app.get(
+    "/annexes/:id/finances",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      try {
+        const query = req.query as {
+          limit?: string;
+          offset?: string;
+          contributions_offset?: string;
+          depenses_offset?: string;
+        };
+        const page = pagination(query);
+        const pageContrib = pagination({
+          limit: query.limit,
+          offset: query.contributions_offset ?? query.offset,
+        });
+        const pageDep = pagination({
+          limit: query.limit,
+          offset: query.depenses_offset ?? query.offset,
+        });
+        if (!page || !pageContrib || !pageDep) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Pagination invalide (limit 1 à 200, offset 0 ou plus).",
+          });
+        }
+        const id = await annexeDescendante(req, reply);
+        if (!id) return reply;
+
+        const { rows: caisse } = await db.query(
+          `SELECT coalesce(sum(montant_fcfa) FILTER (WHERE type = 'entree'), 0)::int AS entrees,
+                  coalesce(sum(montant_fcfa) FILTER (WHERE type = 'sortie'), 0)::int AS sorties,
+                  coalesce(sum(CASE WHEN type = 'entree' THEN montant_fcfa ELSE -montant_fcfa END), 0)::int AS solde,
+                  count(*)::int AS mouvements
+             FROM caisse_mouvements WHERE church_id = $1`,
+          [id],
+        );
+        const { rows: parType } = await db.query(
+          `SELECT type, coalesce(sum(amount_fcfa), 0)::int AS total_fcfa,
+                  count(*)::int AS nombre
+             FROM contributions
+            WHERE church_id = $1 AND status = 'confirme'
+            GROUP BY type`,
+          [id],
+        );
+        const totauxParType: Record<
+          string,
+          { total_fcfa: number; nombre: number }
+        > = {};
+        for (const r of parType) {
+          totauxParType[r.type as string] = {
+            total_fcfa: Number(r.total_fcfa),
+            nombre: Number(r.nombre),
+          };
+        }
+        const totalContributions = Object.entries(totauxParType)
+          .filter(([type]) => type !== "depense")
+          .reduce((s, [, v]) => s + v.total_fcfa, 0);
+        const nombreContributions = Object.entries(totauxParType)
+          .filter(([type]) => type !== "depense")
+          .reduce((s, [, v]) => s + v.nombre, 0);
+        const depensesContributions =
+          totauxParType["depense"]?.total_fcfa ?? 0;
+        const { rows: depPayees } = await db.query(
+          `SELECT coalesce(sum(montant_fcfa), 0)::int AS total_fcfa,
+                  count(*)::int AS nombre
+             FROM depenses WHERE church_id = $1 AND statut = 'payee'`,
+          [id],
+        );
+
+        const totalContrib = await db.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM contributions
+            WHERE church_id = $1 AND type <> 'depense'`,
+          [id],
+        );
+        const { rows: contributions } = await db.query(
+          `SELECT c.id, c.type, c.amount_fcfa, c.payment_method, c.status,
+                  c.note, c.recu_numero, c.created_at,
+                  m.full_name AS membre_nom, m.matricule AS membre_matricule
+             FROM contributions c
+             LEFT JOIN members m
+               ON m.id = c.member_id AND m.church_id = c.church_id
+            WHERE c.church_id = $1 AND c.type <> 'depense'
+            ORDER BY c.created_at DESC, c.id DESC
+            LIMIT $2 OFFSET $3`,
+          [id, page.limit, pageContrib.offset],
+        );
+        const totalDep = await db.query<{ n: string }>(
+          `SELECT (
+             (SELECT count(*) FROM depenses WHERE church_id = $1)
+             + (SELECT count(*) FROM contributions
+                 WHERE church_id = $1 AND type = 'depense')
+           )::text AS n`,
+          [id],
+        );
+        const { rows: depenses } = await db.query(
+          `SELECT id, source, libelle, montant_fcfa, statut,
+                  mode_paiement, reference, date_depense, created_at
+             FROM (
+               SELECT d.id, 'depense' AS source, d.motif AS libelle,
+                      d.montant_fcfa, d.statut, d.mode_paiement,
+                      d.reference, d.date_depense, d.created_at
+                 FROM depenses d WHERE d.church_id = $1
+               UNION ALL
+               SELECT c.id, 'contribution' AS source,
+                      COALESCE(NULLIF(c.note, ''), 'Dépense') AS libelle,
+                      c.amount_fcfa AS montant_fcfa, c.status::text AS statut,
+                      c.payment_method::text AS mode_paiement,
+                      c.recu_numero AS reference,
+                      c.created_at::date AS date_depense, c.created_at
+                 FROM contributions c
+                WHERE c.church_id = $1 AND c.type = 'depense'
+             ) recentes
+            ORDER BY date_depense DESC, created_at DESC, id DESC
+            LIMIT $2 OFFSET $3`,
+          [id, page.limit, pageDep.offset],
+        );
+        const nContrib = Number(totalContrib.rows[0]?.n ?? 0);
+        const nDep = Number(totalDep.rows[0]?.n ?? 0);
+        return reply.send({
+          eglise_id: id,
+          soldes: {
+            solde_caisse_fcfa: Number(caisse[0].solde),
+            entrees_caisse_fcfa: Number(caisse[0].entrees),
+            sorties_caisse_fcfa: Number(caisse[0].sorties),
+            nombre_mouvements_caisse: Number(caisse[0].mouvements),
+            total_contributions_confirmees_fcfa: totalContributions,
+            nombre_contributions_confirmees: nombreContributions,
+            depenses_payees_fcfa: Number(depPayees[0].total_fcfa),
+            nombre_depenses_payees: Number(depPayees[0].nombre),
+            depenses_contributions_confirmees_fcfa: depensesContributions,
+            total_depenses_fcfa:
+              Number(depPayees[0].total_fcfa) + depensesContributions,
+          },
+          totaux_par_type: totauxParType,
+          contributions_recentes: contributions.map((r) => ({
+            ...r,
+            amount_fcfa: Number(r.amount_fcfa),
+          })),
+          contributions_total: nContrib,
+          contributions_next_offset:
+            pageContrib.offset + contributions.length < nContrib
+              ? pageContrib.offset + contributions.length
+              : null,
+          depenses_recentes: depenses.map((r) => ({
+            ...r,
+            montant_fcfa: Number(r.montant_fcfa),
+          })),
+          depenses_total: nDep,
+          depenses_next_offset:
+            pageDep.offset + depenses.length < nDep
+              ? pageDep.offset + depenses.length
+              : null,
+          limit: page.limit,
+          offset: page.offset,
         });
       } catch (e) {
         return dbError(reply, e);

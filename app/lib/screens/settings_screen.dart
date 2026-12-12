@@ -14,13 +14,12 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'audit_screen.dart';
 import 'biens_screen.dart';
-import 'consultations_screen.dart';
+import 'compte_lot7_screens.dart';
 import 'deux_fa_screen.dart';
 import 'file_hors_ligne_screen.dart';
 import 'langue_donnees_screen.dart';
 import 'listes_configurables_screen.dart';
 import 'paiements_screen.dart';
-import 'qualite_bascule_screen.dart';
 import 'sauvegarde_screen.dart';
 
 /// Réglages et confidentialité (fusion E-CF4 + E-RG1, modèle projection,
@@ -146,46 +145,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran));
   }
 
-  /// « Accès sensibles & sauvegardes » (maquette, onglet Sécurité) :
-  /// une ligne, deux écrans existants au choix.
+  /// « Accès sensibles & sauvegardes », lot 5. Consultations
+  /// débranchées, il reste les sauvegardes, technique en Réglages.
   Future<void> _choisirAccesSensible() async {
-    final choix = await showDialog<String>(
-      context: context,
-      builder:
-          (ctx) => SimpleDialog(
-            title: const Text(
-              'Accès sensibles & sauvegardes',
-              style: TextStyle(fontSize: 17),
-            ),
-            children: [
-              SimpleDialogOption(
-                onPressed: () => Navigator.of(ctx).pop('consultations'),
-                child: const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.visibility_outlined),
-                  title: Text(
-                    'Consultations sensibles',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
-                ),
-              ),
-              SimpleDialogOption(
-                onPressed: () => Navigator.of(ctx).pop('sauvegardes'),
-                child: const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.backup_outlined),
-                  title: Text('Sauvegardes', style: TextStyle(fontSize: 13.5)),
-                ),
-              ),
-            ],
-          ),
-    );
-    if (!mounted) return;
-    if (choix == 'consultations') {
-      _ouvrir(context, const ConsultationsScreen());
-    } else if (choix == 'sauvegardes') {
-      _ouvrir(context, const SauvegardeScreen());
-    }
+    _ouvrir(context, const SauvegardeScreen());
   }
 
   Future<void> _saveUrl() async {
@@ -400,9 +363,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: PaletteAdmin.orClair,
-        child: iconeLucide != null
-            ? IconeLucide(nom: iconeLucide, couleur: PaletteAdmin.or)
-            : Icon(icone!, color: PaletteAdmin.or),
+        child:
+            iconeLucide != null
+                ? IconeLucide(nom: iconeLucide, couleur: PaletteAdmin.or)
+                : Icon(icone!, color: PaletteAdmin.or),
       ),
       title: Text(
         titre,
@@ -678,9 +642,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         length: 5,
         initialIndex: widget.ongletInitial,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Réglages et confidentialité'),
-          ),
+          appBar: AppBar(title: const Text('Réglages et confidentialité')),
           body: Column(
             children: [
               // Onglets style maquette : fond #F3EEFA, onglet
@@ -693,8 +655,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // prend sa largeur naturelle.
               Container(
                 color: PaletteAdmin.surfaceDouce,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 child: const TabBar(
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
@@ -705,8 +669,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Tab(text: 'Rôles'),
                     Tab(text: 'Outils'),
                   ],
-                  labelStyle:
-                      TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                   unselectedLabelStyle: TextStyle(fontSize: 12),
                 ),
               ),
@@ -796,6 +762,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 sousTitre:
                     'Vérifie l’ancien mot de passe. Les autres sessions sont déconnectées.',
                 onTap: () => showChangePasswordDialog(context),
+              ),
+            ],
+          ),
+        ),
+        const SectionTitle(title: 'Mon compte'),
+        Card(
+          child: Column(
+            children: [
+              _ligneConfiance(
+                context: context,
+                icone: Icons.person_outline,
+                titre: 'Modifier mon profil',
+                sousTitre: 'Nom, e-mail et téléphone.',
+                onTap: () {
+                  final user = context.read<AppState>().user;
+                  if (user == null) return;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ModifierProfilScreen(user: user),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              _ligneConfiance(
+                context: context,
+                icone: Icons.block_outlined,
+                titre: 'Utilisateurs bloqués',
+                sousTitre: 'Voir et débloquer.',
+                ecran: const UtilisateursBloquesScreen(),
+              ),
+              const Divider(height: 1),
+              _ligneConfiance(
+                context: context,
+                icone: Icons.delete_outline,
+                titre: 'Supprimer mon compte',
+                sousTitre: 'Efface vos données personnelles.',
+                ecran: const SupprimerCompteScreen(),
               ),
             ],
           ),
@@ -914,14 +918,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 titre: 'File hors ligne',
                 sousTitre: 'Actions en attente de synchronisation.',
                 ecran: const FileHorsLigneScreen(),
-              ),
-              const Divider(height: 1),
-              _ligneConfiance(
-                context: context,
-                iconeLucide: 'git-branch',
-                titre: 'Qualité et bascule',
-                sousTitre: 'Contrôles et bascule de version.',
-                ecran: const QualiteBasculeScreen(),
               ),
               const Divider(height: 1),
               _ligneConfiance(
