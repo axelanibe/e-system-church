@@ -365,6 +365,17 @@ void _controle(WidgetTester tester) {
   expect(tester.takeException(), isNull);
 }
 
+void _controleFlottant(WidgetTester tester, String tooltip) {
+  final bouton = find.byType(BoutonFlottantCreation);
+  expect(bouton, findsOneWidget);
+  expect(find.byTooltip(tooltip), findsOneWidget);
+  expect(tester.getSize(bouton), const Size(48, 48));
+  final rect = tester.getRect(bouton);
+  expect(rect.right, closeTo(370, 0.1));
+  expect(rect.bottom, lessThanOrEqualTo(844 - 90));
+  expect(find.byType(BoutonCreationPlus), findsNothing);
+}
+
 void main() {
   test('pagination membres, pages de 100 au maximum', () async {
     final api = _ApiLot3();
@@ -494,6 +505,7 @@ void main() {
     expect(find.textContaining('Responsable : Awa Exemple'), findsOneWidget);
     expect(find.textContaining('Prochain service le'), findsOneWidget);
     expect(find.textContaining('Sans responsable désigné'), findsWidgets);
+    _controleFlottant(tester, 'Créer un département');
     for (final pole in [
       'Gouvernance',
       'Service',
@@ -555,7 +567,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Famille Exemple'), findsOneWidget);
     expect(find.textContaining('Chef : Awa Exemple'), findsOneWidget);
-    expect(find.byTooltip('Créer une famille'), findsOneWidget);
+    _controleFlottant(tester, 'Créer une famille ou une tribu');
+    await tester.tap(find.byTooltip('Créer une famille ou une tribu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Famille'), findsOneWidget);
+    expect(find.text('Tribu'), findsOneWidget);
+    await tester.tap(find.text('Famille'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelle famille'), findsOneWidget);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
     await tester.tap(
       find.ancestor(
         of: find.text('Famille Exemple'),
@@ -573,7 +594,7 @@ void main() {
     await tester.tap(find.text('Cellules'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cellule Exemple'), findsOneWidget);
-    expect(find.byTooltip('Créer une cellule'), findsOneWidget);
+    _controleFlottant(tester, 'Créer une cellule');
     await tester.tap(
       find.ancestor(
         of: find.text('Cellule Exemple'),

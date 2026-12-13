@@ -16,8 +16,8 @@ import 'member_detail_screen.dart';
 
 /// Détail d'un département, lot 3. Responsable réel ou vide
 /// honnête, membres réels, programme de service réel, présences de
-/// service réelles. Ajout d'un membre en un toucher par feuille.
-/// Aucun responsable inventé, aucun flottant, aucun bouton bleu.
+/// service réelles. Ajout d'un membre par petit bouton flottant
+/// bas droite. Aucun responsable inventé.
 class DepartementDetailScreen extends StatefulWidget {
   final String departement;
   final String code;
@@ -143,20 +143,27 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
             IconButton(
               tooltip: 'Invitation',
               icon: const Icon(Icons.person_add_outlined, size: 22),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => InvitationGroupeScreen(
-                      typeGroupe: 'departement', nomGroupe: widget.departement, groupeId: _vue.id))),
-            ),
-          if (state.canManageMembers && _donnees != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 20),
-              child: BoutonCreationPlus(
-                onPressed: _ajouterMembre,
-                tooltip: 'Ajouter un membre',
-              ),
+              onPressed:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder:
+                          (_) => InvitationGroupeScreen(
+                            typeGroupe: 'departement',
+                            nomGroupe: widget.departement,
+                            groupeId: _vue.id,
+                          ),
+                    ),
+                  ),
             ),
         ],
       ),
+      floatingActionButton:
+          state.canManageMembers && _donnees != null
+              ? BoutonFlottantCreation(
+                tooltip: 'Ajouter un membre',
+                onPressed: _ajouterMembre,
+              )
+              : null,
       body: _corps(),
     );
   }
@@ -207,7 +214,7 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
         children: [
           Text(
             [

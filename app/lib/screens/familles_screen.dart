@@ -15,11 +15,10 @@ import '../widgets/vitrine_esc.dart';
 import 'invitation_groupe_screen.dart';
 import 'member_detail_screen.dart';
 
-/// Segments Familles et Cellules du lot 3. Même logique que
-/// Départements, recherche pilule grise, lignes plates, détail
-/// avec les membres dedans, création par le plus gris en haut à
-/// droite quand elle existe. Aucun flottant, aucun bouton bleu
-/// hors feuille de création.
+/// Segments Familles et Cellules. Même logique que Départements,
+/// recherche pilule grise, lignes plates, détail avec les membres
+/// dedans. Création par petit bouton flottant bas droite, au
+/// dessus pilule, aucun ancien bouton de création.
 
 Future<void> _creerFamille(
   BuildContext context,
@@ -170,6 +169,72 @@ Future<void> _creerCellule(
   );
 }
 
+Future<void> _creerFamilleOuTribu(
+  BuildContext context,
+  List<Member> membres,
+  VoidCallback onChangement,
+) async {
+  final choix = await montrerFeuilleEsc<String>(
+    context: context,
+    titre: 'Créer',
+    builder:
+        (sheetContext) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LignePlateEsc(
+              icone: 'users',
+              titre: 'Famille',
+              onTap: () => Navigator.of(sheetContext).pop('famille'),
+            ),
+            LignePlateEsc(
+              icone: 'users-round',
+              titre: 'Tribu',
+              separateur: false,
+              onTap: () => Navigator.of(sheetContext).pop('tribu'),
+            ),
+          ],
+        ),
+  );
+  if (!context.mounted || choix == null) return;
+  if (choix == 'famille') {
+    await _creerFamille(context, membres, onChangement);
+    return;
+  }
+  final nom = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder:
+        (context) => AlertDialog(
+          title: const Text('Invitation tribu'),
+          content: TextField(
+            controller: nom,
+            decoration: const InputDecoration(labelText: 'Nom de la tribu'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Continuer'),
+            ),
+          ],
+        ),
+  );
+  if (ok == true && nom.text.trim().isNotEmpty && context.mounted) {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => InvitationGroupeScreen(
+              typeGroupe: 'tribu',
+              nomGroupe: nom.text.trim(),
+            ),
+      ),
+    );
+  }
+}
+
 /// Segment Familles, liste plate et détail.
 class FamillesSegment extends StatefulWidget {
   final DonneesMembres donnees;
@@ -208,69 +273,63 @@ class _FamillesSegmentState extends State<FamillesSegment> {
             )
             .toList()
           ..sort((a, b) => a.nom.compareTo(b.nom));
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: RecherchePiluleEsc(
-                controller: _recherche,
-                hint: 'Rechercher une famille',
-                onChanged:
-                    (v) => setState(() => _requete = v.trim().toLowerCase()),
-              ),
-            ),
-            if (widget.creationVisible && !state.lectureSeule) ...[
-              const SizedBox(width: 12),
-              BoutonCreationPlus(
-                tooltip: 'Créer une famille',
-                onPressed:
-                    () => _creerFamille(
-                      context,
-                      donnees.membres,
-                      widget.onChangement,
-                    ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (familles.isEmpty)
-          EtatVideEsc(
-            message:
-                donnees.familles.isEmpty
-                    ? 'Aucune famille.'
-                    : 'Aucune famille ne correspond à la recherche.',
-          )
-        else
-          for (final famille in familles)
-            LignePlateEsc(
-              icone: 'users',
-              titre: famille.nom,
-              sousTitre: [
-                if (donnees.nomMembre(famille.chefFamilleId) != null)
-                  'Chef : ${donnees.nomMembre(famille.chefFamilleId)}'
-                else
-                  'Sans chef désigné',
-                pluriel(membresDeLaFamille(donnees, famille).length, 'membre'),
-                if ((famille.adresse ?? '').trim().isNotEmpty)
-                  famille.adresse!.trim(),
-              ].join(' · '),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder:
-                        (_) => FamilleDetailScreen(
-                          famille: famille,
-                          donnees: donnees,
-                          onChangement: widget.onChangement,
-                        ),
+    return ZoneBoutonFlottantCreation(
+      tooltip: 'Créer une famille ou une tribu',
+      visible: widget.creationVisible && !state.lectureSeule,
+      onPressed:
+          () => _creerFamilleOuTribu(
+            context,
+            donnees.membres,
+            widget.onChangement,
+          ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
+        children: [
+          RecherchePiluleEsc(
+            controller: _recherche,
+            hint: 'Rechercher une famille',
+            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 16),
+          if (familles.isEmpty)
+            EtatVideEsc(
+              message:
+                  donnees.familles.isEmpty
+                      ? 'Aucune famille.'
+                      : 'Aucune famille ne correspond à la recherche.',
+            )
+          else
+            for (final famille in familles)
+              LignePlateEsc(
+                icone: 'users',
+                titre: famille.nom,
+                sousTitre: [
+                  if (donnees.nomMembre(famille.chefFamilleId) != null)
+                    'Chef : ${donnees.nomMembre(famille.chefFamilleId)}'
+                  else
+                    'Sans chef désigné',
+                  pluriel(
+                    membresDeLaFamille(donnees, famille).length,
+                    'membre',
                   ),
-                );
-              },
-            ),
-      ],
+                  if ((famille.adresse ?? '').trim().isNotEmpty)
+                    famille.adresse!.trim(),
+                ].join(' · '),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder:
+                          (_) => FamilleDetailScreen(
+                            famille: famille,
+                            donnees: donnees,
+                            onChangement: widget.onChangement,
+                          ),
+                    ),
+                  );
+                },
+              ),
+        ],
+      ),
     );
   }
 }
@@ -316,73 +375,63 @@ class _CellulesSegmentState extends State<CellulesSegment> {
             )
             .toList()
           ..sort((a, b) => a.nom.compareTo(b.nom));
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: RecherchePiluleEsc(
-                controller: _recherche,
-                hint: 'Rechercher une cellule',
-                onChanged:
-                    (v) => setState(() => _requete = v.trim().toLowerCase()),
-              ),
-            ),
-            if (widget.creationVisible && !state.lectureSeule) ...[
-              const SizedBox(width: 12),
-              BoutonCreationPlus(
-                tooltip: 'Créer une cellule',
-                onPressed:
-                    () => _creerCellule(
-                      context,
-                      donnees.membres,
-                      widget.onChangement,
-                    ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (cellules.isEmpty)
-          EtatVideEsc(
-            message:
-                donnees.cellules.isEmpty
-                    ? 'Aucune cellule.'
-                    : 'Aucune cellule ne correspond à la recherche.',
-          )
-        else
-          for (final cellule in cellules)
-            LignePlateEsc(
-              icone: 'home',
-              titre: cellule.nom,
-              sousTitre: [
-                if ((cellule.quartier ?? '').trim().isNotEmpty)
-                  cellule.quartier!.trim(),
-                if (donnees.nomMembre(cellule.responsableMemberId) != null)
-                  donnees.nomMembre(cellule.responsableMemberId)!,
-                pluriel(membresDeLaCellule(donnees, cellule).length, 'membre'),
-                if ((cellule.jourReunion ?? '').trim().isNotEmpty)
-                  [
-                    cellule.jourReunion!.trim(),
-                    if ((cellule.heureReunion ?? '').trim().isNotEmpty)
-                      'à ${cellule.heureReunion!.trim()}',
-                  ].join(' '),
-              ].join(' · '),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder:
-                        (_) => CelluleDetailScreen(
-                          cellule: cellule,
-                          donnees: donnees,
-                          onChangement: widget.onChangement,
-                        ),
+    return ZoneBoutonFlottantCreation(
+      tooltip: 'Créer une cellule',
+      visible: widget.creationVisible && !state.lectureSeule,
+      onPressed:
+          () => _creerCellule(context, donnees.membres, widget.onChangement),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
+        children: [
+          RecherchePiluleEsc(
+            controller: _recherche,
+            hint: 'Rechercher une cellule',
+            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 16),
+          if (cellules.isEmpty)
+            EtatVideEsc(
+              message:
+                  donnees.cellules.isEmpty
+                      ? 'Aucune cellule.'
+                      : 'Aucune cellule ne correspond à la recherche.',
+            )
+          else
+            for (final cellule in cellules)
+              LignePlateEsc(
+                icone: 'home',
+                titre: cellule.nom,
+                sousTitre: [
+                  if ((cellule.quartier ?? '').trim().isNotEmpty)
+                    cellule.quartier!.trim(),
+                  if (donnees.nomMembre(cellule.responsableMemberId) != null)
+                    donnees.nomMembre(cellule.responsableMemberId)!,
+                  pluriel(
+                    membresDeLaCellule(donnees, cellule).length,
+                    'membre',
                   ),
-                );
-              },
-            ),
-      ],
+                  if ((cellule.jourReunion ?? '').trim().isNotEmpty)
+                    [
+                      cellule.jourReunion!.trim(),
+                      if ((cellule.heureReunion ?? '').trim().isNotEmpty)
+                        'à ${cellule.heureReunion!.trim()}',
+                    ].join(' '),
+                ].join(' · '),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder:
+                          (_) => CelluleDetailScreen(
+                            cellule: cellule,
+                            donnees: donnees,
+                            onChangement: widget.onChangement,
+                          ),
+                    ),
+                  );
+                },
+              ),
+        ],
+      ),
     );
   }
 }
@@ -445,19 +494,35 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
             IconButton(
               tooltip: 'Invitation',
               icon: const Icon(Icons.person_add_outlined, size: 22),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => InvitationGroupeScreen(
-                      typeGroupe: 'famille', nomGroupe: famille.nom, groupeId: famille.id))),
+              onPressed:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder:
+                          (_) => InvitationGroupeScreen(
+                            typeGroupe: 'famille',
+                            nomGroupe: famille.nom,
+                            groupeId: famille.id,
+                          ),
+                    ),
+                  ),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 20),
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
-                icon: const IgnorePointer(child: BoutonPointsSecondaire(onPressed: null)),
-                onSelected: (choix) { if (choix == 'supprimer') _supprimer(); },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'supprimer', child: Text('Supprimer la famille')),
-                ],
+                icon: const IgnorePointer(
+                  child: BoutonPointsSecondaire(onPressed: null),
+                ),
+                onSelected: (choix) {
+                  if (choix == 'supprimer') _supprimer();
+                },
+                itemBuilder:
+                    (context) => const [
+                      PopupMenuItem(
+                        value: 'supprimer',
+                        child: Text('Supprimer la famille'),
+                      ),
+                    ],
               ),
             ),
           ],
@@ -604,15 +669,18 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
             IconButton(
               tooltip: 'Invitation',
               icon: const Icon(Icons.person_add_outlined, size: 22),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => InvitationGroupeScreen(
-                      typeGroupe: 'cellule', nomGroupe: cellule.nom, groupeId: cellule.id))),
+              onPressed:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder:
+                          (_) => InvitationGroupeScreen(
+                            typeGroupe: 'cellule',
+                            nomGroupe: cellule.nom,
+                            groupeId: cellule.id,
+                          ),
+                    ),
+                  ),
             ),
-            BoutonCreationPlus(
-              tooltip: 'Ajouter un membre',
-              onPressed: _ajouterMembre,
-            ),
-            const SizedBox(width: 8),
             Padding(
               padding: const EdgeInsets.only(right: 20),
               child: PopupMenuButton<String>(
@@ -635,8 +703,15 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
           ],
         ],
       ),
+      floatingActionButton:
+          state.lectureSeule
+              ? null
+              : BoutonFlottantCreation(
+                tooltip: 'Ajouter un membre',
+                onPressed: _ajouterMembre,
+              ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
         children: [
           if ((cellule.quartier ?? '').trim().isNotEmpty)
             LignePlateEsc(

@@ -11,7 +11,6 @@ import '../widgets/vitrine_esc.dart';
 import 'departements_screen.dart';
 import 'familles_screen.dart';
 import 'import_membres_screen.dart';
-import 'invitation_groupe_screen.dart';
 import 'member_detail_screen.dart';
 import 'member_form_screen.dart';
 import 'visiteurs_screen.dart';
@@ -312,13 +311,6 @@ class _MembresScreenState extends State<MembresScreen> {
                 titre: 'Visiteurs',
                 onTap: () => Navigator.of(sheetContext).pop('visiteurs'),
               ),
-            if (state.canManageMembers)
-              LignePlateEsc(
-                icone: 'users',
-                titre: 'Invitation tribu',
-                separateur: false,
-                onTap: () => Navigator.of(sheetContext).pop('tribu'),
-              ),
           ],
         );
       },
@@ -339,27 +331,6 @@ class _MembresScreenState extends State<MembresScreen> {
       if (change == true && mounted) {
         showSuccess(context, 'Import terminé.');
         await _charger();
-      }
-    } else if (choix == 'tribu') {
-      final nom = TextEditingController();
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Invitation tribu'),
-          content: TextField(controller: nom,
-              decoration: const InputDecoration(labelText: 'Nom de la tribu')),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false),
-                child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(context, true),
-                child: const Text('Continuer')),
-          ],
-        ),
-      );
-      if (ok == true && nom.text.trim().isNotEmpty && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => InvitationGroupeScreen(
-                typeGroupe: 'tribu', nomGroupe: nom.text.trim())));
       }
     } else if (choix == 'visiteurs') {
       await Navigator.of(

@@ -125,6 +125,84 @@ class BoutonCreationPlus extends StatelessWidget {
   }
 }
 
+/// Petit bouton flottant de création, bas droite, au dessus de la
+/// pilule de navigation. Touche 48, icône plus 22, une seule porte.
+class BoutonFlottantCreation extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final String tooltip;
+
+  const BoutonFlottantCreation({
+    super.key,
+    required this.onPressed,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: PaletteEsc.bleu,
+          shape: const CircleBorder(),
+          elevation: 4,
+          shadowColor: const Color(0x33000000),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: const SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: IconeLucide(
+                  nom: 'plus',
+                  taille: 22,
+                  couleur: PaletteEsc.blanc,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Place le bouton flottant au dessus de la pilule basse, contenu
+/// défilant dessous avec marge basse suffisante.
+class ZoneBoutonFlottantCreation extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final bool visible;
+
+  const ZoneBoutonFlottantCreation({
+    super.key,
+    required this.child,
+    required this.onPressed,
+    required this.tooltip,
+    this.visible = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!visible) return child;
+    final bas = MediaQuery.of(context).padding.bottom;
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          right: 20,
+          bottom: bas + 90,
+          child: BoutonFlottantCreation(tooltip: tooltip, onPressed: onPressed),
+        ),
+      ],
+    );
+  }
+}
+
 /// Action secondaire en trois points, grise.
 class BoutonPointsSecondaire extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -151,11 +229,7 @@ class BoutonPointsSecondaire extends StatelessWidget {
             height: 48,
             color: Colors.transparent,
             child: const Center(
-              child: Icon(
-                Icons.more_horiz,
-                size: 22,
-                color: PaletteEsc.texte,
-              ),
+              child: Icon(Icons.more_horiz, size: 22, color: PaletteEsc.texte),
             ),
           ),
         ),
