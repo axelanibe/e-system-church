@@ -8,8 +8,8 @@ import '../models/nettoyage_test.dart';
 import '../models/plateforme.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/app_bottom_bar.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/dialog_helpers.dart';
 
 /// Chiffres globaux de la plateforme e-System Church, accès Plateforme
 /// seulement (admin ou aide, `GET /plateforme/chiffres`). Chiffres
@@ -27,6 +27,7 @@ class PlateformeScreen extends StatefulWidget {
 
 class _PlateformeScreenState extends State<PlateformeScreen> {
   late Future<ChiffresPlateforme> _future;
+  int _index = 0;
 
   @override
   void initState() {
@@ -52,6 +53,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
+        extendBody: true,
         appBar: AppBar(
           title: const Text('Plateforme'),
           actions: [
@@ -61,16 +63,35 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
               onPressed: () => context.read<AppState>().logout(),
             ),
           ],
-          bottom: const TabBar(
-            labelStyle: TextStyle(fontSize: 12.5),
-            unselectedLabelStyle: TextStyle(fontSize: 12.5),
-            isScrollable: true,
-            tabs: [
-              Tab(text: 'Chiffres'),
-              Tab(text: 'Église mère'),
-              Tab(text: 'Codes promo'),
-              Tab(text: 'Nettoyage'),
+        ),
+        bottomNavigationBar: Builder(
+          builder: (context) => BarreDuBas(
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Chiffres'),
+              NavigationDestination(icon: Icon(Icons.church_outlined), label: 'Églises'),
+              NavigationDestination(icon: Icon(Icons.local_offer_outlined), label: 'Promo'),
+              NavigationDestination(icon: Icon(Icons.cleaning_services_outlined), label: 'Nettoyage'),
+              NavigationDestination(icon: Icon(Icons.person_outline), label: 'Menu'),
             ],
+            selectedIndex: _index,
+            avatarMenu: AvatarMenuBarre(nom: state.user?.fullName ?? 'Plateforme'),
+            onDestinationSelected: (i) {
+              if (i < 4) {
+                setState(() => _index = i);
+                DefaultTabController.of(context).animateTo(i);
+              } else {
+                showModalBottomSheet<void>(
+                  context: context,
+                  builder: (context) => SafeArea(
+                    child: ListTile(
+                      leading: const Icon(Icons.logout),
+                      title: const Text('Se déconnecter'),
+                      onTap: () => this.context.read<AppState>().logout(),
+                    ),
+                  ),
+                );
+              }
+            },
           ),
         ),
         body: TabBarView(
@@ -587,101 +608,181 @@ class _CreationEgliseMereSectionState
   }
 }
 
-/// Création de codes promo (maquette, écran 33) : Code, Réduction,
-/// Date de fin. Codes créés par la Plateforme seule, réservés au
-/// lancement. Non branchée : seule la validation d'un code existe
-/// côté serveur (`POST /moi/abonnement/code-promo`), aucune route de
-/// création ; le bouton l'explique au lieu d'envoyer dans le vide.
+
+/// Codes promo plateforme, branchés sur les routes existantes.
+/// Créer avec réduction et date de fin obligatoire, utilisations,
+/// liste actif ou expiré, copier, désactiver.
 class _CodesPromoSection extends StatefulWidget {
   const _CodesPromoSection();
-
   @override
   State<_CodesPromoSection> createState() => _CodesPromoSectionState();
 }
 
 class _CodesPromoSectionState extends State<_CodesPromoSection> {
-  final _codeController = TextEditingController();
-  final _reductionController = TextEditingController();
-  final _finController = TextEditingController();
+  final _code = TextEditingController();
+  final _valeur = TextEditingController();
+  final _utilisations = TextEditingController();
+  String _type = 'pourcentage';
+  DateTime? _dateFin;
+  late Future<List<Map<String, dynamic>>> _future;
+  bool _envoi = false;
 
   @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getCodesPromoPlateforme();
+  }
+  @override
   void dispose() {
-    _codeController.dispose();
-    _reductionController.dispose();
-    _finController.dispose();
+    _code.dispose(); _valeur.dispose(); _utilisations.dispose();
     super.dispose();
   }
+  void _refresh() => setState(() {
+        _future = context.read<AppState>().api.getCodesPromoPlateforme();
+      });
 
-  void _creer() {
-    if (_codeController.text.trim().isEmpty ||
-        _reductionController.text.trim().isEmpty) {
-      showApiError(context, 'Code et réduction sont obligatoires.');
+  Future<void> _creer() async {
+    final valeur = int.tryParse(_valeur.text.trim());
+    if (_code.text.trim().length < 3 || valeur == null || valeur <= 0) {
+      showApiError(context, 'Code et réduction obligatoires.');
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Création impossible pour l’instant : aucune route serveur '
-          'ne crée de code promo. Aucun code n’a été créé.',
-        ),
-      ),
-    );
+    if (_type == 'pourcentage' && valeur > 100) {
+      showApiError(context, 'Pourcentage de 100 maximum.');
+      return;
+    }
+    if (_dateFin == null) {
+      showApiError(context, 'Date de fin obligatoire.');
+      return;
+    }
+    setState(() => _envoi = true);
+    try {
+      final d = _dateFin!;
+      await context.read<AppState>().api.creerCodePromoPlateforme(
+            code: _code.text.trim(),
+            typeReduction: _type,
+            valeur: valeur,
+            dateFin: '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+            utilisationsMax: int.tryParse(_utilisations.text.trim()),
+          );
+      if (mounted) showSuccess(context, 'Code promo créé.');
+      _code.clear(); _valeur.clear(); _utilisations.clear();
+      _refresh();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SectionTitle(title: 'Codes promo'),
-              const EmptyState(
-                icon: Icons.local_offer_outlined,
-                message: 'Aucun code promo.',
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _codeController,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Code *',
-                  hintText: 'Code à communiquer',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _reductionController,
-                decoration: const InputDecoration(
-                  labelText: 'Réduction *',
-                  hintText: 'Choisir la réduction',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              dialogDateField(
-                context: context,
-                controller: _finController,
-                label: 'Date de fin',
-              ),
-              const Text(
-                'Codes créés par la Plateforme seule, réservés au lancement. '
-                'L’église les applique dans Mon abonnement, bouton « Appliquer ».',
-                style: TextStyle(fontSize: 11.5),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _creer,
-                child: const Text('Créer le code promo', style: TextStyle(fontSize: 13.5)),
-              ),
-            ],
-          ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        const SectionTitle(title: 'Codes promo'),
+        TextField(
+          controller: _code,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'Code *', border: OutlineInputBorder()),
         ),
-      ),
+        const SizedBox(height: 12),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'pourcentage', label: Text('Pourcentage')),
+            ButtonSegment(value: 'montant', label: Text('Montant FCFA')),
+          ],
+          selected: {_type},
+          onSelectionChanged: (v) => setState(() => _type = v.first),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _valeur,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+              labelText: _type == 'pourcentage' ? 'Réduction en % *' : 'Réduction en FCFA *',
+              border: const OutlineInputBorder()),
+        ),
+        const SizedBox(height: 12),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Date de fin *'),
+          subtitle: Text(_dateFin == null
+              ? 'Obligatoire'
+              : '${_dateFin!.day}/${_dateFin!.month}/${_dateFin!.year}'),
+          trailing: const Icon(Icons.calendar_month_outlined, size: 22),
+          onTap: () async {
+            final d = await showDatePicker(
+              context: context,
+              initialDate: DateTime.now().add(const Duration(days: 30)),
+              firstDate: DateTime.now(),
+              lastDate: DateTime.now().add(const Duration(days: 365 * 3)),
+            );
+            if (d != null) setState(() => _dateFin = d);
+          },
+        ),
+        TextField(
+          controller: _utilisations,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+              labelText: 'Utilisations maximum, facultatif',
+              border: OutlineInputBorder()),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: _envoi ? null : _creer,
+          child: const Text('Créer le code promo'),
+        ),
+        const SizedBox(height: 20),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) return const AppLoading();
+            if (snap.hasError) return AppError(message: 'Codes promo indisponibles.', onRetry: _refresh);
+            final codes = snap.data ?? const [];
+            if (codes.isEmpty) {
+              return const EmptyState(icon: Icons.local_offer_outlined, message: 'Aucun code promo.');
+            }
+            final aujourdhui = DateTime.now().toIso8601String().substring(0, 10);
+            return Column(children: [
+              for (final promo in codes)
+                Builder(builder: (context) {
+                  final fin = (promo['date_fin'] ?? '').toString().substring(0, (promo['date_fin'] ?? '').toString().length.clamp(0, 10));
+                  final expire = fin.isNotEmpty && fin.compareTo(aujourdhui) < 0;
+                  final actif = promo['actif'] == true && !expire;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${promo['code']}'),
+                    subtitle: Text(
+                        '${promo['type_reduction'] == 'pourcentage' ? '${promo['valeur']} %' : '${promo['valeur']} FCFA'} · fin $fin · ${promo['utilisations'] ?? 0}${promo['utilisations_max'] == null ? '' : '/${promo['utilisations_max']}'} utilisations'),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Chip(label: Text(expire ? 'Expiré' : actif ? 'Actif' : 'Désactivé')),
+                      IconButton(
+                        tooltip: 'Copier',
+                        icon: const Icon(Icons.copy, size: 20),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: '${promo['code']}'));
+                          if (context.mounted) showSuccess(context, 'Code copié.');
+                        },
+                      ),
+                      IconButton(
+                        tooltip: actif ? 'Désactiver' : 'Activer',
+                        icon: Icon(actif ? Icons.block_outlined : Icons.check_circle_outline, size: 20),
+                        onPressed: expire
+                            ? null
+                            : () async {
+                                await context.read<AppState>().api
+                                    .setCodePromoActif('${promo['id']}', !actif);
+                                _refresh();
+                              },
+                      ),
+                    ]),
+                  );
+                }),
+            ]);
+          },
+        ),
+      ],
     );
   }
 }

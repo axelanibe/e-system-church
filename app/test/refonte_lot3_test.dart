@@ -35,7 +35,7 @@ class _ApiLot3 extends FauxApiService {
         matricule: 'EX-001',
         fullName: 'Awa Exemple',
         birthDate: '1990-$mois-10',
-        department: 'Louange et adoration',
+        department: 'Musical et choral',
         fonction: 'Chantre',
         status: 'actif',
       ),
@@ -88,8 +88,8 @@ class _ApiLot3 extends FauxApiService {
   final List<Departement> departementsReels = [
     const Departement(
       id: 'dep-louange',
-      nom: 'Louange et adoration',
-      description: 'Pôle : Spiritualité et ministère',
+      nom: 'Musical et choral',
+      description: 'Pôle : Vie de l’église',
       responsableMemberId: 'm1',
     ),
   ];
@@ -424,7 +424,7 @@ void main() {
     }
     expect(find.text('5 membres'), findsOneWidget);
     expect(find.text('Awa Exemple'), findsOneWidget);
-    expect(find.text('Chantre · Louange et adoration'), findsOneWidget);
+    expect(find.text('Chantre · Musical et choral'), findsOneWidget);
     expect(find.byTooltip('Créer ou importer'), findsOneWidget);
     expect(find.byTooltip('Filtres'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
@@ -489,15 +489,14 @@ void main() {
 
     await tester.tap(find.text('Départements'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Spiritualité et ministère'), findsOneWidget);
-    expect(find.text('Louange et adoration'), findsOneWidget);
+    expect(find.text('Vie de l’église'), findsOneWidget);
+    expect(find.text('Musical et choral'), findsOneWidget);
     expect(find.textContaining('Responsable : Awa Exemple'), findsOneWidget);
     expect(find.textContaining('Prochain service le'), findsOneWidget);
     expect(find.textContaining('Sans responsable désigné'), findsWidgets);
     for (final pole in [
-      'Administration et gestion',
-      'Communication et développement',
-      'Communauté et action sociale',
+      'Gouvernance',
+      'Service',
     ]) {
       await tester.scrollUntilVisible(
         find.text(pole),
@@ -510,14 +509,14 @@ void main() {
     _controle(tester);
 
     await tester.scrollUntilVisible(
-      find.text('Louange et adoration'),
+      find.text('Musical et choral'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
     await tester.tap(
       find.ancestor(
-        of: find.text('Louange et adoration'),
+        of: find.text('Musical et choral'),
         matching: find.byType(LignePlateEsc),
       ),
     );
@@ -602,9 +601,11 @@ void main() {
     await _pomper(tester, MemberDetailScreen(member: api.membres.first), api);
 
     expect(find.text('Carte du membre'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Départements'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Départements'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Louange et adoration'),
+      find.text('Musical et choral'),
       200,
       scrollable: find.byType(Scrollable).first,
     );

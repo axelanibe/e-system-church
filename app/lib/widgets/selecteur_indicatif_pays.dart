@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
+import '../utils/villes_pays.dart';
 
 /// Un pays et son indicatif téléphonique international.
 class IndicatifPays {
@@ -289,14 +290,14 @@ class SelecteurIndicatifPays extends StatelessWidget {
               (pays) => DropdownMenuItem<String>(
                 value: pays.iso,
                 child: Text(
-                  '${pays.nom} (${pays.indicatif})',
+                  '${drapeauPays(pays.iso)} ${pays.nom} (${pays.indicatif})',
                   style: const TextStyle(fontSize: 16),
                 ),
               ),
             )
             .toList(),
         selectedItemBuilder: (context) => indicatifsPays
-            .map((pays) => Text(pays.indicatif, style: styleIndicatif))
+            .map((pays) => Text('${drapeauPays(pays.iso)} ${pays.indicatif}', style: styleIndicatif))
             .toList(),
         onChanged: (nouvelIso) {
           if (nouvelIso != null) onChanged(nouvelIso);

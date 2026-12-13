@@ -165,7 +165,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         );
         final verso = _VersoCarte(carte: carte, qrData: qrData);
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -244,7 +244,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
               backgroundColor: PaletteEsc.blanc,
               appBar: AppBar(title: const Text('Ma carte')),
               body: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),

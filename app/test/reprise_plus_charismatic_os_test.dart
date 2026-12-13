@@ -124,26 +124,33 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
+            home: Scaffold(
+              body: DashboardScreen(
+                onAller: (_) {},
+                maintenant: DateTime(2026, 12, 14),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Vitrine lot 2 : culte du jour, chiffres, actions
-      // rapides, bouton bleu bas.
       expect(find.text('Culte du jour'), findsOneWidget);
-      expect(find.text('Chiffres de mon église'), findsOneWidget);
+      expect(find.text('Chiffres de mon église'), findsNothing);
       expect(find.text('Synthèse financière'), findsNothing);
       for (final action in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
         expect(find.text(action), findsOneWidget, reason: action);
       }
       expect(find.text('Dîme / Don'), findsNothing);
       expect(find.text('Check-in'), findsNothing);
-      expect(find.text('Scanner les présences'), findsOneWidget);
-      // Aucun bloc À traiter, une ligne discrète au maximum.
+      expect(find.text('Scanner les présences'), findsNothing);
+      // Notifications sur la cloche seulement, Radar, Actes
+      // et Cartes dans le Menu seulement.
       expect(find.text('À TRAITER'), findsNothing);
-      expect(find.text('À traiter'), findsOneWidget);
+      expect(find.text('À traiter'), findsNothing);
+      for (final libelle in ['Radar', 'Actes', 'Cartes']) {
+        expect(find.text(libelle), findsNothing, reason: libelle);
+      }
       expect(find.text('ANNONCES RÉCENTES'), findsNothing);
     });
   });

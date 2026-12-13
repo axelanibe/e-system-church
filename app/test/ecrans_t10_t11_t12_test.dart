@@ -146,28 +146,30 @@ Future<void> _testerEcran(
 
 void main() {
   group('T10 gouvernance', () {
-    testWidgets('Gouvernance : les 4 entrées du hub', (tester) async {
+    testWidgets('Gouvernance : les entrées du hub sans Documents', (
+      tester,
+    ) async {
       await _testerEcran(
         tester,
         const GouvernanceScreen(),
         titre: 'Gouvernance',
-        attendus: ['Mandats', 'Nominations', 'Procès-verbaux', 'Documents'],
+        attendus: [
+          'Mandats',
+          'Nominations',
+          'Procès-verbaux',
+          'Action sociale',
+        ],
       );
     });
 
-    testWidgets('Mandats et nominations : état vide, quatre onglets', (
+    testWidgets('Mandats et nominations : état vide, trois onglets', (
       tester,
     ) async {
       await _testerEcran(
         tester,
         const MandatsScreen(),
         titre: 'Mandats et nominations',
-        attendus: [
-          'Mandats en cours',
-          'Nominations',
-          'Procès-verbaux',
-          'Documents',
-        ],
+        attendus: ['Mandats en cours', 'Nominations', 'Procès-verbaux'],
         contenus: ['Aucun mandat en cours'],
       );
     });

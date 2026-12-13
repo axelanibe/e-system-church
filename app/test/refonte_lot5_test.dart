@@ -17,7 +17,7 @@ import 'package:esystem_church/models/prieres.dart';
 import 'package:esystem_church/models/presences.dart';
 import 'package:esystem_church/models/rattachement.dart';
 import 'package:esystem_church/models/transfert.dart';
-import 'package:esystem_church/screens/a_traiter_screen.dart';
+import 'package:esystem_church/screens/liste_notifications_screen.dart';
 import 'package:esystem_church/screens/assistant_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/menu_admin_screen.dart';
@@ -35,7 +35,7 @@ import 'package:provider/provider.dart';
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
-/// Refonte complète, lot 5. Menu complet, À traiter, recherche
+/// Refonte complète, lot 5. Menu complet, notifications, recherche
 /// globale, assistant, mère annexe fidèle, à 390 px.
 /// Données EXEMPLE uniquement, jamais réelles.
 class _ApiLot5 extends FauxApiService {
@@ -361,11 +361,11 @@ void main() {
         _EtatLot5(api, eglise: _mere),
         hauteur: 4200,
       );
-      expect(find.text('Identité'), findsOneWidget);
-      expect(find.text('Rechercher'), findsOneWidget);
-      // Mon église, groupe et entrée portent le même nom.
-      expect(find.text('Mon église'), findsNWidgets(2));
-      for (final groupe in ['Administration', 'Vie de l’église', 'Compte']) {
+      expect(find.text('Rechercher'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
+      expect(find.text('Code église'), findsOneWidget);
+      expect(find.text('Gouvernance'), findsNWidgets(2));
+      for (final groupe in ['Vie de l’église', 'Mon espace']) {
         expect(find.text(groupe), findsOneWidget);
       }
       final titres = _titresMenu(tester);
@@ -374,13 +374,11 @@ void main() {
         'Mon église',
         'Mes annexes',
         'Cartes des membres',
-        'À traiter',
+        'Prière',
         'Gouvernance',
-        'Bible',
         'Assistant ESC',
         'Réglages',
         'Mon abonnement',
-        'À propos',
         'Se déconnecter',
       ]) {
         expect(titres, contains(attendu));
@@ -392,31 +390,38 @@ void main() {
         'Campagnes de collecte',
         'Médias et bibliothèque',
         'Accueil',
+        'Bible',
         'Membres',
         'Cultes',
         'Finances',
         'Mon église mère',
+        'À traiter',
+        'À propos',
+        'Messages admin',
+        'Serviteurs',
       ]) {
         expect(titres, isNot(contains(absent)));
       }
-      // Compteur réel, transfert, liaison, prière, présences.
-      expect(find.text('4'), findsOneWidget);
+      // Aucun compteur Menu, notifications sur la cloche seulement.
+      expect(find.text('4'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('pilule recherche ouvre la recherche globale', (tester) async {
+    testWidgets('aucune double recherche, aucune carte raccourci', (
+      tester,
+    ) async {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
         const Scaffold(body: MenuAdminScreen()),
         _EtatLot5(api, eglise: _mere),
       );
-      await tester.tap(find.byType(RecherchePiluleMenu));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(RechercheGlobaleScreen), findsOneWidget);
-      expect(find.text('Assistant ESC'), findsOneWidget);
+      expect(find.byType(RecherchePiluleMenu), findsNothing);
+      expect(find.text('Raccourcis'), findsNothing);
+      expect(find.text('Gouvernance'), findsWidgets);
+      expect(find.text('Voir tout (4)'), findsNothing);
+      expect(find.text('Voir tout (8)'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -436,16 +441,14 @@ void main() {
       expect(titres, contains('Mon église mère'));
       expect(titres, isNot(contains('Mes annexes')));
       expect(find.text('Annexe'), findsWidgets);
-      expect(
-        find.text('Lecture seule, aucune bascule possible'),
-        findsOneWidget,
-      );
+      // Titre seul au Menu, aucun sous-titre.
+      expect(find.text('Lecture seule, aucune bascule possible'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('Menu fidèle à 390 px', () {
-    testWidgets('Ma vie, Mon église, Compte, aucun admin', (tester) async {
+    testWidgets('Vie de l’église, Mon espace, aucun admin', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(
         tester,
@@ -463,18 +466,14 @@ void main() {
         ),
         hauteur: 4200,
       );
-      expect(find.text('Profil'), findsOneWidget);
-      expect(find.text('Rechercher'), findsOneWidget);
-      for (final groupe in ['Ma vie', 'Mon église', 'Compte']) {
+      expect(find.text('Rechercher'), findsNothing);
+      for (final groupe in ['Vie de l’église', 'Mon espace']) {
         expect(find.text(groupe), findsOneWidget);
       }
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'À traiter',
-        'Mon journal',
-        'Mes cotisations',
-        'Chaîne de prière',
+        'Notes',
         'Assistant ESC',
         'Réglages',
         'Se déconnecter',
@@ -482,6 +481,9 @@ void main() {
         expect(titres, contains(attendu));
       }
       for (final absent in [
+        'Prière',
+        'Mes cotisations',
+        'Prendre rendez-vous',
         'Gouvernance',
         'Mes annexes',
         'Cartes des membres',
@@ -489,21 +491,25 @@ void main() {
         'Carte',
         'Clavardage',
         'Mon abonnement',
+        'À traiter',
+        'À propos',
+        'Transparence financière',
+        'Chaîne de prière',
       ]) {
         expect(titres, isNot(contains(absent)));
       }
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('2'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
 
-  group('À traiter', () {
+  group('Notifications', () {
     testWidgets('admin, éléments réels et compteur', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const ATraiterScreen(),
+        const ListeNotificationsScreen(),
         _EtatLot5(api, eglise: _mere),
         hauteur: 1600,
       );
@@ -511,7 +517,7 @@ void main() {
       expect(find.text('Liaison de Koffi Exemple'), findsOneWidget);
       expect(find.text('Prière de Awa Exemple'), findsOneWidget);
       expect(find.text('Présences à saisir'), findsOneWidget);
-      expect(find.text('Rien à traiter'), findsNothing);
+      expect(find.text('Aucune notification'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -520,14 +526,16 @@ void main() {
       api.vide = true;
       await _pomper(
         tester,
-        const ATraiterScreen(),
+        const ListeNotificationsScreen(),
         _EtatLot5(api, eglise: _mere),
       );
-      expect(find.text('Rien à traiter'), findsOneWidget);
+      expect(find.text('Aucune notification'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('fidèle, cloche ouvre À traiter avec pastille', (tester) async {
+    testWidgets('fidèle, cloche ouvre Notifications avec pastille', (
+      tester,
+    ) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(
         tester,
@@ -548,7 +556,7 @@ void main() {
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(ATraiterScreen), findsOneWidget);
+      expect(find.byType(ListeNotificationsScreen), findsOneWidget);
       expect(find.text('Annonces non lues'), findsOneWidget);
       expect(find.text('2 annonces non lues.'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -621,12 +629,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Assistant ESC'), findsOneWidget);
       expect(find.text('Réponses automatiques'), findsOneWidget);
-      expect(find.text('Que dois-je traiter ?'), findsOneWidget);
+      expect(find.text('Quelles sont mes notifications ?'), findsOneWidget);
       expect(find.text('Comment avoir ma carte de membre ?'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
-      await tester.tap(find.text('Que dois-je traiter ?'));
+      await tester.tap(find.text('Quelles sont mes notifications ?'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Ouvrir À traiter'), findsOneWidget);
+      expect(find.text('Voir mes notifications'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -636,7 +644,6 @@ void main() {
       final fichiers = {
         'lib/screens/menu_admin_screen.dart': [
           'RapportsCulteActiviteScreen',
-          'EnfantsScreen',
           'DepartementsScreen',
         ],
         'lib/screens/finances_screen.dart': ['CampagnesScreen'],

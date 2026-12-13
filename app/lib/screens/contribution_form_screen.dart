@@ -12,6 +12,7 @@ import '../services/file_hors_ligne_service.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/organes_eglise.dart';
 
 /// Formulaire d'enregistrement d'une contribution (dîme, offrande, don
 /// ou cotisation). Les dépenses passent uniquement par l'écran
@@ -41,6 +42,8 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   final _refController = TextEditingController();
   final _noteController = TextEditingController();
   String _type = 'dime';
+  DateTime _date = DateTime.now();
+  String _lieuCollecte = 'culte';
   String _paymentMethod = 'especes';
   String? _moyenCode;
   List<EglisePaiement> _moyens = [];
@@ -59,7 +62,7 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   void initState() {
     super.initState();
     if (widget.initialType != null &&
-        ['dime', 'offrande', 'don', 'cotisation']
+        typesContribution.keys.toList()
             .contains(widget.initialType)) {
       _type = widget.initialType!;
     }
@@ -185,6 +188,9 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
                 note: _noteController.text.trim().isEmpty
                     ? null
                     : _noteController.text.trim(),
+                dateContribution:
+                    '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+                lieuCollecte: _lieuCollecte,
               );
         } on ApiException catch (e) {
           // Hors ligne : la saisie est mise en file sur l'appareil,
@@ -391,17 +397,46 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
                         labelText: 'Type *',
                         border: OutlineInputBorder(),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'dime', child: Text('Dîme')),
-                        DropdownMenuItem(
-                            value: 'offrande', child: Text('Offrande')),
-                        DropdownMenuItem(value: 'don', child: Text('Don')),
-                        DropdownMenuItem(
-                            value: 'cotisation',
-                            child: Text('Cotisation')),
+                      items: [
+                        for (final e in typesContribution.entries)
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
                       ],
                       onChanged: (v) => setState(() => _type = v ?? 'dime'),
                     ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.calendar_month_outlined, size: 20),
+                        label: Text('${_date.day}/${_date.month}/${_date.year}'),
+                        onPressed: () async {
+                          final d = await showDatePicker(
+                            context: context,
+                            initialDate: _date,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now(),
+                          );
+                          if (d != null) setState(() => _date = d);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _lieuCollecte,
+                        decoration: const InputDecoration(
+                          labelText: 'Lieu',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          for (final e in lieuxCollecte.entries)
+                            DropdownMenuItem(value: e.key, child: Text(e.value)),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _lieuCollecte = v ?? 'culte'),
+                      ),
+                    ),
+                  ]),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _amountController,

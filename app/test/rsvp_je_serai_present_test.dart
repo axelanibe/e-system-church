@@ -24,6 +24,8 @@ class _EtatFaux extends AppState {
 
   @override
   ApiService get api => _api;
+  @override
+  String? get role => 'admin_eglise';
 }
 
 const _culteRsvp = Culte(
@@ -157,10 +159,14 @@ void main() {
       api.definirRsvpActivite(_activiteRsvp.id, _confirmes);
       await _pomper(tester, const ActivitesScreen(), api);
       expect(find.text('Sortie RSVP EXEMPLE'), findsOneWidget);
-      await tester.ensureVisible(
-        find.text('Confirmations « Je serai présent »'),
-      );
-      await tester.tap(find.text('Confirmations « Je serai présent »'));
+      await tester.ensureVisible(find.text('Sortie RSVP EXEMPLE'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Sortie RSVP EXEMPLE'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const Key('activite-trois-points')));
+      for (var i = 0; i < 10; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      await tester.tap(find.text('Confirmations').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(
@@ -187,10 +193,14 @@ void main() {
       final api = await _connecter(tester);
       api.definirActivites([_activiteRsvp]);
       await _pomper(tester, const ActivitesScreen(), api);
-      await tester.ensureVisible(
-        find.text('Confirmations « Je serai présent »'),
-      );
-      await tester.tap(find.text('Confirmations « Je serai présent »'));
+      await tester.ensureVisible(find.text('Sortie RSVP EXEMPLE'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Sortie RSVP EXEMPLE'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const Key('activite-trois-points')));
+      for (var i = 0; i < 10; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      await tester.tap(find.text('Confirmations').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(

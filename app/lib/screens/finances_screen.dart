@@ -10,17 +10,14 @@ import '../widgets/common_widgets.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
-import 'attestations_annuelles_screen.dart';
 import 'contribution_form_screen.dart';
 import 'cotisations_admin_screen.dart';
 import 'dons_nature_screen.dart';
 import 'finances_complement_screen.dart';
-import 'finances_mere_screen.dart';
 import 'nouvelle_depense_screen.dart';
 import 'promesses_screen.dart';
 import 'receipt_screen.dart';
 import 'sycebnl_screen.dart';
-import 'transparence_screen.dart';
 
 /// Finances unifiées, lot 4. Un seul onglet, cinq sections,
 /// Vue d'ensemble, Cotisations, Caisse, Dépenses, Comptabilité
@@ -171,7 +168,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       return Scaffold(
         backgroundColor: PaletteEsc.blanc,
         body: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -208,13 +205,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   onPoints: gestion && _section == 3 ? _ouvrirPoints : null,
                 ),
                 const SizedBox(height: 16),
-                SegmentsDefilantsEsc(
+                SegmentsEsc(
                   libelles: const [
-                    'Vue d’ensemble',
+                    'Vue',
                     'Cotisations',
                     'Caisse',
                     'Dépenses',
-                    'Comptabilité SYCEBNL',
+                    'SYCEBNL',
                   ],
                   index: _section,
                   onChanged: (i) => setState(() => _section = i),
@@ -285,6 +282,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   final _rechercheController = TextEditingController();
   String _requete = '';
   int _historiqueAffiche = _limiteHistorique;
+  bool _outilsOuverts = false;
   late Future<_DonneesVue> _future;
 
   @override
@@ -356,6 +354,97 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     );
   }
 
+  static const _types = <String, String?>{
+    'Tous types': null,
+    'Dîmes': 'dime',
+    'Offrandes': 'offrande',
+    'Dons': 'don',
+    'Dépenses': 'depense',
+    'Cotisations': 'cotisation',
+  };
+  static const _statuts = <String, String?>{
+    'Tous statuts': null,
+    'En attente': 'en_attente',
+    'Confirmées': 'confirme',
+    'Annulées': 'annule',
+  };
+
+  int get _filtresActifs =>
+      (_typeFilter == null ? 0 : 1) + (_statusFilter == null ? 0 : 1);
+
+  /// Filtres dans la recherche, modèle Membres. Feuille propre,
+  /// Appliquer recharge, Effacer tout remet à zéro.
+  Future<void> _ouvrirFiltres() async {
+    var type = _typeFilter;
+    var statut = _statusFilter;
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Filtres',
+      libelleBouton: 'Appliquer',
+      onBouton: () {
+        setState(() {
+          _typeFilter = type;
+          _statusFilter = statut;
+          _historiqueAffiche = _limiteHistorique;
+          _future = _charger();
+        });
+        Navigator.of(context).pop();
+      },
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setStateFeuille) {
+            Widget section(
+              String titre,
+              Map<String, String?> options,
+              String? selection,
+              ValueChanged<String?> onChoix,
+            ) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TitreSectionEsc(titre: titre),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entree in options.entries)
+                        PastilleEsc(
+                          libelle: entree.key,
+                          choisie: selection == entree.value,
+                          onTap:
+                              () =>
+                                  setStateFeuille(() => onChoix(entree.value)),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed:
+                        () => setStateFeuille(() {
+                          type = null;
+                          statut = null;
+                        }),
+                    child: const Text('Effacer tout'),
+                  ),
+                ),
+                section('Type', _types, type, (v) => type = v),
+                section('Statut', _statuts, statut, (v) => statut = v),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _refresh() => setState(() => _future = _charger());
 
   Future<void> _ouvrir(Widget ecran) async {
@@ -397,11 +486,10 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   c.paymentLabel.toLowerCase().contains(requete);
             }).toList();
         final affichees = historique.take(_historiqueAffiche).toList();
-        final estMere = state.church?.isMere ?? false;
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
             children: [
               ChiffresEsc(
                 chiffres: [
@@ -431,61 +519,54 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 ],
               ),
               const TitreSectionEsc(titre: 'Contributions'),
-              FiltresPastillesEsc(
-                pastilles: [
-                  for (final entry
-                      in <String, String?>{
-                        'Tous types': null,
-                        'Dîmes': 'dime',
-                        'Offrandes': 'offrande',
-                        'Dons': 'don',
-                        'Dépenses': 'depense',
-                        'Cotisations': 'cotisation',
-                      }.entries)
-                    (
-                      libelle: entry.key,
-                      choisie: _typeFilter == entry.value,
-                      onTap:
-                          () => setState(() {
-                            _typeFilter = entry.value;
-                            _historiqueAffiche = _limiteHistorique;
-                            _future = _charger();
-                          }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              FiltresPastillesEsc(
-                pastilles: [
-                  for (final entry
-                      in <String, String?>{
-                        'Tous statuts': null,
-                        'En attente': 'en_attente',
-                        'Confirmées': 'confirme',
-                        'Annulées': 'annule',
-                      }.entries)
-                    (
-                      libelle: entry.key,
-                      choisie: _statusFilter == entry.value,
-                      onTap:
-                          () => setState(() {
-                            _statusFilter = entry.value;
-                            _historiqueAffiche = _limiteHistorique;
-                            _future = _charger();
-                          }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
               RecherchePiluleEsc(
                 controller: _rechercheController,
                 hint: 'Rechercher dans l’historique',
+                filtresActifs: _filtresActifs,
+                onFiltre: _ouvrirFiltres,
                 onChanged:
                     (v) => setState(() {
                       _requete = v.trim();
                       _historiqueAffiche = _limiteHistorique;
                     }),
               ),
+              if (_filtresActifs > 0) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_typeFilter != null)
+                      PastilleEsc(
+                        libelle:
+                            _types.entries
+                                .firstWhere((e) => e.value == _typeFilter)
+                                .key,
+                        choisie: true,
+                        onTap:
+                            () => setState(() {
+                              _typeFilter = null;
+                              _historiqueAffiche = _limiteHistorique;
+                              _future = _charger();
+                            }),
+                      ),
+                    if (_statusFilter != null)
+                      PastilleEsc(
+                        libelle:
+                            _statuts.entries
+                                .firstWhere((e) => e.value == _statusFilter)
+                                .key,
+                        choisie: true,
+                        onTap:
+                            () => setState(() {
+                              _statusFilter = null;
+                              _historiqueAffiche = _limiteHistorique;
+                              _future = _charger();
+                            }),
+                      ),
+                  ],
+                ),
+              ],
               if (historique.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -533,45 +614,29 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
               ],
               const TitreSectionEsc(titre: 'Outils et suivis'),
               LigneValeurEsc(
-                icone: 'heart-handshake',
-                titre: 'Promesses de don',
-                sousTitre: 'Suivi des promesses',
-                onTap: () => _ouvrir(const PromessesScreen()),
-              ),
-              LigneValeurEsc(
-                icone: 'heart',
-                titre: 'Dons en nature',
-                sousTitre: 'Enregistrement et suivi',
-                onTap: () => _ouvrir(const DonsNatureScreen()),
-              ),
-              LigneValeurEsc(
-                icone: 'info',
-                titre: 'Transparence financière',
-                sousTitre: 'Ce que les membres voient',
-                onTap: () => _ouvrir(const TransparenceScreen()),
-              ),
-              LigneValeurEsc(
-                icone: 'file-text',
-                titre: 'Rapport financier',
-                sousTitre: 'Par mois, par poste, par branche',
-                onTap: () => _ouvrir(const RapportFinancierScreen()),
-              ),
-              if (estMere)
-                LigneValeurEsc(
-                  icone: 'network',
-                  titre: 'Finances des annexes',
-                  sousTitre:
-                      'Totaux par annexe, lecture seule. Gestion des '
-                      'annexes dans Mes annexes',
-                  onTap: () => _ouvrir(const FinancesMereScreen()),
-                ),
-              LigneValeurEsc(
-                icone: 'award',
-                titre: 'Attestations annuelles',
-                sousTitre: 'Total des cotisations de l’année',
+                icone: _outilsOuverts ? 'chevron-up' : 'chevron-down',
+                titre: _outilsOuverts ? 'Voir moins' : 'Voir les outils',
                 separateur: false,
-                onTap: () => _ouvrir(const AttestationsAnnuellesScreen()),
+                onTap: () => setState(() => _outilsOuverts = !_outilsOuverts),
               ),
+              if (_outilsOuverts) ...[
+                LigneValeurEsc(
+                  icone: 'heart-handshake',
+                  titre: 'Promesses de don',
+                  onTap: () => _ouvrir(const PromessesScreen()),
+                ),
+                LigneValeurEsc(
+                  icone: 'heart',
+                  titre: 'Dons en nature',
+                  onTap: () => _ouvrir(const DonsNatureScreen()),
+                ),
+                LigneValeurEsc(
+                  icone: 'file-text',
+                  titre: 'Rapport financier',
+                  separateur: false,
+                  onTap: () => _ouvrir(const RapportFinancierScreen()),
+                ),
+              ],
             ],
           ),
         );

@@ -16,7 +16,6 @@ import '../widgets/carte_programme.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../models/rsvp.dart';
 
 /// Photo d'un programme : choisie (octets, pas encore envoyée) ou déjà
 /// sur le serveur (URL `/activites-photos/…`).
@@ -413,107 +412,6 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
     });
   }
 
-  Future<void> _basculerStatut(Activite activite) async {
-    final publier = !activite.publiee;
-    try {
-      await context.read<AppState>().api.updateActivite(
-            activite.id,
-            statut: publier ? 'publié' : 'brouillon',
-          );
-      if (mounted) {
-        showSuccess(
-          context,
-          publier ? 'Activité publiée.' : 'Activité repassée en brouillon.',
-        );
-      }
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  Future<void> _supprimer(Activite activite) async {
-    final confirmed = await confirmDelete(
-      context,
-      'Supprimer définitivement l’activité « ${activite.titre} » ?',
-    );
-    if (!confirmed) return;
-    if (!mounted) return;
-    try {
-      await context.read<AppState>().api.deleteActivite(activite.id);
-      if (mounted) showSuccess(context, 'Activité supprimée.');
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  /// Confirmations « Je serai présent » (lot 3b) : qui a confirmé
-  /// pour cette activité, avec le compteur, dans un dialogue.
-  Future<void> _voirConfirmations(Activite activite) async {
-    final future =
-        context.read<AppState>().api.getRsvpActivite(activite.id);
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Confirmations — ${activite.titre}'),
-        content: FutureBuilder<RsvpListe>(
-          future: future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return Text('Erreur : ${snapshot.error}');
-            }
-            final rsvp = snapshot.data!;
-            if (rsvp.confirmes.isEmpty) {
-              return const Text('Aucune confirmation pour le moment.');
-            }
-            return SizedBox(
-              width: double.maxFinite,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${rsvp.total} membre${rsvp.total > 1 ? 's' : ''}'
-                      ' confirmé${rsvp.total > 1 ? 's' : ''} :',
-                    ),
-                    const SizedBox(height: 8),
-                    for (final c in rsvp.confirmes)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.person_outline),
-                        ),
-                        title: Text(c.membreNom),
-                        subtitle: Text(
-                          [
-                            if (c.membreMatricule != null)
-                              c.membreMatricule!,
-                            if (c.createdAt != null)
-                              afficherDateTime(c.createdAt),
-                          ].join(' · '),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // Poussé : une route poussée n’hérite pas du thème local de
@@ -628,15 +526,19 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CarteProgramme(
-                          activite: activite,
-                          avecCompteARebours:
-                              identical(activite, prochaine),
-                          urlPhoto: activite.photos.isNotEmpty
-                              ? api.urlPhotoActivite(
-                                  activite.photos.first,
-                                )
-                              : null,
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => ActiviteDetailScreen(activite: activite, onChange: _refresh))),
+                          child: CarteProgramme(
+                            activite: activite,
+                            avecCompteARebours: identical(activite, prochaine),
+                            urlPhoto: activite.photos.isNotEmpty
+                                ? api.urlPhotoActivite(activite.photos.first)
+                                : null,
+                          ),
+                          ),
                         ),
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -665,53 +567,8 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                                   ),
                                 ),
                               ),
-                              const Spacer(),
-                              IconButton(
-                                icon: Icon(
-                                  activite.publiee
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                ),
-                                tooltip: activite.publiee
-                                    ? 'Dépublier'
-                                    : 'Publier',
-                                onPressed: () => _basculerStatut(activite),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                tooltip: 'Modifier',
-                                onPressed: () => ouvrirActivite(
-                                  context,
-                                  activite: activite,
-                                  onEnregistre: _refresh,
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                tooltip: 'Supprimer',
-                                onPressed: () => _supprimer(activite),
-                              ),
                             ],
                           ),
-                        ),
-                        // Confirmations « Je serai présent » (lot 3b) :
-                        // sous la tuile, pas dans la rangée d'actions —
-                        // un 4e bouton y faisait déborder la carte sur
-                        // écran étroit (1 244 px de haut, 2e ligne
-                        // jamais construite).
-                        Padding(
-                          padding:
-                              const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: TextButton.icon(
-                            onPressed: () => _voirConfirmations(activite),
-                            icon: const IconeLucide(
-                              nom: 'user-check',
-                              taille: 18,
-                            ),
-                            label: const Text(
-                              'Confirmations « Je serai présent »',
-                              style: TextStyle(fontSize: 12.5),
-                            ),                          ),
                         ),
                       ],
                     ),
@@ -721,6 +578,106 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+
+/// Détail activité, lecture seule. Modifier et supprimer vivent
+/// ici, trois points, admin seulement. Accueil et liste ouvrent
+/// seulement ce détail, aucun bouton direct.
+class ActiviteDetailScreen extends StatelessWidget {
+  final Activite activite;
+  final VoidCallback? onChange;
+  const ActiviteDetailScreen({super.key, required this.activite, this.onChange});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final admin = state.role == 'admin_eglise' || state.role == 'responsable_culte';
+    final api = state.api;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Activité'),
+        actions: [
+          if (admin)
+            PopupMenuButton<String>(
+              key: const Key('activite-trois-points'),
+              tooltip: 'Plus',
+              icon: const Icon(Icons.more_vert, size: 22),
+              onSelected: (choix) async {
+                if (choix == 'modifier') {
+                  await ouvrirActivite(context, activite: activite, onEnregistre: () {
+                    onChange?.call();
+                    if (context.mounted) Navigator.of(context).pop();
+                  });
+                } else if (choix == 'supprimer') {
+                  final ok = await confirmDelete(context,
+                      'Supprimer définitivement l’activité « ${activite.titre} » ?');
+                  if (!ok || !context.mounted) return;
+                  try {
+                    await api.deleteActivite(activite.id);
+                    onChange?.call();
+                    if (context.mounted) {
+                      showSuccess(context, 'Activité supprimée.');
+                      Navigator.of(context).pop();
+                    }
+                  } catch (e) {
+                    if (context.mounted) showApiError(context, e);
+                  }
+                } else if (choix == 'confirmations') {
+                  final rsvp = await api.getRsvpActivite(activite.id);
+                  if (!context.mounted) return;
+                  await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+                    title: Text('Confirmations — ${activite.titre}'),
+                    content: rsvp.confirmes.isEmpty
+                        ? const Text('Aucune confirmation pour le moment.')
+                        : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${rsvp.confirmes.length} membres confirmés :'),
+                            for (final c in rsvp.confirmes) ...[
+                              Text(c.membreNom),
+                              if (c.membreMatricule != null) Text(c.membreMatricule!),
+                            ],
+                          ]),
+                    actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer'))],
+                  ));
+                } else if (choix == 'statut') {
+                  try {
+                    await api.updateActivite(activite.id,
+                        statut: activite.publiee ? 'brouillon' : 'publié');
+                    onChange?.call();
+                    if (context.mounted) Navigator.of(context).pop();
+                  } catch (e) {
+                    if (context.mounted) showApiError(context, e);
+                  }
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'modifier', child: Text('Modifier')),
+                const PopupMenuItem(value: 'confirmations', child: Text('Confirmations')),
+                PopupMenuItem(value: 'statut', child: Text(activite.publiee ? 'Dépublier' : 'Publier')),
+                const PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
+              ],
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          CarteProgramme(
+            activite: activite,
+            urlPhoto: activite.photos.isNotEmpty ? api.urlPhotoActivite(activite.photos.first) : null,
+          ),
+          const SizedBox(height: 16),
+          if (activite.description != null && activite.description!.isNotEmpty)
+            Text(activite.description!, style: const TextStyle(fontSize: 15)),
+          const SizedBox(height: 12),
+          Text([formatDateTimeSansDecalage(activite.date),
+                if (activite.lieu != null) activite.lieu!,
+                if (activite.responsable != null) 'Avec ${activite.responsable}'].join(' · '),
+              style: const TextStyle(fontSize: 14, color: PaletteEsc.texteSecondaire)),
+        ],
       ),
     );
   }

@@ -59,6 +59,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   late Future<List<Member>> _membresFuture;
   Future<List<Presence>>? _presencesFuture;
   Future<RsvpListe>? _rsvpFuture;
+  Future<Map<String, dynamic>>? _rapportFuture;
 
   @override
   void initState() {
@@ -86,6 +87,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
       if (_culteId != null) {
         _presencesFuture = api.getPresences(culteId: _culteId);
         _rsvpFuture = api.getRsvpCulte(_culteId!);
+        _rapportFuture = api.getRapportPresencesCulte(_culteId!);
       }
     });
   }
@@ -98,6 +100,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
       _presencesFuture =
           value == null ? null : api.getPresences(culteId: value);
       _rsvpFuture = value == null ? null : api.getRsvpCulte(value);
+      _rapportFuture = value == null ? null : api.getRapportPresencesCulte(value);
     });
   }
 
@@ -400,6 +403,40 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     },
                   ),
                 ],
+                if (_rapportFuture != null)
+                  FutureBuilder<Map<String, dynamic>>(
+                    future: _rapportFuture,
+                    builder: (context, snap) {
+                      final r = snap.data ?? const {};
+                      Widget compteur(String libelle, Object? valeur) =>
+                          Expanded(child: Column(children: [
+                            Text('${valeur ?? 0}',
+                                style: const TextStyle(fontSize: 22,
+                                    fontWeight: FontWeight.bold)),
+                            Text(libelle, style: const TextStyle(fontSize: 12)),
+                          ]));
+                      return Column(children: [
+                        Row(children: [
+                          compteur('Adultes', r['adultes']),
+                          compteur('Enfants', r['enfants']),
+                          compteur('Visiteurs', r['visiteurs']),
+                          compteur('Total', r['total']),
+                        ]),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.person_add_outlined, size: 20),
+                          label: const Text('Visiteur'),
+                          onPressed: lectureSeule || _culteId == null
+                              ? null
+                              : () async {
+                                  await context.read<AppState>().api
+                                      .ajouterVisiteurCulte(_culteId!);
+                                  if (mounted) _refresh();
+                                },
+                        ),
+                      ]);
+                    },
+                  ),
                 const TitreSectionEsc(titre: 'Présences du culte'),
                 if (_presencesFuture == null)
                   const EtatVideEsc(
@@ -460,12 +497,27 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                             texte: pluriel(items.length, 'présence'),
                           ),
                           for (final p in affichees)
-                            LigneValeurEsc(
-                              icone: 'user-check',
-                              titre: p.membreNom ?? p.memberId,
-                              sousTitre: afficherDateTime(p.pointeAt),
-                              statut: p.statutLabel,
-                              statutAlerte: p.statut == 'absent',
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.how_to_reg_outlined, size: 22),
+                              title: Text(p.membreNom ?? p.memberId,
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(afficherDateTime(p.pointeAt)),
+                              trailing: PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert, size: 22),
+                                onSelected: (v) async {
+                                  if (v == 'retirer') {
+                                    await context.read<AppState>().api
+                                        .retirerPresence(p.id);
+                                    if (mounted) _refresh();
+                                  }
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                      value: 'retirer',
+                                      child: Text('Retirer la présence')),
+                                ],
+                              ),
                             ),
                           PaginationEsc(
                             affichees: affichees.length,

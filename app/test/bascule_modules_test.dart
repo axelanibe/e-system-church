@@ -1,7 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/screens/home_screen.dart';
-import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -80,8 +79,7 @@ Future<void> _pomper(WidgetTester tester) async {
 }
 
 /// Libellé d'onglet dans la barre du bas.
-Finder _onglet(String libelle) =>
-    find.descendant(of: find.byType(BarreDuBas), matching: find.text(libelle));
+Finder _onglet(String libelle) => find.byKey(ValueKey('onglet-$libelle'));
 
 void main() {
   testWidgets('Barre du bas : Accueil, Membres, Cultes, Finances, Menu', (
@@ -109,6 +107,10 @@ void main() {
     await tester.tap(_onglet('Menu'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    for (var i = 0; i < 8 && find.text('Mon église').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('Mon église'), findsWidgets);
     // Départements ne vit pas dans le Menu, il vit dans Membres.
     expect(find.text('Départements'), findsNothing);

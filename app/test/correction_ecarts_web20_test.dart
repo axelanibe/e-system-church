@@ -145,7 +145,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(Drawer), findsNothing);
-      expect(find.text('À traiter'), findsOneWidget);
+      expect(find.text('À traiter'), findsNothing);
+      expect(find.text('Messages admin'), findsNothing);
+      expect(find.text('Serviteurs'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -232,7 +234,7 @@ void main() {
       'Messages admin': const MessagesAdminScreen(),
       'Rapports de culte': const RapportsCulteActiviteScreen(),
       'Rendez-vous': const RendezVousAdminScreen(),
-      'Attestations d’actes': const AttestationsScreen(),
+      'Actes et certificats': const AttestationsScreen(),
       'Identité institutionnelle': const IdentiteInstitutionnelleScreen(),
     };
     for (final entree in ecrans.entries) {
@@ -349,7 +351,11 @@ void main() {
       );
       final libelles =
           onglets.evaluate().map((e) => (e.widget as Text).data).toList();
-      expect(libelles, ['Accueil', 'Membres', 'Cultes', 'Finances', 'Menu']);
+      // Barre pilule 6 emplacements : icônes seules, avatar Menu.
+      expect(libelles, isNot(contains('Accueil')));
+      for (final libelle in ['Membres', 'Cultes', 'Finances', 'Menu']) {
+        expect(find.byKey(ValueKey('onglet-$libelle')), findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     });
 

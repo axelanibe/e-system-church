@@ -11,6 +11,10 @@ import 'package:flutter/material.dart';
 abstract final class PaletteEsc {
   static const Color blanc = Color(0xFFFFFFFF);
   static const Color bleu = Color(0xFF1877F2);
+
+  /// Bleu profond réservé à la carte Chaîne de prière de
+  /// l'accueil membre. Jamais un accent général.
+  static const Color bleuProfond = Color(0xFF0B3D91);
   static const Color texte = Color(0xFF050505);
   static const Color texteSecondaire = Color(0xFF65676B);
   static const Color surface = Color(0xFFF0F2F5);

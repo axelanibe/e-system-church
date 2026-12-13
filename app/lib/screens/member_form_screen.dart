@@ -34,6 +34,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   final _cellController = TextEditingController();
   String _status = 'actif';
   DateTime? _birthDate;
+  bool _anneeVisible = true;
   /// Dates d'événements de vie (US7, migration 019) : NULL tant que non
   /// renseignées, jamais inventées.
   DateTime? _dateConversion;
@@ -41,11 +42,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   /// Sexe du membre ('M', 'F' ou null = non précisé) : il entre dans le
   /// matricule québécois (règle +50 au mois pour les femmes).
   String? _sexe;
-  /// Photo choisie (maquette écran 25) : octets lus sur le web
-  /// (FilePicker, `withData`), aperçu local. L'API de création ne
-  /// prend pas de photo et le serveur n'a pas d'envoi binaire pour
-  /// les membres : la photo n'est pas envoyée, elle attend une
-  /// tranche serveur (voir rapport).
+  /// Photo choisie, envoyée après enregistrement vers
+  /// POST /membres/:id/photo, PNG ou JPG, 2 Mo maximum.
   Uint8List? _photoBytes;
   String? _photoName;
   // Catalogues de l'église (départements, fonctions, postes) : listes
@@ -89,6 +87,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
       _birthDate = member.birthDate == null
           ? null
           : DateTime.tryParse(member.birthDate!);
+      _anneeVisible = member.anneeNaissanceVisible;
       _dateConversion = member.dateConversion == null
           ? null
           : DateTime.tryParse(member.dateConversion!);
@@ -357,7 +356,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
             .trim();
     try {
       if (_isEditing) {
-        await context.read<AppState>().api.updateMember(
+        final membreMaj = await context.read<AppState>().api.updateMember(
               widget.member!.id,
               fullName: fullName,
               phone: _phoneController.text.trim().isEmpty
@@ -367,6 +366,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                   ? null
                   : _emailController.text.trim(),
               birthDate: _iso(_birthDate),
+              anneeNaissanceVisible: _anneeVisible,
               sexe: _sexe,
               department: _departmentController.text.trim().isEmpty
                   ? null
@@ -380,8 +380,12 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               dateMariage: _iso(_dateMariage),
               dateConversion: _iso(_dateConversion),
             );
+        if (_photoBytes != null && mounted) {
+          await context.read<AppState>().api.televerserPhotoMembre(
+              membreMaj.id, bytes: _photoBytes!, filename: _photoName ?? 'photo.jpg');
+        }
       } else {
-        await context.read<AppState>().api.createMember(
+        final membreMaj = await context.read<AppState>().api.createMember(
               fullName: fullName,
               phone: _phoneController.text.trim().isEmpty
                   ? null
@@ -390,6 +394,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                   ? null
                   : _emailController.text.trim(),
               birthDate: _iso(_birthDate),
+              anneeNaissanceVisible: _anneeVisible,
               sexe: _sexe,
               department: _departmentController.text.trim().isEmpty
                   ? null
@@ -403,6 +408,10 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               dateMariage: _iso(_dateMariage),
               dateConversion: _iso(_dateConversion),
             );
+        if (_photoBytes != null && mounted) {
+          await context.read<AppState>().api.televerserPhotoMembre(
+              membreMaj.id, bytes: _photoBytes!, filename: _photoName ?? 'photo.jpg');
+        }
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -645,6 +654,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               aide: 'Telle que sur la pièce d’identité — '
                                   'elle entre dans le matricule.',
                             ),
+                            if (_birthDate != null)
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Afficher l’année de naissance'),
+                                subtitle: const Text('Âge jamais affiché'),
+                                value: _anneeVisible,
+                                onChanged: (v) => setState(() => _anneeVisible = v),
+                              ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
                               initialValue: _sexe,

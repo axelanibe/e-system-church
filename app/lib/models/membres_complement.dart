@@ -217,29 +217,22 @@ class Poste {
 /// Mêmes valeurs côté serveur (`DEPARTEMENTS_DEFAUT`, pôle conservé en
 /// description « Pôle : … » du département).
 const Map<String, List<String>> departementsParPole = {
-  'Spiritualité et ministère': [
+  'Gouvernance': ['Conseil de l’église', 'Collège pastoral', 'Secrétariat'],
+  'Vie de l’église': [
+    'Écodim',
+    'Jeunesse',
+    'Musical et choral',
+    'Accueil',
     'Prière et intercession',
     'Évangélisation et missions',
+  ],
+  'Service': [
+    'Département social',
+    'Département financier',
     'Formation biblique',
-    'Louange et adoration',
-    'Accompagnement pastoral',
-  ],
-  'Administration et gestion': [
-    'Administration générale',
-    'Finances et comptabilité',
-    'Ressources humaines',
-    'Logistique et patrimoine',
-    'Protocole, accueil et sécurité',
-  ],
-  'Communication et développement': [
-    'Communication et médias',
-    'Informatique et numérique',
-    'Événementiel',
-  ],
-  'Communauté et action sociale': [
-    'Jeunesse et enfants',
     'Femmes, hommes et familles',
-    'Action sociale et solidarité',
+    'Logistique et patrimoine',
+    'Communication et médias',
   ],
 };
 
@@ -252,22 +245,21 @@ String? poleDuDepartement(String nom) {
 }
 
 const List<String> departementsParDefaut = [
+  'Conseil de l’église',
+  'Collège pastoral',
+  'Secrétariat',
+  'Écodim',
+  'Jeunesse',
+  'Musical et choral',
+  'Accueil',
   'Prière et intercession',
   'Évangélisation et missions',
+  'Département social',
+  'Département financier',
   'Formation biblique',
-  'Louange et adoration',
-  'Accompagnement pastoral',
-  'Administration générale',
-  'Finances et comptabilité',
-  'Ressources humaines',
-  'Logistique et patrimoine',
-  'Protocole, accueil et sécurité',
-  'Communication et médias',
-  'Informatique et numérique',
-  'Événementiel',
-  'Jeunesse et enfants',
   'Femmes, hommes et familles',
-  'Action sociale et solidarité',
+  'Logistique et patrimoine',
+  'Communication et médias',
 ];
 
 /// Fonctions habituelles dans les églises (liste d'Axel), libellé « Fonction ».

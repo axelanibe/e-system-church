@@ -11,6 +11,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import 'invitation_groupe_screen.dart';
 import 'member_detail_screen.dart';
 
 /// Détail d'un département, lot 3. Responsable réel ou vide
@@ -138,6 +139,14 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
           ),
         ),
         actions: [
+          if (state.canManageMembers)
+            IconButton(
+              tooltip: 'Invitation',
+              icon: const Icon(Icons.person_add_outlined, size: 22),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => InvitationGroupeScreen(
+                      typeGroupe: 'departement', nomGroupe: widget.departement, groupeId: _vue.id))),
+            ),
           if (state.canManageMembers && _donnees != null)
             Padding(
               padding: const EdgeInsets.only(right: 20),

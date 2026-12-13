@@ -1,13 +1,17 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../state/app_state.dart';
-import '../widgets/code_input_formatter.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
+import '../utils/organes_eglise.dart';
 import '../widgets/vitrine_esc.dart';
+import 'register_screen.dart';
 
 /// Inscription membre par code fidèle : « Rejoindre mon église »
 /// (maquette, écran 27). Le code fait foi : aucune validation par
@@ -24,7 +28,8 @@ import '../widgets/vitrine_esc.dart';
 /// « Téléphone ou e-mail » comme la connexion (indicatif préfixé au
 /// numéro, ignoré pour un e-mail).
 class RegisterFideleScreen extends StatefulWidget {
-  const RegisterFideleScreen({super.key});
+  const RegisterFideleScreen({super.key, this.invitationCode});
+  final String? invitationCode;
 
   @override
   State<RegisterFideleScreen> createState() => _RegisterFideleScreenState();
@@ -44,6 +49,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   // départ. L’indicatif est préfixé au numéro, ignoré pour un e-mail,
   // comme sur la connexion.
   String _indicatifIso = 'CI';
+  DateTime? _naissance;
+  bool _anneeVisible = true;
+  Uint8List? _photoBytes;
+  String? _photoName;
 
   @override
   void dispose() {
@@ -62,7 +71,35 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   /// En cas de succès, la session est appliquée par AppState et
   /// l'accueil membre s'affiche, comme après une connexion. En cas
   /// d'ApiException, le message du serveur s'affiche.
+  Map<String, dynamic>? _invitation;
+  @override
+  void initState() {
+    super.initState();
+    final code = widget.invitationCode;
+    if (code != null && code.isNotEmpty) {
+      context.read<AppState>().api.resoudreInvitationGroupe(code).then((inv) {
+        if (mounted) setState(() => _invitation = inv);
+      }).catchError((e) {
+        if (mounted) setState(() => _erreur = messageErreurSimple(e));
+      });
+    }
+  }
+
   Future<void> _submit() async {
+    final type = widget.invitationCode != null ? TypeCodeEntree.fidele : typeCodeEntree(_codeController.text);
+    if (type == TypeCodeEntree.annexe) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const RegisterScreen()));
+      return;
+    }
+    if (type == TypeCodeEntree.eglise) {
+      setState(() => _erreur = 'Code église, utilisez Connexion.');
+      return;
+    }
+    if (type == TypeCodeEntree.inconnu) {
+      setState(() => _erreur = 'Code inconnu.');
+      return;
+    }
     if (!_formKey.currentState!.validate() || _envoi) return;
     setState(() {
       _envoi = true;
@@ -83,8 +120,19 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   contact,
                 ),
         password: _passwordController.text,
-        codeEglise: _codeController.text.trim().toUpperCase(),
+        codeEglise: widget.invitationCode == null ? _codeController.text.trim().toUpperCase() : null,
+        invitationCode: widget.invitationCode,
+        birthDate: _naissance?.toIso8601String().substring(0, 10),
+        anneeNaissanceVisible: _anneeVisible,
       );
+      if (_photoBytes != null && mounted) {
+        try {
+          await context.read<AppState>().api.televerserMaPhoto(
+              bytes: _photoBytes!, filename: _photoName ?? 'photo.jpg');
+        } catch (_) {
+          // Inscription réussie, photo à compléter plus tard.
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _erreur = messageErreurSimple(e));
     } finally {
@@ -119,12 +167,21 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  if (_invitation != null) ...[
+                    Text(
+                      '${_invitation!['eglise_nom'] ?? ''} · ${_invitation!['nom_groupe'] ?? ''}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (widget.invitationCode == null)
                   ChampEsc(
                     controller: _codeController,
                     libelle: 'Code de l’église',
-                    aide: 'ESC-F-1234',
+                    aide: 'ESC-F-1234 ou ESC-T-1234',
                     capitalisation: TextCapitalization.characters,
-                    formateurs: [CodeInputFormatter(expectedPrefix: 'ESC-F-')],
+                    formateurs: const [],
                     action: TextInputAction.next,
                     alignement: TextAlign.center,
                     styleSaisie: const TextStyle(
@@ -212,6 +269,53 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                         return '8 caractères minimum.';
                       }
                       return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.cake_outlined, size: 22),
+                    title: const Text('Date de naissance, facultatif'),
+                    subtitle: Text(_naissance == null
+                        ? 'Pour les rappels d’anniversaire, âge jamais affiché'
+                        : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}'),
+                    trailing: const Icon(Icons.calendar_month_outlined, size: 22),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now().subtract(const Duration(days: 365 * 25)),
+                        firstDate: DateTime(1900),
+                        lastDate: DateTime.now(),
+                      );
+                      if (d != null) setState(() => _naissance = d);
+                    },
+                  ),
+                  if (_naissance != null)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Afficher l’année de naissance'),
+                      value: _anneeVisible,
+                      onChanged: (v) => setState(() => _anneeVisible = v),
+                    ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 22,
+                      backgroundImage: _photoBytes == null ? null : MemoryImage(_photoBytes!),
+                      child: _photoBytes == null ? const Icon(Icons.person_outline, size: 22) : null,
+                    ),
+                    title: const Text('Photo de profil, facultatif'),
+                    subtitle: Text(_photoName ?? 'PNG ou JPG, 2 Mo maximum'),
+                    trailing: const Icon(Icons.photo_camera_outlined, size: 22),
+                    onTap: () async {
+                      final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+                      final file = result?.files.single;
+                      if (file == null || file.bytes == null) return;
+                      if (file.size > 2 * 1024 * 1024) {
+                        setState(() => _erreur = 'La photo doit peser 2 Mo au maximum.');
+                        return;
+                      }
+                      setState(() { _photoBytes = file.bytes; _photoName = file.name; });
                     },
                   ),
                   const SizedBox(height: 20),

@@ -12,14 +12,19 @@ import '../widgets/en_tete_esc.dart';
 /// avec titulaire et numéro de compte. Les numéros Wave, Orange et MTN
 /// restent dans les paramètres de l'église. Saisie admin et trésorier.
 class ComptesBancairesScreen extends StatefulWidget {
-  const ComptesBancairesScreen({super.key});
+  const ComptesBancairesScreen({super.key, this.sansScaffold = false});
+
+  /// Vrai dans l’écran Comptes fusionné, corps seul sans Scaffold.
+  final bool sansScaffold;
 
   @override
-  State<ComptesBancairesScreen> createState() =>
-      _ComptesBancairesScreenState();
+  State<ComptesBancairesScreen> createState() => ComptesBancairesScreenState();
 }
 
-class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
+class ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
+  /// Création depuis le plus de l’écran Comptes fusionné.
+  Future<void> creerCompte() => _editer();
+
   late Future<List<CompteBancaire>> _future;
 
   @override
@@ -35,140 +40,153 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
 
   Future<void> _editer([CompteBancaire? compte]) async {
     final banqueController = TextEditingController(text: compte?.banque);
-    final titulaireController =
-        TextEditingController(text: compte?.titulaire);
-    final numeroController =
-        TextEditingController(text: compte?.numeroCompte);
-    final deviseController =
-        TextEditingController(text: compte?.devise ?? 'FCFA');
+    final titulaireController = TextEditingController(text: compte?.titulaire);
+    final numeroController = TextEditingController(text: compte?.numeroCompte);
+    final deviseController = TextEditingController(
+      text: compte?.devise ?? 'FCFA',
+    );
     var type = compte?.type ?? 'banque';
     var actif = compte?.actif ?? true;
     final formKey = GlobalKey<FormState>();
     final enregistre = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(compte == null
-              ? 'Nouveau compte'
-              : 'Modifier le compte'),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: banqueController,
-                    decoration: const InputDecoration(
-                      labelText: 'Banque *',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) => (v?.trim().isEmpty ?? true)
-                        ? 'Nom de la banque requis.'
-                        : null,
+      builder:
+          (context) => StatefulBuilder(
+            builder:
+                (context, setDialogState) => AlertDialog(
+                  title: Text(
+                    compte == null ? 'Nouveau compte' : 'Modifier le compte',
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: type,
-                    decoration: const InputDecoration(
-                      labelText: 'Type',
-                      border: OutlineInputBorder(),
+                  content: Form(
+                    key: formKey,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextFormField(
+                            controller: banqueController,
+                            decoration: const InputDecoration(
+                              labelText: 'Banque *',
+                              border: OutlineInputBorder(),
+                            ),
+                            validator:
+                                (v) =>
+                                    (v?.trim().isEmpty ?? true)
+                                        ? 'Nom de la banque requis.'
+                                        : null,
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            initialValue: type,
+                            decoration: const InputDecoration(
+                              labelText: 'Type',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'banque',
+                                child: Text('Banque'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'mobile_money',
+                                child: Text('Mobile Money'),
+                              ),
+                            ],
+                            onChanged:
+                                (v) =>
+                                    setDialogState(() => type = v ?? 'banque'),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: titulaireController,
+                            decoration: const InputDecoration(
+                              labelText: 'Titulaire',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: numeroController,
+                            decoration: const InputDecoration(
+                              labelText: 'Numéro de compte',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: deviseController,
+                            decoration: const InputDecoration(
+                              labelText: 'Devise',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          if (compte != null)
+                            SwitchListTile(
+                              title: const Text('Compte actif'),
+                              value: actif,
+                              onChanged: (v) => setDialogState(() => actif = v),
+                            ),
+                        ],
+                      ),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'banque', child: Text('Banque')),
-                      DropdownMenuItem(
-                          value: 'mobile_money',
-                          child: Text('Mobile Money')),
-                    ],
-                    onChanged: (v) =>
-                        setDialogState(() => type = v ?? 'banque'),
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: titulaireController,
-                    decoration: const InputDecoration(
-                      labelText: 'Titulaire',
-                      border: OutlineInputBorder(),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Annuler'),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: numeroController,
-                    decoration: const InputDecoration(
-                      labelText: 'Numéro de compte',
-                      border: OutlineInputBorder(),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final api = context.read<AppState>().api;
+                        try {
+                          if (compte == null) {
+                            await api.createCompteBancaire(
+                              banque: banqueController.text.trim(),
+                              titulaire:
+                                  titulaireController.text.trim().isEmpty
+                                      ? null
+                                      : titulaireController.text.trim(),
+                              numeroCompte:
+                                  numeroController.text.trim().isEmpty
+                                      ? null
+                                      : numeroController.text.trim(),
+                              type: type,
+                              devise:
+                                  deviseController.text.trim().isEmpty
+                                      ? 'FCFA'
+                                      : deviseController.text.trim(),
+                            );
+                          } else {
+                            await api.updateCompteBancaire(
+                              compte.id,
+                              banque: banqueController.text.trim(),
+                              titulaire:
+                                  titulaireController.text.trim().isEmpty
+                                      ? null
+                                      : titulaireController.text.trim(),
+                              numeroCompte:
+                                  numeroController.text.trim().isEmpty
+                                      ? null
+                                      : numeroController.text.trim(),
+                              type: type,
+                              devise:
+                                  deviseController.text.trim().isEmpty
+                                      ? 'FCFA'
+                                      : deviseController.text.trim(),
+                              actif: actif,
+                            );
+                          }
+                          if (context.mounted) Navigator.of(context).pop(true);
+                        } catch (e) {
+                          if (context.mounted) showApiError(context, e);
+                        }
+                      },
+                      child: const Text('Enregistrer'),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: deviseController,
-                    decoration: const InputDecoration(
-                      labelText: 'Devise',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  if (compte != null)
-                    SwitchListTile(
-                      title: const Text('Compte actif'),
-                      value: actif,
-                      onChanged: (v) => setDialogState(() => actif = v),
-                    ),
-                ],
-              ),
-            ),
+                  ],
+                ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final api = context.read<AppState>().api;
-                try {
-                  if (compte == null) {
-                    await api.createCompteBancaire(
-                      banque: banqueController.text.trim(),
-                      titulaire: titulaireController.text.trim().isEmpty
-                          ? null
-                          : titulaireController.text.trim(),
-                      numeroCompte: numeroController.text.trim().isEmpty
-                          ? null
-                          : numeroController.text.trim(),
-                      type: type,
-                      devise: deviseController.text.trim().isEmpty
-                          ? 'FCFA'
-                          : deviseController.text.trim(),
-                    );
-                  } else {
-                    await api.updateCompteBancaire(
-                      compte.id,
-                      banque: banqueController.text.trim(),
-                      titulaire: titulaireController.text.trim().isEmpty
-                          ? null
-                          : titulaireController.text.trim(),
-                      numeroCompte: numeroController.text.trim().isEmpty
-                          ? null
-                          : numeroController.text.trim(),
-                      type: type,
-                      devise: deviseController.text.trim().isEmpty
-                          ? 'FCFA'
-                          : deviseController.text.trim(),
-                      actif: actif,
-                    );
-                  }
-                  if (context.mounted) Navigator.of(context).pop(true);
-                } catch (e) {
-                  if (context.mounted) showApiError(context, e);
-                }
-              },
-              child: const Text('Enregistrer'),
-            ),
-          ],
-        ),
-      ),
     );
     banqueController.dispose();
     titulaireController.dispose();
@@ -197,100 +215,96 @@ class _ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    // Poussé : une route poussée n’hérite pas du thème local de la
-    // coquille, l’écran s’enveloppe lui-même dans le thème admin
-    // (correction écarts web25).
-    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
+  Widget _corps(AppState state) {
     if (!state.canReadFinances) {
-      return Theme(
-        data: themeAdmin,
-        child: Scaffold(
-        appBar: AppBar(title: const Text('Comptes bancaires')),
-        body: const EmptyState(
-          icon: Icons.lock_outline,
-          message: 'Votre rôle ne donne pas accès aux finances de l’église.',
-        ),
-        ),
+      return const EmptyState(
+        icon: Icons.lock_outline,
+        message: 'Votre rôle ne donne pas accès aux finances de l’église.',
       );
     }
-    return Theme(
-      data: themeAdmin,
-      child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Comptes bancaires'),
-        actions: [
-          if (state.canManageFinances)
-            Padding(
-              padding: const EdgeInsets.only(right: 20),
-              child: BoutonCreationPlus(
-                tooltip: 'Nouveau compte',
-                onPressed: () => _editer(),
-              ),
-            ),
-        ],
-      ),
-      body: FutureBuilder<List<CompteBancaire>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: _refresh,
-            );
-          }
-          final comptes = snapshot.data!;
-          if (comptes.isEmpty) {
-            return const EmptyState(
-              icon: Icons.account_balance_outlined,
-              message: 'Aucun compte enregistré.',
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-              itemCount: comptes.length,
-              itemBuilder: (context, index) {
-                final compte = comptes[index];
-                return Card(
-                  child: ListTile(
-                    leading:
-                        const Icon(Icons.account_balance_outlined),
-                    title: Text(compte.banque),
-                    subtitle: Text(
-                      [
-                        compte.typeLabel,
-                        if ((compte.titulaire ?? '').isNotEmpty)
-                          compte.titulaire!,
-                        if ((compte.numeroCompte ?? '').isNotEmpty)
-                          compte.numeroCompte!,
-                        compte.devise,
-                        if (!compte.actif) 'Inactif',
-                      ].join(' · '),
-                    ),
-                    trailing: state.canManageFinances
-                        ? IconButton(
+    return FutureBuilder<List<CompteBancaire>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _refresh,
+          );
+        }
+        final comptes = snapshot.data!;
+        if (comptes.isEmpty) {
+          return const EmptyState(
+            icon: Icons.account_balance_outlined,
+            message: 'Aucun compte enregistré.',
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            itemCount: comptes.length,
+            itemBuilder: (context, index) {
+              final compte = comptes[index];
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.account_balance_outlined),
+                  title: Text(compte.banque),
+                  subtitle: Text(
+                    [
+                      compte.typeLabel,
+                      if ((compte.titulaire ?? '').isNotEmpty)
+                        compte.titulaire!,
+                      if ((compte.numeroCompte ?? '').isNotEmpty)
+                        compte.numeroCompte!,
+                      compte.devise,
+                      if (!compte.actif) 'Inactif',
+                    ].join(' · '),
+                  ),
+                  trailing:
+                      state.canManageFinances
+                          ? IconButton(
                             icon: const Icon(Icons.delete_outline),
                             onPressed: () => _supprimer(compte),
                             tooltip: 'Supprimer',
                           )
-                        : null,
-                    onTap: state.canManageFinances
-                        ? () => _editer(compte)
-                        : null,
-                  ),
-                );
-              },
-            ),
-          );
-        },
-      ),
+                          : null,
+                  onTap: state.canManageFinances ? () => _editer(compte) : null,
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
+    if (widget.sansScaffold) {
+      return Theme(data: themeAdmin, child: _corps(state));
+    }
+    return Theme(
+      data: themeAdmin,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Comptes bancaires'),
+          actions: [
+            if (state.canReadFinances && state.canManageFinances)
+              Padding(
+                padding: const EdgeInsets.only(right: 20),
+                child: BoutonCreationPlus(
+                  tooltip: 'Nouveau compte',
+                  onPressed: () => _editer(),
+                ),
+              ),
+          ],
+        ),
+        body: _corps(state),
       ),
     );
   }

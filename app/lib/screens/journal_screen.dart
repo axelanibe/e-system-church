@@ -38,11 +38,13 @@ class _JournalScreenState extends State<JournalScreen> {
     ('note', 'Notes'),
     ('reve', 'Rêves'),
     ('message_prepare', 'Messages préparés'),
+    ('predication', 'Prédications'),
   ];
 
   static String libelleCategorie(String categorie) => switch (categorie) {
     'reve' => 'Rêve',
     'message_prepare' => 'Message préparé',
+    'predication' => 'Prédication',
     _ => 'Note',
   };
 

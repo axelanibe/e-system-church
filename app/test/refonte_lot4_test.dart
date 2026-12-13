@@ -709,7 +709,7 @@ void main() {
     final api = await _connecter(tester);
     await _pomper(tester, const FinancesScreen(), api);
 
-    for (final libelle in ['Vue d’ensemble', 'Comptabilité SYCEBNL']) {
+    for (final libelle in ['Vue', 'SYCEBNL']) {
       expect(find.text(libelle), findsOneWidget);
     }
     for (final libelle in ['Cotisations', 'Caisse', 'Dépenses']) {
@@ -727,12 +727,18 @@ void main() {
     );
     // Campagnes débranchées au lot 5.
     expect(find.text('Campagnes de collecte'), findsNothing);
+    await tester.tap(find.text('Voir les outils'));
+    await tester.pump();
     await tester.scrollUntilVisible(
-      find.text('Finances des annexes').first,
+      find.text('Rapport financier').first,
       300,
       scrollable: _scrollVertical.first,
     );
-    expect(find.text('Finances des annexes'), findsWidgets);
+    expect(find.text('Finances des annexes'), findsNothing);
+    expect(find.text('Transparence financière'), findsNothing);
+    expect(find.text('Attestations annuelles'), findsNothing);
+    expect(find.text('Promesses de don'), findsOneWidget);
+    expect(find.text('Dons en nature'), findsOneWidget);
     expect(find.text('Budget & caisse'), findsNothing);
     _controle(tester);
 
@@ -756,7 +762,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.text('Solde de caisse'), findsOneWidget);
-    expect(find.text('Comptes bancaires'), findsOneWidget);
+    expect(find.text('Comptes'), findsOneWidget);
     expect(find.text('Rapprochement'), findsOneWidget);
     expect(find.text('Clôture de période'), findsOneWidget);
     expect(find.text('Reçus numérotés'), findsOneWidget);
@@ -786,15 +792,12 @@ void main() {
     expect(find.text('Département Exemple'), findsWidgets);
     _controle(tester);
 
-    await tester.drag(
-      find.byType(SingleChildScrollView).first,
-      const Offset(-300, 0),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Comptabilité SYCEBNL'));
+    await tester.tap(find.text('SYCEBNL'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
+    await tester.scrollUntilVisible(find.text('Cadre de l’export'), 300,
+        scrollable: _scrollVertical.first);
     expect(find.text('Cadre de l’export'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Dépôt SYCEBNL'),
@@ -830,7 +833,7 @@ void main() {
   testWidgets('annexe 390 px, finances propres, sans annexes', (tester) async {
     final api = await _connecter(tester);
     await _pomper(tester, const FinancesScreen(), api, eglise: _annexe);
-    expect(find.text('Vue d’ensemble'), findsOneWidget);
+    expect(find.text('Vue'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Outils et suivis'),
       300,

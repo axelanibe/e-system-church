@@ -12,8 +12,8 @@ import '../state/app_state.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import 'a_propos_screen.dart';
 import 'audit_screen.dart';
-import 'biens_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'deux_fa_screen.dart';
 import 'file_hors_ligne_screen.dart';
@@ -804,27 +804,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SectionTitle(title: 'Biens & listes configurables'),
+        const SectionTitle(title: 'Listes configurables'),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const IconeLucide(nom: 'building-2'),
-                  title: const Text(
-                    'Biens de l’église',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
-                  trailing: const IconeLucide(nom: 'chevron-right'),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const BiensScreen()),
-                    );
-                  },
-                ),
-                const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.list_outlined),
@@ -863,6 +848,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: const IconeLucide(nom: 'chevron-right'),
               onTap: _choisirAccesSensible,
             ),
+          ),
+        ),
+        const SectionTitle(title: 'Aide'),
+        Card(
+          child: Column(
+            children: [
+              _ligneConfiance(
+                context: context,
+                icone: Icons.info_outline,
+                titre: 'À propos',
+                sousTitre: 'À propos de e-System Church.',
+                ecran: const AProposScreen(),
+              ),
+            ],
           ),
         ),
       ],

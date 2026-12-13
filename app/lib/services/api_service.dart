@@ -155,14 +155,19 @@ abstract class ApiService {
     String? email,
     String? telephone,
     required String password,
-    required String codeEglise,
+    String? codeEglise,
+    String? invitationCode,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
   });
 
   /// Mon profil fidèle (`GET /moi`) : utilisateur, église, rôle, membre lié.
+  Future<Map<String, dynamic>> creerInvitationGroupe({required String typeGroupe, required String nomGroupe, String? groupeId});
+  Future<Map<String, dynamic>> resoudreInvitationGroupe(String code);
+
   Future<FideleProfil> getMoi();
 
   /// Modifie mon profil (`PATCH /moi/profil`, lot 7) : nom, e-mail
@@ -287,6 +292,10 @@ abstract class ApiService {
   /// Mon abonnement (tranche P3, migration 021) : l'abonnement de mon
   /// église mère, ou la couverture par la mère si je suis une annexe.
   Future<Abonnement> getMonAbonnement();
+  Future<List<Map<String, dynamic>>> getFacturesAbonnement();
+  Future<List<Map<String, dynamic>>> getCodesPromoPlateforme();
+  Future<Map<String, dynamic>> creerCodePromoPlateforme({required String code, required String typeReduction, required int valeur, required String dateFin, int? utilisationsMax});
+  Future<void> setCodePromoActif(String id, bool actif);
 
   /// Valider un code promo pour la durée choisie (tranche P3) : la
   /// réduction dépend du code. Code inconnu, inactif ou hors dates :
@@ -460,6 +469,7 @@ abstract class ApiService {
     String? phone,
     String? email,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -476,6 +486,7 @@ abstract class ApiService {
     String? phone,
     String? email,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -487,6 +498,8 @@ abstract class ApiService {
   });
 
   Future<void> deleteMember(String id);
+  Future<String> televerserPhotoMembre(String id, {required Uint8List bytes, required String filename});
+  Future<String> televerserMaPhoto({required Uint8List bytes, required String filename});
 
   /// Anniversaires proches (`GET /membres/anniversaires`) : la liste
   /// seulement, aucun message envoyé (tranche T4).
@@ -830,6 +843,9 @@ abstract class ApiService {
   });
 
   Future<PresenceStats> getPresenceStats({String? from, String? to});
+  Future<Map<String, dynamic>> getRapportPresencesCulte(String culteId);
+  Future<void> ajouterVisiteurCulte(String culteId, {String? nom});
+  Future<void> retirerPresence(String id);
 
   // -- Finances (module 4) ---------------------------------------------------
   Future<List<PosteBudgetaire>> getPostesBudgetaires({String? categorie});
@@ -896,6 +912,8 @@ abstract class ApiService {
     String? memberId,
     String? campagneId,
     String? note,
+    String? dateContribution,
+    String? lieuCollecte,
   });
 
   Future<Contribution> setContributionStatus(String id, String status);
@@ -1054,9 +1072,19 @@ abstract class ApiService {
   // `jour` en AAAA-MM-JJ ; sans jour, le jour courant de l'église.
   Future<ChainePriereJour> getChainePriere({String? jour});
 
-  Future<void> prendreCreneauPriere({required int heure, String? jour});
+  Future<void> prendreCreneauPriere({required int heure, int minute = 0, String? jour, int? rappelMinutes});
 
-  Future<void> libererCreneauPriere({required int heure, String? jour});
+  Future<void> libererCreneauPriere({required int heure, int minute = 0, String? jour});
+
+  Future<void> deplacerCreneauPriere({required int nouvelleHeure, int nouvelleMinute = 0, String? jour});
+
+  Future<void> setRappelChainePriere({String? jour, int? rappelMinutes});
+
+  Future<List<ProgrammeChainePriere>> getProgrammesChainePriere({required String debut, required String fin});
+
+  Future<void> creerProgrammeChainePriere({required String theme, String? but, required String dateDebut, required String dateFin, required int heureDebut, required int heureFin, required int dureeMinutes, required bool publie});
+
+  Future<void> setProgrammeChainePublie(String id, bool publie);
 
   // -- Suivi pastoral (module 6) ---------------------------------------------
   Future<List<ParcoursNouveau>> getParcoursNouveaux({String? etape});
@@ -1549,6 +1577,10 @@ abstract class ApiService {
   // -- Patrimoine (T10, avec les biens) ---------------------------------------
   Future<List<BienPatrimoine>> getBiensPatrimoine({String? categorie});
 
+  Future<List<Equipement>> getEquipements({String? etat, String? departement});
+  Future<Equipement> createEquipement({required String nom, required String departement, String? partie, int quantite = 1});
+  Future<void> setEquipementEtat(String id, String etat);
+
   Future<BienPatrimoine> createBienPatrimoine({
     required String nom,
     required String categorie,
@@ -1767,6 +1799,14 @@ abstract class ApiService {
     String? phone,
     String? email,
     String? city,
+    String? nomTemple,
+    String? templeReduit,
+    String? abreviation,
+    String? commune,
+    String? paysIso,
+    String? country,
+    bool? prefereTempleReduit,
+    String? modeleFinancier,
   });
 
   /// Téléverse le logo (base64) ; renvoie l'URL du logo (`logo_url`).

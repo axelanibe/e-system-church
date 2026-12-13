@@ -10,6 +10,7 @@ import 'config/app_theme.dart';
 import 'screens/fidele_shell.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/register_fidele_screen.dart';
 import 'screens/messages_admin_screen.dart';
 import 'screens/plateforme_screen.dart';
 import 'screens/reset_password_screen.dart';
@@ -76,7 +77,10 @@ class EsystemApp extends StatelessWidget {
           if (!state.isLoggedIn) {
             final token =
                 kIsWeb ? Uri.base.queryParameters['token'] : null;
-            if (token != null && token.isNotEmpty) {
+            final segments = kIsWeb ? Uri.base.pathSegments : const <String>[];
+            if (segments.length >= 2 && segments.first == 'i') {
+              home = RegisterFideleScreen(invitationCode: segments[1].toUpperCase());
+            } else if (token != null && token.isNotEmpty) {
               final mode = Uri.base.path.contains('initialiser')
                   ? ResetMode.initialisation
                   : ResetMode.reinitialisation;

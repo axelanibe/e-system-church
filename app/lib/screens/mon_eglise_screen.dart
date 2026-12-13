@@ -16,6 +16,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/flux_logo.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/mere_badge.dart';
+import 'identite_temple_screen.dart';
 
 /// Module 13 — « Mon église » : identité publique de l'église active
 /// (logo, nom, code, description, horaires, contacts, pasteur principal,
@@ -641,7 +642,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                             ChurchAvatar(church: eglise, radius: 40),
                             const SizedBox(height: 12),
                             Text(
-                              eglise.name,
+                              eglise.nomAffiche,
                               textAlign: TextAlign.center,
                               style: Theme.of(context)
                                   .textTheme
@@ -667,6 +668,13 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                               ),
                             ],
                             const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(builder: (_) => const IdentiteTempleScreen())),
+                              icon: const Icon(Icons.church_outlined, size: 20),
+                              label: const Text('Identité du temple', style: TextStyle(fontSize: 13.5)),
+                            ),
+                            const SizedBox(height: 8),
                             FilledButton.icon(
                               onPressed: parametres == null
                                   ? null

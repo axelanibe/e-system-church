@@ -25,6 +25,8 @@ class _EtatFaux extends AppState {
 
   @override
   ApiService get api => _api;
+  @override
+  String? get role => 'admin_eglise';
 }
 
 const _activitePubliee = Activite(
@@ -255,8 +257,14 @@ void main() {
       api.definirActivites([_activitePubliee, _activiteBrouillon]);
       await _pomper(tester, const ActivitesScreen(), api);
       expect(find.text('Brouillon'), findsOneWidget);
-      await tester.ensureVisible(find.byTooltip('Publier'));
-      await tester.tap(find.byTooltip('Publier'));
+      await tester.ensureVisible(find.text(_activiteBrouillon.titre));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(_activiteBrouillon.titre));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const Key('activite-trois-points')));
+      for (var i = 0; i < 10; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      await tester.tap(find.text('Publier').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Brouillon'), findsNothing);

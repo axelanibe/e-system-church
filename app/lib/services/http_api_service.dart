@@ -501,8 +501,10 @@ class HttpApiService implements ApiService {
     String? email,
     String? telephone,
     required String password,
-    required String codeEglise,
+    String? codeEglise,
+    String? invitationCode,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -515,8 +517,10 @@ class HttpApiService implements ApiService {
         if (email != null) 'email': email,
         if (telephone != null) 'telephone': telephone,
         'mot_de_passe': password,
-        'code_eglise': codeEglise,
+        if (codeEglise != null) 'code_eglise': codeEglise,
+        if (invitationCode != null) 'invitation_code': invitationCode,
         if (birthDate != null) 'birth_date': birthDate,
+        if (anneeNaissanceVisible != null) 'annee_naissance_visible': anneeNaissanceVisible,
         if (sexe != null) 'sexe': sexe,
         if (department != null) 'department': department,
         if (fonction != null) 'fonction': fonction,
@@ -530,6 +534,17 @@ class HttpApiService implements ApiService {
     }
     return result;
   }
+
+  @override
+  Future<Map<String, dynamic>> creerInvitationGroupe({required String typeGroupe, required String nomGroupe, String? groupeId}) async =>
+      _call('POST', '/invitations-groupe', body: {
+        'type_groupe': typeGroupe, 'nom_groupe': nomGroupe,
+        if (groupeId != null) 'groupe_id': groupeId,
+      });
+
+  @override
+  Future<Map<String, dynamic>> resoudreInvitationGroupe(String code) async =>
+      _call('GET', '/invitations-groupe/resoudre/$code');
 
   @override
   Future<FideleProfil> getMoi() async =>
@@ -1017,6 +1032,33 @@ class HttpApiService implements ApiService {
       Abonnement.fromJson(await _call('GET', '/moi/abonnement'));
 
   @override
+  Future<List<Map<String, dynamic>>> getFacturesAbonnement() async {
+    final data = await _call('GET', '/moi/abonnement/factures');
+    return (data['items'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getCodesPromoPlateforme() async {
+    final data = await _call('GET', '/plateforme/codes-promo');
+    return (data['items'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerCodePromoPlateforme({required String code, required String typeReduction, required int valeur, required String dateFin, int? utilisationsMax}) async =>
+      _call('POST', '/plateforme/codes-promo', body: {
+        'code': code, 'type_reduction': typeReduction, 'valeur': valeur,
+        'date_fin': dateFin,
+        if (utilisationsMax != null) 'utilisations_max': utilisationsMax,
+      });
+
+  @override
+  Future<void> setCodePromoActif(String id, bool actif) async {
+    await _call('PATCH', '/plateforme/codes-promo/$id', body: {'actif': actif});
+  }
+
+  @override
   Future<ValidationCodePromo> validerCodePromo({
     required String code,
     required int dureeAnnees,
@@ -1434,6 +1476,7 @@ class HttpApiService implements ApiService {
     String? phone,
     String? email,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -1451,6 +1494,7 @@ class HttpApiService implements ApiService {
         if (phone != null) 'phone': phone,
         if (email != null) 'email': email,
         if (birthDate != null) 'birth_date': birthDate,
+        if (anneeNaissanceVisible != null) 'annee_naissance_visible': anneeNaissanceVisible,
         if (sexe != null) 'sexe': sexe,
         if (department != null) 'department': department,
         if (fonction != null) 'fonction': fonction,
@@ -1471,6 +1515,7 @@ class HttpApiService implements ApiService {
     String? phone,
     String? email,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -1488,6 +1533,7 @@ class HttpApiService implements ApiService {
         'phone': phone,
         'email': email,
         'birth_date': birthDate,
+        if (anneeNaissanceVisible != null) 'annee_naissance_visible': anneeNaissanceVisible,
         'sexe': sexe,
         'department': department,
         'fonction': fonction,
@@ -1504,6 +1550,20 @@ class HttpApiService implements ApiService {
   @override
   Future<void> deleteMember(String id) async {
     await _call('DELETE', '/membres/$id');
+  }
+
+  @override
+  Future<String> televerserPhotoMembre(String id, {required Uint8List bytes, required String filename}) async {
+    final data = await _call('POST', '/membres/$id/photo',
+        body: {'image_base64': base64Encode(bytes), 'filename': filename});
+    return data['photo_url'] as String;
+  }
+
+  @override
+  Future<String> televerserMaPhoto({required Uint8List bytes, required String filename}) async {
+    final data = await _call('POST', '/moi/photo',
+        body: {'image_base64': base64Encode(bytes), 'filename': filename});
+    return data['photo_url'] as String;
   }
 
   @override
@@ -2338,6 +2398,21 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<Map<String, dynamic>> getRapportPresencesCulte(String culteId) async =>
+      _call('GET', '/cultes/$culteId/rapport-presences');
+
+  @override
+  Future<void> ajouterVisiteurCulte(String culteId, {String? nom}) async {
+    await _call('POST', '/presences/visiteur',
+        body: {'culte_id': culteId, if (nom != null) 'nom': nom});
+  }
+
+  @override
+  Future<void> retirerPresence(String id) async {
+    await _call('DELETE', '/presences/$id');
+  }
+
+  @override
   Future<PresenceStats> getPresenceStats({String? from, String? to}) async =>
       PresenceStats.fromJson(
         await _call(
@@ -2535,6 +2610,8 @@ class HttpApiService implements ApiService {
     String? memberId,
     String? campagneId,
     String? note,
+    String? dateContribution,
+    String? lieuCollecte,
   }) async {
     final data = await _call(
       'POST',
@@ -2547,6 +2624,8 @@ class HttpApiService implements ApiService {
         if (memberId != null) 'member_id': memberId,
         if (campagneId != null) 'campagne_id': campagneId,
         if (note != null) 'note': note,
+        if (dateContribution != null) 'date_contribution': dateContribution,
+        if (lieuCollecte != null) 'lieu_collecte': lieuCollecte,
       },
     );
     return Contribution.fromJson(data);
@@ -3020,17 +3099,57 @@ class HttpApiService implements ApiService {
       );
 
   @override
-  Future<void> prendreCreneauPriere({required int heure, String? jour}) async {
-    await _call(
-      'POST',
-      '/chaine-priere',
-      body: {'heure': heure, if (jour != null) 'jour': jour},
-    );
+  Future<void> prendreCreneauPriere({required int heure, int minute = 0, String? jour, int? rappelMinutes}) async {
+    await _call('POST', '/chaine-priere', body: {
+      'heure': heure, 'minute': minute,
+      if (jour != null) 'jour': jour,
+      if (rappelMinutes != null) 'rappel_minutes': rappelMinutes,
+    });
   }
 
   @override
-  Future<void> libererCreneauPriere({required int heure, String? jour}) async {
-    await _call('DELETE', '/chaine-priere/$heure', query: _q({'jour': jour}));
+  Future<void> libererCreneauPriere({required int heure, int minute = 0, String? jour}) async {
+    await _call('DELETE', '/chaine-priere/$heure',
+        query: _q({'jour': jour, 'minute': '$minute'}));
+  }
+
+  @override
+  Future<void> deplacerCreneauPriere({required int nouvelleHeure, int nouvelleMinute = 0, String? jour}) async {
+    await _call('PATCH', '/chaine-priere/deplacer', body: {
+      'nouvelle_heure': nouvelleHeure, 'nouvelle_minute': nouvelleMinute,
+      if (jour != null) 'jour': jour,
+    });
+  }
+
+  @override
+  Future<void> setRappelChainePriere({String? jour, int? rappelMinutes}) async {
+    await _call('PATCH', '/chaine-priere/rappel', body: {
+      if (jour != null) 'jour': jour, 'rappel_minutes': rappelMinutes,
+    });
+  }
+
+  @override
+  Future<List<ProgrammeChainePriere>> getProgrammesChainePriere({required String debut, required String fin}) async {
+    final data = await _call('GET', '/chaine-priere/programmes',
+        query: _q({'debut': debut, 'fin': fin}));
+    return ((data['items'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ProgrammeChainePriere.fromJson).toList();
+  }
+
+  @override
+  Future<void> creerProgrammeChainePriere({required String theme, String? but, required String dateDebut, required String dateFin, required int heureDebut, required int heureFin, required int dureeMinutes, required bool publie}) async {
+    await _call('POST', '/chaine-priere/programmes', body: {
+      'theme': theme, if (but != null && but.isNotEmpty) 'but': but,
+      'date_debut': dateDebut, 'date_fin': dateFin,
+      'heure_debut': heureDebut, 'heure_fin': heureFin,
+      'duree_minutes': dureeMinutes, 'publie': publie,
+    });
+  }
+
+  @override
+  Future<void> setProgrammeChainePublie(String id, bool publie) async {
+    await _call('PATCH', '/chaine-priere/programmes/$id', body: {'publie': publie});
   }
 
   // -- Suivi pastoral (module 6) ---------------------------------------------
@@ -4331,6 +4450,23 @@ class HttpApiService implements ApiService {
       );
 
   @override
+  Future<List<Equipement>> getEquipements({String? etat, String? departement}) async =>
+      _items(await _call('GET', '/equipements',
+          query: _q({'etat': etat, 'departement': departement})), Equipement.fromJson);
+
+  @override
+  Future<Equipement> createEquipement({required String nom, required String departement, String? partie, int quantite = 1}) async =>
+      Equipement.fromJson(await _call('POST', '/equipements', body: {
+        'nom': nom, 'departement': departement,
+        if (partie != null) 'partie': partie, 'quantite': quantite,
+      }));
+
+  @override
+  Future<void> setEquipementEtat(String id, String etat) async {
+    await _call('PATCH', '/equipements/$id', body: {'etat': etat});
+  }
+
+  @override
   Future<BienPatrimoine> createBienPatrimoine({
     required String nom,
     required String categorie,
@@ -4839,6 +4975,14 @@ class HttpApiService implements ApiService {
     String? phone,
     String? email,
     String? city,
+    String? nomTemple,
+    String? templeReduit,
+    String? abreviation,
+    String? commune,
+    String? paysIso,
+    String? country,
+    bool? prefereTempleReduit,
+    String? modeleFinancier,
   }) async => Church.fromJson(
     await _call(
       'PATCH',
@@ -4855,6 +4999,14 @@ class HttpApiService implements ApiService {
         if (phone != null) 'phone': phone,
         if (email != null) 'email': email,
         if (city != null) 'city': city,
+        if (nomTemple != null) 'nom_temple': nomTemple,
+        if (templeReduit != null) 'temple_reduit': templeReduit,
+        if (abreviation != null) 'abreviation': abreviation,
+        if (commune != null) 'commune': commune,
+        if (paysIso != null) 'pays': paysIso,
+        if (country != null) 'country': country,
+        if (prefereTempleReduit != null) 'prefere_temple_reduit': prefereTempleReduit,
+        if (modeleFinancier != null) 'modele_financier': modeleFinancier,
       },
     ),
   );

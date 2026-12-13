@@ -52,7 +52,7 @@ void _tailleTelephone(WidgetTester tester) {
 }
 
 void main() {
-  group('Accueil lot 2 : Culte du jour, chiffres, actions', () {
+  group('Accueil lot 1 : Culte du jour, actions, activités', () {
     testWidgets('les blocs de la vitrine sont présents', (tester) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
@@ -65,7 +65,12 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
+            home: Scaffold(
+              body: DashboardScreen(
+                onAller: (_) {},
+                maintenant: DateTime(2026, 12, 14),
+              ),
+            ),
           ),
         ),
       );
@@ -77,18 +82,18 @@ void main() {
       expect(find.text('Aucun culte programmé aujourd’hui'), findsOneWidget);
       expect(find.text('Prochain culte'), findsNothing);
 
-      // Chiffres réels en quatre cellules, actions rapides,
-      // bouton bleu bas. La synthèse financière vit dans
-      // l’onglet Finances, pas sur l’accueil.
-      expect(find.text('Chiffres de mon église'), findsOneWidget);
+      // Lot 1 : aucune cellule chiffres, actions concrètes,
+      // aucun gros bouton scanner, Radar, Actes et Cartes
+      // dans le Menu seulement.
+      expect(find.text('Chiffres de mon église'), findsNothing);
       expect(find.text('Synthèse financière'), findsNothing);
-      expect(find.text('Actions rapides'), findsOneWidget);
+      expect(find.text('Actions'), findsOneWidget);
       expect(find.text('Nouveau culte'), findsOneWidget);
-      expect(find.text('Scanner les présences'), findsOneWidget);
-
-      // Aucun bloc À traiter sur l’accueil, une ligne discrète
-      // au maximum, premier élément et compteur réel, lot 5.
-      expect(find.text('À traiter'), findsOneWidget);
+      expect(find.text('Scanner les présences'), findsNothing);
+      expect(find.text('À traiter'), findsNothing);
+      for (final libelle in ['Radar', 'Actes', 'Cartes']) {
+        expect(find.text(libelle), findsNothing, reason: libelle);
+      }
       expect(find.text('Tout à jour'), findsNothing);
     });
   });
@@ -123,7 +128,9 @@ void main() {
   });
 
   group('Finances : outils et suivis en lignes plates', () {
-    testWidgets('les outils sont visibles sans accordéon', (tester) async {
+    testWidgets('les outils sont repliés, Voir les outils les ouvre', (
+      tester,
+    ) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
       await tester.pumpWidget(
@@ -138,9 +145,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 
-      // Lot 4 : plus d’accordéon, plus de ligne Budget & caisse.
-      // Le budget vit dans la section Dépenses. Église courante
-      // nulle ici, Finances des annexes reste masquée.
+      // Outils repliés. Transparence, Finances des annexes et
+      // Attestations annuelles retirées des outils.
       final scrollVertical = find.byWidgetPredicate(
         (widget) =>
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
@@ -151,15 +157,19 @@ void main() {
         scrollable: scrollVertical.first,
       );
       expect(find.text('Outils et suivis'), findsOneWidget);
+      await tester.tap(find.text('Voir les outils'));
+      await tester.pump();
       // Campagnes débranchées au lot 5.
       expect(find.text('Campagnes de collecte'), findsNothing);
       await tester.scrollUntilVisible(
-        find.text('Attestations annuelles'),
+        find.text('Rapport financier'),
         400,
         scrollable: scrollVertical.first,
       );
       expect(find.text('Promesses de don'), findsWidgets);
-      expect(find.text('Attestations annuelles'), findsOneWidget);
+      expect(find.text('Dons en nature'), findsOneWidget);
+      expect(find.text('Attestations annuelles'), findsNothing);
+      expect(find.text('Transparence financière'), findsNothing);
       expect(find.text('Budget & caisse'), findsNothing);
       expect(find.text('État des comptes marchands'), findsNothing);
       expect(find.text('Finances des annexes'), findsNothing);

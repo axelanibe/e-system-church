@@ -16,8 +16,6 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/menu_esc.dart';
-import 'a_propos_screen.dart';
-import 'a_traiter_screen.dart';
 import 'abonnement_screen.dart';
 import 'activites_screen.dart';
 import 'annexes_screen.dart';
@@ -27,6 +25,7 @@ import 'bible_fidele_screen.dart';
 import 'camps_fidele_screen.dart';
 import 'cartes_membres_screen.dart';
 import 'chaine_priere_screen.dart';
+import 'comptes_screen.dart';
 import 'cotisations_screen.dart';
 import 'cultes_direct_screen.dart';
 import 'cultes_screen.dart';
@@ -37,7 +36,6 @@ import 'journal_screen.dart';
 import 'member_detail_screen.dart';
 import 'member_form_screen.dart';
 import 'mes_attestations_screen.dart';
-import 'messages_admin_screen.dart';
 import 'mon_eglise_identite_screen.dart';
 import 'notifications_screen.dart';
 import 'parametres_fidele_screen.dart';
@@ -47,10 +45,8 @@ import 'prieres_screen.dart';
 import 'receipt_screen.dart';
 import 'rendez_vous_admin_screen.dart';
 import 'rendez_vous_screen.dart';
-import 'serviteurs_screen.dart';
 import 'settings_screen.dart';
 import 'temoignages_screen.dart';
-import 'transparence_screen.dart';
 
 /// Une entrée du catalogue Écrans et actions, selon le rôle.
 class _EcranCherchable {
@@ -258,12 +254,6 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
     if (state.isMembre) {
       return [
         _EcranCherchable(
-          'circle-alert',
-          'À traiter',
-          'Annonces non lues de mon église',
-          () => const ATraiterScreen(),
-        ),
-        _EcranCherchable(
           'pencil',
           'Mon journal',
           'Mes notes et mes rêves',
@@ -301,8 +291,8 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         ),
         _EcranCherchable(
           'flame',
-          'Chaîne de prière',
-          'Créneaux de prière de mon église',
+          'Prière',
+          'Chaîne de prière de mon église',
           () => const ChainePriereScreen(),
         ),
         _EcranCherchable(
@@ -312,33 +302,15 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           () => const EcoleBibliqueScreen(),
         ),
         _EcranCherchable(
-          'eye',
-          'Transparence financière',
-          'Les finances de mon église en lecture',
-          () => const TransparenceScreen(),
-        ),
-        _EcranCherchable(
           'settings',
           'Réglages',
           'Paramètres de mon compte',
           () => const ParametresFideleScreen(),
         ),
-        _EcranCherchable(
-          'info',
-          'À propos',
-          'À propos de e-System Church',
-          () => const AProposScreen(),
-        ),
       ];
     }
     final estMere = state.church?.isMere ?? true;
     return [
-      _EcranCherchable(
-        'circle-alert',
-        'À traiter',
-        'Validations et éléments en attente',
-        () => const ATraiterScreen(),
-      ),
       _EcranCherchable(
         'church',
         'Mon église',
@@ -361,13 +333,13 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       _EcranCherchable(
         'scale',
         'Gouvernance',
-        'Mandats, procès-verbaux et documents',
+        'Mandats, nominations et procès-verbaux',
         () => const GouvernanceScreen(),
       ),
       _EcranCherchable(
         'building-2',
         'Patrimoine',
-        'Biens, salles et maintenance',
+        'Biens, salles, réservations et maintenance',
         () => const PatrimoineScreen(),
       ),
       _EcranCherchable(
@@ -377,10 +349,10 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         () => const AttestationsScreen(),
       ),
       _EcranCherchable(
-        'send',
-        'Messages admin',
-        'Messages de l’administration aux églises',
-        () => const MessagesAdminScreen(),
+        'credit-card',
+        'Comptes',
+        'Comptes bancaires et marchands',
+        () => const ComptesScreen(),
       ),
       _EcranCherchable(
         'bell',
@@ -413,15 +385,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         () => const ActivitesScreen(),
       ),
       _EcranCherchable(
-        'calendar-check',
-        'Serviteurs',
-        'Affectations et planning',
-        () => const ServiteursScreen(),
-      ),
-      _EcranCherchable(
         'flame',
-        'Prières',
-        'Demandes de prière des membres',
+        'Prière',
+        'Demandes, messages internes et chaîne',
         () => const PrieresScreen(),
       ),
       _EcranCherchable(
@@ -437,9 +403,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         () => const RendezVousAdminScreen(),
       ),
       _EcranCherchable(
-        'heart-handshake',
-        'Suivi pastoral',
-        'Visites et accompagnements',
+        'scan-line',
+        'Radar pastoral',
+        'Parcours, visites et accompagnement',
         () => const PastoralScreen(),
       ),
       _EcranCherchable(
@@ -459,12 +425,6 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Mon abonnement',
         'État et renouvellement de l’abonnement',
         () => const AbonnementScreen(),
-      ),
-      _EcranCherchable(
-        'info',
-        'À propos',
-        'À propos de e-System Church',
-        () => const AProposScreen(),
       ),
     ];
   }

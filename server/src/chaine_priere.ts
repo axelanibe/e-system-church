@@ -164,3 +164,79 @@ export function compterCouverts(
 ): number {
   return (creneaux ?? []).filter((c) => c.member_id != null).length;
 }
+
+// -- Programmes (migration 054) et rappels (056), finition. --
+
+export interface ProgrammeChaine {
+  id?: string;
+  theme: string;
+  but: string | null;
+  date_jour: string;
+  heure_debut: number;
+  heure_fin: number;
+  duree_minutes: number;
+  publie: boolean;
+}
+
+export const RAPPELS_AUTORISES = [15, 30, 60] as const;
+
+export function rappelValide(v: unknown): v is number | null {
+  return v == null || (RAPPELS_AUTORISES as readonly number[]).includes(v as number);
+}
+
+/** Jours d'une plage inclusive, 31 maximum. Null si plage invalide. */
+export function joursPlage(debut: unknown, fin: unknown): string[] | null {
+  const d = normaliserJour(debut);
+  const f = normaliserJour(fin ?? debut);
+  if (!d || !f || f < d) return null;
+  const jours: string[] = [];
+  const courant = new Date(`${d}T12:00:00Z`);
+  const limite = new Date(`${f}T12:00:00Z`);
+  while (courant <= limite) {
+    jours.push(courant.toISOString().slice(0, 10));
+    if (jours.length > 31) return null;
+    courant.setUTCDate(courant.getUTCDate() + 1);
+  }
+  return jours;
+}
+
+export function validerProgramme(corps: Record<string, unknown>): { statut: number; message: string } | null {
+  const theme = typeof corps.theme === "string" ? corps.theme.trim() : "";
+  if (theme.length < 2 || theme.length > 200) return { statut: 400, message: "Thème obligatoire, 2 à 200 caractères." };
+  if (corps.but != null && (typeof corps.but !== "string" || corps.but.length > 500)) return { statut: 400, message: "But trop long, 500 caractères maximum." };
+  if (!joursPlage(corps.date_debut, corps.date_fin)) return { statut: 400, message: "Plage de dates invalide, 31 jours maximum." };
+  const hd = normaliserHeure(corps.heure_debut ?? 0);
+  const hf = normaliserHeure(corps.heure_fin ?? 24);
+  if (hd == null || hf == null || hd < 0 || hf > 24 || hd >= hf) return { statut: 400, message: "Plage horaire invalide." };
+  const duree = corps.duree_minutes ?? 60;
+  if (duree !== 30 && duree !== 60) return { statut: 400, message: "Durée invalide, 30 ou 60 minutes." };
+  if (corps.publie != null && typeof corps.publie !== "boolean") return { statut: 400, message: "Publier doit être vrai ou faux." };
+  return null;
+}
+
+export interface CreneauProgramme { heure: number; minute: number; duree_minutes: number }
+
+/** Créneaux ouverts par un programme, ou les 24 heures sans programme. */
+export function creneauxProgramme(p: ProgrammeChaine | null | undefined): CreneauProgramme[] {
+  const debut = p?.heure_debut ?? 0;
+  const fin = p?.heure_fin ?? 24;
+  const duree = p?.duree_minutes === 30 ? 30 : 60;
+  const out: CreneauProgramme[] = [];
+  for (let m = debut * 60; m + duree <= fin * 60; m += duree) {
+    out.push({ heure: Math.floor(m / 60), minute: m % 60, duree_minutes: duree });
+  }
+  return out;
+}
+
+export function creneauDansProgramme(p: ProgrammeChaine | null | undefined, heure: number, minute: number): boolean {
+  return creneauxProgramme(p).some((c) => c.heure === heure && c.minute === minute);
+}
+
+/** Suivi admin : couverts, total, trous restants. */
+export function suiviChaine(p: ProgrammeChaine | null | undefined, pris: { heure: number; minute?: number }[]) {
+  const ouverts = creneauxProgramme(p);
+  const cle = (h: number, m: number) => `${h}:${m}`;
+  const prisSet = new Set(pris.map((c) => cle(c.heure, c.minute ?? 0)));
+  const trous = ouverts.filter((c) => !prisSet.has(cle(c.heure, c.minute)));
+  return { couverts: ouverts.length - trous.length, total: ouverts.length, trous };
+}

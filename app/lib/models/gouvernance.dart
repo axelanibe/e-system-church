@@ -382,3 +382,43 @@ class MaintenancePatrimoine {
         createdAt: parseDate(json['created_at'] as String?),
       );
 }
+
+/// Équipement inventorié par département et état, migration 054.
+/// Son est une partie du Musical et choral, jamais un département.
+class Equipement {
+  final String id;
+  final String nom;
+  final String departement;
+  final String? partie;
+  final String etat;
+  final int quantite;
+  final String? responsable;
+  const Equipement({
+    required this.id,
+    required this.nom,
+    required this.departement,
+    this.partie,
+    this.etat = 'bon_etat',
+    this.quantite = 1,
+    this.responsable,
+  });
+  factory Equipement.fromJson(Map<String, dynamic> json) => Equipement(
+        id: json['id'] as String,
+        nom: json['nom'] as String,
+        departement: json['departement'] as String,
+        partie: json['partie'] as String?,
+        etat: json['etat'] as String? ?? 'bon_etat',
+        quantite: (json['quantite'] as num?)?.toInt() ?? 1,
+        responsable: json['responsable'] as String?,
+      );
+  String get etatSuivant => switch (etat) {
+        'bon_etat' => 'en_reparation',
+        'en_reparation' => 'inutilisable',
+        _ => 'bon_etat',
+      };
+  String get etatLibelle => switch (etat) {
+        'en_reparation' => 'En réparation',
+        'inutilisable' => 'Inutilisable',
+        _ => 'Bon état',
+      };
+}

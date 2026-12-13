@@ -14,9 +14,14 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
+import 'biens_screen.dart';
+import 'inventaire_equipement_screen.dart';
 
-/// T10 — Patrimoine : bâtiments et biens avec valeur, assurance, photo
-/// et code d'inventaire ; maintenance reliée aux dépenses.
+/// Patrimoine : bâtiments et biens avec valeur, assurance, photo
+/// et code d’inventaire, maintenance reliée aux dépenses, et accès
+/// aux salles, réservations et matériel de BiensScreen. Données
+/// distinctes, une seule entrée Menu.
 class PatrimoineScreen extends StatefulWidget {
   const PatrimoineScreen({super.key});
 
@@ -493,9 +498,41 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Biens de l’église et maintenance.',
+                    'Biens, salles, réservations et maintenance.',
                     style: TextStyle(fontSize: 12.5),
                   ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: LignePlateEsc(
+                  icone: 'building-2',
+                  titre: 'Équipement',
+                  sousTitre: 'Inventaire par département et état',
+                  separateur: true,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const InventaireEquipementScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: LignePlateEsc(
+                  icone: 'building-2',
+                  titre: 'Salles et réservations',
+                  sousTitre: 'Salles, réservations, matériel et maintenance',
+                  separateur: false,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BiensScreen(),
+                      ),
+                    );
+                  },
                 ),
               ),
               Expanded(

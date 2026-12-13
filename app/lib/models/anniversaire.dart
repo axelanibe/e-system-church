@@ -7,7 +7,6 @@ class Anniversaire {
   final String birthDate; // « AAAA-MM-JJ »
   final DateTime prochain;
   final int joursRestants;
-  final int ageAtteint;
 
   const Anniversaire({
     required this.id,
@@ -16,7 +15,6 @@ class Anniversaire {
     required this.birthDate,
     required this.prochain,
     required this.joursRestants,
-    required this.ageAtteint,
   });
 
   factory Anniversaire.fromJson(Map<String, dynamic> json) => Anniversaire(
@@ -26,6 +24,5 @@ class Anniversaire {
         birthDate: json['birth_date'] as String,
         prochain: DateTime.parse(json['prochain'] as String),
         joursRestants: (json['jours_restants'] as num).toInt(),
-        ageAtteint: (json['age_atteint'] as num).toInt(),
       );
 }

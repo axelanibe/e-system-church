@@ -46,7 +46,12 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
+            home: Scaffold(
+              body: DashboardScreen(
+                onAller: (_) {},
+                maintenant: DateTime(2026, 12, 14),
+              ),
+            ),
           ),
         ),
       );
@@ -67,7 +72,7 @@ void main() {
     });
   });
 
-  group('Chiffres lot 2 — quatre cellules égales', () {
+  group('Chiffres lot 1 — aucune cellule accueil', () {
     testWidgets('StatCard montre son icône en pastille', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -88,9 +93,7 @@ void main() {
       expect(find.text('4'), findsOneWidget);
     });
 
-    testWidgets('les 4 cellules du tableau de bord sont présentes', (
-      tester,
-    ) async {
+    testWidgets('aucune cellule chiffres sur l’accueil admin', (tester) async {
       final api = FauxApiService();
       await tester.runAsync(
         () => api.login(
@@ -111,25 +114,22 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
+            home: Scaffold(
+              body: DashboardScreen(
+                onAller: (_) {},
+                maintenant: DateTime(2026, 12, 14),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Lot 2 : chiffres réels en quatre cellules égales, sans
-      // icône ni pastille.
-      expect(find.byType(ChiffresEsc), findsOneWidget);
-      for (final libelle in ['Membres', 'Présences', 'Visiteurs', 'Nouveaux']) {
-        expect(
-          find.descendant(
-            of: find.byType(ChiffresEsc),
-            matching: find.text(libelle),
-          ),
-          findsOneWidget,
-          reason: libelle,
-        );
-      }
+      // Lot 1 : les chiffres vivent sur les pastilles des
+      // icônes, aucune cellule sur l'accueil.
+      expect(find.byType(ChiffresEsc), findsNothing);
+      expect(find.text('Chiffres de mon église'), findsNothing);
+      expect(find.text('Nouveau culte'), findsOneWidget);
     });
   });
 

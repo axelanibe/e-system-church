@@ -126,7 +126,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(Drawer), findsNothing);
-      expect(find.text('À traiter'), findsOneWidget);
+      expect(find.text('À traiter'), findsNothing);
+      expect(find.text('Messages admin'), findsNothing);
+      expect(find.text('Serviteurs'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

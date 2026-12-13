@@ -10,6 +10,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'receipt_screen.dart';
+import 'transparence_screen.dart';
 
 /// Mes cotisations (tranche P1) : total cotisé réel du serveur,
 /// historique avec reçus, et paiement par les moyens configurés de
@@ -197,6 +198,20 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                               );
                             },
                           ),
+                      const TitreSectionEsc(titre: 'Mon église'),
+                      LignePlateEsc(
+                        icone: 'eye',
+                        titre: 'Transparence financière',
+                        sousTitre: 'Les finances de mon église en lecture',
+                        separateur: false,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const TransparenceScreen(),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),

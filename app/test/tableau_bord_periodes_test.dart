@@ -78,7 +78,7 @@ void main() {
       expect(
         signauxAttention(
           abonnement: null,
-          demandesATraiter: 0,
+          demandesNotifications: 0,
           caisseMoisPrecedentNonCloturee: false,
           moisPrecedent: 'octobre 2026',
         ),
@@ -99,7 +99,7 @@ void main() {
       expect(
         signauxAttention(
           abonnement: abo,
-          demandesATraiter: 0,
+          demandesNotifications: 0,
           caisseMoisPrecedentNonCloturee: false,
           moisPrecedent: 'octobre 2026',
         ),
@@ -119,7 +119,7 @@ void main() {
       );
       final signaux = signauxAttention(
         abonnement: abo,
-        demandesATraiter: 0,
+        demandesNotifications: 0,
         caisseMoisPrecedentNonCloturee: false,
         moisPrecedent: 'octobre 2026',
       );
@@ -138,7 +138,7 @@ void main() {
       );
       final signaux = signauxAttention(
         abonnement: abo,
-        demandesATraiter: 0,
+        demandesNotifications: 0,
         caisseMoisPrecedentNonCloturee: false,
         moisPrecedent: 'octobre 2026',
       );
@@ -149,20 +149,18 @@ void main() {
     test('demandes et caisse : un signal par fait', () {
       final signaux = signauxAttention(
         abonnement: null,
-        demandesATraiter: 3,
+        demandesNotifications: 3,
         caisseMoisPrecedentNonCloturee: true,
         moisPrecedent: 'octobre 2026',
       );
       expect(signaux, hasLength(2));
-      expect(signaux[0], contains('3 éléments à traiter'));
+      expect(signaux[0], contains('3 notifications'));
       expect(signaux[1], 'Caisse de octobre 2026 non clôturée.');
     });
   });
 
   group('Tableau de bord — écran', () {
-    testWidgets('vitrine lot 2, chiffres et ligne À traiter discrète', (
-      tester,
-    ) async {
+    testWidgets('vitrine lot 2, chiffres et accès rapides', (tester) async {
       final api = FauxApiService();
       await tester.runAsync(
         () => api.login(
@@ -183,28 +181,31 @@ void main() {
             ),
           ],
           child: MaterialApp(
-            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
+            home: Scaffold(
+              body: DashboardScreen(
+                onAller: (_) {},
+                maintenant: DateTime(2026, 12, 14),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Vitrine lot 2 : culte du jour en bloc gris, chiffres
-      // réels en quatre cellules, actions rapides, bouton bleu
-      // bas. Plus de pastilles de période, plus de carte
-      // d'attention, une ligne discrète À traiter au maximum.
+      // Lot 1 : culte du jour, aucune cellule chiffres,
+      // actions concrètes. Notifications sur la cloche.
       expect(find.text('Culte du jour'), findsOneWidget);
-      expect(find.text('Chiffres de mon église'), findsOneWidget);
-      for (final libelle in ['Membres', 'Présences', 'Visiteurs', 'Nouveaux']) {
+      expect(find.text('Chiffres de mon église'), findsNothing);
+      for (final libelle in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
       }
       expect(find.text('7 jours'), findsNothing);
       expect(find.text('À surveiller'), findsNothing);
-      // Données de démo : des éléments réels, donc la ligne
-      // À traiter s'affiche, premier élément en sous titre et
-      // compteur réel partagé en pastille, lot 5.
-      expect(find.text('À traiter'), findsOneWidget);
-      expect(find.text('Scanner les présences'), findsOneWidget);
+      expect(find.text('À traiter'), findsNothing);
+      for (final libelle in ['Radar', 'Actes', 'Cartes']) {
+        expect(find.text(libelle), findsNothing, reason: libelle);
+      }
+      expect(find.text('Scanner les présences'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

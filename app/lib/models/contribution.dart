@@ -71,6 +71,12 @@ class Contribution {
         return 'Dépenses confirmées';
       case 'cotisation':
         return 'Cotisations confirmées';
+      case 'engagement':
+        return 'Engagements';
+      case 'appel_fonds':
+        return 'Appels de fonds';
+      case 'don_nature':
+        return 'Dons en nature';
       default:
         return type;
     }
@@ -88,6 +94,12 @@ class Contribution {
         return 'Dépense';
       case 'cotisation':
         return 'Cotisation';
+      case 'engagement':
+        return 'Engagement';
+      case 'appel_fonds':
+        return 'Appel de fonds';
+      case 'don_nature':
+        return 'Don en nature';
       default:
         return type;
     }

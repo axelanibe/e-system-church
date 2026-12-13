@@ -528,7 +528,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
         length: 3,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Prières'),
+            title: const Text('Prière'),
             bottom: TabBar(
               isScrollable: true,
               onTap:
@@ -538,7 +538,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
                     _searchController.clear();
                   }),
               tabs: const [
-                Tab(text: 'Demandes de prière'),
+                Tab(text: 'Demandes'),
                 Tab(text: 'Messages internes'),
                 Tab(text: 'Chaîne de prière'),
               ],

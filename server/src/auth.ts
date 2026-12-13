@@ -118,6 +118,14 @@ export interface ChurchSummary {
   fuseau_horaire?: string;
   description?: string | null;
   horaires_cultes?: unknown;
+  nom_temple?: string | null;
+  temple_reduit?: string | null;
+  abreviation?: string | null;
+  commune?: string | null;
+  pays?: string | null;
+  country?: string | null;
+  prefere_temple_reduit?: boolean;
+  modele_financier?: string | null;
 }
 
 export interface Membership {
@@ -688,22 +696,21 @@ export async function registerChurch(
  * l'administrateur. Le pôle est conservé en description du département.
  */
 export const DEPARTEMENTS_DEFAUT: ReadonlyArray<{ nom: string; pole: string }> = [
-  { nom: "Prière et intercession", pole: "Spiritualité et ministère" },
-  { nom: "Évangélisation et missions", pole: "Spiritualité et ministère" },
-  { nom: "Formation biblique", pole: "Spiritualité et ministère" },
-  { nom: "Louange et adoration", pole: "Spiritualité et ministère" },
-  { nom: "Accompagnement pastoral", pole: "Spiritualité et ministère" },
-  { nom: "Administration générale", pole: "Administration et gestion" },
-  { nom: "Finances et comptabilité", pole: "Administration et gestion" },
-  { nom: "Ressources humaines", pole: "Administration et gestion" },
-  { nom: "Logistique et patrimoine", pole: "Administration et gestion" },
-  { nom: "Protocole, accueil et sécurité", pole: "Administration et gestion" },
-  { nom: "Communication et médias", pole: "Communication et développement" },
-  { nom: "Informatique et numérique", pole: "Communication et développement" },
-  { nom: "Événementiel", pole: "Communication et développement" },
-  { nom: "Jeunesse et enfants", pole: "Communauté et action sociale" },
-  { nom: "Femmes, hommes et familles", pole: "Communauté et action sociale" },
-  { nom: "Action sociale et solidarité", pole: "Communauté et action sociale" },
+  { nom: "Conseil de l’église", pole: "Gouvernance" },
+  { nom: "Collège pastoral", pole: "Gouvernance" },
+  { nom: "Secrétariat", pole: "Gouvernance" },
+  { nom: "Écodim", pole: "Vie de l’église" },
+  { nom: "Jeunesse", pole: "Vie de l’église" },
+  { nom: "Musical et choral", pole: "Vie de l’église" },
+  { nom: "Accueil", pole: "Vie de l’église" },
+  { nom: "Prière et intercession", pole: "Vie de l’église" },
+  { nom: "Évangélisation et missions", pole: "Vie de l’église" },
+  { nom: "Département social", pole: "Service" },
+  { nom: "Département financier", pole: "Service" },
+  { nom: "Formation biblique", pole: "Service" },
+  { nom: "Femmes, hommes et familles", pole: "Service" },
+  { nom: "Logistique et patrimoine", pole: "Service" },
+  { nom: "Communication et médias", pole: "Service" },
 ];
 
 /**
@@ -776,10 +783,13 @@ export const inscriptionMembreSchema = z.object({
   telephone: z.string().min(8).max(30).optional(),
   mot_de_passe: z.string().min(8).max(256),
   /** Code fidèle de l'église (ESC-F-…), il fait foi : aucune validation. */
-  code_eglise: z.string().min(4).max(20),
+  code_eglise: z.string().min(4).max(20).optional(),
+  /** Invitation de groupe ESC-G-…, arrivée automatique église et groupe. */
+  invitation_code: z.string().min(8).max(30).optional(),
   /** Date de naissance (AAAA-MM-JJ), facultative : elle entre dans le
    * matricule québécois (JJMMAA) ; sans elle, le segment vaut 000000. */
   birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ.").optional(),
+  annee_naissance_visible: z.boolean().optional(),
   /** Sexe (M ou F), facultatif : il entre dans le matricule québécois
    * (règle +50 au mois pour les femmes) ; sans lui, le mois reste tel quel. */
   sexe: z.string().max(20).optional(),
@@ -787,6 +797,8 @@ export const inscriptionMembreSchema = z.object({
   department: z.string().min(2).max(120).optional(),
   fonction: z.string().min(2).max(120).optional(),
   channel: z.enum(["web", "mobile"]).default("web"),
+}).refine((d) => d.code_eglise !== undefined || d.invitation_code !== undefined, {
+  message: "Code église ou invitation requis.",
 }).refine((d) => d.email !== undefined || d.telephone !== undefined, {
   message: "E-mail ou téléphone requis.",
 });
@@ -820,7 +832,7 @@ export async function inscriptionMembreParCode(
 ): Promise<InscriptionMembreResult> {
   const parsed = inscriptionMembreSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
-  const { nom_prenom, email, telephone, mot_de_passe, code_eglise, birth_date, sexe, department, fonction, channel } = parsed.data;
+  const { nom_prenom, email, telephone, mot_de_passe, code_eglise, invitation_code, birth_date, annee_naissance_visible, sexe, department, fonction, channel } = parsed.data;
   const sexeNorm = normalizeSexe(sexe);
   // E-mail ou téléphone : au moins l'un des deux (garanti par le
   // refine du schéma). Un téléphone fourni mais non normalisable
@@ -830,7 +842,8 @@ export async function inscriptionMembreParCode(
   const emailNorm = email ? email.toLowerCase() : null;
   const telephoneNorm = telephone ? normalizePhone(telephone) : null;
   if (telephone !== undefined && telephoneNorm === null) return { ok: false, reason: "invalid_input" };
-  const codeNorm = code_eglise.trim().toUpperCase();
+  const codeNorm = (code_eglise ?? "").trim().toUpperCase();
+  const invitationNorm = (invitation_code ?? "").trim().toUpperCase();
   // « Aucun » veut dire sans fonction précise : on ne stocke rien, la
   // carte affichera alors « Membre ».
   const fonctionNorm = fonction && fonction !== "Aucun" ? fonction : null;
@@ -844,13 +857,34 @@ export async function inscriptionMembreParCode(
     // églises créées avant la dérivation gardent leur code enregistré,
     // les nouvelles n'ont que le dérivé. `regexp_replace` retire tout
     // ce qui n'est pas un chiffre du code de tutelle (ESC-9694 → 9694).
-    const { rows: churchRows } = await client.query(
-      `SELECT id, code, code_fidele, name, parent_church_id, status,
-              logo_url, couleur_principale, devise, fuseau_horaire,
-              description, horaires_cultes
-         FROM churches WHERE (upper(code_fidele) = $1 OR upper('ESC-F-' || regexp_replace(code, '[^0-9]', '', 'g')) = $1) AND status = 'active'`,
-      [codeNorm],
-    );
+    let invitation: { church_id: string; type_groupe: string; groupe_id: string | null; nom_groupe: string } | null = null;
+    if (invitationNorm) {
+      const inv = await client.query(
+        `SELECT church_id, type_groupe, groupe_id, nom_groupe
+           FROM invitations_groupe WHERE code = $1 AND actif`,
+        [invitationNorm],
+      );
+      invitation = inv.rows[0] ?? null;
+      if (!invitation) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "invalid_code" };
+      }
+    }
+    const { rows: churchRows } = invitation
+      ? await client.query(
+          `SELECT id, code, code_fidele, name, parent_church_id, status,
+                  logo_url, couleur_principale, devise, fuseau_horaire,
+                  description, horaires_cultes
+             FROM churches WHERE id = $1 AND status = 'active'`,
+          [invitation.church_id],
+        )
+      : await client.query(
+          `SELECT id, code, code_fidele, name, parent_church_id, status,
+                  logo_url, couleur_principale, devise, fuseau_horaire,
+                  description, horaires_cultes
+             FROM churches WHERE (upper(code_fidele) = $1 OR upper('ESC-F-' || regexp_replace(code, '[^0-9]', '', 'g')) = $1) AND status = 'active'`,
+          [codeNorm],
+        );
     const church = churchRows[0];
     if (!church) {
       await client.query("ROLLBACK");
@@ -898,9 +932,9 @@ export async function inscriptionMembreParCode(
       await client.query("SAVEPOINT matricule");
       try {
         const { rows: memberRows } = await client.query<{ id: string }>(
-          `INSERT INTO members (church_id, user_id, matricule, full_name, phone, email, birth_date, sexe, department, fonction, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'actif') RETURNING id`,
-          [church.id, userId, matricule, nom_prenom, telephoneNorm, emailNorm, birth_date ?? null, sexeNorm, department ?? null, fonctionNorm],
+          `INSERT INTO members (church_id, user_id, matricule, full_name, phone, email, birth_date, annee_naissance_visible, sexe, department, fonction, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'actif') RETURNING id`,
+          [church.id, userId, matricule, nom_prenom, telephoneNorm, emailNorm, birth_date ?? null, annee_naissance_visible ?? true, sexeNorm, department ?? null, fonctionNorm],
         );
         memberId = memberRows[0].id;
         await client.query("RELEASE SAVEPOINT matricule");
@@ -916,6 +950,39 @@ export async function inscriptionMembreParCode(
       `INSERT INTO church_users (user_id, church_id, role) VALUES ($1, $2, 'membre')`,
       [userId, church.id],
     );
+    if (invitation?.groupe_id) {
+      // Affectation automatique, groupe revérifié dans la même église.
+      const tables: Record<string, [string, string]> = {
+        departement: ["membre_departements", "departement_id"],
+        famille: ["membre_familles", "famille_id"],
+        tribu: ["membre_tribus", "tribu_id"],
+        cellule: ["membre_cellules", "cellule_id"],
+      };
+      const cible = tables[invitation.type_groupe];
+      const groupes: Record<string, string> = {
+        departement: "departements", famille: "familles",
+        tribu: "tribus", cellule: "cellules",
+      };
+      if (cible && groupes[invitation.type_groupe]) {
+        const okGroupe = await client.query(
+          `SELECT 1 FROM ${groupes[invitation.type_groupe]} WHERE id = $1 AND church_id = $2`,
+          [invitation.groupe_id, church.id],
+        );
+        if ((okGroupe.rowCount ?? 0) > 0) {
+          await client.query(
+            `INSERT INTO ${cible[0]} (church_id, member_id, ${cible[1]})
+             VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+            [church.id, memberId, invitation.groupe_id],
+          );
+          if (invitation.type_groupe === "departement") {
+            await client.query(`UPDATE members SET department = $2 WHERE id = $1`, [memberId, invitation.nom_groupe]);
+          }
+          if (invitation.type_groupe === "cellule") {
+            await client.query(`UPDATE members SET cell_group = $2 WHERE id = $1`, [memberId, invitation.nom_groupe]);
+          }
+        }
+      }
+    }
     await client.query(`UPDATE users SET member_id = $2 WHERE id = $1`, [userId, memberId]);
     await auditLog(client, {
       churchId: church.id as string,
@@ -955,7 +1022,9 @@ export async function chargerEglises(
   const { rows: memberships } = await db.query(
     `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id, c.status,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
-            c.description, c.horaires_cultes
+            c.description, c.horaires_cultes, c.nom_temple, c.temple_reduit,
+            c.abreviation, c.commune, c.pays, c.country, c.prefere_temple_reduit,
+            c.modele_financier
        FROM church_users cu
        JOIN churches c ON c.id = cu.church_id
       WHERE cu.user_id = $1
@@ -978,6 +1047,14 @@ export async function chargerEglises(
       fuseau_horaire: m.fuseau_horaire as string,
       description: m.description as string | null,
       horaires_cultes: m.horaires_cultes as unknown,
+      nom_temple: m.nom_temple as string | null,
+      temple_reduit: m.temple_reduit as string | null,
+      abreviation: m.abreviation as string | null,
+      commune: m.commune as string | null,
+      pays: m.pays as string | null,
+      country: m.country as string | null,
+      prefere_temple_reduit: m.prefere_temple_reduit as boolean,
+      modele_financier: m.modele_financier as string | null,
     },
   }));
 }

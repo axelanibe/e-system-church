@@ -16,10 +16,11 @@ import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'cloture_caisse_screen.dart';
-import 'comptes_bancaires_screen.dart';
+import 'comptes_screen.dart';
 import 'finances_screen.dart';
 import 'rapprochement_screen.dart';
 import 'recus_screen.dart';
+import 'transparence_screen.dart';
 
 /// Noms des mois en français, pour le suivi mensuel.
 const nomsMoisFinances = [
@@ -272,13 +273,13 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
               const TitreSectionEsc(titre: 'Outils de caisse'),
               LigneValeurEsc(
                 icone: 'credit-card',
-                titre: 'Comptes bancaires',
+                titre: 'Comptes',
                 sousTitre:
                     d.comptes.isEmpty
-                        ? 'Aucun compte enregistré'
-                        : pluriel(d.comptes.length, 'compte enregistré'),
+                        ? 'Bancaires et marchands'
+                        : 'Bancaires et marchands, ${pluriel(d.comptes.length, 'compte bancaire enregistré', 'comptes bancaires enregistrés')}',
                 onTap: () async {
-                  await _ouvrirEcran(context, const ComptesBancairesScreen());
+                  await _ouvrirEcran(context, const ComptesScreen());
                   if (mounted) _refresh();
                 },
               ),
@@ -1454,6 +1455,20 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
           ),
           const SizedBox(height: 12),
           BoutonSecondaireEsc(label: 'Afficher', onPressed: _afficher),
+          const TitreSectionEsc(titre: 'Transparence'),
+          LigneValeurEsc(
+            icone: 'eye',
+            titre: 'Transparence financière',
+            sousTitre: 'Les finances de mon église en lecture',
+            separateur: false,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const TransparenceScreen(),
+                ),
+              );
+            },
+          ),
           if (state.canManageFinances) ...[
             const SizedBox(height: 12),
             LigneValeurEsc(

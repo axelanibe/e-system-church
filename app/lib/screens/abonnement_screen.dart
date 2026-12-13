@@ -94,8 +94,15 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Mon abonnement')),
-        body: FutureBuilder<Abonnement>(
+        appBar: AppBar(
+          title: const Text('Abonnement'),
+        ),
+        body: DefaultTabController(
+          length: 2,
+          child: Column(children: [
+            const TabBar(tabs: [Tab(text: 'Plan'), Tab(text: 'Factures')]),
+            Expanded(child: TabBarView(children: [
+              FutureBuilder<Abonnement>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -146,6 +153,10 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                   _promoValidee = null;
                                 }),
                             onAppliquer: _appliquerCodePromo,
+                            onRetirerPromo: () => setState(() {
+                              _promoValidee = null;
+                              _codePromo.clear();
+                            }),
                             onRenouveler: _renouveler,
                             estMere: estMere,
                           ),
@@ -153,8 +164,45 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
               ),
             );
           },
+              ),
+              const _FacturesAbonnement(),
+            ])),
+          ]),
         ),
       ),
+    );
+  }
+}
+
+class _FacturesAbonnement extends StatelessWidget {
+  const _FacturesAbonnement();
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: context.read<AppState>().api.getFacturesAbonnement(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final factures = snap.data ?? const [];
+        if (factures.isEmpty) {
+          return const EmptyState(
+              icon: Icons.receipt_long_outlined, message: 'Aucune facture.');
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          children: [
+            for (final f in factures)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.receipt_long_outlined, size: 22),
+                title: Text('${f['numero']}'),
+                subtitle: Text('${f['duree_annees']} an(s) · ${f['statut']}'),
+                trailing: Text(formatFcfa((f['montant_fcfa'] as num).toInt())),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -170,6 +218,7 @@ class _VueMere extends StatelessWidget {
   final bool envoiPromo;
   final ValueChanged<int> onDuree;
   final VoidCallback onAppliquer;
+  final VoidCallback onRetirerPromo;
   final VoidCallback onRenouveler;
   final bool estMere;
 
@@ -182,6 +231,7 @@ class _VueMere extends StatelessWidget {
     required this.envoiPromo,
     required this.onDuree,
     required this.onAppliquer,
+    required this.onRetirerPromo,
     required this.onRenouveler,
     required this.estMere,
   });
@@ -325,11 +375,13 @@ class _VueMere extends StatelessWidget {
                                               : PaletteAdmin.violet,
                                     ),
                                   ),
-                                  Column(
+                                  Expanded(child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
                                       Text(
                                         formatFcfa(tarif),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
@@ -342,6 +394,8 @@ class _VueMere extends StatelessWidget {
                                       if (ancien != null)
                                         Text(
                                           'au lieu de ${formatFcfa(ancien)}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontSize: 11.5,
                                             color:
@@ -353,7 +407,7 @@ class _VueMere extends StatelessWidget {
                                           ),
                                         ),
                                     ],
-                                  ),
+                                  )),
                                 ],
                               ),
                             ),
@@ -433,6 +487,15 @@ class _VueMere extends StatelessWidget {
                     '${formatFcfa(promoValidee!.totalAvant)} → '
                     '${formatFcfa(promoValidee!.totalApres)}.',
                     style: const TextStyle(fontSize: 16),
+                  ),
+                  Text(
+                    'Réduction : ${formatFcfa(promoValidee!.totalAvant - promoValidee!.totalApres)}',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  TextButton(
+                    key: const Key('retirer-promo'),
+                    onPressed: onRetirerPromo,
+                    child: const Text('Retirer le code'),
                   ),
                 ],
                 const SizedBox(height: 8),

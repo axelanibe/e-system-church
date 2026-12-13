@@ -12,6 +12,7 @@ import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import 'invitation_groupe_screen.dart';
 import 'member_detail_screen.dart';
 
 /// Segments Familles et Cellules du lot 3. Même logique que
@@ -440,26 +441,26 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
           ),
         ),
         actions: [
-          if (!state.lectureSeule)
+          if (!state.lectureSeule) ...[
+            IconButton(
+              tooltip: 'Invitation',
+              icon: const Icon(Icons.person_add_outlined, size: 22),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => InvitationGroupeScreen(
+                      typeGroupe: 'famille', nomGroupe: famille.nom, groupeId: famille.id))),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 20),
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
-                icon: const IgnorePointer(
-                  child: BoutonPointsSecondaire(onPressed: null),
-                ),
-                onSelected: (choix) {
-                  if (choix == 'supprimer') _supprimer();
-                },
-                itemBuilder:
-                    (context) => const [
-                      PopupMenuItem(
-                        value: 'supprimer',
-                        child: Text('Supprimer la famille'),
-                      ),
-                    ],
+                icon: const IgnorePointer(child: BoutonPointsSecondaire(onPressed: null)),
+                onSelected: (choix) { if (choix == 'supprimer') _supprimer(); },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'supprimer', child: Text('Supprimer la famille')),
+                ],
               ),
             ),
+          ],
         ],
       ),
       body: ListView(
@@ -600,6 +601,13 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
         ),
         actions: [
           if (!state.lectureSeule) ...[
+            IconButton(
+              tooltip: 'Invitation',
+              icon: const Icon(Icons.person_add_outlined, size: 22),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => InvitationGroupeScreen(
+                      typeGroupe: 'cellule', nomGroupe: cellule.nom, groupeId: cellule.id))),
+            ),
             BoutonCreationPlus(
               tooltip: 'Ajouter un membre',
               onPressed: _ajouterMembre,

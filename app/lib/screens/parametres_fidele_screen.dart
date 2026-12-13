@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
+import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'langue_donnees_screen.dart';
 
@@ -194,8 +195,20 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                 icone: 'info',
                 titre: 'Aide',
                 sousTitre: 'Mon église et son contact',
-                separateur: false,
                 onTap: () => _aide(profil),
+              ),
+              LignePlateEsc(
+                icone: 'info',
+                titre: 'À propos',
+                sousTitre: 'À propos de e-System Church',
+                separateur: false,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AProposScreen(),
+                    ),
+                  );
+                },
               ),
             ],
           );
