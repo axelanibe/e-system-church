@@ -10,13 +10,14 @@ import '../utils/format.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/membres_esc.dart';
 import 'rendez_vous_admin_screen.dart';
 
-/// Module 6 — Suivi pastoral : radar des absences, parcours des
-/// nouveaux convertis, visites pastorales et accompagnements (T6 :
-/// radar, visites typées, rencontres datées, priorité, cas ouverts).
-/// Les rendez-vous ont leur propre écran (« Rendez-vous » dans le
-/// tiroir), une seule entrée par fonction.
+/// Radar pastoral, entrée unique du Menu. Trois onglets.
+/// Parcours, parcours des nouveaux convertis et étapes.
+/// Visite, absences à visiter puis visites faites.
+/// Accompagnement, suivis en cours, cas ouverts, rencontres.
+/// Aucune fonction perdue, aucun doublon Suivi pastoral.
 class PastoralScreen extends StatefulWidget {
   const PastoralScreen({super.key});
 
@@ -60,6 +61,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
   final _rechercheAccompagnementsController = TextEditingController();
   String _queryAccompagnements = '';
 
+  int _onglet = 0;
   int _seuil = 3;
   String? _visiteType;
   bool _casOuverts = false;
@@ -124,12 +126,12 @@ class _PastoralScreenState extends State<PastoralScreen> {
 
   Color _prioriteColor(String priorite) =>
       priorite == 'urgente'
-          ? PaletteAdmin.rouge
+          ? PaletteEsc.rouge
           : priorite == 'haute'
           ? PaletteEsc.texteSecondaire
           : priorite == 'basse'
           ? Colors.grey
-          : PaletteAdmin.violet;
+          : PaletteEsc.bleu;
 
   Widget _filtreChips({
     required List<String?> valeurs,
@@ -186,102 +188,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
     );
   }
 
-  /// Carte « Actions pastorales » (maquette, 6 déc. 2026) : les 4
-  /// accès de création et d'accès, regroupés en grille 4 colonnes
-  /// comme les Actions rapides de l'accueil, avec une pastille
-  /// d'icône et un libellé. Mêmes actions, mêmes messages que les
-  /// liens texte qu'elle remplace.
-  Widget _carteActionsPastorales() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Actions pastorales',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              // Grille 2 colonnes (correction web27) : en 4 colonnes,
-              // les libellés « Accompagnement » et « Événements de
-              // vie » se coupaient en deux lignes.
-              Row(
-                children: [
-                  _celluleAction(
-                    icone: 'route',
-                    libelle: 'Parcours',
-                    couleurIcone: PaletteAdmin.violet,
-                    onTap: () => _nouveau(1),
-                  ),
-                  _celluleAction(
-                    icone: 'home',
-                    libelle: 'Visite',
-                    couleurIcone: PaletteAdmin.vert,
-                    onTap: () => _nouveau(2),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _celluleAction(
-                    icone: 'heart-handshake',
-                    libelle: 'Accompagnement',
-                    couleurIcone: PaletteAdmin.or,
-                    onTap: () => _nouveau(3),
-                  ),
-                  const Expanded(child: SizedBox()),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Une cellule de la carte Actions pastorales : pastille 36 px
-  /// (couleur de l'icône à 10 % d'opacité, maquette Refonte UI,
-  /// web29) avec l'icône, libellé 11 px centré sur 2 lignes au
-  /// maximum.
-  Widget _celluleAction({
-    required String icone,
-    required String libelle,
-    required Color couleurIcone,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: couleurIcone.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: IconeLucide(nom: icone, taille: 18, couleur: couleurIcone),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              libelle,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _nouveau(int section) async {
     try {
       final membres = await _membres();
@@ -301,7 +207,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionRadar() {
     return Column(
       children: [
-        _enTeteSection('Radar'),
+        _enTeteSection('Absences à visiter'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
@@ -829,7 +735,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionParcours(Map<String, String> noms) {
     return Column(
       children: [
-        _enTeteSection('Parcours'),
         if (!_parcoursVides)
           searchField(
             controller: _rechercheParcoursController,
@@ -914,7 +819,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionVisites(Map<String, String> noms) {
     return Column(
       children: [
-        _enTeteSection('Visites'),
         if (!_visitesVides)
           searchField(
             controller: _rechercheVisitesController,
@@ -995,9 +899,9 @@ class _PastoralScreenState extends State<PastoralScreen> {
                     label: v.statutLabel,
                     color:
                         v.statut == 'realisee'
-                            ? PaletteAdmin.violet
+                            ? PaletteEsc.bleu
                             : v.statut == 'annulee'
-                            ? PaletteAdmin.rouge
+                            ? PaletteEsc.rouge
                             : PaletteEsc.texteSecondaire,
                   ),
                 );
@@ -1012,7 +916,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Widget _sectionAccompagnements(Map<String, String> noms) {
     return Column(
       children: [
-        _enTeteSection('Accompagnements'),
         if (!_accompagnementsVides)
           searchField(
             controller: _rechercheAccompagnementsController,
@@ -1107,18 +1010,27 @@ class _PastoralScreenState extends State<PastoralScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Projection : un seul écran à défiler, 4 sections en ligne
-    // (Radar, Parcours, Visites, Accompagnements), pas d'onglets. E-R2.
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
+    // Radar pastoral, trois onglets Parcours, Visite,
+    // Accompagnement, contrôle segmenté sobre blanc et bleu.
+    // Poussé, l'écran s'enveloppe dans le thème admin.
+    const titresNouveau = [
+      'Nouveau parcours',
+      'Nouvelle visite',
+      'Nouvel accompagnement',
+    ];
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        // Maquette, écrans 5 et 39 : « Événements de vie » hors de
-        // l'AppBar, lien texte violet en tête du contenu (même motif
-        // que « Ouvrir les rendez-vous » en bas d'écran).
-        appBar: AppBar(title: const Text('Suivi pastoral')),
+        appBar: AppBar(
+          title: const Text('Radar pastoral'),
+          actions: [
+            IconButton(
+              tooltip: titresNouveau[_onglet],
+              onPressed: () => _nouveau(_onglet + 1),
+              icon: const IconeLucide(nom: 'plus', taille: 24),
+            ),
+          ],
+        ),
         body: FutureBuilder<MemberPage>(
           future: _membresFuture,
           builder: (context, snapshot) {
@@ -1138,52 +1050,72 @@ class _PastoralScreenState extends State<PastoralScreen> {
             final noms = {
               for (final m in snapshot.data!.membres) m.id: m.fullName,
             };
-            return RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  children: [
-                    _sectionRadar(),
-                    _carteActionsPastorales(),
-                    _sectionParcours(noms),
-                    _sectionVisites(noms),
-                    _sectionAccompagnements(noms),
-                    // Maquette, écran 39 : lien texte violet, pas un bouton.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RendezVousAdminScreen(),
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                  child: SegmentsEsc(
+                    libelles: const ['Parcours', 'Visite', 'Accompagnement'],
+                    index: _onglet,
+                    onChanged: (i) => setState(() => _onglet = i),
+                  ),
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () async => _refresh(),
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: Column(
+                        children: [
+                          if (_onglet == 0) _sectionParcours(noms),
+                          if (_onglet == 1) ...[
+                            _sectionRadar(),
+                            _sectionVisites(noms),
+                          ],
+                          if (_onglet == 2) ...[
+                            _sectionAccompagnements(noms),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder:
+                                            (_) =>
+                                                const RendezVousAdminScreen(),
+                                      ),
+                                    );
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: PaletteEsc.bleu,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Ouvrir les rendez-vous',
+                                        style: TextStyle(fontSize: 14),
+                                      ),
+                                      IconeLucide(
+                                        nom: 'chevron-right',
+                                        taille: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            );
-                          },
-                          style: TextButton.styleFrom(
-                            foregroundColor: PaletteAdmin.violet,
-                            padding: EdgeInsets.zero,
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Ouvrir les rendez-vous',
-                                // Maquette, écran 39 : 13 px.
-                                style: TextStyle(fontSize: 13),
-                              ),
-                              IconeLucide(nom: 'chevron-right', taille: 16),
-                            ],
-                          ),
-                        ),
+                            ),
+                          ],
+                          const SizedBox(height: 24),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 24),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             );
           },
         ),

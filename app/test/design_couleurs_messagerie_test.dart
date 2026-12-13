@@ -110,8 +110,7 @@ Future<void> _pomperAccueil(WidgetTester tester) async {
 }
 
 /// Libellé d'onglet dans la barre du bas.
-Finder _onglet(String libelle) =>
-    find.descendant(of: find.byType(BarreDuBas), matching: find.text(libelle));
+Finder _onglet(String libelle) => find.byKey(ValueKey('onglet-$libelle'));
 
 /// Sème une conversation directe avec un message, avant d'afficher
 /// l'écran (il ne charge qu'une fois, à l'ouverture).
@@ -175,7 +174,11 @@ Future<(AppState, FauxApiService)> _pomperFidele(
           value: PreferencesLocales(),
         ),
       ],
-      child: const MaterialApp(home: Scaffold(body: FideleHomeScreen())),
+      child: MaterialApp(
+        home: Scaffold(
+          body: FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
+        ),
+      ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 500));
@@ -390,7 +393,7 @@ void main() {
       tester,
     ) async {
       await _pomperFidele(tester);
-      // La messagerie vit dans l’en-tête de la coquille, pas
+      // La messagerie vit dans l’onglet Clavardage, pas
       // dans le contenu de l’accueil.
       expect(find.byTooltip('Messagerie'), findsNothing);
       expect(find.text('Messagerie'), findsNothing);

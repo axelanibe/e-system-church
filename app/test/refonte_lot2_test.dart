@@ -128,49 +128,44 @@ void main() {
 
   testWidgets('accueil mère 390 px, vitrine complète', (tester) async {
     final api = await _connecter(tester, DemoAccounts.adminEmail);
-    await _pomper(tester, const HomeScreen(), _EtatFaux(api, eglise: _mere));
+    await _pomper(
+      tester,
+      HomeScreen(maintenant: DateTime(2026, 12, 14)),
+      _EtatFaux(api, eglise: _mere),
+    );
 
     expect(find.text(_mere.name), findsOneWidget);
     expect(find.text('Rechercher'), findsOneWidget);
     expect(find.text('Culte du jour'), findsOneWidget);
-    expect(find.text('Chiffres de mon église'), findsOneWidget);
-    for (final libelle in ['Membres', 'Présences', 'Visiteurs', 'Nouveaux']) {
-      expect(
-        find.descendant(
-          of: find.byType(ChiffresEsc),
-          matching: find.text(libelle),
-        ),
-        findsOneWidget,
-        reason: libelle,
-      );
-    }
-    expect(find.text('Actions rapides'), findsOneWidget);
-    for (final action in [
-      'Nouveau culte',
-      'Annonce',
-      'Nouveau membre',
-      'Mes annexes',
-    ]) {
+    expect(find.text('Chiffres de mon église'), findsNothing);
+    expect(find.byType(ChiffresEsc), findsNothing);
+    expect(find.text('Actions'), findsOneWidget);
+    for (final action in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
       expect(find.text(action), findsOneWidget, reason: action);
     }
-    expect(find.text('Scanner les présences'), findsOneWidget);
+    expect(find.text('Mes annexes'), findsNothing);
+    expect(find.text('Scanner les présences'), findsNothing);
     expect(find.text('EXEMPLE'), findsNothing);
     expect(find.text('Accueil administrateur'), findsNothing);
-    _controleEcran(tester);
+    _controleEcran(tester, boutonsBleus: 0);
     await _demonter(tester);
   });
 
   testWidgets('accueil annexe 390 px, isolation visible', (tester) async {
     final api = await _connecter(tester, DemoAccounts.adminEmail);
-    await _pomper(tester, const HomeScreen(), _EtatFaux(api, eglise: _annexe));
+    await _pomper(
+      tester,
+      HomeScreen(maintenant: DateTime(2026, 12, 14)),
+      _EtatFaux(api, eglise: _annexe),
+    );
 
     expect(find.text('Annexe Exemple'), findsOneWidget);
     expect(find.text('Mon église mère'), findsOneWidget);
     expect(find.text('Culte du jour'), findsOneWidget);
-    expect(find.text('Rapports'), findsOneWidget);
+    expect(find.text('Rapports'), findsNothing);
     expect(find.text('Mes annexes'), findsNothing);
-    expect(find.text('Scanner les présences'), findsOneWidget);
-    _controleEcran(tester);
+    expect(find.text('Scanner les présences'), findsNothing);
+    _controleEcran(tester, boutonsBleus: 0);
     await _demonter(tester);
   });
 
@@ -178,7 +173,7 @@ void main() {
     final api = await _connecter(tester, DemoAccounts.membreEmail);
     await _pomper(
       tester,
-      const FideleShell(),
+      FideleShell(maintenant: DateTime(2026, 12, 14)),
       _EtatFaux(
         api,
         eglise: _mere,
@@ -194,23 +189,40 @@ void main() {
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
     expect(find.text('Prochain culte'), findsOneWidget);
     expect(find.text('Verset du jour'), findsOneWidget);
-    expect(find.text('Prière du jour'), findsWidgets);
-    for (final action in ['Mon journal', 'Rendez-vous', 'Témoignages']) {
-      await tester.scrollUntilVisible(find.text(action), 120);
-      expect(find.text(action), findsOneWidget, reason: action);
+    for (final action in ['Cotisation']) {
+      await tester.scrollUntilVisible(
+        find.text(action).first,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(action), findsWidgets, reason: action);
     }
-    // Doublons retirés de l'accueil, Bible et Messagerie vivent
-    // dans les onglets et l'en-tête.
+    expect(find.text('Mon journal'), findsNothing);
+    expect(find.text('Témoignages'), findsNothing);
+    // Doublons retirés de l'accueil, Bible et Carte dans les
+    // onglets, messagerie dans Clavardage.
     expect(find.text('Ma Bible'), findsNothing);
     expect(find.text('Messagerie'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Mon parcours'), 120);
+    await tester.scrollUntilVisible(
+      find.text('Mon parcours'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Mon parcours'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Mon église'), 120);
+    await tester.scrollUntilVisible(
+      find.text('Mon église'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Mon église'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Annonces'), 120);
+    await tester.scrollUntilVisible(
+      find.text('Annonces'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Annonces'), findsOneWidget);
-    expect(find.text('Donner ma cotisation'), findsOneWidget);
-    _controleEcran(tester);
+    expect(find.text('Chaîne de prière'), findsWidgets);
+    _controleEcran(tester, boutonsBleus: 0);
     await _demonter(tester);
   });
 

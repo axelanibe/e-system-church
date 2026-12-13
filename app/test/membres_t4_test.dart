@@ -73,11 +73,9 @@ void main() {
         'birth_date': '1990-11-20',
         'prochain': '2026-11-20',
         'jours_restants': 8,
-        'age_atteint': 36,
       });
       expect(anniversaire.fullName, 'Luc Yao');
       expect(anniversaire.joursRestants, 8);
-      expect(anniversaire.ageAtteint, 36);
     });
   });
 

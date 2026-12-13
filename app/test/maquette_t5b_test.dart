@@ -73,7 +73,8 @@ void main() {
       expect(find.text('Mot de passe'), findsOneWidget);
       // État réel de la 2FA (faux service : désactivée).
       expect(find.text('Inactif'), findsOneWidget);
-      expect(find.text('BIENS & LISTES CONFIGURABLES'), findsOneWidget);
+      expect(find.text('LISTES CONFIGURABLES'), findsOneWidget);
+      expect(find.text('Biens de l’église'), findsNothing);
       expect(find.text('Accès sensibles & sauvegardes'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

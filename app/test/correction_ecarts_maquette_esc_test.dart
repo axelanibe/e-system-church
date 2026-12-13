@@ -6,7 +6,6 @@ import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
-import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/widgets/church_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,8 +70,7 @@ Future<void> _pomperAccueil(WidgetTester tester) async {
 }
 
 /// Libellé d'onglet dans la barre du bas.
-Finder _onglet(String libelle) =>
-    find.descendant(of: find.byType(BarreDuBas), matching: find.text(libelle));
+Finder _onglet(String libelle) => find.byKey(ValueKey('onglet-$libelle'));
 
 void main() {
   group('Thème admin', () {

@@ -41,19 +41,28 @@ void main() {
         return (clair + 0.05) / (sombre + 0.05);
       }
 
-      expect(contraste(PaletteEsc.texte, PaletteEsc.blanc),
-          greaterThanOrEqualTo(4.5));
-      expect(contraste(PaletteEsc.texteSecondaire, PaletteEsc.blanc),
-          greaterThanOrEqualTo(4.5));
-      expect(contraste(PaletteEsc.rouge, PaletteEsc.blanc),
-          greaterThanOrEqualTo(4.5));
-      expect(contraste(PaletteEsc.texte, PaletteEsc.surface),
-          greaterThanOrEqualTo(4.5));
-      expect(contraste(PaletteEsc.texte, PaletteEsc.boutonSecondaire),
-          greaterThanOrEqualTo(4.5));
+      expect(
+        contraste(PaletteEsc.texte, PaletteEsc.blanc),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contraste(PaletteEsc.texteSecondaire, PaletteEsc.blanc),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contraste(PaletteEsc.rouge, PaletteEsc.blanc),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contraste(PaletteEsc.texte, PaletteEsc.surface),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contraste(PaletteEsc.texte, PaletteEsc.boutonSecondaire),
+        greaterThanOrEqualTo(4.5),
+      );
       // Blanc sur bleu, texte gras du bouton principal, grand texte.
-      expect(contraste(Colors.white, PaletteEsc.bleu),
-          greaterThanOrEqualTo(3));
+      expect(contraste(Colors.white, PaletteEsc.bleu), greaterThanOrEqualTo(3));
     });
 
     test('typographies : Inter et JetBrains Mono', () {
@@ -65,8 +74,7 @@ void main() {
       expect(AppTheme.styleCode.fontFamily, contains('JetBrainsMono'));
     });
 
-    test('typographie : titres 24 gras, sous-titres 18, corps 16, aide 14',
-        () {
+    test('typographie : titres 24 gras, sous-titres 18, corps 16, aide 14', () {
       final textes = AppTheme.theme.textTheme;
       expect(textes.headlineSmall?.fontSize, 24);
       expect(textes.headlineSmall?.fontWeight, FontWeight.bold);
@@ -76,96 +84,118 @@ void main() {
     });
 
     test('champs 56 px, boutons 48 px', () {
-      expect(AppTheme.theme.inputDecorationTheme.constraints?.minHeight,
-          56);
-      final style =
-          AppTheme.theme.filledButtonTheme.style;
-      expect(
-          style?.minimumSize?.resolve({})?.height, 48);
+      expect(AppTheme.theme.inputDecorationTheme.constraints?.minHeight, 56);
+      final style = AppTheme.theme.filledButtonTheme.style;
+      expect(style?.minimumSize?.resolve({})?.height, 48);
     });
   });
 
   group('Widgets partagés', () {
     testWidgets('SoftCard affiche son contenu', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: SoftCard(child: Text('Bonjour'))),
-      ));
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: SoftCard(child: Text('Bonjour'))),
+        ),
+      );
       expect(find.text('Bonjour'), findsOneWidget);
     });
 
-    testWidgets('BoutonAvecAide montre le bouton et son explication',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: BoutonAvecAide(
-            label: 'Voir ma carte',
-            aide: 'Votre carte, à montrer à l’entrée.',
-            onPressed: () {},
+    testWidgets('BoutonAvecAide montre le bouton et son explication', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BoutonAvecAide(
+              label: 'Voir ma carte',
+              aide: 'Votre carte, à montrer à l’entrée.',
+              onPressed: () {},
+            ),
           ),
         ),
-      ));
+      );
       expect(find.text('Voir ma carte'), findsOneWidget);
-      expect(find.text('Votre carte, à montrer à l’entrée.'),
-          findsOneWidget);
+      expect(find.text('Votre carte, à montrer à l’entrée.'), findsOneWidget);
     });
 
     testWidgets('EnteteEcran montre le titre', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(
-          body: EnteteEcran(
-            titre: 'Accueil',
-          ),
-        ),
-      ));
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: EnteteEcran(titre: 'Accueil'))),
+      );
       expect(find.text('Accueil'), findsOneWidget);
     });
 
     testWidgets('BarreDuBas : 5 libellés maximum', (tester) async {
       const cinq = [
         NavigationDestination(
-            icon: Icon(Icons.home_outlined), label: 'Accueil'),
+          icon: Icon(Icons.home_outlined),
+          label: 'Accueil',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.account_tree_outlined), label: 'Réseau'),
+          icon: Icon(Icons.account_tree_outlined),
+          label: 'Réseau',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.people_outlined), label: 'Membres'),
+          icon: Icon(Icons.people_outlined),
+          label: 'Membres',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: 'Finances'),
+          icon: Icon(Icons.account_balance_wallet_outlined),
+          label: 'Finances',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined), label: 'Modules'),
+          icon: Icon(Icons.grid_view_outlined),
+          label: 'Modules',
+        ),
       ];
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          bottomNavigationBar: BarreDuBas(
-            destinations: cinq,
-            selectedIndex: 0,
-            onDestinationSelected: (_) {},
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: BarreDuBas(
+              destinations: cinq,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+            ),
           ),
         ),
-      ));
+      );
       expect(find.text('Accueil'), findsOneWidget);
-      expect(find.text('Modules'), findsOneWidget);
+      // Libellé visible seulement sur l'onglet actif.
+      expect(find.text('Modules'), findsNothing);
+      expect(find.byKey(const ValueKey('onglet-Modules')), findsOneWidget);
     });
 
-    test('BarreDuBas refuse un 6e libellé', () {
-      const six = [
+    test('BarreDuBas refuse un 7e libellé', () {
+      const sept = [
         NavigationDestination(
-            icon: Icon(Icons.home_outlined), label: 'Accueil'),
+          icon: Icon(Icons.home_outlined),
+          label: 'Accueil',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.account_tree_outlined), label: 'Réseau'),
+          icon: Icon(Icons.account_tree_outlined),
+          label: 'Réseau',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.people_outlined), label: 'Membres'),
+          icon: Icon(Icons.people_outlined),
+          label: 'Membres',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: 'Finances'),
+          icon: Icon(Icons.account_balance_wallet_outlined),
+          label: 'Finances',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.campaign_outlined), label: 'Annonces'),
+          icon: Icon(Icons.campaign_outlined),
+          label: 'Annonces',
+        ),
         NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined), label: 'Modules'),
+          icon: Icon(Icons.grid_view_outlined),
+          label: 'Modules',
+        ),
+        NavigationDestination(icon: Icon(Icons.book_outlined), label: 'Bible'),
       ];
       expect(
         () => BarreDuBas(
-          destinations: six,
+          destinations: sept,
           selectedIndex: 0,
           onDestinationSelected: (_) {},
         ),
@@ -173,23 +203,31 @@ void main() {
       );
     });
 
-    testWidgets('CarteMembreVedette : nom, matricule et église',
-        (tester) async {
+    testWidgets('CarteMembreVedette : nom, matricule et église', (
+      tester,
+    ) async {
       const profil = FideleProfil(
         user: AppUser(
-            id: 'u1', fullName: 'Marie Kouassi', email: 'm@exemple.ci'),
+          id: 'u1',
+          fullName: 'Marie Kouassi',
+          email: 'm@exemple.ci',
+        ),
         church: Church(
-            id: 'e1', code: 'ESC-TEST', name: 'Église Test',
-            status: 'active'),
+          id: 'e1',
+          code: 'ESC-TEST',
+          name: 'Église Test',
+          status: 'active',
+        ),
         role: 'membre',
         matricule: 'ESC-M-0001',
       );
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: CarteMembreVedette(
-              profil: profil, onVoirCarte: () {}),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CarteMembreVedette(profil: profil, onVoirCarte: () {}),
+          ),
         ),
-      ));
+      );
       expect(find.text('Marie Kouassi'), findsOneWidget);
       expect(find.text('ID · ESC-M-0001'), findsOneWidget);
       expect(find.text('Église Test'), findsOneWidget);
@@ -199,38 +237,42 @@ void main() {
       expect(find.text('QR'), findsOneWidget);
     });
 
-    testWidgets('StatCard : libellé long sur une ligne, sans coupure',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 320,
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              // Ratio 1,6 : la carte porte désormais une icône
-              // (maquette Charismatic OS), la cellule plate 1,9
-              // ne loge plus son contenu.
-              childAspectRatio: 1.6,
-              children: const [
-                StatCard(
-                  label: 'Offrandes confirmées',
-                  value: '0 FCFA',
-                  icon: Icons.trending_up,
-                ),
-              ],
+    testWidgets('StatCard : libellé long sur une ligne, sans coupure', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              child: GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                // Ratio 1,6 : la carte porte désormais une icône
+                // (maquette Charismatic OS), la cellule plate 1,9
+                // ne loge plus son contenu.
+                childAspectRatio: 1.6,
+                children: const [
+                  StatCard(
+                    label: 'Offrandes confirmées',
+                    value: '0 FCFA',
+                    icon: Icons.trending_up,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump();
       expect(find.text('OFFRANDES CONFIRMÉES'), findsOneWidget);
       expect(find.text('0 FCFA'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Menu : les entrées regroupées, une par fonction',
-        (tester) async {
+    testWidgets('Menu : les entrées regroupées, une par fonction', (
+      tester,
+    ) async {
       // Fenêtre haute pour que tout le tiroir soit construit.
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(800, 3000);
@@ -254,14 +296,18 @@ void main() {
       // (correction web27, point N) : trop caché en 5e onglet de
       // Réglages. « Notifications » a quitté le tiroir (point B) :
       // la cloche de l'en-tête suffit.
-      // Lot 5 : groupes définitifs, Mon église remplace Réseau.
-      expect(find.text('Mon église'), findsNWidgets(2));
+      // Lot 1 : groupes Gouvernance, Vie de l’église,
+      // Mon espace, Bible dans les onglets.
+      expect(find.text('Mon église'), findsOneWidget);
+      // Groupe et entrée Gouvernance portent le même nom.
+      expect(find.text('Gouvernance'), findsNWidgets(2));
+      expect(find.text('Bible'), findsNothing);
       for (final label in [
         'Mes annexes',
-        'Compte',
+        'Vie de l’église',
+        'Mon espace',
         'Réglages',
         'Mon abonnement',
-        'À propos',
         'Se déconnecter',
       ]) {
         expect(find.text(label), findsOneWidget);
@@ -276,15 +322,17 @@ void main() {
         'Cultes et Présences',
         'Rapports d’annexe',
         'Modules de l’église',
+        'À propos',
+        'À traiter',
+        'Messages admin',
+        'Serviteurs',
       ]) {
         expect(find.text(label), findsNothing);
       }
       expect(find.text('Modules'), findsNothing);
     });
 
-    testWidgets(
-        'Menu : les entrées ouvrent leur écran',
-        (tester) async {
+    testWidgets('Menu : les entrées ouvrent leur écran', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(800, 3000);
       addTearDown(tester.view.resetPhysicalSize);
@@ -312,8 +360,7 @@ void main() {
       );
       await tester.pump();
 
-      Future<void> ouvrirDepuisTiroir(
-          String libelle, Type typeEcran) async {
+      Future<void> ouvrirDepuisTiroir(String libelle, Type typeEcran) async {
         await tester.tap(find.text(libelle));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -343,4 +390,3 @@ class _EtatFaux extends AppState {
   @override
   ApiService get api => _api;
 }
-

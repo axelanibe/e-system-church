@@ -374,7 +374,7 @@ class _CultesScreenState extends State<CultesScreen> {
     return RefreshIndicator(
       onRefresh: () async => _refresh(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
         children: [
           RecherchePiluleEsc(
             controller: _rechercheController,
@@ -832,7 +832,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
       body: RefreshIndicator(
         onRefresh: () async => _refresh(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
           children: [
             BlocGrisEsc(
               enfant: Column(

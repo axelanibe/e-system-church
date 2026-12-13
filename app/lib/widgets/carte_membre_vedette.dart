@@ -191,7 +191,7 @@ class CarteMembreVedette extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              church.name,
+                              church.nomAffiche,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(

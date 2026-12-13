@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import '../utils/organes_eglise.dart';
 import 'profil.dart';
 import 'rattachement.dart';
 
@@ -46,6 +47,21 @@ class Church {
 
   /// Horaires des cultes affichés dans la présentation.
   final List<HoraireCulte> horairesCultes;
+  final String? nomTemple;
+  final String? templeReduit;
+  final String? abreviation;
+  final String? commune;
+  final String? paysIso;
+  final String? country;
+  final bool prefereTempleReduit;
+  final String? modeleFinancier;
+
+  /// Nom affiché, temple jusqu'à 24 caractères, sinon choix de
+  /// l'église, abréviation par défaut.
+  String get nomAffiche => nomAfficheEglise(
+        nomComplet: name, nomTemple: nomTemple,
+        templeReduit: templeReduit, abreviation: abreviation,
+        prefereTempleReduit: prefereTempleReduit);
 
   const Church({
     required this.id,
@@ -63,6 +79,9 @@ class Church {
     this.fuseauHoraire,
     this.description,
     this.horairesCultes = const [],
+    this.nomTemple, this.templeReduit, this.abreviation, this.commune,
+    this.paysIso, this.country, this.prefereTempleReduit = false,
+    this.modeleFinancier,
   });
 
   factory Church.fromJson(Map<String, dynamic> json) => Church(
@@ -83,6 +102,14 @@ class Church {
         horairesCultes: (json['horaires_cultes'] as List<dynamic>? ?? [])
             .map((e) => HoraireCulte.fromJson(e as Map<String, dynamic>))
             .toList(),
+        nomTemple: json['nom_temple'] as String?,
+        templeReduit: json['temple_reduit'] as String?,
+        abreviation: json['abreviation'] as String?,
+        commune: json['commune'] as String?,
+        paysIso: json['pays'] as String?,
+        country: json['country'] as String?,
+        prefereTempleReduit: json['prefere_temple_reduit'] == true,
+        modeleFinancier: json['modele_financier'] as String?,
       );
 
   /// Une église sans mère est une église mère (racine de son réseau).
@@ -183,6 +210,9 @@ class ChurchNode extends Church {
     super.fuseauHoraire,
     super.description,
     super.horairesCultes,
+    super.nomTemple, super.templeReduit, super.abreviation, super.commune,
+    super.paysIso, super.country, super.prefereTempleReduit,
+    super.modeleFinancier,
     this.membresActifs = 0,
     this.children = const [],
   });
@@ -205,6 +235,14 @@ class ChurchNode extends Church {
         horairesCultes: (json['horaires_cultes'] as List<dynamic>? ?? [])
             .map((e) => HoraireCulte.fromJson(e as Map<String, dynamic>))
             .toList(),
+        nomTemple: json['nom_temple'] as String?,
+        templeReduit: json['temple_reduit'] as String?,
+        abreviation: json['abreviation'] as String?,
+        commune: json['commune'] as String?,
+        paysIso: json['pays'] as String?,
+        country: json['country'] as String?,
+        prefereTempleReduit: json['prefere_temple_reduit'] == true,
+        modeleFinancier: json['modele_financier'] as String?,
         membresActifs: (json['membres_actifs'] as num?)?.toInt() ?? 0,
         children: (json['children'] as List<dynamic>? ?? [])
             .map((e) => ChurchNode.fromJson(e as Map<String, dynamic>))

@@ -80,7 +80,7 @@ Future<void> _demonter(WidgetTester tester) async {
 
 /// Ouvre l'onglet Menu, cinquième onglet de la coquille fidèle.
 Future<void> _ouvrirMenu(WidgetTester tester) async {
-  await tester.tap(find.text('Menu').last);
+  await tester.tap(find.byKey(const ValueKey('onglet-Menu')));
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump(const Duration(seconds: 3));
@@ -104,8 +104,9 @@ void main() {
         'Clavardage',
         'Menu',
       ]) {
-        expect(find.text(libelle), findsWidgets);
+        expect(find.byKey(ValueKey('onglet-$libelle')), findsOneWidget);
       }
+      expect(find.text('Accueil'), findsWidgets);
       expect(find.text('Plus'), findsNothing);
       expect(find.text('Messages'), findsNothing);
       await _demonter(tester);
@@ -138,12 +139,9 @@ void main() {
       await _ouvrirMenu(tester);
       expect(find.text('Awa Koné'), findsWidgets);
       for (final entree in [
-        'À traiter',
-        'Mon journal',
-        'Mes cotisations',
+        'Notes',
         'Mes attestations',
         'Mes camps',
-        'Prendre rendez-vous',
         'Témoignages',
       ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);
@@ -155,15 +153,23 @@ void main() {
       );
       await tester.pump();
       for (final entree in [
-        'Chaîne de prière',
         'École biblique',
-        'Transparence financière',
         'Assistant ESC',
         'Réglages',
-        'À propos',
         'Se déconnecter',
       ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);
+      }
+      for (final absent in [
+        'À traiter',
+        'Prière',
+        'Mes cotisations',
+        'Prendre rendez-vous',
+        'Chaîne de prière',
+        'Transparence financière',
+        'À propos',
+      ]) {
+        expect(find.text(absent), findsNothing, reason: absent);
       }
       // Aucun doublon avec les onglets Bible, Carte, Clavardage.
       expect(find.text('Messagerie'), findsNothing);
@@ -183,15 +189,13 @@ void main() {
   });
 
   group('Messagerie façon Messenger', () {
-    testWidgets('bouton en en-tête de la coquille, ouvre la liste', (
-      tester,
-    ) async {
+    testWidgets('onglet Clavardage seul, ouvre la liste', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       await _pomper(tester, const FideleShell(ongletInitial: 0), api);
-      expect(find.byTooltip('Messagerie'), findsOneWidget);
-      await tester.tap(find.byTooltip('Messagerie'));
+      expect(find.byTooltip('Messagerie'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('onglet-Clavardage')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Rechercher une conversation…'), findsOneWidget);

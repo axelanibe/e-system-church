@@ -100,7 +100,7 @@ class EnteteEspace extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  eglise.name,
+                  eglise.nomAffiche,
                   maxLines: 1,
                   // Maquette, écran 36 : nom d'église 15 px EXPL.
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(

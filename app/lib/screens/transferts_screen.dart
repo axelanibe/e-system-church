@@ -511,11 +511,11 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                   )
                 else ...[
                   _section(
-                    'À traiter par mon église',
+                    'Décisions en attente',
                     result.aTraiter,
                     aTraiter: true,
                     emis: false,
-                    vide: 'Aucun transfert à traiter.',
+                    vide: 'Aucun transfert en attente de décision.',
                   ),
                   _section(
                     'Demandes émises',

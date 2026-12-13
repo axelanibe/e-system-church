@@ -13,13 +13,10 @@ import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/signature_pad.dart';
 import '../widgets/en_tete_esc.dart';
-import 'documents_screen.dart';
 
-/// Mandats et nominations (maquette Membres Finances, écran 7) : hub
-/// unique à 4 onglets (Mandats en cours, Nominations, Procès-verbaux,
-/// Documents). Le contenu Procès-verbaux vient de l'ancien 3e onglet
-/// de ReunionsConseilScreen, le contenu Documents est le même widget
-/// que DocumentsScreen (ContenuDocuments) : rien n'est dupliqué.
+/// Mandats et nominations : hub unique à 3 onglets (Mandats en
+/// cours, Nominations, Procès-verbaux). Documents générique retiré,
+/// ContenuDocuments et API gardés dormants, aucune donnée supprimée.
 /// Une nomination est un mandat, sa décision est gardée quand elle
 /// existe.
 class MandatsScreen extends StatefulWidget {
@@ -47,14 +44,11 @@ class _MandatsScreenState extends State<MandatsScreen> {
   bool _enCoursVides = false;
   bool _tousVides = false;
   bool _pvVides = false;
-  bool _documentsVides = false;
-
-  final _documentsKey = GlobalKey<ContenuDocumentsState>();
 
   @override
   void initState() {
     super.initState();
-    _tab = widget.ongletInitial.clamp(0, 3);
+    _tab = widget.ongletInitial.clamp(0, 2);
     final api = context.read<AppState>().api;
     _enCoursFuture = api.getMandats(statut: 'en_cours');
     _tousFuture = api.getMandats();
@@ -507,7 +501,7 @@ class _MandatsScreenState extends State<MandatsScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 3,
       initialIndex: _tab,
       child: Scaffold(
         appBar: AppBar(
@@ -527,15 +521,13 @@ class _MandatsScreenState extends State<MandatsScreen> {
               Tab(text: 'Mandats en cours'),
               Tab(text: 'Nominations'),
               Tab(text: 'Procès-verbaux'),
-              Tab(text: 'Documents'),
             ],
           ),
 
           actions: [
             if (!(((_tab == 0 && _enCoursVides) ||
                 (_tab == 1 && _tousVides) ||
-                (_tab == 2 && _pvVides) ||
-                (_tab == 3 && _documentsVides))))
+                (_tab == 2 && _pvVides))))
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: BoutonCreationPlus(
@@ -544,15 +536,9 @@ class _MandatsScreenState extends State<MandatsScreen> {
                           ? 'Créer un mandat'
                           : _tab == 1
                           ? 'Créer une nomination'
-                          : _tab == 2
-                          ? 'Rédiger un procès-verbal'
-                          : 'Ajouter un document',
+                          : 'Rédiger un procès-verbal',
                   onPressed: () async {
                     try {
-                      if (_tab == 3) {
-                        await _documentsKey.currentState?.creer();
-                        return;
-                      }
                       if (_tab == 2) {
                         final reunions = await _reunionsFuture;
                         final params = await _parametresFuture;
@@ -628,14 +614,6 @@ class _MandatsScreenState extends State<MandatsScreen> {
                           onVideChange: (v) => _signalerVide(1, v),
                         ),
                         _pvTab(reunionsNoms, signataireDefaut),
-                        ContenuDocuments(
-                          key: _documentsKey,
-                          onVideChange: (vide) {
-                            if (vide != _documentsVides) {
-                              setState(() => _documentsVides = vide);
-                            }
-                          },
-                        ),
                       ],
                     );
                   },

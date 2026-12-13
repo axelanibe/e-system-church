@@ -40,18 +40,18 @@ export interface ResultatNotification {
 
 type TransportFcm = (
   jetons: string[],
-  charge: { titre: string; corps: string; conversationId: string },
+  charge: { titre: string; corps: string; conversationId: string; type?: string },
 ) => Promise<{ livres: string[]; invalides: string[] }>;
 
 /** Transport réel : un appel multicast, jeton par jeton. */
 async function transportReel(
   jetons: string[],
-  charge: { titre: string; corps: string; conversationId: string },
+  charge: { titre: string; corps: string; conversationId: string; type?: string },
 ): Promise<{ livres: string[]; invalides: string[] }> {
   const reponse = await getMessaging().sendEachForMulticast({
     tokens: jetons,
     notification: { title: charge.titre, body: charge.corps },
-    data: { conversation_id: charge.conversationId, type: "nouveau_message" },
+    data: { conversation_id: charge.conversationId, type: charge.type ?? "nouveau_message" },
   });
   const livres: string[] = [];
   const invalides: string[] = [];
@@ -201,6 +201,42 @@ export async function notifierNouveauMessage(
     return { envoye: livres.length, jetons: jetons.length, desactive: false };
   } catch (e) {
     console.error("FCM : échec de l'envoi de la notification, message conservé.", e);
+    return { envoye: 0, jetons: 0, desactive: false };
+  }
+}
+
+/** Notification push à un seul membre, même transport que la messagerie.
+ *  Ne relance jamais. Sert au rappel de chaîne de prière. */
+export async function notifierMembre(
+  db: Pool,
+  args: { churchId: string; memberId: string; titre: string; corps: string; type: string },
+): Promise<ResultatNotification> {
+  try {
+    const { rows } = await db.query<{ token: string }>(
+      `SELECT DISTINCT token FROM device_tokens
+        WHERE church_id = $1 AND member_id = $2 AND is_active = true`,
+      [args.churchId, args.memberId],
+    );
+    const jetons = rows.map((r) => r.token);
+    if (jetons.length === 0) return { envoye: 0, jetons: 0, desactive: false };
+    const charge = { titre: args.titre, corps: apercuMessage(args.corps), conversationId: "", type: args.type };
+    let livres: string[];
+    let invalides: string[];
+    if (transportPourTest) {
+      ({ livres, invalides } = await transportPourTest(jetons, charge));
+    } else {
+      if (!obtenirMessaging()) return { envoye: 0, jetons: jetons.length, desactive: true };
+      ({ livres, invalides } = await transportReel(jetons, charge));
+    }
+    if (invalides.length > 0) {
+      await db.query(`UPDATE device_tokens SET is_active = false WHERE church_id = $1 AND token = ANY($2)`, [args.churchId, invalides]);
+    }
+    if (livres.length > 0) {
+      await db.query(`UPDATE device_tokens SET last_used_at = NOW() WHERE church_id = $1 AND token = ANY($2)`, [args.churchId, livres]);
+    }
+    return { envoye: livres.length, jetons: jetons.length, desactive: false };
+  } catch (e) {
+    console.error("FCM : échec notification membre.", e);
     return { envoye: 0, jetons: 0, desactive: false };
   }
 }

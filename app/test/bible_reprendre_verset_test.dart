@@ -368,14 +368,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('la grille des chapitres saute au chapitre touché',
+    testWidgets('le sélecteur chapitre saute au chapitre touché',
         (tester) async {
       await _pomperBible(tester);
       await _choisirLivre(tester, 'Genèse');
-      expect(find.byKey(const Key('grille-chapitre-3')), findsOneWidget);
       expect(find.text('Précédent'), findsOneWidget);
       expect(find.text('Suivant'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('grille-chapitre-3')));
+      await tester.tap(find.byKey(const Key('selecteur-chapitre')));
+      await _attendre(tester);
+      await tester.tap(find.text('Chapitre 3'));
       await _attendre(tester);
       expect(find.text('Genèse — chapitre 3'), findsOneWidget);
       expect(_verset('Verset EXEMPLE GEN 3:1.'), findsOneWidget);
@@ -388,7 +389,9 @@ void main() {
       await prefs.init();
       await _pomperBible(tester, preferences: prefs);
       await _choisirLivre(tester, 'Genèse');
-      await tester.tap(find.byKey(const Key('grille-chapitre-3')));
+      await tester.tap(find.byKey(const Key('selecteur-chapitre')));
+      await _attendre(tester);
+      await tester.tap(find.text('Chapitre 3'));
       await _attendre(tester);
       expect(prefs.derniereLecture?.code, 'GEN');
       expect(prefs.derniereLecture?.chapitre, 3);

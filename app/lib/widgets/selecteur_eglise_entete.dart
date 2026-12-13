@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../screens/mes_eglises_screen.dart';
 import '../state/app_state.dart';
+import 'church_avatar.dart';
 
 /// Libellé « code · ville » de l'église active (maquette Charismatic
 /// OS, en-tête) : code seul quand la ville est absente ou vide,
@@ -41,11 +42,7 @@ class SelecteurEgliseEnTete extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const IconeLucide(
-                nom: 'church',
-                taille: 16,
-                couleur: PaletteAdmin.violet,
-              ),
+              ChurchAvatar(church: church, radius: 14),
               const SizedBox(width: 6),
               Flexible(
                 child: Column(
@@ -59,7 +56,7 @@ class SelecteurEgliseEnTete extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        church.name,
+                        church.nomAffiche,
                         maxLines: 1,
                         style: const TextStyle(
                           fontSize: AppFontSizes.s13,

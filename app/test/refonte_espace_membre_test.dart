@@ -202,9 +202,12 @@ void main() {
       expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
       expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
       expect(find.text('Rechercher dans la Bible'), findsOneWidget);
-      // Lot 6 : Concordance, Dictionnaire et Personnages en
-      // lignes plates directes, aucun accordéon.
+      // Outils rangés en feuille discrète, premier regard sobre.
+      expect(find.byKey(const Key('outils-bible')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('outils-bible')));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Outils d’étude'), findsOneWidget);
+      expect(find.text('Mes favoris'), findsOneWidget);
       expect(find.text('Concordance Strong'), findsOneWidget);
       expect(find.text('Dictionnaire'), findsOneWidget);
       expect(find.text('Personnages'), findsOneWidget);
@@ -317,12 +320,16 @@ void main() {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
-      await _pomper(tester, const FideleHomeScreen(), api);
+      await _pomper(
+        tester,
+        FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
+        api,
+      );
       expect(find.textContaining('Bonjour'), findsOneWidget);
       expect(find.text('Tu es un don de Dieu'), findsOneWidget);
       // La carte vit dans l’onglet Carte, pas en héros d’accueil.
       expect(find.text('Ma carte'), findsNothing);
-      expect(find.text('Donner ma cotisation'), findsOneWidget);
+      expect(find.text('Cotisation'), findsOneWidget);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
@@ -333,7 +340,11 @@ void main() {
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       tester.view.physicalSize = const Size(390, 4000);
-      await _pomper(tester, const FideleHomeScreen(), api);
+      await _pomper(
+        tester,
+        FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
+        api,
+      );
       expect(find.text('Verset du jour'), findsOneWidget);
       expect(
         find.textContaining('Un moment calme pour commencer la journée.'),
@@ -348,19 +359,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('actions rapides lot 2, sans doublon Bible ni Messagerie', (
+    testWidgets('actions lot 1, cotisation et rendez-vous seulement', (
       tester,
     ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
       tester.view.physicalSize = const Size(390, 4000);
-      await _pomper(tester, const FideleHomeScreen(), api);
-      for (final libelle in ['Mon journal', 'Rendez-vous', 'Témoignages']) {
+      await _pomper(
+        tester,
+        FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
+        api,
+      );
+      for (final libelle in ['Cotisation']) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
         expect(tester.widget<Text>(find.text(libelle)).maxLines, 1);
       }
-      expect(find.text('Prière du jour'), findsWidgets);
+      expect(find.text('Rendez-vous'), findsNothing);
+      expect(find.text('Mon journal'), findsNothing);
+      expect(find.text('Témoignages'), findsNothing);
+      expect(find.text('Chaîne de prière'), findsOneWidget);
       // Doublons retirés, Bible et Messagerie vivent ailleurs.
       expect(find.text('Ma Bible'), findsNothing);
       expect(find.text('Messagerie'), findsNothing);
@@ -375,7 +393,11 @@ void main() {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
-      await _pomper(tester, const FideleHomeScreen(), api);
+      await _pomper(
+        tester,
+        FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
+        api,
+      );
       expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Je serai présent'), findsOneWidget);
       expect(find.text('Voir le détail'), findsNothing);
@@ -392,7 +414,11 @@ void main() {
       // Fenêtre haute : toute la page est construite d'un coup, les
       // sections du bas sont cherchables sans défiler.
       tester.view.physicalSize = const Size(390, 4000);
-      await _pomper(tester, const FideleHomeScreen(), api);
+      await _pomper(
+        tester,
+        FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
+        api,
+      );
       expect(find.text('Mon parcours'), findsOneWidget);
       expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Annonces'), findsOneWidget);

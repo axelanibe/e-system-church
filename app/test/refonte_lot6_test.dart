@@ -343,8 +343,7 @@ void main() {
       expect(find.text('Bible'), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
       expect(find.text('Arrêter'), findsNothing);
-      expect(find.text('Personnages'), findsOneWidget);
-      expect(find.text('Mes favoris'), findsOneWidget);
+      expect(find.byKey(const Key('outils-bible')), findsOneWidget);
       await tester.tap(find.text('Écouter'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Arrêter'), findsOneWidget);
@@ -421,7 +420,7 @@ void main() {
         _EtatLot6(api, admin: true),
         hauteur: 1600,
       );
-      expect(find.text('Tout imprimer'), findsOneWidget);
+      expect(find.byIcon(Icons.print_outlined), findsOneWidget);
       _sansFlottant(tester);
       final sources = Directory('lib').listSync(recursive: true);
       var endroits = 0;
@@ -483,7 +482,7 @@ void main() {
     ) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const JournalScreen(), _EtatLot6(api));
-      expect(find.text('Mon journal'), findsWidgets);
+      expect(find.text('Notes'), findsWidgets);
       expect(find.byTooltip('Nouvelle note'), findsOneWidget);
       expect(find.text('Rêves'), findsOneWidget);
       expect(find.text('Messages préparés'), findsOneWidget);
@@ -574,7 +573,7 @@ void main() {
       (1, 'Bible'),
       (2, 'Ma carte'),
       (3, 'Clavardage'),
-      (4, 'Ma vie'),
+      (4, 'Mon espace'),
     ]) {
       testWidgets('onglet $titre, aucun flottant, aucun accès admin', (
         tester,
@@ -602,7 +601,8 @@ void main() {
         hauteur: 2400,
       );
       expect(find.text('Mes camps'), findsOneWidget);
-      expect(find.text('Transparence financière'), findsOneWidget);
+      expect(find.text('Transparence financière'), findsNothing);
+      expect(find.text('Prière'), findsNothing);
       expect(find.text('Cartes des membres'), findsNothing);
       _sansFlottant(tester);
     });

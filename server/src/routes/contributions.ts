@@ -37,7 +37,7 @@ import { verifierCampagneAffectation } from "./campagnes.js";
  * que depuis en_attente, par l'admin ou le trésorier.
  */
 
-const TYPES_CONTRIBUTION = ["dime", "offrande", "don", "depense", "cotisation"] as const;
+const TYPES_CONTRIBUTION = ["dime", "offrande", "don", "depense", "cotisation", "engagement", "appel_fonds", "don_nature"] as const;
 
 const LIBELLES_TYPE: Record<string, string> = {
   dime: "Dîme",
@@ -45,6 +45,9 @@ const LIBELLES_TYPE: Record<string, string> = {
   don: "Don",
   depense: "Dépense",
   cotisation: "Cotisation",
+  engagement: "Engagement",
+  appel_fonds: "Appel de fonds",
+  don_nature: "Don en nature",
 };
 
 const LIBELLES_PAIEMENT: Record<string, string> = {
@@ -200,6 +203,9 @@ const createSchema = z.object({
   member_id: z.string().uuid().optional(),
   campagne_id: z.string().uuid().optional(),
   note: z.string().max(500).optional(),
+  date_contribution: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  lieu_collecte: z.enum(["culte", "cellule", "campagne", "bureau", "autre"]).optional(),
+  lieu_collecte_id: z.string().uuid().optional(),
 });
 
 const statutSchema = z.object({
@@ -256,10 +262,10 @@ export async function creerContribution(
   }
   const { rows } = await db.query(
     `INSERT INTO contributions
-       (church_id, member_id, type, amount_fcfa, payment_method, payment_ref, status, received_by, note, campagne_id)
-     VALUES ($1, $2, $3, $4, $5, $6, 'en_attente', $7, $8, $9)
+       (church_id, member_id, type, amount_fcfa, payment_method, payment_ref, status, received_by, note, campagne_id, date_contribution, lieu_collecte, lieu_collecte_id)
+     VALUES ($1, $2, $3, $4, $5, $6, 'en_attente', $7, $8, $9, COALESCE($10::date, CURRENT_DATE), $11, $12)
      RETURNING id, church_id, member_id, type, amount_fcfa, payment_method,
-               payment_ref, status, note, campagne_id, created_at`,
+               payment_ref, status, note, campagne_id, date_contribution, lieu_collecte, created_at`,
     [
       churchId,
       data.member_id ?? null,
@@ -270,6 +276,9 @@ export async function creerContribution(
       userId,
       data.note ?? null,
       data.campagne_id ?? null,
+      data.date_contribution ?? null,
+      data.lieu_collecte ?? null,
+      data.lieu_collecte_id ?? null,
     ],
   );
   await auditLog(db, {

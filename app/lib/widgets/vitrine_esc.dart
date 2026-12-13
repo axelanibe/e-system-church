@@ -228,55 +228,75 @@ class ActionsRapidesEsc extends StatelessWidget {
 
   const ActionsRapidesEsc({super.key, required this.actions});
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < actions.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: PaletteEsc.blanc,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: actions[i].onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: const BoxDecoration(
-                          color: PaletteEsc.boutonSecondaire,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: IconeLucide(
-                            nom: actions[i].icone,
-                            taille: 24,
-                            couleur: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      NomUneLigne(
-                        texte: actions[i].libelle,
-                        alignment: Alignment.center,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: PaletteEsc.texte,
-                        ),
-                      ),
-                    ],
+  Widget _action(ActionRapideEsc action) {
+    return Material(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: action.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: PaletteEsc.boutonSecondaire,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: IconeLucide(
+                    nom: action.icone,
+                    taille: 22,
+                    couleur: PaletteEsc.texte,
                   ),
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              NomUneLigne(
+                texte: action.libelle,
+                alignment: Alignment.center,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: PaletteEsc.texte,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Grille sobre, quatre accès par rangée au maximum, pour
+    // garder des libellés lisibles à 390 px.
+    final rangees = <List<ActionRapideEsc>>[];
+    for (var i = 0; i < actions.length; i += 4) {
+      rangees.add(actions.skip(i).take(4).toList());
+    }
+    return Column(
+      children: [
+        for (var r = 0; r < rangees.length; r++) ...[
+          if (r > 0) const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child:
+                      i < rangees[r].length
+                          ? _action(rangees[r][i])
+                          : const SizedBox.shrink(),
+                ),
+              ],
+            ],
           ),
         ],
       ],

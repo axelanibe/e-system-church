@@ -326,4 +326,71 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       }
     },
   );
+  const promoSchema = z.object({
+    code: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9-]+$/),
+    type_reduction: z.enum(["pourcentage", "montant"]),
+    valeur: z.number().int().positive(),
+    date_fin: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    utilisations_max: z.number().int().positive().optional(),
+  }).refine((d) => d.type_reduction !== "pourcentage" || d.valeur <= 100,
+    { message: "Pourcentage supérieur à 100." });
+  app.get("/plateforme/codes-promo",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (_req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT id, code, type_reduction, valeur, date_debut, date_fin,
+                  actif, utilisations, utilisations_max, created_at
+             FROM codes_promo ORDER BY created_at DESC`);
+        return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
+  app.post("/plateforme/codes-promo",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const parsed = promoSchema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Code promo invalide, date de fin obligatoire, pourcentage de 100 maximum." });
+      const fin = new Date(`${parsed.data.date_fin}T12:00:00Z`);
+      if (Number.isNaN(fin.getTime()) || fin < new Date(new Date().toISOString().slice(0, 10))) {
+        return reply.code(400).send({ error: "invalid_input", message: "Date de fin passée ou invalide." });
+      }
+      try {
+        const d = parsed.data;
+        const { rows } = await db.query(
+          `INSERT INTO codes_promo (code, type_reduction, valeur, date_fin, utilisations_max)
+           VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+          [d.code.trim().toUpperCase(), d.type_reduction, d.valeur, d.date_fin, d.utilisations_max ?? null]);
+        return reply.code(201).send(rows[0]);
+      } catch (e) {
+        if ((e as { code?: string })?.code === "23505") {
+          return reply.code(409).send({ error: "duplicate", message: "Ce code promo existe déjà." });
+        }
+        return dbError(reply, e);
+      }
+    });
+  app.patch("/plateforme/codes-promo/:id",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const actif = (req.body as { actif?: boolean })?.actif;
+      try {
+        const { rows } = await db.query(
+          `UPDATE codes_promo SET actif = $2 WHERE id = $1 RETURNING *`,
+          [id, actif ?? false]);
+        if (!rows[0]) return reply.code(404).send({ error: "not_found", message: "Code introuvable." });
+        return reply.send(rows[0]);
+      } catch (e) { return dbError(reply, e); }
+    });
+  app.get("/plateforme/factures",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (_req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT f.id, f.numero, f.montant_fcfa, f.duree_annees, f.statut,
+                  f.created_at, c.name AS eglise_nom, c.code AS eglise_code
+             FROM factures_abonnement f JOIN churches c ON c.id = f.church_id
+            ORDER BY f.created_at DESC LIMIT 200`);
+        return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
 }

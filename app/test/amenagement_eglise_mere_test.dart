@@ -44,10 +44,10 @@ void main() {
   );
 
   test('Catalogue de départ : 16 départements', () {
-    expect(departementsParDefaut.length, 16);
-    expect(departementsParDefaut.first, 'Prière et intercession');
-    expect(departementsParDefaut.last, 'Action sociale et solidarité');
-    expect(departementsParDefaut.toSet().length, 16);
+    expect(departementsParDefaut.length, 15);
+    expect(departementsParDefaut.first, 'Conseil de l’église');
+    expect(departementsParDefaut.last, 'Communication et médias');
+    expect(departementsParDefaut.toSet().length, 15);
   });
 
   test('Catalogue de départ : 12 fonctions, dont Aucun', () {

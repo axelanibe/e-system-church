@@ -199,4 +199,23 @@ export function registerBiensRoutes(app: FastifyInstance, db: Pool) {
       return null;
     },
   });
+  registerCrud(app, db, {
+    base: "/equipements",
+    table: "equipements",
+    columns: ["nom", "departement", "partie", "etat", "quantite", "responsable", "dernier_controle"],
+    createSchema: z.object({
+      nom: z.string().min(2).max(200),
+      departement: z.string().min(2).max(120),
+      partie: z.enum(["musique", "chorale", "son"]).optional(),
+      etat: z.enum(["bon_etat", "en_reparation", "inutilisable"]).optional(),
+      quantite: z.number().int().min(0).max(100000).optional(),
+      responsable: z.string().max(200).optional(),
+      dernier_controle: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }),
+    readRoles: READ_ALL,
+    writeRoles: WRITE_STD,
+    audit: "equipement",
+    filters: { departement: "departement", etat: "etat" },
+    searchColumn: "nom",
+  });
 }

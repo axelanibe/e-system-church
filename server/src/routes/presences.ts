@@ -71,6 +71,16 @@ export async function pointerPresence(
     }
     membreNom = rows[0].full_name as string;
   }
+  const existante = await db.query(
+    `SELECT id FROM presences
+      WHERE church_id = $1 AND member_id = $2
+        AND (($3::uuid IS NOT NULL AND culte_id = $3)
+          OR ($4::uuid IS NOT NULL AND event_id = $4))`,
+    [churchId, memberId, data.culte_id ?? null, data.event_id ?? null],
+  );
+  if ((existante.rowCount ?? 0) > 0) {
+    throw new ErreurMetier("deja_pointe", "Déjà pointé pour ce culte.", 409);
+  }
   const { rows } = await db.query(
     `INSERT INTO presences (church_id, event_id, culte_id, member_id, statut, mode, pointe_par)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -262,4 +272,46 @@ export function registerPresencesRoutes(app: FastifyInstance, db: Pool) {
       }
     },
   );
+  const visiteurSchema = z.object({
+    culte_id: uuid,
+    nom: z.string().max(200).optional(),
+    telephone: z.string().max(40).optional(),
+  });
+  app.post("/presences/visiteur",
+    { preHandler: [requireAuth(db), requireRole(...WRITE_STD)] },
+    async (req, reply) => {
+      const parsed = visiteurSchema.safeParse(req.body);
+      if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+      try {
+        if (!(await existsInChurch(db, "cultes", req.session.churchId, parsed.data.culte_id))) {
+          return reply.code(404).send({ error: "not_found", message: "Culte introuvable." });
+        }
+        const { rows } = await db.query(
+          `INSERT INTO visiteurs_culte (church_id, culte_id, nom, telephone, pointe_par)
+           VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+          [req.session.churchId, parsed.data.culte_id, parsed.data.nom ?? null,
+           parsed.data.telephone ?? null, req.session.userId]);
+        return reply.code(201).send(rows[0]);
+      } catch (e) { return dbError(reply, e); }
+    });
+
+  app.get("/cultes/:id/rapport-presences",
+    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    async (req, reply) => {
+      const culteId = (req.params as { id: string }).id;
+      try {
+        const { rows } = await db.query(
+          `SELECT
+             (SELECT count(DISTINCT member_id)::int FROM presences
+               WHERE church_id = $1 AND culte_id = $2 AND statut = 'present') AS adultes,
+             (SELECT count(*)::int FROM visiteurs_culte
+               WHERE church_id = $1 AND culte_id = $2) AS visiteurs,
+             (SELECT count(*)::int FROM checkins_enfants
+               WHERE church_id = $1 AND culte_id = $2) AS enfants`,
+          [req.session.churchId, culteId]);
+        const r = rows[0] as { adultes: number; visiteurs: number; enfants: number };
+        return reply.send({ culte_id: culteId, ...r,
+          total: r.adultes + r.visiteurs + r.enfants });
+      } catch (e) { return dbError(reply, e); }
+    });
 }

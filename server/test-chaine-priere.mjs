@@ -105,8 +105,8 @@ async function main() {
       WHERE table_schema = 'public' AND table_name = 'creneaux_priere'`,
   );
   verifier(
-    'migration 042 : table creneaux_priere, 6 colonnes',
-    colonnes.rowCount === 6,
+    'migrations 042 et 056 : table creneaux_priere, 8 colonnes',
+    colonnes.rowCount === 8,
     `reçu ${colonnes.rowCount} : ${colonnes.rows.map((r) => r.column_name).join(',')}`,
   );
   const migration = await direct.query(
@@ -119,9 +119,9 @@ async function main() {
   );
   const nomsContraintes = contraintes.rows.map((r) => r.constraint_name).sort();
   verifier(
-    'migration 042 : deux unicités nommées (créneau, membre-jour)',
+    'migrations 042 et 056 : deux unicités nommées (créneau minute, membre-jour)',
     JSON.stringify(nomsContraintes) ===
-      JSON.stringify(['uq_creneaux_priere_creneau', 'uq_creneaux_priere_membre_jour']),
+      JSON.stringify(['uq_creneaux_priere_creneau_minute', 'uq_creneaux_priere_membre_jour']),
     `reçu ${nomsContraintes.join(',')}`,
   );
   // Rejeu : idempotence, rien ne change.

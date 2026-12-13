@@ -8,6 +8,7 @@ import '../config/app_theme.dart';
 import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/modeles_financiers.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/lot4_esc.dart';
@@ -224,6 +225,23 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: [
+              Builder(builder: (context) {
+                final eglise = context.watch<AppState>().church;
+                final modele = modeleFinancierParCode(
+                    eglise?.modeleFinancier ?? modeleFinancierPropose(eglise?.paysIso));
+                return BlocGrisEsc(
+                  enfant: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(modele.titre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Text(modele.preparation, style: const TextStyle(fontSize: 14)),
+                    const SizedBox(height: 6),
+                    Text(modele.source, style: const TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire)),
+                    const Text('Export de préparation seulement, dépôt sur le portail officiel par l’église.',
+                        style: TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire)),
+                  ]),
+                );
+              }),
+              const SizedBox(height: 16),
               const BlocGrisEsc(
                 enfant: Text(
                   'Obligatoire pour les églises avec 50 millions de FCFA '

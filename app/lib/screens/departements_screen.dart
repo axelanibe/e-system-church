@@ -5,14 +5,16 @@ import '../config/app_theme.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'departement_detail_screen.dart';
 
-/// Segment Départements du lot 3. Seize départements groupés par
-/// quatre pôles, recherche pilule grise, lignes plates. Nom,
-/// responsable réel ou vide honnête, nombre de membres réel,
-/// prochain service réel ou rien. Aucun flottant, aucun bleu.
+/// Segment Départements. Départements groupés par pôles, recherche
+/// pilule grise, lignes plates. Nom, responsable réel ou vide
+/// honnête, nombre de membres réel, prochain service réel ou rien.
+/// Création par petit bouton flottant bas droite, au dessus pilule.
 class DepartementsSegment extends StatefulWidget {
   final DonneesMembres donnees;
   final VoidCallback onChangement;
@@ -37,8 +39,43 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
     super.dispose();
   }
 
+  Future<void> _creerDepartement() async {
+    final api = context.read<AppState>().api;
+    final nomController = TextEditingController();
+    final poleController = TextEditingController();
+    await showCreateDialog(
+      context: context,
+      title: 'Nouveau département',
+      saveLabel: 'Créer le département',
+      fields: [
+        mentionChampsObligatoires,
+        dialogTextField(
+          controller: nomController,
+          label: 'Nom du département *',
+        ),
+        dialogTextField(controller: poleController, label: 'Pôle'),
+      ],
+      isValid: () => nomController.text.trim().length >= 2,
+      messageInvalide: 'Entrez un nom de département.',
+      onSave: () async {
+        try {
+          final pole = poleController.text.trim();
+          await api.createDepartement(
+            nom: nomController.text.trim(),
+            description: pole.isEmpty ? null : 'Pôle : $pole',
+          );
+          if (mounted) showSuccess(context, 'Département créé.');
+          widget.onChangement();
+        } catch (e) {
+          if (mounted) showApiError(context, e);
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
     final donnees = widget.donnees;
     final vues =
         departementsFusionnes(donnees.departements)
@@ -53,26 +90,31 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
     for (final vue in vues) {
       if (!poles.contains(vue.pole)) poles.add(vue.pole);
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        RecherchePiluleEsc(
-          controller: _recherche,
-          hint: 'Rechercher un département',
-          onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
-        ),
-        if (vues.isEmpty) ...[
-          const SizedBox(height: 24),
-          const EtatVideEsc(
-            message: 'Aucun département ne correspond à la recherche.',
+    return ZoneBoutonFlottantCreation(
+      tooltip: 'Créer un département',
+      visible: state.canManageMembers,
+      onPressed: _creerDepartement,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
+        children: [
+          RecherchePiluleEsc(
+            controller: _recherche,
+            hint: 'Rechercher un département',
+            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
           ),
+          if (vues.isEmpty) ...[
+            const SizedBox(height: 24),
+            const EtatVideEsc(
+              message: 'Aucun département ne correspond à la recherche.',
+            ),
+          ],
+          for (final pole in poles) ...[
+            TitreSectionEsc(titre: pole),
+            for (final vue in vues.where((v) => v.pole == pole))
+              _ligne(context, donnees, vue),
+          ],
         ],
-        for (final pole in poles) ...[
-          TitreSectionEsc(titre: pole),
-          for (final vue in vues.where((v) => v.pole == pole))
-            _ligne(context, donnees, vue),
-        ],
-      ],
+      ),
     );
   }
 

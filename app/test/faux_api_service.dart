@@ -816,8 +816,10 @@ class FauxApiService implements ApiService {
     String? email,
     String? telephone,
     required String password,
-    required String codeEglise,
+    String? codeEglise,
+    String? invitationCode,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -827,14 +829,16 @@ class FauxApiService implements ApiService {
     // Comme le serveur : le code fidèle enregistré et le code dérivé
     // du code de tutelle sont acceptés (le code de tutelle reste
     // accepté ici pour les anciens tests de démonstration).
-    final codeSaisi = codeEglise.trim().toUpperCase();
+    final codeSaisi = (codeEglise ?? '').trim().toUpperCase();
+    final invitation = invitationCode == null ? null : _invitationsGroupe[invitationCode.trim().toUpperCase()];
+    if (invitationCode != null && invitation == null) throw const ApiException('Invitation introuvable.');
     final codeDerive = eglise.codeFideleDerive;
     final codesAcceptes = {
       eglise.code.toUpperCase(),
       if (eglise.codeFidele != null) eglise.codeFidele!.toUpperCase(),
       if (codeDerive.length > 6) codeDerive.toUpperCase(),
     };
-    if (!codesAcceptes.contains(codeSaisi)) {
+    if (invitation == null && !codesAcceptes.contains(codeSaisi)) {
       throw const ApiException('Code d\u2019église invalide (démo).');
     }
     final membres = _data.membersOf(eglise.id);
@@ -856,8 +860,9 @@ class FauxApiService implements ApiService {
       phone: telephone?.trim(),
       email: emailNorm,
       birthDate: birthDate,
+      anneeNaissanceVisible: anneeNaissanceVisible ?? true,
       sexe: sexe,
-      department: department,
+      department: department ?? (invitation?['type_groupe'] == 'departement' ? invitation!['nom_groupe'] as String : null),
       fonction: fonction == 'Aucun' ? null : fonction,
       status: 'actif',
       createdAt: DateTime.now(),
@@ -880,6 +885,27 @@ class FauxApiService implements ApiService {
       matricule: matricule,
       message: 'Compte créé, votre matricule est $matricule.',
     );
+  }
+
+  final Map<String, Map<String, dynamic>> _invitationsGroupe = {};
+
+  @override
+  Future<Map<String, dynamic>> creerInvitationGroupe({required String typeGroupe, required String nomGroupe, String? groupeId}) async {
+    await _latence(); _requireAuth();
+    final code = 'ESC-G-${typeGroupe.substring(0, 2).toUpperCase()}${nomGroupe.length}TEST42'.substring(0, 14);
+    final inv = {'code': code, 'type_groupe': typeGroupe, 'nom_groupe': nomGroupe,
+        'groupe_id': groupeId, 'lien': '/i/$code', 'actif': true,
+        'eglise_nom': _church.name};
+    _invitationsGroupe[code] = inv;
+    return inv;
+  }
+
+  @override
+  Future<Map<String, dynamic>> resoudreInvitationGroupe(String code) async {
+    await _latence();
+    final inv = _invitationsGroupe[code.trim().toUpperCase()];
+    if (inv == null) throw const ApiException('Invitation introuvable.', 404);
+    return inv;
   }
 
   @override
@@ -1921,13 +1947,53 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getFacturesAbonnement() async => [];
+  final List<Map<String, dynamic>> _codesPromo = [];
+  @override
+  Future<List<Map<String, dynamic>>> getCodesPromoPlateforme() async {
+    await _latence(); _requireAuth();
+    return List.of(_codesPromo);
+  }
+  @override
+  Future<Map<String, dynamic>> creerCodePromoPlateforme({required String code, required String typeReduction, required int valeur, required String dateFin, int? utilisationsMax}) async {
+    await _latence(); _requireAuth();
+    if (typeReduction == 'pourcentage' && valeur > 100) {
+      throw const ApiException('Pourcentage supérieur à 100.');
+    }
+    final promo = {'id': _nextId('promo'), 'code': code.trim().toUpperCase(),
+        'type_reduction': typeReduction, 'valeur': valeur, 'date_fin': dateFin,
+        'utilisations': 0, 'utilisations_max': utilisationsMax, 'actif': true};
+    _codesPromo.insert(0, promo);
+    return promo;
+  }
+  @override
+  Future<void> setCodePromoActif(String id, bool actif) async {
+    await _latence(); _requireAuth();
+    for (final promo in _codesPromo) {
+      if (promo['id'] == id) promo['actif'] = actif;
+    }
+  }
+  @override
   Future<ValidationCodePromo> validerCodePromo({
     required String code,
     required int dureeAnnees,
   }) async {
     await _latence();
     _requireAuth();
-    throw const ApiException('Code promo invalide.');
+    final promo = _codesPromo.where((p) =>
+        p['code'] == code.trim().toUpperCase() && p['actif'] == true &&
+        (p['date_fin'] as String).compareTo(DateTime.now().toIso8601String().substring(0, 10)) >= 0 &&
+        (p['utilisations_max'] == null || (p['utilisations'] as int) < (p['utilisations_max'] as int))).firstOrNull;
+    if (promo == null) throw const ApiException('Code promo invalide.');
+    const tarifs = {1: 200000, 3: 540000, 10: 1600000};
+    final avant = tarifs[dureeAnnees] ?? 200000;
+    final valeur = promo['valeur'] as int;
+    final apres = promo['type_reduction'] == 'pourcentage'
+        ? (avant * (1 - valeur / 100)).round()
+        : (avant - valeur).clamp(0, avant);
+    return ValidationCodePromo(valide: true, code: promo['code'] as String,
+        typeReduction: promo['type_reduction'] as String, valeur: valeur,
+        totalAvant: avant, totalApres: apres);
   }
 
   // P4 : demandes de rendez-vous du fidèle. La démo ne garde rien.
@@ -2796,6 +2862,7 @@ class FauxApiService implements ApiService {
     String? phone,
     String? email,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -2816,6 +2883,7 @@ class FauxApiService implements ApiService {
       phone: phone,
       email: email,
       birthDate: birthDate,
+      anneeNaissanceVisible: anneeNaissanceVisible ?? true,
       sexe: sexe,
       department: department,
       fonction: fonction,
@@ -2837,6 +2905,7 @@ class FauxApiService implements ApiService {
     String? phone,
     String? email,
     String? birthDate,
+    bool? anneeNaissanceVisible,
     String? sexe,
     String? department,
     String? fonction,
@@ -2861,6 +2930,7 @@ class FauxApiService implements ApiService {
       phone: phone,
       email: email,
       birthDate: birthDate,
+      anneeNaissanceVisible: anneeNaissanceVisible ?? true,
       sexe: sexe,
       department: department,
       fonction: fonction,
@@ -2882,6 +2952,17 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     _data.membersOf(_churchId).removeWhere((m) => m.id == id);
+  }
+
+  @override
+  Future<String> televerserPhotoMembre(String id, {required Uint8List bytes, required String filename}) async {
+    await _latence(); _requireAuth();
+    return '/photos-membres/$id-demo.jpg';
+  }
+  @override
+  Future<String> televerserMaPhoto({required Uint8List bytes, required String filename}) async {
+    await _latence(); _requireAuth();
+    return '/photos-membres/moi-demo.jpg';
   }
 
   @override
@@ -2916,7 +2997,6 @@ class FauxApiService implements ApiService {
             birthDate: m.birthDate!,
             prochain: prochain,
             joursRestants: reste,
-            ageAtteint: prochain.year - naissance.year,
           ),
         );
       }
@@ -4183,6 +4263,13 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> getRapportPresencesCulte(String culteId) async =>
+      {'adultes': 0, 'visiteurs': 0, 'enfants': 0, 'total': 0};
+  @override
+  Future<void> ajouterVisiteurCulte(String culteId, {String? nom}) async {}
+  @override
+  Future<void> retirerPresence(String id) async {}
+  @override
   Future<PresenceStats> getPresenceStats({String? from, String? to}) async {
     await _latence();
     _requireAuth();
@@ -4560,6 +4647,8 @@ class FauxApiService implements ApiService {
     String? memberId,
     String? campagneId,
     String? note,
+      String? dateContribution,
+    String? lieuCollecte,
   }) async {
     await _latence();
     _requireAuth();
@@ -4798,6 +4887,7 @@ class FauxApiService implements ApiService {
   // tests ; sans appel, la chaîne est vide et le jour courant est
   // aujourd'hui.
   final Map<String, List<CreneauPriere>> _chainePriereParJour = {};
+  final Map<String, ProgrammeChainePriere> _programmesChaine = {};
   String? _chainePriereAujourdHui;
 
   /// Remplace les créneaux pris de `jour` (AAAA-MM-JJ, aujourd'hui par
@@ -4825,20 +4915,41 @@ class FauxApiService implements ApiService {
     final aujourdHui = _chainePriereAujourdHui ?? _jourCourantFaux();
     final cle = jour ?? aujourdHui;
     final pris = _chainePriereParJour[cle] ?? const <CreneauPriere>[];
+    final programme = _programmesChaine[cle];
+    final ouverts = <Map<String, dynamic>>[];
+    if (programme != null) {
+      for (var m = programme.heureDebut * 60;
+          m + programme.dureeMinutes <= programme.heureFin * 60;
+          m += programme.dureeMinutes) {
+        final h = m ~/ 60, min = m % 60;
+        final p = pris.where((c) => c.heure == h && c.minute == min).firstOrNull;
+        ouverts.add({'heure': h, 'minute': min, 'duree_minutes': programme.dureeMinutes,
+          'member_id': p?.memberId, 'prenom': p?.prenom ?? '',
+          'rappel_minutes': p?.memberId == 'demo-m-001' ? p?.rappelMinutes : null});
+      }
+    }
     return ChainePriereJour.fromJson({
       'jour': cle,
       'aujourd_hui': aujourdHui,
       'heures_couvertes': pris.length,
       'mon_member_id': 'demo-m-001',
-      'creneaux': [
+      if (programme != null) 'programme': {
+        'id': programme.id, 'theme': programme.theme, 'but': programme.but,
+        'date_jour': programme.dateJour, 'heure_debut': programme.heureDebut,
+        'heure_fin': programme.heureFin, 'duree_minutes': programme.dureeMinutes,
+        'publie': programme.publie,
+      },
+      'suivi': {'trous': List.filled(
+          programme == null ? 24 - pris.length : ouverts.length - pris.length, 0)},
+      'creneaux': programme != null ? ouverts : [
         for (final c in pris)
-          {'heure': c.heure, 'member_id': c.memberId, 'prenom': c.prenom},
+          {'heure': c.heure, 'minute': c.minute, 'member_id': c.memberId, 'prenom': c.prenom, 'rappel_minutes': c.rappelMinutes},
       ],
     });
   }
 
   @override
-  Future<void> prendreCreneauPriere({required int heure, String? jour}) async {
+  Future<void> prendreCreneauPriere({required int heure, int minute = 0, String? jour, int? rappelMinutes}) async {
     await _latence();
     _requireAuth();
     final aujourdHui = _chainePriereAujourdHui ?? _jourCourantFaux();
@@ -4852,19 +4963,19 @@ class FauxApiService implements ApiService {
       );
     }
     final pris = _chainePriereParJour.putIfAbsent(cle, () => []);
-    if (pris.any((c) => c.heure == heure)) {
+    if (pris.any((c) => c.heure == heure && c.minute == minute)) {
       throw const ApiException('Ce créneau est déjà pris par un autre membre.');
     }
     if (pris.any((c) => c.memberId == 'demo-m-001')) {
       throw const ApiException('Vous avez déjà pris un créneau ce jour-là.');
     }
     pris.add(
-      CreneauPriere(heure: heure, memberId: 'demo-m-001', prenom: 'Awa'),
+      CreneauPriere(heure: heure, minute: minute, rappelMinutes: rappelMinutes, memberId: 'demo-m-001', prenom: 'Awa'),
     );
   }
 
   @override
-  Future<void> libererCreneauPriere({required int heure, String? jour}) async {
+  Future<void> libererCreneauPriere({required int heure, int minute = 0, String? jour}) async {
     await _latence();
     _requireAuth();
     final aujourdHui = _chainePriereAujourdHui ?? _jourCourantFaux();
@@ -4878,16 +4989,84 @@ class FauxApiService implements ApiService {
       );
     }
     final pris = _chainePriereParJour[cle] ?? const <CreneauPriere>[];
-    final i = pris.indexWhere(
-      (c) => c.heure == heure && c.memberId == 'demo-m-001',
-    );
+    final i = pris.indexWhere((c) => c.heure == heure && c.minute == minute && c.memberId == 'demo-m-001');
     if (i < 0) {
       throw const ApiException(
         'Créneau introuvable, ou il ne vous appartient pas.',
         404,
       );
     }
-    _chainePriereParJour[cle] = pris.where((c) => c.heure != heure).toList();
+    _chainePriereParJour[cle] = pris.where((c) => !(c.heure == heure && c.minute == minute)).toList();
+  }
+
+  @override
+  Future<void> deplacerCreneauPriere({required int nouvelleHeure, int nouvelleMinute = 0, String? jour}) async {
+    await _latence(); _requireAuth();
+    final cle = jour ?? _chainePriereAujourdHui ?? _jourCourantFaux();
+    final pris = _chainePriereParJour[cle] ?? <CreneauPriere>[];
+    if (pris.any((c) => c.heure == nouvelleHeure && c.minute == nouvelleMinute && c.memberId != 'demo-m-001')) {
+      throw const ApiException('Ce créneau est déjà pris par un autre membre.');
+    }
+    final i = pris.indexWhere((c) => c.memberId == 'demo-m-001');
+    if (i < 0) throw const ApiException('Votre créneau est introuvable.', 404);
+    final ancien = pris[i];
+    pris[i] = CreneauPriere(heure: nouvelleHeure, minute: nouvelleMinute,
+        rappelMinutes: ancien.rappelMinutes, memberId: ancien.memberId, prenom: ancien.prenom);
+  }
+
+  @override
+  Future<void> setRappelChainePriere({String? jour, int? rappelMinutes}) async {
+    await _latence(); _requireAuth();
+    final cle = jour ?? _chainePriereAujourdHui ?? _jourCourantFaux();
+    final pris = _chainePriereParJour[cle] ?? <CreneauPriere>[];
+    final i = pris.indexWhere((c) => c.memberId == 'demo-m-001');
+    if (i < 0) throw const ApiException('Votre créneau est introuvable.', 404);
+    final a = pris[i];
+    pris[i] = CreneauPriere(heure: a.heure, minute: a.minute, rappelMinutes: rappelMinutes,
+        memberId: a.memberId, prenom: a.prenom);
+  }
+
+  @override
+  Future<List<ProgrammeChainePriere>> getProgrammesChainePriere({required String debut, required String fin}) async {
+    await _latence(); _requireAuth();
+    return _programmesChaine.values
+        .where((p) => p.dateJour.compareTo(debut) >= 0 && p.dateJour.compareTo(fin) <= 0)
+        .map((p) {
+          final pris = (_chainePriereParJour[p.dateJour] ?? const []).length;
+          final total = ((p.heureFin - p.heureDebut) * 60) ~/ p.dureeMinutes;
+          return ProgrammeChainePriere(id: p.id, theme: p.theme, but: p.but,
+              dateJour: p.dateJour, heureDebut: p.heureDebut, heureFin: p.heureFin,
+              dureeMinutes: p.dureeMinutes, publie: p.publie,
+              couverts: pris, total: total, trous: total - pris);
+        }).toList()
+      ..sort((a, b) => a.dateJour.compareTo(b.dateJour));
+  }
+
+  @override
+  Future<void> creerProgrammeChainePriere({required String theme, String? but, required String dateDebut, required String dateFin, required int heureDebut, required int heureFin, required int dureeMinutes, required bool publie}) async {
+    await _latence(); _requireAuth();
+    var jour = DateTime.parse(dateDebut);
+    final fin = DateTime.parse(dateFin);
+    while (!jour.isAfter(fin)) {
+      final cle = '${jour.year}-${jour.month.toString().padLeft(2, '0')}-${jour.day.toString().padLeft(2, '0')}';
+      _programmesChaine[cle] = ProgrammeChainePriere(id: 'prog-$cle', theme: theme, but: but,
+          dateJour: cle, heureDebut: heureDebut, heureFin: heureFin,
+          dureeMinutes: dureeMinutes, publie: publie);
+      jour = jour.add(const Duration(days: 1));
+    }
+  }
+
+  @override
+  Future<void> setProgrammeChainePublie(String id, bool publie) async {
+    await _latence(); _requireAuth();
+    for (final cle in _programmesChaine.keys.toList()) {
+      final p = _programmesChaine[cle]!;
+      if (p.id == id) {
+        _programmesChaine[cle] = ProgrammeChainePriere(id: p.id, theme: p.theme, but: p.but,
+            dateJour: p.dateJour, heureDebut: p.heureDebut, heureFin: p.heureFin,
+            dureeMinutes: p.dureeMinutes, publie: publie);
+      }
+    }
   }
 
   @override
@@ -6598,6 +6777,13 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<List<Equipement>> getEquipements({String? etat, String? departement}) async => [];
+  @override
+  Future<Equipement> createEquipement({required String nom, required String departement, String? partie, int quantite = 1}) async =>
+      Equipement(id: 'eq1', nom: nom, departement: departement, partie: partie, quantite: quantite);
+  @override
+  Future<void> setEquipementEtat(String id, String etat) async {}
+  @override
   Future<List<BienPatrimoine>> getBiensPatrimoine({String? categorie}) async {
     return const [];
   }
@@ -7117,6 +7303,14 @@ class FauxApiService implements ApiService {
     String? phone,
     String? email,
     String? city,
+    String? nomTemple,
+    String? templeReduit,
+    String? abreviation,
+    String? commune,
+    String? paysIso,
+    String? country,
+    bool? prefereTempleReduit,
+    String? modeleFinancier,
   }) async {
     await _latence();
     _requireAuth();
@@ -7136,6 +7330,14 @@ class FauxApiService implements ApiService {
       fuseauHoraire: fuseauHoraire ?? eglise.fuseauHoraire,
       description: description ?? eglise.description,
       horairesCultes: horaires ?? eglise.horairesCultes,
+      nomTemple: nomTemple ?? eglise.nomTemple,
+      templeReduit: templeReduit ?? eglise.templeReduit,
+      abreviation: abreviation ?? eglise.abreviation,
+      commune: commune ?? eglise.commune,
+      paysIso: paysIso ?? eglise.paysIso,
+      country: country ?? eglise.country,
+      prefereTempleReduit: prefereTempleReduit ?? eglise.prefereTempleReduit,
+      modeleFinancier: modeleFinancier ?? eglise.modeleFinancier,
     );
     final i = _data.churches.indexOf(eglise);
     _data.churches[i] = maj;

@@ -5,27 +5,21 @@ import '../config/app_theme.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../widgets/menu_esc.dart';
-import 'a_propos_screen.dart';
-import 'a_traiter_screen.dart';
 import 'assistant_fidele_screen.dart';
+import 'calendrier_annuel_screen.dart';
 import 'camps_fidele_screen.dart';
-import 'chaine_priere_screen.dart';
-import 'cotisations_screen.dart';
 import 'ecole_biblique_screen.dart';
-import 'journal_screen.dart';
+import 'notes_predication_screen.dart';
 import 'mes_attestations_screen.dart';
 import 'parametres_fidele_screen.dart';
-import 'recherche_globale_screen.dart';
-import 'rendez_vous_screen.dart';
 import 'temoignages_screen.dart';
-import 'transparence_screen.dart';
 
-/// Menu complet et définitif du fidèle, lot 5, façon Facebook.
-/// Carte fidèle en tête avec chevron Profil, recherche pilule,
-/// groupes plats Ma vie, Mon église, Compte. Chaque entrée une
-/// seule fois, aucun doublon avec les onglets Bible, Carte et
-/// Clavardage, aucun accès admin. À traiter mène à son écran
-/// dédié avec le compteur réel des annonces non lues.
+/// Menu membre, lot 1. Liste plate, titre seul, aucune carte
+/// raccourci, aucun sous-titre. Groupes Vie de l'église et
+/// Mon espace. Code église en carte compacte en tête.
+/// Cotisation, rendez-vous et chaîne de prière sur l'accueil,
+/// hors Menu. Bible, Carte et Clavardage dans les onglets.
+/// Assistant ici et dans la recherche, jamais flottant.
 class MenuFideleScreen extends StatefulWidget {
   const MenuFideleScreen({super.key});
 
@@ -36,7 +30,6 @@ class MenuFideleScreen extends StatefulWidget {
 class _MenuFideleScreenState extends State<MenuFideleScreen> {
   late Future<FideleProfil> _profilFuture;
   late Future<MaCarte?> _carteFuture;
-  int? _aTraiter;
 
   @override
   void initState() {
@@ -47,45 +40,30 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
         .getMaCarte()
         .then<MaCarte?>((carte) => carte)
         .catchError((_) => null);
-    _chargerATraiter();
-  }
-
-  Future<void> _chargerATraiter() async {
-    try {
-      final elements = await chargerATraiter(context.read<AppState>());
-      if (!mounted) return;
-      setState(() => _aTraiter = compteurATraiter(elements));
-    } catch (_) {
-      // Sans donnée lisible, aucun compteur affiché.
-    }
   }
 
   void _ouvrir(Widget ecran) {
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
-            builder:
-                (_) => Theme(
-                  data: AppTheme.themeMembre(Theme.of(context)),
-                  child: ecran,
-                ),
-          ),
-        )
-        .then((_) => _chargerATraiter());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => Theme(
+              data: AppTheme.themeMembre(Theme.of(context)),
+              child: ecran,
+            ),
+      ),
+    );
   }
 
   EntreeMenuEsc _entree(
     String icone,
     String titre,
     String sousTitre,
-    Widget ecran, {
-    int? compteur,
-  }) {
+    Widget ecran,
+  ) {
     return EntreeMenuEsc(
       icone: icone,
       titre: titre,
       sousTitre: sousTitre,
-      compteur: compteur,
       onTap: () => _ouvrir(ecran),
     );
   }
@@ -115,11 +93,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
               if (profil != null) profil.church.name,
             ].join(' · ');
             return ListView(
-              padding: const EdgeInsets.only(bottom: 32),
+              padding: const EdgeInsets.only(bottom: 104),
               children: [
                 CarteEnteteMenu(
                   avatar: CircleAvatar(
-                    radius: 26,
+                    radius: 22,
                     backgroundColor: PaletteEsc.boutonSecondaire,
                     backgroundImage:
                         profil?.user.photoUrl != null
@@ -139,39 +117,18 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   ),
                   nom: nom.isEmpty ? 'Mon compte' : nom,
                   sousTitre: sousTitre,
-                  action: 'Profil',
-                  onTap: () => _ouvrir(const ParametresFideleScreen()),
                 ),
-                RecherchePiluleMenu(
-                  onTap: () => _ouvrir(const RechercheGlobaleScreen()),
-                ),
+                CarteCodeEglise(code: profil?.church.code),
                 GroupeMenuEsc(
-                  titre: 'Ma vie',
+                  sousTitres: false,
+                  limite: null,
+                  titre: 'Vie de l’église',
                   entrees: [
                     _entree(
-                      'circle-alert',
-                      'À traiter',
-                      'Annonces non lues de mon église',
-                      const ATraiterScreen(),
-                      compteur: _aTraiter,
-                    ),
-                    _entree(
-                      'pencil',
-                      'Mon journal',
-                      'Mes notes et mes rêves',
-                      const JournalScreen(),
-                    ),
-                    _entree(
-                      'wallet',
-                      'Mes cotisations',
-                      'Mes cotisations et mes reçus',
-                      const CotisationsScreen(),
-                    ),
-                    _entree(
-                      'award',
-                      'Mes attestations',
-                      'Mes attestations annuelles',
-                      const MesAttestationsScreen(),
+                      'graduation-cap',
+                      'École biblique',
+                      'Cours et parcours de formation',
+                      const EcoleBibliqueScreen(),
                     ),
                     _entree(
                       'tent',
@@ -180,10 +137,10 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       const CampsFideleScreen(),
                     ),
                     _entree(
-                      'calendar-check',
-                      'Prendre rendez-vous',
-                      'Rendez-vous avec mon église',
-                      const RendezVousScreen(),
+                      'calendar-days',
+                      'Calendrier',
+                      'Événements de l’année',
+                      const CalendrierAnnuelScreen(),
                     ),
                     _entree(
                       'mic',
@@ -194,48 +151,33 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   ],
                 ),
                 GroupeMenuEsc(
-                  titre: 'Mon église',
+                  sousTitres: false,
+                  limite: null,
+                  titre: 'Mon espace',
                   entrees: [
                     _entree(
-                      'flame',
-                      'Chaîne de prière',
-                      'Créneaux de prière de mon église',
-                      const ChainePriereScreen(),
+                      'pencil',
+                      'Notes',
+                      'Notes et rêves',
+                      const NotesPredicationScreen(),
                     ),
                     _entree(
-                      'graduation-cap',
-                      'École biblique',
-                      'Cours et parcours de formation',
-                      const EcoleBibliqueScreen(),
-                    ),
-                    _entree(
-                      'eye',
-                      'Transparence financière',
-                      'Les finances de mon église en lecture',
-                      const TransparenceScreen(),
+                      'award',
+                      'Mes attestations',
+                      'Mes attestations annuelles',
+                      const MesAttestationsScreen(),
                     ),
                     _entree(
                       'message-circle-question',
                       'Assistant ESC',
-                      'Aide guidée dans l’application',
+                      'Aide guidée',
                       const AssistantFideleScreen(),
                     ),
-                  ],
-                ),
-                GroupeMenuEsc(
-                  titre: 'Compte',
-                  entrees: [
                     _entree(
                       'settings',
                       'Réglages',
                       'Paramètres de mon compte',
                       const ParametresFideleScreen(),
-                    ),
-                    _entree(
-                      'info',
-                      'À propos',
-                      'À propos de e-System Church',
-                      const AProposScreen(),
                     ),
                     EntreeMenuEsc(
                       icone: 'log-out',

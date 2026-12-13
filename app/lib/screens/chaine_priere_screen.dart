@@ -18,8 +18,8 @@ import '../widgets/vitrine_esc.dart';
 /// serveur, jamais inventés ; sans créneau pris, l'état vide est
 /// explicite (« Aucune heure couverte pour ce jour. »).
 ///
-/// Entrée dans l'application : 3e onglet de l'écran Prières
-/// (Modules → Prières), une seule entrée par fonctionnalité.
+/// Entrée fidèle Menu Prière, et 3e onglet de l’écran Prière
+/// admin. Le titre de contenu garde Chaîne de prière.
 class ChainePriereScreen extends StatelessWidget {
   const ChainePriereScreen({super.key, this.jourInitial});
 
@@ -29,14 +29,14 @@ class ChainePriereScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Chaîne de prière')),
+      appBar: AppBar(title: const Text('Prière')),
       body: ChainePriereContenu(jourInitial: jourInitial),
     );
   }
 }
 
 /// Contenu de la chaîne, sans Scaffold : réutilisé par l'onglet
-/// « Chaîne de prière » de l'écran Prières.
+/// « Chaîne de prière » de l’écran Prière.
 class ChainePriereContenu extends StatefulWidget {
   const ChainePriereContenu({super.key, this.jourInitial});
 
@@ -53,6 +53,12 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   bool _charge = false;
   bool _enCours = false;
   MomentChaine? _filtre;
+  List<ProgrammeChainePriere> _programmes = const [];
+  bool _modeDeplacement = false;
+  bool get _adminProgramme {
+    final role = context.read<AppState>().role;
+    return role == 'admin_eglise' || role == 'responsable_culte';
+  }
 
   String get _selectionIso => jourIsoChaine(_selection);
 
@@ -65,12 +71,19 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
 
   Future<void> _charger() async {
     try {
-      final jour = await context.read<AppState>().api.getChainePriere(
-        jour: _selectionIso,
-      );
+      final api = context.read<AppState>().api;
+      final jour = await api.getChainePriere(jour: _selectionIso);
+      List<ProgrammeChainePriere> programmes = const [];
+      try {
+        programmes = await api.getProgrammesChainePriere(
+          debut: jourIsoChaine(_selection.subtract(const Duration(days: 3))),
+          fin: jourIsoChaine(_selection.add(const Duration(days: 10))),
+        );
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _jour = jour;
+        _programmes = programmes;
         _charge = true;
       });
     } catch (e) {
@@ -90,36 +103,20 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   }
 
   Future<void> _prendre(CreneauPriere creneau) async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Prendre ce créneau ?'),
-            content: Text(
-              'Vous vous engagez à prier de ${creneau.heure} h à '
-              '${(creneau.heure + 1) % 24} h, '
-              '${libelleDateChaine(_selection)}.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Annuler'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Prendre'),
-              ),
-            ],
-          ),
-    );
-    if (confirme != true || !mounted) return;
+    if (_enCours) return;
     setState(() => _enCours = true);
     try {
-      await context.read<AppState>().api.prendreCreneauPriere(
-        heure: creneau.heure,
-        jour: _selectionIso,
-      );
-      if (mounted) showSuccess(context, 'Créneau pris. Merci !');
+      final api = context.read<AppState>().api;
+      if (_modeDeplacement) {
+        await api.deplacerCreneauPriere(
+            nouvelleHeure: creneau.heure, nouvelleMinute: creneau.minute, jour: _selectionIso);
+        _modeDeplacement = false;
+        if (mounted) showSuccess(context, 'Créneau déplacé.');
+      } else {
+        await api.prendreCreneauPriere(
+            heure: creneau.heure, minute: creneau.minute, jour: _selectionIso);
+        if (mounted) showSuccess(context, 'Créneau pris. Merci !');
+      }
       await _charger();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -129,41 +126,30 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   }
 
   Future<void> _liberer(CreneauPriere creneau) async {
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Libérer votre créneau ?'),
-            content: Text(
-              'Votre créneau de ${creneau.heure} h à '
-              '${(creneau.heure + 1) % 24} h, '
-              '${libelleDateChaine(_selection)}, redeviendra libre.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Annuler'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Libérer'),
-              ),
-            ],
-          ),
-    );
-    if (confirme != true || !mounted) return;
+    if (_enCours) return;
     setState(() => _enCours = true);
     try {
       await context.read<AppState>().api.libererCreneauPriere(
-        heure: creneau.heure,
-        jour: _selectionIso,
-      );
+          heure: creneau.heure, minute: creneau.minute, jour: _selectionIso);
       if (mounted) showSuccess(context, 'Créneau libéré.');
       await _charger();
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
       if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _rappel(int? minutes) async {
+    try {
+      await context.read<AppState>().api
+          .setRappelChainePriere(jour: _selectionIso, rappelMinutes: minutes);
+      if (mounted) {
+        showSuccess(context, minutes == null ? 'Rappel retiré.' : 'Rappel $minutes minutes avant.');
+      }
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
     }
   }
 
@@ -227,7 +213,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
           ),
           const SizedBox(height: 16),
           Text(
-            '${jour.heuresCouvertes} / $nbCreneauxPriere heures couvertes',
+            '${jour.heuresCouvertes} / ${jour.totalCreneaux} créneaux couverts',
             style: const TextStyle(
               fontFamily: 'Inter',
               color: PaletteEsc.texte,
@@ -239,7 +225,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
-              value: jour.heuresCouvertes / nbCreneauxPriere,
+              value: jour.totalCreneaux == 0 ? 0 : jour.heuresCouvertes / jour.totalCreneaux,
               minHeight: 8,
               backgroundColor: PaletteEsc.boutonSecondaire,
               valueColor: const AlwaysStoppedAnimation<Color>(
@@ -247,10 +233,25 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
               ),
             ),
           ),
+          if (jour.programme != null) ...[
+            const SizedBox(height: 12),
+            Text(jour.programme!.theme,
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold, color: PaletteEsc.texte)),
+            if (jour.programme!.but != null)
+              Text(jour.programme!.but!,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: PaletteEsc.texteSecondaire)),
+            if (!jour.programme!.publie)
+              const Text('Non publié', style: TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.bold, color: PaletteEsc.rouge)),
+          ],
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            Chip(label: Text('${jour.heuresCouvertes} couverts')),
+            Chip(label: Text('${jour.trous} trous')),
+          ]),
           if (jour.heuresCouvertes == 0) ...[
             const SizedBox(height: 8),
             const Text(
-              'Aucune heure couverte pour ce jour.',
+              'Aucun créneau couvert pour ce jour.',
               style: TextStyle(
                 fontFamily: 'Inter',
                 color: PaletteEsc.texteSecondaire,
@@ -272,6 +273,136 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
         ],
       ),
     );
+  }
+
+
+  Widget _calendrier() {
+    final parJour = {for (final p in _programmes) p.dateJour: p};
+    final debut = _selection.subtract(const Duration(days: 3));
+    return SizedBox(
+      height: 72,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: 14,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, i) {
+          final jour = debut.add(Duration(days: i));
+          final iso = jourIsoChaine(jour);
+          final programme = parJour[iso];
+          final choisi = iso == _selectionIso;
+          return InkWell(
+            key: Key('jour-chaine-$iso'),
+            onTap: () {
+              setState(() { _selection = jourSeulChaine(jour); _jour = null; _charge = false; });
+              _charger();
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: 52,
+              decoration: BoxDecoration(
+                color: choisi ? PaletteEsc.bleu : PaletteEsc.surface,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('${jour.day}',
+                    style: TextStyle(fontWeight: FontWeight.bold,
+                        color: choisi ? PaletteEsc.blanc : PaletteEsc.texte)),
+                Text(programme == null ? '—' : '${programme.couverts}/${programme.total}',
+                    style: TextStyle(fontSize: 11,
+                        color: choisi ? PaletteEsc.blanc : PaletteEsc.texteSecondaire)),
+                if (programme != null && programme.trous > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(color: PaletteEsc.rouge, borderRadius: BorderRadius.circular(999)),
+                    child: Text('${programme.trous}',
+                        style: const TextStyle(fontSize: 10, color: PaletteEsc.blanc, fontWeight: FontWeight.bold)),
+                  ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _programmer() async {
+    final theme = TextEditingController(text: _jour?.programme?.theme ?? '');
+    final but = TextEditingController(text: _jour?.programme?.but ?? '');
+    var debut = _selection;
+    var fin = _selection;
+    var heureDebut = _jour?.programme?.heureDebut ?? 0;
+    var heureFin = _jour?.programme?.heureFin ?? 24;
+    var duree = _jour?.programme?.dureeMinutes ?? 60;
+    var publie = _jour?.programme?.publie ?? true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Programmer la chaîne'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ChampEsc(controller: theme, libelle: 'Thème'),
+              const SizedBox(height: 12),
+              ChampEsc(controller: but, libelle: 'But, facultatif'),
+              const SizedBox(height: 12),
+              ListTile(contentPadding: EdgeInsets.zero, title: const Text('Date de début'),
+                  subtitle: Text(libelleDateChaine(debut)),
+                  onTap: () async {
+                    final d = await showDatePicker(context: ctx, initialDate: debut,
+                        firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                        lastDate: DateTime.now().add(const Duration(days: 365)));
+                    if (d != null) setLocal(() { debut = d; if (fin.isBefore(d)) fin = d; });
+                  }),
+              ListTile(contentPadding: EdgeInsets.zero, title: const Text('Date de fin'),
+                  subtitle: Text(libelleDateChaine(fin)),
+                  onTap: () async {
+                    final d = await showDatePicker(context: ctx, initialDate: fin,
+                        firstDate: debut, lastDate: debut.add(const Duration(days: 30)));
+                    if (d != null) setLocal(() => fin = d);
+                  }),
+              Row(children: [
+                Expanded(child: DropdownButtonFormField<int>(
+                  initialValue: heureDebut, decoration: const InputDecoration(labelText: 'Début'),
+                  items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text('$h h'))],
+                  onChanged: (v) => setLocal(() => heureDebut = v ?? 0))),
+                const SizedBox(width: 12),
+                Expanded(child: DropdownButtonFormField<int>(
+                  initialValue: heureFin, decoration: const InputDecoration(labelText: 'Fin'),
+                  items: [for (var h = 1; h <= 24; h++) DropdownMenuItem(value: h, child: Text('$h h'))],
+                  onChanged: (v) => setLocal(() => heureFin = v ?? 24))),
+              ]),
+              const SizedBox(height: 12),
+              SegmentedButton<int>(
+                segments: const [ButtonSegment(value: 30, label: Text('30 min')),
+                    ButtonSegment(value: 60, label: Text('60 min'))],
+                selected: {duree},
+                onSelectionChanged: (v) => setLocal(() => duree = v.first)),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Publier'),
+                  value: publie, onChanged: (v) => setLocal(() => publie = v)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (theme.text.trim().length < 2 || heureDebut >= heureFin) {
+      showApiError(context, 'Thème obligatoire et plage horaire valide.');
+      return;
+    }
+    try {
+      await context.read<AppState>().api.creerProgrammeChainePriere(
+        theme: theme.text.trim(), but: but.text.trim().isEmpty ? null : but.text.trim(),
+        dateDebut: jourIsoChaine(debut), dateFin: jourIsoChaine(fin),
+        heureDebut: heureDebut, heureFin: heureFin, dureeMinutes: duree, publie: publie);
+      if (mounted) showSuccess(context, publie ? 'Chaîne publiée.' : 'Programme enregistré.');
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   Widget _filtres() {
@@ -346,7 +477,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     NomUneLigne(
-                      texte: libelleCreneauPriere(creneau.heure),
+                      texte: libelleCreneauPriere(creneau.heure, creneau.minute, creneau.dureeMinutes),
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 16,
@@ -390,19 +521,38 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                 ),
               if (creneau.estLibre && !lectureSeule)
                 TextButton(
-                  key: Key('prendre-${creneau.heure}'),
+                  key: Key('prendre-${creneau.heure}-${creneau.minute}'),
                   onPressed: () => _prendre(creneau),
-                  child: const Text('Prendre'),
+                  child: Text(_modeDeplacement ? 'Déplacer ici' : 'Prendre'),
                 ),
-              if (mien && !lectureSeule)
+              if (mien && !lectureSeule) ...[
                 TextButton(
-                  key: Key('liberer-${creneau.heure}'),
+                  key: const Key('deplacer-creneau'),
+                  onPressed: () => setState(() => _modeDeplacement = !_modeDeplacement),
+                  child: Text(_modeDeplacement ? 'Annuler' : 'Déplacer'),
+                ),
+                TextButton(
+                  key: Key('liberer-${creneau.heure}-${creneau.minute}'),
                   onPressed: () => _liberer(creneau),
                   child: const Text('Libérer'),
                 ),
+              ],
             ],
           ),
         ),
+        if (mien && !lectureSeule)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(spacing: 6, children: [
+              const Padding(padding: EdgeInsets.only(top: 8), child: Text('Rappel')),
+              for (final m in <int?>[null, 15, 30, 60])
+                ChoiceChip(
+                  label: Text(m == null ? 'Aucun' : '$m min'),
+                  selected: creneau.rappelMinutes == m,
+                  onSelected: (_) => _rappel(m),
+                ),
+            ]),
+          ),
         const Divider(height: 1, thickness: 1, color: PaletteEsc.surface),
       ],
     );
@@ -486,8 +636,20 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          const TitreListeEsc(titre: 'Chaîne de prière'),
-          const SizedBox(height: 16),
+          TitreListeEsc(
+            titre: 'Chaîne de prière',
+            action: _adminProgramme
+                ? IconButton(
+                    key: const Key('programmer-chaine'),
+                    tooltip: 'Programmer',
+                    icon: const IconeLucide(nom: 'calendar-plus', taille: 22),
+                    onPressed: _programmer,
+                  )
+                : null,
+          ),
+          const SizedBox(height: 12),
+          _calendrier(),
+          const SizedBox(height: 12),
           _enTete(jour),
           const SizedBox(height: 16),
           _filtres(),

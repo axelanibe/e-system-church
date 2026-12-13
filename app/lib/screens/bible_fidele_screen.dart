@@ -772,7 +772,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
             controller: _defilement,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
             children: [_carteReprendre(), _carteLecture()],
           ),
         ),
@@ -828,30 +828,50 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TitreListeEsc(titre: 'Bible'),
-        const SizedBox(height: 12),
-        FutureBuilder<List<VersionBible>>(
-          future: _versionsFuture,
-          builder: (context, snapshot) {
-            final versions = snapshot.data ?? const <VersionBible>[];
-            if (versions.isEmpty) return const SizedBox.shrink();
-            return DropdownButtonFormField<String>(
-              key: const Key('selecteur-version'),
-              initialValue: _version,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Version'),
-              items:
-                  versions
-                      .map(
-                        (v) =>
-                            DropdownMenuItem(value: v.id, child: Text(v.nom)),
-                      )
-                      .toList(),
-              onChanged: (v) {
-                if (v != null) _choisirVersion(v);
+        Row(
+          children: [
+            const Expanded(child: TitreListeEsc(titre: 'Bible')),
+            FutureBuilder<List<VersionBible>>(
+              future: _versionsFuture,
+              builder: (context, snapshot) {
+                final versions = snapshot.data ?? const <VersionBible>[];
+                if (versions.isEmpty) return const SizedBox.shrink();
+                return TextButton(
+                  key: const Key('selecteur-version'),
+                  onPressed: () => _ouvrirSelecteurVersion(versions),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _version == 'kjv' ? 'King James' : 'Louis Segond',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                      const IconeLucide(
+                        nom: 'chevron-down',
+                        taille: 16,
+                        couleur: PaletteEsc.texteSecondaire,
+                      ),
+                    ],
+                  ),
+                );
               },
-            );
-          },
+            ),
+            IconButton(
+              key: const Key('outils-bible'),
+              tooltip: 'Outils d’étude',
+              onPressed: _ouvrirFeuilleOutils,
+              icon: const IconeLucide(
+                nom: 'sliders-horizontal',
+                taille: 22,
+                couleur: PaletteEsc.texte,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         ChampRechercheEsc(
@@ -919,29 +939,122 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
               );
             },
           ),
-        const TitreSectionEsc(titre: 'Mes favoris'),
-        _favoris(),
-        const TitreSectionEsc(titre: 'Outils d’étude'),
-        LignePlateEsc(
-          icone: 'languages',
-          titre: 'Concordance Strong',
-          sousTitre: 'Lexique hébreu et grec',
-          onTap: () => _ouvrirOutil(0),
-        ),
-        LignePlateEsc(
-          icone: 'book',
-          titre: 'Dictionnaire',
-          sousTitre: 'Articles du dictionnaire biblique',
-          onTap: () => _ouvrirOutil(1),
-        ),
-        LignePlateEsc(
-          icone: 'users',
-          titre: 'Personnages',
-          sousTitre: 'Personnages de la Bible',
-          onTap: _ouvrirPersonnages,
-          separateur: false,
-        ),
       ],
+    );
+  }
+
+  /// Version discrète en haut, feuille de choix sobre. Louis
+  /// Segond en français, King James en anglais, choix manuel gardé.
+  void _ouvrirSelecteurVersion(List<VersionBible> versions) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      builder:
+          (feuilleContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: Text(
+                    'Version',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+                for (final version in versions)
+                  ListTile(
+                    title: Text(version.nom),
+                    trailing:
+                        version.id == _version
+                            ? const IconeLucide(
+                              nom: 'check',
+                              taille: 20,
+                              couleur: PaletteEsc.bleu,
+                            )
+                            : null,
+                    onTap: () {
+                      Navigator.of(feuilleContext).pop();
+                      _choisirVersion(version.id);
+                    },
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+    );
+  }
+
+  /// Outils rangés en feuille discrète, jamais de rangée nouée.
+  /// Favoris, Concordance Strong, Dictionnaire, Personnages.
+  /// École biblique reste une entrée séparée du Menu.
+  void _ouvrirFeuilleOutils() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      isScrollControlled: true,
+      builder:
+          (feuilleContext) => SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(feuilleContext).size.height * 0.8,
+              ),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(bottom: 20),
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
+                    child: Text(
+                      'Outils d’étude',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                  const TitreSectionEsc(titre: 'Mes favoris'),
+                  _favoris(),
+                  const TitreSectionEsc(titre: 'Étudier'),
+                  LignePlateEsc(
+                    icone: 'languages',
+                    titre: 'Concordance Strong',
+                    sousTitre: 'Lexique hébreu et grec',
+                    onTap: () {
+                      Navigator.of(feuilleContext).pop();
+                      _ouvrirOutil(0);
+                    },
+                  ),
+                  LignePlateEsc(
+                    icone: 'book',
+                    titre: 'Dictionnaire',
+                    sousTitre: 'Articles du dictionnaire biblique',
+                    onTap: () {
+                      Navigator.of(feuilleContext).pop();
+                      _ouvrirOutil(1);
+                    },
+                  ),
+                  LignePlateEsc(
+                    icone: 'users',
+                    titre: 'Personnages',
+                    sousTitre: 'Personnages de la Bible',
+                    separateur: false,
+                    onTap: () {
+                      Navigator.of(feuilleContext).pop();
+                      _ouvrirPersonnages();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
     );
   }
 
@@ -1033,7 +1146,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             (_) => Scaffold(
               appBar: AppBar(title: const Text('Personnages')),
               body: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
                 children: [
                   const EtatVideEsc(
                     message:
@@ -1072,6 +1185,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _chapitre(),
+        const SizedBox(height: 20),
         Row(
           children: [
             Expanded(
@@ -1092,24 +1207,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text('Chapitres', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (var n = 1; n <= livre.chapitres; n++)
-              _BoutonChapitre(
-                key: Key('grille-chapitre-$n'),
-                numero: n,
-                actif: n == _chapitreChoisi,
-                onTap: () => _choisirChapitre(n, defiler: false),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _chapitre(),
       ],
     );
   }
@@ -1344,43 +1441,3 @@ class _BoutonSelecteur extends StatelessWidget {
 /// Bouton numéroté de la grille des chapitres : le chapitre en cours
 /// est plein, les autres ont une bordure. Taille fixe, 44 px de large
 /// minimum pour rester touchable.
-class _BoutonChapitre extends StatelessWidget {
-  final int numero;
-  final bool actif;
-  final VoidCallback onTap;
-
-  const _BoutonChapitre({
-    super.key,
-    required this.numero,
-    required this.actif,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: actif ? PaletteEsc.boutonSecondaire : PaletteEsc.blanc,
-          border: Border.all(
-            color: actif ? PaletteEsc.texte : PaletteEsc.bordure,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          '$numero',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: actif ? FontWeight.bold : FontWeight.normal,
-            color: PaletteEsc.texte,
-          ),
-        ),
-      ),
-    );
-  }
-}

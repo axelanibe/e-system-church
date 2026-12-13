@@ -35,7 +35,7 @@ class _ApiLot3 extends FauxApiService {
         matricule: 'EX-001',
         fullName: 'Awa Exemple',
         birthDate: '1990-$mois-10',
-        department: 'Louange et adoration',
+        department: 'Musical et choral',
         fonction: 'Chantre',
         status: 'actif',
       ),
@@ -88,8 +88,8 @@ class _ApiLot3 extends FauxApiService {
   final List<Departement> departementsReels = [
     const Departement(
       id: 'dep-louange',
-      nom: 'Louange et adoration',
-      description: 'Pôle : Spiritualité et ministère',
+      nom: 'Musical et choral',
+      description: 'Pôle : Vie de l’église',
       responsableMemberId: 'm1',
     ),
   ];
@@ -365,6 +365,17 @@ void _controle(WidgetTester tester) {
   expect(tester.takeException(), isNull);
 }
 
+void _controleFlottant(WidgetTester tester, String tooltip) {
+  final bouton = find.byType(BoutonFlottantCreation);
+  expect(bouton, findsOneWidget);
+  expect(find.byTooltip(tooltip), findsOneWidget);
+  expect(tester.getSize(bouton), const Size(48, 48));
+  final rect = tester.getRect(bouton);
+  expect(rect.right, closeTo(370, 0.1));
+  expect(rect.bottom, lessThanOrEqualTo(844 - 90));
+  expect(find.byType(BoutonCreationPlus), findsNothing);
+}
+
 void main() {
   test('pagination membres, pages de 100 au maximum', () async {
     final api = _ApiLot3();
@@ -424,7 +435,7 @@ void main() {
     }
     expect(find.text('5 membres'), findsOneWidget);
     expect(find.text('Awa Exemple'), findsOneWidget);
-    expect(find.text('Chantre · Louange et adoration'), findsOneWidget);
+    expect(find.text('Chantre · Musical et choral'), findsOneWidget);
     expect(find.byTooltip('Créer ou importer'), findsOneWidget);
     expect(find.byTooltip('Filtres'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
@@ -489,15 +500,15 @@ void main() {
 
     await tester.tap(find.text('Départements'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Spiritualité et ministère'), findsOneWidget);
-    expect(find.text('Louange et adoration'), findsOneWidget);
+    expect(find.text('Vie de l’église'), findsOneWidget);
+    expect(find.text('Musical et choral'), findsOneWidget);
     expect(find.textContaining('Responsable : Awa Exemple'), findsOneWidget);
     expect(find.textContaining('Prochain service le'), findsOneWidget);
     expect(find.textContaining('Sans responsable désigné'), findsWidgets);
+    _controleFlottant(tester, 'Créer un département');
     for (final pole in [
-      'Administration et gestion',
-      'Communication et développement',
-      'Communauté et action sociale',
+      'Gouvernance',
+      'Service',
     ]) {
       await tester.scrollUntilVisible(
         find.text(pole),
@@ -510,14 +521,14 @@ void main() {
     _controle(tester);
 
     await tester.scrollUntilVisible(
-      find.text('Louange et adoration'),
+      find.text('Musical et choral'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
     await tester.tap(
       find.ancestor(
-        of: find.text('Louange et adoration'),
+        of: find.text('Musical et choral'),
         matching: find.byType(LignePlateEsc),
       ),
     );
@@ -556,7 +567,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Famille Exemple'), findsOneWidget);
     expect(find.textContaining('Chef : Awa Exemple'), findsOneWidget);
-    expect(find.byTooltip('Créer une famille'), findsOneWidget);
+    _controleFlottant(tester, 'Créer une famille ou une tribu');
+    await tester.tap(find.byTooltip('Créer une famille ou une tribu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Famille'), findsOneWidget);
+    expect(find.text('Tribu'), findsOneWidget);
+    await tester.tap(find.text('Famille'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelle famille'), findsOneWidget);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
     await tester.tap(
       find.ancestor(
         of: find.text('Famille Exemple'),
@@ -574,7 +594,7 @@ void main() {
     await tester.tap(find.text('Cellules'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cellule Exemple'), findsOneWidget);
-    expect(find.byTooltip('Créer une cellule'), findsOneWidget);
+    _controleFlottant(tester, 'Créer une cellule');
     await tester.tap(
       find.ancestor(
         of: find.text('Cellule Exemple'),
@@ -602,9 +622,11 @@ void main() {
     await _pomper(tester, MemberDetailScreen(member: api.membres.first), api);
 
     expect(find.text('Carte du membre'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Départements'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Départements'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Louange et adoration'),
+      find.text('Musical et choral'),
       200,
       scrollable: find.byType(Scrollable).first,
     );

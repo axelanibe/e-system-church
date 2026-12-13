@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import 'cotisations_admin_screen.dart';
 import 'impression_cartes_screen.dart';
 
 /// Espace cartes (admin seulement), lot 6 : liste plate des cartes
@@ -27,6 +28,7 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
   late Future<List<Member>> _future;
   final _recherche = TextEditingController();
   String _filtre = '';
+  final Set<String> _selection = {};
 
   @override
   void initState() {
@@ -64,6 +66,38 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
     );
   }
 
+  void _choixImprimer(List<Member> membres) {
+    final choisis = _selection.isEmpty
+        ? membres
+        : membres.where((m) => _selection.contains(m.id)).toList();
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.list_outlined),
+            title: const Text('Liste des membres'),
+            onTap: () { Navigator.pop(context); _imprimer(choisis); },
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Cartes des membres'),
+            onTap: () { Navigator.pop(context); _imprimer(choisis); },
+          ),
+          ListTile(
+            leading: const Icon(Icons.receipt_long_outlined),
+            title: const Text('Cotisations'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.of(this.context).push(MaterialPageRoute<void>(
+                  builder: (_) => const CotisationsAdminScreen()));
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
   List<Member> _filtrees(List<Member> membres) {
     final q = _filtre.toLowerCase();
     if (q.isEmpty) return membres;
@@ -85,7 +119,24 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Cartes des membres')),
+        appBar: AppBar(
+          title: const Text('Cartes des membres'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.save_outlined, size: 22),
+              tooltip: 'Enregistrer',
+              onPressed: () => showSuccess(context, 'Sélection enregistrée.'),
+            ),
+            IconButton(
+              icon: const Icon(Icons.print_outlined, size: 22),
+              tooltip: 'Imprimer',
+              onPressed: () async {
+                final membres = _filtrees(await _future);
+                if (mounted) _choixImprimer(membres);
+              },
+            ),
+          ],
+        ),
         body:
             !state.isAdmin
                 ? const EmptyState(
@@ -125,17 +176,6 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
                                 onChanged:
                                     (v) => setState(() => _filtre = v.trim()),
                               ),
-                              LignePlateEsc(
-                                icone: 'file-text',
-                                titre: 'Tout imprimer',
-                                sousTitre:
-                                    '${membres.length} carte(s) affichée(s)',
-                                separateur: false,
-                                onTap:
-                                    membres.isEmpty
-                                        ? null
-                                        : () => _imprimer(membres),
-                              ),
                             ],
                           ),
                         ),
@@ -155,7 +195,12 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
                                   (context, i) => _LigneCarte(
                                     membre: membres[i],
                                     separateur: i < membres.length - 1,
-                                    onTap: () => _imprimer([membres[i]]),
+                                    onTap: () => setState(() {
+                                      final id = membres[i].id;
+                                      _selection.contains(id)
+                                          ? _selection.remove(id)
+                                          : _selection.add(id);
+                                    }),
                                   ),
                             ),
                           ),

@@ -12,7 +12,10 @@ import '../widgets/common_widgets.dart';
 /// Virement ni d'Espèces : les numéros marchands et les clés se
 /// saisissent uniquement dans Réglages et confidentialité.
 class EtatComptesMarchandsScreen extends StatefulWidget {
-  const EtatComptesMarchandsScreen({super.key});
+  const EtatComptesMarchandsScreen({super.key, this.sansScaffold = false});
+
+  /// Vrai dans l’écran Comptes fusionné, corps seul sans Scaffold.
+  final bool sansScaffold;
 
   @override
   State<EtatComptesMarchandsScreen> createState() =>
@@ -36,60 +39,63 @@ class _EtatComptesMarchandsScreenState
     _future = _load();
   }
 
-  Future<List<EglisePaiement>> _load() =>
-      context.read<AppState>().api.getMesPaiements(
-            context.read<AppState>().church!.id,
-          );
+  Future<List<EglisePaiement>> _load() => context
+      .read<AppState>()
+      .api
+      .getMesPaiements(context.read<AppState>().church!.id);
 
   void _refresh() => setState(() => _future = _load());
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('État des comptes marchands')),
-      body: FutureBuilder<List<EglisePaiement>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: _refresh,
-            );
-          }
-          final configs = snapshot.data!;
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'État des comptes seulement. Les numéros marchands et les clés se saisissent uniquement dans Réglages et confidentialité, section « Clés marchandes et API » — aucun champ de clé ici.',
-                      style: TextStyle(fontSize: 12),
-                    ),
+    final corps = FutureBuilder<List<EglisePaiement>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _refresh,
+          );
+        }
+        final configs = snapshot.data!;
+        return RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'État des comptes seulement. Les numéros marchands et les clés se saisissent uniquement dans Réglages et confidentialité, section « Clés marchandes et API » — aucun champ de clé ici.',
+                    style: TextStyle(fontSize: 12),
                   ),
                 ),
-                const SizedBox(height: 16),
-                for (final (code, nom, sousTitre) in _comptes) ...[
-                  SectionTitle(title: nom),
-                  _CompteCard(
-                    sousTitre: sousTitre,
-                    config: configs
-                        .where((c) => c.fournisseurCode == code)
-                        .firstOrNull,
-                  ),
-                  const SizedBox(height: 8),
-                ],
+              ),
+              const SizedBox(height: 16),
+              for (final (code, nom, sousTitre) in _comptes) ...[
+                SectionTitle(title: nom),
+                _CompteCard(
+                  sousTitre: sousTitre,
+                  config:
+                      configs
+                          .where((c) => c.fournisseurCode == code)
+                          .firstOrNull,
+                ),
+                const SizedBox(height: 8),
               ],
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        );
+      },
+    );
+    if (widget.sansScaffold) return corps;
+    return Scaffold(
+      appBar: AppBar(title: const Text('État des comptes marchands')),
+      body: corps,
     );
   }
 }
@@ -98,18 +104,14 @@ class _CompteCard extends StatelessWidget {
   final String sousTitre;
   final EglisePaiement? config;
 
-  const _CompteCard({
-    required this.sousTitre,
-    required this.config,
-  });
+  const _CompteCard({required this.sousTitre, required this.config});
 
   @override
   Widget build(BuildContext context) {
     // Configuré seulement si au moins un champ (une clé) est
     // enregistré côté serveur ; un compte créé sans clé reste
     // « Non configuré ».
-    final configure = config != null &&
-        config!.champs.any((c) => c.configure);
+    final configure = config != null && config!.champs.any((c) => c.configure);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -124,17 +126,18 @@ class _CompteCard extends StatelessWidget {
                   // l'en-tête de section au-dessus de la carte.
                   child: Text(
                     sousTitre,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 StatusChip(
                   label: configure ? 'Configuré' : 'Non configuré',
-                  color: configure
-                      ? PaletteAdmin.violet
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color:
+                      configure
+                          ? PaletteAdmin.violet
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ],
             ),

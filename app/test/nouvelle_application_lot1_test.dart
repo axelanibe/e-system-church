@@ -1,0 +1,367 @@
+import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/models/activites.dart';
+import 'package:esystem_church/models/auth.dart';
+import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/models/cultes.dart';
+import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/screens/fidele_home_screen.dart';
+import 'package:esystem_church/screens/fidele_shell.dart';
+import 'package:esystem_church/screens/home_screen.dart';
+import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/screens/menu_fidele_screen.dart';
+import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/messagerie_lecture_service.dart';
+import 'package:esystem_church/services/preferences_locales.dart';
+import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/utils/mode_dimanche.dart';
+import 'package:esystem_church/widgets/en_tete_esc.dart';
+import 'package:esystem_church/widgets/menu_esc.dart';
+import 'package:esystem_church/widgets/vitrine_esc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'faux_api_service.dart';
+import 'faux_donnees.dart';
+
+/// Nouvelle application, lot 1, navigation et accueil, 390 px.
+class _Etat extends AppState {
+  _Etat(this._api, {this.admin = true});
+
+  final ApiService _api;
+  final bool admin;
+
+  @override
+  ApiService get api => _api;
+
+  @override
+  Church? get church => const Church(
+    id: 'eglise-test',
+    code: 'ESC-0001',
+    name: 'Église Grâce Divine',
+    city: 'Abidjan',
+    status: 'active',
+  );
+
+  @override
+  AppUser? get user =>
+      admin
+          ? null
+          : const AppUser(
+            id: 'membre-test',
+            fullName: 'Awa Koné',
+            email: 'awa@test.ci',
+          );
+
+  @override
+  String get roleLabel => admin ? 'Admin d’église' : 'Membre';
+
+  @override
+  bool get isAdmin => admin;
+
+  @override
+  bool get isMembre => !admin;
+
+  @override
+  bool get canManageMembers => admin;
+
+  @override
+  bool get canReadFinances => admin;
+
+  @override
+  bool get canManageFinances => admin;
+}
+
+Future<FauxApiService> _api(WidgetTester tester, String email) async {
+  final api = FauxApiService();
+  await tester.runAsync(
+    () => api.login(identifiant: email, password: DemoAccounts.password),
+  );
+  return api;
+}
+
+Future<void> _pomper(
+  WidgetTester tester,
+  Widget ecran,
+  AppState etat, {
+  double hauteur = 844,
+}) async {
+  tester.view.physicalSize = Size(390, hauteur);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: etat),
+        ChangeNotifierProvider<PreferencesLocales>.value(
+          value: PreferencesLocales(),
+        ),
+      ],
+      child: MaterialApp(theme: AppTheme.theme, home: ecran),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Finder _onglet(String libelle) => find.byKey(ValueKey('onglet-$libelle'));
+
+const _culteDimanche = Culte(
+  id: 'culte-test-dimanche',
+  titre: 'Culte du dimanche',
+  dateHeure: '2026-12-13T09:00',
+  lieu: 'Temple central',
+  orateur: 'Pasteur Test',
+  theme: 'La foi qui avance',
+  moderateur: 'Diacre Test',
+);
+
+const _activite = Activite(
+  id: 'activite-test',
+  titre: 'Sortie jeunesse',
+  dateHeure: '2026-12-20T09:00',
+  lieu: 'Parc central',
+  statut: 'publié',
+);
+
+void main() {
+  setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
+
+  test('badge plafonné à 99+, dimanche réel', () {
+    expect(texteCompteurBadge(0), '0');
+    expect(texteCompteurBadge(99), '99');
+    expect(texteCompteurBadge(100), '99+');
+    expect(texteCompteurBadge(250), '99+');
+    expect(estDimanche(DateTime(2026, 12, 13)), isTrue);
+    expect(estDimanche(DateTime(2026, 12, 14)), isFalse);
+    expect(PaletteEsc.bleu.toARGB32(), 0xFF1877F2);
+    expect(PaletteEsc.bleuProfond.toARGB32(), 0xFF0B3D91);
+    expect(PaletteEsc.blanc.toARGB32(), 0xFFFFFFFF);
+  });
+
+  testWidgets('admin six onglets, Bible onglet, scan et messagerie en tête', (
+    tester,
+  ) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _pomper(tester, const HomeScreen(), _Etat(api));
+    for (final libelle in [
+      'Accueil',
+      'Membres',
+      'Cultes',
+      'Finances',
+      'Bible',
+      'Menu',
+    ]) {
+      expect(_onglet(libelle), findsOneWidget, reason: libelle);
+    }
+    expect(find.byTooltip('Scanner'), findsOneWidget);
+    expect(find.byTooltip('Messagerie'), findsOneWidget);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('Chiffres de mon église'), findsNothing);
+    expect(find.text('Scanner les présences'), findsNothing);
+    await tester.tap(_onglet('Menu'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Bible'), findsNothing);
+    expect(find.text('Code église'), findsOneWidget);
+    expect(find.text('ESC-0001'), findsOneWidget);
+    expect(find.text('Gouvernance'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Vie de l’église'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Vie de l’église'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Mon espace'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Raccourcis'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('membre cinq onglets, messagerie onglet seul', (tester) async {
+    final api = await _api(tester, DemoAccounts.membreEmail);
+    await _pomper(tester, const FideleShell(), _Etat(api, admin: false));
+    for (final libelle in ['Accueil', 'Bible', 'Carte', 'Clavardage', 'Menu']) {
+      expect(_onglet(libelle), findsOneWidget, reason: libelle);
+    }
+    expect(find.byTooltip('Messagerie'), findsNothing);
+    expect(find.byTooltip('Scanner'), findsNothing);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.text('Tu es un don de Dieu'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('menus plats, titre seul, aucune carte raccourci', (
+    tester,
+  ) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _pomper(
+      tester,
+      const Scaffold(body: MenuAdminScreen()),
+      _Etat(api),
+      hauteur: 3000,
+    );
+    final groupesAdmin = tester.widgetList<GroupeMenuEsc>(
+      find.byType(GroupeMenuEsc),
+    );
+    expect(groupesAdmin.every((g) => !g.cartes), isTrue);
+    expect(groupesAdmin.every((g) => !g.sousTitres), isTrue);
+    expect(
+      groupesAdmin.map((g) => g.titre),
+      containsAll(['Gouvernance', 'Vie de l’église', 'Mon espace']),
+    );
+
+    final apiMembre = await _api(tester, DemoAccounts.membreEmail);
+    await _pomper(
+      tester,
+      const Scaffold(body: MenuFideleScreen()),
+      _Etat(apiMembre, admin: false),
+      hauteur: 3000,
+    );
+    final groupesMembre = tester.widgetList<GroupeMenuEsc>(
+      find.byType(GroupeMenuEsc),
+    );
+    expect(groupesMembre.every((g) => !g.cartes), isTrue);
+    expect(groupesMembre.every((g) => !g.sousTitres), isTrue);
+    expect(find.text('Code église'), findsOneWidget);
+    expect(find.text('Assistant ESC'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accueil admin dimanche, ordre du culte', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    api.definirCultes([_culteDimanche]);
+    api.definirActivites([_activite]);
+    await _pomper(
+      tester,
+      Scaffold(
+        body: DashboardScreen(
+          onAller: (_) {},
+          maintenant: DateTime(2026, 12, 13, 8),
+        ),
+      ),
+      _Etat(api),
+      hauteur: 1600,
+    );
+    expect(find.text('Ordre du culte'), findsOneWidget);
+    expect(find.text('La foi qui avance'), findsOneWidget);
+    expect(find.text('Pasteur Test'), findsOneWidget);
+    expect(find.text('Diacre Test'), findsOneWidget);
+    for (final libelle in ['Scanner', 'Présences', 'Écodim', 'Offrande']) {
+      expect(find.text(libelle), findsOneWidget, reason: libelle);
+    }
+    expect(find.text('Sortie jeunesse'), findsOneWidget);
+    expect(find.byType(ChiffresEsc), findsNothing);
+    final horizontales = tester
+        .widgetList<ListView>(find.byType(ListView))
+        .where((l) => l.scrollDirection == Axis.horizontal);
+    expect(horizontales, isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accueil admin lundi, actions concrètes', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    api.definirCultes([]);
+    api.definirActivites([_activite]);
+    await _pomper(
+      tester,
+      Scaffold(
+        body: DashboardScreen(
+          onAller: (_) {},
+          maintenant: DateTime(2026, 12, 14, 8),
+        ),
+      ),
+      _Etat(api),
+      hauteur: 1600,
+    );
+    expect(find.text('Ordre du culte'), findsNothing);
+    for (final libelle in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
+      expect(find.text(libelle), findsOneWidget, reason: libelle);
+    }
+    expect(find.text('Sortie jeunesse'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accueil membre lundi, actions cotisation et rendez-vous', (
+    tester,
+  ) async {
+    final api = await _api(tester, DemoAccounts.membreEmail);
+    api.definirCultes([
+      const Culte(
+        id: 'culte-test-lundi',
+        titre: 'Culte à venir',
+        dateHeure: '2026-12-20T09:00',
+      ),
+    ]);
+    api.definirActivites([_activite]);
+    await _pomper(
+      tester,
+      Scaffold(body: FideleHomeScreen(maintenant: DateTime(2026, 12, 14, 8))),
+      _Etat(api, admin: false),
+      hauteur: 2000,
+    );
+    expect(find.text('Tu es un don de Dieu'), findsOneWidget);
+    expect(find.text('Prochain culte'), findsOneWidget);
+    expect(find.text('Verset du jour'), findsOneWidget);
+    expect(find.text('Cotisation'), findsOneWidget);
+    expect(find.text('Rendez-vous'), findsNothing);
+    expect(find.text('Mon journal'), findsNothing);
+    expect(find.text('Témoignages'), findsNothing);
+    expect(find.text('Lire le chapitre'), findsNothing);
+    expect(find.text('Chaîne de prière'), findsOneWidget);
+    final chaine = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.text('Chaîne de prière'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(chaine.color, PaletteEsc.bleuProfond);
+    final horizontales = tester
+        .widgetList<ListView>(find.byType(ListView))
+        .where((l) => l.scrollDirection == Axis.horizontal);
+    expect(horizontales, isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accueil membre dimanche, message et carte prête', (
+    tester,
+  ) async {
+    final api = await _api(tester, DemoAccounts.membreEmail);
+    api.definirCultes([_culteDimanche]);
+    api.definirActivites([_activite]);
+    var onglet = -1;
+    await _pomper(
+      tester,
+      Scaffold(
+        body: FideleHomeScreen(
+          maintenant: DateTime(2026, 12, 13, 8),
+          onAllerOnglet: (i) => onglet = i,
+        ),
+      ),
+      _Etat(api, admin: false),
+      hauteur: 2000,
+    );
+    expect(find.textContaining('Bon dimanche'), findsOneWidget);
+    expect(find.text('Tu es un don de Dieu'), findsOneWidget);
+    expect(find.text('Ma carte est prête'), findsOneWidget);
+    expect(find.text('Verset du jour'), findsOneWidget);
+    expect(find.text('Cotisation'), findsOneWidget);
+    expect(find.text('Rendez-vous'), findsNothing);
+    await tester.tap(find.text('Ma carte est prête'));
+    await tester.pump();
+    expect(onglet, 2);
+    expect(tester.takeException(), isNull);
+  });
+}

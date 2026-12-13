@@ -8,22 +8,26 @@ import '../state/app_state.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
-import 'a_traiter_screen.dart';
+import 'liste_notifications_screen.dart';
 import 'bible_fidele_screen.dart';
 import 'carte_fidele_screen.dart';
 import 'fidele_home_screen.dart';
 import 'menu_fidele_screen.dart';
 import 'messagerie_liste_screen.dart';
 import 'recherche_globale_screen.dart';
+import 'rendez_vous_screen.dart';
 
-/// Coquille fidèle, lot 1. Cinq onglets, Accueil, Bible, Carte,
+/// Coquille membre, lot 1. Cinq onglets, Accueil, Bible, Carte,
 /// Clavardage, Menu. Aucun hamburger, aucun bouton flottant.
-/// En-tête blanc, nom entier sur une ligne, messagerie et cloche
-/// avec compteurs réels, recherche pilule pleine largeur.
+/// Messagerie dans l'onglet Clavardage seul, pastille réelle sur
+/// l'onglet. En-tête blanc, nom entier, cloche, recherche pilule.
 /// L'assistant vit dans le Menu et dans la recherche. Écrans
-/// larges, rail latéral avec les mêmes cinq destinations.
+/// larges, rail latéral, mêmes destinations, libellé actif seul.
 class FideleShell extends StatefulWidget {
-  const FideleShell({super.key, this.ongletInitial = 0});
+  const FideleShell({super.key, this.ongletInitial = 0, this.maintenant});
+
+  /// Jour de référence, réel par défaut, injecté en test.
+  final DateTime? maintenant;
 
   /// Onglet affiché à l'ouverture. 0 Accueil, 1 Bible, 2 Carte,
   /// 3 Clavardage, 4 Menu. Sert les notifications push.
@@ -36,7 +40,8 @@ class FideleShell extends StatefulWidget {
 class _FideleShellState extends State<FideleShell> {
   late int _index;
   int _messagesNonLus = 0;
-  int _aTraiter = 0;
+  int _notifications = 0;
+  int _rendezVousEnAttente = 0;
 
   @override
   void initState() {
@@ -60,11 +65,19 @@ class _FideleShellState extends State<FideleShell> {
       // Sans messagerie lisible, pas de pastille.
     }
     try {
-      final elements = await chargerATraiter(context.read<AppState>());
+      final elements = await chargerNotifications(context.read<AppState>());
       if (!mounted) return;
-      setState(() => _aTraiter = compteurATraiter(elements));
+      setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
+    }
+    try {
+      final rdv = await api.getMesRendezVous();
+      if (!mounted) return;
+      setState(() => _rendezVousEnAttente =
+          rdv.where((r) => r.statut == 'en_attente').length);
+    } catch (_) {
+      // Sans rendez-vous lisibles, pas de pastille.
     }
   }
 
@@ -123,14 +136,18 @@ class _FideleShellState extends State<FideleShell> {
       2 => const CarteFideleScreen(),
       3 => const MessagerieListeScreen(sansAppBar: true, avecFilEglise: true),
       4 => const MenuFideleScreen(),
-      _ => const FideleHomeScreen(),
+      _ => FideleHomeScreen(
+        onAllerOnglet: _aller,
+        maintenant: widget.maintenant,
+      ),
     };
 
-    final nom = state.user?.fullName ?? state.church?.name ?? 'e-System Church';
+    final nom = state.user?.fullName ?? state.church?.nomAffiche ?? 'e-System Church';
 
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
+        extendBody: true,
         backgroundColor: PaletteEsc.blanc,
         body: Row(
           children: [
@@ -138,7 +155,7 @@ class _FideleShellState extends State<FideleShell> {
               NavigationRail(
                 selectedIndex: courant,
                 onDestinationSelected: _aller,
-                labelType: NavigationRailLabelType.all,
+                labelType: NavigationRailLabelType.selected,
                 destinations: [
                   for (final d in destinations)
                     NavigationRailDestination(
@@ -153,13 +170,12 @@ class _FideleShellState extends State<FideleShell> {
                 children: [
                   EnTeteEsc(
                     nom: nom,
-                    messagesNonLus: _messagesNonLus,
-                    notificationsNonLues: _aTraiter,
-                    onMessagerie: () => _ouvrir(const MessagerieListeScreen()),
-                    // La cloche ouvre À traiter, annonces non
-                    // lues avec leur vrai compteur.
-                    onNotifications: () => _ouvrir(const ATraiterScreen()),
+                    notificationsNonLues: _notifications,
+                    onNotifications:
+                        () => _ouvrir(const ListeNotificationsScreen()),
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
+                    onRendezVous: () => _ouvrir(const RendezVousScreen()),
+                    rendezVousEnAttente: _rendezVousEnAttente,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
                   Expanded(child: ecran),
@@ -173,8 +189,10 @@ class _FideleShellState extends State<FideleShell> {
                 ? null
                 : BarreDuBas(
                   destinations: destinations,
+                  badges: [null, null, null, _messagesNonLus, null],
                   selectedIndex: courant,
                   onDestinationSelected: _aller,
+                  avatarMenu: AvatarMenuBarre(nom: nom),
                 ),
       ),
     );

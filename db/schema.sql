@@ -1850,3 +1850,17 @@ CREATE INDEX IF NOT EXISTS idx_temoignages_church_statut
     ON temoignages (church_id, statut, cree_le DESC);
 CREATE INDEX IF NOT EXISTS idx_temoignages_auteur
     ON temoignages (auteur_user_id, cree_le DESC);
+
+-- Miroir migrations 054 et 058 (nouvelle application, 13 décembre 2026) :
+-- colonnes lues sans condition par le code (login, identité, membres).
+-- Idempotent, les migrations restent la voie de production.
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS nom_temple TEXT;
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS temple_reduit TEXT;
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS abreviation TEXT;
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS commune TEXT;
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS pays TEXT;
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS prefere_temple_reduit BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS modele_financier TEXT
+  CHECK (modele_financier IS NULL OR modele_financier IN
+    ('sycebnl','canada_t3010','france_comptes','royaume_uni_annual_return','etats_unis_eglise','generique'));
+ALTER TABLE members ADD COLUMN IF NOT EXISTS annee_naissance_visible BOOLEAN NOT NULL DEFAULT true;

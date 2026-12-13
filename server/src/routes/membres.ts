@@ -21,6 +21,7 @@ const createMembreSchema = z.object({
   phone: z.string().min(8).max(30).optional(),
   email: z.string().email().max(254).optional(),
   birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ.").optional(),
+  annee_naissance_visible: z.boolean().optional(),
   /** Sexe (M ou F), facultatif : règle +50 au mois pour les femmes (matricule québécois). */
   sexe: z.string().max(20).optional(),
   department: z.string().min(2).max(120).optional(),
@@ -112,7 +113,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
         values,
       );
       const { rows } = await db.query(
-        `SELECT m.id, m.church_id, m.matricule, m.full_name, m.phone, m.email, m.birth_date, m.sexe,
+        `SELECT m.id, m.church_id, m.matricule, m.full_name, m.phone, m.email, m.birth_date, m.annee_naissance_visible, m.sexe,
                 m.department, m.fonction, m.poste, m.cell_group, m.status, m.created_at,
                 m.photo_url, m.date_mariage, m.date_conversion,
                 dernier.statut AS statut_riche
@@ -138,7 +139,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
       try {
         const { rows } = await db.query(
           `WITH anniv AS (
-             SELECT id, full_name, matricule, birth_date,
+             SELECT id, full_name, matricule, birth_date, annee_naissance_visible,
                CASE
                  WHEN (birth_date + ((EXTRACT(YEAR FROM CURRENT_DATE)::int - EXTRACT(YEAR FROM birth_date)::int) || ' years')::interval)::date >= CURRENT_DATE
                  THEN (birth_date + ((EXTRACT(YEAR FROM CURRENT_DATE)::int - EXTRACT(YEAR FROM birth_date)::int) || ' years')::interval)::date
@@ -147,9 +148,11 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
                FROM members
               WHERE church_id = $1 AND birth_date IS NOT NULL
            )
-           SELECT id, full_name, matricule, birth_date, prochain,
-                  (prochain - CURRENT_DATE)::int AS jours_restants,
-                  (EXTRACT(YEAR FROM prochain)::int - EXTRACT(YEAR FROM birth_date)::int) AS age_atteint
+           SELECT id, full_name, matricule,
+                  CASE WHEN annee_naissance_visible THEN birth_date::text
+                       ELSE to_char(birth_date, 'MM-DD') END AS birth_date,
+                  prochain,
+                  (prochain - CURRENT_DATE)::int AS jours_restants
              FROM anniv
             WHERE (prochain - CURRENT_DATE) <= $2
             ORDER BY jours_restants ASC, full_name ASC
@@ -171,7 +174,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
         // Dernier statut riche, comme dans la liste : la fiche affiche
         // « Ancien » même après rechargement du membre seul.
         const { rows } = await db.query(
-          `SELECT m.id, m.church_id, m.matricule, m.full_name, m.phone, m.email, m.birth_date, m.sexe,
+          `SELECT m.id, m.church_id, m.matricule, m.full_name, m.phone, m.email, m.birth_date, m.annee_naissance_visible, m.sexe,
                   m.department, m.fonction, m.poste, m.cell_group, m.status, m.created_at,
                   m.photo_url, m.date_mariage, m.date_conversion,
                   dernier.statut AS statut_riche
@@ -240,9 +243,9 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
         try {
           const { rows } = await db.query(
             `INSERT INTO members
-               (church_id, matricule, full_name, phone, email, birth_date, sexe, department, fonction, poste, cell_group, status, date_mariage, date_conversion)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-             RETURNING id, church_id, matricule, full_name, phone, email, birth_date, sexe,
+               (church_id, matricule, full_name, phone, email, birth_date, annee_naissance_visible, sexe, department, fonction, poste, cell_group, status, date_mariage, date_conversion)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+             RETURNING id, church_id, matricule, full_name, phone, email, birth_date, annee_naissance_visible, sexe,
                        department, fonction, poste, cell_group, status, created_at,
                        photo_url, date_mariage, date_conversion`,
             [
@@ -252,6 +255,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
               data.phone ?? null,
               data.email ?? null,
               data.birth_date ?? null,
+              data.annee_naissance_visible ?? true,
               sexeNorm,
               data.department ?? null,
               data.fonction ?? null,
@@ -292,6 +296,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
     phone: z.string().min(8).max(30).nullable().optional(),
     email: z.string().email().max(254).nullable().optional(),
     birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ.").nullable().optional(),
+    annee_naissance_visible: z.boolean().optional(),
     /** Sexe (M ou F) : modifiable (correction) — le matricule, lui, ne change pas. */
     sexe: z.string().max(20).nullable().optional(),
     department: z.string().min(2).max(120).nullable().optional(),
@@ -317,7 +322,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
       }
       const data = parsed.data as Record<string, unknown>;
       if (data.sexe !== undefined) data.sexe = normalizeSexe(data.sexe);
-      const keys = ["full_name", "phone", "email", "birth_date", "sexe", "department", "fonction", "poste", "cell_group", "status", "photo_url", "date_mariage", "date_conversion"].filter(
+      const keys = ["full_name", "phone", "email", "birth_date", "annee_naissance_visible", "sexe", "department", "fonction", "poste", "cell_group", "status", "photo_url", "date_mariage", "date_conversion"].filter(
         (c) => data[c] !== undefined,
       );
       if (keys.length === 0) {
@@ -327,7 +332,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
         const sets = keys.map((c, i) => `${c} = $${i + 3}`).join(", ");
         const { rows } = await db.query(
           `UPDATE members SET ${sets} WHERE id = $1 AND church_id = $2
-           RETURNING id, church_id, matricule, full_name, phone, email, birth_date, sexe,
+           RETURNING id, church_id, matricule, full_name, phone, email, birth_date, annee_naissance_visible, sexe,
                      department, fonction, poste, cell_group, status, created_at,
                      photo_url, date_mariage, date_conversion`,
           [(req.params as { id: string }).id, req.session.churchId, ...keys.map((c) => data[c])],

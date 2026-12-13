@@ -39,12 +39,15 @@ String libelleMomentChaine(MomentChaine moment) {
 /// rien quand il est libre. Le prénom est le premier mot du nom complet
 /// en base, jamais inventé.
 class CreneauPriere {
-  CreneauPriere({required this.heure, this.memberId, this.prenom = ''});
+  CreneauPriere({required this.heure, this.minute = 0, this.dureeMinutes = 60, this.rappelMinutes, this.memberId, this.prenom = ''});
 
   factory CreneauPriere.fromJson(Map<String, dynamic> json) => CreneauPriere(
         heure: json['heure'] is int
             ? json['heure'] as int
             : int.tryParse((json['heure'] ?? '').toString()) ?? 0,
+        minute: json['minute'] is int ? json['minute'] as int : int.tryParse((json['minute'] ?? '').toString()) ?? 0,
+        dureeMinutes: json['duree_minutes'] is int ? json['duree_minutes'] as int : 60,
+        rappelMinutes: json['rappel_minutes'] is int ? json['rappel_minutes'] as int : null,
         memberId: (json['member_id'] ?? '').toString().isEmpty
             ? null
             : (json['member_id'] ?? '').toString(),
@@ -52,6 +55,9 @@ class CreneauPriere {
       );
 
   final int heure;
+  final int minute;
+  final int dureeMinutes;
+  final int? rappelMinutes;
   final String? memberId;
   final String prenom;
 
@@ -69,6 +75,8 @@ class ChainePriereJour {
     required this.heuresCouvertes,
     required this.monMemberId,
     required this.creneaux,
+    this.programme,
+    this.trous = 0,
   });
 
   factory ChainePriereJour.fromJson(Map<String, dynamic> json) {
@@ -83,6 +91,14 @@ class ChainePriereJour {
           ? null
           : (json['mon_member_id'] ?? '').toString(),
       creneaux: creneaux,
+      programme: json['programme'] is Map<String, dynamic>
+          ? ProgrammeChainePriere.fromJson(json['programme'] as Map<String, dynamic>)
+          : null,
+      trous: json['suivi'] is Map<String, dynamic>
+          ? ((json['suivi'] as Map<String, dynamic>)['trous'] is List
+              ? ((json['suivi'] as Map<String, dynamic>)['trous'] as List).length
+              : 0)
+          : 0,
     );
   }
 
@@ -100,6 +116,9 @@ class ChainePriereJour {
 
   /// Les 24 créneaux, de 0 h à 23 h, dans l'ordre.
   final List<CreneauPriere> creneaux;
+  final ProgrammeChainePriere? programme;
+  final int trous;
+  int get totalCreneaux => creneaux.length;
 
   /// Le créneau du membre appelant ce jour-là, ou null.
   CreneauPriere? get monCreneau {
@@ -133,6 +152,14 @@ List<CreneauPriere> creneauxPriereDepuisReponse(Map<String, dynamic> data) {
       }
     }
   }
+  if (lignes is List && lignes.isNotEmpty && lignes.whereType<Map<String, dynamic>>().any((l) => l.containsKey('duree_minutes'))) {
+    final liste = lignes
+        .whereType<Map<String, dynamic>>()
+        .map(CreneauPriere.fromJson)
+        .toList()
+      ..sort((a, b) => (a.heure * 60 + a.minute).compareTo(b.heure * 60 + b.minute));
+    if (liste.isNotEmpty) return liste;
+  }
   return List.generate(
     nbCreneauxPriere,
     (heure) => parHeure[heure] ?? CreneauPriere(heure: heure),
@@ -144,9 +171,12 @@ int heuresCouvertesPriere(List<CreneauPriere> creneaux) =>
     creneaux.where((c) => !c.estLibre).length;
 
 /// Libellé d'un créneau, par exemple « 8 h – 9 h ».
-String libelleCreneauPriere(int heure) {
-  final suivante = (heure + 1) % 24;
-  return '$heure h – $suivante h';
+String libelleCreneauPriere(int heure, [int minute = 0, int dureeMinutes = 60]) {
+  final debut = heure * 60 + minute;
+  final fin = debut + dureeMinutes;
+  String fmt(int m) => '${(m ~/ 60) % 24} h ${m % 60 == 0 ? '' : (m % 60).toString().padLeft(2, '0')}'
+      .trim();
+  return '${fmt(debut)} – ${fmt(fin)}';
 }
 
 /// Jour en AAAA-MM-JJ, pour la demande au serveur.
@@ -219,4 +249,40 @@ String initialesDepuisPrenom(String prenom) {
   if (propre.isEmpty) return '';
   if (propre.length == 1) return propre.toUpperCase();
   return propre.substring(0, 2).toUpperCase();
+}
+
+
+/// Programme admin d'un jour, migration 054.
+class ProgrammeChainePriere {
+  const ProgrammeChainePriere({
+    this.id, required this.theme, this.but, required this.dateJour,
+    required this.heureDebut, required this.heureFin,
+    required this.dureeMinutes, required this.publie,
+    this.couverts = 0, this.total = 0, this.trous = 0,
+  });
+  factory ProgrammeChainePriere.fromJson(Map<String, dynamic> json) =>
+      ProgrammeChainePriere(
+        id: json['id']?.toString(),
+        theme: (json['theme'] ?? '').toString(),
+        but: (json['but'] ?? '').toString().isEmpty ? null : json['but'].toString(),
+        dateJour: (json['date_jour'] ?? '').toString(),
+        heureDebut: (json['heure_debut'] as num?)?.toInt() ?? 0,
+        heureFin: (json['heure_fin'] as num?)?.toInt() ?? 24,
+        dureeMinutes: (json['duree_minutes'] as num?)?.toInt() ?? 60,
+        publie: json['publie'] == true,
+        couverts: (json['couverts'] as num?)?.toInt() ?? 0,
+        total: (json['total'] as num?)?.toInt() ?? 0,
+        trous: (json['trous'] as num?)?.toInt() ?? 0,
+      );
+  final String? id;
+  final String theme;
+  final String? but;
+  final String dateJour;
+  final int heureDebut;
+  final int heureFin;
+  final int dureeMinutes;
+  final bool publie;
+  final int couverts;
+  final int total;
+  final int trous;
 }

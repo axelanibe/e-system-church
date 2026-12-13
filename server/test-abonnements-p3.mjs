@@ -208,8 +208,8 @@ async function main() {
     );
 
     await base.query(
-      `INSERT INTO codes_promo (code, type_reduction, valeur)
-       VALUES ('LANCEMENT10', 'pourcentage', 10)`,
+      `INSERT INTO codes_promo (code, type_reduction, valeur, date_fin)
+       VALUES ('LANCEMENT10', 'pourcentage', 10, CURRENT_DATE + 30)`,
     );
     const codeValide = await appel(
       'POST',

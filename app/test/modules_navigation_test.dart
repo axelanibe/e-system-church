@@ -2,7 +2,6 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/config/icones_lucide.dart';
 import 'package:esystem_church/screens/home_screen.dart';
-import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -64,8 +63,7 @@ Future<void> _pomperAccueil(WidgetTester tester) async {
 }
 
 /// Libellé d'onglet dans la barre du bas.
-Finder _onglet(String libelle) =>
-    find.descendant(of: find.byType(BarreDuBas), matching: find.text(libelle));
+Finder _onglet(String libelle) => find.byKey(ValueKey('onglet-$libelle'));
 
 void main() {
   // Lot 7 : navigation Menu, aucun tiroir, aucun hamburger.
@@ -74,12 +72,22 @@ void main() {
     await tester.tap(_onglet('Menu'));
     await tester.pump(const Duration(milliseconds: 500));
     for (var i = 0; i < 12 && find.text(entree).evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
-      await tester.pump(const Duration(milliseconds: 300));
+      final voirTout = find.textContaining('Voir tout');
+      if (voirTout.evaluate().isNotEmpty) {
+        await tester.ensureVisible(voirTout.first);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(voirTout.first);
+        await tester.pump(const Duration(milliseconds: 300));
+      } else {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
     }
-    await tester.ensureVisible(find.text(entree).first);
+    // Groupe et entrée portent parfois le même nom, l'entrée
+    // est la dernière occurrence.
+    await tester.ensureVisible(find.text(entree).last);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text(entree).first);
+    await tester.tap(find.text(entree).last);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
   }
@@ -98,13 +106,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Bible : le Menu ouvre la vraie lecture', (tester) async {
-    await ouvrirMenu(tester, 'Bible');
+  testWidgets('Bible : onglet admin, hors Menu', (tester) async {
+    await _pomperAccueil(tester);
+    await tester.tap(_onglet('Menu'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Bible'), findsNothing);
+    await tester.tap(_onglet('Bible'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Bible'), findsWidgets);
     expect(find.text('Modules de l’église'), findsNothing);
-    expect(find.byType(BackButton), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await tester.pump(const Duration(milliseconds: 500));
     expect(_onglet('Menu'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -55,9 +55,7 @@ Future<void> _pomper(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-        ),
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -119,12 +117,18 @@ void main() {
       expect(momentChaine(14), MomentChaine.apresMidi);
       expect(momentChaine(20), MomentChaine.soir);
       expect(libelleMomentChaine(MomentChaine.nuit), 'Nuit • 0 h – 6 h');
-      expect(libelleDateChaine(DateTime(2026, 11, 22)),
-          'dimanche 22 nov. 2026');
-      expect(libelleRelatifChaine(
-          DateTime(2026, 11, 22), DateTime(2026, 11, 22)), 'Aujourd’hui');
-      expect(libelleRelatifChaine(
-          DateTime(2026, 11, 23), DateTime(2026, 11, 22)), 'Demain');
+      expect(
+        libelleDateChaine(DateTime(2026, 11, 22)),
+        'dimanche 22 nov. 2026',
+      );
+      expect(
+        libelleRelatifChaine(DateTime(2026, 11, 22), DateTime(2026, 11, 22)),
+        'Aujourd’hui',
+      );
+      expect(
+        libelleRelatifChaine(DateTime(2026, 11, 23), DateTime(2026, 11, 22)),
+        'Demain',
+      );
       expect(estJourPasseChaine('2026-11-21', '2026-11-22'), isTrue);
       expect(estJourPasseChaine('2026-11-22', '2026-11-22'), isFalse);
       expect(estJourPasseChaine('2026-11-23', '2026-11-22'), isFalse);
@@ -147,21 +151,22 @@ void main() {
   });
 
   group('Écran : compteur, états, prise et libération', () {
-    testWidgets('chaîne vide : compteur 0 / 24 et état vide explicite',
-        (tester) async {
+    testWidgets('chaîne vide : compteur 0 / 24 et état vide explicite', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const ChainePriereScreen(), api);
-      expect(find.text('0 / 24 heures couvertes'), findsOneWidget);
-      expect(
-          find.text('Aucune heure couverte pour ce jour.'), findsOneWidget);
+      expect(find.text('0 / 24 créneaux couverts'), findsOneWidget);
+      expect(find.text('Aucun créneau couvert pour ce jour.'), findsOneWidget);
       expect(find.text('Aujourd’hui'), findsOneWidget);
       expect(find.text('Libre'), findsNWidgets(24));
       expect(find.text('Prendre'), findsNWidgets(24));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('3 créneaux pris : compteur, prénoms, votre créneau',
-        (tester) async {
+    testWidgets('3 créneaux pris : compteur, prénoms, votre créneau', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirChainePriere([
         CreneauPriere(heure: 2, memberId: 'demo-m-007', prenom: 'Kofi'),
@@ -169,8 +174,8 @@ void main() {
         CreneauPriere(heure: 20, memberId: 'demo-m-012', prenom: 'Yao'),
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
-      expect(find.text('3 / 24 heures couvertes'), findsOneWidget);
-      expect(find.text('Aucune heure couverte pour ce jour.'), findsNothing);
+      expect(find.text('3 / 24 créneaux couverts'), findsOneWidget);
+      expect(find.text('Aucun créneau couvert pour ce jour.'), findsNothing);
       expect(find.text('Couvert par Kofi'), findsOneWidget);
       expect(find.text('Couvert par Yao'), findsOneWidget);
       expect(find.text('Votre créneau'), findsOneWidget);
@@ -179,8 +184,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('filtre Matin : seuls les créneaux du matin',
-        (tester) async {
+    testWidgets('filtre Matin : seuls les créneaux du matin', (tester) async {
       final api = await _connecter(tester);
       api.definirChainePriere([
         CreneauPriere(heure: 2, memberId: 'demo-m-007', prenom: 'Kofi'),
@@ -196,24 +200,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('prendre un créneau : confirmation puis compteur à 1',
-        (tester) async {
+    testWidgets('prendre un créneau : un toucher, compteur à 1', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const ChainePriereScreen(), api);
-      await tester.tap(find.byKey(const Key('prendre-8')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Prendre ce créneau ?'), findsOneWidget);
-      await tester.tap(find.text('Prendre').last);
+      await tester.tap(find.byKey(const Key('prendre-8-0')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('1 / 24 heures couvertes'), findsOneWidget);
+      expect(find.text('1 / 24 créneaux couverts'), findsOneWidget);
       expect(find.text('Votre créneau'), findsOneWidget);
       expect(find.text('Créneau pris. Merci !'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('libérer son créneau : confirmation puis compteur à 2',
-        (tester) async {
+    testWidgets('libérer son créneau : un toucher, compteur à 2', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirChainePriere([
         CreneauPriere(heure: 2, memberId: 'demo-m-007', prenom: 'Kofi'),
@@ -221,20 +224,16 @@ void main() {
         CreneauPriere(heure: 20, memberId: 'demo-m-012', prenom: 'Yao'),
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
-      await tester.tap(find.byKey(const Key('liberer-8')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Libérer votre créneau ?'), findsOneWidget);
-      await tester.tap(find.text('Libérer').last);
+      await tester.tap(find.byKey(const Key('liberer-8-0')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('2 / 24 heures couvertes'), findsOneWidget);
+      expect(find.text('2 / 24 créneaux couverts'), findsOneWidget);
       expect(find.text('Votre créneau'), findsNothing);
       expect(find.text('Créneau libéré.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('jour passé : lecture seule, aucun bouton',
-        (tester) async {
+    testWidgets('jour passé : lecture seule, aucun bouton', (tester) async {
       final api = await _connecter(tester);
       final aujourdHui = DateTime.now();
       final hier = aujourdHui.subtract(const Duration(days: 1));
@@ -252,12 +251,14 @@ void main() {
     });
   });
 
-  group('Onglet Prières : chaîne de prière', () {
-    testWidgets('3e onglet : la chaîne s’ouvre depuis l’écran Prières',
-        (tester) async {
+  group('Onglet Prière : chaîne de prière', () {
+    testWidgets('3e onglet : la chaîne s’ouvre depuis l’écran Prière', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const PrieresScreen(), api);
-      expect(find.text('Demandes de prière'), findsOneWidget);
+      expect(find.text('Prière'), findsOneWidget);
+      expect(find.text('Demandes'), findsOneWidget);
       // La barre d'onglets défile : le 3e onglet est hors écran à
       // 390 px de large, il faut l'amener en vue avant le tap.
       await tester.ensureVisible(find.text('Chaîne de prière'));
@@ -267,9 +268,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('0 / 24 heures couvertes'), findsOneWidget);
-      expect(find.text('Aucune heure couverte pour ce jour.'),
-          findsOneWidget);
+      expect(find.text('0 / 24 créneaux couverts'), findsOneWidget);
+      expect(find.text('Aucun créneau couvert pour ce jour.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

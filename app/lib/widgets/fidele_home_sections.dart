@@ -5,39 +5,42 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/announcement.dart';
+import '../models/chaine_priere.dart';
 import '../models/cultes.dart';
 import '../models/fidele.dart';
-import '../screens/a_traiter_screen.dart';
-import '../screens/bible_fidele_screen.dart';
+import '../screens/activites_screen.dart';
 import '../screens/chaine_priere_screen.dart';
 import '../screens/cotisations_screen.dart';
 import '../screens/culte_detail_fidele_screen.dart';
-import '../screens/journal_screen.dart';
-import '../screens/rendez_vous_screen.dart';
-import '../screens/temoignages_screen.dart';
 import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/mode_dimanche.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/compte_rebours.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 
-/// Accueil vitrine fidèle, lot 2. Salutation, « Tu es un don de
-/// Dieu » en gris, prochain culte, verset du jour depuis la source
-/// réelle existante, actions rapides Prière du jour, Mon journal,
-/// Rendez-vous, Témoignages, activités à venir, Mon parcours, Mon
-/// église sur une ligne, annonces, ligne discrète À traiter si
-/// réelle, bouton bleu bas Donner ma cotisation. Aucun texte de
-/// prière inventé, état vide honnête. Doublons Ma Bible et
-/// Messagerie retirés, ils vivent dans les onglets et l'en-tête.
-/// Contenu seul, la coquille fidèle fournit l'écran et la barre.
-/// Un seul bouton bleu, aucun flottant, aucun hamburger.
+/// Accueil membre, lot 1. Salutation, « Tu es un don de Dieu »
+/// en haut, prochain culte, verset du jour, actions cotisation
+/// et rendez-vous seulement, Bible et Carte dans les onglets
+/// seuls, activités en cartes à glissement horizontal, chaîne
+/// de prière en carte bleu profond. Dimanche, message en haut,
+/// carte prête, culte, verset, cotisation. Aucun bouton
+/// flottant, aucune écriture superflue.
 class FideleHomeContenu extends StatefulWidget {
-  /// Titre de la section outils, gardé pour les appelants.
   final String titreOutils;
+  final ValueChanged<int>? onAllerOnglet;
 
-  const FideleHomeContenu({super.key, required this.titreOutils});
+  /// Jour de référence, réel par défaut, injecté en test.
+  final DateTime? maintenant;
+
+  const FideleHomeContenu({
+    super.key,
+    required this.titreOutils,
+    this.onAllerOnglet,
+    this.maintenant,
+  });
 
   @override
   State<FideleHomeContenu> createState() => _FideleHomeContenuState();
@@ -48,14 +51,14 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   late Future<MaCarte?> _carteFuture;
   late Future<List<Culte>> _cultesFuture;
   late Future<List<Activite>> _activitesFuture;
-  late Future<List<Announcement>> _annoncesFuture;
   late Future<VersetDuJour> _versetFuture;
-
-  /// Annonces non lues, compteur réel de la ligne À traiter.
-  int _annoncesNonLues = 0;
+  late Future<List<Announcement>> _annoncesFuture;
 
   final Map<String, bool> _rsvpParCulte = {};
   final Map<String, bool> _rsvpParActivite = {};
+
+  DateTime get _maintenant => widget.maintenant ?? DateTime.now();
+  bool get _dimanche => estDimanche(_maintenant);
 
   @override
   void initState() {
@@ -66,34 +69,25 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   void _charger() {
     final api = context.read<AppState>().api;
     _profilFuture = api.getMoi();
-    _carteFuture = api.getMaCarte();
+    _carteFuture = api
+        .getMaCarte()
+        .then<MaCarte?>((carte) => carte)
+        .catchError((_) => null);
     _cultesFuture = api.getMesCultes().then((cultes) {
-      final now = DateTime.now();
-      final aujourdHui = DateTime(now.year, now.month, now.day);
+      final jour = DateTime(
+        _maintenant.year,
+        _maintenant.month,
+        _maintenant.day,
+      );
       return cultes.where((c) {
         final date = c.date;
         if (date == null) return true;
-        final jour = DateTime(date.year, date.month, date.day);
-        return !jour.isBefore(aujourdHui);
+        return !DateTime(date.year, date.month, date.day).isBefore(jour);
       }).toList();
     });
     _activitesFuture = api.getMesActivites();
-    _annoncesFuture = api.getMesAnnonces();
     _versetFuture = chargerVersetDuJour(api);
-    _chargerNonLues();
-  }
-
-  Future<void> _chargerNonLues() async {
-    try {
-      final nonLues = await context.read<AppState>().api.getAnnoncesNonLues();
-      if (mounted) setState(() => _annoncesNonLues = nonLues);
-    } catch (_) {
-      // Sans compteur lisible, pas de ligne À traiter.
-    }
-  }
-
-  Future<void> _refresh() async {
-    setState(_charger);
+    _annoncesFuture = api.getMesAnnonces();
   }
 
   void _ouvrir(Widget ecran) {
@@ -135,135 +129,77 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _Salutation(profilFuture: _profilFuture),
-                        const TitreSectionEsc(titre: 'Prochain culte'),
-                        _ProchainCulte(
-                          future: _cultesFuture,
-                          rsvpParCulte: _rsvpParCulte,
-                          onBasculerPresence: _basculerPresence,
-                          onDetail:
-                              (culte) => _ouvrir(
-                                CulteDetailFideleScreen(culte: culte),
-                              ),
-                        ),
-                        const TitreSectionEsc(titre: 'Verset du jour'),
-                        _VersetDuJour(
-                          future: _versetFuture,
-                          onLireChapitre:
-                              () => _ouvrir(
-                                const Scaffold(body: BibleFideleScreen()),
-                              ),
-                        ),
-                        const SizedBox(height: 16),
-                        const _PriereDuJour(),
-                        TitreSectionEsc(titre: widget.titreOutils),
-                        ActionsRapidesEsc(
-                          actions: [
-                            (
-                              icone: 'heart-handshake',
-                              libelle: 'Prière du jour',
-                              onTap: () => _ouvrir(const ChainePriereScreen()),
-                            ),
-                            (
-                              icone: 'pencil',
-                              libelle: 'Mon journal',
-                              onTap: () => _ouvrir(const JournalScreen()),
-                            ),
-                            (
-                              icone: 'calendar-clock',
-                              libelle: 'Rendez-vous',
-                              onTap: () => _ouvrir(const RendezVousScreen()),
-                            ),
-                            (
-                              icone: 'mic',
-                              libelle: 'Témoignages',
-                              onTap: () => _ouvrir(const TemoignagesScreen()),
-                            ),
-                          ],
-                        ),
-                        const TitreSectionEsc(titre: 'Activités à venir'),
-                        _ActivitesAVenir(
-                          future: _activitesFuture,
-                          rsvpParActivite: _rsvpParActivite,
-                          onBasculerPresence: _basculerPresenceActivite,
-                        ),
-                        const TitreSectionEsc(titre: 'Mon parcours'),
-                        _Parcours(future: _carteFuture),
-                        const SizedBox(height: 16),
-                        _MonEglise(profilFuture: _profilFuture),
-                        const TitreSectionEsc(titre: 'Annonces'),
-                        _Annonces(future: _annoncesFuture),
-                        if (_annoncesNonLues > 0) ...[
-                          const SizedBox(height: 12),
-                          LignePlateEsc(
-                            icone: 'circle-alert',
-                            titre: 'À traiter',
-                            sousTitre:
-                                _annoncesNonLues == 1
-                                    ? '1 annonce non lue.'
-                                    : '$_annoncesNonLues annonces non lues.',
-                            fin: Container(
-                              constraints: const BoxConstraints(
-                                minWidth: 24,
-                                minHeight: 24,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: const BoxDecoration(
-                                color: PaletteEsc.bleu,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                '$_annoncesNonLues',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: PaletteEsc.blanc,
-                                ),
-                              ),
-                            ),
-                            onTap: () => _ouvrir(const ATraiterScreen()),
-                          ),
-                        ],
-                      ],
+    return RefreshIndicator(
+      onRefresh: () async => setState(_charger),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Salutation(profilFuture: _profilFuture, dimanche: _dimanche),
+                  if (_dimanche)
+                    _CartePrete(
+                      future: _carteFuture,
+                      onAllerOnglet: widget.onAllerOnglet,
                     ),
+                  const TitreSectionEsc(titre: 'Prochain culte'),
+                  _ProchainCulte(
+                    future: _cultesFuture,
+                    rsvpParCulte: _rsvpParCulte,
+                    onBasculerPresence: _basculerPresence,
+                    onDetail:
+                        (culte) =>
+                            _ouvrir(CulteDetailFideleScreen(culte: culte)),
                   ),
-                ),
-              ],
+                  const TitreSectionEsc(titre: 'Verset du jour'),
+                  _VersetDuJour(future: _versetFuture),
+                  TitreSectionEsc(titre: widget.titreOutils),
+                  ActionsRapidesEsc(
+                    actions: [
+                      (
+                        icone: 'wallet',
+                        libelle: 'Cotisation',
+                        onTap: () => _ouvrir(const CotisationsScreen()),
+                      ),
+                    ],
+                  ),
+                  const TitreSectionEsc(titre: 'Activités à venir'),
+                  _Activites(
+                    future: _activitesFuture,
+                    rsvpParActivite: _rsvpParActivite,
+                    onBasculerPresence: _basculerPresenceActivite,
+                  ),
+                  const SizedBox(height: 20),
+                  _CarteChainePriere(
+                    onTap: () => _ouvrir(const ChainePriereScreen()),
+                  ),
+                  const SizedBox(height: 20),
+                  const _PriereDuJour(),
+                  const TitreSectionEsc(titre: 'Mon parcours'),
+                  _Parcours(future: _carteFuture),
+                  const SizedBox(height: 16),
+                  _MonEglise(profilFuture: _profilFuture),
+                  const TitreSectionEsc(titre: 'Annonces'),
+                  _Annonces(future: _annoncesFuture),
+                ],
+              ),
             ),
           ),
-        ),
-        BoutonPrincipalBas(
-          label: 'Donner ma cotisation',
-          onPressed: () => _ouvrir(const CotisationsScreen()),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// Salutation, prénom réel, « Tu es un don de Dieu » en gris.
 class _Salutation extends StatelessWidget {
   final Future<FideleProfil> profilFuture;
+  final bool dimanche;
 
-  const _Salutation({required this.profilFuture});
+  const _Salutation({required this.profilFuture, required this.dimanche});
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +214,10 @@ class _Salutation extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             NomUneLigne(
-              texte: 'Bonjour${prenom.isEmpty ? '' : ', $prenom'}',
+              texte:
+                  dimanche
+                      ? 'Bon dimanche${prenom.isEmpty ? '' : ', $prenom'}'
+                      : 'Bonjour${prenom.isEmpty ? '' : ', $prenom'}',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 22,
@@ -302,7 +241,34 @@ class _Salutation extends StatelessWidget {
   }
 }
 
-/// Présence confirmée en gris, annulation en texte gris.
+/// Dimanche, carte membre prête pour le scan à l'entrée.
+/// Ouvre l'onglet Carte, aucune seconde copie de la carte.
+class _CartePrete extends StatelessWidget {
+  final Future<MaCarte?> future;
+  final ValueChanged<int>? onAllerOnglet;
+
+  const _CartePrete({required this.future, required this.onAllerOnglet});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<MaCarte?>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.data == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: LignePlateEsc(
+            icone: 'id-card',
+            titre: 'Ma carte est prête',
+            onTap: onAllerOnglet == null ? null : () => onAllerOnglet!(2),
+            separateur: false,
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _PresenceConfirmee extends StatelessWidget {
   final VoidCallback onAnnuler;
 
@@ -337,8 +303,6 @@ class _PresenceConfirmee extends StatelessWidget {
   }
 }
 
-/// Prochain culte en bloc gris, compte à rebours réel, présence
-/// en bouton secondaire gris. Sans culte, état vide honnête.
 class _ProchainCulte extends StatelessWidget {
   final Future<List<Culte>> future;
   final Map<String, bool> rsvpParCulte;
@@ -393,9 +357,12 @@ class _ProchainCulte extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '${formatDateTimeSansDecalage(culte.date)}'
-                '${culte.lieu == null || culte.lieu!.isEmpty ? '' : ' · ${culte.lieu}'}'
-                '${culte.orateur == null || culte.orateur!.isEmpty ? '' : ' · ${culte.orateur}'}',
+                [
+                  formatDateTimeSansDecalage(culte.date),
+                  if (culte.lieu != null && culte.lieu!.isNotEmpty) culte.lieu!,
+                  if (culte.orateur != null && culte.orateur!.isNotEmpty)
+                    culte.orateur!,
+                ].join(' · '),
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
@@ -422,13 +389,12 @@ class _ProchainCulte extends StatelessWidget {
   }
 }
 
-/// Verset du jour, source réelle existante, texte jamais inventé.
-/// Sans verset lisible, état vide honnête.
+/// Verset du jour, source réelle existante, texte jamais
+/// inventé. Lecture dans l'onglet Bible seul.
 class _VersetDuJour extends StatelessWidget {
   final Future<VersetDuJour> future;
-  final VoidCallback onLireChapitre;
 
-  const _VersetDuJour({required this.future, required this.onLireChapitre});
+  const _VersetDuJour({required this.future});
 
   @override
   Widget build(BuildContext context) {
@@ -466,13 +432,6 @@ class _VersetDuJour extends StatelessWidget {
                   color: PaletteEsc.texteSecondaire,
                 ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: onLireChapitre,
-                  child: const Text('Lire le chapitre'),
-                ),
-              ),
             ],
           );
         },
@@ -481,8 +440,163 @@ class _VersetDuJour extends StatelessWidget {
   }
 }
 
-/// Prière du jour, aucun texte inventé. Le vrai texte est
-/// toujours attendu de la structure, dit honnêtement.
+/// Activités en cartes à glissement horizontal, présence
+/// confirmable sur chaque carte.
+class _Activites extends StatelessWidget {
+  final Future<List<Activite>> future;
+  final Map<String, bool> rsvpParActivite;
+  final Future<void> Function(Activite activite, bool confirme)
+  onBasculerPresence;
+
+  const _Activites({
+    required this.future,
+    required this.rsvpParActivite,
+    required this.onBasculerPresence,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Activite>>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        final activites = [...(snapshot.data ?? const <Activite>[])]
+          ..sort((a, b) {
+            final da = a.date;
+            final db = b.date;
+            if (da == null && db == null) return 0;
+            if (da == null) return 1;
+            if (db == null) return -1;
+            return da.compareTo(db);
+          });
+        if (activites.isEmpty) {
+          return const EtatVideEsc(message: 'Aucune activité à venir.');
+        }
+        return SizedBox(
+          height: 176,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: activites.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) {
+              final activite = activites[i];
+              final confirme =
+                  rsvpParActivite[activite.id] ?? activite.seraiPresent;
+              return InkWell(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => ActiviteDetailScreen(activite: activite))),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                width: 260,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NomUneLigne(
+                      texte: activite.titre,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: Text(
+                        [
+                          formatDateTimeSansDecalage(activite.date),
+                          if (activite.lieu != null) activite.lieu!,
+                          if (activite.responsable != null)
+                            'Avec ${activite.responsable}',
+                        ].join(' · '),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                    ),
+                    if (confirme)
+                      _PresenceConfirmee(
+                        onAnnuler: () => onBasculerPresence(activite, false),
+                      )
+                    else
+                      BoutonSecondaireEsc(
+                        label: 'Je serai présent',
+                        onPressed: () => onBasculerPresence(activite, true),
+                      ),
+                  ],
+                ),
+              ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Chaîne de prière, carte bleu profond #0B3D91. Thème du jour
+/// et couverts quand un programme est publié, sinon titre seul.
+class _CarteChainePriere extends StatefulWidget {
+  final VoidCallback onTap;
+  const _CarteChainePriere({required this.onTap});
+  @override
+  State<_CarteChainePriere> createState() => _CarteChainePriereState();
+}
+
+class _CarteChainePriereState extends State<_CarteChainePriere> {
+  ChainePriereJour? _jour;
+  @override
+  void initState() {
+    super.initState();
+    context.read<AppState>().api.getChainePriere().then((j) {
+      if (mounted) setState(() => _jour = j);
+    }).catchError((_) {});
+  }
+  @override
+  Widget build(BuildContext context) {
+    final programme = _jour?.programme;
+    return Material(
+      color: PaletteEsc.bleuProfond,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            const IconeLucide(nom: 'flame', taille: 24, couleur: PaletteEsc.blanc),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Chaîne de prière', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold, color: PaletteEsc.blanc)),
+              if (programme != null)
+                Text('${programme.theme} · ${_jour!.heuresCouvertes}/${_jour!.totalCreneaux} couverts',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: PaletteEsc.blanc)),
+            ])),
+            if (_jour != null && _jour!.trous > 0)
+              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: PaletteEsc.blanc, borderRadius: BorderRadius.circular(999)),
+                  child: Text('${_jour!.trous}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: PaletteEsc.bleuProfond))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _PriereDuJour extends StatelessWidget {
   const _PriereDuJour();
 
@@ -516,106 +630,7 @@ class _PriereDuJour extends StatelessWidget {
 }
 
 /// Activités à venir en lignes plates, présence en gris.
-class _ActivitesAVenir extends StatelessWidget {
-  final Future<List<Activite>> future;
-  final Map<String, bool> rsvpParActivite;
-  final Future<void> Function(Activite activite, bool confirme)
-  onBasculerPresence;
 
-  const _ActivitesAVenir({
-    required this.future,
-    required this.rsvpParActivite,
-    required this.onBasculerPresence,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Activite>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        final activites = [...(snapshot.data ?? const <Activite>[])]
-          ..sort((a, b) {
-            final da = a.date;
-            final db = b.date;
-            if (da == null && db == null) return 0;
-            if (da == null) return 1;
-            if (db == null) return -1;
-            return da.compareTo(db);
-          });
-        if (activites.isEmpty) {
-          return const EtatVideEsc(message: 'Aucune activité à venir.');
-        }
-        return Column(
-          children: [
-            for (var i = 0; i < activites.length; i++) ...[
-              _LigneActivite(
-                activite: activites[i],
-                confirme:
-                    rsvpParActivite[activites[i].id] ??
-                    activites[i].seraiPresent,
-                onBasculerPresence: onBasculerPresence,
-                separateur: i < activites.length - 1,
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _LigneActivite extends StatelessWidget {
-  final Activite activite;
-  final bool confirme;
-  final Future<void> Function(Activite activite, bool confirme)
-  onBasculerPresence;
-  final bool separateur;
-
-  const _LigneActivite({
-    required this.activite,
-    required this.confirme,
-    required this.onBasculerPresence,
-    required this.separateur,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LignePlateEsc(
-          icone: 'calendar',
-          titre: activite.titre,
-          sousTitre: [
-            formatDateTimeSansDecalage(activite.date),
-            if (activite.lieu != null) activite.lieu,
-            if (activite.responsable != null) 'Avec ${activite.responsable}',
-          ].join(' · '),
-          separateur: false,
-        ),
-        if (confirme)
-          _PresenceConfirmee(
-            onAnnuler: () => onBasculerPresence(activite, false),
-          )
-        else
-          BoutonSecondaireEsc(
-            label: 'Je serai présent',
-            onPressed: () => onBasculerPresence(activite, true),
-          ),
-        const SizedBox(height: 12),
-        if (separateur)
-          const Divider(height: 1, thickness: 1, color: PaletteEsc.surface),
-      ],
-    );
-  }
-}
-
-/// Mon parcours, quatre étapes, rien d'inventé. Inscription faite
-/// dès que le membre existe, baptême fait quand une date est
-/// enregistrée, intégration et service restent à venir.
 class _Parcours extends StatelessWidget {
   final Future<MaCarte?> future;
 

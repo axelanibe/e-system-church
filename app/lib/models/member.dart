@@ -8,6 +8,7 @@ class Member {
   final String? phone;
   final String? email;
   final String? birthDate; // « AAAA-MM-JJ »
+  final bool anneeNaissanceVisible;
   /// Sexe du membre : 'M' ou 'F' (null = non précisé). Il entre dans le
   /// matricule québécois (règle +50 au mois pour les femmes).
   final String? sexe;
@@ -43,6 +44,7 @@ class Member {
     this.phone,
     this.email,
     this.birthDate,
+    this.anneeNaissanceVisible = true,
     this.sexe,
     this.department,
     this.fonction,
@@ -64,6 +66,7 @@ class Member {
         phone: json['phone'] as String?,
         email: json['email'] as String?,
         birthDate: json['birth_date'] as String?,
+        anneeNaissanceVisible: json['annee_naissance_visible'] as bool? ?? true,
         sexe: json['sexe'] as String?,
         department: json['department'] as String?,
         fonction: json['fonction'] as String?,
@@ -94,6 +97,16 @@ class Member {
   }
 
   String get statusLabel => labelForStatus(status);
+
+  /// Anniversaire affiché, jour et mois, année seulement si visible.
+  /// L'âge n'est jamais affiché.
+  String get anniversaireAffiche {
+    final d = DateTime.tryParse(birthDate ?? '');
+    if (d == null) return '—';
+    const mois = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+    final base = '${d.day} ${mois[d.month - 1]}';
+    return anneeNaissanceVisible ? '$base ${d.year}' : base;
+  }
 
   /// Statut affiché : « Ancien » quand le dernier statut riche est
   /// « ancien », sinon le statut simple. Un ancien membre est distinct

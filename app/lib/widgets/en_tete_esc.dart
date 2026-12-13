@@ -27,6 +27,9 @@ class NomUneLigne extends StatelessWidget {
   }
 }
 
+/// Texte d'une pastille compteur, plafonné à 99+.
+String texteCompteurBadge(int compteur) => compteur > 99 ? '99+' : '$compteur';
+
 /// Bouton rond gris des en-têtes. Icône Lucide grise au repos,
 /// pastille bleue avec le compteur réel quand il est positif.
 class BoutonRondGris extends StatelessWidget {
@@ -66,7 +69,7 @@ class BoutonRondGris extends StatelessWidget {
                   child: IconeLucide(
                     nom: icone,
                     taille: tailleIcone,
-                    couleur: PaletteEsc.texteSecondaire,
+                    couleur: PaletteEsc.texte,
                   ),
                 ),
               ),
@@ -80,12 +83,12 @@ class BoutonRondGris extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: PaletteEsc.bleu,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '$compteur',
+                texteCompteurBadge(compteur),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 11,
@@ -122,6 +125,84 @@ class BoutonCreationPlus extends StatelessWidget {
   }
 }
 
+/// Petit bouton flottant de création, bas droite, au dessus de la
+/// pilule de navigation. Touche 48, icône plus 22, une seule porte.
+class BoutonFlottantCreation extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final String tooltip;
+
+  const BoutonFlottantCreation({
+    super.key,
+    required this.onPressed,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: PaletteEsc.bleu,
+          shape: const CircleBorder(),
+          elevation: 4,
+          shadowColor: const Color(0x33000000),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: const SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: IconeLucide(
+                  nom: 'plus',
+                  taille: 22,
+                  couleur: PaletteEsc.blanc,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Place le bouton flottant au dessus de la pilule basse, contenu
+/// défilant dessous avec marge basse suffisante.
+class ZoneBoutonFlottantCreation extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onPressed;
+  final String tooltip;
+  final bool visible;
+
+  const ZoneBoutonFlottantCreation({
+    super.key,
+    required this.child,
+    required this.onPressed,
+    required this.tooltip,
+    this.visible = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!visible) return child;
+    final bas = MediaQuery.of(context).padding.bottom;
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          right: 20,
+          bottom: bas + 90,
+          child: BoutonFlottantCreation(tooltip: tooltip, onPressed: onPressed),
+        ),
+      ],
+    );
+  }
+}
+
 /// Action secondaire en trois points, grise.
 class BoutonPointsSecondaire extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -148,11 +229,7 @@ class BoutonPointsSecondaire extends StatelessWidget {
             height: 48,
             color: Colors.transparent,
             child: const Center(
-              child: Icon(
-                Icons.more_horiz,
-                size: 24,
-                color: PaletteEsc.texteSecondaire,
-              ),
+              child: Icon(Icons.more_horiz, size: 22, color: PaletteEsc.texte),
             ),
           ),
         ),
@@ -189,11 +266,20 @@ class BoutonPrincipalBas extends StatelessWidget {
 }
 
 /// En-tête des coquilles, lot 1. Fond blanc, nom entier sur une ligne
-/// à gauche, messagerie et cloche à droite, recherche pilule grise
+/// à gauche, scan et messagerie admin, cloche, recherche pilule grise
 /// pleine largeur, marges de 20 px. Aucun hamburger.
 class EnTeteEsc extends StatelessWidget {
   final String nom;
-  final VoidCallback onMessagerie;
+
+  /// Messagerie en en-tête, admin seulement. Le membre a
+  /// l'onglet Clavardage, aucune seconde porte ici.
+  final VoidCallback? onMessagerie;
+
+  /// Scan en en-tête, admin seulement. Mène à Cultes,
+  /// segment Présences, où vit l'action scanner.
+  final VoidCallback? onScan;
+  final VoidCallback? onRendezVous;
+  final int rendezVousEnAttente;
   final VoidCallback onNotifications;
   final VoidCallback onRecherche;
   final int messagesNonLus;
@@ -203,7 +289,10 @@ class EnTeteEsc extends StatelessWidget {
   const EnTeteEsc({
     super.key,
     required this.nom,
-    required this.onMessagerie,
+    this.onMessagerie,
+    this.onScan,
+    this.onRendezVous,
+    this.rendezVousEnAttente = 0,
     required this.onNotifications,
     required this.onRecherche,
     this.messagesNonLus = 0,
@@ -236,13 +325,32 @@ class EnTeteEsc extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  BoutonRondGris(
-                    icone: 'messenger',
-                    tooltip: 'Messagerie',
-                    compteur: messagesNonLus,
-                    onPressed: onMessagerie,
-                  ),
-                  const SizedBox(width: 8),
+                  if (onScan != null) ...[
+                    BoutonRondGris(
+                      icone: 'scan-line',
+                      tooltip: 'Scanner',
+                      onPressed: onScan,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (onMessagerie != null) ...[
+                    BoutonRondGris(
+                      icone: 'messenger',
+                      tooltip: 'Messagerie',
+                      compteur: messagesNonLus,
+                      onPressed: onMessagerie,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (onRendezVous != null) ...[
+                    BoutonRondGris(
+                      icone: 'calendar-clock',
+                      tooltip: 'Rendez-vous',
+                      compteur: rendezVousEnAttente,
+                      onPressed: onRendezVous,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   BoutonRondGris(
                     icone: 'bell',
                     tooltip: 'Notifications',

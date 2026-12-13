@@ -309,7 +309,6 @@ class _MembresScreenState extends State<MembresScreen> {
               LignePlateEsc(
                 icone: 'users',
                 titre: 'Visiteurs',
-                separateur: false,
                 onTap: () => Navigator.of(sheetContext).pop('visiteurs'),
               ),
           ],
@@ -401,7 +400,7 @@ class _MembresScreenState extends State<MembresScreen> {
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
         children: [
           RecherchePiluleEsc(
             controller: _recherche,

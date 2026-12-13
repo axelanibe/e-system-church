@@ -124,7 +124,7 @@ void main() {
       expect(find.text('Koffi Yao'), findsOneWidget);
       expect(find.text('Matricule : GD-001'), findsOneWidget);
       // Lot 6 : impression revenue ici seulement.
-      expect(find.text('Tout imprimer'), findsOneWidget);
+      expect(find.byIcon(Icons.print_outlined), findsOneWidget);
       await tester.pageBack();
       await tester.pump();
       expect(find.text('Ouvrir l’écran'), findsOneWidget);

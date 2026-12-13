@@ -17,17 +17,17 @@ import 'prieres_screen.dart';
 import 'rendez_vous_admin_screen.dart';
 import 'transferts_screen.dart';
 
-/// Un élément réel à traiter. Le poids est sa part du compteur
-/// partagé cloche, Menu et accueil. Chaque élément mène à son
-/// écran réel. Aucun élément inventé.
-class ElementATraiter {
+/// Une notification réelle. Le poids est sa part du compteur
+/// de la cloche en en-tête. Chaque notification mène à son
+/// écran réel. Aucune notification inventée.
+class ElementNotification {
   final String icone;
   final String titre;
   final String sousTitre;
   final int poids;
   final Widget Function() ecran;
 
-  const ElementATraiter({
+  const ElementNotification({
     required this.icone,
     required this.titre,
     required this.sousTitre,
@@ -36,7 +36,7 @@ class ElementATraiter {
   });
 }
 
-/// Charge les éléments à traiter depuis les API réelles lisibles
+/// Charge les notifications depuis les API réelles lisibles
 /// pour le rôle. Chaque source échoue seule, sans inventer.
 /// Fidèle : annonces non lues, compteur réel du serveur.
 /// Admin mère et annexe : transferts à décider, rattachements
@@ -45,12 +45,12 @@ class ElementATraiter {
 /// de l'expiration ou expiré, présences d'un culte passé récent
 /// sans aucun pointage, caisse du mois terminé non clôturée
 /// quand il y a eu des mouvements.
-Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
+Future<List<ElementNotification>> chargerNotifications(AppState state) async {
   final api = state.api;
 
   // Sources en parallèle, chacune échoue seule sans inventer.
-  Future<List<ElementATraiter>> source(
-    Future<List<ElementATraiter>> Function() charger,
+  Future<List<ElementNotification>> source(
+    Future<List<ElementNotification>> Function() charger,
   ) async {
     try {
       return await charger();
@@ -64,7 +64,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
       final nonLues = await api.getAnnoncesNonLues();
       if (nonLues <= 0) return const [];
       return [
-        ElementATraiter(
+        ElementNotification(
           icone: 'megaphone',
           titre: 'Annonces non lues',
           sousTitre:
@@ -78,7 +78,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
     });
   }
 
-  final sources = <Future<List<ElementATraiter>>>[];
+  final sources = <Future<List<ElementNotification>>>[];
 
   if (state.isAdmin) {
     sources.add(
@@ -86,7 +86,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
         final transferts = await api.getTransferts();
         return [
           for (final t in transferts.aTraiter)
-            ElementATraiter(
+            ElementNotification(
               icone: 'route',
               titre: 'Transfert de ${t.membreNom}',
               sousTitre:
@@ -104,7 +104,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
           return [
             for (final r in rattachements.recues)
               if (r.status == 'en_attente')
-                ElementATraiter(
+                ElementNotification(
                   icone: 'network',
                   titre: 'Rattachement de ${r.egliseNom}',
                   sousTitre: '${r.egliseCode}, demande en attente de décision.',
@@ -120,7 +120,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
         return [
           for (final d in demandes)
             if (d.status == 'en_attente')
-              ElementATraiter(
+              ElementNotification(
                 icone: 'user-check',
                 titre: 'Liaison de ${d.userNom}',
                 sousTitre:
@@ -137,7 +137,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
         return [
           for (final r in rendezVous)
             if (r.statut == 'en_attente')
-              ElementATraiter(
+              ElementNotification(
                 icone: 'calendar-clock',
                 titre: 'Rendez-vous de ${r.membreNom ?? 'un membre'}',
                 sousTitre: '${r.dateSouhaitee} · ${r.motif}, en attente.',
@@ -154,7 +154,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
           return const [];
         }
         return [
-          ElementATraiter(
+          ElementNotification(
             icone: 'credit-card',
             titre: 'Mon abonnement',
             sousTitre:
@@ -176,7 +176,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
         return [
           for (final p in prieres)
             if (p.statut == 'nouvelle')
-              ElementATraiter(
+              ElementNotification(
                 icone: 'flame',
                 titre: 'Prière de ${p.demandeurNom ?? 'un membre'}',
                 sousTitre:
@@ -206,13 +206,13 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
                 return ecart >= 1 && ecart <= 7;
               }).toList()
               ..sort((a, b) => b.date!.compareTo(a.date!));
-        final elements = <ElementATraiter>[];
+        final elements = <ElementNotification>[];
         for (final culte in passes.take(3)) {
           try {
             final presences = await api.getPresences(culteId: culte.id);
             if (presences.isEmpty) {
               elements.add(
-                ElementATraiter(
+                ElementNotification(
                   icone: 'calendar-check',
                   titre: 'Présences à saisir',
                   sousTitre:
@@ -248,7 +248,7 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
           return const [];
         }
         return [
-          ElementATraiter(
+          ElementNotification(
             icone: 'wallet',
             titre: 'Caisse à clôturer',
             sousTitre:
@@ -266,50 +266,51 @@ Future<List<ElementATraiter>> chargerATraiter(AppState state) async {
 }
 
 /// Compteur réel partagé, somme des poids des éléments.
-int compteurATraiter(List<ElementATraiter> elements) =>
+int compteurNotifications(List<ElementNotification> elements) =>
     elements.fold(0, (total, e) => total + e.poids);
 
-/// Écran dédié À traiter, lot 5. Ouvert depuis la cloche avec
-/// pastille et depuis le Menu avec compteur. Contenu réel
-/// seulement, état vide honnête.
-class ATraiterScreen extends StatefulWidget {
-  const ATraiterScreen({super.key});
+/// Liste des notifications. Ouverte seulement depuis la cloche
+/// en en-tête, avec sa pastille réelle. Contenu réel seulement,
+/// état vide honnête.
+class ListeNotificationsScreen extends StatefulWidget {
+  const ListeNotificationsScreen({super.key});
 
   @override
-  State<ATraiterScreen> createState() => _ATraiterScreenState();
+  State<ListeNotificationsScreen> createState() =>
+      _ListeNotificationsScreenState();
 }
 
-class _ATraiterScreenState extends State<ATraiterScreen> {
-  late Future<List<ElementATraiter>> _future;
+class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
+  late Future<List<ElementNotification>> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = chargerATraiter(context.read<AppState>());
+    _future = chargerNotifications(context.read<AppState>());
   }
 
   void _rafraichir() {
-    setState(() => _future = chargerATraiter(context.read<AppState>()));
+    setState(() => _future = chargerNotifications(context.read<AppState>()));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('À traiter')),
-      body: FutureBuilder<List<ElementATraiter>>(
+      appBar: AppBar(title: const Text('Notifications')),
+      body: FutureBuilder<List<ElementNotification>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const AppLoading();
           }
-          final elements = snapshot.data ?? const <ElementATraiter>[];
+          final elements = snapshot.data ?? const <ElementNotification>[];
           if (elements.isEmpty) {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
-                  'Rien à traiter',
+                  'Aucune notification',
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 16,
@@ -355,7 +356,7 @@ class _ATraiterScreenState extends State<ATraiterScreen> {
   }
 }
 
-/// Annonces du fidèle, ouvertes depuis À traiter. Liste réelle,
+/// Annonces du fidèle, ouvertes depuis les notifications. Liste réelle,
 /// lecture marque l'annonce lue côté serveur.
 class _AnnoncesFideleScreen extends StatefulWidget {
   const _AnnoncesFideleScreen();
@@ -416,7 +417,7 @@ class _AnnoncesFideleScreenState extends State<_AnnoncesFideleScreen> {
           if (annonces.isEmpty) {
             return const Center(
               child: Text(
-                'Rien à traiter',
+                'Aucune notification',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 16,

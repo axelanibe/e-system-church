@@ -68,6 +68,14 @@ const profilSchema = z.object({
   phone: z.string().min(8).max(30).optional(),
   email: z.string().email().max(254).optional(),
   city: z.string().min(2).max(120).optional(),
+  nom_temple: z.string().max(200).optional(),
+  temple_reduit: z.string().max(60).optional(),
+  abreviation: z.string().max(30).optional(),
+  commune: z.string().max(120).optional(),
+  pays: z.string().regex(/^[A-Z]{2}$/).optional(),
+  country: z.string().max(120).optional(),
+  prefere_temple_reduit: z.boolean().optional(),
+  modele_financier: z.enum(["sycebnl","canada_t3010","france_comptes","royaume_uni_annual_return","etats_unis_eglise","generique"]).optional(),
 });
 
 const egliseActiveSchema = z.object({
@@ -159,7 +167,8 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
       const { rows } = await db.query(
         `SELECT id, code, name, city, country, address, phone, email, status,
                 logo_url, banniere_url, couleur_principale, devise, fuseau_horaire,
-                description, horaires_cultes
+                description, horaires_cultes, nom_temple, temple_reduit,
+                abreviation, commune, pays, prefere_temple_reduit, modele_financier
            FROM churches WHERE code = $1`,
         [code],
       );
@@ -244,6 +253,8 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         "phone",
         "email",
         "city",
+        "nom_temple", "temple_reduit", "abreviation", "commune", "pays",
+        "country", "prefere_temple_reduit", "modele_financier",
       ];
       const keys = columns.filter((c) => data[c] !== undefined);
       if (keys.length === 0) {
@@ -254,9 +265,10 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         const values: unknown[] = [churchId, ...keys.map((c) => data[c])];
         const { rows } = await db.query(
           `UPDATE churches SET ${sets} WHERE id = $1 RETURNING
-             id, code, name, city, country, address, phone, email, status,
+             id, code, code_fidele, name, parent_church_id, city, country, address, phone, email, status,
              logo_url, banniere_url, couleur_principale, devise, fuseau_horaire,
-             description, horaires_cultes`,
+             description, horaires_cultes, nom_temple, temple_reduit,
+             abreviation, commune, pays, prefere_temple_reduit, modele_financier`,
           values,
         );
         if (rows.length === 0) {

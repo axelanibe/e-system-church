@@ -301,6 +301,43 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
     },
   });
 
+  registerCrud(app, db, {
+    base: "/tribus", table: "tribus",
+    columns: ["nom", "responsable_member_id"],
+    createSchema: z.object({ nom: z.string().min(2).max(120), responsable_member_id: uuid.optional() }),
+    readRoles: READ_ALL, writeRoles: WRITE_STD, audit: "tribu", searchColumn: "nom",
+    validate: async (db2, churchId, data) => {
+      if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
+        return "Le responsable n'appartient pas à votre église.";
+      }
+      return null;
+    },
+  });
+  registerCrud(app, db, {
+    base: "/membre-familles", table: "membre_familles",
+    columns: ["member_id", "famille_id"],
+    createSchema: z.object({ member_id: uuid, famille_id: uuid }),
+    readRoles: READ_ALL, writeRoles: WRITE_STD, audit: "membre_famille",
+    filters: { member_id: "member_id", famille_id: "famille_id" },
+    validate: async (db2, churchId, data) => {
+      if (!(await memberInChurch(db2, churchId, data.member_id as string))) return "Ce membre n'appartient pas à votre église.";
+      if (!(await existsInChurch(db2, "familles", churchId, data.famille_id as string))) return "Famille introuvable dans votre église.";
+      return null;
+    },
+  });
+  registerCrud(app, db, {
+    base: "/membre-tribus", table: "membre_tribus",
+    columns: ["member_id", "tribu_id"],
+    createSchema: z.object({ member_id: uuid, tribu_id: uuid }),
+    readRoles: READ_ALL, writeRoles: WRITE_STD, audit: "membre_tribu",
+    filters: { member_id: "member_id", tribu_id: "tribu_id" },
+    validate: async (db2, churchId, data) => {
+      if (!(await memberInChurch(db2, churchId, data.member_id as string))) return "Ce membre n'appartient pas à votre église.";
+      if (!(await existsInChurch(db2, "tribus", churchId, data.tribu_id as string))) return "Tribu introuvable dans votre église.";
+      return null;
+    },
+  });
+
   // -- Changement de statut d'un membre (écrit l'historique + met à jour
   //    members.status avec le statut simple correspondant). -----------------
   const statutSchema = z.object({

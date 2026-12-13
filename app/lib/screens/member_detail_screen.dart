@@ -471,11 +471,22 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
               );
             },
           ),
+          if (_member.photoUrl == null || _member.birthDate == null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_add_alt_outlined, size: 22),
+              title: const Text('Compléter le profil'),
+              subtitle: Text(_member.photoUrl == null && _member.birthDate == null
+                  ? 'Photo et date de naissance manquantes, facultatif'
+                  : _member.photoUrl == null
+                      ? 'Photo manquante, facultatif'
+                      : 'Date de naissance manquante, facultatif'),
+            ),
           const TitreSectionEsc(titre: 'Informations'),
           _ligneInfo('Matricule', _member.matricule),
           _ligneInfo('Téléphone', _member.phone),
           _ligneInfo('E-mail', _member.email),
-          _ligneInfo('Date de naissance', _dateAffichee(_member.birthDate)),
+          _ligneInfo('Anniversaire', _member.anniversaireAffiche),
           _ligneInfo('Fonction', _member.fonctionAffichee),
           _ligneInfo('Poste', _member.poste),
           _ligneInfo('Cellule', _member.cellGroup),

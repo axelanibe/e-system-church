@@ -6,25 +6,31 @@ import '../config/icones_lucide.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_bottom_bar.dart';
+import '../widgets/church_avatar.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
+import 'bible_fidele_screen.dart';
 import 'cultes_screen.dart';
 import 'dashboard_screen.dart';
 import 'finances_screen.dart';
 import 'membres_screen.dart';
 import 'menu_admin_screen.dart';
 import 'messagerie_liste_screen.dart';
-import 'a_traiter_screen.dart';
+import 'liste_notifications_screen.dart';
 import 'recherche_globale_screen.dart';
+import 'rendez_vous_admin_screen.dart';
 
-/// Coquille mère et annexe, lot 1. Cinq onglets, Accueil, Membres,
-/// Cultes, Finances, Menu. Aucun hamburger, aucun bouton flottant.
-/// En-tête blanc, nom entier de l'église sur une ligne, messagerie
-/// et cloche avec compteurs réels, recherche pilule pleine largeur.
-/// L'assistant vit dans le Menu et dans la recherche. Écrans larges,
-/// rail latéral avec les mêmes cinq destinations.
+/// Coquille mère et annexe, lot 1. Six onglets, Accueil, Membres,
+/// Cultes, Finances, Bible, Menu. Aucun hamburger, aucun bouton
+/// flottant. En-tête blanc, nom entier sur une ligne, scan,
+/// messagerie et cloche avec compteurs réels, recherche pilule.
+/// L'assistant vit dans le Menu et dans la recherche. Écrans
+/// larges, rail latéral, mêmes destinations, libellé actif seul.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Jour de référence, réel par défaut, injecté en test.
+  final DateTime? maintenant;
+
+  const HomeScreen({super.key, this.maintenant});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -33,7 +39,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
   int _messagesNonLus = 0;
-  int _aTraiter = 0;
+  int _notifications = 0;
+  int _rendezVousEnAttente = 0;
 
   final ValueNotifier<DemandeOngletMembres?> _demandeOngletMembres =
       ValueNotifier(null);
@@ -70,11 +77,18 @@ class _HomeScreenState extends State<HomeScreen> {
       // Sans messagerie lisible, pas de pastille.
     }
     try {
-      final elements = await chargerATraiter(context.read<AppState>());
+      final elements = await chargerNotifications(context.read<AppState>());
       if (!mounted) return;
-      setState(() => _aTraiter = compteurATraiter(elements));
+      setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
+    }
+    try {
+      final rdv = await api.getRendezVousAdmin(statut: 'en_attente');
+      if (!mounted) return;
+      setState(() => _rendezVousEnAttente = rdv.length);
+    } catch (_) {
+      // Sans rendez-vous lisibles, pas de pastille.
     }
   }
 
@@ -109,10 +123,13 @@ class _HomeScreenState extends State<HomeScreen> {
       case 3:
         return FinancesScreen(key: cle);
       case 4:
+        return BibleFideleScreen(key: cle);
+      case 5:
         return MenuAdminScreen(key: cle);
       default:
         return DashboardScreen(
           key: cle,
+          maintenant: widget.maintenant,
           onAller: _aller,
           onAllerMembres: _allerMembres,
           onAllerCultes: _allerCultes,
@@ -158,6 +175,11 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'Finances',
       ),
       NavigationDestination(
+        icon: IconeLucide(nom: 'book-open', taille: 24),
+        selectedIcon: IconeLucide(nom: 'book-open', taille: 24),
+        label: 'Bible',
+      ),
+      NavigationDestination(
         icon: IconeLucide(nom: 'layout-dashboard', taille: 24),
         selectedIcon: IconeLucide(nom: 'layout-dashboard', taille: 24),
         label: 'Menu',
@@ -169,6 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
+        extendBody: true,
         backgroundColor: PaletteEsc.blanc,
         body: Row(
           children: [
@@ -176,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
               NavigationRail(
                 selectedIndex: courant,
                 onDestinationSelected: _aller,
-                labelType: NavigationRailLabelType.all,
+                labelType: NavigationRailLabelType.selected,
                 destinations: [
                   for (final d in destinations)
                     NavigationRailDestination(
@@ -190,11 +213,15 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 children: [
                   EnTeteEsc(
-                    nom: state.church?.name ?? 'e-System Church',
+                    nom: state.church?.nomAffiche ?? 'e-System Church',
                     messagesNonLus: _messagesNonLus,
-                    notificationsNonLues: _aTraiter,
+                    notificationsNonLues: _notifications,
+                    onScan: () => _allerCultes(1),
                     onMessagerie: () => _ouvrir(const MessagerieListeScreen()),
-                    onNotifications: () => _ouvrir(const ATraiterScreen()),
+                    onRendezVous: () => _ouvrir(const RendezVousAdminScreen()),
+                    rendezVousEnAttente: _rendezVousEnAttente,
+                    onNotifications:
+                        () => _ouvrir(const ListeNotificationsScreen()),
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
@@ -211,6 +238,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   destinations: destinations,
                   selectedIndex: courant,
                   onDestinationSelected: _aller,
+                  avatarMenu: ChurchAvatar(
+                    church: state.church,
+                    radius: 15,
+                    couleurRepli: PaletteEsc.bleu,
+                  ),
                 ),
       ),
     );

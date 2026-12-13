@@ -6,7 +6,7 @@ import '../config/icones_lucide.dart';
 import '../models/cultes.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import 'a_traiter_screen.dart';
+import 'liste_notifications_screen.dart';
 import 'cotisations_screen.dart';
 import 'finances_screen.dart';
 
@@ -65,6 +65,10 @@ String reponseAssistant(String question, {Culte? prochainCulte}) {
   }
   if (normalisee.contains('camp')) {
     return 'Pour le moment, aucun camp n’est affiché dans Mes camps.';
+  }
+  if (normalisee.contains('notification')) {
+    return 'Vos notifications sont regroupées derrière la cloche '
+        'en en-tête, avec leur compteur réel.';
   }
   if (normalisee.contains('cotisation')) {
     return 'Retrouvez vos cotisations dans Mes cotisations.';
@@ -191,12 +195,12 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
       ),
     ] else ...[
       _QuestionReponse(
-        question: 'Que dois-je traiter ?',
+        question: 'Quelles sont mes notifications ?',
         reponse:
-            'Les éléments en attente sont regroupés dans '
-            'À traiter, avec leur compteur réel.',
-        ouvrir: () => const ATraiterScreen(),
-        ouvrirLabel: 'Ouvrir À traiter',
+            'Vos notifications sont regroupées derrière la cloche '
+            'en en-tête, avec leur compteur réel.',
+        ouvrir: () => const ListeNotificationsScreen(),
+        ouvrirLabel: 'Voir mes notifications',
       ),
       const _QuestionReponse(
         question: 'Où sont les finances ?',

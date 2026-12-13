@@ -140,7 +140,8 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
           `SELECT code, type_reduction, valeur FROM codes_promo
             WHERE upper(code) = $1 AND actif = true
               AND (date_debut IS NULL OR date_debut <= CURRENT_DATE)
-              AND (date_fin IS NULL OR date_fin >= CURRENT_DATE)`,
+              AND date_fin IS NOT NULL AND date_fin >= CURRENT_DATE
+              AND (utilisations_max IS NULL OR utilisations < utilisations_max)`,
           [code.trim().toUpperCase()],
         );
         if (rows.length === 0) {
@@ -157,7 +158,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
         const totalAvant = TARIFS[duree_annees];
         const totalApres =
           promo.type_reduction === "pourcentage"
-            ? Math.round(totalAvant * (1 - promo.valeur / 100))
+            ? Math.round(totalAvant * (1 - Math.min(100, promo.valeur) / 100))
             : Math.max(0, totalAvant - promo.valeur);
         return reply.send({
           valide: true,
@@ -172,4 +173,15 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
       }
     },
   );
+  app.get("/moi/abonnement/factures",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT id, numero, montant_fcfa, duree_annees, statut, code_promo, created_at
+             FROM factures_abonnement WHERE church_id = $1
+            ORDER BY created_at DESC`, [req.session.churchId]);
+        return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
 }

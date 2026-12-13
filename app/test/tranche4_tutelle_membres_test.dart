@@ -75,7 +75,7 @@ void main() {
     ) async {
       await tester.pumpWidget(const MaterialApp(home: RegisterFideleScreen()));
       expect(find.text('Code de l’église'), findsOneWidget);
-      expect(find.text('ESC-F-1234'), findsOneWidget);
+      expect(find.text('ESC-F-1234 ou ESC-T-1234'), findsOneWidget);
       expect(find.text('Rejoindre'), findsOneWidget);
     });
   });
