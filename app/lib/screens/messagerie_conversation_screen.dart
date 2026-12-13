@@ -528,10 +528,10 @@ class _MessagerieConversationScreenState
               color: PaletteEsc.surface,
               child: const Row(
                 children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  IconeLucide(
+                    nom: 'wifi-off',
+                    taille: 14,
+                    couleur: PaletteEsc.texteSecondaire,
                   ),
                   SizedBox(width: 8),
                   Text('Reconnexion…', style: TextStyle(fontSize: 12)),

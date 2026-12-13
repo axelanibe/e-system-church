@@ -294,6 +294,38 @@ void main() {
       await service.deconnecter();
     });
 
+    test(
+      'échec de connexion : erreur avalée et reconnexion programmée',
+      () async {
+        final canaux = <_CanalFaux>[];
+        final service = MessagerieTempsReel(
+          baseUrl: 'https://faux.local',
+          jeton: () => 'faux-jeton',
+          fabriqueCanal: (uri) {
+            final canal = _CanalFaux(erreurConnexion: canaux.isEmpty);
+            canaux.add(canal);
+            return canal;
+          },
+        );
+        final etats = <bool>[];
+        service.connecte.listen(etats.add);
+        service.abonner('c1');
+        service.connecter();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(service.estConnecte, isFalse);
+        expect(etats, [false]);
+        expect(canaux.single.envoyes, isEmpty);
+        await Future<void>.delayed(
+          const Duration(seconds: 1, milliseconds: 200),
+        );
+        expect(canaux.length, 2);
+        expect(service.estConnecte, isTrue);
+        expect(etats, [false, true]);
+        expect(canaux[1].envoyes.single, contains('subscribe'));
+        await service.deconnecter();
+      },
+    );
+
     test('fermeture 1008 : pas de reconnexion', () async {
       final canaux = <_CanalFaux>[];
       final service = MessagerieTempsReel(
@@ -496,9 +528,17 @@ class _CanalFaux extends StreamChannelMixin<dynamic>
   final _sortant = StreamController<String>();
   final List<String> envoyes = [];
 
-  _CanalFaux() {
+  _CanalFaux({bool erreurConnexion = false})
+    : _ready =
+          erreurConnexion
+              ? Future<void>.error(
+                WebSocketChannelException('Failed host lookup: faux.local'),
+              )
+              : Future<void>.value() {
     _sortant.stream.listen(envoyes.add);
   }
+
+  final Future<void> _ready;
 
   void recevoir(String trame) => _entrant.add(trame);
 
@@ -526,7 +566,7 @@ class _CanalFaux extends StreamChannelMixin<dynamic>
   String? get closeReason => null;
 
   @override
-  Future<void> get ready => Future.value();
+  Future<void> get ready => _ready;
 }
 
 class _PuitsFaux implements WebSocketSink {

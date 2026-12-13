@@ -59,6 +59,7 @@ class MessagerieTempsReel {
   bool get estConnecte => _connecte;
 
   WebSocketChannel? _canal;
+  StreamSubscription<dynamic>? _abonnementCanal;
   bool _connecte = false;
   bool _ferme = false;
 
@@ -97,23 +98,54 @@ class MessagerieTempsReel {
     WebSocketChannel canal;
     try {
       canal = _fabriqueCanal(urlWebSocket(baseUrl, jeton()));
-    } catch (_) {
+    } catch (erreur) {
+      debugPrint('[Messagerie] Connexion WebSocket impossible : $erreur');
+      if (!_ferme) _etatController.add(false);
       _programmerReconnexion();
       return;
     }
     _canal = canal;
-    canal.stream.listen(
+    _abonnementCanal = canal.stream.listen(
       _recevoir,
-      onError: (_) => _perdreConnexion(),
-      onDone: () => _perdreConnexion(codeFermeture: canal.closeCode),
+      onError: (Object erreur) {
+        debugPrint('[Messagerie] Flux WebSocket en erreur : $erreur');
+        _perdreConnexion(canal);
+      },
+      onDone: () => _perdreConnexion(canal, codeFermeture: canal.closeCode),
       cancelOnError: true,
     );
-    _connecte = true;
-    _tentative = 0;
-    _etatController.add(true);
-    for (final conversationId in _abonnements) {
-      _envoyerAbonnement(conversationId);
-    }
+    // Le constructeur du canal rend la main avant l'ouverture réelle.
+    // Un DNS impossible, un refus réseau ou une poignée de main ratée
+    // arrivent sur `ready`, pas forcément sur le flux. Sans écoute,
+    // cette erreur devient une exception asynchrone non rattrapée et
+    // peut faire échouer l'écran. On ne déclare donc la connexion
+    // ouverte qu'après `ready`, et toute erreur part en reconnexion
+    // propre avec repli HTTP côté écran.
+    canal.ready.then(
+      (_) {
+        if (_ferme || !identical(_canal, canal)) return;
+        _connecte = true;
+        _tentative = 0;
+        _etatController.add(true);
+        for (final conversationId in _abonnements) {
+          _envoyerAbonnement(conversationId);
+        }
+      },
+      onError: (Object erreur) {
+        debugPrint('[Messagerie] Connexion WebSocket impossible : $erreur');
+        _perdreConnexion(canal, codeFermeture: canal.closeCode);
+      },
+    );
+    // Une écriture ou une fermeture ratée peut aussi terminer le
+    // puits en erreur. L'écouter évite une seconde exception
+    // asynchrone non rattrapée pour la même coupure.
+    canal.sink.done.then(
+      (_) {},
+      onError: (Object erreur) {
+        debugPrint('[Messagerie] Écriture WebSocket impossible : $erreur');
+        _perdreConnexion(canal, codeFermeture: canal.closeCode);
+      },
+    );
   }
 
   /// S'abonne à une conversation : ses nouveaux messages arrivent sur
@@ -171,10 +203,16 @@ class MessagerieTempsReel {
     }
   }
 
-  void _perdreConnexion({int? codeFermeture}) {
-    if (!_connecte && _canal == null) return;
+  void _perdreConnexion(WebSocketChannel canal, {int? codeFermeture}) {
+    // `ready`, le flux et le puits peuvent signaler la même coupure.
+    // Seul le premier signal du canal courant compte, les suivants
+    // sont ignorés pour ne pas empiler les reconnexions.
+    if (!identical(_canal, canal)) return;
     _connecte = false;
     _canal = null;
+    final abonnement = _abonnementCanal;
+    _abonnementCanal = null;
+    unawaited(abonnement?.cancel() ?? Future<void>.value());
     if (codeFermeture == 1008) {
       // Jeton invalide ou rôle refusé : le serveur l'a dit, toute
       // reconnexion serait vouée à l'échec, on ne reprogramme rien.
@@ -190,7 +228,7 @@ class MessagerieTempsReel {
   }
 
   void _programmerReconnexion() {
-    if (_refusAuthentification) return;
+    if (_ferme || _refusAuthentification) return;
     _minuteurReconnexion?.cancel();
     _tentative++;
     _minuteurReconnexion = Timer(
@@ -204,13 +242,21 @@ class MessagerieTempsReel {
     _ferme = true;
     _minuteurReconnexion?.cancel();
     _minuteurReconnexion = null;
+    final canal = _canal;
+    _canal = null;
+    final abonnement = _abonnementCanal;
+    _abonnementCanal = null;
+    _connecte = false;
     try {
-      await _canal?.sink.close();
+      await abonnement?.cancel();
+    } catch (_) {
+      // Abonnement déjà terminé.
+    }
+    try {
+      await canal?.sink.close();
     } catch (_) {
       // Canal déjà fermé.
     }
-    _canal = null;
-    _connecte = false;
     await _messagesController.close();
     await _etatController.close();
   }

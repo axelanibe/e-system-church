@@ -169,6 +169,9 @@ void main() {
 
   group('Retraits finaux lot 7', () {
     test('écrans morts supprimés, aucun appel vivant', () {
+      // Les 10 fichiers supprimés par la refonte. La poussée par
+      // instantané ne supprime rien côté distant, ce test garde la
+      // suppression complète, écrans et tiroirs.
       for (final fichier in [
         'modules_screen.dart',
         'campagnes_screen.dart',
@@ -177,9 +180,17 @@ void main() {
         'consultations_screen.dart',
         'qualite_bascule_screen.dart',
         'whatsapp_screen.dart',
+        'finances_completes_screen.dart',
       ]) {
         expect(
           File('lib/screens/$fichier').existsSync(),
+          isFalse,
+          reason: fichier,
+        );
+      }
+      for (final fichier in ['short_drawer.dart', 'tiroir_fidele.dart']) {
+        expect(
+          File('lib/widgets/$fichier').existsSync(),
           isFalse,
           reason: fichier,
         );
@@ -198,6 +209,9 @@ void main() {
         'ConsultationsScreen',
         'QualiteBasculeScreen',
         'WhatsappScreen',
+        'ContenuFinancesCompletes',
+        'TiroirCourt',
+        'TiroirFidele',
       ]) {
         expect(sources.contains(classe), isFalse, reason: classe);
       }
