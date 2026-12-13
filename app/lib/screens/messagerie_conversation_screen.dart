@@ -8,7 +8,10 @@ import '../models/messagerie.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../services/messagerie_temps_reel.dart';
 import '../state/app_state.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
+import 'compte_lot7_screens.dart';
 import 'messagerie_signalement.dart';
 
 /// Une conversation (T-Msg-1, spécification §6).
@@ -61,10 +64,15 @@ class _MessagerieConversationScreenState
   Timer? _minuteurRepli;
   bool _connecte = false;
 
+  /// Détail chargé pour le blocage (lot 7) : participants et état
+  /// de mon blocage en conversation directe.
+  ConversationMessagerie? _detail;
+
   @override
   void initState() {
     super.initState();
     _monMembreId = widget.monMembreId;
+    _chargerDetail();
     _charger();
     _demarrerTempsReel();
   }
@@ -78,6 +86,108 @@ class _MessagerieConversationScreenState
     _saisieController.dispose();
     _defilementController.dispose();
     super.dispose();
+  }
+
+  Future<void> _chargerDetail() async {
+    try {
+      final detail = await context
+          .read<AppState>()
+          .api
+          .getConversationMessagerie(widget.conversation.id);
+      if (!mounted) return;
+      setState(() => _detail = detail);
+    } catch (_) {
+      // Le menu garde Signaler et la liste des bloqués.
+    }
+  }
+
+  /// Trois points de la conversation (lot 7) : Signaler toujours,
+  /// Bloquer ou Débloquer en directe, liste des bloqués.
+  Future<void> _menuConversation() async {
+    final detail = _detail;
+    final autre =
+        widget.conversation.type == 'directe' ? detail?.autreParticipant : null;
+    final bloque = detail?.autreBloque ?? false;
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  leading: const IconeLucide(
+                    nom: 'circle-alert',
+                    couleur: PaletteEsc.texteSecondaire,
+                  ),
+                  title: const Text('Signaler'),
+                  onTap: () => Navigator.of(ctx).pop('signaler'),
+                ),
+                if (autre != null)
+                  ListTile(
+                    leading: const IconeLucide(
+                      nom: 'circle-alert',
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
+                    title: Text(
+                      bloque
+                          ? 'Débloquer ${autre.fullName}'
+                          : 'Bloquer ${autre.fullName}',
+                    ),
+                    subtitle: Text(
+                      bloque
+                          ? 'Cette personne pourra de nouveau vous écrire.'
+                          : 'Cette personne ne pourra plus vous écrire en direct. Elle ne sera pas avertie.',
+                    ),
+                    onTap: () => Navigator.of(ctx).pop('blocage'),
+                  ),
+                ListTile(
+                  leading: const IconeLucide(
+                    nom: 'users',
+                    couleur: PaletteEsc.texteSecondaire,
+                  ),
+                  title: const Text('Utilisateurs bloqués'),
+                  onTap: () => Navigator.of(ctx).pop('bloques'),
+                ),
+              ],
+            ),
+          ),
+    );
+    if (!mounted) return;
+    if (choix == 'signaler') {
+      await _signaler();
+    } else if (choix == 'bloques') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const UtilisateursBloquesScreen(),
+        ),
+      );
+      await _chargerDetail();
+    } else if (choix == 'blocage' && autre != null) {
+      final api = context.read<AppState>().api;
+      try {
+        if (bloque) {
+          await api.debloquerMembre(autre.memberId);
+        } else {
+          await api.bloquerMembre(autre.memberId);
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              bloque
+                  ? '${autre.fullName} est débloqué.'
+                  : '${autre.fullName} est bloqué.',
+            ),
+          ),
+        );
+        await _chargerDetail();
+        await _charger();
+      } catch (e) {
+        if (mounted) showApiError(context, e);
+      }
+    }
   }
 
   Future<void> _charger() async {
@@ -232,18 +342,27 @@ class _MessagerieConversationScreenState
                 const SizedBox(height: 8),
                 if (mien && !message.supprime)
                   ListTile(
-                    leading: const Icon(Icons.edit_outlined),
+                    leading: const IconeLucide(
+                      nom: 'pencil',
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
                     title: const Text('Modifier'),
                     onTap: () => Navigator.of(ctx).pop('modifier'),
                   ),
                 if (mien && !message.supprime)
                   ListTile(
-                    leading: const Icon(Icons.delete_outline),
+                    leading: const IconeLucide(
+                      nom: 'trash-2',
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
                     title: const Text('Supprimer'),
                     onTap: () => Navigator.of(ctx).pop('supprimer'),
                   ),
                 ListTile(
-                  leading: const Icon(Icons.flag_outlined),
+                  leading: const IconeLucide(
+                    nom: 'circle-alert',
+                    couleur: PaletteEsc.texteSecondaire,
+                  ),
                   title: const Text('Signaler'),
                   onTap: () => Navigator.of(ctx).pop('signaler'),
                 ),
@@ -355,18 +474,22 @@ class _MessagerieConversationScreenState
     final reponsesDesactivees = widget.conversation.reponsesDesactivees;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.titre),
-        // Liseré or 3 px sous la barre : signature visuelle de la
-        // messagerie, aussi dans la liste des conversations.
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(3),
-          child: Container(height: 3, color: PaletteAdmin.or),
+        title: NomUneLigne(
+          texte: widget.titre,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: PaletteEsc.texte,
+          ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.flag_outlined),
-            tooltip: 'Signaler',
-            onPressed: _signaler,
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: BoutonPointsSecondaire(
+              tooltip: 'Plus d’actions',
+              onPressed: _menuConversation,
+            ),
           ),
         ],
       ),
@@ -376,14 +499,14 @@ class _MessagerieConversationScreenState
           // échanges modérés par la structure.
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            color: PaletteEsc.blanc,
             child: const Row(
               children: [
                 Icon(
                   Icons.shield_outlined,
                   size: 14,
-                  color: PaletteAdmin.texteAttenue,
+                  color: PaletteEsc.texteSecondaire,
                 ),
                 SizedBox(width: 8),
                 Expanded(
@@ -391,7 +514,7 @@ class _MessagerieConversationScreenState
                     'Échanges modérés par la structure',
                     style: TextStyle(
                       fontSize: 12,
-                      color: PaletteAdmin.texteAttenue,
+                      color: PaletteEsc.texteSecondaire,
                     ),
                   ),
                 ),
@@ -401,14 +524,14 @@ class _MessagerieConversationScreenState
           if (!_connecte && !_chargement)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              color: PaletteAdmin.or.withValues(alpha: 0.25),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+              color: PaletteEsc.surface,
               child: const Row(
                 children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  IconeLucide(
+                    nom: 'wifi-off',
+                    taille: 14,
+                    couleur: PaletteEsc.texteSecondaire,
                   ),
                   SizedBox(width: 8),
                   Text('Reconnexion…', style: TextStyle(fontSize: 12)),
@@ -430,7 +553,7 @@ class _MessagerieConversationScreenState
                     : ListView.builder(
                       controller: _defilementController,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: 20,
                         vertical: 8,
                       ),
                       itemCount: _messages.length,
@@ -455,8 +578,8 @@ class _MessagerieConversationScreenState
           if (reponsesDesactivees)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              color: PaletteEsc.blanc,
               child: const Text(
                 'Les réponses sont désactivées sur ce canal.',
                 textAlign: TextAlign.center,
@@ -466,12 +589,12 @@ class _MessagerieConversationScreenState
           else
             Container(
               padding: EdgeInsets.only(
-                left: 12,
-                right: 12,
+                left: 20,
+                right: 20,
                 top: 8,
                 bottom: MediaQuery.of(context).viewInsets.bottom + 8,
               ),
-              color: Colors.white,
+              color: PaletteEsc.blanc,
               child: Row(
                 children: [
                   Expanded(
@@ -485,20 +608,18 @@ class _MessagerieConversationScreenState
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: const BorderSide(
-                            color: PaletteAdmin.bordure,
+                            color: PaletteEsc.bordure,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: const BorderSide(
-                            color: PaletteAdmin.bordure,
+                            color: PaletteEsc.bordure,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(
-                            color: PaletteAdmin.violet,
-                          ),
+                          borderSide: const BorderSide(color: PaletteEsc.bleu),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -516,11 +637,14 @@ class _MessagerieConversationScreenState
                     width: 48,
                     height: 48,
                     child: IconButton(
-                      icon: const Icon(Icons.send),
+                      icon: const IconeLucide(
+                        nom: 'send',
+                        couleur: PaletteEsc.blanc,
+                      ),
                       tooltip: 'Envoyer',
-                      color: Colors.white,
+                      color: PaletteEsc.blanc,
                       style: IconButton.styleFrom(
-                        backgroundColor: PaletteAdmin.violet,
+                        backgroundColor: PaletteEsc.bleu,
                       ),
                       onPressed: _envoiEnCours ? null : _envoyer,
                     ),
@@ -584,20 +708,8 @@ class _Bulle extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color:
-                        message.supprime
-                            ? PaletteAdmin.fond
-                            : mien
-                            ? PaletteAdmin.violet
-                            : Colors.white,
+                        mien ? PaletteEsc.boutonSecondaire : PaletteEsc.surface,
                     borderRadius: BorderRadius.circular(16),
-                    border:
-                        mien && !message.supprime
-                            ? null
-                            : Border.all(
-                              // Bordure papier-violet : la bulle se
-                              // distingue du fond.
-                              color: PaletteAdmin.bordure,
-                            ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,7 +720,7 @@ class _Bulle extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: PaletteAdmin.violet,
+                            color: PaletteEsc.texteSecondaire,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -616,17 +728,15 @@ class _Bulle extends StatelessWidget {
                       Text(
                         message.content,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 16,
                           fontStyle:
                               message.supprime
                                   ? FontStyle.italic
                                   : FontStyle.normal,
                           color:
                               message.supprime
-                                  ? PaletteAdmin.ambre
-                                  : mien
-                                  ? Colors.white
-                                  : PaletteAdmin.violet,
+                                  ? PaletteEsc.texteSecondaire
+                                  : PaletteEsc.texte,
                         ),
                       ),
                     ],
@@ -639,9 +749,9 @@ class _Bulle extends StatelessWidget {
                   child: Text(
                     sousTitre,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       // Horodatage ambre (or foncé de la maquette).
-                      color: PaletteAdmin.ambre,
+                      color: PaletteEsc.texteSecondaire,
                     ),
                   ),
                 ),

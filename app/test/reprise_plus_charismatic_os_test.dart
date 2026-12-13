@@ -2,7 +2,6 @@ import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/depot_sycebnl.dart';
 import 'package:esystem_church/screens/dashboard_screen.dart';
 import 'package:esystem_church/screens/depot_sycebnl_screen.dart';
-import 'package:esystem_church/screens/modules_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -78,51 +77,20 @@ void main() {
     });
 
     test('sans ville : code seul, jamais inventée', () {
-      expect(
-        libelleCodeVilleEglise(code: 'ESC-9694', ville: null),
-        'ESC-9694',
-      );
-      expect(
-        libelleCodeVilleEglise(code: 'ESC-9694', ville: '  '),
-        'ESC-9694',
-      );
-    });
-  });
-
-  group('Modules — un module épinglé, une seule fois', () {
-    test('les épinglés sortent de leur groupe, le reste reste', () {
-      expect(
-        ciblesGroupeSansEpingle(
-          ['departements', 'cultes', 'activites', 'bible', 'rapportsCulte'],
-          ['cultes', 'pastoral', 'prieres'],
-        ),
-        ['departements', 'activites', 'bible', 'rapportsCulte'],
-      );
-      expect(
-        ciblesGroupeSansEpingle(
-          ['pastoral', 'serviteurs', 'prieres', 'temoignages', 'rendezVous'],
-          ['cultes', 'pastoral', 'prieres'],
-        ),
-        ['serviteurs', 'temoignages', 'rendezVous'],
-      );
-      expect(
-        ciblesGroupeSansEpingle(
-          ['gouvernance', 'patrimoine'],
-          ['cultes', 'pastoral', 'prieres'],
-        ),
-        ['gouvernance', 'patrimoine'],
-      );
+      expect(libelleCodeVilleEglise(code: 'ESC-9694', ville: null), 'ESC-9694');
+      expect(libelleCodeVilleEglise(code: 'ESC-9694', ville: '  '), 'ESC-9694');
     });
   });
 
   group('Créer un membre — aide partagée', () {
-    testWidgets('même appel API que le formulaire membre',
-        (tester) async {
+    testWidgets('même appel API que le formulaire membre', (tester) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: 'demo1234',
+        ),
+      );
       final cree = await tester.runAsync(
         () => creerMembreSurPlace(api)(
           fullName: 'Test Création',
@@ -134,14 +102,15 @@ void main() {
     });
   });
 
-  group('Accueil admin — recomposition Charismatic OS', () {
-    testWidgets('actions rapides, sections allégées',
-        (tester) async {
+  group('Accueil admin — vitrine lot 2', () {
+    testWidgets('actions rapides, sections allégées', (tester) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: 'demo1234',
+        ),
+      );
       tester.view.physicalSize = const Size(390, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -149,53 +118,47 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api)),
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
           child: MaterialApp(
-            home: Scaffold(
-              body: DashboardScreen(onAller: (_) {}),
-            ),
+            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Ordre maquette : héros, chiffres, résumé, actions.
+      // Vitrine lot 2 : culte du jour, chiffres, actions
+      // rapides, bouton bleu bas.
       expect(find.text('Culte du jour'), findsOneWidget);
-      expect(find.text('CHIFFRES DE MON ÉGLISE'), findsOneWidget);
-      expect(find.text('Synthèse financière'), findsOneWidget);
-      // 4 actions rapides, chacune vers son écran existant.
-      expect(find.text('Culte'), findsOneWidget);
-      expect(find.text('Dîme / Don'), findsOneWidget);
-      expect(find.text('Check-in'), findsOneWidget);
-      expect(find.text('Nouvelle annonce'), findsNothing);
-      expect(find.text('Annonce'), findsOneWidget);
-      // Accueil allégé (maquette, 6 déc. 2026) : À traiter, Mes
-      // annexes et la carte Bible ont quitté le tableau de bord.
-      // Les alertes restent joignables par Prières, Suivi
-      // pastoral, Identité et le Centre de notifications.
+      expect(find.text('Chiffres de mon église'), findsOneWidget);
+      expect(find.text('Synthèse financière'), findsNothing);
+      for (final action in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
+        expect(find.text(action), findsOneWidget, reason: action);
+      }
+      expect(find.text('Dîme / Don'), findsNothing);
+      expect(find.text('Check-in'), findsNothing);
+      expect(find.text('Scanner les présences'), findsOneWidget);
+      // Aucun bloc À traiter, une ligne discrète au maximum.
       expect(find.text('À TRAITER'), findsNothing);
-      expect(find.text('MES ANNEXES'), findsNothing);
-      expect(find.text('Bible et école'), findsNothing);
-      // Section supprimée (maquette, 6 déc. 2026) : Annonces
-      // récentes et Annonce sont fusionnées, la liste des annonces
-      // récentes vit sous le formulaire de la modale Diffuser une
-      // annonce, ouverte par le raccourci Annonce de l’accueil.
+      expect(find.text('À traiter'), findsOneWidget);
       expect(find.text('ANNONCES RÉCENTES'), findsNothing);
     });
   });
 
   group('Dépôt SYCEBNL — barre de progression', () {
-    testWidgets('12 000 000 sur 50 000 000 : 24 % et reste affiché',
-        (tester) async {
+    testWidgets('12 000 000 sur 50 000 000 : 24 % et reste affiché', (
+      tester,
+    ) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: 'demo1234',
+        ),
+      );
       tester.view.physicalSize = const Size(390, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -203,14 +166,12 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api)),
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
-          child: const MaterialApp(
-            home: DepotSycebnlScreen(),
-          ),
+          child: const MaterialApp(home: DepotSycebnlScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -222,32 +183,32 @@ void main() {
         findsOneWidget,
       );
       // Le seuil, l'échéance et l'alerte NCC restent en place.
-      expect(find.text('Seuil de dépôt : 50 000 000 FCFA'),
-          findsOneWidget);
+      expect(find.text('Seuil de dépôt : 50 000 000 FCFA'), findsOneWidget);
       expect(find.text('Renseigner le NCC'), findsOneWidget);
     });
   });
 
   group('En-tête admin — sélecteur d’église', () {
-    testWidgets('nom, code et ville réels de l’église active',
-        (tester) async {
+    testWidgets('nom, code et ville réels de l’église active', (tester) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: 'demo1234',
+        ),
+      );
       await tester.pumpWidget(
         MultiProvider(
           providers: [
             ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api, eglise: DemoSeed().plateau)),
+              value: _EtatFaux(api, eglise: DemoSeed().plateau),
+            ),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
           child: const MaterialApp(
-            home: Scaffold(
-              body: SelecteurEgliseEnTete(),
-            ),
+            home: Scaffold(body: SelecteurEgliseEnTete()),
           ),
         ),
       );
@@ -265,22 +226,24 @@ void main() {
         status: 'active',
       );
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: 'demo1234',
+        ),
+      );
       await tester.pumpWidget(
         MultiProvider(
           providers: [
             ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api, eglise: sansVille)),
+              value: _EtatFaux(api, eglise: sansVille),
+            ),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
           child: const MaterialApp(
-            home: Scaffold(
-              body: SelecteurEgliseEnTete(),
-            ),
+            home: Scaffold(body: SelecteurEgliseEnTete()),
           ),
         ),
       );
@@ -289,13 +252,14 @@ void main() {
       expect(find.text('ESC-9694'), findsOneWidget);
     });
 
-    testWidgets('toucher le sélecteur ouvre « Mes églises »',
-        (tester) async {
+    testWidgets('toucher le sélecteur ouvre « Mes églises »', (tester) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: 'demo1234',
+        ),
+      );
       tester.view.physicalSize = const Size(390, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -304,14 +268,14 @@ void main() {
         MultiProvider(
           providers: [
             ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api, eglise: DemoSeed().plateau)),
+              value: _EtatFaux(api, eglise: DemoSeed().plateau),
+            ),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
           child: const MaterialApp(
-            home: Scaffold(
-              body: SelecteurEgliseEnTete(),
-            ),
+            home: Scaffold(body: SelecteurEgliseEnTete()),
           ),
         ),
       );
@@ -320,72 +284,6 @@ void main() {
       await tester.tap(find.text('Grâce Divine — Plateau'));
       await tester.pumpAndSettle();
       expect(find.text('Mes églises'), findsOneWidget);
-    });
-  });
-
-  group('Modules — chaque module une seule fois', () {
-    testWidgets('épinglés et groupes, 9 titres uniques',
-        (tester) async {
-      final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: 'demo1234',
-          ));
-      tester.view.physicalSize = const Size(390, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api, eglise: DemoSeed().plateau)),
-            ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
-          ],
-          child: const MaterialApp(
-            home: ModulesScreen(),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-
-      // Les 3 épinglés n'apparaissent qu'une fois, en tête.
-      for (final titre in [
-        'Cultes en direct',
-        'Suivi pastoral',
-        'Prières',
-      ]) {
-        expect(find.text(titre), findsOneWidget);
-      }
-      // Les 3 sections restent, la recherche aussi : on les fait
-      // défiler, la liste ne construit que le visible. Le groupe
-      // « Administration & annexes » a quitté Services pour le
-      // tiroir (correction web27, point F).
-      for (final section in [
-        'MODULES ÉPINGLÉS',
-        'CULTES, VIE & FORMATION',
-        'SUIVI & ACCOMPAGNEMENT',
-      ]) {
-        await _defilerJusqua(tester, find.text(section));
-        expect(find.text(section), findsOneWidget);
-      }
-      // Les 9 modules sont là, une fois chacun (Bible,
-      // Rapports d'annexe et Identité ont quitté Services, et les
-      // 4 tuiles rares vivent dans le tiroir, section
-      // Administration, correction web27 point F).
-      for (final titre in [
-        'Départements',
-        'Activités',
-        'Rapports de culte',
-        'Serviteurs',
-        'Témoignages',
-        'Rendez-vous',
-      ]) {
-        await _defilerJusqua(tester, find.text(titre));
-        expect(find.text(titre), findsOneWidget);
-      }
     });
   });
 }
@@ -414,17 +312,4 @@ class _EtatFaux extends AppState {
 
   @override
   bool get isAdmin => true;
-}
-
-/// Fait défiler jusqu'à faire apparaître [cible].
-Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
-  for (var i = 0; i < 10; i++) {
-    if (cible.evaluate().isNotEmpty) return;
-    await tester.drag(
-      find.byType(CustomScrollView).first,
-      const Offset(0, -400),
-    );
-    await tester.pump(const Duration(milliseconds: 200));
-  }
-  expect(cible, findsWidgets);
 }

@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// Module 10 — Biens de l'église : salles et réservations, matériel et
 /// maintenance.
@@ -86,8 +87,7 @@ class _BiensScreenState extends State<BiensScreen> {
     return v.isEmpty ? null : v;
   }
 
-  Future<List<Member>> _membres() async =>
-      (await _membresFuture).membres;
+  Future<List<Member>> _membres() async => (await _membresFuture).membres;
 
   Future<void> _createSalle() async {
     final nomController = TextEditingController();
@@ -105,16 +105,18 @@ class _BiensScreenState extends State<BiensScreen> {
           keyboardType: TextInputType.number,
         ),
         dialogTextField(
-            controller: descriptionController, label: 'Description'),
+          controller: descriptionController,
+          label: 'Description',
+        ),
       ],
       isValid: () => nomController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createSalle(
-                nom: nomController.text.trim(),
-                capacite: int.tryParse(capaciteController.text.trim()),
-                description: _opt(descriptionController),
-              );
+            nom: nomController.text.trim(),
+            capacite: int.tryParse(capaciteController.text.trim()),
+            description: _opt(descriptionController),
+          );
           if (mounted) showSuccess(context, 'Salle créée.');
           _refresh();
         } catch (e) {
@@ -146,17 +148,16 @@ class _BiensScreenState extends State<BiensScreen> {
         dialogTextField(controller: finController, label: 'Fin'),
         dialogTextField(controller: reserveParController, label: 'Réservé par'),
       ],
-      isValid: () =>
-          salleId != null && titreController.text.trim().isNotEmpty,
+      isValid: () => salleId != null && titreController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createReservationSalle(
-                salleId: salleId!,
-                titre: titreController.text.trim(),
-                debut: debutController.text.trim(),
-                fin: finController.text.trim(),
-                reservePar: _opt(reserveParController),
-              );
+            salleId: salleId!,
+            titre: titreController.text.trim(),
+            debut: debutController.text.trim(),
+            fin: finController.text.trim(),
+            reservePar: _opt(reserveParController),
+          );
           if (mounted) showSuccess(context, 'Réservation créée.');
           _refresh();
         } catch (e) {
@@ -208,12 +209,12 @@ class _BiensScreenState extends State<BiensScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createMateriel(
-                nom: nomController.text.trim(),
-                categorie: _opt(categorieController),
-                quantite: int.tryParse(quantiteController.text.trim()) ?? 1,
-                etat: etat,
-                responsableMemberId: responsableId,
-              );
+            nom: nomController.text.trim(),
+            categorie: _opt(categorieController),
+            quantite: int.tryParse(quantiteController.text.trim()) ?? 1,
+            etat: etat,
+            responsableMemberId: responsableId,
+          );
           if (mounted) showSuccess(context, 'Matériel ajouté.');
           _refresh();
         } catch (e) {
@@ -241,31 +242,34 @@ class _BiensScreenState extends State<BiensScreen> {
           onChanged: (v) => materielId = v,
         ),
         dialogTextField(
-            controller: descriptionController, label: 'Description'),
+          controller: descriptionController,
+          label: 'Description',
+        ),
         dialogDateField(
-            context: context,
-            controller: dateController,
-            label: 'Date de la maintenance'),
+          context: context,
+          controller: dateController,
+          label: 'Date de la maintenance',
+        ),
         dialogTextField(
           controller: coutController,
           label: 'Coût',
           keyboardType: TextInputType.number,
         ),
-        dialogTextField(
-            controller: realiseParController, label: 'Réalisé par'),
+        dialogTextField(controller: realiseParController, label: 'Réalisé par'),
       ],
       isValid: () => materielId != null,
       onSave: () async {
         try {
           await context.read<AppState>().api.createMaintenanceMateriel(
-                materielId: materielId!,
-                description: descriptionController.text.trim(),
-                dateMaintenance: dateController.text.trim().isEmpty
+            materielId: materielId!,
+            description: descriptionController.text.trim(),
+            dateMaintenance:
+                dateController.text.trim().isEmpty
                     ? null
                     : dateController.text.trim(),
-                coutFcfa: int.tryParse(coutController.text.trim()),
-                realisePar: _opt(realiseParController),
-              );
+            coutFcfa: int.tryParse(coutController.text.trim()),
+            realisePar: _opt(realiseParController),
+          );
           if (mounted) showSuccess(context, 'Maintenance enregistrée.');
           _refresh();
         } catch (e) {
@@ -296,14 +300,12 @@ class _BiensScreenState extends State<BiensScreen> {
                   onRetry: _refresh,
                 );
               }
-              final salles = snapshot.data!
-                  .where((s) => _matches(s.nom))
-                  .toList();
+              final salles =
+                  snapshot.data!.where((s) => _matches(s.nom)).toList();
               return FutureBuilder<List<ReservationSalle>>(
                 future: _reservationsFuture,
                 builder: (context, resSnapshot) {
-                  if (resSnapshot.connectionState ==
-                      ConnectionState.waiting) {
+                  if (resSnapshot.connectionState == ConnectionState.waiting) {
                     return const AppLoading();
                   }
                   if (resSnapshot.hasError) {
@@ -312,14 +314,15 @@ class _BiensScreenState extends State<BiensScreen> {
                       onRetry: _refresh,
                     );
                   }
-                  final reservations = resSnapshot.data!
-                      .where((r) => _matches(r.titre))
-                      .toList();
+                  final reservations =
+                      resSnapshot.data!
+                          .where((r) => _matches(r.titre))
+                          .toList();
                   final sallesNoms = {
-                    for (final s in snapshot.data!) s.id: s.nom
+                    for (final s in snapshot.data!) s.id: s.nom,
                   };
-                  final vide = snapshot.data!.isEmpty &&
-                      resSnapshot.data!.isEmpty;
+                  final vide =
+                      snapshot.data!.isEmpty && resSnapshot.data!.isEmpty;
                   if (vide != _ongletVide[0]) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted && _ongletVide[0] != vide) {
@@ -349,52 +352,58 @@ class _BiensScreenState extends State<BiensScreen> {
                         if (salles.isEmpty)
                           EmptyState(
                             icon: Icons.meeting_room_outlined,
-                            message: _query.isNotEmpty
-                                ? 'Aucune salle ne correspond à la recherche.'
-                                : 'Aucune salle.',
+                            message:
+                                _query.isNotEmpty
+                                    ? 'Aucune salle ne correspond à la recherche.'
+                                    : 'Aucune salle.',
                           )
                         else
-                          ...salles.map((s) => ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.meeting_room_outlined),
-                                ),
-                                title: Text(s.nom),
-                                subtitle: Text(
-                                  '${s.capacite != null ? 'Capacité : ${s.capacite}' : 'Capacité non précisée'}'
-                                  '${s.description != null ? ' · ${s.description}' : ''}',
-                                ),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  tooltip: 'Supprimer',
-                                  onPressed: () => _deleteSalle(s),
-                                ),
-                              )),
+                          ...salles.map(
+                            (s) => ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.meeting_room_outlined),
+                              ),
+                              title: Text(s.nom),
+                              subtitle: Text(
+                                '${s.capacite != null ? 'Capacité : ${s.capacite}' : 'Capacité non précisée'}'
+                                '${s.description != null ? ' · ${s.description}' : ''}',
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: 'Supprimer',
+                                onPressed: () => _deleteSalle(s),
+                              ),
+                            ),
+                          ),
                         const SectionTitle(title: 'Réservations'),
                         if (reservations.isEmpty)
                           EmptyState(
                             icon: Icons.event_available_outlined,
-                            message: _query.isNotEmpty
-                                ? 'Aucune réservation ne correspond à la recherche.'
-                                : 'Aucune réservation.',
+                            message:
+                                _query.isNotEmpty
+                                    ? 'Aucune réservation ne correspond à la recherche.'
+                                    : 'Aucune réservation.',
                           )
                         else
-                          ...reservations.map((r) => ListTile(
-                                leading: const CircleAvatar(
-                                  child:
-                                      Icon(Icons.event_available_outlined),
-                                ),
-                                title: Text(r.titre),
-                                subtitle: Text(
-                                  '${sallesNoms[r.salleId] ?? '—'} · ${afficherDateTime(r.debut)} — ${afficherDateTime(r.fin)}'
-                                  '${r.reservePar != null ? ' · ${r.reservePar}' : ''}',
-                                ),
-                                trailing: StatusChip(
-                                  label: r.statutLabel,
-                                  color: r.statut == 'annulee'
-                                      ? PaletteAdmin.rouge
-                                      : PaletteAdmin.violet,
-                                ),
-                              )),
+                          ...reservations.map(
+                            (r) => ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.event_available_outlined),
+                              ),
+                              title: Text(r.titre),
+                              subtitle: Text(
+                                '${sallesNoms[r.salleId] ?? '—'} · ${afficherDateTime(r.debut)} — ${afficherDateTime(r.fin)}'
+                                '${r.reservePar != null ? ' · ${r.reservePar}' : ''}',
+                              ),
+                              trailing: StatusChip(
+                                label: r.statutLabel,
+                                color:
+                                    r.statut == 'annulee'
+                                        ? PaletteAdmin.rouge
+                                        : PaletteAdmin.violet,
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 80),
                       ],
                     ),
@@ -430,9 +439,8 @@ class _BiensScreenState extends State<BiensScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((m) => _matches(m.nom))
-                  .toList();
+              final items =
+                  snapshot.data!.where((m) => _matches(m.nom)).toList();
               return FutureBuilder<List<MaintenanceMateriel>>(
                 future: _maintenanceFuture,
                 builder: (context, maintSnapshot) {
@@ -448,10 +456,10 @@ class _BiensScreenState extends State<BiensScreen> {
                   }
                   final maintenances = maintSnapshot.data!;
                   final materielNoms = {
-                    for (final m in snapshot.data!) m.id: m.nom
+                    for (final m in snapshot.data!) m.id: m.nom,
                   };
-                  final vide = snapshot.data!.isEmpty &&
-                      maintSnapshot.data!.isEmpty;
+                  final vide =
+                      snapshot.data!.isEmpty && maintSnapshot.data!.isEmpty;
                   if (vide != _ongletVide[1]) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted && _ongletVide[1] != vide) {
@@ -482,43 +490,49 @@ class _BiensScreenState extends State<BiensScreen> {
                         if (items.isEmpty)
                           EmptyState(
                             icon: Icons.inventory_2_outlined,
-                            message: _query.isNotEmpty
-                                ? 'Aucun matériel ne correspond à la recherche.'
-                                : 'Aucun matériel.',
+                            message:
+                                _query.isNotEmpty
+                                    ? 'Aucun matériel ne correspond à la recherche.'
+                                    : 'Aucun matériel.',
                           )
                         else
-                          ...items.map((m) => ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.inventory_2_outlined),
-                                ),
-                                title: Text(m.nom),
-                                subtitle: Text(
-                                  '${m.categorie ?? '—'} · Quantité : ${m.quantite} · État : ${m.etat}'
-                                  '${m.responsableMemberId != null ? ' · ${noms[m.responsableMemberId] ?? '—'}' : ''}',
-                                ),
-                              )),
+                          ...items.map(
+                            (m) => ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.inventory_2_outlined),
+                              ),
+                              title: Text(m.nom),
+                              subtitle: Text(
+                                '${m.categorie ?? '—'} · Quantité : ${m.quantite} · État : ${m.etat}'
+                                '${m.responsableMemberId != null ? ' · ${noms[m.responsableMemberId] ?? '—'}' : ''}',
+                              ),
+                            ),
+                          ),
                         const SectionTitle(title: 'Maintenance'),
                         if (maintenances.isEmpty)
                           EmptyState(
                             icon: Icons.build_outlined,
-                            message: _query.isNotEmpty
-                                ? 'Aucune maintenance ne correspond à la recherche.'
-                                : 'Aucune maintenance.',
+                            message:
+                                _query.isNotEmpty
+                                    ? 'Aucune maintenance ne correspond à la recherche.'
+                                    : 'Aucune maintenance.',
                           )
                         else
-                          ...maintenances.map((m) => ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.build_outlined),
-                                ),
-                                title:
-                                    Text(materielNoms[m.materielId] ??
-                                        m.materielId),
-                                subtitle: Text(
-                                  '${afficherDate(m.dateMaintenance)}'
-                                  '${m.coutFcfa != null ? ' · ${formatMontant(m.coutFcfa!, state.devise)}' : ''}'
-                                  '${m.realisePar != null ? ' · ${m.realisePar}' : ''}',
-                                ),
-                              )),
+                          ...maintenances.map(
+                            (m) => ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.build_outlined),
+                              ),
+                              title: Text(
+                                materielNoms[m.materielId] ?? m.materielId,
+                              ),
+                              subtitle: Text(
+                                '${afficherDate(m.dateMaintenance)}'
+                                '${m.coutFcfa != null ? ' · ${formatMontant(m.coutFcfa!, state.devise)}' : ''}'
+                                '${m.realisePar != null ? ' · ${m.realisePar}' : ''}',
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 80),
                       ],
                     ),
@@ -541,16 +555,89 @@ class _BiensScreenState extends State<BiensScreen> {
           title: const Text('Biens de l’église'),
           bottom: TabBar(
             isScrollable: true,
-            onTap: (i) => setState(() {
-              _tab = i;
-              _query = '';
-              _searchController.clear();
-            }),
+            onTap:
+                (i) => setState(() {
+                  _tab = i;
+                  _query = '';
+                  _searchController.clear();
+                }),
             tabs: const [
               Tab(text: 'Salles & réservations'),
               Tab(text: 'Matériel & maintenance'),
             ],
           ),
+
+          actions: [
+            if (!(_ongletVide[_tab]))
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: BoutonCreationPlus(
+                  tooltip: 'Ajouter',
+                  onPressed: () async {
+                    try {
+                      if (_tab == 0) {
+                        final choix = await showDialog<String>(
+                          context: context,
+                          builder:
+                              (ctx) => SimpleDialog(
+                                children: [
+                                  SimpleDialogOption(
+                                    onPressed:
+                                        () => Navigator.of(ctx).pop('salle'),
+                                    child: const Text('Une salle'),
+                                  ),
+                                  SimpleDialogOption(
+                                    onPressed:
+                                        () => Navigator.of(
+                                          ctx,
+                                        ).pop('reservation'),
+                                    child: const Text('Une réservation'),
+                                  ),
+                                ],
+                              ),
+                        );
+                        if (choix == 'salle' && mounted) {
+                          await _createSalle();
+                        } else if (choix == 'reservation' && mounted) {
+                          final salles = await _sallesFuture;
+                          if (mounted) await _createReservation(salles);
+                        }
+                      } else {
+                        final choix = await showDialog<String>(
+                          context: context,
+                          builder:
+                              (ctx) => SimpleDialog(
+                                children: [
+                                  SimpleDialogOption(
+                                    onPressed:
+                                        () => Navigator.of(ctx).pop('materiel'),
+                                    child: const Text('Du matériel'),
+                                  ),
+                                  SimpleDialogOption(
+                                    onPressed:
+                                        () => Navigator.of(
+                                          ctx,
+                                        ).pop('maintenance'),
+                                    child: const Text('Une maintenance'),
+                                  ),
+                                ],
+                              ),
+                        );
+                        if (choix == 'materiel' && mounted) {
+                          final membres = await _membres();
+                          if (mounted) await _createMateriel(membres);
+                        } else if (choix == 'maintenance' && mounted) {
+                          final materiels = await _materielFuture;
+                          if (mounted) await _createMaintenance(materiels);
+                        }
+                      }
+                    } catch (e) {
+                      if (context.mounted) showApiError(context, e);
+                    }
+                  },
+                ),
+              ),
+          ],
         ),
         body: FutureBuilder<MemberPage>(
           future: _membresFuture,
@@ -561,85 +648,19 @@ class _BiensScreenState extends State<BiensScreen> {
             if (snapshot.hasError) {
               return AppError(
                 message: snapshot.error.toString(),
-                onRetry: () => setState(() {
-                  _membresFuture =
-                      context.read<AppState>().api.getMembers();
-                }),
+                onRetry:
+                    () => setState(() {
+                      _membresFuture =
+                          context.read<AppState>().api.getMembers();
+                    }),
               );
             }
             final noms = {
-              for (final m in snapshot.data!.membres) m.id: m.fullName
+              for (final m in snapshot.data!.membres) m.id: m.fullName,
             };
-            return TabBarView(
-              children: [
-                _sallesTab(),
-                _materielTab(noms),
-              ],
-            );
+            return TabBarView(children: [_sallesTab(), _materielTab(noms)]);
           },
         ),
-        floatingActionButton: _ongletVide[_tab]
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () async {
-                  try {
-                    if (_tab == 0) {
-                      final choix = await showDialog<String>(
-                        context: context,
-                        builder: (ctx) => SimpleDialog(
-                          children: [
-                            SimpleDialogOption(
-                              onPressed: () =>
-                                  Navigator.of(ctx).pop('salle'),
-                              child: const Text('Une salle'),
-                            ),
-                            SimpleDialogOption(
-                              onPressed: () =>
-                                  Navigator.of(ctx).pop('reservation'),
-                              child: const Text('Une réservation'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (choix == 'salle' && mounted) {
-                        await _createSalle();
-                      } else if (choix == 'reservation' && mounted) {
-                        final salles = await _sallesFuture;
-                        if (mounted) await _createReservation(salles);
-                      }
-                    } else {
-                      final choix = await showDialog<String>(
-                        context: context,
-                        builder: (ctx) => SimpleDialog(
-                          children: [
-                            SimpleDialogOption(
-                              onPressed: () =>
-                                  Navigator.of(ctx).pop('materiel'),
-                              child: const Text('Du matériel'),
-                            ),
-                            SimpleDialogOption(
-                              onPressed: () =>
-                                  Navigator.of(ctx).pop('maintenance'),
-                              child: const Text('Une maintenance'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (choix == 'materiel' && mounted) {
-                        final membres = await _membres();
-                        if (mounted) await _createMateriel(membres);
-                      } else if (choix == 'maintenance' && mounted) {
-                        final materiels = await _materielFuture;
-                        if (mounted) await _createMaintenance(materiels);
-                      }
-                    }
-                  } catch (e) {
-                    if (context.mounted) showApiError(context, e);
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Ajouter'),
-              ),
       ),
     );
   }

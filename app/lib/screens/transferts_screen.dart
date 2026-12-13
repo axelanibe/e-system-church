@@ -45,8 +45,7 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
     _future = context.read<AppState>().api.getTransferts();
     if (widget.initialMatricule != null &&
         widget.initialMatricule!.trim().isNotEmpty) {
-      _matriculeController.text =
-          widget.initialMatricule!.trim().toUpperCase();
+      _matriculeController.text = widget.initialMatricule!.trim().toUpperCase();
     }
   }
 
@@ -65,13 +64,12 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
 
   Future<void> _decide(String id, bool accept) async {
     try {
-      await context
-          .read<AppState>()
-          .api
-          .decideTransfert(id, accept: accept);
+      await context.read<AppState>().api.decideTransfert(id, accept: accept);
       if (!mounted) return;
-      showSuccess(context,
-          accept ? 'Transfert accepté de votre côté.' : 'Transfert refusé.');
+      showSuccess(
+        context,
+        accept ? 'Transfert accepté de votre côté.' : 'Transfert refusé.',
+      );
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -130,9 +128,10 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
     String? erreurEglise;
     try {
       final page = await api.getMembers(q: matricule);
-      membre = page.membres
-          .where((m) => m.matricule.toUpperCase() == matricule)
-          .firstOrNull;
+      membre =
+          page.membres
+              .where((m) => m.matricule.toUpperCase() == matricule)
+              .firstOrNull;
       if (membre == null) {
         erreurMembre = 'Membre introuvable pour ce matricule.';
       }
@@ -169,12 +168,13 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
     setState(() => _sending = true);
     try {
       await context.read<AppState>().api.requestTransfert(
-            matricule: matricule,
-            destinationCode: code,
-            motif: _motifController.text.trim().isEmpty
+        matricule: matricule,
+        destinationCode: code,
+        motif:
+            _motifController.text.trim().isEmpty
                 ? null
                 : _motifController.text.trim(),
-          );
+      );
       if (!mounted) return;
       _matriculeController.clear();
       _codeController.clear();
@@ -185,8 +185,7 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
         _membreIntrouvable = null;
         _egliseIntrouvable = null;
       });
-      showSuccess(context,
-          'Demande envoyée.');
+      showSuccess(context, 'Demande envoyée.');
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -195,12 +194,15 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
     }
   }
 
-  Widget _transfertTile(TransfertMembre t,
-      {required bool aTraiter, required bool emis}) {
+  Widget _transfertTile(
+    TransfertMembre t, {
+    required bool aTraiter,
+    required bool emis,
+  }) {
     final color = switch (t.status) {
       'accepte' => PaletteAdmin.violet,
       'refuse' || 'annule' => PaletteAdmin.rouge,
-      _ => Colors.orange,
+      _ => PaletteEsc.texteSecondaire,
     };
     return Card(
       child: Padding(
@@ -215,10 +217,9 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                 Expanded(
                   child: Text(
                     t.membreNom,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontSize: 13.5),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(fontSize: 13.5),
                   ),
                 ),
                 StatusChip(label: t.statusLabel, color: color),
@@ -227,18 +228,19 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
             const SizedBox(height: 4),
             Text(
               'Ancien matricule : ${t.ancienMatricule}',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(fontSize: 11.5),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontSize: 11.5),
             ),
             const SizedBox(height: 8),
             Text(
-                '${t.egliseDepartNom} (${t.egliseDepartCode}) → ${t.egliseArriveeNom} (${t.egliseArriveeCode})'),
+              '${t.egliseDepartNom} (${t.egliseDepartCode}) → ${t.egliseArriveeNom} (${t.egliseArriveeCode})',
+            ),
             if (t.nouveauMatricule != null)
               Text('Nouveau matricule : ${t.nouveauMatricule}'),
             Text(
-                'Départ : ${TransfertMembre.labelForDecision(t.decisionDepart)} · Arrivée : ${TransfertMembre.labelForDecision(t.decisionArrivee)}'),
+              'Départ : ${TransfertMembre.labelForDecision(t.decisionDepart)} · Arrivée : ${TransfertMembre.labelForDecision(t.decisionArrivee)}',
+            ),
             if (t.motif != null && t.motif!.isNotEmpty)
               Text('Motif : ${t.motif}'),
             Text(formatDate(t.createdAt)),
@@ -252,19 +254,28 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                     OutlinedButton.icon(
                       onPressed: () => _decide(t.id, true),
                       icon: const Icon(Icons.check),
-                      label: const Text('Accepter', style: TextStyle(fontSize: 13.5)),
+                      label: const Text(
+                        'Accepter',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _decide(t.id, false),
                       icon: const Icon(Icons.close),
-                      label: const Text('Refuser', style: TextStyle(fontSize: 13.5)),
+                      label: const Text(
+                        'Refuser',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                     ),
                   ],
                   if (emis && t.status == 'en_attente')
                     OutlinedButton.icon(
                       onPressed: () => _annuler(t.id),
                       icon: const Icon(Icons.cancel_outlined),
-                      label: const Text('Annuler la demande', style: TextStyle(fontSize: 13.5)),
+                      label: const Text(
+                        'Annuler la demande',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                     ),
                 ],
               ),
@@ -275,22 +286,23 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
     );
   }
 
-  Widget _section(String title, List<TransfertMembre> items,
-      {required bool aTraiter,
-      required bool emis,
-      required String vide}) {
+  Widget _section(
+    String title,
+    List<TransfertMembre> items, {
+    required bool aTraiter,
+    required bool emis,
+    required String vide,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(title: title),
         if (items.isEmpty)
-          EmptyState(
-            icon: Icons.swap_horiz_outlined,
-            message: vide,
-          )
+          EmptyState(icon: Icons.swap_horiz_outlined, message: vide)
         else
-          ...items.map((t) =>
-              _transfertTile(t, aTraiter: aTraiter, emis: emis)),
+          ...items.map(
+            (t) => _transfertTile(t, aTraiter: aTraiter, emis: emis),
+          ),
       ],
     );
   }
@@ -316,7 +328,8 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
           final result = snapshot.data!;
           // Tout est vide : un seul message, pas quatre états vides
           // empilés (un par section).
-          final toutVide = result.aTraiter.isEmpty &&
+          final toutVide =
+              result.aTraiter.isEmpty &&
               result.emises.isEmpty &&
               result.recues.isEmpty &&
               result.historique.isEmpty;
@@ -332,18 +345,18 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Demander un transfert',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontSize: 15)),
+                          Text(
+                            'Demander un transfert',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleMedium?.copyWith(fontSize: 15),
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             'Étape 1 sur 2 — saisissez, puis vérifiez le membre et l’église d’arrivée avant tout envoi.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(fontSize: 12),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(fontSize: 12),
                           ),
                           const SizedBox(height: 8),
                           TextField(
@@ -375,24 +388,27 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton(
-                            onPressed:
-                                _verificationEnCours ? null : _verifier,
-                            child: _verificationEnCours
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Text('Vérifier avant l’envoi', style: TextStyle(fontSize: 13.5)),
+                            onPressed: _verificationEnCours ? null : _verifier,
+                            child:
+                                _verificationEnCours
+                                    ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                    : const Text(
+                                      'Vérifier avant l’envoi',
+                                      style: TextStyle(fontSize: 13.5),
+                                    ),
                           ),
                           const SizedBox(height: 12),
                           Text(
                             'Vérification avant envoi',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(fontSize: 15),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleSmall?.copyWith(fontSize: 15),
                           ),
                           const SizedBox(height: 4),
                           Text.rich(
@@ -403,23 +419,26 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                                   style: TextStyle(fontSize: 10.5),
                                 ),
                                 TextSpan(
-                                  text: _membreVerifie != null
-                                      ? '${_membreVerifie!.fullName} (${_membreVerifie!.matricule})'
-                                      : _membreIntrouvable ??
-                                          'Nom et matricule — affichés après vérification',
-                                  style: _membreVerifie != null
-                                      ? const TextStyle(
-                                          color: PaletteAdmin.violet,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12.5,
-                                        )
-                                      : _membreIntrouvable != null
+                                  text:
+                                      _membreVerifie != null
+                                          ? '${_membreVerifie!.fullName} (${_membreVerifie!.matricule})'
+                                          : _membreIntrouvable ??
+                                              'Nom et matricule — affichés après vérification',
+                                  style:
+                                      _membreVerifie != null
+                                          ? const TextStyle(
+                                            color: PaletteAdmin.violet,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12.5,
+                                          )
+                                          : _membreIntrouvable != null
                                           ? TextStyle(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .error,
-                                              fontSize: 12.5,
-                                            )
+                                            color:
+                                                Theme.of(
+                                                  context,
+                                                ).colorScheme.error,
+                                            fontSize: 12.5,
+                                          )
                                           : const TextStyle(fontSize: 12.5),
                                 ),
                               ],
@@ -434,23 +453,26 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                                   style: TextStyle(fontSize: 10.5),
                                 ),
                                 TextSpan(
-                                  text: _egliseVerifiee != null
-                                      ? '${_egliseVerifiee!.name} (${_egliseVerifiee!.code})'
-                                      : _egliseIntrouvable ??
-                                          'Nom et code — affichés après vérification',
-                                  style: _egliseVerifiee != null
-                                      ? const TextStyle(
-                                          color: PaletteAdmin.violet,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12.5,
-                                        )
-                                      : _egliseIntrouvable != null
+                                  text:
+                                      _egliseVerifiee != null
+                                          ? '${_egliseVerifiee!.name} (${_egliseVerifiee!.code})'
+                                          : _egliseIntrouvable ??
+                                              'Nom et code — affichés après vérification',
+                                  style:
+                                      _egliseVerifiee != null
+                                          ? const TextStyle(
+                                            color: PaletteAdmin.violet,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12.5,
+                                          )
+                                          : _egliseIntrouvable != null
                                           ? TextStyle(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .error,
-                                              fontSize: 12.5,
-                                            )
+                                            color:
+                                                Theme.of(
+                                                  context,
+                                                ).colorScheme.error,
+                                            fontSize: 12.5,
+                                          )
                                           : const TextStyle(fontSize: 12.5),
                                 ),
                               ],
@@ -459,19 +481,22 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'L’envoi ne se débloque qu’une fois le membre et l’église d’arrivée retrouvés et confirmés à l’écran. Si l’un des deux est introuvable, rien ne part.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(fontSize: 12),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(fontSize: 12),
                           ),
                           const SizedBox(height: 12),
                           FilledButton(
-                            onPressed: (_sending ||
-                                    _membreVerifie == null ||
-                                    _egliseVerifiee == null)
-                                ? null
-                                : _request,
-                            child: const Text('Confirmer et envoyer', style: TextStyle(fontSize: 13.5)),
+                            onPressed:
+                                (_sending ||
+                                        _membreVerifie == null ||
+                                        _egliseVerifiee == null)
+                                    ? null
+                                    : _request,
+                            child: const Text(
+                              'Confirmer et envoyer',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
                           ),
                         ],
                       ),
@@ -485,22 +510,34 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
                         'Aucun transfert pour l’instant.\nLes transferts demandés s’afficheront ici.',
                   )
                 else ...[
-                  _section('À traiter par mon église', result.aTraiter,
-                      aTraiter: true,
-                      emis: false,
-                      vide: 'Aucun transfert à traiter.'),
-                  _section('Demandes émises', result.emises,
-                      aTraiter: false,
-                      emis: true,
-                      vide: 'Aucune demande émise.'),
-                  _section('Demandes reçues', result.recues,
-                      aTraiter: false,
-                      emis: false,
-                      vide: 'Aucune demande reçue.'),
-                  _section('Historique', result.historique,
-                      aTraiter: false,
-                      emis: false,
-                      vide: 'Aucun transfert dans l’historique.'),
+                  _section(
+                    'À traiter par mon église',
+                    result.aTraiter,
+                    aTraiter: true,
+                    emis: false,
+                    vide: 'Aucun transfert à traiter.',
+                  ),
+                  _section(
+                    'Demandes émises',
+                    result.emises,
+                    aTraiter: false,
+                    emis: true,
+                    vide: 'Aucune demande émise.',
+                  ),
+                  _section(
+                    'Demandes reçues',
+                    result.recues,
+                    aTraiter: false,
+                    emis: false,
+                    vide: 'Aucune demande reçue.',
+                  ),
+                  _section(
+                    'Historique',
+                    result.historique,
+                    aTraiter: false,
+                    emis: false,
+                    vide: 'Aucun transfert dans l’historique.',
+                  ),
                 ],
               ],
             ),

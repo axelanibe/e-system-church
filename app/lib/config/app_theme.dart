@@ -1,572 +1,455 @@
 import 'package:flutter/material.dart';
 
-/// Thème unique de e-System Church, partagé par toute l'application
-/// (`lib/main.dart`). Le mode démo a été supprimé (T12) : il n'y a plus
-/// de version démo.
+/// Identité unique e-System Church, refonte complète lot 1.
 ///
-/// Palette du logo, tranchée par Axel le 14 novembre 2026
-/// (projection couleurs du logo validée pour le web et l'APK) :
-/// violet profond #2A0059, violet secondaire #3D0073, violet
-/// très foncé #1A003F, violet vif #5A00A8, or du logo #E8B820,
-/// or clair #F2C230, or foncé #8A6A12, fond papier teinté violet
-/// #F6F2FB. Le rouge ne sert qu'aux erreurs et aux alertes. Elle
-/// remplace la palette bleu nuit et or de l'artefact (#0B1F3A,
-/// #D4A72C), elle-même décidée le 12 novembre 2026. Exception
-/// gardée de la maquette de refonte : l'or d'attention #B8860B
-/// sert aux états actifs et aux éléments d'attention, car l'or
-/// ne capte pas l'attention sur fond clair. Il ne remplace pas
-/// l'or foncé, qui garde les textes courants sur papier.
-/// Typographies : Inter pour le corps, Plus Jakarta Sans pour les
-/// titres, JetBrains Mono pour les codes et matricules. Les polices
-/// sont embarquées dans le build (pubspec.yaml, fichiers TTF
-/// officiels Google Fonts), sans appel réseau : le site statique et
-/// l'APK les servent depuis leurs propres assets. Les tests restent
-/// ainsi verts hors ligne.
-///
-/// Contrastes vérifiés (WCAG, textes principaux au moins 4,5:1) :
-/// blanc sur violet profond 16,9:1, violet profond sur papier
-/// 15,3:1, or foncé sur papier 4,58:1, or sur violet profond
-/// 9,1:1, violet profond sur or 9,1:1, violet profond sur or
-/// clair 10,1:1, rouge #B3261E sur papier 6,05:1, vert foncé
-/// #0C5B40 sur papier 7,52:1. Blanc sur or ne vaut que 1,86:1 :
-/// jamais de texte blanc sur or, le texte sur or est violet
-/// profond.
-///
-/// Accessibilité (11 novembre 2026) : taille minimale 14 px, titres
-/// 24 gras, sous-titres 18, corps 16, boutons 48 px de haut, champs
-/// 56 px de haut, pour un doigt et pour des yeux fatigués.
+/// Blanc pur, bleu Facebook seul accent, texte presque noir, gris
+/// secondaire, surface grise claire, bouton secondaire gris, bordure
+/// grise. Aucun vert, aucun or, aucun jaune, aucun violet dans les
+/// thèmes et les coquilles. Les anciens noms de jetons restent comme
+/// alias de compatibilité pour les écrans métier des lots suivants,
+/// avec les nouvelles valeurs, pour ne pas réécrire ces écrans ici.
+abstract final class PaletteEsc {
+  static const Color blanc = Color(0xFFFFFFFF);
+  static const Color bleu = Color(0xFF1877F2);
+  static const Color texte = Color(0xFF050505);
+  static const Color texteSecondaire = Color(0xFF65676B);
+  static const Color surface = Color(0xFFF0F2F5);
+  static const Color boutonSecondaire = Color(0xFFE4E6EB);
+  static const Color bordure = Color(0xFFCED0D4);
+
+  /// Rouge réservé aux erreurs et aux actions destructrices.
+  static const Color rouge = Color(0xFFB3261E);
+}
+
 class AppTheme {
-  /// Violet profond, primaire : AppBar, boutons, texte principal.
-  static const Color violetProfond = Color(0xFF2A0059);
+  static const Color blanc = PaletteEsc.blanc;
+  static const Color bleu = PaletteEsc.bleu;
+  static const Color texte = PaletteEsc.texte;
+  static const Color texteSecondaire = PaletteEsc.texteSecondaire;
+  static const Color surface = PaletteEsc.surface;
+  static const Color boutonSecondaire = PaletteEsc.boutonSecondaire;
+  static const Color bordure = PaletteEsc.bordure;
+  static const Color rougeErreur = PaletteEsc.rouge;
 
-  /// Ancien nom de [violetProfond], gardé pour compatibilité : la
-  /// tranche « logo église » (autre branche) utilise encore ce nom
-  /// dans mon_eglise_screen.dart et sycebnl_screen.dart, qu'elle
-  /// renommera à son rebase. Sera supprimé après rebase et fusion
-  /// des branches en cours.
-  @Deprecated('Utiliser violetProfond')
-  static const Color bleuNuit = violetProfond;
+  // Alias historiques, valeurs de la nouvelle identité.
+  static const Color violetProfond = PaletteEsc.texte;
+  @Deprecated('Utiliser texte')
+  static const Color bleuNuit = PaletteEsc.texte;
+  static const Color violetSecondaire = PaletteEsc.texte;
+  static const Color violetVif = PaletteEsc.bleu;
+  static const Color or = PaletteEsc.bleu;
+  static const Color orFonce = PaletteEsc.bleu;
+  static const Color orAttention = PaletteEsc.bleu;
+  static const Color orClair = PaletteEsc.surface;
+  static const Color fondPapier = PaletteEsc.blanc;
+  static const Color vertFonce = PaletteEsc.bleu;
+  static const Color bleuFonce = PaletteEsc.bleu;
 
-  /// Violet secondaire, second arrêt des dégradés (carte membre,
-  /// carte « Aujourd'hui »).
-  static const Color violetSecondaire = Color(0xFF3D0073);
-
-  /// Violet vif, second arrêt des dégradés d'avatars de la
-  /// messagerie (identité propre, design couleurs messagerie).
-  static const Color violetVif = Color(0xFF5A00A8);
-
-  /// Or du logo, accent : boutons d'action, badge « Église mère »,
-  /// détails.
-  static const Color or = Color(0xFFE8B820);
-
-  /// Or foncé, accent secondaire, texte sur papier 4,68:1.
-  static const Color orFonce = Color(0xFF8A6A12);
-
-  /// Or d'attention, états actifs et éléments d'attention sur fond
-  /// clair (maquette de refonte, 13 novembre 2026). Contraste
-  /// 3,03:1 sur papier : icônes et bordures seulement, jamais le
-  /// corps de texte ni les libellés de navigation (T13, D03 : les
-  /// libellés actifs utilisent l'or foncé, 5,06:1 sur blanc).
-  static const Color orAttention = Color(0xFFB8860B);
-
-  /// Or clair, fonds doux (badge « Église mère », indicateurs).
-  static const Color orClair = Color(0xFFF7ECC8);
-
-  /// Fond papier teinté violet, fond des écrans.
-  static const Color fondPapier = Color(0xFFF6F2FB);
-
-  /// Bordures claires, champs et cartes.
-  static const Color bordure = Color(0xFFDDD3EE);
-
-  /// Texte secondaire atténué sur fond clair (tiroir clair, maquette
-  /// d'Axel, 14 novembre 2026) : #5A4A72 mesuré sur le logo.
-  static const Color texteSecondaire = Color(0xFF5A4A72);
-
-  /// Rouge, erreurs et alertes seulement, sur papier 6,05:1.
-  static const Color rougeErreur = Color(0xFFB3261E);
-
-  /// Vert foncé lisible sur fond clair (remplace le vert vif).
-  static const Color vertFonce = Color(0xFF0C5B40);
-
-  /// Bleu foncé lisible sur fond clair (remplace le bleu vif).
-  static const Color bleuFonce = Color(0xFF1B4F72);
-
-  /// Style mono pour les codes et matricules.
   static const TextStyle styleCode = TextStyle(
     fontFamily: 'JetBrainsMono',
     fontSize: 14,
-    color: violetProfond,
+    color: PaletteEsc.texte,
   );
 
   static ThemeData get theme => themePourFacteur(1.0);
 
-  /// Thème pour un facteur de taille de texte : les tailles du thème ne
-  /// sont pas mises à l'échelle ici, c'est la mise à l'échelle globale
-  /// (textScaler, main.dart) qui les multiplie, y compris les tailles
-  /// écrites en dur dans les écrans. Seul le texte saisi fait exception :
-  /// le style des champs est `bodyLarge`, et sa taille est compensée pour
-  /// que le texte tapé rende 16 px minimum une fois mis à l'échelle,
-  /// sinon Safari sur iPhone zoome à la saisie et le zoom reste après
-  /// (leçon durable du projet, connexion). À Petit (0,9) : 17,8 px dans
-  /// le thème, 16 px rendus. À Grand et Très grand, 16 px dans le thème,
-  /// donc un texte saisi plus grand que 16 px rendus.
+  /// Taille de saisie compensée, jamais moins de 16 px rendus, pour
+  /// éviter le zoom Safari sur iPhone à la saisie.
   static ThemeData themePourFacteur(double facteur) {
     final tailleSaisie = facteur <= 1 ? 16 / facteur : 16.0;
+    return _themeUnifie(tailleSaisie: tailleSaisie);
+  }
+
+  /// Même identité pour le fidèle. Aucune palette séparée.
+  static ThemeData themeMembre(ThemeData base) =>
+      _themeUnifie(tailleSaisie: base.textTheme.bodyLarge?.fontSize ?? 16);
+
+  /// Même identité pour la mère et l'annexe.
+  static ThemeData themeAdmin(ThemeData base) =>
+      _themeUnifie(tailleSaisie: base.textTheme.bodyLarge?.fontSize ?? 16);
+
+  static ThemeData _themeUnifie({required double tailleSaisie}) {
     const titres = TextStyle(
-      fontFamily: 'PlusJakartaSans',
+      fontFamily: 'Inter',
       fontWeight: FontWeight.bold,
-      color: violetProfond,
+      color: PaletteEsc.texte,
     );
-    const corps = TextStyle(fontFamily: 'Inter', color: violetProfond);
+    const corps = TextStyle(fontFamily: 'Inter', color: PaletteEsc.texte);
+    final formeBouton = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    );
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: violetProfond,
-        primary: violetProfond,
-        onPrimary: Colors.white,
-        secondary: or,
-        tertiary: orFonce,
-        surface: Colors.white,
-        onSurface: violetProfond,
-        error: rougeErreur,
-        brightness: Brightness.light,
+      brightness: Brightness.light,
+      colorScheme: const ColorScheme.light(
+        primary: PaletteEsc.bleu,
+        onPrimary: PaletteEsc.blanc,
+        primaryContainer: PaletteEsc.surface,
+        onPrimaryContainer: PaletteEsc.texte,
+        secondary: PaletteEsc.boutonSecondaire,
+        onSecondary: PaletteEsc.texte,
+        secondaryContainer: PaletteEsc.surface,
+        onSecondaryContainer: PaletteEsc.texte,
+        tertiary: PaletteEsc.texteSecondaire,
+        onTertiary: PaletteEsc.blanc,
+        surface: PaletteEsc.blanc,
+        onSurface: PaletteEsc.texte,
+        surfaceContainerLowest: PaletteEsc.blanc,
+        surfaceContainerLow: PaletteEsc.blanc,
+        surfaceContainer: PaletteEsc.surface,
+        surfaceContainerHigh: PaletteEsc.surface,
+        surfaceContainerHighest: PaletteEsc.boutonSecondaire,
+        onSurfaceVariant: PaletteEsc.texteSecondaire,
+        outline: PaletteEsc.bordure,
+        outlineVariant: PaletteEsc.surface,
+        error: PaletteEsc.rouge,
+        onError: PaletteEsc.blanc,
       ),
-      scaffoldBackgroundColor: fondPapier,
+      scaffoldBackgroundColor: PaletteEsc.blanc,
+      canvasColor: PaletteEsc.blanc,
+      dividerColor: PaletteEsc.bordure,
+      dividerTheme: const DividerThemeData(
+        color: PaletteEsc.bordure,
+        thickness: 1,
+        space: 1,
+      ),
+      iconTheme: const IconThemeData(color: PaletteEsc.texteSecondaire),
       appBarTheme: const AppBarTheme(
-        backgroundColor: violetProfond,
-        foregroundColor: Colors.white,
+        backgroundColor: PaletteEsc.blanc,
+        foregroundColor: PaletteEsc.texte,
+        surfaceTintColor: PaletteEsc.blanc,
         elevation: 0,
         scrolledUnderElevation: 0,
+        centerTitle: false,
+        shape: Border(bottom: BorderSide(color: PaletteEsc.bordure)),
+        iconTheme: IconThemeData(color: PaletteEsc.texte),
+        actionsIconTheme: IconThemeData(color: PaletteEsc.texteSecondaire),
         titleTextStyle: TextStyle(
-          fontFamily: 'PlusJakartaSans',
-          color: Colors.white,
+          fontFamily: 'Inter',
+          color: PaletteEsc.texte,
           fontSize: 19,
           fontWeight: FontWeight.bold,
         ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 1,
-        shadowColor: const Color(0x1A2A0059),
+        color: PaletteEsc.blanc,
+        surfaceTintColor: PaletteEsc.blanc,
+        elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: bordure),
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: PaletteEsc.bordure),
         ),
       ),
-      // Puces de filtre : sélection violet profond, texte blanc, coche or,
-      // pour que l'actif se voie au premier coup d'œil. Non
-      // sélectionnée : blanche, bordure claire, texte violet profond.
+      listTileTheme: const ListTileThemeData(
+        iconColor: PaletteEsc.texteSecondaire,
+        textColor: PaletteEsc.texte,
+        minTileHeight: 56,
+        contentPadding: EdgeInsets.symmetric(horizontal: 20),
+        titleTextStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 16,
+          color: PaletteEsc.texte,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14,
+          color: PaletteEsc.texteSecondaire,
+        ),
+      ),
       chipTheme: const ChipThemeData(
-        backgroundColor: Colors.white,
-        selectedColor: violetProfond,
-        checkmarkColor: or,
+        backgroundColor: PaletteEsc.boutonSecondaire,
+        selectedColor: PaletteEsc.bleu,
+        checkmarkColor: PaletteEsc.blanc,
+        disabledColor: PaletteEsc.surface,
         labelStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 12.5,
-          color: violetProfond,
+          fontSize: 14,
+          color: PaletteEsc.texte,
         ),
         secondaryLabelStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 12.5,
-          color: Colors.white,
+          fontSize: 14,
+          color: PaletteEsc.blanc,
           fontWeight: FontWeight.bold,
         ),
-        side: BorderSide(color: bordure),
+        side: BorderSide.none,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+          borderRadius: BorderRadius.all(Radius.circular(999)),
         ),
       ),
       tabBarTheme: const TabBarThemeData(
-        labelColor: or,
-        unselectedLabelColor: Colors.white,
+        labelColor: PaletteEsc.bleu,
+        unselectedLabelColor: PaletteEsc.texteSecondaire,
         labelStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 13.5,
+          fontSize: 14,
           fontWeight: FontWeight.bold,
         ),
         unselectedLabelStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 13.5,
+          fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
         indicator: UnderlineTabIndicator(
-          borderSide: BorderSide(color: or, width: 3),
+          borderSide: BorderSide(color: PaletteEsc.bleu, width: 3),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: PaletteEsc.bordure,
       ),
-      // Barre du bas : l'onglet actif se voit au premier coup d'œil,
-      // pastille or, icône violet profond, libellé or foncé gras.
-      // Contrastes recalculés (T13, D03, WCAG 2.2 AA, fond blanc) :
-      // actif or foncé #8A6A12 = 5,06:1 ; inactif violet profond à 75 % =
-      // 7,37:1. L'or d'attention (3,25:1 à 11 px) et le violet profond à
-      // 55 % (3,79:1) n'atteignent pas les 4,5:1 exigés pour du
-      // texte de 11 px, qui n'est pas du « grand texte ».
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: or,
+        backgroundColor: PaletteEsc.blanc,
+        surfaceTintColor: PaletteEsc.blanc,
+        indicatorColor: Colors.transparent,
+        elevation: 0,
+        height: 64,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color:
-                selected
-                    ? violetProfond
-                    : violetProfond.withValues(alpha: 0.75),
+            color: selected ? PaletteEsc.bleu : PaletteEsc.texteSecondaire,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color: selected ? orFonce : violetProfond.withValues(alpha: 0.75),
+            color: selected ? PaletteEsc.bleu : PaletteEsc.texteSecondaire,
           );
         }),
       ),
       navigationRailTheme: const NavigationRailThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: or,
+        backgroundColor: PaletteEsc.blanc,
+        indicatorColor: Colors.transparent,
+        selectedIconTheme: IconThemeData(color: PaletteEsc.bleu),
+        unselectedIconTheme: IconThemeData(color: PaletteEsc.texteSecondaire),
+        selectedLabelTextStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: PaletteEsc.bleu,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 11,
+          color: PaletteEsc.texteSecondaire,
+        ),
       ),
-      drawerTheme: const DrawerThemeData(backgroundColor: Colors.white),
+      drawerTheme: const DrawerThemeData(
+        backgroundColor: PaletteEsc.blanc,
+        surfaceTintColor: PaletteEsc.blanc,
+      ),
+      // Création en gris. Les coquilles n'ont aucun bouton flottant.
+      // Les écrans métier gardent le leur jusqu'à leur lot, en gris.
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: or,
-        foregroundColor: violetProfond,
+        backgroundColor: PaletteEsc.boutonSecondaire,
+        foregroundColor: PaletteEsc.texte,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
       ),
-      // Titres 24 gras, sous-titres 18, corps 16, aide 14, jamais
-      // moins de 14 pour le corps. Les pastilles (12,5), onglets
-      // (13,5), barre du bas (10,5) et boutons (13,5) suivent la
-      // maquette, tailles par taille (2e tour, précision d'Axel).
       textTheme: TextTheme(
         headlineSmall: titres.copyWith(fontSize: 24),
         titleLarge: titres.copyWith(fontSize: 18),
-        titleMedium: const TextStyle(
-          fontFamily: 'PlusJakartaSans',
-          fontSize: 18,
-          color: violetProfond,
-        ),
-        // Style des champs de saisie (Material 3) : taille compensée
-        // (voir themePourFacteur), jamais moins de 16 px rendus.
+        titleMedium: titres.copyWith(fontSize: 18),
+        titleSmall: titres.copyWith(fontSize: 16),
         bodyLarge: TextStyle(
           fontFamily: 'Inter',
           fontSize: tailleSaisie,
-          color: violetProfond,
+          color: PaletteEsc.texte,
         ),
         bodyMedium: corps.copyWith(fontSize: 16),
         bodySmall: const TextStyle(
           fontFamily: 'Inter',
           fontSize: 14,
-          color: violetProfond,
+          color: PaletteEsc.texteSecondaire,
         ),
         labelLarge: const TextStyle(
           fontFamily: 'Inter',
-          fontSize: 13.5,
-          color: violetProfond,
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+          color: PaletteEsc.texte,
+        ),
+        labelMedium: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14,
+          color: PaletteEsc.texte,
         ),
         labelSmall: const TextStyle(
           fontFamily: 'JetBrainsMono',
           fontSize: 12,
-          color: violetProfond,
+          color: PaletteEsc.texteSecondaire,
         ),
       ),
-      // Boutons 48 px de haut, taille minimale pour un doigt.
-      // Largeur finie (64, minimum Material) : une largeur infinie
-      // casse tout bouton dans une ligne (ex. le bouton « Modifier »
-      // de Cotisations écrasait son titre). Les boutons pleine
-      // largeur s'enveloppent dans un SizedBox.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 48),
-          backgroundColor: violetProfond,
-          foregroundColor: Colors.white,
+          backgroundColor: PaletteEsc.bleu,
+          foregroundColor: PaletteEsc.blanc,
+          disabledBackgroundColor: PaletteEsc.boutonSecondaire,
+          disabledForegroundColor: PaletteEsc.texteSecondaire,
+          shape: formeBouton,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          backgroundColor: PaletteEsc.bleu,
+          foregroundColor: PaletteEsc.blanc,
+          elevation: 0,
+          shape: formeBouton,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 48),
-          foregroundColor: violetProfond,
-          side: const BorderSide(color: violetProfond),
+          backgroundColor: PaletteEsc.boutonSecondaire,
+          foregroundColor: PaletteEsc.texte,
+          side: BorderSide.none,
+          shape: formeBouton,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
-      // Champs 56 px de haut, coins 16 px, pour un doigt et pour
-      // des yeux fatigués. Taille minimale 14 px partout.
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: PaletteEsc.texteSecondaire,
+          shape: formeBouton,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: PaletteEsc.texteSecondaire,
+        ),
+      ),
       inputDecorationTheme: const InputDecorationTheme(
         constraints: BoxConstraints(minHeight: 56),
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        fillColor: PaletteEsc.surface,
+        hintStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 16,
+          color: PaletteEsc.texteSecondaire,
+        ),
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 16,
+          color: PaletteEsc.texteSecondaire,
+        ),
+        prefixIconColor: PaletteEsc.texteSecondaire,
+        suffixIconColor: PaletteEsc.texteSecondaire,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          borderSide: BorderSide(color: bordure),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderSide: BorderSide(color: PaletteEsc.bordure),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          borderSide: BorderSide(color: bordure),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderSide: BorderSide(color: PaletteEsc.bordure),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderSide: BorderSide(color: PaletteEsc.bleu, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderSide: BorderSide(color: PaletteEsc.rouge),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderSide: BorderSide(color: PaletteEsc.rouge, width: 1.5),
         ),
       ),
-    );
-  }
-
-  /// Thème de l'espace membres (refonte validée le 24 novembre 2026) :
-  /// la palette membre remplace celle du logo, sans toucher au thème
-  /// global (l'espace admin garde ses couleurs). Appliqué par la
-  /// coquille fidèle, il descend aux écrans poussés depuis elle
-  /// (Bible, Carte, Cotisations, Journal, Messagerie).
-  static ThemeData themeMembre(ThemeData base) {
-    final scheme = base.colorScheme.copyWith(
-      primary: PaletteMembre.violetRoyal,
-      onPrimary: Colors.white,
-      secondary: PaletteMembre.or,
-      tertiary: PaletteMembre.orTexte,
-      surface: Colors.white,
-      onSurface: PaletteMembre.texte,
-      error: rougeErreur,
-    );
-    return base.copyWith(
-      colorScheme: scheme,
-      scaffoldBackgroundColor: PaletteMembre.fond,
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 1,
-        shadowColor: const Color(0x1A2E0B54),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          side: const BorderSide(color: PaletteMembre.bordure),
-        ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: PaletteEsc.blanc,
+        surfaceTintColor: PaletteEsc.blanc,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titleTextStyle: titres.copyWith(fontSize: 18),
+        contentTextStyle: corps.copyWith(fontSize: 16),
       ),
-      appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: PaletteMembre.violetRoyal,
-        foregroundColor: Colors.white,
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: PaletteEsc.blanc,
+        surfaceTintColor: PaletteEsc.blanc,
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: PaletteMembre.or,
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color:
-                selected
-                    ? PaletteMembre.violetRoyal
-                    : PaletteMembre.texteSecondaire,
-          );
+      badgeTheme: const BadgeThemeData(
+        backgroundColor: PaletteEsc.bleu,
+        textColor: PaletteEsc.blanc,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: PaletteEsc.bleu,
+        linearTrackColor: PaletteEsc.surface,
+        circularTrackColor: PaletteEsc.surface,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((_) => PaletteEsc.blanc),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? PaletteEsc.bleu
+              : PaletteEsc.boutonSecondaire;
         }),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 10.5,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color:
-                selected
-                    ? PaletteMembre.violetRoyal
-                    : PaletteMembre.texteSecondaire,
-          );
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (_) => Colors.transparent,
+        ),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? PaletteEsc.bleu
+              : PaletteEsc.blanc;
         }),
+        checkColor: WidgetStateProperty.resolveWith((_) => PaletteEsc.blanc),
+        side: const BorderSide(color: PaletteEsc.bordure, width: 1.5),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          backgroundColor: PaletteMembre.violetRoyal,
-          foregroundColor: Colors.white,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          foregroundColor: PaletteMembre.violetRoyal,
-          side: const BorderSide(color: PaletteMembre.violetRoyal),
-        ),
-      ),
-      inputDecorationTheme: base.inputDecorationTheme.copyWith(
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          borderSide: BorderSide(color: PaletteMembre.bordure),
-        ),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          borderSide: BorderSide(color: PaletteMembre.bordure),
-        ),
-      ),
-    );
-  }
-
-  /// Thème de l'espace admin (maquette ESC, correction des écarts,
-  /// 1er décembre 2026, mise en service de la maquette Charismatic,
-  /// 6 décembre 2026) : la palette admin remplace celle du logo
-  /// dans la coquille admin seulement, l'espace membre garde
-  /// [themeMembre] et le thème global n'est pas touché. Appliqué par
-  /// la coquille admin (HomeScreen) : il descend aux 4 onglets.
-  /// Une route poussée n'hérite pas du thème local de la coquille
-  /// (vérifié par test : la page poussée voit le thème global), les
-  /// écrans admin poussés s'enveloppent donc eux-mêmes.
-  /// Maquette : en-tête blanc, titre violet #2D0A5E 17 px, bordure
-  /// #E7E1F2, onglets sur fond #F3EEFA, sélection blanc, pastilles
-  /// d'icônes #F3EEFA, bouton flottant or #E5A910, Inter partout.
-  static ThemeData themeAdmin(ThemeData base) {
-    final scheme = base.colorScheme.copyWith(
-      primary: PaletteAdmin.violet,
-      onPrimary: Colors.white,
-      secondary: PaletteAdmin.or,
-      tertiary: PaletteAdmin.ambre,
-      surface: Colors.white,
-      onSurface: PaletteAdmin.texte,
-      error: PaletteAdmin.rouge,
-    );
-    return base.copyWith(
-      colorScheme: scheme,
-      scaffoldBackgroundColor: PaletteAdmin.fond,
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 1,
-        shadowColor: const Color(0x1A2D0A5E),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          side: const BorderSide(color: PaletteAdmin.bordure),
-        ),
-      ),
-      // En-tête blanc de la maquette : titre violet 17 px, bordure
-      // #E7E1F2 en bas, sans bandeau violet.
-      appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteAdmin.violet,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        shape: const Border(
-          bottom: BorderSide(color: PaletteAdmin.bordure),
-        ),
-        titleTextStyle: const TextStyle(
-          fontFamily: 'Inter',
-          color: PaletteAdmin.violet,
-          fontSize: 17,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      // Puces de filtre : sélection violet #2D0A5E, texte blanc,
-      // coche or #E5A910.
-      chipTheme: const ChipThemeData(
-        backgroundColor: Colors.white,
-        selectedColor: PaletteAdmin.violet,
-        checkmarkColor: PaletteAdmin.or,
-        labelStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 12.5,
-          color: PaletteAdmin.violet,
-        ),
-        secondaryLabelStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 12.5,
-          color: Colors.white,
-          fontWeight: FontWeight.bold,
-        ),
-        side: BorderSide(color: PaletteAdmin.bordure),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
-        ),
-      ),
-      // Onglets : fond #F3EEFA posé par l'écran, sélectionné fond
-      // blanc texte violet, sans soulignement or.
-      tabBarTheme: const TabBarThemeData(
-        labelColor: PaletteAdmin.violet,
-        unselectedLabelColor: PaletteAdmin.texteAttenue,
-        labelStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 13.5,
-          fontWeight: FontWeight.bold,
-        ),
-        unselectedLabelStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-        ),
-        indicator: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(8)),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-      ),
-      // Bouton flottant or #E5A910, texte violet foncé #1E1035.
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: PaletteAdmin.or,
-        foregroundColor: PaletteAdmin.violetFonce,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        // Onglet actif : fond #F3EEFA, pas de pastille or.
-        indicatorColor: PaletteAdmin.surfaceDouce,
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? PaletteAdmin.violet : PaletteAdmin.texteAttenue,
-          );
-        }),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 10.5,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color: selected ? PaletteAdmin.violet : PaletteAdmin.texteAttenue,
-          );
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? PaletteEsc.bleu
+              : PaletteEsc.texteSecondaire;
         }),
       ),
-      navigationRailTheme: const NavigationRailThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: PaletteAdmin.surfaceDouce,
-        selectedIconTheme: IconThemeData(color: PaletteAdmin.violet),
-        unselectedIconTheme: IconThemeData(color: PaletteAdmin.texteAttenue),
-        selectedLabelTextStyle: TextStyle(
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: PaletteEsc.texte,
+        contentTextStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 10.5,
-          fontWeight: FontWeight.bold,
-          color: PaletteAdmin.violet,
+          fontSize: 15,
+          color: PaletteEsc.blanc,
         ),
-        unselectedLabelTextStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 10.5,
-          color: PaletteAdmin.texteAttenue,
-        ),
+        actionTextColor: PaletteEsc.blanc,
       ),
-      // Maquette : Inter partout, titres violet #2D0A5E, corps
-      // texte #1A1423.
-      textTheme: base.textTheme.apply(
-        fontFamily: 'Inter',
-        displayColor: PaletteAdmin.violet,
-        bodyColor: PaletteAdmin.texte,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          // Largeur finie (64, minimum Material) : une largeur
-          // infinie casse tout bouton dans une ligne (ex. le
-          // bouton « + Nouveau » de la messagerie). Les boutons
-          // pleine largeur s'enveloppent dans un SizedBox.
-          minimumSize: const Size(64, 48),
-          backgroundColor: PaletteAdmin.violet,
-          foregroundColor: Colors.white,
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          foregroundColor: PaletteAdmin.violet,
-          side: const BorderSide(color: PaletteAdmin.violet),
-        ),
-      ),
-      inputDecorationTheme: base.inputDecorationTheme.copyWith(
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          borderSide: BorderSide(color: PaletteAdmin.bordure),
-        ),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          borderSide: BorderSide(color: PaletteAdmin.bordure),
-        ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: PaletteEsc.bleu,
+        selectionColor: PaletteEsc.bleu.withValues(alpha: 0.25),
+        selectionHandleColor: PaletteEsc.bleu,
       ),
     );
   }
 }
 
-/// Espacements verrouillés du design system : grille de 4 px, tous les
-/// espacements de l'application doivent être pris dans cette échelle,
-/// jamais une valeur libre.
+/// Espacements verrouillés, grille de 4 px. Les marges de coquille
+/// valent 20 px, posées par les en-têtes et les listes du lot 1.
 abstract final class AppSpacing {
   static const double xxs = 4;
   static const double xs = 8;
@@ -577,9 +460,6 @@ abstract final class AppSpacing {
   static const double xxl = 48;
 }
 
-/// Rayons verrouillés du design system : 8 pour les petits contrôles,
-/// 12 pour les cartes compactes et les tuiles, 16 pour les cartes
-/// principales, 999 pour les pastilles, badges et avatars circulaires.
 abstract final class AppRadii {
   static const double sm = 8;
   static const double md = 12;
@@ -587,10 +467,6 @@ abstract final class AppRadii {
   static const double pill = 999;
 }
 
-/// Tailles de police verrouillées du design system : toute taille de
-/// texte doit être prise dans cette échelle. Les valeurs 11,5, 12,5 et
-/// 13,5 sont intentionnelles, elles viennent de la maquette voulue par
-/// Axel. Éviter tout texte courant sous 11 px.
 abstract final class AppFontSizes {
   static const double s10 = 10;
   static const double s11 = 11;
@@ -606,90 +482,40 @@ abstract final class AppFontSizes {
   static const double s24 = 24;
 }
 
-/// Palette de la refonte de l'espace membres, validée par Axel le
-/// 24 novembre 2026 sur la maquette interactive (espace membre
-/// seulement, l'espace admin garde la palette du logo) : violet
-/// royal #2E0B54, accent #4C1685, or #F5B81C, or texte #B47B00,
-/// fond #F7F6FA, cartes blanches bordure #EAE6F2, surface douce
-/// #F2ECF9, texte #181222, texte secondaire #645B73. Le second arrêt
-/// du dégradé du héros (#3D106E) est l'arrêt central de la maquette.
+/// Alias historique de l'espace membre, valeurs unifiées du lot 1.
 abstract final class PaletteMembre {
-  static const Color violetRoyal = Color(0xFF2E0B54);
-  static const Color accent = Color(0xFF4C1685);
-  static const Color degradeSecondaire = Color(0xFF3D106E);
-  static const Color or = Color(0xFFF5B81C);
-  static const Color orTexte = Color(0xFFB47B00);
-  static const Color fond = Color(0xFFF7F6FA);
-  static const Color bordure = Color(0xFFEAE6F2);
-  static const Color surfaceDouce = Color(0xFFF2ECF9);
-  static const Color texte = Color(0xFF181222);
-  static const Color texteSecondaire = Color(0xFF645B73);
-
-  /// Or clair sur dégradé violet, pour le badge « Église mère »
-  /// et les accents dorés du héros.
-  static const Color orSurViolet = Color(0xFFFFD968);
+  static const Color violetRoyal = PaletteEsc.texte;
+  static const Color accent = PaletteEsc.bleu;
+  static const Color degradeSecondaire = PaletteEsc.texte;
+  static const Color or = PaletteEsc.bleu;
+  static const Color orTexte = PaletteEsc.bleu;
+  static const Color fond = PaletteEsc.blanc;
+  static const Color bordure = PaletteEsc.bordure;
+  static const Color surfaceDouce = PaletteEsc.surface;
+  static const Color texte = PaletteEsc.texte;
+  static const Color texteSecondaire = PaletteEsc.texteSecondaire;
+  static const Color orSurViolet = PaletteEsc.blanc;
 }
 
-/// Palette de l'espace admin, maquette interactive ESC (T1
-/// couleurs, 30 novembre 2026) : elle remplace la palette du logo
-/// dans les écrans admin seulement, l'espace membre garde
-/// [PaletteMembre] et le thème global [AppTheme] n'est pas touché.
-/// Jetons comptés dans la maquette (sha256 593b1e1c) : violet
-/// #2D0A5E, violet secondaire #3D127C, violet foncé #1E1035, or
-/// #E5A910, texte #1A1423, atténué #5E586B, bordures #E7E1F2,
-/// surfaces #F3EEFA et #F8F6FC, or clair #FFFBEB, vert #15803D et
-/// fond vert #ECFDF3, rouge #B91C1C et fond rouge #FEF2F2, ambre
-/// #B45309.
+/// Alias historique de l'espace admin, valeurs unifiées du lot 1.
+/// Le vert devient bleu, l'ambre devient gris, le rose devient rouge.
+/// Aucune de ces teintes ne survit dans les thèmes.
 abstract final class PaletteAdmin {
-  /// Violet, primaire admin : AppBar, boutons, texte principal.
-  static const Color violet = Color(0xFF2D0A5E);
-
-  /// Violet secondaire, second arrêt des dégradés.
-  static const Color violetSecondaire = Color(0xFF3D127C);
-
-  /// Violet foncé, fonds sombres.
-  static const Color violetFonce = Color(0xFF1E1035);
-
-  /// Or, accent : boutons d'action, pastilles, détails.
-  static const Color or = Color(0xFFE5A910);
-
-  /// Texte principal sur fond clair.
-  static const Color texte = Color(0xFF1A1423);
-
-  /// Texte atténué sur fond clair.
-  static const Color texteAttenue = Color(0xFF5E586B);
-
-  /// Bordures claires, champs et cartes.
-  static const Color bordure = Color(0xFFE7E1F2);
-
-  /// Surface douce, cartes et fonds secondaires.
-  static const Color surfaceDouce = Color(0xFFF3EEFA);
-
-  /// Fond des écrans admin.
-  static const Color fond = Color(0xFFF8F6FC);
-
-  /// Or clair, fonds doux (badges, cartes d'attention).
-  static const Color orClair = Color(0xFFFFFBEB);
-
-  /// Vert, succès et états positifs.
-  static const Color vert = Color(0xFF15803D);
-
-  /// Fond vert, pastilles de succès.
-  static const Color fondVert = Color(0xFFECFDF3);
-
-  /// Rouge, erreurs et alertes seulement.
-  static const Color rouge = Color(0xFFB91C1C);
-
-  /// Fond rouge, pastilles d'erreur.
-  static const Color fondRouge = Color(0xFFFEF2F2);
-
-  /// Rose, valeurs et pastilles des sorties (maquette).
-  static const Color rose = Color(0xFFE11D48);
-
-  /// Fond rose, pastilles des sorties.
-  static const Color fondRose = Color(0xFFFFF1F2);
-
-  /// Ambre, textes d'attention sur fond clair (l'or ne porte pas
-  /// le texte courant).
-  static const Color ambre = Color(0xFFB45309);
+  static const Color violet = PaletteEsc.texte;
+  static const Color violetSecondaire = PaletteEsc.texte;
+  static const Color violetFonce = PaletteEsc.texte;
+  static const Color or = PaletteEsc.bleu;
+  static const Color texte = PaletteEsc.texte;
+  static const Color texteAttenue = PaletteEsc.texteSecondaire;
+  static const Color bordure = PaletteEsc.bordure;
+  static const Color surfaceDouce = PaletteEsc.surface;
+  static const Color fond = PaletteEsc.surface;
+  static const Color orClair = PaletteEsc.surface;
+  static const Color vert = PaletteEsc.bleu;
+  static const Color fondVert = PaletteEsc.surface;
+  static const Color rouge = PaletteEsc.rouge;
+  static const Color fondRouge = PaletteEsc.surface;
+  static const Color rose = PaletteEsc.rouge;
+  static const Color fondRose = PaletteEsc.surface;
+  static const Color ambre = PaletteEsc.texteSecondaire;
 }

@@ -76,13 +76,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   Color _statusColor(String status) {
     switch (status) {
       case 'confirme':
-        return PaletteAdmin.violet;
+        return PaletteEsc.texte;
       case 'en_attente':
-        return Colors.orange;
+        return PaletteEsc.texteSecondaire;
       case 'annule':
-        return PaletteAdmin.rouge;
+        return PaletteEsc.rouge;
       default:
-        return Colors.grey;
+        return PaletteEsc.texteSecondaire;
     }
   }
 
@@ -139,7 +139,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   children: [
                     Card(
                       color:
-                          PaletteAdmin.orClair,
+                          PaletteEsc.surface,
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Column(

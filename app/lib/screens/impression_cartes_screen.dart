@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/impression.dart';
+import '../config/app_theme.dart';
 import '../widgets/carte_membre_visuelle.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// Vue d'impression des cartes (web) : les cartes seules, sur fond
 /// clair, sans navigation. Le bouton « Imprimer » ouvre la fenêtre
@@ -17,8 +19,7 @@ class ImpressionCartesScreen extends StatefulWidget {
   const ImpressionCartesScreen({super.key, required this.membres});
 
   @override
-  State<ImpressionCartesScreen> createState() =>
-      _ImpressionCartesScreenState();
+  State<ImpressionCartesScreen> createState() => _ImpressionCartesScreenState();
 }
 
 class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
@@ -28,9 +29,7 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
     if (!impressionWebDisponible) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'L’impression des cartes est disponible sur le web.',
-          ),
+          content: Text('L’impression des cartes est disponible sur le web.'),
         ),
       );
       return;
@@ -53,10 +52,7 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
   Widget build(BuildContext context) {
     if (_impressionEnCours) {
       // Feuille seule : cartes sur fond blanc, sans barre ni bouton.
-      return ColoredBox(
-        color: Colors.white,
-        child: _listeCartes(),
-      );
+      return ColoredBox(color: PaletteEsc.blanc, child: _listeCartes());
     }
     return Scaffold(
       appBar: AppBar(
@@ -69,7 +65,7 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(
               'Dans la fenêtre d’impression, activez '
               '« Graphiques d’arrière-plan » pour garder les '
@@ -80,17 +76,16 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
           Expanded(child: _listeCartes()),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      bottomNavigationBar: BoutonPrincipalBas(
+        label: 'Imprimer',
         onPressed: _imprimer,
-        icon: const Icon(Icons.print_outlined),
-        label: const Text('Imprimer'),
       ),
     );
   }
 
   Widget _listeCartes() {
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 88),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       itemCount: widget.membres.length,
       separatorBuilder: (_, __) => const SizedBox(height: 24),
       itemBuilder: (context, i) {
@@ -98,10 +93,7 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: CarteMembreVisuelle(
-              member: membre,
-              qrData: _qrData(membre),
-            ),
+            child: CarteMembreVisuelle(member: membre, qrData: _qrData(membre)),
           ),
         );
       },

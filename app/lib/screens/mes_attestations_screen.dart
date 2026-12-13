@@ -26,14 +26,13 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
   /// mémorisé pour ne pas relancer GET /signatures à chaque rebuild.
   final Map<String, Future<Signature?>> _signatures = {};
 
-  Future<Signature?> _signaturePour(Attestation a) =>
-      _signatures.putIfAbsent(
-        a.id,
-        () => context.read<AppState>().api.getSignature(
-              documentType: 'attestation',
-              documentId: a.id,
-            ),
-      );
+  Future<Signature?> _signaturePour(Attestation a) => _signatures.putIfAbsent(
+    a.id,
+    () => context.read<AppState>().api.getSignature(
+      documentType: 'attestation',
+      documentId: a.id,
+    ),
+  );
 
   @override
   void initState() {
@@ -48,12 +47,18 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
 
   Future<void> _telecharger(Attestation a) async {
     try {
-      final bytes =
-          await context.read<AppState>().api.telechargerAttestationPdf(a.id);
+      final bytes = await context
+          .read<AppState>()
+          .api
+          .telechargerAttestationPdf(a.id);
       await SharePlus.instance.share(
         ShareParams(
           files: [
-            XFile.fromData(bytes, name: '${a.numero}.pdf', mimeType: 'application/pdf'),
+            XFile.fromData(
+              bytes,
+              name: '${a.numero}.pdf',
+              mimeType: 'application/pdf',
+            ),
           ],
           subject: 'Attestation ${a.numero}',
         ),
@@ -92,7 +97,7 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 if (items.any((a) => a.estDon))
                   const Text(
@@ -100,31 +105,36 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
                     style: TextStyle(fontSize: 12),
                   ),
                 if (items.any((a) => a.estDon)) const SizedBox(height: 12),
-                ...items.map((a) => Card(
-                      child: ListTile(
-                        leading: const IconeLucide(nom: 'file-text'),
-                        title: Text(a.estDon && a.totalFcfa != null
+                ...items.map(
+                  (a) => Card(
+                    child: ListTile(
+                      leading: const IconeLucide(nom: 'file-text'),
+                      title: Text(
+                        a.estDon && a.totalFcfa != null
                             ? '${a.annee} — ${formatFcfa(a.totalFcfa!)}'
-                            : '${a.libelle} — ${a.annee}'),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                                '${a.numero}${a.estDon && a.nbDons != null ? ' · ${pluriel(a.nbDons!, 'don')}' : ''} · ${formatDate(a.dateEmission)}'),
-                            // Lecture seule : le PDF téléchargé montre la
-                            // signature ; le nom du signataire et la date
-                            // s'affichent ici quand la signature existe.
-                            MentionSignature(future: _signaturePour(a)),
-                          ],
-                        ),
-                        trailing: IconButton(
-                          icon: const IconeLucide(nom: 'download'),
-                          tooltip: 'Télécharger le PDF',
-                          onPressed: () => _telecharger(a),
-                        ),
+                            : '${a.libelle} — ${a.annee}',
                       ),
-                    )),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${a.numero}${a.estDon && a.nbDons != null ? ' · ${pluriel(a.nbDons!, 'don')}' : ''} · ${formatDate(a.dateEmission)}',
+                          ),
+                          // Lecture seule : le PDF téléchargé montre la
+                          // signature ; le nom du signataire et la date
+                          // s'affichent ici quand la signature existe.
+                          MentionSignature(future: _signaturePour(a)),
+                        ],
+                      ),
+                      trailing: IconButton(
+                        icon: const IconeLucide(nom: 'download'),
+                        tooltip: 'Télécharger le PDF',
+                        onPressed: () => _telecharger(a),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           );

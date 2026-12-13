@@ -7,38 +7,54 @@ import '../config/icones_lucide.dart';
 import '../models/checkin_enfant.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
+import '../utils/format.dart';
 import '../utils/qr_carte.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/lot4_esc.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/vitrine_esc.dart';
 
-/// Check-in enfants, double QR ECODIM.
-///
-/// Arrivée jumelée : on scanne d'abord le QR du bracelet parent
-/// (matricule), puis le QR du bracelet enfant (code #KIDS-XXXX).
-/// La saisie manuelle des deux codes reste le repli quand la caméra est
-/// refusée ou absente. La liste des présents du jour permet la sortie
-/// sécurisée (même code enfant, même parent) et l'alerte silencieuse au
-/// parent pendant le culte : enregistrement en base seulement, pas de SMS.
-class CheckinEnfantsScreen extends StatefulWidget {
+/// Check-in enfants, lot 4. Segment Enfants de l'onglet Cultes,
+/// et écran autonome. Double QR ECODIM gardé, arrivée jumelée,
+/// QR parent puis QR enfant, saisie manuelle en repli, sortie
+/// sécurisée par les mêmes codes, alerte silencieuse au parent
+/// enregistrée en base seulement, pas de SMS. Membres chargés
+/// par pages de 100. Lecture seule, aucune écriture.
+class CheckinEnfantsScreen extends StatelessWidget {
   const CheckinEnfantsScreen({super.key});
 
   @override
-  State<CheckinEnfantsScreen> createState() => _CheckinEnfantsScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      appBar: AppBar(title: const Text('Check-in enfants')),
+      body: const ContenuCheckinEnfants(),
+    );
+  }
 }
 
-class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
+/// Contenu du check-in, sans barre de titre, pour le segment.
+class ContenuCheckinEnfants extends StatefulWidget {
+  const ContenuCheckinEnfants({super.key});
+
+  @override
+  State<ContenuCheckinEnfants> createState() => _ContenuCheckinEnfantsState();
+}
+
+class _ContenuCheckinEnfantsState extends State<ContenuCheckinEnfants> {
   late final MobileScannerController _controller;
   final _codeParentController = TextEditingController();
   final _codeEnfantController = TextEditingController();
   final _salleController = TextEditingController();
   final _allergieController = TextEditingController();
 
-  late Future<MemberPage> _membresFuture;
+  late Future<List<Member>> _membresFuture;
   late Future<List<CheckinEnfant>> _presentsFuture;
   List<Member> _membres = [];
   String? _enfantId;
   String? _parentId;
-  bool _etapeParent = true; // true : on scanne le parent, false : l'enfant
+  bool _etapeParent = true;
   bool _enCours = false;
   bool _torche = false;
   String? _message;
@@ -54,7 +70,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
       detectionSpeed: DetectionSpeed.normal,
     );
     final api = context.read<AppState>().api;
-    _membresFuture = api.getMembers();
+    _membresFuture = chargerTousMembres(api);
     _presentsFuture = api.getCheckinsEnfantsJour();
   }
 
@@ -74,12 +90,25 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
     });
   }
 
+  void _refreshMembres() {
+    setState(() {
+      _membresFuture = chargerTousMembres(context.read<AppState>().api);
+    });
+  }
+
   void _afficher(String message, {required bool succes}) {
     if (!mounted) return;
     setState(() {
       _message = message;
       _succes = succes;
     });
+  }
+
+  Member? _parId(String? id) {
+    for (final m in _membres) {
+      if (m.id == id) return m;
+    }
+    return null;
   }
 
   Member? _parMatricule(String matricule) {
@@ -102,8 +131,7 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
     _dernierInstant = maintenant;
     final state = context.read<AppState>();
     if (_etapeParent) {
-      final lecture =
-          lireQrCarte(brut, codeEglise: state.church?.code);
+      final lecture = lireQrCarte(brut, codeEglise: state.church?.code);
       if (!lecture.ok) {
         _afficher(lecture.erreur!, succes: false);
         return;
@@ -116,29 +144,61 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
       });
       _afficher(
         parent == null
-            ? 'QR parent lu (${lecture.matricule}), choisissez le parent dans la liste.'
-            : 'Parent : ${parent.fullName}. Scannez maintenant le QR de l’enfant.',
+            ? 'QR parent lu (${lecture.matricule}), choisissez le parent '
+                'dans la liste.'
+            : 'Parent : ${parent.fullName}. Scannez maintenant le QR '
+                'de l’enfant.',
         succes: true,
       );
     } else {
       final contenu = brut.trim().toUpperCase();
-      final code = contenu.contains(':')
-          ? contenu.split(':').last.trim()
-          : contenu;
+      final code =
+          contenu.contains(':') ? contenu.split(':').last.trim() : contenu;
       if (!RegExp(r'^KIDS-[A-Z0-9]{4}$').hasMatch(code)) {
-        _afficher(
-          'Code enfant invalide.',
-          succes: false,
-        );
+        _afficher('Code enfant invalide.', succes: false);
         return;
       }
       setState(() => _codeEnfantController.text = code);
-      _afficher('Code enfant $code lu. Choisissez l’enfant, puis validez.',
-          succes: true);
+      _afficher(
+        'Code enfant $code lu. Choisissez l’enfant, puis validez.',
+        succes: true,
+      );
     }
   }
 
+  Future<void> _choisirParent() async {
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre: 'Parent',
+      membres: _membres,
+    );
+    if (membre == null || !mounted) return;
+    setState(() {
+      _parentId = membre.id;
+      _codeParentController.text = membre.matricule;
+    });
+  }
+
+  Future<void> _choisirEnfant() async {
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre: 'Enfant',
+      membres: _membres,
+    );
+    if (membre == null || !mounted) return;
+    setState(() => _enfantId = membre.id);
+  }
+
+  bool get _lectureSeule => context.read<AppState>().lectureSeule;
+
   Future<void> _checkin() async {
+    if (_lectureSeule) {
+      _afficher(
+        'Lecture seule, le check-in est bloqué pendant l’essai expiré.',
+        succes: false,
+      );
+      return;
+    }
     if (_enfantId == null || _parentId == null) {
       _afficher('Choisissez l’enfant et le parent.', succes: false);
       return;
@@ -156,17 +216,19 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
     setState(() => _enCours = true);
     try {
       final checkin = await context.read<AppState>().api.checkinEnfant(
-            enfantMemberId: _enfantId!,
-            parentMemberId: _parentId!,
-            codeParent: codeParent,
-            codeEnfant: codeEnfant,
-            salle: _salleController.text.trim().isEmpty
+        enfantMemberId: _enfantId!,
+        parentMemberId: _parentId!,
+        codeParent: codeParent,
+        codeEnfant: codeEnfant,
+        salle:
+            _salleController.text.trim().isEmpty
                 ? null
                 : _salleController.text.trim(),
-            allergie: _allergieController.text.trim().isEmpty
+        allergie:
+            _allergieController.text.trim().isEmpty
                 ? null
                 : _allergieController.text.trim(),
-          );
+      );
       if (!mounted) return;
       _codeEnfantController.clear();
       setState(() {
@@ -187,66 +249,75 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
   }
 
   Future<void> _sortie(CheckinEnfant checkin) async {
+    if (_lectureSeule) {
+      _afficher(
+        'Lecture seule, la sortie est bloquée pendant l’essai expiré.',
+        succes: false,
+      );
+      return;
+    }
     final codeEnfant = TextEditingController(text: _codeEnfantController.text);
     final codeParent = TextEditingController(text: _codeParentController.text);
     var ok = false;
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sortie sécurisée'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Enfant : ${checkin.enfantNom ?? checkin.codeAffiche}'),
-            const SizedBox(height: 12),
-            const _LibelleChamp('Code enfant'),
-            const SizedBox(height: 4),
-            TextField(
-              controller: codeEnfant,
-              decoration: const InputDecoration(
-                hintText: '#KIDS-XXXX',
-              ),
-              textCapitalization: TextCapitalization.characters,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Sortie sécurisée'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Enfant : ${checkin.enfantNom ?? checkin.codeAffiche}'),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: codeEnfant,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Code enfant',
+                    hintText: '#KIDS-XXXX',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: codeParent,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Code parent',
+                    hintText: 'Matricule',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            const _LibelleChamp('Code parent'),
-            const SizedBox(height: 4),
-            TextField(
-              controller: codeParent,
-              decoration: const InputDecoration(
-                hintText: 'Matricule',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Annuler'),
               ),
-              textCapitalization: TextCapitalization.characters,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+              FilledButton(
+                onPressed: () {
+                  ok = true;
+                  Navigator.of(context).pop();
+                },
+                child: const Text('Confirmer la sortie'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () {
-              ok = true;
-              Navigator.of(context).pop();
-            },
-            child: const Text('Confirmer la sortie'),
-          ),
-        ],
-      ),
     );
-    if (!ok) return;
-    if (!mounted) return;
+    if (!ok || !mounted) return;
     try {
       await context.read<AppState>().api.sortieEnfant(
-            checkinId: checkin.id,
-            codeEnfant: codeEnfant.text.trim().toUpperCase(),
-            codeParent: codeParent.text.trim(),
-          );
+        checkinId: checkin.id,
+        codeEnfant: codeEnfant.text.trim().toUpperCase(),
+        codeParent: codeParent.text.trim(),
+      );
       if (!mounted) return;
-      _afficher('Sortie enregistrée : ${checkin.enfantNom ?? ''}.',
-          succes: true);
+      _afficher(
+        'Sortie enregistrée : ${checkin.enfantNom ?? ''}.',
+        succes: true,
+      );
       _refreshPresents();
     } catch (e) {
       if (!mounted) return;
@@ -255,50 +326,65 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
   }
 
   Future<void> _alerte(CheckinEnfant checkin) async {
+    if (_lectureSeule) {
+      _afficher(
+        'Lecture seule, l’alerte est bloquée pendant l’essai expiré.',
+        succes: false,
+      );
+      return;
+    }
     final message = TextEditingController();
     var ok = false;
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Alerte silencieuse au parent'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Enfant : ${checkin.enfantNom ?? checkin.codeAffiche}.',
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Alerte silencieuse au parent'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Enfant : ${checkin.enfantNom ?? checkin.codeAffiche}.'),
+                const SizedBox(height: 12),
+                const Text(
+                  'Enregistrement en base seulement, pas de SMS.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: message,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Message pour le parent',
+                  ),
+                  maxLines: 3,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: message,
-              decoration: const InputDecoration(
-                labelText: 'Message pour le parent',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Annuler'),
               ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+              FilledButton(
+                onPressed: () {
+                  ok = true;
+                  Navigator.of(context).pop();
+                },
+                child: const Text('Envoyer l’alerte'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () {
-              ok = true;
-              Navigator.of(context).pop();
-            },
-            child: const Text('Envoyer l’alerte'),
-          ),
-        ],
-      ),
     );
-    if (!ok || message.text.trim().isEmpty) return;
-    if (!mounted) return;
+    if (!ok || message.text.trim().isEmpty || !mounted) return;
     try {
       await context.read<AppState>().api.alerteCheckinEnfant(
-            checkinId: checkin.id,
-            message: message.text.trim(),
-          );
+        checkinId: checkin.id,
+        message: message.text.trim(),
+      );
       if (!mounted) return;
       _afficher('Alerte silencieuse enregistrée.', succes: true);
       _refreshPresents();
@@ -310,388 +396,314 @@ class _CheckinEnfantsScreenState extends State<CheckinEnfantsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Check-in enfants'),
-      ),
-      body: FutureBuilder<MemberPage>(
-        future: _membresFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: () => setState(() {
-                _membresFuture = context.read<AppState>().api.getMembers();
-              }),
-            );
-          }
-          _membres = snapshot.data!.membres;
-          return _contenu();
-        },
-      ),
+    final lectureSeule = context.watch<AppState>().lectureSeule;
+    return FutureBuilder<List<Member>>(
+      future: _membresFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _refreshMembres,
+          );
+        }
+        _membres = snapshot.data!;
+        return _contenu(lectureSeule);
+      },
     );
   }
 
-  Widget _contenu() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('1. QR parent')),
-              ButtonSegment(value: false, label: Text('2. QR enfant')),
-            ],
-            selected: {_etapeParent},
-            onSelectionChanged: (s) =>
-                setState(() => _etapeParent = s.first),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 220,
-            child: Stack(
-              fit: StackFit.expand,
+  Widget _contenu(bool lectureSeule) {
+    final parent = _parId(_parentId);
+    final enfant = _parId(_enfantId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              _refreshMembres();
+              _refreshPresents();
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
-                MobileScanner(
-                  controller: _controller,
-                  onDetect: (capture) {
-                    for (final code in capture.barcodes) {
-                      final valeur = code.rawValue;
-                      if (valeur != null && valeur.isNotEmpty) {
-                        _traiterCode(valeur);
-                        break;
-                      }
-                    }
-                  },
-                  errorBuilder: (context, error) => const Center(
-                    child: Text(
-                      'Caméra indisponible : saisissez les codes à la main.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                SegmentsEsc(
+                  libelles: const ['1. QR parent', '2. QR enfant'],
+                  index: _etapeParent ? 0 : 1,
+                  onChanged: (i) => setState(() => _etapeParent = i == 0),
                 ),
-                Center(
-                  child: Container(
-                    width: 200,
-                    height: 200,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: PaletteAdmin.ambre, width: 3),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                ),
-                // Lampe torche dans la vue scanner, près de la
-                // caméra : l’icône Lucide n’a pas de variante
-                // barrée, l’état allumé se lit au fond violet.
-                Positioned(
-                  right: 12,
-                  bottom: 12,
-                  child: Material(
-                    color: _torche
-                        ? PaletteAdmin.violet
-                        : Colors.black54,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        setState(() => _torche = !_torche);
-                        _controller.toggleTorch();
-                      },
-                      child: const Padding(
-                        padding: EdgeInsets.all(10),
-                        child: IconeLucide(
-                          nom: 'flashlight',
-                          couleur: Colors.white,
-                          taille: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (_message != null)
-            Text(
-              _message!,
-              style: TextStyle(
-                color: _succes ? PaletteAdmin.violet : PaletteAdmin.rouge,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 220,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      const Expanded(
-                        child: Text(
-                          'Check-in Enfants en 2 étapes',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
+                      MobileScanner(
+                        controller: _controller,
+                        onDetect: (capture) {
+                          for (final code in capture.barcodes) {
+                            final valeur = code.rawValue;
+                            if (valeur != null && valeur.isNotEmpty) {
+                              _traiterCode(valeur);
+                              break;
+                            }
+                          }
+                        },
+                        errorBuilder:
+                            (context, error) => const Center(
+                              child: Text(
+                                'Caméra indisponible, saisissez les codes '
+                                'à la main.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 15),
+                              ),
+                            ),
+                      ),
+                      Center(
+                        child: Container(
+                          width: 200,
+                          height: 200,
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: PaletteEsc.blanc,
+                              width: 3,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                       ),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: PaletteAdmin.violet,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const IconeLucide(
-                          nom: 'qr-code',
-                          couleur: Colors.white,
-                          taille: 20,
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: Material(
+                          color:
+                              _torche
+                                  ? PaletteEsc.bleu
+                                  : PaletteEsc.texte.withValues(alpha: 0.55),
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              setState(() => _torche = !_torche);
+                              _controller.toggleTorch();
+                            },
+                            child: const SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(
+                                child: IconeLucide(
+                                  nom: 'flashlight',
+                                  couleur: PaletteEsc.blanc,
+                                  taille: 20,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
+                ),
+                if (_message != null) ...[
                   const SizedBox(height: 12),
-                  _EtapeCheckin(
-                    titre: '1. Code Parent / Accompagnateur',
-                    enfant: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        dialogDropdown<String>(
-                          value: _parentId,
-                          label: 'Parent',
-                          options: {
-                            for (final m in _membres)
-                              m.id: '${m.fullName} (${m.matricule})',
-                          },
-                          onChanged: (v) {
-                            final parent = _membres
-                                .where((m) => m.id == v)
-                                .firstOrNull;
-                            setState(() {
-                              _parentId = v;
-                              if (parent != null) {
-                                _codeParentController.text =
-                                    parent.matricule;
-                              }
-                            });
-                          },
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _codeParentController,
-                                decoration: const InputDecoration(
-                                  hintText: 'Code parent (matricule)',
-                                ),
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                              onPressed: () =>
-                                  setState(() => _etapeParent = true),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: PaletteAdmin.violet
-                                    .withValues(alpha: 0.08),
-                                foregroundColor: PaletteAdmin.violet,
-                              ),
-                              icon: const IconeLucide(
-                                  nom: 'scan-line', taille: 14),
-                              label: const Text('Scan'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _EtapeCheckin(
-                    titre: '2. Enfant et Salle d’accueil',
-                    enfant: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        dialogDropdown<String>(
-                          value: _enfantId,
-                          label: 'Enfant',
-                          options: {
-                            for (final m in _membres)
-                              m.id: '${m.fullName} (${m.matricule})',
-                          },
-                          onChanged: (v) =>
-                              setState(() => _enfantId = v),
-                        ),
-                        TextField(
-                          controller: _codeEnfantController,
-                          decoration: const InputDecoration(
-                            hintText: 'Code enfant (#KIDS-XXXX)',
-                          ),
-                          textCapitalization:
-                              TextCapitalization.characters,
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _salleController,
-                          decoration: const InputDecoration(
-                            hintText: 'Salle',
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _allergieController,
-                          decoration: const InputDecoration(
-                            hintText: 'Allergie ou remarque santé',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _enCours ? null : _checkin,
-                    icon: const IconeLucide(
-                      nom: 'ticket',
-                      taille: 16,
-                      couleur: PaletteAdmin.or,
-                    ),
-                    label: const Text(
-                      'Générer le badge #KIDS et Enregistrer',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13),
+                  Text(
+                    _message!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: _succes ? PaletteEsc.texte : PaletteEsc.rouge,
                     ),
                   ),
                 ],
-              ),
+                if (lectureSeule) ...[
+                  const SizedBox(height: 12),
+                  const EtatVideEsc(
+                    message:
+                        'Lecture seule, le check-in est bloqué pendant '
+                        'l’essai expiré.',
+                  ),
+                ],
+                const TitreSectionEsc(titre: '1. Parent ou accompagnateur'),
+                LigneValeurEsc(
+                  icone: 'user',
+                  titre: parent?.fullName ?? 'Choisir le parent',
+                  sousTitre: parent?.matricule,
+                  onTap: lectureSeule ? null : _choisirParent,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _codeParentController,
+                  enabled: !lectureSeule,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Code parent, matricule',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
+                const TitreSectionEsc(titre: '2. Enfant et salle d’accueil'),
+                LigneValeurEsc(
+                  icone: 'baby',
+                  titre: enfant?.fullName ?? 'Choisir l’enfant',
+                  sousTitre: enfant?.matricule,
+                  onTap: lectureSeule ? null : _choisirEnfant,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _codeEnfantController,
+                  enabled: !lectureSeule,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Code enfant',
+                    hintText: '#KIDS-XXXX',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _salleController,
+                  enabled: !lectureSeule,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(labelText: 'Salle'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _allergieController,
+                  enabled: !lectureSeule,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Allergie ou remarque santé',
+                  ),
+                ),
+                const TitreSectionEsc(titre: 'Présents du jour'),
+                FutureBuilder<List<CheckinEnfant>>(
+                  future: _presentsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppLoading();
+                    }
+                    if (snapshot.hasError) {
+                      return AppError(
+                        message: snapshot.error.toString(),
+                        onRetry: _refreshPresents,
+                      );
+                    }
+                    final presents = snapshot.data!;
+                    if (presents.isEmpty) {
+                      return const EtatVideEsc(
+                        message: 'Aucun enfant enregistré aujourd’hui.',
+                      );
+                    }
+                    final enClasse = presents.where((c) => c.enClasse).length;
+                    return Column(
+                      children: [
+                        CompteLignesEsc(
+                          texte:
+                              '${pluriel(presents.length, 'enfant enregistré', 'enfants enregistrés')}'
+                              ', $enClasse en classe',
+                        ),
+                        for (final c in presents)
+                          Column(
+                            children: [
+                              Container(
+                                constraints: const BoxConstraints(
+                                  minHeight: 64,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const IconeLucide(
+                                      nom: 'baby',
+                                      taille: 24,
+                                      couleur: PaletteEsc.texteSecondaire,
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          NomUneLigne(
+                                            texte:
+                                                '${c.enfantNom ?? 'Enfant'} ${c.codeAffiche}',
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 16,
+                                              color: PaletteEsc.texte,
+                                            ),
+                                          ),
+                                          Text(
+                                            [
+                                              if (c.salle != null)
+                                                'Salle ${c.salle}',
+                                              if (c.parentNom != null)
+                                                'Parent : ${c.parentNom}',
+                                              if (c.allergie != null)
+                                                'Allergie : ${c.allergie}',
+                                              if (c.alerte)
+                                                'Alerte envoyée au parent',
+                                              c.enClasse
+                                                  ? 'En classe'
+                                                  : 'Sorti',
+                                            ].join(' · '),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 14,
+                                              color: PaletteEsc.texteSecondaire,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (c.enClasse && !lectureSeule) ...[
+                                      BoutonRondGris(
+                                        icone: 'bell-ring',
+                                        tooltip: 'Alerte silencieuse',
+                                        onPressed: () => _alerte(c),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      BoutonRondGris(
+                                        icone: 'log-out',
+                                        tooltip: 'Sortie',
+                                        onPressed: () => _sortie(c),
+                                      ),
+                                    ] else if (!c.enClasse)
+                                      const IconeLucide(
+                                        nom: 'check-circle-2',
+                                        taille: 24,
+                                        couleur: PaletteEsc.texteSecondaire,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: PaletteEsc.surface,
+                              ),
+                            ],
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          Text(
-            'Présents du jour',
-            style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (!lectureSeule)
+          BoutonPrincipalBas(
+            label: 'Enregistrer l’arrivée',
+            onPressed: _enCours ? null : _checkin,
           ),
-          const SizedBox(height: 8),
-          FutureBuilder<List<CheckinEnfant>>(
-            future: _presentsFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refreshPresents,
-                );
-              }
-              final presents = snapshot.data!;
-              if (presents.isEmpty) {
-                return const EmptyState(
-                  icone: IconeLucide(nom: 'baby'),
-                  message: 'Aucun enfant enregistré aujourd’hui.',
-                );
-              }
-              return Column(
-                children: presents
-                    .map((c) => Card(
-                          child: ListTile(
-                            title: Text(
-                              '${c.enfantNom ?? 'Enfant'} ${c.codeAffiche}',
-                            ),
-                            subtitle: Text(
-                              [
-                                if (c.salle != null) 'Salle ${c.salle}',
-                                if (c.parentNom != null)
-                                  'Parent : ${c.parentNom}',
-                                if (c.allergie != null)
-                                  'Allergie : ${c.allergie}',
-                                if (c.alerte) 'Alerte envoyée au parent',
-                                c.enClasse ? 'En classe' : 'Sorti',
-                              ].join(' • '),
-                            ),
-                            trailing: c.enClasse
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        onPressed: () => _alerte(c),
-                                        icon: const IconeLucide(nom: 'bell-ring'),
-                                        tooltip: 'Alerte silencieuse',
-                                      ),
-                                      IconButton(
-                                        onPressed: () => _sortie(c),
-                                        icon: const IconeLucide(nom: 'log-out'),
-                                        tooltip: 'Sortie',
-                                      ),
-                                    ],
-                                  )
-                                : const IconeLucide(nom: 'check-circle-2'),
-                          ),
-                        ))
-                    .toList(),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Libellé fixe au-dessus d’un champ (maquette, point 13) : le
-/// libellé ne devient jamais un texte d’aide.
-class _LibelleChamp extends StatelessWidget {
-  const _LibelleChamp(this.texte);
-
-  final String texte;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      texte,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        color: PaletteAdmin.texteAttenue,
-      ),
-    );
-  }
-}
-
-/// Étape du formulaire check-in (maquette, point 13) : libellé
-/// fixe au-dessus des champs, fond teinté et bordure claire.
-class _EtapeCheckin extends StatelessWidget {
-  const _EtapeCheckin({required this.titre, required this.enfant});
-
-  final String titre;
-  final Widget enfant;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: PaletteAdmin.fond,
-        border: Border.all(color: PaletteAdmin.bordure),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _LibelleChamp(titre),
-          const SizedBox(height: 8),
-          enfant,
-        ],
-      ),
+      ],
     );
   }
 }

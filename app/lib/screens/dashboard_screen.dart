@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/abonnement.dart';
 import '../models/activites.dart';
 import '../models/announcement.dart';
@@ -12,19 +11,15 @@ import '../models/rapport.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
-import '../widgets/carte_programme.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/logo_app.dart';
-import '../widgets/soft_button.dart';
-import '../widgets/soft_card.dart';
-import 'activites_screen.dart';
-import 'diffuser_annonce_dialog.dart';
-import 'contribution_form_screen.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
+import 'annexes_screen.dart';
 import 'cultes_direct_screen.dart';
 import 'cultes_screen.dart';
-import 'identite_institutionnelle_screen.dart';
-import 'pastoral_screen.dart';
-import 'presences_screen.dart';
+import 'diffuser_annonce_dialog.dart';
+import 'member_form_screen.dart';
+import 'a_traiter_screen.dart';
 import 'rapports_mere_screen.dart';
 
 /// Période du sélecteur du tableau de bord (pastilles, modèle Facebook).
@@ -58,19 +53,19 @@ int joursPeriodeTableauBord(PeriodeTableauBord periode) {
 /// précédente équivalente, en dates seules. Pour « Aujourd’hui », la
 /// période précédente est hier.
 ({DateTime debut, DateTime fin, DateTime debutPrec, DateTime finPrec})
-    fenetresPeriodeTableauBord(
-        PeriodeTableauBord periode, DateTime reference) {
-  final jour =
-      DateTime(reference.year, reference.month, reference.day);
+fenetresPeriodeTableauBord(PeriodeTableauBord periode, DateTime reference) {
+  final jour = DateTime(reference.year, reference.month, reference.day);
   final duree = joursPeriodeTableauBord(periode);
   // Arithmétique de calendrier (année, mois, jour), pas de Durée :
   // une soustraction de Durée traverse le changement d'heure et
   // décale l'heure (minuit devient 01:00 après le 1er novembre).
-  final debut =
-      DateTime(jour.year, jour.month, jour.day - (duree - 1));
+  final debut = DateTime(jour.year, jour.month, jour.day - (duree - 1));
   final finPrec = DateTime(debut.year, debut.month, debut.day - 1);
-  final debutPrec =
-      DateTime(finPrec.year, finPrec.month, finPrec.day - (duree - 1));
+  final debutPrec = DateTime(
+    finPrec.year,
+    finPrec.month,
+    finPrec.day - (duree - 1),
+  );
   return (debut: debut, fin: jour, debutPrec: debutPrec, finPrec: finPrec);
 }
 
@@ -100,13 +95,15 @@ List<String> signauxAttention({
       final jours = abo.joursRestants;
       if (jours != null && jours <= 30) {
         signaux.add(
-            'Abonnement : $jours ${jours == 1 ? 'jour restant' : 'jours restants'}.');
+          'Abonnement : $jours ${jours == 1 ? 'jour restant' : 'jours restants'}.',
+        );
       }
     }
   }
   if (demandesATraiter > 0) {
     signaux.add(
-        '$demandesATraiter ${demandesATraiter == 1 ? 'élément à traiter' : 'éléments à traiter'}.');
+      '$demandesATraiter ${demandesATraiter == 1 ? 'élément à traiter' : 'éléments à traiter'}.',
+    );
   }
   if (caisseMoisPrecedentNonCloturee) {
     signaux.add('Caisse de $moisPrecedent non clôturée.');
@@ -124,12 +121,14 @@ class _DashboardData {
   final int presencesPrecedentes;
   final int visiteursJour;
   final int visiteursPrecedents;
+
   /// Vrai quand la liste des visiteurs a été tronquée à la limite
   /// demandée : la variation des visiteurs n'est alors pas fiable,
   /// elle n'est pas affichée.
   final bool visiteursTronques;
   final int nouveauxMembres;
   final int nouveauxMembresPrecedents;
+
   /// Vrai quand le mois précédent a eu des mouvements de caisse et
   /// aucune clôture : signal d'attention, jamais deviné sans données.
   final bool caisseMoisPrecedentNonCloturee;
@@ -138,6 +137,7 @@ class _DashboardData {
   final int sortiesJour;
   final int caisse;
   final int prieresEnAttente;
+
   /// Demandes de prière nouvelles, non encore prises en charge :
   /// c'est la ligne « à traiter » des prières, le modèle n'ayant
   /// pas de champ d'urgence.
@@ -145,12 +145,14 @@ class _DashboardData {
   final int liaisonsEnAttente;
   final int rapportsRecus;
   final int transfertsRattachements;
+
   /// Alertes du radar des absences (seuil 3, calcul serveur) : la
   /// liste sert la ligne « À traiter », sa longueur le compteur
   /// « À suivre ».
   final List<AlerteRadar> alertesRadar;
   final int absencesASuivre;
   final int anniversairesJour;
+
   /// Vrai quand le NCC est absent de l'identité, null quand
   /// l'identité n'a pas pu être lue : pas de ligne inventée.
   final bool? nccManquant;
@@ -163,6 +165,10 @@ class _DashboardData {
   /// Activités de l'église (section « Activités à venir ») : la
   /// section ne garde que les publiées à venir.
   final List<Activite> activites;
+
+  /// Compteur À traiter partagé cloche, Menu et accueil, lot 5.
+  final int aTraiterTotal;
+  final String? aTraiterPremier;
 
   const _DashboardData({
     required this.membresTotal,
@@ -193,29 +199,38 @@ class _DashboardData {
     required this.annonces,
     required this.cultes,
     required this.activites,
+    required this.aTraiterTotal,
+    required this.aTraiterPremier,
   });
 }
 
-/// Tableau de bord (maquette Membres Finances, écrans 19 et 36, le même
-/// écran pour la mère et pour l'annexe) : carte « Culte du jour »,
-/// « Chiffres de mon église », « Résumé financier » avec le lien vers
-/// Finances, « Mon église mère » (annexe), actions rapides
-/// (Nouveau culte, Annonce). Rien d'inventé : que des
-/// données réelles, et des états vides quand il n'y a rien. L'espace
-/// fidèle ne s'ouvre pas depuis l'admin (périmètres étanches) : pas
-/// d'aperçu fidèle ici. La Plateforme (super admin) ne s'ouvre pas
-/// depuis une église (maquette, écran 33 : « Rien ici ne s'ouvre
-/// depuis une église ») : aucune carte « Toute la plateforme » ici.
+/// Accueil vitrine mère et annexe, lot 2. Même grille pour les
+/// deux, nom entier et recherche pilule dans l'en-tête de la
+/// coquille, culte du jour en bloc gris, chiffres réels en quatre
+/// cellules égales, actions rapides, bouton bleu bas Scanner les
+/// présences. Aucun bloc À traiter, une ligne discrète au maximum
+/// avec compteur réel. Annexe, Mon église mère sur une ligne en
+/// lecture seule, Rapports au lieu de Mes annexes, aucune section
+/// réseau, aucune bascule. Aucune donnée inventée, états vides
+/// honnêtes. Un seul bouton bleu, aucun flottant.
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int> onAller;
 
-  /// Aller à Membres sur l’onglet demandé (0 Liste, 5 Check-in
-  /// Enfants). Sans lui, les cartes Membres, Présences et Visiteurs
-  /// ouvrent l’onglet Membres sans préciser l’onglet.
+  /// Aller à Membres sur le segment demandé (0 Tous). Sans lui,
+  /// les cartes Membres, Visiteurs et Nouveaux ouvrent l’onglet
+  /// Membres sans préciser le segment. Présences va à Cultes.
   final ValueChanged<int>? onAllerMembres;
 
-  const DashboardScreen(
-      {super.key, required this.onAller, this.onAllerMembres});
+  /// Aller à Cultes sur le segment demandé, 1 Présences. Sans
+  /// lui, Scanner les présences ouvre Cultes segment Présences.
+  final ValueChanged<int>? onAllerCultes;
+
+  const DashboardScreen({
+    super.key,
+    required this.onAller,
+    this.onAllerMembres,
+    this.onAllerCultes,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -223,7 +238,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<_DashboardData> _future;
-  var _periode = PeriodeTableauBord.aujourdHui;
+  final _periode = PeriodeTableauBord.aujourdHui;
 
   @override
   void initState() {
@@ -234,6 +249,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<_DashboardData> _load() async {
     final state = context.read<AppState>();
     final api = state.api;
+    // Compteur À traiter en parallèle du reste du tableau.
+    final aTraiterFuture = chargerATraiter(state);
     final membres = await api.getMembers();
     // Cotisations du mois en cours : le même suivi que l'écran
     // Finances complètes (`GET /cotisations/suivi`, mois en cours),
@@ -268,8 +285,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final stats = await api.getPresenceStats(from: debut, to: fin);
       presencesJour = stats.presents;
-      final statsPrec =
-          await api.getPresenceStats(from: debutPrec, to: finPrec);
+      final statsPrec = await api.getPresenceStats(
+        from: debutPrec,
+        to: finPrec,
+      );
       presencesPrecedentes = statsPrec.presents;
     } catch (_) {
       presencesJour = 0; // Sans statistiques lisibles, la carte reste à 0.
@@ -281,12 +300,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     int nouveauxMembres = 0;
     int nouveauxMembresPrecedents = 0;
     try {
-      nouveauxMembres = (await api.getMembers(
-              limit: 1, createdFrom: debut, createdTo: fin))
-          .total;
-      nouveauxMembresPrecedents = (await api.getMembers(
-              limit: 1, createdFrom: debutPrec, createdTo: finPrec))
-          .total;
+      nouveauxMembres =
+          (await api.getMembers(
+            limit: 1,
+            createdFrom: debut,
+            createdTo: fin,
+          )).total;
+      nouveauxMembresPrecedents =
+          (await api.getMembers(
+            limit: 1,
+            createdFrom: debutPrec,
+            createdTo: finPrec,
+          )).total;
     } catch (_) {
       nouveauxMembres = 0;
       nouveauxMembresPrecedents = 0;
@@ -314,8 +339,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (state.canReadFinances) {
       try {
         final mouvements = await api.getCaisseMouvements();
-        final aujourdHui =
-            DateTime(maintenant.year, maintenant.month, maintenant.day);
+        final aujourdHui = DateTime(
+          maintenant.year,
+          maintenant.month,
+          maintenant.day,
+        );
         // Dernier mois terminé, pour le signal « caisse non clôturée » :
         // il ne se déclenche que s'il y a eu des mouvements ce mois-là.
         final moisPrecedent = dernierMoisTermine(maintenant);
@@ -375,14 +403,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
         bool dansFenetre(String date, DateTime debutF, DateTime finF) =>
             date.compareTo(_aaaammjj(debutF)) >= 0 &&
             date.compareTo(_aaaammjj(finF)) <= 0;
-        visiteursJour = visiteurs
-            .where(
-                (v) => dansFenetre(v.dateVenue, fenetres.debut, fenetres.fin))
-            .length;
-        visiteursPrecedents = visiteurs
-            .where((v) => dansFenetre(
-                v.dateVenue, fenetres.debutPrec, fenetres.finPrec))
-            .length;
+        visiteursJour =
+            visiteurs
+                .where(
+                  (v) => dansFenetre(v.dateVenue, fenetres.debut, fenetres.fin),
+                )
+                .length;
+        visiteursPrecedents =
+            visiteurs
+                .where(
+                  (v) => dansFenetre(
+                    v.dateVenue,
+                    fenetres.debutPrec,
+                    fenetres.finPrec,
+                  ),
+                )
+                .length;
       } catch (_) {
         visiteursJour = 0;
         visiteursPrecedents = 0;
@@ -390,11 +426,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
       try {
         final demandes = await api.getDemandesPriere();
-        prieresEnAttente = demandes
-            .where((d) => d.statut == 'nouvelle' || d.statut == 'en_cours')
-            .length;
-        prieresNouvelles =
-            demandes.where((d) => d.statut == 'nouvelle').length;
+        prieresEnAttente =
+            demandes
+                .where((d) => d.statut == 'nouvelle' || d.statut == 'en_cours')
+                .length;
+        prieresNouvelles = demandes.where((d) => d.statut == 'nouvelle').length;
       } catch (_) {
         prieresEnAttente = 0;
         prieresNouvelles = 0;
@@ -425,10 +461,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       try {
         final transferts = await api.getTransferts();
         final rattachements = await api.getRattachements();
-        transfertsRattachements = transferts.aTraiter.length +
-            rattachements.recues
-                .where((r) => r.status == 'en_attente')
-                .length;
+        transfertsRattachements =
+            transferts.aTraiter.length +
+            rattachements.recues.where((r) => r.status == 'en_attente').length;
       } catch (_) {
         transfertsRattachements = 0;
       }
@@ -485,6 +520,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (_) {
       activites = [];
     }
+    var aTraiterTotal = 0;
+    String? aTraiterPremier;
+    try {
+      final elements = await aTraiterFuture;
+      aTraiterTotal = compteurATraiter(elements);
+      aTraiterPremier = elements.isEmpty ? null : elements.first.sousTitre;
+    } catch (_) {
+      // Sans éléments lisibles, pas de ligne À traiter.
+    }
     return _DashboardData(
       membresTotal: membres.total,
       presencesJour: presencesJour,
@@ -514,27 +558,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       annonces: annonces,
       cultes: cultes,
       activites: activites,
+      aTraiterTotal: aTraiterTotal,
+      aTraiterPremier: aTraiterPremier,
     );
-  }
-
-  /// Libellé d'une carte de chiffres selon la période : « Présences
-  /// du jour » pour aujourd'hui, « Présences · 7 jours » sinon.
-  String _libelleCartePeriode(String base) {
-    if (_periode == PeriodeTableauBord.aujourdHui) return '$base du jour';
-    return '$base · ${joursPeriodeTableauBord(_periode)} jours';
-  }
-
-  /// Activités à venir (maquette) : publiées, date non passée, triées
-  /// par date. Les brouillons et les passées ne sortent pas sur
-  /// l'accueil (ils restent visibles dans la vue Activités à venir).
-  List<Activite> _activitesAVenir(List<Activite> activites) {
-    final maintenant = DateTime.now();
-    final aVenir = activites.where((a) {
-      final d = a.date;
-      return a.publiee && d != null && !d.isBefore(maintenant);
-    }).toList();
-    aVenir.sort((a, b) => a.date!.compareTo(b.date!));
-    return aVenir;
   }
 
   /// Culte du jour (maquette, vue 1) : le culte dont la date est
@@ -542,21 +568,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// s’affiche pas ici, même s’il est le prochain.
   Culte? _culteDuJour(List<Culte> cultes) {
     final maintenant = DateTime.now();
-    final aujourdHui =
-        DateTime(maintenant.year, maintenant.month, maintenant.day);
-    final duJour = cultes.where((c) {
-      final d = c.date;
-      return d != null &&
-          DateTime(d.year, d.month, d.day) == aujourdHui;
-    }).toList();
+    final aujourdHui = DateTime(
+      maintenant.year,
+      maintenant.month,
+      maintenant.day,
+    );
+    final duJour =
+        cultes.where((c) {
+          final d = c.date;
+          return d != null && DateTime(d.year, d.month, d.day) == aujourdHui;
+        }).toList();
     duJour.sort((a, b) => a.date!.compareTo(b.date!));
     return duJour.isEmpty ? null : duJour.first;
   }
 
   void _ouvrir(BuildContext context, Widget ecran) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ecran),
-    );
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran));
   }
 
   /// Aller à Membres sur l’onglet demandé quand la coque le permet,
@@ -566,7 +593,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (allerMembres != null) {
       allerMembres(onglet);
     } else {
-      widget.onAller(2);
+      widget.onAller(1);
     }
   }
 
@@ -574,1131 +601,249 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final church = state.church;
+    final estMere = church?.isMere ?? false;
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        setState(() => _future = _load());
-        await _future;
-      },
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        // Marge basse 160 px (point 6) : la dernière ligne passe
-        // au-dessus de l'assistant flottant de l'accueil. 96 px ne
-        // suffisaient pas : la barre du bas fait 80 px, le bouton
-        // étendu 48 px, le contenu débordait encore de 40 px sous
-        // le bouton et chevauchait « Aucun nouveau membre ».
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md, AppSpacing.md, AppSpacing.md, 160),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Titre dans le contenu (point 1) : l'en-tête
-                // sobre n'a plus de titre d'écran.
-                const Text(
-                  'Accueil administrateur',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: PaletteAdmin.violet,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                // En-tête de l'espace connecté : nom et logo de
-                // l'église (règle d'Axel, 14 novembre 2026), pas le
-                // logo e-System Church en grand. Pour une annexe,
-                // l'en-tête montre aussi le rôle, le badge « Annexe »
-                // et l'église mère (maquette, écran 36).
-                if (state.isAdmin && !(church?.isMere ?? false))
-                  Container(
-                    decoration: BoxDecoration(
-                      // Maquette ESC : bandeau annexe or clair, bordure or.
-                      color: PaletteAdmin.orClair,
-                      border: Border.all(
-                        color: PaletteAdmin.or,
-                      ),
-                      borderRadius: BorderRadius.circular(AppRadii.lg),
-                    ),
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: InkWell(
-                      onTap: () => _ouvrir(context,
-                          const IdentiteInstitutionnelleScreen()),
-                      borderRadius: BorderRadius.circular(AppRadii.lg),
-                      child: EnteteEspace(
-                        eglise: church,
-                        couleurAvatarRepli: PaletteAdmin.violet,
-                      ),
-                    ),
-                  )
-                else
-                  InkWell(
-                    onTap: () => _ouvrir(
-                        context, const IdentiteInstitutionnelleScreen()),
-                    borderRadius: BorderRadius.circular(AppRadii.lg),
-                    child: EnteteEspace(
-                      eglise: church,
-                      couleurAvatarRepli: PaletteAdmin.violet,
-                    ),
-                  ),
-                const SizedBox(height: AppSpacing.md),
-                // Sélecteur de période (pastilles, modèle Facebook) :
-                // il pilote les chiffres et leurs variations.
-                _PastillesPeriode(
-                  periode: _periode,
-                  onChoisir: (periode) {
-                    if (periode == _periode) return;
-                    setState(() {
-                      _periode = periode;
-                      _future = _load();
-                    });
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FutureBuilder<_DashboardData>(
-                  future: _future,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                        child: AppLoading(),
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return AppError(
-                        message: snapshot.error.toString(),
-                        onRetry: () =>
-                            setState(() => _future = _load()),
-                      );
-                    }
-                    final data = snapshot.data!;
-                    final culteDuJour = _culteDuJour(data.cultes);
-                    // Signaux d'attention, uniquement à partir de données
-                    // déjà chargées : la carte ne s'affiche que s'il y
-                    // en a au moins un.
-                    final signaux = signauxAttention(
-                      abonnement: state.abonnement,
-                      demandesATraiter: data.prieresEnAttente +
-                          data.liaisonsEnAttente +
-                          data.rapportsRecus +
-                          data.transfertsRattachements,
-                      caisseMoisPrecedentNonCloturee:
-                          data.caisseMoisPrecedentNonCloturee,
-                      moisPrecedent:
-                          libellePeriodeMois(dernierMoisTermine()),
-                    );
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (signaux.isNotEmpty) ...[
-                          _CarteAttention(signaux: signaux),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        // Culte du jour (maquette Charismatic OS) :
-                        // dégradé violet dans les deux cas, y compris
-                        // quand aucun culte n'est programmé : la
-                        // maquette montre le héros en dégradé même
-                        // sans culte. Aucun chiffre inventé. Tout le
-                        // héros est cliquable : culte en direct s’il
-                        // y en a un, création de culte sinon. Le
-                        // bouton interne « Programmer un culte »
-                        // garde son action propre.
-                        InkWell(
-                          onTap: () {
-                            if (culteDuJour != null) {
-                              _ouvrir(context, const CultesDirectScreen());
-                            } else {
-                              ouvrirNouveauCulte(context);
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(AppRadii.lg),
-                          child: Container(
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                PaletteAdmin.violet,
-                                PaletteAdmin.violetSecondaire,
-                              ],
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              setState(() => _future = _load());
+              await _future;
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: FutureBuilder<_DashboardData>(
+                    future: _future,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: AppLoading(),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return AppError(
+                          message: snapshot.error.toString(),
+                          onRetry: () => setState(() => _future = _load()),
+                        );
+                      }
+                      final data = snapshot.data!;
+                      final culteDuJour = _culteDuJour(data.cultes);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!estMere && state.isAdmin) ...[
+                            LignePlateEsc(
+                              icone: 'church',
+                              titre: 'Mon église mère',
+                              sousTitre:
+                                  data.mereNom == null
+                                      ? 'Non renseignée'
+                                      : data.mereCode == null
+                                      ? data.mereNom
+                                      : '${data.mereNom} · ${data.mereCode}',
                             ),
-                            borderRadius: BorderRadius.circular(AppRadii.lg),
-                          ),
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      'Culte du jour',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      // Maquette, écrans 19 et 36 : 16 px.
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(
-                                              color: Colors.white,
-                                              fontSize: AppFontSizes.s16),
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.sm,
-                                        vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: PaletteAdmin.or,
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadii.pill),
-                                    ),
-                                    child: Text(
-                                      culteDuJour == null
-                                          ? 'Aucun culte'
-                                          : 'Aujourd’hui',
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: AppFontSizes.s11_5,
-                                        fontWeight: FontWeight.bold,
-                                        color: PaletteAdmin.violet,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              if (culteDuJour == null) ...[
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const IconeLucide(
-                                      nom: 'radio',
-                                      couleur: Colors.white,
-                                      taille: 22,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Aucun culte programmé aujourd’hui',
-                                            // Maquette, écrans 19 et 36 : 13,5 px.
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium
-                                                ?.copyWith(
-                                                    color: Colors.white,
-                                                    fontSize:
-                                                        AppFontSizes.s13_5),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            (church?.isMere ?? false)
-                                                ? 'Le culte du jour s’affichera ici dès qu’il sera créé, avec l’heure et le lieu.'
-                                                : 'Le prochain culte de l’annexe s’affichera ici dès qu’il sera créé, avec l’heure et le lieu.',
-                                            // Maquette, écrans 19 et 36 : 11,5 px.
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                    color: Colors.white70,
-                                                    fontSize:
-                                                        AppFontSizes.s11_5),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _MiniStatJour(
-                                        libelle: 'Présences du jour',
-                                        valeur: '${data.presencesJour}',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Expanded(
-                                      child: _MiniStatJour(
-                                        libelle: 'Visiteurs du jour',
-                                        valeur: '${data.visiteursJour}',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: FilledButton.icon(
-                                    // Maquette Charismatic : bouton
-                                    // principal violet fond, texte blanc
-                                    // (thème admin), même cible que
-                                    // l'action rapide « Nouveau culte ».
-                                    onPressed: () =>
-                                        ouvrirNouveauCulte(context),
-                                    icon: const IconeLucide(nom: 'plus', taille: 16),
-                                    label: const Text(
-                                      'Programmer un culte',
-                                    ),
-                                  ),
-                                ),
-                              ] else
-                                Container(
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                        color: Colors.white.withValues(
-                                            alpha: 0.25)),
-                                    borderRadius: BorderRadius.circular(AppRadii.md),
-                                  ),
-                                  padding: const EdgeInsets.all(AppSpacing.md),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        culteDuJour.titre,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        // Maquette, écrans 19 et 36 : 13,5 px.
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                                color: Colors.white,
-                                                fontSize: AppFontSizes.s13_5),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xxs),
-                                      Text(
-                                        '${formatDateTimeSansDecalage(culteDuJour.date)}'
-                                        '${culteDuJour.lieu == null || culteDuJour.lieu!.isEmpty ? '' : ' · ${culteDuJour.lieu}'}'
-                                        '${culteDuJour.orateur == null || culteDuJour.orateur!.isEmpty ? '' : ' · ${culteDuJour.orateur}'}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        // Maquette, écrans 19 et 36 : 11,5 px.
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                                color: Colors.white70,
-                                                fontSize: AppFontSizes.s11_5),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        // Chiffres de mon église (maquette, écrans 19
-                        // et 36) : compteurs réels, rien d'inventé.
-                        // L'aide sous un compteur est son texte vide
-                        // du HTML quand il est à 0.
-                        const SectionTitle(title: 'Chiffres de mon église'),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            // Maquette, écran 19 : 4 cartes, Membres,
-                            // Présences du jour, Visiteurs du jour,
-                            // Nouveaux membres. « Contributions du
-                            // mois » est retirée (décision d'Axel) ;
-                            // Visiteurs du jour est la 4e carte,
-                            // choisie par Muse sur délégation d'Axel.
-                            return _GrilleCartes(
-                              colonnes: constraints.maxWidth > 600 ? 4 : 2,
-                              enfants: [
-                                StatCard(
-                                  label: 'Membres',
-                                  value: '${data.membresTotal}',
-                                  iconeLucide: 'users',
-                                  tailleValeur: 22,
-                                  color: PaletteAdmin.violet,
-                                  // Variation du total = nouveaux de la
-                                  // période contre nouveaux de la
-                                  // précédente (pas d'historique du total
-                                  // côté serveur).
-                                  variation: texteVariation(
-                                      data.nouveauxMembres,
-                                      data.nouveauxMembresPrecedents),
-                                  onTap: () => _allerMembres(0),
-                                ),
-                                StatCard(
-                                  label: _libelleCartePeriode('Présences'),
-                                  value: '${data.presencesJour}',
-                                  iconeLucide: 'user-check',
-                                  tailleValeur: 22,
-                                  color: PaletteAdmin.vert,
-                                  variation: texteVariation(
-                                      data.presencesJour,
-                                      data.presencesPrecedentes),
-                                  onTap: () => _allerMembres(5),
-                                ),
-                                StatCard(
-                                  label: _libelleCartePeriode('Visiteurs'),
-                                  value: '${data.visiteursJour}',
-                                  iconeLucide: 'sparkles',
-                                  tailleValeur: 22,
-                                  color: PaletteAdmin.ambre,
-                                  // Liste tronquée à 100 : la variation
-                                  // ne serait pas fiable, on ne l'affiche
-                                  // pas plutôt qu'un faux chiffre.
-                                  variation: data.visiteursTronques
-                                      ? null
-                                      : texteVariation(data.visiteursJour,
-                                          data.visiteursPrecedents),
-                                  onTap: () => _allerMembres(0),
-                                ),
-                                StatCard(
-                                  label: 'Nouveaux membres',
-                                  value: '${data.nouveauxMembres}',
-                                  iconeLucide: 'heart',
-                                  tailleValeur: 22,
-                                  color: PaletteAdmin.rose,
-                                  variation: texteVariation(
-                                      data.nouveauxMembres,
-                                      data.nouveauxMembresPrecedents),
-                                  aide: data.nouveauxMembres == 0
-                                      ? 'Aucun nouveau membre'
-                                      : null,
-                                  onTap: () =>
-                                      _ouvrir(context, const PastoralScreen()),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                        // Résumé financier (maquette, point 14) :
-                        // grille 2x2, vraies valeurs, chaque cellule
-                        // ouvre l'onglet Finances.
-                        if (state.canReadFinances) ...[
-                          Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(0, 20, 0, 8),
-                            child: Row(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.center,
-                              children: [
-                                const Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Synthèse financière',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold,
-                                          color: PaletteAdmin.texte,
-                                        ),
-                                      ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'Caisse & Mobile Money consolidés',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color:
-                                              PaletteAdmin.texteAttenue,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () => widget.onAller(3),
-                                  borderRadius: BorderRadius.circular(
-                                      AppRadii.pill),
-                                  child: const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                        horizontal: 4, vertical: 2),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                            const SizedBox(height: 8),
+                          ],
+                          const TitreSectionEsc(titre: 'Culte du jour'),
+                          BlocGrisEsc(
+                            onTap: () {
+                              if (culteDuJour != null) {
+                                _ouvrir(context, const CultesDirectScreen());
+                              } else if (state.canManageMembers) {
+                                ouvrirNouveauCulte(context);
+                              }
+                            },
+                            enfant:
+                                culteDuJour == null
+                                    ? const Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Finances',
+                                          'Aucun culte programmé aujourd’hui',
                                           style: TextStyle(
-                                            fontSize:
-                                                AppFontSizes.s12_5,
+                                            fontFamily: 'Inter',
+                                            fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: PaletteAdmin.violet,
+                                            color: PaletteEsc.texte,
                                           ),
                                         ),
-                                        SizedBox(width: 2),
-                                        IconeLucide(
-                                          nom: 'arrow-right',
-                                          taille: 14,
-                                          couleur: PaletteAdmin.violet,
+                                        SizedBox(height: 4),
+                                        Text(
+                                          'Le culte du jour s’affichera ici dès qu’il sera créé, avec l’heure et le lieu.',
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 14,
+                                            color: PaletteEsc.texteSecondaire,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                    : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        NomUneLigne(
+                                          texte: culteDuJour.titre,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                            color: PaletteEsc.texte,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${formatDateTimeSansDecalage(culteDuJour.date)}'
+                                          '${culteDuJour.lieu == null || culteDuJour.lieu!.isEmpty ? '' : ' · ${culteDuJour.lieu}'}'
+                                          '${culteDuJour.orateur == null || culteDuJour.orateur!.isEmpty ? '' : ' · ${culteDuJour.orateur}'}',
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 14,
+                                            color: PaletteEsc.texteSecondaire,
+                                          ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
-                          _GrilleCartes(
-                            colonnes: 2,
-                            enfants: [
-                              _CelluleSynthese(
-                                libelle: 'Caisse disponible',
-                                valeur: formatFcfa(data.caisse),
-                                couleurLibelle:
-                                    PaletteAdmin.texteAttenue,
-                                couleurValeur: PaletteAdmin.violet,
-                                couleurFond: PaletteAdmin.fond,
-                                couleurBordure: PaletteAdmin.bordure,
-                                onTap: () => widget.onAller(3),
+                          const TitreSectionEsc(
+                            titre: 'Chiffres de mon église',
+                          ),
+                          ChiffresEsc(
+                            chiffres: [
+                              (
+                                valeur: '${data.membresTotal}',
+                                libelle: 'Membres',
+                                onTap: () => _allerMembres(0),
                               ),
-                              _CelluleSynthese(
-                                libelle: 'Cotisations du mois',
-                                valeur:
-                                    formatFcfa(data.cotisationsMois),
-                                couleurLibelle:
-                                    PaletteAdmin.texteAttenue,
-                                couleurValeur: PaletteAdmin.texte,
-                                couleurFond: PaletteAdmin.fond,
-                                couleurBordure: PaletteAdmin.bordure,
-                                onTap: () => widget.onAller(3),
+                              (
+                                valeur: '${data.presencesJour}',
+                                libelle: 'Présences',
+                                onTap: () => widget.onAller(2),
                               ),
-                              _CelluleSynthese(
-                                libelle: 'Entrées',
-                                valeur:
-                                    '+ ${formatFcfa(data.entreesJour)}',
-                                couleurLibelle: PaletteAdmin.vert,
-                                couleurValeur: PaletteAdmin.vert,
-                                couleurFond: PaletteAdmin.fondVert,
-                                couleurBordure: PaletteAdmin.vert,
-                                tailleValeur: 12,
-                                onTap: () => widget.onAller(3),
+                              (
+                                valeur: '${data.visiteursJour}',
+                                libelle: 'Visiteurs',
+                                onTap: () => _allerMembres(0),
                               ),
-                              _CelluleSynthese(
-                                libelle: 'Sorties',
-                                valeur:
-                                    '- ${formatFcfa(data.sortiesJour)}',
-                                couleurLibelle: PaletteAdmin.rose,
-                                couleurValeur: PaletteAdmin.rose,
-                                couleurFond: PaletteAdmin.fondRose,
-                                couleurBordure: PaletteAdmin.rose,
-                                tailleValeur: 12,
-                                onTap: () => widget.onAller(3),
+                              (
+                                valeur: '${data.nouveauxMembres}',
+                                libelle: 'Nouveaux',
+                                onTap: () => _allerMembres(0),
                               ),
                             ],
                           ),
-                        ],
-                        // Actions rapides (maquette Charismatic OS,
-                        // accueil admin) : 4 actions, Culte, Dîme /
-                        // Don, Check-in, Annonce, chacune vers son
-                        // écran existant. Seulement celles que le rôle
-                        // permet ; sans aucune action permise, rien ne
-                        // s'affiche.
-                        if (state.canManageMembers ||
-                            state.canManageFinances ||
-                            state.isAdmin) ...[
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
-                            child: Text(
-                              'Actions rapides',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: PaletteAdmin.texte,
+                          if (data.aTraiterTotal > 0) ...[
+                            const SizedBox(height: 12),
+                            LignePlateEsc(
+                              icone: 'circle-alert',
+                              titre: 'À traiter',
+                              sousTitre: data.aTraiterPremier,
+                              fin: Container(
+                                constraints: const BoxConstraints(
+                                  minWidth: 24,
+                                  minHeight: 24,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: PaletteEsc.bleu,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${data.aTraiterTotal}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: PaletteEsc.blanc,
+                                  ),
+                                ),
                               ),
+                              onTap:
+                                  () =>
+                                      _ouvrir(context, const ATraiterScreen()),
                             ),
-                          ),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              return _GrilleCartes(
-                                colonnes: constraints.maxWidth > 600 ? 4 : 2,
-                                enfants: [
-                                  if (state.canManageMembers)
-                                    _ActionRapide(
-                                      icone: 'calendar-plus',
-                                      titre: 'Culte',
-                                      couleur: PaletteAdmin.violet,
-                                      onTap: () => ouvrirNouveauCulte(context),
-                                    ),
-                                  if (state.canManageFinances)
-                                    _ActionRapide(
-                                      icone: 'plus-circle',
-                                      titre: 'Dîme / Don',
-                                      couleur: PaletteAdmin.vert,
-                                      onTap: () => _ouvrir(
-                                          context,
-                                          const ContributionFormScreen(
-                                              initialType: 'dime')),
-                                    ),
-                                  if (state.canManageMembers)
-                                    _ActionRapide(
-                                      icone: 'qr-code',
-                                      titre: 'Check-in',
-                                      couleur: PaletteAdmin.ambre,
-                                      onTap: () => _ouvrir(
-                                          context, const PresencesScreen()),
-                                    ),
-                                  if (state.isAdmin)
-                                    _ActionRapide(
-                                      icone: 'megaphone',
-                                      titre: 'Annonce',
-                                      couleur: PaletteAdmin.violet,
-                                      onTap: () => diffuserAnnonce(context),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                        // Activités à venir (maquette Charismatic OS) :
-                        // programmes publiés à venir, mêmes cartes que
-                        // la vue, même décompte. Rien quand il n'y a
-                        // aucune activité à venir (accueil allégé, la
-                        // vue reste joignable par Services puis
-                        // Activités).
-                        if (_activitesAVenir(data.activites).isNotEmpty) ...[
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              const Expanded(
-                                child: SectionTitle(
-                                  title: 'Activités à venir',
+                          ],
+                          const TitreSectionEsc(titre: 'Actions rapides'),
+                          ActionsRapidesEsc(
+                            actions: [
+                              if (state.canManageMembers)
+                                (
+                                  icone: 'calendar-plus',
+                                  libelle: 'Nouveau culte',
+                                  onTap: () => ouvrirNouveauCulte(context),
                                 ),
-                              ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.only(bottom: 8),
-                                child: InkWell(
-                                  onTap: () => _ouvrir(
-                                    context,
-                                    const ActivitesScreen(),
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.pill,
-                                  ),
-                                  child: const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 2,
-                                    ),
-                                    child: Text(
-                                      'Voir tout',
-                                      style: TextStyle(
-                                        fontSize: AppFontSizes.s12_5,
-                                        fontWeight: FontWeight.bold,
-                                        color: PaletteAdmin.violet,
+                              if (state.isAdmin)
+                                (
+                                  icone: 'megaphone',
+                                  libelle: 'Annonce',
+                                  onTap: () => diffuserAnnonce(context),
+                                ),
+                              if (state.canManageMembers)
+                                (
+                                  icone: 'user-check',
+                                  libelle: 'Nouveau membre',
+                                  onTap:
+                                      () => _ouvrir(
+                                        context,
+                                        const MemberFormScreen(),
                                       ),
-                                    ),
-                                  ),
                                 ),
-                              ),
+                              if (estMere && state.isAdmin)
+                                (
+                                  icone: 'network',
+                                  libelle: 'Mes annexes',
+                                  onTap:
+                                      () => _ouvrir(
+                                        context,
+                                        const AnnexesScreen(),
+                                      ),
+                                ),
+                              if (!estMere && state.isAdmin)
+                                (
+                                  icone: 'file-text',
+                                  libelle: 'Rapports',
+                                  onTap:
+                                      () => _ouvrir(
+                                        context,
+                                        const RapportsMereScreen(),
+                                      ),
+                                ),
                             ],
                           ),
-                          _RangeeActivitesAVenir(
-                            activites: _activitesAVenir(data.activites),
-                          ),
                         ],
-                        // Mon église mère (annexe, maquette, écran 36) :
-                        // nom et code de la mère, bouton d'envoi du
-                        // rapport. Pour une mère, c'est la section
-                        // « Mes annexes » ci-dessus qui s'affiche.
-                        if (state.isAdmin &&
-                            !(church?.isMere ?? false)) ...[
-                          const SectionTitle(title: 'Mon église mère'),
-                          SoftCard(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                if (data.mereNom != null) ...[
-                                  Text(
-                                    'Église mère ${data.mereNom}',
-                                    // Maquette, écran 36 : 13 px.
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(fontSize: AppFontSizes.s13),
-                                  ),
-                                  if (data.mereCode != null) ...[
-                                    const SizedBox(height: AppSpacing.xxs),
-                                    // Maquette, écran 36 : 13 px. Pastille
-                                    // or clair (design couleurs messagerie).
-                                    Container(
-                                      padding:
-                                          const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: AppSpacing.xxs,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: PaletteAdmin.orClair,
-                                        borderRadius:
-                                            BorderRadius.circular(AppRadii.md),
-                                      ),
-                                      child: Text(
-                                        'Code ${data.mereCode}',
-                                        style: const TextStyle(
-                                          fontSize: AppFontSizes.s13,
-                                          fontWeight: FontWeight.bold,
-                                          color: PaletteAdmin.violet,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Text(
-                                    'Le rapport part à ${data.mereNom}'
-                                    '${data.mereCode != null ? ' · ${data.mereCode}' : ''}.',
-                                    // Maquette, écran 36 : 11,5 px.
-                                    style:
-                                        const TextStyle(fontSize: AppFontSizes.s11_5),
-                                  ),
-                                ] else
-                                  const Text(
-                                    'Contactez votre église mère et envoyez '
-                                    'vos rapports par e-mail, directement '
-                                    'depuis votre espace.',
-                                  ),
-                                const SizedBox(height: AppSpacing.sm),
-                                BoutonDoux(
-                                  label:
-                                      'Envoyer un rapport à mon église mère',
-                                  icone: const IconeLucide(
-                                      nom: 'mail', taille: 18),
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const RapportsMereScreen(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    );
-                  },                ),
-                const SizedBox(height: AppSpacing.md),
-                // Rapports reçus : supprimé (maquette, 6 déc. 2026),
-                // les rapports vivent dans la fiche de chaque annexe
-                // (Mes annexes), un seul accès, pas de doublon.
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Pastilles de sélection de la période (modèle Facebook) : la
-/// pastille choisie est violet profond, les autres sont bordurées.
-class _PastillesPeriode extends StatelessWidget {
-  final PeriodeTableauBord periode;
-  final ValueChanged<PeriodeTableauBord> onChoisir;
-
-  const _PastillesPeriode({required this.periode, required this.onChoisir});
-
-  @override
-  Widget build(BuildContext context) {
-    // Wrap plutôt que Row : sur un petit écran les pastilles passent
-    // à la ligne au lieu de déborder.
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: [
-        for (final p in PeriodeTableauBord.values)
-          InkWell(
-            onTap: () => onChoisir(p),
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: p == periode
-                    ? PaletteAdmin.violet
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: p == periode
-                    ? null
-                    : Border.all(
-                        color:
-                            PaletteAdmin.violet.withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                libellePeriodeTableauBord(p),
-                style: TextStyle(
-                  fontSize: AppFontSizes.s12_5,
-                  fontWeight:
-                      p == periode ? FontWeight.bold : FontWeight.normal,
-                  color: p == periode
-                      ? Colors.white
-                      : PaletteAdmin.violet,
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           ),
-      ],
-    );
-  }
-}
-
-/// Carte d'attention : un signal par ligne, sur fond or clair.
-/// Ne s'affiche que s'il y a au moins un signal réel.
-class _CarteAttention extends StatelessWidget {
-  final List<String> signaux;
-
-  const _CarteAttention({required this.signaux});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: PaletteAdmin.orClair,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const IconeLucide(
-                nom: 'circle-alert',
-                taille: 20,
-                couleur: PaletteAdmin.or,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                'À surveiller',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontSize: AppFontSizes.s13_5,
-                      fontWeight: FontWeight.bold,
-                      color: PaletteAdmin.violet,
-                    ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          for (final signal in signaux)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xxs),
-              child: Text(
-                '• $signal',
-                style: const TextStyle(fontSize: AppFontSizes.s12_5),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Grille à hauteurs intrinsèques : chaque rangée prend la hauteur
-/// de sa carte la plus haute, sans ratio fixe. Un childAspectRatio
-/// fige la hauteur depuis la largeur : il laisse un vide blanc quand
-/// le contenu est court et tronque quand il grandit (l'ancien 0,85,
-/// puis 1,25, ne faisaient que déplacer le problème). Ici chaque
-/// carte s'adapte à son contenu.
-class _GrilleCartes extends StatelessWidget {
-  final int colonnes;
-  final List<Widget> enfants;
-
-  const _GrilleCartes({required this.colonnes, required this.enfants});
-
-  @override
-  Widget build(BuildContext context) {
-    const espacement = AppSpacing.sm;
-    final rangees = <Widget>[];
-    for (var debut = 0; debut < enfants.length; debut += colonnes) {
-      final fin = debut + colonnes > enfants.length
-          ? enfants.length
-          : debut + colonnes;
-      final rangee = enfants.sublist(debut, fin);
-      rangees.add(
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < colonnes; i++) ...[
-                if (i > 0) const SizedBox(width: espacement),
-                Expanded(
-                  child: i < rangee.length
-                      ? rangee[i]
-                      : const SizedBox(),
-                ),
-              ],
-            ],
-          ),
         ),
-      );
-    }
-    return Column(
-      children: [
-        for (var i = 0; i < rangees.length; i++) ...[
-          if (i > 0) const SizedBox(height: espacement),
-          rangees[i],
-        ],
-      ],
-    );
-  }
-}
-
-/// Une action rapide (maquette Refonte UI, web29) : carte blanche,
-/// icône 21 px dans une pastille 44 px (couleur à 10 % d'opacité,
-/// comme la maquette), libellé 11 px centré. Toute la carte est
-/// cliquable.
-class _ActionRapide extends StatelessWidget {
-  final String icone;
-  final String titre;
-  final Color couleur;
-  final VoidCallback onTap;
-
-  const _ActionRapide({
-    required this.icone,
-    required this.titre,
-    required this.couleur,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: couleur.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                ),
-                child: IconeLucide(
-                    nom: icone, couleur: couleur, taille: 21),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                titre,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: AppFontSizes.s11,
-                  fontWeight: FontWeight.w600,
-                  color: PaletteAdmin.texte,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Une cellule de la synthèse financière (maquette, point 14) :
-/// libellé 11 px, valeur en mono, fond et bordure colorés par
-/// sens (vert pour les entrées, rose pour les sorties). Toute la
-/// cellule est cliquable : elle ouvre l'onglet Finances.
-class _CelluleSynthese extends StatelessWidget {
-  final String libelle;
-  final String valeur;
-  final Color couleurLibelle;
-  final Color couleurValeur;
-  final Color couleurFond;
-  final Color couleurBordure;
-  final double tailleValeur;
-  final VoidCallback onTap;
-
-  const _CelluleSynthese({
-    required this.libelle,
-    required this.valeur,
-    required this.couleurLibelle,
-    required this.couleurValeur,
-    required this.couleurFond,
-    required this.couleurBordure,
-    this.tailleValeur = 14,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: couleurFond,
-          border: Border.all(
-              color: couleurBordure.withValues(alpha: 0.4)),
-          borderRadius: BorderRadius.circular(AppRadii.md),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              libelle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppFontSizes.s11,
-                color: couleurLibelle,
-              ),
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                valeur,
-                maxLines: 1,
-                style: AppTheme.styleCode.copyWith(
-                  fontSize: tailleValeur,
-                  fontWeight: FontWeight.bold,
-                  color: couleurValeur,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Mini-stat dans la carte « Aujourd'hui » (maquette, écrans 19 et
-/// 36) : libellé en capitales, valeur en grand, sur fond blanc.
-class _MiniStatJour extends StatelessWidget {
-  final String libelle;
-  final String valeur;
-
-  const _MiniStatJour({required this.libelle, required this.valeur});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            libelle.toUpperCase(),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: AppFontSizes.s10,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            valeur,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Rangée horizontale « Activités à venir » (maquette) : défilement de
-/// gauche à droite, aimantation par carte, sans barre de défilement
-/// visible, carte 85 % de la largeur sur mobile et 320 px sur grand
-/// écran, avec un aperçu de la suivante. La vue reste une liste
-/// verticale complète.
-class _RangeeActivitesAVenir extends StatefulWidget {
-  const _RangeeActivitesAVenir({required this.activites});
-
-  final List<Activite> activites;
-
-  @override
-  State<_RangeeActivitesAVenir> createState() =>
-      _RangeeActivitesAVenirState();
-}
-
-class _RangeeActivitesAVenirState extends State<_RangeeActivitesAVenir> {
-  PageController? _controleur;
-  double? _fraction;
-
-  @override
-  void dispose() {
-    _controleur?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, contraintes) {
-        final largeur = contraintes.maxWidth;
-        final fraction = largeur > 600 ? 320 / largeur : 0.85;
-        if (_controleur == null || _fraction != fraction) {
-          // L'ancien contrôleur est libéré après le cadre en cours :
-          // le détruire ici couperait la vue en cours de reconstruction.
-          final ancien = _controleur;
-          if (ancien != null) {
-            WidgetsBinding.instance
-                .addPostFrameCallback((_) => ancien.dispose());
-          }
-          _fraction = fraction;
-          _controleur = PageController(viewportFraction: fraction);
-        }
-        final api = context.read<AppState>().api;
-        final maintenant = DateTime.now();
-        Activite? prochaine;
-        for (final a in widget.activites) {
-          final d = a.date;
-          if (d == null || d.isBefore(maintenant)) continue;
-          prochaine = a;
-          break;
-        }
-        // Hauteur de la rangée : la carte grandit avec le texte (à
-        // Très grand, 1,3, le contenu demande ~415 px) ; sans cette
-        // marge, la colonne de la carte déborde de 95 px.
-        final echelle = MediaQuery.textScalerOf(context).scale(1);
-        final hauteur = 320 * echelle + 12;
-        return SizedBox(
-          height: hauteur,
-          child: PageView.builder(
-            controller: _controleur,
-            padEnds: false,
-            itemCount: widget.activites.length,
-            itemBuilder: (context, index) {
-              final activite = widget.activites[index];
-              return Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: CarteProgramme(
-                  activite: activite,
-                  avecCompteARebours: identical(activite, prochaine),
-                  urlPhoto: activite.photos.isNotEmpty
-                      ? api.urlPhotoActivite(activite.photos.first)
-                      : null,
-                ),
+        BoutonPrincipalBas(
+          label: 'Scanner les présences',
+          onPressed: () {
+            final allerCultes = widget.onAllerCultes;
+            if (allerCultes != null) {
+              allerCultes(1);
+            } else {
+              _ouvrir(
+                context,
+                const CultesScreen(segmentInitial: 1, afficheRetour: true),
               );
-            },
-          ),
-        );
-      },
+            }
+          },
+        ),
+      ],
     );
   }
 }

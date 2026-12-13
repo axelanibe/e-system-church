@@ -18,8 +18,7 @@ class RendezVousAdminScreen extends StatefulWidget {
   const RendezVousAdminScreen({super.key});
 
   @override
-  State<RendezVousAdminScreen> createState() =>
-      _RendezVousAdminScreenState();
+  State<RendezVousAdminScreen> createState() => _RendezVousAdminScreenState();
 }
 
 const _rdvStatuts = {
@@ -51,10 +50,9 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
 
   void _refresh() {
     setState(() {
-      _future = context
-          .read<AppState>()
-          .api
-          .getRendezVousAdmin(statut: _statut);
+      _future = context.read<AppState>().api.getRendezVousAdmin(
+        statut: _statut,
+      );
     });
   }
 
@@ -83,16 +81,17 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
           label: 'Libellé du créneau',
         ),
       ],
-      isValid: () =>
-          periode != null &&
-          libelleController.text.trim().isNotEmpty &&
-          libelleController.text.trim().length <= 50,
+      isValid:
+          () =>
+              periode != null &&
+              libelleController.text.trim().isNotEmpty &&
+              libelleController.text.trim().length <= 50,
       onSave: () async {
         try {
           await context.read<AppState>().api.createCreneau(
-                periode: periode!,
-                libelle: libelleController.text.trim(),
-              );
+            periode: periode!,
+            libelle: libelleController.text.trim(),
+          );
           if (mounted) showSuccess(context, 'Créneau proposé.');
           _refreshCreneaux();
         } catch (e) {
@@ -104,8 +103,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
 
   Future<void> _modifierCreneau(CreneauPasteur creneau) async {
     var periode = creneau.periode;
-    final libelleController =
-        TextEditingController(text: creneau.libelle);
+    final libelleController = TextEditingController(text: creneau.libelle);
     await showCreateDialog(
       context: context,
       title: 'Modifier le créneau',
@@ -122,16 +120,17 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
           label: 'Libellé du créneau',
         ),
       ],
-      isValid: () =>
-          libelleController.text.trim().isNotEmpty &&
-          libelleController.text.trim().length <= 50,
+      isValid:
+          () =>
+              libelleController.text.trim().isNotEmpty &&
+              libelleController.text.trim().length <= 50,
       onSave: () async {
         try {
           await context.read<AppState>().api.updateCreneau(
-                creneau.id,
-                periode: periode,
-                libelle: libelleController.text.trim(),
-              );
+            creneau.id,
+            periode: periode,
+            libelle: libelleController.text.trim(),
+          );
           if (mounted) showSuccess(context, 'Créneau modifié.');
           _refreshCreneaux();
         } catch (e) {
@@ -159,10 +158,10 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
 
   Future<void> _basculerCreneau(CreneauPasteur creneau) async {
     try {
-      await context
-          .read<AppState>()
-          .api
-          .updateCreneau(creneau.id, actif: !creneau.actif);
+      await context.read<AppState>().api.updateCreneau(
+        creneau.id,
+        actif: !creneau.actif,
+      );
       _refreshCreneaux();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -186,14 +185,17 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
       if (!mounted) return;
       if (actifs.isEmpty) {
         if (mounted) {
-          showApiError(context,
-              'Aucun créneau proposé pour l’instant : proposez d’abord un créneau.');
+          showApiError(
+            context,
+            'Aucun créneau proposé pour l’instant : proposez d’abord un créneau.',
+          );
         }
         return;
       }
-      var choix = actifs.any((c) => c.libelle == rdv.creneau)
-          ? rdv.creneau
-          : actifs.first.libelle;
+      var choix =
+          actifs.any((c) => c.libelle == rdv.creneau)
+              ? rdv.creneau
+              : actifs.first.libelle;
       await showCreateDialog(
         context: context,
         title: 'Confirmer le rendez-vous',
@@ -218,14 +220,12 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
       if (creneau == null) return;
     }
     try {
-      await api.setRendezVousStatut(
-        rdv.id,
-        statut,
-        creneau: creneau,
-      );
+      await api.setRendezVousStatut(rdv.id, statut, creneau: creneau);
       if (mounted) {
         showSuccess(
-            context, 'Rendez-vous ${_rdvStatuts[statut]!.toLowerCase()}.');
+          context,
+          'Rendez-vous ${_rdvStatuts[statut]!.toLowerCase()}.',
+        );
       }
       _refresh();
     } catch (e) {
@@ -237,49 +237,59 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
     final nom = rdv.membreNom ?? rdv.memberId ?? '—';
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(nom, style: const TextStyle(fontSize: 17)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Date souhaitée : ${afficherDate(rdv.dateSouhaitee)}'),
-            if (rdv.creneau != null) Text('Créneau : ${rdv.creneau}'),
-            Text('Motif : ${rdv.motif}'),
-            Text('Statut : ${_rdvStatuts[rdv.statut] ?? rdv.statut}'),
-          ],
-        ),
-        actions: [
-          if (rdv.statut == 'en_attente') ...[
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _changerStatut(rdv, 'confirme');
-              },
-              child: const Text('Confirmer', style: TextStyle(fontSize: 13.5)),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(nom, style: const TextStyle(fontSize: 17)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Date souhaitée : ${afficherDate(rdv.dateSouhaitee)}'),
+                if (rdv.creneau != null) Text('Créneau : ${rdv.creneau}'),
+                Text('Motif : ${rdv.motif}'),
+                Text('Statut : ${_rdvStatuts[rdv.statut] ?? rdv.statut}'),
+              ],
             ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _changerStatut(rdv, 'refuse');
-              },
-              child: const Text('Refuser', style: TextStyle(fontSize: 13.5)),
-            ),
-          ],
-          if (rdv.statut == 'confirme')
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _changerStatut(rdv, 'annule');
-              },
-              child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
+            actions: [
+              if (rdv.statut == 'en_attente') ...[
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    _changerStatut(rdv, 'confirme');
+                  },
+                  child: const Text(
+                    'Confirmer',
+                    style: TextStyle(fontSize: 13.5),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    _changerStatut(rdv, 'refuse');
+                  },
+                  child: const Text(
+                    'Refuser',
+                    style: TextStyle(fontSize: 13.5),
+                  ),
+                ),
+              ],
+              if (rdv.statut == 'confirme')
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    _changerStatut(rdv, 'annule');
+                  },
+                  child: const Text(
+                    'Annuler',
+                    style: TextStyle(fontSize: 13.5),
+                  ),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -294,16 +304,14 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
             children: [
               Text(
                 'Créneaux proposés',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontSize: 11.5),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontSize: 11.5),
               ),
               FutureBuilder<List<CreneauPasteur>>(
                 future: _creneauxFuture,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: LinearProgressIndicator(),
@@ -324,7 +332,10 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                   if (creneaux.isEmpty) {
                     return const Padding(
                       padding: EdgeInsets.only(top: 8),
-                      child: Text('Aucun créneau proposé pour l’instant.', style: TextStyle(fontSize: 13)),
+                      child: Text(
+                        'Aucun créneau proposé pour l’instant.',
+                        style: TextStyle(fontSize: 13),
+                      ),
                     );
                   }
                   return ConstrainedBox(
@@ -333,63 +344,56 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final periode
-                              in _periodesCreneau.keys)
-                            if (creneaux.any(
-                                (c) => c.periode == periode)) ...[
+                          for (final periode in _periodesCreneau.keys)
+                            if (creneaux.any((c) => c.periode == periode)) ...[
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
                                 child: Text(
                                   _periodesCreneau[periode]!,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall,
+                                  style: Theme.of(context).textTheme.titleSmall,
                                 ),
                               ),
                               for (final c in creneaux.where(
-                                  (c) => c.periode == periode))
+                                (c) => c.periode == periode,
+                              ))
                                 ListTile(
                                   contentPadding: EdgeInsets.zero,
                                   dense: true,
                                   title: Text(
                                     c.libelle,
-                                    style: c.actif
-                                        ? const TextStyle(fontSize: 13.5)
-                                        : TextStyle(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurface
-                                                .withValues(alpha: 0.5),
-                                            fontSize: 13.5,
-                                          ),
+                                    style:
+                                        c.actif
+                                            ? const TextStyle(fontSize: 13.5)
+                                            : TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: 0.5),
+                                              fontSize: 13.5,
+                                            ),
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
-                                        tooltip: c.actif
-                                            ? 'Désactiver'
-                                            : 'Activer',
+                                        tooltip:
+                                            c.actif ? 'Désactiver' : 'Activer',
                                         icon: Icon(
                                           c.actif
                                               ? Icons.visibility_outlined
                                               : Icons.visibility_off_outlined,
                                         ),
-                                        onPressed: () =>
-                                            _basculerCreneau(c),
+                                        onPressed: () => _basculerCreneau(c),
                                       ),
                                       IconButton(
                                         tooltip: 'Modifier',
                                         icon: const Icon(Icons.edit_outlined),
-                                        onPressed: () =>
-                                            _modifierCreneau(c),
+                                        onPressed: () => _modifierCreneau(c),
                                       ),
                                       IconButton(
                                         tooltip: 'Supprimer',
-                                        icon: const Icon(
-                                            Icons.delete_outlined),
-                                        onPressed: () =>
-                                            _supprimerCreneau(c),
+                                        icon: const Icon(Icons.delete_outlined),
+                                        onPressed: () => _supprimerCreneau(c),
                                       ),
                                     ],
                                   ),
@@ -416,120 +420,133 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Rendez-vous')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+        appBar: AppBar(title: const Text('Rendez-vous')),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final entry in <(String?, String)>[
+                      (null, 'Tous'),
+                      for (final e in _rdvStatuts.entries) (e.key, e.value),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(
+                            entry.$2,
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                          selected: _statut == entry.$1,
+                          onSelected: (_) {
+                            setState(() => _statut = entry.$1);
+                            _refresh();
+                          },
+                        ),
+                      ),
+                    // Marge de fin (correction web27, point E) : sans
+                    // elle la dernière pastille est tronquée en plein
+                    // mot au bord droit de l'écran.
+                    const SizedBox(width: 16),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final entry in <(String?, String)>[
-                    (null, 'Tous'),
-                    for (final e in _rdvStatuts.entries) (e.key, e.value),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(entry.$2, style: const TextStyle(fontSize: 12.5)),
-                        selected: _statut == entry.$1,
-                        onSelected: (_) {
-                          setState(() => _statut = entry.$1);
-                          _refresh();
-                        },
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Text(
+                      'Demandes reçues',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11.5,
                       ),
                     ),
-                  // Marge de fin (correction web27, point E) : sans
-                  // elle la dernière pastille est tronquée en plein
-                  // mot au bord droit de l'écran.
-                  const SizedBox(width: 16),
+                  ),
+                  Expanded(
+                    child: FutureBuilder<List<RendezVous>>(
+                      future: _future,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const AppLoading();
+                        }
+                        if (snapshot.hasError) {
+                          return AppError(
+                            message: snapshot.error.toString(),
+                            onRetry: _refresh,
+                          );
+                        }
+                        final items = snapshot.data!;
+                        if (items.isEmpty) {
+                          return const EmptyState(
+                            icone: IconeLucide(nom: 'clock'),
+                            message: 'Aucune demande de rendez-vous.',
+                          );
+                        }
+                        return RefreshIndicator(
+                          onRefresh: () async => _refresh(),
+                          child: ListView.builder(
+                            itemCount: items.length,
+                            itemBuilder: (context, index) {
+                              final r = items[index];
+                              return ListTile(
+                                leading: const CircleAvatar(
+                                  child: IconeLucide(nom: 'clock'),
+                                ),
+                                title: Text(
+                                  r.membreNom ?? r.memberId ?? '—',
+                                  style: const TextStyle(fontSize: 13.5),
+                                ),
+                                subtitle: Text(
+                                  '${afficherDate(r.dateSouhaitee)}'
+                                  '${r.creneau != null ? ' · ${r.creneau}' : ''} · ${r.motif}',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                trailing: StatusChip(
+                                  label: _rdvStatuts[r.statut] ?? r.statut,
+                                  color:
+                                      r.statut == 'confirme'
+                                          ? PaletteAdmin.violet
+                                          : r.statut == 'en_attente'
+                                          ? PaletteEsc.texteSecondaire
+                                          : PaletteAdmin.rouge,
+                                ),
+                                onTap: () => _showRendezVous(r),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Text(
-                    'Demandes reçues',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 11.5),
+            _sectionCreneaux(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _ajouterCreneau,
+                  icon: const IconeLucide(nom: 'plus'),
+                  label: const Text(
+                    'Proposer un créneau',
+                    style: TextStyle(fontSize: 13.5),
                   ),
                 ),
-                Expanded(
-                  child: FutureBuilder<List<RendezVous>>(
-                    future: _future,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const AppLoading();
-                      }
-                      if (snapshot.hasError) {
-                        return AppError(
-                          message: snapshot.error.toString(),
-                          onRetry: _refresh,
-                        );
-                      }
-                      final items = snapshot.data!;
-                      if (items.isEmpty) {
-                        return const EmptyState(
-                          icone: IconeLucide(nom: 'clock'),
-                          message: 'Aucune demande de rendez-vous.',
-                        );
-                      }
-                      return RefreshIndicator(
-                        onRefresh: () async => _refresh(),
-                        child: ListView.builder(
-                          itemCount: items.length,
-                          itemBuilder: (context, index) {
-                            final r = items[index];
-                            return ListTile(
-                              leading: const CircleAvatar(
-                                child: IconeLucide(nom: 'clock'),
-                              ),
-                              title: Text(r.membreNom ?? r.memberId ?? '—', style: const TextStyle(fontSize: 13.5)),
-                              subtitle: Text(
-                                '${afficherDate(r.dateSouhaitee)}'
-                                '${r.creneau != null ? ' · ${r.creneau}' : ''} · ${r.motif}',
-                                style: const TextStyle(fontSize: 11.5),
-                              ),
-                              trailing: StatusChip(
-                                label: _rdvStatuts[r.statut] ?? r.statut,
-                                color: r.statut == 'confirme'
-                                    ? PaletteAdmin.violet
-                                    : r.statut == 'en_attente'
-                                        ? Colors.orange
-                                        : PaletteAdmin.rouge,
-                              ),
-                              onTap: () => _showRendezVous(r),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _sectionCreneaux(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _ajouterCreneau,
-                icon: const IconeLucide(nom: 'plus'),
-                label: const Text('Proposer un créneau',
-                    style: TextStyle(fontSize: 13.5)),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ));
+    );
   }
 }

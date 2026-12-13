@@ -12,6 +12,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/signature_pad.dart';
+import '../widgets/en_tete_esc.dart';
 import 'documents_screen.dart';
 
 /// Mandats et nominations (maquette Membres Finances, écran 7) : hub
@@ -78,7 +79,10 @@ class _MandatsScreenState extends State<MandatsScreen> {
     return v.isEmpty ? null : v;
   }
 
-  Future<void> _createMandat(List<Member> membres, List<Decision> decisions) async {
+  Future<void> _createMandat(
+    List<Member> membres,
+    List<Decision> decisions,
+  ) async {
     String? memberId = membres.isEmpty ? null : membres.first.id;
     String? decisionId;
     final fonctionController = TextEditingController();
@@ -94,7 +98,9 @@ class _MandatsScreenState extends State<MandatsScreen> {
         dialogDropdown<String?>(
           value: memberId,
           label: 'Membre',
-          options: {for (final m in membres) m.id: '${m.fullName} (${m.matricule})'},
+          options: {
+            for (final m in membres) m.id: '${m.fullName} (${m.matricule})',
+          },
           onChanged: (v) => memberId = v,
         ),
         dialogTextField(controller: fonctionController, label: 'Fonction'),
@@ -111,26 +117,24 @@ class _MandatsScreenState extends State<MandatsScreen> {
         dialogDropdown<String?>(
           value: decisionId,
           label: 'Décision de nomination',
-          options: {
-            null: 'Aucune',
-            for (final d in decisions) d.id: d.titre,
-          },
+          options: {null: 'Aucune', for (final d in decisions) d.id: d.titre},
           onChanged: (v) => decisionId = v,
         ),
       ],
-      isValid: () =>
-          memberId != null &&
-          fonctionController.text.trim().isNotEmpty &&
-          debutController.text.trim().isNotEmpty,
+      isValid:
+          () =>
+              memberId != null &&
+              fonctionController.text.trim().isNotEmpty &&
+              debutController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createMandat(
-                memberId: memberId!,
-                fonction: fonctionController.text.trim(),
-                dateDebut: debutController.text.trim(),
-                dateFin: _opt(finController),
-                decisionId: decisionId,
-              );
+            memberId: memberId!,
+            fonction: fonctionController.text.trim(),
+            dateDebut: debutController.text.trim(),
+            dateFin: _opt(finController),
+            decisionId: decisionId,
+          );
           if (mounted) showSuccess(context, 'Mandat créé.');
           _refresh();
         } catch (e) {
@@ -174,8 +178,9 @@ class _MandatsScreenState extends State<MandatsScreen> {
     final numeroController = TextEditingController();
     final contenuController = TextEditingController();
     final dateController = TextEditingController();
-    final signataireController =
-        TextEditingController(text: signataireDefaut ?? '');
+    final signataireController = TextEditingController(
+      text: signataireDefaut ?? '',
+    );
     await showCreateDialog(
       context: context,
       title: 'Nouveau procès-verbal',
@@ -184,10 +189,7 @@ class _MandatsScreenState extends State<MandatsScreen> {
         dialogDropdown<String?>(
           value: reunionId,
           label: 'Réunion',
-          options: {
-            null: 'Aucune',
-            for (final r in reunions) r.id: r.titre,
-          },
+          options: {null: 'Aucune', for (final r in reunions) r.id: r.titre},
           onChanged: (v) => reunionId = v,
         ),
         dialogTextField(controller: numeroController, label: 'Numéro'),
@@ -201,21 +203,18 @@ class _MandatsScreenState extends State<MandatsScreen> {
           controller: dateController,
           label: 'Date du procès-verbal',
         ),
-        dialogTextField(
-          controller: signataireController,
-          label: 'Signataire',
-        ),
+        dialogTextField(controller: signataireController, label: 'Signataire'),
       ],
       isValid: () => contenuController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createProcesVerbal(
-                reunionId: reunionId,
-                numero: _opt(numeroController),
-                contenu: contenuController.text.trim(),
-                datePv: _opt(dateController),
-                signataire: _opt(signataireController),
-              );
+            reunionId: reunionId,
+            numero: _opt(numeroController),
+            contenu: contenuController.text.trim(),
+            datePv: _opt(dateController),
+            signataire: _opt(signataireController),
+          );
           if (mounted) showSuccess(context, 'Procès-verbal créé.');
           _refresh();
         } catch (e) {
@@ -233,7 +232,8 @@ class _MandatsScreenState extends State<MandatsScreen> {
     final resultat = await montrerDialogueSignature(
       context,
       titre: 'Signer le procès-verbal',
-      nomInitial: pv.signataire ??
+      nomInitial:
+          pv.signataire ??
           signataireDefaut ??
           context.read<AppState>().user?.fullName ??
           '',
@@ -241,11 +241,11 @@ class _MandatsScreenState extends State<MandatsScreen> {
     if (resultat == null || !mounted) return;
     try {
       await context.read<AppState>().api.signerProcesVerbal(
-            pv.id,
-            points: resultat.trace.points,
-            imagePng: resultat.trace.pngBytes,
-            nomAffiche: resultat.nom,
-          );
+        pv.id,
+        points: resultat.trace.points,
+        imagePng: resultat.trace.pngBytes,
+        nomAffiche: resultat.nom,
+      );
       if (!mounted) return;
       showSuccess(context, 'Procès-verbal signé.');
       _refresh();
@@ -264,9 +264,11 @@ class _MandatsScreenState extends State<MandatsScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [
-            XFile.fromData(bytes,
-                name: '${pv.numero ?? 'proces-verbal'}.pdf',
-                mimeType: 'application/pdf'),
+            XFile.fromData(
+              bytes,
+              name: '${pv.numero ?? 'proces-verbal'}.pdf',
+              mimeType: 'application/pdf',
+            ),
           ],
           subject: 'Procès-verbal ${pv.numero ?? ''}',
         ),
@@ -294,8 +296,11 @@ class _MandatsScreenState extends State<MandatsScreen> {
     }
   }
 
-  Widget _liste(Future<List<Mandat>> future, Map<String, String> noms,
-      {ValueChanged<bool>? onVideChange}) {
+  Widget _liste(
+    Future<List<Mandat>> future,
+    Map<String, String> noms, {
+    ValueChanged<bool>? onVideChange,
+  }) {
     return FutureBuilder<List<Mandat>>(
       future: future,
       builder: (context, snapshot) {
@@ -319,11 +324,11 @@ class _MandatsScreenState extends State<MandatsScreen> {
           // États vides de la maquette, écran 7.
           return EmptyState(
             icon: Icons.verified_outlined,
-            message: _tab == 0
-                ? 'Aucun mandat en cours\nLes mandats des responsables, avec leurs dates, s’enregistrent ici.'
-                : 'Aucune nomination\nChaque nomination garde sa décision et sa date d’effet.',
-            actionLabel:
-                _tab == 0 ? 'Créer un mandat' : 'Créer une nomination',
+            message:
+                _tab == 0
+                    ? 'Aucun mandat en cours\nLes mandats des responsables, avec leurs dates, s’enregistrent ici.'
+                    : 'Aucune nomination\nChaque nomination garde sa décision et sa date d’effet.',
+            actionLabel: _tab == 0 ? 'Créer un mandat' : 'Créer une nomination',
             onAction: () async {
               try {
                 final membres = (await _membresFuture).membres;
@@ -346,7 +351,10 @@ class _MandatsScreenState extends State<MandatsScreen> {
                 leading: const CircleAvatar(
                   child: Icon(Icons.verified_outlined),
                 ),
-                title: Text(noms[m.memberId] ?? 'Membre', style: const TextStyle(fontSize: 13.5)),
+                title: Text(
+                  noms[m.memberId] ?? 'Membre',
+                  style: const TextStyle(fontSize: 13.5),
+                ),
                 subtitle: Text(
                   '${m.fonction} · ${afficherDate(m.dateDebut)}'
                   '${m.dateFin != null ? ' — ${afficherDate(m.dateFin)}' : ''}',
@@ -405,7 +413,8 @@ class _MandatsScreenState extends State<MandatsScreen> {
           return EmptyState(
             icon: Icons.description_outlined,
             // État vide de la maquette, écran 7.
-            message: 'Aucun procès-verbal\nLes réunions du bureau produisent leur procès-verbal ici.',
+            message:
+                'Aucun procès-verbal\nLes réunions du bureau produisent leur procès-verbal ici.',
             actionLabel: 'Rédiger un procès-verbal',
             onAction: () async {
               try {
@@ -430,14 +439,16 @@ class _MandatsScreenState extends State<MandatsScreen> {
                   ),
                   title: Text(
                     pv.numero ?? 'Sans numéro',
-                    style: pv.numero == null
-                        ? TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                            fontSize: 13.5,
-                          )
-                        : const TextStyle(fontSize: 13.5),
+                    style:
+                        pv.numero == null
+                            ? TextStyle(
+                              color:
+                                  Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                              fontSize: 13.5,
+                            )
+                            : const TextStyle(fontSize: 13.5),
                   ),
                   subtitle: Text(
                     '${pv.reunionId != null ? '${reunionsNoms[pv.reunionId] ?? '—'} · ' : ''}'
@@ -450,9 +461,10 @@ class _MandatsScreenState extends State<MandatsScreen> {
                     children: [
                       StatusChip(
                         label: pv.statutLabel,
-                        color: pv.statut == 'signe'
-                            ? PaletteAdmin.violet
-                            : Colors.grey,
+                        color:
+                            pv.statut == 'signe'
+                                ? PaletteAdmin.violet
+                                : Colors.grey,
                       ),
                       if (pv.statut == 'brouillon')
                         IconButton(
@@ -502,8 +514,14 @@ class _MandatsScreenState extends State<MandatsScreen> {
           title: const Text('Mandats et nominations'),
           bottom: TabBar(
             isScrollable: true,
-            labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-            unselectedLabelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+            labelStyle: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
             onTap: (i) => setState(() => _tab = i),
             tabs: const [
               Tab(text: 'Mandats en cours'),
@@ -512,6 +530,50 @@ class _MandatsScreenState extends State<MandatsScreen> {
               Tab(text: 'Documents'),
             ],
           ),
+
+          actions: [
+            if (!(((_tab == 0 && _enCoursVides) ||
+                (_tab == 1 && _tousVides) ||
+                (_tab == 2 && _pvVides) ||
+                (_tab == 3 && _documentsVides))))
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: BoutonCreationPlus(
+                  tooltip:
+                      _tab == 0
+                          ? 'Créer un mandat'
+                          : _tab == 1
+                          ? 'Créer une nomination'
+                          : _tab == 2
+                          ? 'Rédiger un procès-verbal'
+                          : 'Ajouter un document',
+                  onPressed: () async {
+                    try {
+                      if (_tab == 3) {
+                        await _documentsKey.currentState?.creer();
+                        return;
+                      }
+                      if (_tab == 2) {
+                        final reunions = await _reunionsFuture;
+                        final params = await _parametresFuture;
+                        if (mounted) {
+                          await _createPv(
+                            reunions,
+                            params.signataireProcesVerbaux,
+                          );
+                        }
+                        return;
+                      }
+                      final membres = (await _membresFuture).membres;
+                      final decisions = await _decisionsFuture;
+                      if (mounted) await _createMandat(membres, decisions);
+                    } catch (e) {
+                      if (context.mounted) showApiError(context, e);
+                    }
+                  },
+                ),
+              ),
+          ],
         ),
         body: FutureBuilder<MemberPage>(
           future: _membresFuture,
@@ -522,14 +584,15 @@ class _MandatsScreenState extends State<MandatsScreen> {
             if (snapshot.hasError) {
               return AppError(
                 message: snapshot.error.toString(),
-                onRetry: () => setState(() {
-                  _membresFuture =
-                      context.read<AppState>().api.getMembers();
-                }),
+                onRetry:
+                    () => setState(() {
+                      _membresFuture =
+                          context.read<AppState>().api.getMembers();
+                    }),
               );
             }
             final noms = {
-              for (final m in snapshot.data!.membres) m.id: m.fullName
+              for (final m in snapshot.data!.membres) m.id: m.fullName,
             };
             return FutureBuilder<List<ReunionConseil>>(
               future: _reunionsFuture,
@@ -545,7 +608,7 @@ class _MandatsScreenState extends State<MandatsScreen> {
                   );
                 }
                 final reunionsNoms = {
-                  for (final r in reunionsSnapshot.data!) r.id: r.titre
+                  for (final r in reunionsSnapshot.data!) r.id: r.titre,
                 };
                 return FutureBuilder<EgliseParametres>(
                   future: _parametresFuture,
@@ -554,17 +617,22 @@ class _MandatsScreenState extends State<MandatsScreen> {
                         paramsSnapshot.data?.signataireProcesVerbaux;
                     return TabBarView(
                       children: [
-                        _liste(_enCoursFuture, noms,
-                            onVideChange: (v) => _signalerVide(0, v)),
-                        _liste(_tousFuture, noms,
-                            onVideChange: (v) => _signalerVide(1, v)),
+                        _liste(
+                          _enCoursFuture,
+                          noms,
+                          onVideChange: (v) => _signalerVide(0, v),
+                        ),
+                        _liste(
+                          _tousFuture,
+                          noms,
+                          onVideChange: (v) => _signalerVide(1, v),
+                        ),
                         _pvTab(reunionsNoms, signataireDefaut),
                         ContenuDocuments(
                           key: _documentsKey,
                           onVideChange: (vide) {
                             if (vide != _documentsVides) {
-                              setState(
-                                  () => _documentsVides = vide);
+                              setState(() => _documentsVides = vide);
                             }
                           },
                         ),
@@ -576,44 +644,6 @@ class _MandatsScreenState extends State<MandatsScreen> {
             );
           },
         ),
-        floatingActionButton: ((_tab == 0 && _enCoursVides) ||
-                (_tab == 1 && _tousVides) ||
-                (_tab == 2 && _pvVides) ||
-                (_tab == 3 && _documentsVides))
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () async {
-                  try {
-                    if (_tab == 3) {
-                      await _documentsKey.currentState?.creer();
-                      return;
-                    }
-                    if (_tab == 2) {
-                      final reunions = await _reunionsFuture;
-                      final params = await _parametresFuture;
-                      if (mounted) {
-                        await _createPv(reunions,
-                            params.signataireProcesVerbaux);
-                      }
-                      return;
-                    }
-                    final membres = (await _membresFuture).membres;
-                    final decisions = await _decisionsFuture;
-                    if (mounted) await _createMandat(membres, decisions);
-                  } catch (e) {
-                    if (context.mounted) showApiError(context, e);
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: Text(_tab == 0
-                    ? 'Créer un mandat'
-                    : _tab == 1
-                        ? 'Créer une nomination'
-                        : _tab == 2
-                            ? 'Rédiger un procès-verbal'
-                            : 'Ajouter un document',
-                    style: const TextStyle(fontSize: 13.5)),
-              ),
       ),
     );
   }

@@ -87,28 +87,31 @@ void main() {
       expect(copie.supprime, isTrue);
     });
 
-    test('libelleMotifSignalement couvre les 10 motifs (034 + 049, parité CP)', () {
-      expect(libelleMotifSignalement('harassment'), 'Harcèlement');
-      expect(libelleMotifSignalement('hate_speech'), 'Propos haineux');
-      expect(libelleMotifSignalement('threat'), 'Menace');
-      expect(
-        libelleMotifSignalement('misinformation'),
-        'Informations trompeuses',
-      );
-      expect(libelleMotifSignalement('spam'), 'Spam');
-      expect(libelleMotifSignalement('child_safety'), 'Sécurité d’un enfant');
-      expect(libelleMotifSignalement('doctrinal_error'), 'Erreur doctrinale');
-      expect(
-        libelleMotifSignalement('influence_peddling'),
-        'Trafic d’influence',
-      );
-      expect(
-        libelleMotifSignalement('financial_mismanagement'),
-        'Mauvaise gestion des finances',
-      );
-      expect(libelleMotifSignalement('other'), 'Autre');
-      expect(motifsSignalement.length, 10);
-    });
+    test(
+      'libelleMotifSignalement couvre les 10 motifs (034 + 049, parité CP)',
+      () {
+        expect(libelleMotifSignalement('harassment'), 'Harcèlement');
+        expect(libelleMotifSignalement('hate_speech'), 'Propos haineux');
+        expect(libelleMotifSignalement('threat'), 'Menace');
+        expect(
+          libelleMotifSignalement('misinformation'),
+          'Informations trompeuses',
+        );
+        expect(libelleMotifSignalement('spam'), 'Spam');
+        expect(libelleMotifSignalement('child_safety'), 'Sécurité d’un enfant');
+        expect(libelleMotifSignalement('doctrinal_error'), 'Erreur doctrinale');
+        expect(
+          libelleMotifSignalement('influence_peddling'),
+          'Trafic d’influence',
+        );
+        expect(
+          libelleMotifSignalement('financial_mismanagement'),
+          'Mauvaise gestion des finances',
+        );
+        expect(libelleMotifSignalement('other'), 'Autre');
+        expect(motifsSignalement.length, 10);
+      },
+    );
 
     test('phrase de visibilité : référent, mère, local', () {
       expect(
@@ -153,14 +156,8 @@ void main() {
 
     test('peutContester et joursRestantsRecours : 15 jours', () {
       final sanction = DateTime(2026, 11, 21, 10);
-      expect(
-        peutContester(sanction, DateTime(2026, 11, 30)),
-        isTrue,
-      );
-      expect(
-        peutContester(sanction, DateTime(2026, 12, 6, 10, 0, 1)),
-        isFalse,
-      );
+      expect(peutContester(sanction, DateTime(2026, 11, 30)), isTrue);
+      expect(peutContester(sanction, DateTime(2026, 12, 6, 10, 0, 1)), isFalse);
       expect(joursRestantsRecours(sanction, DateTime(2026, 11, 30)), 6);
       expect(joursRestantsRecours(sanction, DateTime(2026, 12, 10)), 0);
       expect(delaiRecoursJours, 15);
@@ -267,11 +264,7 @@ void main() {
 
       // Note motivée exigée.
       await expectLater(
-        api.traiterSignalement(
-          signalement.id,
-          action: 'avertir',
-          notes: '   ',
-        ),
+        api.traiterSignalement(signalement.id, action: 'avertir', notes: '   '),
         throwsA(isA<ApiException>()),
       );
       await expectLater(
@@ -309,10 +302,7 @@ void main() {
         api.contesterSanction(signalement.id),
         throwsA(isA<ApiException>()),
       );
-      final traite = await api.traiterRecours(
-        recours.id,
-        statut: 'dismissed',
-      );
+      final traite = await api.traiterRecours(recours.id, statut: 'dismissed');
       expect(traite.statut, 'dismissed');
       final apresRecours = await api.getSignalement(signalement.id);
       expect(apresRecours.statut, 'resolved');
@@ -328,23 +318,16 @@ void main() {
   });
 
   group('Écrans T-Msg-4', () {
-    testWidgets('Modération : état vide, puis un signalement',
-        (tester) async {
+    testWidgets('Modération : état vide, puis un signalement', (tester) async {
       final api = await _connecter(tester);
-      await _pomper(
-        tester,
-        const MessagerieModerationScreen(),
-        api,
-      );
-      expect(
-        find.text('Aucun signalement dans cette file.'),
-        findsOneWidget,
-      );
+      await _pomper(tester, const MessagerieModerationScreen(), api);
+      expect(find.text('Aucun signalement dans cette file.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Modération : dossier, action avec note motivée',
-        (tester) async {
+    testWidgets('Modération : dossier, action avec note motivée', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       late String signalementId;
       await tester.runAsync(() async {
@@ -364,11 +347,7 @@ void main() {
         );
         signalementId = signalement.id;
       });
-      await _pomper(
-        tester,
-        const MessagerieModerationScreen(),
-        api,
-      );
+      await _pomper(tester, const MessagerieModerationScreen(), api);
       expect(find.text('Harcèlement'), findsOneWidget);
       expect(find.text('En attente'), findsOneWidget);
       expect(find.text('Message à modérer.'), findsOneWidget);
@@ -385,10 +364,7 @@ void main() {
         find.widgetWithText(FilledButton, 'Appliquer la décision'),
       );
       expect(bouton.onPressed, isNull);
-      await tester.enterText(
-        find.byType(TextField).last,
-        'Avertissement.',
-      );
+      await tester.enterText(find.byType(TextField).last, 'Avertissement.');
       await tester.pump();
       await tester.tap(
         find.widgetWithText(FilledButton, 'Appliquer la décision'),
@@ -405,14 +381,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Mes sanctions : état vide, puis contester',
-        (tester) async {
+    testWidgets('Mes sanctions : état vide, puis contester', (tester) async {
       final api = await _connecter(tester);
       await _pomper(tester, const MesSanctionsScreen(), api);
-      expect(
-        find.text('Aucune sanction ne vous concerne.'),
-        findsOneWidget,
-      );
+      expect(find.text('Aucune sanction ne vous concerne.'), findsOneWidget);
       await tester.runAsync(() async {
         final conversation = await api.creerConversationMessagerie(
           type: 'directe',
@@ -449,16 +421,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Recours envoyé.'), findsOneWidget);
-      final sanctions = await tester.runAsync(
-            () => api.getMesSanctions(),
-          ) ??
-          [];
+      final sanctions =
+          await tester.runAsync(() => api.getMesSanctions()) ?? [];
       expect(sanctions.first.appelEnCours, isTrue);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'Conversation : Signaler ouvre la feuille, appui long propose '
+    testWidgets('Conversation : Signaler ouvre la feuille, appui long propose '
         'Modifier / Supprimer', (tester) async {
       final api = await _connecter(tester);
       late ConversationMessagerie conversation;
@@ -493,13 +462,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       // Bouton Signaler : la feuille s'ouvre avec le motif et la
       // phrase de visibilité.
-      await tester.tap(find.byTooltip('Signaler'));
+      // Lot 7 : Signaler vit dans les trois points, avec Bloquer.
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Signaler'));
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Motif *'), findsOneWidget);
-      expect(
-        find.textContaining('ne verra jamais votre nom'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('ne verra jamais votre nom'), findsOneWidget);
       await tester.ensureVisible(find.text('Envoyer le signalement'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Envoyer le signalement'));

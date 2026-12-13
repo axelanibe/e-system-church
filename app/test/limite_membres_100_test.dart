@@ -80,7 +80,7 @@ void main() {
         findsOneWidget,
       );
       // « + Nouveau » ouvre le choix des membres.
-      await tester.tap(find.text('+ Nouveau'));
+      await tester.tap(find.byTooltip('Nouveau message'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(

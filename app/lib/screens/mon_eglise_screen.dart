@@ -22,7 +22,10 @@ import '../widgets/mere_badge.dart';
 /// antennes) et édition du profil. Les contacts viennent des paramètres
 /// de l'église (l'entité Church ne porte pas adresse / téléphone / e-mail).
 class MonEgliseScreen extends StatefulWidget {
-  const MonEgliseScreen({super.key});
+  const MonEgliseScreen({super.key, this.sansAppBar = false});
+
+  /// Sans barre de titre, intégré à l'écran fusionné du lot 5.
+  final bool sansAppBar;
 
   @override
   State<MonEgliseScreen> createState() => _MonEgliseScreenState();
@@ -605,7 +608,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Mon église')),
+      appBar: widget.sansAppBar ? null : AppBar(title: const Text('Mon église')),
       body: FutureBuilder<ProfilEglise>(
         future: _future,
         builder: (context, snapshot) {

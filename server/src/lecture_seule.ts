@@ -102,6 +102,13 @@ const PREFIXES_EXEMPTES = [
   "/webhooks/",
   "/plateforme/",
   "/moi/abonnement",
+  // Lot 7 : droits personnels et sécurité, jamais bloqués par
+  // l'abonnement. Modifier son profil, supprimer son compte,
+  // bloquer un utilisateur et signaler restent toujours possibles.
+  "/moi/profil",
+  "/moi/compte",
+  "/messagerie/blocages",
+  "/messagerie/signalements",
   "/paiements/",
 ];
 

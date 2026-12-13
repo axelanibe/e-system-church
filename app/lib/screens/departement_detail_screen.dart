@@ -1,30 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../models/member.dart';
+import '../models/membres_complement.dart';
+import '../models/serviteurs.dart';
 import '../state/app_state.dart';
+import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/vitrine_esc.dart';
 import 'member_detail_screen.dart';
-import 'package:provider/provider.dart';
 
-/// Fiche d'un département (maquette Charismatic, mise en service,
-/// 6 déc. 2026) : nom, code, nombre de membres, liste des membres
-/// avec nom, matricule, statut, cellule et absences, ou un état vide
-/// honnête quand le département n'a aucun membre. Aucun responsable
-/// inventé : le modèle ne connaît pas de responsable par département.
-/// Le retour (flèche de l'en-tête) revient à la liste des 16
-/// départements, comme dans la maquette.
+/// Détail d'un département, lot 3. Responsable réel ou vide
+/// honnête, membres réels, programme de service réel, présences de
+/// service réelles. Ajout d'un membre en un toucher par feuille.
+/// Aucun responsable inventé, aucun flottant, aucun bouton bleu.
 class DepartementDetailScreen extends StatefulWidget {
-  /// Nom du département (catalogue validé des 16).
   final String departement;
-
-  /// Code affiché, « D-01 » à « D-16 ».
   final String code;
+  final DonneesMembres? donnees;
+  final VoidCallback? onChangement;
 
   const DepartementDetailScreen({
     super.key,
     required this.departement,
     required this.code,
+    this.donnees,
+    this.onChangement,
   });
 
   @override
@@ -33,205 +37,234 @@ class DepartementDetailScreen extends StatefulWidget {
 }
 
 class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
-  late Future<MemberPage> _future;
-
-  /// Absences par membre (fréquentation : statut « absent »),
-  /// chargées une fois les membres connus, en parallèle.
-  Map<String, int> _absences = {};
+  DonneesMembres? _donnees;
+  String? _erreur;
+  bool _chargement = true;
 
   @override
   void initState() {
     super.initState();
-    _future = _charger();
-  }
-
-  Future<MemberPage> _charger() async {
-    final page = await context.read<AppState>().api.getMembers(
-          department: widget.departement,
-          limit: 100,
-        );
-    _chargerAbsences(page.membres);
-    return page;
-  }
-
-  Future<void> _chargerAbsences(List<Member> membres) async {
-    final api = context.read<AppState>().api;
-    final resultats = await Future.wait(
-      membres.map((m) async {
-        try {
-          final frequentation = await api.getFrequentation(m.id);
-          return MapEntry(
-            m.id,
-            frequentation.items.where((i) => i.statut == 'absent').length,
-          );
-        } catch (_) {
-          return MapEntry(m.id, 0);
-        }
-      }),
-    );
-    if (mounted) {
-      setState(() => _absences = Map.fromEntries(resultats));
+    _donnees = widget.donnees;
+    if (_donnees == null) {
+      _charger();
+    } else {
+      _chargement = false;
     }
   }
 
-  void _refresh() {
+  Future<void> _charger() async {
     setState(() {
-      _absences = {};
-      _future = _charger();
+      _chargement = true;
+      _erreur = null;
     });
+    try {
+      final donnees = await chargerDonneesMembres(context.read<AppState>().api);
+      if (!mounted) return;
+      setState(() {
+        _donnees = donnees;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e.toString();
+        _chargement = false;
+      });
+    }
   }
 
-  /// Initiales du membre (2 lettres) : première lettre du prénom
-  /// et du nom, ou 2 premières lettres si un seul mot.
-  String _initiales(String nomComplet) {
-    final parties =
-        nomComplet
-            .trim()
-            .split(RegExp(r'\s+'))
-            .where((e) => e.isNotEmpty)
-            .toList();
-    if (parties.isEmpty) return '?';
-    if (parties.length == 1) {
-      final mot = parties.first;
-      return mot.length >= 2
-          ? mot.substring(0, 2).toUpperCase()
-          : mot.toUpperCase();
+  DepartementVue get _vue {
+    final vues = departementsFusionnes(_donnees?.departements ?? const []);
+    for (final vue in vues) {
+      if (vue.nom == widget.departement) return vue;
     }
-    return (parties.first[0] + parties.last[0]).toUpperCase();
+    return DepartementVue(
+      nom: widget.departement,
+      pole: poleDuDepartement(widget.departement) ?? 'Autres départements',
+    );
+  }
+
+  Future<void> _ajouterMembre() async {
+    final donnees = _donnees;
+    if (donnees == null) return;
+    final vue = _vue;
+    final deja = membresDuDepartement(donnees, vue).map((m) => m.id).toSet();
+    final candidats =
+        donnees.membres.where((m) => !deja.contains(m.id)).toList()
+          ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre: 'Ajouter à ${vue.nom}',
+      membres: candidats,
+      messageVide: 'Tous les membres sont déjà dans ce département.',
+    );
+    if (membre == null || !mounted) return;
+    try {
+      final api = context.read<AppState>().api;
+      var departementId = vue.id;
+      if (departementId == null) {
+        final cree = await api.createDepartement(
+          nom: vue.nom,
+          description: 'Pôle : ${vue.pole}',
+        );
+        departementId = cree.id;
+      }
+      await api.ajouterMembreDepartement(
+        memberId: membre.id,
+        departementId: departementId,
+      );
+      if (!mounted) return;
+      showSuccess(context, '${membre.fullName} ajouté à ${vue.nom}.');
+      widget.onChangement?.call();
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
-    return Theme(
-      data: AppTheme.themeAdmin(Theme.of(context)),
-      child: Scaffold(
-        appBar: AppBar(title: Text(widget.departement)),
-        body: FutureBuilder<MemberPage>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final page = snapshot.data!;
-            final membres = page.membres;
-            return RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    '${widget.code} · ${page.total} membre${page.total > 1 ? 's' : ''}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: PaletteAdmin.texteAttenue,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (membres.isEmpty)
-                    const EmptyState(
-                      icon: Icons.groups_outlined,
-                      message:
-                          'Aucun membre dans ce département.\n'
-                          'Les membres du département apparaîtront ici.',
-                    )
-                  else
-                    ...membres.map((m) {
-                      final absences = _absences[m.id] ?? 0;
-                      return Card(
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: PaletteAdmin.surfaceDouce,
-                            child: Text(
-                              _initiales(m.fullName),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: PaletteAdmin.violet,
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            m.fullName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${m.matricule} · ${m.statutAffiche}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.styleCode.copyWith(
-                                  fontSize: 11.5,
-                                  color: PaletteAdmin.ambre,
-                                ),
-                              ),
-                              if ((m.cellGroup ?? '').trim().isNotEmpty)
-                                Text(
-                                  m.cellGroup!.trim(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: PaletteAdmin.texteAttenue,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          trailing:
-                              absences > 0
-                                  ? Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: PaletteAdmin.orClair,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      '$absences absence${absences > 1 ? 's' : ''}',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: PaletteAdmin.ambre,
-                                      ),
-                                    ),
-                                  )
-                                  : const Icon(Icons.chevron_right),
-                          onTap: () async {
-                            final changed = await Navigator.of(
-                              context,
-                            ).push<bool>(
-                              MaterialPageRoute(
-                                builder:
-                                    (_) => MemberDetailScreen(member: m),
-                              ),
-                            );
-                            if (changed == true && mounted) _refresh();
-                          },
-                        ),
-                      );
-                    }),
-                ],
-              ),
-            );
-          },
+    final state = context.watch<AppState>();
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      appBar: AppBar(
+        title: NomUneLigne(
+          texte: widget.departement,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: PaletteEsc.texte,
+          ),
         ),
+        actions: [
+          if (state.canManageMembers && _donnees != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: BoutonCreationPlus(
+                onPressed: _ajouterMembre,
+                tooltip: 'Ajouter un membre',
+              ),
+            ),
+        ],
+      ),
+      body: _corps(),
+    );
+  }
+
+  Widget _corps() {
+    if (_chargement) return const AppLoading();
+    if (_erreur != null) return AppError(message: _erreur!, onRetry: _charger);
+    final donnees = _donnees!;
+    final vue = _vue;
+    final membres = membresDuDepartement(donnees, vue);
+    final responsable = donnees.nomMembre(vue.responsableMemberId);
+    final programme = programmeDepartement(donnees, vue);
+    final aujourdhui = DateTime.now();
+    final jour =
+        '${aujourdhui.year}-${aujourdhui.month.toString().padLeft(2, '0')}-${aujourdhui.day.toString().padLeft(2, '0')}';
+    final aVenir =
+        programme
+            .where((l) => l.planning.dateService.compareTo(jour) >= 0)
+            .toList();
+    final passees =
+        programme
+            .where((l) => l.planning.dateService.compareTo(jour) < 0)
+            .toList()
+          ..sort(
+            (a, b) => b.planning.dateService.compareTo(a.planning.dateService),
+          );
+    final confirmees =
+        passees.where((l) => l.planning.statut == 'confirme').length;
+    final absences = passees.where((l) => l.planning.statut == 'absent').length;
+
+    Widget ligneProgramme(
+      ({PlanningServiteur planning, Member? membre}) ligne,
+      bool separateur,
+    ) {
+      return LignePlateEsc(
+        icone: 'calendar-check',
+        titre: ligne.membre?.fullName ?? 'Serviteur non renseigné',
+        sousTitre: [
+          dateSeuleLisible(ligne.planning.dateService),
+          if ((ligne.planning.roleService ?? '').trim().isNotEmpty)
+            ligne.planning.roleService!.trim(),
+          ligne.planning.statutLabel,
+        ].join(' · '),
+        separateur: separateur,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          Text(
+            [
+              if (widget.code.isNotEmpty) widget.code,
+              vue.pole,
+              pluriel(membres.length, 'membre'),
+            ].join(' · '),
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
+          const TitreSectionEsc(titre: 'Responsable'),
+          if (responsable == null)
+            const EtatVideEsc(message: 'Aucun responsable désigné.')
+          else
+            LignePlateEsc(
+              icone: 'user-check',
+              titre: responsable,
+              separateur: false,
+            ),
+          TitreSectionEsc(titre: 'Membres (${membres.length})'),
+          if (membres.isEmpty)
+            const EtatVideEsc(message: 'Aucun membre dans ce département.')
+          else
+            for (var i = 0; i < membres.length; i++)
+              LigneMembreEsc(
+                membre: membres[i],
+                separateur: i < membres.length - 1,
+                onTap: () async {
+                  final change = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => MemberDetailScreen(member: membres[i]),
+                    ),
+                  );
+                  if (change == true && mounted) {
+                    widget.onChangement?.call();
+                    await _charger();
+                  }
+                },
+              ),
+          const TitreSectionEsc(titre: 'Programme'),
+          if (aVenir.isEmpty)
+            const EtatVideEsc(message: 'Aucun service programmé.')
+          else
+            for (var i = 0; i < aVenir.length; i++)
+              ligneProgramme(aVenir[i], i < aVenir.length - 1),
+          const TitreSectionEsc(titre: 'Présences de service'),
+          if (passees.isEmpty)
+            const EtatVideEsc(message: 'Aucune présence de service passée.')
+          else ...[
+            Text(
+              '$confirmees confirmé${confirmees > 1 ? 's' : ''} · '
+              '$absences absence${absences > 1 ? 's' : ''}',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < passees.length; i++)
+              ligneProgramme(passees[i], i < passees.length - 1),
+          ],
+        ],
       ),
     );
   }

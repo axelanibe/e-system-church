@@ -9,6 +9,7 @@ import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/vitrine_esc.dart';
 
 /// Transparence financière agrégée côté membre (US8) : totaux par type
 /// et dépenses par poste, sans aucune ligne nominative. Une annexe voit
@@ -74,14 +75,14 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
   }
 
   String _libelleType(String type) => switch (type) {
-        'dime' => 'Dîme',
-        'offrande' => 'Offrande',
-        'don' => 'Don',
-        'cotisation' => 'Cotisation',
-        'campagne' => 'Campagne',
-        'depense' => 'Dépense',
-        _ => type,
-      };
+    'dime' => 'Dîme',
+    'offrande' => 'Offrande',
+    'don' => 'Don',
+    'cotisation' => 'Cotisation',
+    'campagne' => 'Campagne',
+    'depense' => 'Dépense',
+    _ => type,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -120,131 +121,100 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
+                TitreListeEsc(titre: t.transparence),
+                const SizedBox(height: 8),
                 Text(
                   t.introTransparence,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
-                        color:
-                            Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 Text(
-                  t.resumePublie(_libelleMois(_periode)).toUpperCase(),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 11.5),
-                ),
-                const SizedBox(height: 4),
-                Text(
+                  '${t.resumePublie(_libelleMois(_periode))} · '
                   '${d.eglise} · $_periode',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 11.5,
-                        color:
-                            Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-                const SizedBox(height: 4),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      t.sansLigneNominative,
-                      style: const TextStyle(fontSize: 12),
-                    ),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatCard(
-                        label: t.recettes,
-                        value: formatMontant(d.totalRecettesFcfa, devise),
-                        iconeLucide: 'trending-up',
-                        color: AppTheme.violetProfond,
-                      ),
+                BlocGrisEsc(
+                  enfant: Text(
+                    t.sansLigneNominative,
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ChiffresEsc(
+                  chiffres: [
+                    (
+                      valeur: formatMontant(d.totalRecettesFcfa, devise),
+                      libelle: t.recettes,
+                      onTap: null,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: StatCard(
-                        label: t.depenses,
-                        value: formatMontant(d.totalDepensesFcfa, devise),
-                        iconeLucide: 'trending-down',
-                        color: AppTheme.rougeErreur,
-                      ),
+                    (
+                      valeur: formatMontant(d.totalDepensesFcfa, devise),
+                      libelle: t.depenses,
+                      onTap: null,
+                    ),
+                    (
+                      valeur: formatMontant(d.soldeFcfa, devise),
+                      libelle: t.solde,
+                      onTap: null,
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                StatCard(
-                  label: t.solde,
-                  value: formatMontant(d.soldeFcfa, devise),
-                  iconeLucide: 'wallet',
-                  color: d.soldeFcfa < 0
-                      ? AppTheme.rougeErreur
-                      : AppTheme.violetProfond,
+                TitreSectionEsc(titre: t.publication),
+                Text(
+                  t.notePublication,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
                 ),
-                const SizedBox(height: 20),
-                SectionTitle(title: t.publication),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      t.notePublication,
-                      style: const TextStyle(fontSize: 12),
+                TitreSectionEsc(titre: t.parType),
+                if (d.totauxParType.isEmpty)
+                  EtatVideEsc(message: t.aucuneDonneePeriode)
+                else
+                  for (var i = 0; i < d.totauxParType.length; i++)
+                    LignePlateEsc(
+                      titre: _libelleType(d.totauxParType[i].type),
+                      fin: Text(
+                        formatMontant(d.totauxParType[i].totalFcfa, devise),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                      separateur: i < d.totauxParType.length - 1,
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SectionTitle(title: t.parType),
-                Card(
-                  child: Column(
-                    children: d.totauxParType.isEmpty
-                        ? [
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(t.aucuneDonneePeriode),
-                            ),
-                          ]
-                        : d.totauxParType
-                            .map((l) => ListTile(
-                              title: Text(_libelleType(l.type), style: const TextStyle(fontSize: 13.5)),
-                              trailing: Text(
-                                formatMontant(l.totalFcfa, devise),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SectionTitle(title: t.parPoste),
-                Card(
-                  child: Column(
-                    children: d.depensesParPoste.isEmpty
-                        ? [
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(t.aucuneDonneePeriode),
-                            ),
-                          ]
-                        : d.depensesParPoste
-                            .map((l) => ListTile(
-                              title: Text(l.poste,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13.5)),
-                              trailing: Text(
-                                formatMontant(l.totalFcfa, devise),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                ),
+                TitreSectionEsc(titre: t.parPoste),
+                if (d.depensesParPoste.isEmpty)
+                  EtatVideEsc(message: t.aucuneDonneePeriode)
+                else
+                  for (var i = 0; i < d.depensesParPoste.length; i++)
+                    LignePlateEsc(
+                      titre: d.depensesParPoste[i].poste,
+                      fin: Text(
+                        formatMontant(d.depensesParPoste[i].totalFcfa, devise),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                      separateur: i < d.depensesParPoste.length - 1,
+                    ),
               ],
             ),
           );

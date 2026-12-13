@@ -27,7 +27,7 @@ class LangueDonneesScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t.langueEtDonnees)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           const SectionTitle(title: 'Langue'),
           Card(
@@ -40,14 +40,8 @@ class LangueDonneesScreen extends StatelessWidget {
               },
               child: Column(
                 children: [
-                  RadioListTile<String>(
-                    title: Text(t.francais),
-                    value: 'fr',
-                  ),
-                  RadioListTile<String>(
-                    title: Text(t.anglais),
-                    value: 'en',
-                  ),
+                  RadioListTile<String>(title: Text(t.francais), value: 'fr'),
+                  RadioListTile<String>(title: Text(t.anglais), value: 'en'),
                 ],
               ),
             ),
@@ -57,9 +51,10 @@ class LangueDonneesScreen extends StatelessWidget {
             child: SwitchListTile(
               title: Text(t.modeEconomique),
               value: prefs.modeEconomique,
-              onChanged: (v) => context
-                  .read<PreferencesLocales>()
-                  .definirModeEconomique(v),
+              onChanged:
+                  (v) => context
+                      .read<PreferencesLocales>()
+                      .definirModeEconomique(v),
             ),
           ),
           SectionTitle(title: t.tailleTexte),
@@ -82,10 +77,7 @@ class LangueDonneesScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (estMembre) ...[
-            const SizedBox(height: 8),
-            _ConsentementsMembre(),
-          ],
+          if (estMembre) ...[const SizedBox(height: 8), _ConsentementsMembre()],
         ],
       ),
     );
@@ -120,15 +112,15 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
 
   Future<void> _sauver(_Consentements c) async {
     final api = context.read<AppState>().api;
-    await api.saveMesConsentements(
-        whatsapp: c.whatsapp, smsRepli: c.smsRepli);
+    await api.saveMesConsentements(whatsapp: c.whatsapp, smsRepli: c.smsRepli);
     await api.masquerEvenementsVie(c.masques.toList());
   }
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -142,8 +134,9 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
         }
         if (snapshot.hasError || snapshot.data == null) {
           return AppError(
-              message: t.erreurChargement,
-              onRetry: () => setState(() => _future = _load()));
+            message: t.erreurChargement,
+            onRetry: () => setState(() => _future = _load()),
+          );
         }
         final c = snapshot.data!;
         return Card(
@@ -169,14 +162,21 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
               ),
               const Divider(height: 1),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(t.masquer,
-                      style: Theme.of(context).textTheme.titleSmall),
+                  child: Text(
+                    t.masquer,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ),
               ),
-              for (final type in ['anniversaire', 'mariage', 'conversion', 'bapteme'])
+              for (final type in [
+                'anniversaire',
+                'mariage',
+                'conversion',
+                'bapteme',
+              ])
                 CheckboxListTile(
                   title: Text(switch (type) {
                     'mariage' => t.mariage,

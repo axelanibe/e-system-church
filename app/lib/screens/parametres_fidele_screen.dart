@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
-import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
 import '../models/fidele.dart';
-import '../state/app_state.dart';
 import '../services/preferences_locales.dart';
 import '../services/t12_strings.dart';
+import '../state/app_state.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
-import 'consultations_screen.dart';
+import '../widgets/vitrine_esc.dart';
+import 'compte_lot7_screens.dart';
 import 'langue_donnees_screen.dart';
 
-/// Paramètres du fidèle (tranche P1) : Mon profil, Notifications,
-/// Langue, Aide. Rien d'administratif ici : les paramètres de
-/// l'église restent dans l'écran admin (SettingsScreen, Réglages et
-/// confiance).
+/// Paramètres du fidèle : profil modifiable réel (nom, e-mail,
+/// téléphone, lot 7), langue, taille du texte, mot de passe,
+/// utilisateurs bloqués, suppression du compte, aide. La photo
+/// reste non modifiable, aucun stockage durable côté serveur.
 class ParametresFideleScreen extends StatefulWidget {
   const ParametresFideleScreen({super.key});
 
   @override
-  State<ParametresFideleScreen> createState() =>
-      _ParametresFideleScreenState();
+  State<ParametresFideleScreen> createState() => _ParametresFideleScreenState();
 }
 
 class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
@@ -40,24 +39,25 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
     final eglise = profil.church;
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Aide', style: TextStyle(fontSize: 17)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Votre église : ${eglise.name}'),
-            if (eglise.city != null && eglise.city!.isNotEmpty)
-              Text('Ville : ${eglise.city}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Aide'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Votre église : ${eglise.name}'),
+                if (eglise.city != null && eglise.city!.isNotEmpty)
+                  Text('Ville : ${eglise.city}'),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -74,113 +74,128 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
           if (snapshot.hasError) {
             return AppError(
               message: snapshot.error.toString(),
-              onRetry: () => setState(
-                () => _future = context.read<AppState>().api.getMoi(),
-              ),
+              onRetry:
+                  () => setState(() {
+                    _future = context.read<AppState>().api.getMoi();
+                  }),
             );
           }
           final profil = snapshot.data!;
           final eglise = profil.church;
+          final preferences = context.watch<PreferencesLocales>();
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
-              const SectionTitle(title: 'Mon profil'),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const IconeLucide(nom: 'user'),
-                      title: Text(profil.user.fullName, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: Text(profil.user.email ?? '',
-                          style: const TextStyle(fontSize: 11.5)),
-                    ),
-                    if (profil.user.phone != null)
-                      ListTile(
-                        leading: const IconeLucide(nom: 'phone'),
-                        title: Text(profil.user.phone!, style: const TextStyle(fontSize: 13.5)),
-                      ),
-                    if (profil.matricule != null)
-                      ListTile(
-                        leading: const IconeLucide(nom: 'id-card'),
-                        title: Text('Matricule : ${profil.matricule}', style: const TextStyle(fontSize: 13.5)),
-                      ),
-                    ListTile(
-                      leading: const IconeLucide(nom: 'church'),
-                      title: Text(eglise.name, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: eglise.city == null || eglise.city!.isEmpty
-                          ? null
-                          : Text(eglise.city!, style: const TextStyle(fontSize: 11.5)),
-                    ),
-                    ListTile(
-                      leading: const IconeLucide(nom: 'lock'),
-                      title: const Text('Changer mon mot de passe', style: TextStyle(fontSize: 13.5)),
-                      trailing: const IconeLucide(nom: 'chevron-right'),
-                      onTap: _changerMotDePasse,
-                    ),
-                    ListTile(
-                      leading: const IconeLucide(nom: 'eye'),
-                      title: const Text('Qui a consulté ma fiche', style: TextStyle(fontSize: 13.5)),
-                      trailing: const IconeLucide(nom: 'chevron-right'),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ConsultationsScreen(
-                                vueMembre: true),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
+              const TitreListeEsc(titre: 'Paramètres'),
+              const TitreSectionEsc(titre: 'Mon profil'),
+              LignePlateEsc(
+                icone: 'user',
+                titre: profil.user.fullName,
+                sousTitre: profil.user.email,
               ),
-              const SectionTitle(title: 'Langue'),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const IconeLucide(nom: 'languages'),
-                      title: const Text('Langue de l’application', style: TextStyle(fontSize: 13.5)),
-                      subtitle: Text(
-                        context.watch<PreferencesLocales>().estAnglais
-                            ? 'Anglais'
-                            : 'Français',
-                      ),
-                      trailing: const IconeLucide(nom: 'chevron-right'),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const LangueDonneesScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    ListTile(
-                      leading: const IconeLucide(nom: 'type'),
-                      title: const Text('Taille du texte', style: TextStyle(fontSize: 13.5)),
-                      subtitle: Text(
-                        T12Strings(context.watch<PreferencesLocales>().estAnglais)
-                            .nomTailleTexte(context.watch<PreferencesLocales>().tailleTexte),
-                      ),
-                      trailing: const IconeLucide(nom: 'chevron-right'),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const LangueDonneesScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+              if (profil.user.phone != null)
+                LignePlateEsc(
+                  icone: 'phone',
+                  titre: profil.user.phone!,
+                  sousTitre: 'Téléphone',
                 ),
+              if (profil.matricule != null)
+                LignePlateEsc(
+                  icone: 'id-card',
+                  titre: 'Matricule : ${profil.matricule}',
+                ),
+              LignePlateEsc(
+                icone: 'church',
+                titre: eglise.name,
+                sousTitre:
+                    eglise.city == null || eglise.city!.isEmpty
+                        ? null
+                        : eglise.city,
               ),
-              const SectionTitle(title: 'Aide'),
-              Card(
-                child: ListTile(
-                  leading: const IconeLucide(nom: 'info'),
-                  title: const Text('Aide', style: TextStyle(fontSize: 13.5)),
-                  trailing: const IconeLucide(nom: 'chevron-right'),
-                  onTap: () => _aide(profil),
-                ),
+              LignePlateEsc(
+                icone: 'pencil',
+                titre: 'Modifier mon profil',
+                sousTitre: 'Nom, e-mail et téléphone',
+                separateur: false,
+                onTap: () async {
+                  final change = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => ModifierProfilScreen(user: profil.user),
+                    ),
+                  );
+                  if (change == true && mounted) {
+                    setState(() {
+                      _future = context.read<AppState>().api.getMoi();
+                    });
+                  }
+                },
+              ),
+              const TitreSectionEsc(titre: 'Compte'),
+              LignePlateEsc(
+                icone: 'lock',
+                titre: 'Changer mon mot de passe',
+                onTap: _changerMotDePasse,
+              ),
+              LignePlateEsc(
+                icone: 'circle-alert',
+                titre: 'Utilisateurs bloqués',
+                sousTitre: 'Voir et débloquer',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const UtilisateursBloquesScreen(),
+                    ),
+                  );
+                },
+              ),
+              LignePlateEsc(
+                icone: 'trash-2',
+                titre: 'Supprimer mon compte',
+                sousTitre: 'Efface vos données personnelles',
+                separateur: false,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SupprimerCompteScreen(),
+                    ),
+                  );
+                },
+              ),
+              const TitreSectionEsc(titre: 'Langue et texte'),
+              LignePlateEsc(
+                icone: 'languages',
+                titre: 'Langue de l’application',
+                sousTitre: preferences.estAnglais ? 'Anglais' : 'Français',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LangueDonneesScreen(),
+                    ),
+                  );
+                },
+              ),
+              LignePlateEsc(
+                icone: 'type',
+                titre: 'Taille du texte',
+                sousTitre: T12Strings(
+                  preferences.estAnglais,
+                ).nomTailleTexte(preferences.tailleTexte),
+                separateur: false,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LangueDonneesScreen(),
+                    ),
+                  );
+                },
+              ),
+              const TitreSectionEsc(titre: 'Aide'),
+              LignePlateEsc(
+                icone: 'info',
+                titre: 'Aide',
+                sousTitre: 'Mon église et son contact',
+                separateur: false,
+                onTap: () => _aide(profil),
               ),
             ],
           );

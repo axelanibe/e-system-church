@@ -10,7 +10,6 @@ import '../utils/format.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import 'evenements_vie_screen.dart';
 import 'rendez_vous_admin_screen.dart';
 
 /// Module 6 — Suivi pastoral : radar des absences, parcours des
@@ -48,10 +47,7 @@ const _priorites = {
   'urgente': 'Urgente',
 };
 
-const _typesVisite = {
-  'domicile': 'Domicile',
-  'hopital': 'Hôpital',
-};
+const _typesVisite = {'domicile': 'Domicile', 'hopital': 'Hôpital'};
 
 class _PastoralScreenState extends State<PastoralScreen> {
   // Une recherche propre à chaque section : l'ancien écran partageait
@@ -124,16 +120,16 @@ class _PastoralScreenState extends State<PastoralScreen> {
     return v.isEmpty ? null : v;
   }
 
-  Future<List<Member>> _membres() async =>
-      (await _membresFuture).membres;
+  Future<List<Member>> _membres() async => (await _membresFuture).membres;
 
-  Color _prioriteColor(String priorite) => priorite == 'urgente'
-      ? PaletteAdmin.rouge
-      : priorite == 'haute'
-          ? Colors.orange
+  Color _prioriteColor(String priorite) =>
+      priorite == 'urgente'
+          ? PaletteAdmin.rouge
+          : priorite == 'haute'
+          ? PaletteEsc.texteSecondaire
           : priorite == 'basse'
-              ? Colors.grey
-              : PaletteAdmin.violet;
+          ? Colors.grey
+          : PaletteAdmin.violet;
 
   Widget _filtreChips({
     required List<String?> valeurs,
@@ -144,19 +140,25 @@ class _PastoralScreenState extends State<PastoralScreen> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: valeurs
-            .map((v) => Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(label(v), style: const TextStyle(fontSize: 12.5)),
-                    selected: selection == v,
-                    onSelected: (_) {
-                      onSelect(v);
-                      _refresh();
-                    },
+        children:
+            valeurs
+                .map(
+                  (v) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                        label(v),
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                      selected: selection == v,
+                      onSelected: (_) {
+                        onSelect(v);
+                        _refresh();
+                      },
+                    ),
                   ),
-                ))
-            .toList(),
+                )
+                .toList(),
       ),
     );
   }
@@ -174,9 +176,9 @@ class _PastoralScreenState extends State<PastoralScreen> {
             child: Text(
               titre.toUpperCase(),
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    letterSpacing: 1.2,
-                  ),
+                color: Theme.of(context).colorScheme.primary,
+                letterSpacing: 1.2,
+              ),
             ),
           ),
         ],
@@ -200,10 +202,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
             children: [
               const Text(
                 'Actions pastorales',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
               // Grille 2 colonnes (correction web27) : en 4 colonnes,
@@ -234,18 +233,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                     couleurIcone: PaletteAdmin.or,
                     onTap: () => _nouveau(3),
                   ),
-                  _celluleAction(
-                    icone: 'calendar-heart',
-                    libelle: 'Événements de vie',
-                    couleurIcone: PaletteAdmin.ambre,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const EvenementsVieScreen(),
-                        ),
-                      );
-                    },
-                  ),
+                  const Expanded(child: SizedBox()),
                 ],
               ),
             ],
@@ -286,10 +274,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -337,7 +322,13 @@ class _PastoralScreenState extends State<PastoralScreen> {
                 value: _seuil,
                 items: [
                   for (var s = 1; s <= 10; s++)
-                    DropdownMenuItem(value: s, child: Text('$s cultes', style: const TextStyle(fontSize: 13.5))),
+                    DropdownMenuItem(
+                      value: s,
+                      child: Text(
+                        '$s cultes',
+                        style: const TextStyle(fontSize: 13.5),
+                      ),
+                    ),
                 ],
                 onChanged: (s) {
                   if (s == null) return;
@@ -349,65 +340,69 @@ class _PastoralScreenState extends State<PastoralScreen> {
           ),
         ),
         FutureBuilder<List<AlerteRadar>>(
-            future: _radarFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
+          future: _radarFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry: _refresh,
+              );
+            }
+            final items = snapshot.data!;
+            if (items.isEmpty) {
+              return const EmptyState(
+                icone: IconeLucide(nom: 'heart'),
+                message: 'Aucune absence signalée',
+              );
+            }
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final a = items[index];
+                return ListTile(
+                  leading: const CircleAvatar(child: IconeLucide(nom: 'heart')),
+                  title: Text(
+                    a.membreNom,
+                    style: const TextStyle(fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    'Absent ${a.absencesConsecutives} cultes de suite\n'
+                    '${a.alerte}'
+                    '${a.visiteMotif != null ? '\n${a.visiteMotif}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  isThreeLine: true,
+                  trailing: TextButton(
+                    onPressed: () async {
+                      try {
+                        final membres = await _membres();
+                        if (mounted) {
+                          await _createVisite(
+                            membres,
+                            memberIdPrefill: a.memberId,
+                            motifPrefill: a.visiteMotif,
+                            typePrefill: a.visiteType,
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) showApiError(context, e);
+                      }
+                    },
+                    child: const Text(
+                      'Visite',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                  ),
                 );
-              }
-              final items = snapshot.data!;
-              if (items.isEmpty) {
-                return const EmptyState(
-                  icone: IconeLucide(nom: 'heart'),
-                  message: 'Aucune absence signalée',
-                );
-              }
-              return ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final a = items[index];
-                    return ListTile(
-                      leading: const CircleAvatar(
-                        child: IconeLucide(nom: 'heart'),
-                      ),
-                      title: Text(a.membreNom, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: Text(
-                        'Absent ${a.absencesConsecutives} cultes de suite\n'
-                        '${a.alerte}'
-                        '${a.visiteMotif != null ? '\n${a.visiteMotif}' : ''}',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      isThreeLine: true,
-                      trailing: TextButton(
-                        onPressed: () async {
-                          try {
-                            final membres = await _membres();
-                            if (mounted) {
-                              await _createVisite(
-                                membres,
-                                memberIdPrefill: a.memberId,
-                                motifPrefill: a.visiteMotif,
-                                typePrefill: a.visiteType,
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) showApiError(context, e);
-                          }
-                        },
-                        child: const Text('Visite', style: TextStyle(fontSize: 12.5)),
-                      ),
-                    );
-                  },
-                );
-            },
-          ),
+              },
+            );
+          },
+        ),
       ],
     );
   }
@@ -431,7 +426,8 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onMembreCree: (m) => membres.add(m),
           label: 'Nouveau converti',
           obligatoire: true,
-          aide: 'Choisissez un membre de la base, ou créez-le sur place '
+          aide:
+              'Choisissez un membre de la base, ou créez-le sur place '
               's’il n’y est pas encore.',
         ),
         dialogDropdown<String>(
@@ -451,10 +447,10 @@ class _PastoralScreenState extends State<PastoralScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createParcoursNouveau(
-                memberId: memberId!,
-                etape: etape,
-                note: _opt(noteController),
-              );
+            memberId: memberId!,
+            etape: etape,
+            note: _opt(noteController),
+          );
           if (mounted) showSuccess(context, 'Parcours créé.');
           _refresh();
         } catch (e) {
@@ -466,9 +462,10 @@ class _PastoralScreenState extends State<PastoralScreen> {
 
   Future<void> _avancerEtape(ParcoursNouveau parcours) async {
     final index = _etapesOrdre.indexOf(parcours.etape);
-    final suivante = index >= 0 && index + 1 < _etapesOrdre.length
-        ? _etapesOrdre[index + 1]
-        : null;
+    final suivante =
+        index >= 0 && index + 1 < _etapesOrdre.length
+            ? _etapesOrdre[index + 1]
+            : null;
     String etape = suivante ?? parcours.etape;
     await showCreateDialog(
       context: context,
@@ -485,10 +482,10 @@ class _PastoralScreenState extends State<PastoralScreen> {
       isValid: () => true,
       onSave: () async {
         try {
-          await context
-              .read<AppState>()
-              .api
-              .setParcoursEtape(parcours.id, etape);
+          await context.read<AppState>().api.setParcoursEtape(
+            parcours.id,
+            etape,
+          );
           if (mounted) showSuccess(context, 'Étape mise à jour.');
           _refresh();
         } catch (e) {
@@ -515,8 +512,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
     // Notes de suivi (maquette, écran 34) : réservées aux rôles
     // autorisés, elles ne s'affichent que pour eux.
     final notesController = TextEditingController();
-    final peutVoirNotes =
-        context.read<AppState>().canManageMembers;
+    final peutVoirNotes = context.read<AppState>().canManageMembers;
     await showCreateDialog(
       context: context,
       title: 'Nouvelle visite pastorale',
@@ -531,11 +527,15 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onMembreCree: (m) => membres.add(m),
           label: 'Membre visité',
           obligatoire: true,
-          aide: 'Qui a été visité ? Choisissez un membre de la base, ou '
+          aide:
+              'Qui a été visité ? Choisissez un membre de la base, ou '
               'créez-le sur place s’il n’y est pas encore.',
         ),
         dialogDateField(
-            context: context, controller: dateController, label: 'Date de la visite *'),
+          context: context,
+          controller: dateController,
+          label: 'Date de la visite *',
+        ),
         dialogDropdown<String?>(
           value: type,
           label: 'Type',
@@ -579,19 +579,18 @@ class _PastoralScreenState extends State<PastoralScreen> {
             maxLines: 3,
           ),
       ],
-      isValid: () =>
-          memberId != null && dateController.text.trim().isNotEmpty,
+      isValid: () => memberId != null && dateController.text.trim().isNotEmpty,
       messageInvalide: 'Choisissez le membre visité et une date.',
       onSave: () async {
         try {
           await context.read<AppState>().api.createVisitePastorale(
-                memberId: memberId!,
-                dateVisite: dateController.text.trim(),
-                motif: motifController.text.trim(),
-                compteRendu: _opt(compteRenduController),
-                type: type,
-                lieu: _opt(lieuController),
-              );
+            memberId: memberId!,
+            dateVisite: dateController.text.trim(),
+            motif: motifController.text.trim(),
+            compteRendu: _opt(compteRenduController),
+            type: type,
+            lieu: _opt(lieuController),
+          );
           if (mounted) showSuccess(context, 'Visite enregistrée.');
           _refresh();
         } catch (e) {
@@ -621,7 +620,8 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onMembreCree: (m) => membres.add(m),
           label: 'Membre accompagné',
           obligatoire: true,
-          aide: 'Qui est accompagné ? Choisissez un membre de la base, '
+          aide:
+              'Qui est accompagné ? Choisissez un membre de la base, '
               'ou créez-le sur place s’il n’y est pas encore.',
         ),
         dialogDropdown<String>(
@@ -654,11 +654,11 @@ class _PastoralScreenState extends State<PastoralScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createAccompagnement(
-                memberId: memberId!,
-                type: type,
-                description: descriptionController.text.trim(),
-                priorite: priorite,
-              );
+            memberId: memberId!,
+            type: type,
+            description: descriptionController.text.trim(),
+            priorite: priorite,
+          );
           if (mounted) showSuccess(context, 'Accompagnement créé.');
           _refresh();
         } catch (e) {
@@ -669,130 +669,160 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }
 
   Future<void> _showAccompagnement(
-      Accompagnement a, Map<String, String> noms) async {
+    Accompagnement a,
+    Map<String, String> noms,
+  ) async {
     String priorite = a.priorite;
     final dateController = TextEditingController();
     final noteController = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(noms[a.memberId] ?? a.memberId),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${a.typeLabel} · ${a.description ?? '—'}'),
-                const SizedBox(height: 12),
-                DropdownButton<String>(
-                  value: priorite,
-                  isExpanded: true,
-                  items: _priorites.entries
-                      .map((e) => DropdownMenuItem(
-                          value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 13.5))))
-                      .toList(),
-                  onChanged: (v) async {
-                    if (v == null || v == priorite) return;
-                    try {
-                      await context
-                          .read<AppState>()
-                          .api
-                          .setAccompagnementPriorite(a.id, v);
-                      setDialogState(() => priorite = v);
-                      if (mounted) {
-                        showSuccess(context, 'Priorité mise à jour.');
-                      }
-                      _refresh();
-                    } catch (e) {
-                      if (mounted) showApiError(context, e);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                const Text('Rencontres',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                FutureBuilder<List<RencontreAccompagnement>>(
-                  future: context
-                      .read<AppState>()
-                      .api
-                      .getRencontresAccompagnement(a.id),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: AppLoading(),
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return Text(snapshot.error.toString());
-                    }
-                    final rencontres = snapshot.data!;
-                    if (rencontres.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('Aucune rencontre.', style: TextStyle(fontSize: 13)),
-                      );
-                    }
-                    return Column(
+      builder:
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (dialogContext, setDialogState) => AlertDialog(
+                  title: Text(noms[a.memberId] ?? a.memberId),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: rencontres
-                          .map((r) => Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
+                      children: [
+                        Text('${a.typeLabel} · ${a.description ?? '—'}'),
+                        const SizedBox(height: 12),
+                        DropdownButton<String>(
+                          value: priorite,
+                          isExpanded: true,
+                          items:
+                              _priorites.entries
+                                  .map(
+                                    (e) => DropdownMenuItem(
+                                      value: e.key,
+                                      child: Text(
+                                        e.value,
+                                        style: const TextStyle(fontSize: 13.5),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: (v) async {
+                            if (v == null || v == priorite) return;
+                            try {
+                              await context
+                                  .read<AppState>()
+                                  .api
+                                  .setAccompagnementPriorite(a.id, v);
+                              setDialogState(() => priorite = v);
+                              if (mounted) {
+                                showSuccess(context, 'Priorité mise à jour.');
+                              }
+                              _refresh();
+                            } catch (e) {
+                              if (mounted) showApiError(context, e);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Rencontres',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        FutureBuilder<List<RencontreAccompagnement>>(
+                          future: context
+                              .read<AppState>()
+                              .api
+                              .getRencontresAccompagnement(a.id),
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: AppLoading(),
+                              );
+                            }
+                            if (snapshot.hasError) {
+                              return Text(snapshot.error.toString());
+                            }
+                            final rencontres = snapshot.data!;
+                            if (rencontres.isEmpty) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
                                 child: Text(
-                                  '${afficherDate(r.dateRencontre)}'
-                                  '${r.note != null ? ' · ${r.note}' : ''}',
+                                  'Aucune rencontre.',
+                                  style: TextStyle(fontSize: 13),
                                 ),
-                              ))
-                          .toList(),
-                    );
-                  },
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children:
+                                  rencontres
+                                      .map(
+                                        (r) => Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
+                                          child: Text(
+                                            '${afficherDate(r.dateRencontre)}'
+                                            '${r.note != null ? ' · ${r.note}' : ''}',
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        dialogDateField(
+                          context: dialogContext,
+                          controller: dateController,
+                          label: 'Date de la rencontre',
+                        ),
+                        dialogTextField(
+                          controller: noteController,
+                          label: 'Note',
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () async {
+                        if (dateController.text.trim().isEmpty) return;
+                        try {
+                          await context
+                              .read<AppState>()
+                              .api
+                              .createRencontreAccompagnement(
+                                accompagnementId: a.id,
+                                dateRencontre: dateController.text.trim(),
+                                note: _opt(noteController),
+                              );
+                          if (mounted) {
+                            showSuccess(context, 'Rencontre enregistrée.');
+                          }
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          _refresh();
+                        } catch (e) {
+                          if (mounted) showApiError(context, e);
+                        }
+                      },
+                      child: const Text(
+                        'Ajouter la rencontre',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text(
+                        'Fermer',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                dialogDateField(
-                    context: dialogContext,
-                    controller: dateController,
-                    label: 'Date de la rencontre'),
-                dialogTextField(
-                    controller: noteController, label: 'Note'),
-              ],
-            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                if (dateController.text.trim().isEmpty) return;
-                try {
-                  await context
-                      .read<AppState>()
-                      .api
-                      .createRencontreAccompagnement(
-                        accompagnementId: a.id,
-                        dateRencontre: dateController.text.trim(),
-                        note: _opt(noteController),
-                      );
-                  if (mounted) {
-                    showSuccess(context, 'Rencontre enregistrée.');
-                  }
-                  if (dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop();
-                  }
-                  _refresh();
-                } catch (e) {
-                  if (mounted) showApiError(context, e);
-                }
-              },
-              child: const Text('Ajouter la rencontre', style: TextStyle(fontSize: 13.5)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -807,66 +837,76 @@ class _PastoralScreenState extends State<PastoralScreen> {
             label: 'Rechercher un parcours',
           ),
         FutureBuilder<List<ParcoursNouveau>>(
-            future: _parcoursFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final items = snapshot.data!
-                  .where((p) =>
-                      _matches(noms[p.memberId] ?? p.memberId, _queryParcours))
-                  .toList();
-              // Vide brut (avant recherche) : une recherche sans
-              // résultat ne masque pas la recherche.
-              final videParcours = snapshot.data!.isEmpty;
-              if (videParcours != _parcoursVides) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _parcoursVides != videParcours) {
-                    setState(() => _parcoursVides = videParcours);
-                  }
-                });
-              }
-              if (items.isEmpty) {
-                // Un seul point d'entrée : « + Nouveau parcours »
-                // dans l'en-tête, toujours visible (maquette écran 5).
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'route'),
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucun parcours.'
-                      : 'Aucun parcours ne correspond à la recherche.',
-                );
-              }
-              return ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final p = items[index];
-                    return ListTile(
-                      leading: const CircleAvatar(
-                        child: IconeLucide(nom: 'route'),
+          future: _parcoursFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry: _refresh,
+              );
+            }
+            final items =
+                snapshot.data!
+                    .where(
+                      (p) => _matches(
+                        noms[p.memberId] ?? p.memberId,
+                        _queryParcours,
                       ),
-                      title: Text(noms[p.memberId] ?? p.memberId, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: Text(
-                        'Étape : ${_etapes[p.etape] ?? p.etape}'
-                        '${p.note != null ? ' · ${p.note}' : ''}',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: TextButton(
-                        onPressed: () => _avancerEtape(p),
-                        child: const Text('Avancer', style: TextStyle(fontSize: 12.5)),
-                      ),
-                    );
-                  },
+                    )
+                    .toList();
+            // Vide brut (avant recherche) : une recherche sans
+            // résultat ne masque pas la recherche.
+            final videParcours = snapshot.data!.isEmpty;
+            if (videParcours != _parcoursVides) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _parcoursVides != videParcours) {
+                  setState(() => _parcoursVides = videParcours);
+                }
+              });
+            }
+            if (items.isEmpty) {
+              // Un seul point d'entrée : « + Nouveau parcours »
+              // dans l'en-tête, toujours visible (maquette écran 5).
+              return EmptyState(
+                icone: const IconeLucide(nom: 'route'),
+                message:
+                    snapshot.data!.isEmpty
+                        ? 'Aucun parcours.'
+                        : 'Aucun parcours ne correspond à la recherche.',
+              );
+            }
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final p = items[index];
+                return ListTile(
+                  leading: const CircleAvatar(child: IconeLucide(nom: 'route')),
+                  title: Text(
+                    noms[p.memberId] ?? p.memberId,
+                    style: const TextStyle(fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    'Étape : ${_etapes[p.etape] ?? p.etape}'
+                    '${p.note != null ? ' · ${p.note}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => _avancerEtape(p),
+                    child: const Text(
+                      'Avancer',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                  ),
                 );
-            },
-          ),
+              },
+            );
+          },
+        ),
       ],
     );
   }
@@ -892,71 +932,79 @@ class _PastoralScreenState extends State<PastoralScreen> {
             ),
           ),
         FutureBuilder<List<VisitePastorale>>(
-            future: _visitesFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final items = snapshot.data!
-                  .where((v) =>
-                      _matches(noms[v.memberId] ?? v.memberId, _queryVisites))
-                  .toList();
-              // Vide brut (avant recherche) : une recherche sans
-              // résultat ne masque ni la recherche ni les filtres.
-              final videVisites = snapshot.data!.isEmpty;
-              if (videVisites != _visitesVides) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _visitesVides != videVisites) {
-                    setState(() => _visitesVides = videVisites);
-                  }
-                });
-              }
-              if (items.isEmpty) {
-                // Un seul point d'entrée : « + Nouvelle visite »
-                // dans l'en-tête, toujours visible (maquette écran 5).
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'home'),
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucune visite.'
-                      : 'Aucune visite ne correspond à la recherche.',
-                );
-              }
-              return ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final v = items[index];
-                    return ListTile(
-                      leading: const CircleAvatar(
-                        child: IconeLucide(nom: 'home'),
+          future: _visitesFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry: _refresh,
+              );
+            }
+            final items =
+                snapshot.data!
+                    .where(
+                      (v) => _matches(
+                        noms[v.memberId] ?? v.memberId,
+                        _queryVisites,
                       ),
-                      title: Text(noms[v.memberId] ?? v.memberId, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: Text(
-                        '${afficherDate(v.dateVisite)} · ${v.typeLabel}'
-                        '${v.lieu != null ? ' · ${v.lieu}' : ''} · ${v.motif ?? '—'}'
-                        '${v.compteRendu != null ? ' · ${v.compteRendu}' : ''}',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: StatusChip(
-                        label: v.statutLabel,
-                        color: v.statut == 'realisee'
+                    )
+                    .toList();
+            // Vide brut (avant recherche) : une recherche sans
+            // résultat ne masque ni la recherche ni les filtres.
+            final videVisites = snapshot.data!.isEmpty;
+            if (videVisites != _visitesVides) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _visitesVides != videVisites) {
+                  setState(() => _visitesVides = videVisites);
+                }
+              });
+            }
+            if (items.isEmpty) {
+              // Un seul point d'entrée : « + Nouvelle visite »
+              // dans l'en-tête, toujours visible (maquette écran 5).
+              return EmptyState(
+                icone: const IconeLucide(nom: 'home'),
+                message:
+                    snapshot.data!.isEmpty
+                        ? 'Aucune visite.'
+                        : 'Aucune visite ne correspond à la recherche.',
+              );
+            }
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final v = items[index];
+                return ListTile(
+                  leading: const CircleAvatar(child: IconeLucide(nom: 'home')),
+                  title: Text(
+                    noms[v.memberId] ?? v.memberId,
+                    style: const TextStyle(fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    '${afficherDate(v.dateVisite)} · ${v.typeLabel}'
+                    '${v.lieu != null ? ' · ${v.lieu}' : ''} · ${v.motif ?? '—'}'
+                    '${v.compteRendu != null ? ' · ${v.compteRendu}' : ''}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: StatusChip(
+                    label: v.statutLabel,
+                    color:
+                        v.statut == 'realisee'
                             ? PaletteAdmin.violet
                             : v.statut == 'annulee'
-                                ? PaletteAdmin.rouge
-                                : Colors.orange,
-                      ),
-                    );
-                  },
+                            ? PaletteAdmin.rouge
+                            : PaletteEsc.texteSecondaire,
+                  ),
                 );
-            },
-          ),
+              },
+            );
+          },
+        ),
       ],
     );
   }
@@ -968,8 +1016,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
         if (!_accompagnementsVides)
           searchField(
             controller: _rechercheAccompagnementsController,
-            onChanged: (v) =>
-                setState(() => _queryAccompagnements = v.trim()),
+            onChanged: (v) => setState(() => _queryAccompagnements = v.trim()),
             label: 'Rechercher un accompagnement',
           ),
         if (!_accompagnementsVides)
@@ -983,69 +1030,77 @@ class _PastoralScreenState extends State<PastoralScreen> {
             ),
           ),
         FutureBuilder<List<Accompagnement>>(
-            future: _accompagnementsFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final items = snapshot.data!
-                  .where((a) => _matches(
-                      noms[a.memberId] ?? a.memberId, _queryAccompagnements))
-                  .toList();
-              // Vide brut (avant recherche) : une recherche sans
-              // résultat ne masque ni la recherche ni les filtres.
-              final videAccompagnements = snapshot.data!.isEmpty;
-              if (videAccompagnements != _accompagnementsVides) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted &&
-                      _accompagnementsVides != videAccompagnements) {
-                    setState(() =>
-                        _accompagnementsVides = videAccompagnements);
-                  }
-                });
-              }
-              if (items.isEmpty) {
-                // Un seul point d'entrée : « + Nouvel accompagnement »
-                // dans l'en-tête, toujours visible (maquette écran 5).
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'heart-handshake'),
-                  message: snapshot.data!.isEmpty
-                      ? (_casOuverts
-                          ? 'Aucun cas ouvert.'
-                          : 'Aucun accompagnement.')
-                      : 'Aucun accompagnement ne correspond à la recherche.',
-                );
-              }
-              return ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final a = items[index];
-                    return ListTile(
-                      leading: const CircleAvatar(
-                        child: IconeLucide(nom: 'heart-handshake'),
+          future: _accompagnementsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry: _refresh,
+              );
+            }
+            final items =
+                snapshot.data!
+                    .where(
+                      (a) => _matches(
+                        noms[a.memberId] ?? a.memberId,
+                        _queryAccompagnements,
                       ),
-                      title: Text(noms[a.memberId] ?? a.memberId, style: const TextStyle(fontSize: 13.5)),
-                      subtitle: Text(
-                          '${a.typeLabel} · ${a.description ?? '—'}',
-                          style: const TextStyle(fontSize: 11.5)),
-                      trailing: StatusChip(
-                        label: a.prioriteLabel,
-                        color: _prioriteColor(a.priorite),
-                      ),
-                      onTap: () => _showAccompagnement(a, noms),
-                    );
-                  },
+                    )
+                    .toList();
+            // Vide brut (avant recherche) : une recherche sans
+            // résultat ne masque ni la recherche ni les filtres.
+            final videAccompagnements = snapshot.data!.isEmpty;
+            if (videAccompagnements != _accompagnementsVides) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _accompagnementsVides != videAccompagnements) {
+                  setState(() => _accompagnementsVides = videAccompagnements);
+                }
+              });
+            }
+            if (items.isEmpty) {
+              // Un seul point d'entrée : « + Nouvel accompagnement »
+              // dans l'en-tête, toujours visible (maquette écran 5).
+              return EmptyState(
+                icone: const IconeLucide(nom: 'heart-handshake'),
+                message:
+                    snapshot.data!.isEmpty
+                        ? (_casOuverts
+                            ? 'Aucun cas ouvert.'
+                            : 'Aucun accompagnement.')
+                        : 'Aucun accompagnement ne correspond à la recherche.',
+              );
+            }
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final a = items[index];
+                return ListTile(
+                  leading: const CircleAvatar(
+                    child: IconeLucide(nom: 'heart-handshake'),
+                  ),
+                  title: Text(
+                    noms[a.memberId] ?? a.memberId,
+                    style: const TextStyle(fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    '${a.typeLabel} · ${a.description ?? '—'}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: StatusChip(
+                    label: a.prioriteLabel,
+                    color: _prioriteColor(a.priorite),
+                  ),
+                  onTap: () => _showAccompagnement(a, noms),
                 );
-            },
-          ),
+              },
+            );
+          },
+        ),
       ],
     );
   }
@@ -1060,80 +1115,79 @@ class _PastoralScreenState extends State<PastoralScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      // Maquette, écrans 5 et 39 : « Événements de vie » hors de
-      // l'AppBar, lien texte violet en tête du contenu (même motif
-      // que « Ouvrir les rendez-vous » en bas d'écran).
-      appBar: AppBar(
-        title: const Text('Suivi pastoral'),
-      ),
-      body: FutureBuilder<MemberPage>(
-        future: _membresFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: () => setState(() {
-                _membresFuture =
-                    context.read<AppState>().api.getMembers();
-              }),
-            );
-          }
-          final noms = {
-            for (final m in snapshot.data!.membres) m.id: m.fullName
-          };
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Column(
-                children: [
-                  _sectionRadar(),
-                  _carteActionsPastorales(),
-                  _sectionParcours(noms),
-                  _sectionVisites(noms),
-                  _sectionAccompagnements(noms),
-                  // Maquette, écran 39 : lien texte violet, pas un bouton.
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  const RendezVousAdminScreen(),
-                            ),
-                          );
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: PaletteAdmin.violet,
-                          padding: EdgeInsets.zero,
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Ouvrir les rendez-vous',
-                              // Maquette, écran 39 : 13 px.
-                              style: TextStyle(fontSize: 13),
-                            ),
-                            IconeLucide(nom: 'chevron-right', taille: 16),
-                          ],
+        // Maquette, écrans 5 et 39 : « Événements de vie » hors de
+        // l'AppBar, lien texte violet en tête du contenu (même motif
+        // que « Ouvrir les rendez-vous » en bas d'écran).
+        appBar: AppBar(title: const Text('Suivi pastoral')),
+        body: FutureBuilder<MemberPage>(
+          future: _membresFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry:
+                    () => setState(() {
+                      _membresFuture =
+                          context.read<AppState>().api.getMembers();
+                    }),
+              );
+            }
+            final noms = {
+              for (final m in snapshot.data!.membres) m.id: m.fullName,
+            };
+            return RefreshIndicator(
+              onRefresh: () async => _refresh(),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  children: [
+                    _sectionRadar(),
+                    _carteActionsPastorales(),
+                    _sectionParcours(noms),
+                    _sectionVisites(noms),
+                    _sectionAccompagnements(noms),
+                    // Maquette, écran 39 : lien texte violet, pas un bouton.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RendezVousAdminScreen(),
+                              ),
+                            );
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: PaletteAdmin.violet,
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Ouvrir les rendez-vous',
+                                // Maquette, écran 39 : 13 px.
+                                style: TextStyle(fontSize: 13),
+                              ),
+                              IconeLucide(nom: 'chevron-right', taille: 16),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                    const SizedBox(height: 24),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
-    ));
+    );
   }
 }

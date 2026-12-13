@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../models/chaine_priere.dart';
 import '../state/app_state.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 
 /// Chaîne de prière (lot 3d) : 24 créneaux d'une heure par jour, un
 /// membre par créneau, un créneau par membre et par jour. Adapté de
@@ -62,10 +65,9 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
 
   Future<void> _charger() async {
     try {
-      final jour = await context
-          .read<AppState>()
-          .api
-          .getChainePriere(jour: _selectionIso);
+      final jour = await context.read<AppState>().api.getChainePriere(
+        jour: _selectionIso,
+      );
       if (!mounted) return;
       setState(() {
         _jour = jour;
@@ -90,32 +92,33 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   Future<void> _prendre(CreneauPriere creneau) async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Prendre ce créneau ?'),
-        content: Text(
-          'Vous vous engagez à prier de ${creneau.heure} h à '
-          '${(creneau.heure + 1) % 24} h, '
-          '${libelleDateChaine(_selection)}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Annuler'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Prendre ce créneau ?'),
+            content: Text(
+              'Vous vous engagez à prier de ${creneau.heure} h à '
+              '${(creneau.heure + 1) % 24} h, '
+              '${libelleDateChaine(_selection)}.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Annuler'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Prendre'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Prendre'),
-          ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _enCours = true);
     try {
       await context.read<AppState>().api.prendreCreneauPriere(
-            heure: creneau.heure,
-            jour: _selectionIso,
-          );
+        heure: creneau.heure,
+        jour: _selectionIso,
+      );
       if (mounted) showSuccess(context, 'Créneau pris. Merci !');
       await _charger();
     } catch (e) {
@@ -128,32 +131,33 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   Future<void> _liberer(CreneauPriere creneau) async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Libérer votre créneau ?'),
-        content: Text(
-          'Votre créneau de ${creneau.heure} h à '
-          '${(creneau.heure + 1) % 24} h, '
-          '${libelleDateChaine(_selection)}, redeviendra libre.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Annuler'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Libérer votre créneau ?'),
+            content: Text(
+              'Votre créneau de ${creneau.heure} h à '
+              '${(creneau.heure + 1) % 24} h, '
+              '${libelleDateChaine(_selection)}, redeviendra libre.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Annuler'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Libérer'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Libérer'),
-          ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _enCours = true);
     try {
       await context.read<AppState>().api.libererCreneauPriere(
-            heure: creneau.heure,
-            jour: _selectionIso,
-          );
+        heure: creneau.heure,
+        jour: _selectionIso,
+      );
       if (mounted) showSuccess(context, 'Créneau libéré.');
       await _charger();
     } catch (e) {
@@ -166,31 +170,27 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   Widget _enTete(ChainePriereJour jour) {
     final aujourdHui = DateTime.tryParse(jour.aujourdHui) ?? DateTime.now();
     final estAujourdHui = jour.estAujourdHui;
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.violetProfond,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
+    return BlocGrisEsc(
+      enfant: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left, color: Colors.white),
+              BoutonRondGris(
+                icone: 'chevron-left',
                 tooltip: 'Jour précédent',
                 onPressed: () => _changerJour(-1),
               ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      libelleDateChaine(_selection),
+                    NomUneLigne(
+                      texte: libelleDateChaine(_selection),
                       style: const TextStyle(
-                        color: Colors.white,
+                        fontFamily: 'Inter',
+                        color: PaletteEsc.texte,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -198,7 +198,8 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                     Text(
                       libelleRelatifChaine(_selection, aujourdHui),
                       style: const TextStyle(
-                        color: Colors.white70,
+                        fontFamily: 'Inter',
+                        color: PaletteEsc.texteSecondaire,
                         fontSize: 14,
                       ),
                     ),
@@ -215,25 +216,21 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                     });
                     _charger();
                   },
-                  child: const Text(
-                    'Aujourd’hui',
-                    // Maquette Charismatic : la carte violette ne
-                    // porte plus d'or, texte blanc.
-                    style: TextStyle(color: Colors.white),
-                  ),
+                  child: const Text('Aujourd’hui'),
                 ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right, color: Colors.white),
+              BoutonRondGris(
+                icone: 'chevron-right',
                 tooltip: 'Jour suivant',
                 onPressed: () => _changerJour(1),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Text(
             '${jour.heuresCouvertes} / $nbCreneauxPriere heures couvertes',
             style: const TextStyle(
-              color: Colors.white,
+              fontFamily: 'Inter',
+              color: PaletteEsc.texte,
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -244,24 +241,34 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
             child: LinearProgressIndicator(
               value: jour.heuresCouvertes / nbCreneauxPriere,
               minHeight: 8,
-              backgroundColor: Colors.white24,
-              // Maquette Charismatic : la carte violette ne porte
-              // plus d'or, progression blanche sur violet.
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(Colors.white),
+              backgroundColor: PaletteEsc.boutonSecondaire,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                PaletteEsc.texteSecondaire,
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          if (jour.heuresCouvertes == 0)
+          if (jour.heuresCouvertes == 0) ...[
+            const SizedBox(height: 8),
             const Text(
               'Aucune heure couverte pour ce jour.',
-              style: TextStyle(color: Colors.white70, fontSize: 14),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                color: PaletteEsc.texteSecondaire,
+                fontSize: 14,
+              ),
             ),
-          if (jour.estPasse)
+          ],
+          if (jour.estPasse) ...[
+            const SizedBox(height: 8),
             const Text(
               'Jour passé — lecture seule.',
-              style: TextStyle(color: Colors.white70, fontSize: 14),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                color: PaletteEsc.texteSecondaire,
+                fontSize: 14,
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -276,7 +283,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
       ('Soir', MomentChaine.soir),
     ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.zero,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -287,6 +294,14 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                 child: ChoiceChip(
                   label: Text(label),
                   selected: _filtre == moment,
+                  selectedColor: PaletteEsc.boutonSecondaire,
+                  backgroundColor: PaletteEsc.surface,
+                  side: BorderSide.none,
+                  labelStyle: TextStyle(
+                    fontWeight:
+                        _filtre == moment ? FontWeight.bold : FontWeight.normal,
+                    color: PaletteEsc.texte,
+                  ),
                   onSelected: (_) => setState(() => _filtre = moment),
                 ),
               ),
@@ -300,74 +315,159 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
     final mien = creneau.estMien(jour.monMemberId);
     final enCours = jour.estAujourdHui && creneau.heure == DateTime.now().hour;
     final lectureSeule = jour.estPasse || _enCours;
-    return Card(
-      color: mien ? const Color(0xFFFFF7E0) : null,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor:
-              mien ? AppTheme.or : AppTheme.violetProfond.withValues(alpha: 0.12),
-          foregroundColor:
-              mien ? AppTheme.violetProfond : AppTheme.violetProfond,
-          child: creneau.estLibre
-              ? const Icon(Icons.schedule_outlined)
-              : Text(initialesDepuisPrenom(creneau.prenom)),
-        ),
-        title: Text(libelleCreneauPriere(creneau.heure)),
-        subtitle: Text(
-          creneau.estLibre
-              ? 'Libre'
-              : mien
-                  ? 'Votre créneau'
-                  : 'Couvert par ${creneau.prenom}',
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (enCours)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+    return Column(
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: PaletteEsc.boutonSecondaire,
+                child:
+                    creneau.estLibre
+                        ? const IconeLucide(
+                          nom: 'clock',
+                          couleur: PaletteEsc.texteSecondaire,
+                        )
+                        : Text(
+                          initialesDepuisPrenom(creneau.prenom),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    NomUneLigne(
+                      texte: libelleCreneauPriere(creneau.heure),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    Text(
+                      creneau.estLibre
+                          ? 'Libre'
+                          : mien
+                          ? 'Votre créneau'
+                          : 'Couvert par ${creneau.prenom}',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
                 ),
-                child: const Text(
+              ),
+              if (enCours)
+                const Text(
                   'En cours',
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF92400E),
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteEsc.texte,
                   ),
                 ),
-              ),
-            if (!creneau.estLibre && !mien)
-              const Padding(
-                padding: EdgeInsets.only(left: 8),
-                child: StatusChip(label: 'Couvert', color: AppTheme.vertFonce),
-              ),
-            if (creneau.estLibre && !lectureSeule)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: TextButton(
+              if (!creneau.estLibre && !mien)
+                const Text(
+                  'Couvert',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              if (creneau.estLibre && !lectureSeule)
+                TextButton(
                   key: Key('prendre-${creneau.heure}'),
                   onPressed: () => _prendre(creneau),
                   child: const Text('Prendre'),
                 ),
-              ),
-            if (mien && !lectureSeule)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: TextButton(
+              if (mien && !lectureSeule)
+                TextButton(
                   key: Key('liberer-${creneau.heure}'),
                   onPressed: () => _liberer(creneau),
                   child: const Text('Libérer'),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
+        const Divider(height: 1, thickness: 1, color: PaletteEsc.surface),
+      ],
     );
+  }
+
+  /// Sujet de prière privé, lot 6. Envoi seul, aucune liste des
+  /// sujets des autres. Confidentiel toujours.
+  Future<void> _sujetPrive() async {
+    final sujetController = TextEditingController();
+    final detailsController = TextEditingController();
+    final envoyer = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Sujet de prière privé'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Votre sujet part en privé à votre église. '
+                    'Il ne s’affiche pas publiquement.',
+                    style: TextStyle(fontSize: 15),
+                  ),
+                  const SizedBox(height: 16),
+                  ChampEsc(controller: sujetController, libelle: 'Sujet'),
+                  const SizedBox(height: 16),
+                  ChampEsc(
+                    controller: detailsController,
+                    libelle: 'Détails, facultatif',
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Envoyer'),
+              ),
+            ],
+          ),
+    );
+    if (envoyer != true || !mounted) return;
+    final sujet = sujetController.text.trim();
+    if (sujet.length < 2) {
+      showApiError(context, 'Entrez un sujet, 2 lettres au minimum.');
+      return;
+    }
+    try {
+      await context.read<AppState>().api.createDemandePriere(
+        sujet: sujet,
+        details:
+            detailsController.text.trim().isEmpty
+                ? null
+                : detailsController.text.trim(),
+        confidentiel: true,
+      );
+      if (mounted) showSuccess(context, 'Sujet de prière envoyé en privé.');
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   @override
@@ -384,16 +484,23 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
+          const TitreListeEsc(titre: 'Chaîne de prière'),
+          const SizedBox(height: 16),
           _enTete(jour),
+          const SizedBox(height: 16),
           _filtres(),
           const SizedBox(height: 8),
-          for (final creneau in creneaux)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: _ligne(creneau, jour),
-            ),
+          for (final creneau in creneaux) _ligne(creneau, jour),
+          const TitreSectionEsc(titre: 'Sujet de prière'),
+          LignePlateEsc(
+            icone: 'flame',
+            titre: 'Envoyer un sujet de prière privé',
+            sousTitre: 'Privé, jamais affiché publiquement',
+            separateur: false,
+            onTap: _sujetPrive,
+          ),
         ],
       ),
     );

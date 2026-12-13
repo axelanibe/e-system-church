@@ -224,7 +224,7 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                       onAction: () async {
                         await Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const CultesScreen(),
+                            builder: (_) => const CultesScreen(afficheRetour: true),
                           ),
                         );
                         if (mounted) await _charger();

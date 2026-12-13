@@ -7,7 +7,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/liste_avec_fab.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// Écran « Registres SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
 /// quatre onglets pour saisir et gérer les registres qui rendent les
@@ -202,20 +202,24 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
   Widget build(BuildContext context) {
     final devise =
         context.read<AppState>().devise;
-    return Scaffold(
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () =>
-                  _ouvrirImmobilisation(context, onEnregistre: _refresh),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Nouvelle immobilisation',
-                style: TextStyle(fontSize: 13.5),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_listeVide)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Row(
+              children: [
+                const Spacer(),
+                BoutonCreationPlus(
+                  tooltip: 'Nouvelle immobilisation',
+                  onPressed: () => _ouvrirImmobilisation(context, onEnregistre: _refresh),
+                ),
+              ],
             ),
-      body: ListeAvecFab(
-        child: FutureBuilder<List<Immobilisation>>(
+          ),
+        Expanded(
+          child: FutureBuilder<List<Immobilisation>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -292,8 +296,9 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
               ),
             );
           },
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -424,19 +429,24 @@ class _OngletDettesState extends State<_OngletDettes> {
   Widget build(BuildContext context) {
     final devise =
         context.read<AppState>().devise;
-    return Scaffold(
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _ouvrirDette(context, onEnregistre: _refresh),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Nouvelle dette',
-                style: TextStyle(fontSize: 13.5),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_listeVide)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Row(
+              children: [
+                const Spacer(),
+                BoutonCreationPlus(
+                  tooltip: 'Nouvelle dette',
+                  onPressed: () => _ouvrirDette(context, onEnregistre: _refresh),
+                ),
+              ],
             ),
-      body: ListeAvecFab(
-        child: FutureBuilder<List<Dette>>(
+          ),
+        Expanded(
+          child: FutureBuilder<List<Dette>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -511,8 +521,9 @@ class _OngletDettesState extends State<_OngletDettes> {
               ),
             );
           },
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -645,20 +656,24 @@ class _OngletCreancesState extends State<_OngletCreances> {
   Widget build(BuildContext context) {
     final devise =
         context.read<AppState>().devise;
-    return Scaffold(
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () =>
-                  _ouvrirCreance(context, onEnregistre: _refresh),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Nouvelle créance',
-                style: TextStyle(fontSize: 13.5),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_listeVide)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Row(
+              children: [
+                const Spacer(),
+                BoutonCreationPlus(
+                  tooltip: 'Nouvelle créance',
+                  onPressed: () => _ouvrirCreance(context, onEnregistre: _refresh),
+                ),
+              ],
             ),
-      body: ListeAvecFab(
-        child: FutureBuilder<List<Creance>>(
+          ),
+        Expanded(
+          child: FutureBuilder<List<Creance>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -733,8 +748,9 @@ class _OngletCreancesState extends State<_OngletCreances> {
               ),
             );
           },
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -854,20 +870,24 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () =>
-                  _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Nouvelle note annexe',
-                style: TextStyle(fontSize: 13.5),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_listeVide)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Row(
+              children: [
+                const Spacer(),
+                BoutonCreationPlus(
+                  tooltip: 'Nouvelle note annexe',
+                  onPressed: () => _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
+                ),
+              ],
             ),
-      body: ListeAvecFab(
-        child: FutureBuilder<List<NoteAnnexe>>(
+          ),
+        Expanded(
+          child: FutureBuilder<List<NoteAnnexe>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -940,8 +960,9 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
               ),
             );
           },
+          ),
         ),
-      ),
+      ],
     );
   }
 }

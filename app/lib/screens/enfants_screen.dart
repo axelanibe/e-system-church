@@ -5,11 +5,12 @@ import 'package:provider/provider.dart';
 import '../models/enfants.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
-import 'checkin_enfants_screen.dart';
+import 'cultes_screen.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// Module 8 — Enfants et jeunesse : classes d'enfants, autorisations de
 /// sortie et activités jeunesse.
@@ -85,8 +86,7 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
   bool _matches(String text) =>
       _query.isEmpty || text.toLowerCase().contains(_query.toLowerCase());
 
-  Future<List<Member>> _membres() async =>
-      (await _membresFuture).membres;
+  Future<List<Member>> _membres() async => (await _membresFuture).membres;
 
   Future<void> _createClasse() async {
     final nomController = TextEditingController();
@@ -115,13 +115,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
       onSave: () async {
         try {
           await context.read<AppState>().api.createClasseEnfant(
-                nom: nomController.text.trim(),
-                ageMin: int.tryParse(ageMinController.text.trim()),
-                ageMax: int.tryParse(ageMaxController.text.trim()),
-                salle: salleController.text.trim().isEmpty
+            nom: nomController.text.trim(),
+            ageMin: int.tryParse(ageMinController.text.trim()),
+            ageMax: int.tryParse(ageMaxController.text.trim()),
+            salle:
+                salleController.text.trim().isEmpty
                     ? null
                     : salleController.text.trim(),
-              );
+          );
           if (mounted) showSuccess(context, 'Classe créée.');
           _refresh();
         } catch (e) {
@@ -151,7 +152,10 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
         ),
         dialogTextField(controller: activiteController, label: 'Activité'),
         dialogDateField(
-            context: context, controller: dateController, label: 'Date de sortie'),
+          context: context,
+          controller: dateController,
+          label: 'Date de sortie',
+        ),
         dialogDropdown<String?>(
           value: parentId,
           label: 'Parent',
@@ -162,18 +166,19 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
           onChanged: (v) => parentId = v,
         ),
       ],
-      isValid: () =>
-          enfantId != null &&
-          activiteController.text.trim().isNotEmpty &&
-          dateController.text.trim().isNotEmpty,
+      isValid:
+          () =>
+              enfantId != null &&
+              activiteController.text.trim().isNotEmpty &&
+              dateController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createAutorisationSortie(
-                enfantMemberId: enfantId!,
-                activite: activiteController.text.trim(),
-                dateSortie: dateController.text.trim(),
-                parentMemberId: parentId,
-              );
+            enfantMemberId: enfantId!,
+            activite: activiteController.text.trim(),
+            dateSortie: dateController.text.trim(),
+            parentMemberId: parentId,
+          );
           if (mounted) showSuccess(context, 'Autorisation créée.');
           _refresh();
         } catch (e) {
@@ -184,12 +189,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
   }
 
   Future<void> _setAutorisationStatut(
-      AutorisationSortie autorisation, String statut) async {
+    AutorisationSortie autorisation,
+    String statut,
+  ) async {
     try {
-      await context
-          .read<AppState>()
-          .api
-          .setAutorisationStatut(autorisation.id, statut);
+      await context.read<AppState>().api.setAutorisationStatut(
+        autorisation.id,
+        statut,
+      );
       if (mounted) showSuccess(context, 'Autorisation mise à jour.');
       _refresh();
     } catch (e) {
@@ -210,9 +217,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
       fields: [
         dialogTextField(controller: titreController, label: 'Titre'),
         dialogDateField(
-            context: context, controller: dateController, label: 'Date de l’activité'),
+          context: context,
+          controller: dateController,
+          label: 'Date de l’activité',
+        ),
         dialogTextField(
-            controller: descriptionController, label: 'Description'),
+          controller: descriptionController,
+          label: 'Description',
+        ),
         dialogTextField(controller: lieuController, label: 'Lieu'),
         dialogDropdown<String?>(
           value: responsableId,
@@ -224,22 +236,25 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
           onChanged: (v) => responsableId = v,
         ),
       ],
-      isValid: () =>
-          titreController.text.trim().isNotEmpty &&
-          dateController.text.trim().isNotEmpty,
+      isValid:
+          () =>
+              titreController.text.trim().isNotEmpty &&
+              dateController.text.trim().isNotEmpty,
       onSave: () async {
         try {
           await context.read<AppState>().api.createActiviteJeunesse(
-                titre: titreController.text.trim(),
-                dateActivite: dateController.text.trim(),
-                description: descriptionController.text.trim().isEmpty
+            titre: titreController.text.trim(),
+            dateActivite: dateController.text.trim(),
+            description:
+                descriptionController.text.trim().isEmpty
                     ? null
                     : descriptionController.text.trim(),
-                lieu: lieuController.text.trim().isEmpty
+            lieu:
+                lieuController.text.trim().isEmpty
                     ? null
                     : lieuController.text.trim(),
-                responsableMemberId: responsableId,
-              );
+            responsableMemberId: responsableId,
+          );
           if (mounted) showSuccess(context, 'Activité créée.');
           _refresh();
         } catch (e) {
@@ -271,18 +286,15 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((c) => _matches(c.nom))
-                  .toList();
+              final items =
+                  snapshot.data!.where((c) => _matches(c.nom)).toList();
               // Vide brut (avant recherche) : une recherche sans
               // résultat ne masque pas la recherche.
               final donneesVidesClasses = snapshot.data!.isEmpty;
               if (donneesVidesClasses != _donneesVides[0]) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted &&
-                      _donneesVides[0] != donneesVidesClasses) {
-                    setState(
-                        () => _donneesVides[0] = donneesVidesClasses);
+                  if (mounted && _donneesVides[0] != donneesVidesClasses) {
+                    setState(() => _donneesVides[0] = donneesVidesClasses);
                   }
                 });
               }
@@ -296,9 +308,10 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
               if (items.isEmpty) {
                 return EmptyState(
                   icon: Icons.child_care_outlined,
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucune classe d’enfants.'
-                      : 'Aucune classe ne correspond à la recherche.',
+                  message:
+                      snapshot.data!.isEmpty
+                          ? 'Aucune classe d’enfants.'
+                          : 'Aucune classe ne correspond à la recherche.',
                   actionLabel: 'Créer une classe',
                   onAction: _createClasse,
                 );
@@ -358,11 +371,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((a) =>
-                      _matches(a.activite) ||
-                      _matches(noms[a.enfantMemberId] ?? ''))
-                  .toList();
+              final items =
+                  snapshot.data!
+                      .where(
+                        (a) =>
+                            _matches(a.activite) ||
+                            _matches(noms[a.enfantMemberId] ?? ''),
+                      )
+                      .toList();
               // Vide brut (avant recherche) : une recherche sans
               // résultat ne masque pas la recherche.
               final donneesVidesAutorisations = snapshot.data!.isEmpty;
@@ -370,8 +386,9 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted &&
                       _donneesVides[1] != donneesVidesAutorisations) {
-                    setState(() =>
-                        _donneesVides[1] = donneesVidesAutorisations);
+                    setState(
+                      () => _donneesVides[1] = donneesVidesAutorisations,
+                    );
                   }
                 });
               }
@@ -385,9 +402,10 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
               if (items.isEmpty) {
                 return EmptyState(
                   icon: Icons.exit_to_app_outlined,
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucune autorisation de sortie.'
-                      : 'Aucune autorisation ne correspond à la recherche.',
+                  message:
+                      snapshot.data!.isEmpty
+                          ? 'Aucune autorisation de sortie.'
+                          : 'Aucune autorisation ne correspond à la recherche.',
                   actionLabel: 'Créer une autorisation',
                   onAction: () async {
                     try {
@@ -420,38 +438,51 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                             '${afficherDate(a.dateSortie)}'
                             '${a.parentMemberId != null ? ' · Parent : ${noms[a.parentMemberId] ?? '—'}' : ''}',
                           ),
-                          trailing: a.statut == 'en_attente'
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.check,
-                                          color: PaletteAdmin.violet),
-                                      tooltip: 'Autoriser',
-                                      onPressed: () => _setAutorisationStatut(
-                                          a, 'autorisee'),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.close,
-                                          color: PaletteAdmin.rouge),
-                                      tooltip: 'Refuser',
-                                      onPressed: () => _setAutorisationStatut(
-                                          a, 'refusee'),
-                                    ),
-                                  ],
-                                )
-                              : StatusChip(
-                                  label: a.statut == 'autorisee'
-                                      ? 'Autorisée'
-                                      : a.statut == 'refusee'
-                                          ? 'Refusée'
-                                          : a.statut,
-                                  color: a.statut == 'autorisee'
-                                      ? PaletteAdmin.violet
-                                      : a.statut == 'refusee'
-                                          ? PaletteAdmin.rouge
-                                          : Colors.orange,
-                                ),
+                          trailing:
+                              a.statut == 'en_attente'
+                                  ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.check,
+                                          color: PaletteAdmin.violet,
+                                        ),
+                                        tooltip: 'Autoriser',
+                                        onPressed:
+                                            () => _setAutorisationStatut(
+                                              a,
+                                              'autorisee',
+                                            ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.close,
+                                          color: PaletteAdmin.rouge,
+                                        ),
+                                        tooltip: 'Refuser',
+                                        onPressed:
+                                            () => _setAutorisationStatut(
+                                              a,
+                                              'refusee',
+                                            ),
+                                      ),
+                                    ],
+                                  )
+                                  : StatusChip(
+                                    label:
+                                        a.statut == 'autorisee'
+                                            ? 'Autorisée'
+                                            : a.statut == 'refusee'
+                                            ? 'Refusée'
+                                            : a.statut,
+                                    color:
+                                        a.statut == 'autorisee'
+                                            ? PaletteAdmin.violet
+                                            : a.statut == 'refusee'
+                                            ? PaletteAdmin.rouge
+                                            : PaletteEsc.texteSecondaire,
+                                  ),
                         ),
                       );
                     },
@@ -487,18 +518,15 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                   onRetry: _refresh,
                 );
               }
-              final items = snapshot.data!
-                  .where((a) => _matches(a.titre))
-                  .toList();
+              final items =
+                  snapshot.data!.where((a) => _matches(a.titre)).toList();
               // Vide brut (avant recherche) : une recherche sans
               // résultat ne masque pas la recherche.
               final donneesVidesActivites = snapshot.data!.isEmpty;
               if (donneesVidesActivites != _donneesVides[2]) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted &&
-                      _donneesVides[2] != donneesVidesActivites) {
-                    setState(() =>
-                        _donneesVides[2] = donneesVidesActivites);
+                  if (mounted && _donneesVides[2] != donneesVidesActivites) {
+                    setState(() => _donneesVides[2] = donneesVidesActivites);
                   }
                 });
               }
@@ -512,9 +540,10 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
               if (items.isEmpty) {
                 return EmptyState(
                   icon: Icons.sports_soccer_outlined,
-                  message: snapshot.data!.isEmpty
-                      ? 'Aucune activité jeunesse.'
-                      : 'Aucune activité ne correspond à la recherche.',
+                  message:
+                      snapshot.data!.isEmpty
+                          ? 'Aucune activité jeunesse.'
+                          : 'Aucune activité ne correspond à la recherche.',
                   actionLabel: 'Créer une activité',
                   onAction: () async {
                     try {
@@ -560,11 +589,12 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
   Widget build(BuildContext context) {
     final onglets = TabBar(
       isScrollable: true,
-      onTap: (i) => setState(() {
-        _tab = i;
-        _query = '';
-        _searchController.clear();
-      }),
+      onTap:
+          (i) => setState(() {
+            _tab = i;
+            _query = '';
+            _searchController.clear();
+          }),
       // Indicateur explicite (correction web27) : le thème admin
       // impose une pastille blanche, qui rendait le libellé blanc
       // de l'onglet sélectionné invisible. Soulignement or, comme
@@ -576,15 +606,10 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
       indicatorWeight: 3,
       // Bandeau violet (sansAppBar) : libellés blancs. Barre
       // blanche (AppBar) : libellés violets du thème.
-      labelColor:
-          widget.sansAppBar ? Colors.white : PaletteAdmin.violet,
-      unselectedLabelColor: widget.sansAppBar
-          ? Colors.white60
-          : PaletteAdmin.texteAttenue,
-      labelStyle: const TextStyle(
-        fontWeight: FontWeight.w600,
-        fontSize: 14,
-      ),
+      labelColor: widget.sansAppBar ? Colors.white : PaletteAdmin.violet,
+      unselectedLabelColor:
+          widget.sansAppBar ? Colors.white60 : PaletteAdmin.texteAttenue,
+      labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       tabs: const [
         Tab(text: 'Classes'),
         Tab(text: 'Autorisations'),
@@ -592,11 +617,16 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
       ],
     );
     final checkin = IconButton(
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const CheckinEnfantsScreen(),
-        ),
-      ),
+      onPressed:
+          () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder:
+                  (_) => const CultesScreen(
+                    segmentInitial: 2,
+                    afficheRetour: true,
+                  ),
+            ),
+          ),
       icon: const Icon(Icons.qr_code_scanner),
       tooltip: 'Check-in enfants',
     );
@@ -609,15 +639,13 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
         if (snapshot.hasError) {
           return AppError(
             message: snapshot.error.toString(),
-            onRetry: () => setState(() {
-              _membresFuture =
-                  context.read<AppState>().api.getMembers();
-            }),
+            onRetry:
+                () => setState(() {
+                  _membresFuture = context.read<AppState>().api.getMembers();
+                }),
           );
         }
-        final noms = {
-          for (final m in snapshot.data!.membres) m.id: m.fullName
-        };
+        final noms = {for (final m in snapshot.data!.membres) m.id: m.fullName};
         return TabBarView(
           children: [
             _classesTab(),
@@ -627,33 +655,35 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
         );
       },
     );
-    final fab = _ongletVide[_tab]
-        ? null
-        : FloatingActionButton.extended(
-            onPressed: () async {
-              try {
-                if (_tab == 0) {
-                  await _createClasse();
-                } else {
-                  final membres = await _membres();
-                  if (!mounted) return;
-                  if (_tab == 1) {
-                    await _createAutorisation(membres);
+    // Lot 7 : création en plus gris en haut à droite, jamais flottant.
+    final boutonCreation =
+        _ongletVide[_tab]
+            ? null
+            : BoutonCreationPlus(
+              onPressed: () async {
+                try {
+                  if (_tab == 0) {
+                    await _createClasse();
                   } else {
-                    await _createActivite(membres);
+                    final membres = await _membres();
+                    if (!mounted) return;
+                    if (_tab == 1) {
+                      await _createAutorisation(membres);
+                    } else {
+                      await _createActivite(membres);
+                    }
                   }
+                } catch (e) {
+                  if (context.mounted) showApiError(context, e);
                 }
-              } catch (e) {
-                if (context.mounted) showApiError(context, e);
-              }
-            },
-            icon: const Icon(Icons.add),
-            label: Text(_tab == 0
-                ? 'Nouvelle classe'
-                : _tab == 1
-                    ? 'Nouvelle autorisation'
-                    : 'Nouvelle activité'),
-          );
+              },
+              tooltip:
+                  _tab == 0
+                      ? 'Nouvelle classe'
+                      : _tab == 1
+                      ? 'Nouvelle autorisation'
+                      : 'Nouvelle activité',
+            );
     if (widget.sansAppBar) {
       return DefaultTabController(
         length: 3,
@@ -669,13 +699,13 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                       data: const IconThemeData(color: Colors.white),
                       child: checkin,
                     ),
+                    if (boutonCreation != null) boutonCreation,
                   ],
                 ),
               ),
               Expanded(child: corps),
             ],
           ),
-          floatingActionButton: fab,
         ),
       );
     }
@@ -684,11 +714,17 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Enfants & jeunesse'),
-          actions: [checkin],
+          actions: [
+            checkin,
+            if (boutonCreation != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: boutonCreation,
+              ),
+          ],
           bottom: onglets,
         ),
         body: corps,
-        floatingActionButton: fab,
       ),
     );
   }

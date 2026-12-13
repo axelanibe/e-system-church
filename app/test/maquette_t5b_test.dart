@@ -1,7 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/models/church.dart';
-import 'package:esystem_church/screens/modules_screen.dart';
 import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -62,90 +61,7 @@ Future<void> _pomper(WidgetTester tester, Widget ecran) async {
   await tester.pump(const Duration(milliseconds: 500));
 }
 
-/// Fait défiler jusqu'à faire apparaître [cible].
-Future<void> _defilerJusqua(WidgetTester tester, Finder cible) async {
-  for (var i = 0; i < 10; i++) {
-    if (cible.evaluate().isNotEmpty) return;
-    await tester.drag(
-      find.byType(CustomScrollView).first,
-      const Offset(0, -400),
-    );
-    await tester.pump(const Duration(milliseconds: 200));
-  }
-  expect(cible, findsWidgets);
-}
-
 void main() {
-  group('Modules T5b', () {
-    testWidgets('Épinglés et 2 groupes, sans Mes annexes', (tester) async {
-      await _pomper(tester, const ModulesScreen());
-      // Titres de section en capitales, comme la maquette (CSS
-      // uppercase sur « Modules épinglés » et les noms de groupes).
-      expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
-      expect(find.text('Accès rapide'), findsOneWidget);
-      // Les épinglés n'apparaissent qu'une fois (refonte
-      // Charismatic OS) : en tête, jamais aussi dans leur groupe.
-      for (final titre in ['Cultes en direct', 'Suivi pastoral', 'Prières']) {
-        expect(find.text(titre), findsOneWidget);
-      }
-      // 2 groupes (correction web27, point F) : « Administration &
-      // annexes » a quitté Services pour le tiroir, avec
-      // Gouvernance, Patrimoine, Actes & certificats et Messages
-      // admin.
-      for (final groupe in [
-        'CULTES, VIE & FORMATION',
-        'SUIVI & ACCOMPAGNEMENT',
-      ]) {
-        await _defilerJusqua(tester, find.text(groupe));
-        // « Rapports de culte » (T3) va dans « Cultes, vie &
-        // formation » : à vérifier avant de descendre plus bas,
-        // le défilement du test ne remonte pas.
-        if (groupe == 'CULTES, VIE & FORMATION') {
-          await _defilerJusqua(tester, find.text('Rapports de culte'));
-        }
-      }
-      // « Rendez-vous », dernière tuile, révèle toute la grille.
-      await _defilerJusqua(tester, find.text('Rendez-vous'));
-      expect(find.text('Mes annexes'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('La recherche filtre épinglés et groupes', (tester) async {
-      await _pomper(tester, const ModulesScreen());
-      await tester.enterText(
-        find.byWidgetPredicate(
-          (w) =>
-              w is TextField &&
-              w.decoration?.labelText == 'Rechercher un module',
-        ),
-        'prière',
-      );
-      await tester.pump();
-      expect(find.text('Prières'), findsOneWidget);
-      expect(find.text('Cultes en direct'), findsNothing);
-      expect(find.text('Gouvernance'), findsNothing);
-      expect(find.text('CULTES, VIE & FORMATION'), findsNothing);
-      // « Prières » n'est plus que dans les épinglés (refonte) : son
-      // groupe ne correspond plus, il se masque.
-      expect(find.text('MODULES ÉPINGLÉS'), findsOneWidget);
-      expect(find.text('SUIVI & ACCOMPAGNEMENT'), findsNothing);
-      await tester.enterText(
-        find.byWidgetPredicate(
-          (w) =>
-              w is TextField &&
-              w.decoration?.labelText == 'Rechercher un module',
-        ),
-        'zzzintrouvable',
-      );
-      await tester.pump();
-      expect(
-        find.text('Aucun module ne correspond à votre recherche.'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
-  });
-
   group('Réglages T5b, 4 onglets', () {
     testWidgets('Les 4 onglets et la Sécurité par défaut', (tester) async {
       await _pomper(tester, const SettingsScreen());
@@ -232,7 +148,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Accès sensibles & sauvegardes : choix entre les deux écrans', (
+    testWidgets('Accès sensibles & sauvegardes : sauvegardes directes', (
       tester,
     ) async {
       await _pomper(tester, const SettingsScreen());
@@ -241,11 +157,9 @@ void main() {
       await tester.tap(find.text('Accès sensibles & sauvegardes'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Consultations sensibles'), findsOneWidget);
-      expect(find.text('Sauvegardes'), findsOneWidget);
-      await tester.tap(find.text('Sauvegardes'));
-      await tester.pump();
+      // Consultations débranchées au lot 5, sauvegardes directes.
       await tester.pumpAndSettle();
+      expect(find.text('Consultations sensibles'), findsNothing);
       expect(find.text('Sauvegardes'), findsWidgets);
       expect(tester.takeException(), isNull);
     });

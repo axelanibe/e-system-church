@@ -35,9 +35,9 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
   Future<void> _chargerNoms() async {
     final annexes = await context.read<AppState>().api.getAnnexes();
     if (mounted) {
-      setState(() => _nomsAnnexes = {
-            for (final a in annexes) a.egliseId: a.egliseNom,
-          });
+      setState(
+        () => _nomsAnnexes = {for (final a in annexes) a.egliseId: a.egliseNom},
+      );
     }
   }
 
@@ -52,8 +52,9 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
     await context.read<AppState>().api.detecterAlertes();
     if (!mounted) return;
     _refresh();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(t.detectionTerminee)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(t.detectionTerminee)));
   }
 
   Future<void> _traiter(AlerteMere a) async {
@@ -61,15 +62,16 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
     await context.read<AppState>().api.traiterAlerte(a.id);
     if (!mounted) return;
     _refresh();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(t.alerteTraitee)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(t.alerteTraitee)));
   }
 
   String _libelleType(AlerteMere a, T12Strings t) => switch (a.type) {
-        'baisse_contributions' => t.alerteBaisse,
-        'rapport_manquant' => t.alerteRapport,
-        _ => t.alerteInactive,
-      };
+    'baisse_contributions' => t.alerteBaisse,
+    'rapport_manquant' => t.alerteRapport,
+    _ => t.alerteInactive,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -85,14 +87,16 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
           ),
           PopupMenuButton<bool>(
             icon: const Icon(Icons.filter_list),
-            onSelected: (v) => setState(() {
-              _ouvertesSeulement = v;
-              _refresh();
-            }),
-            itemBuilder: (context) => [
-              PopupMenuItem(value: true, child: Text(t.ouvertesSeulement)),
-              PopupMenuItem(value: false, child: Text(t.toutes)),
-            ],
+            onSelected:
+                (v) => setState(() {
+                  _ouvertesSeulement = v;
+                  _refresh();
+                }),
+            itemBuilder:
+                (context) => [
+                  PopupMenuItem(value: true, child: Text(t.ouvertesSeulement)),
+                  PopupMenuItem(value: false, child: Text(t.toutes)),
+                ],
           ),
         ],
       ),
@@ -108,8 +112,9 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
           final items = snapshot.data ?? const [];
           if (items.isEmpty) {
             return EmptyState(
-                icon: Icons.notifications_none_outlined,
-                message: t.aucuneAlerte);
+              icon: Icons.notifications_none_outlined,
+              message: t.aucuneAlerte,
+            );
           }
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
@@ -125,23 +130,27 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
                       a.estOuverte
                           ? Icons.warning_amber_outlined
                           : Icons.check_circle_outline,
-                      color: a.estOuverte
-                          ? PaletteAdmin.ambre
-                          : Colors.green,
+                      color:
+                          a.estOuverte ? PaletteAdmin.ambre : PaletteEsc.bleu,
                     ),
-                    title: Text(_libelleType(a, t),
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      _libelleType(a, t),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(
                       '${_nomsAnnexes[a.annexeId] ?? a.annexeId} · ${a.periode}',
                     ),
-                    trailing: a.estOuverte
-                        ? TextButton(
-                            onPressed: () => _traiter(a),
-                            child: Text(t.traiter),
-                          )
-                        : StatusChip(
-                            label: t.alerteTraitee,
-                            color: PaletteAdmin.violet),
+                    trailing:
+                        a.estOuverte
+                            ? TextButton(
+                              onPressed: () => _traiter(a),
+                              child: Text(t.traiter),
+                            )
+                            : StatusChip(
+                              label: t.alerteTraitee,
+                              color: PaletteAdmin.violet,
+                            ),
                   ),
                 );
               },

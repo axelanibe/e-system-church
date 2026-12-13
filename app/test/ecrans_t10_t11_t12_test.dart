@@ -5,11 +5,9 @@ import 'package:esystem_church/screens/alertes_mere_screen.dart';
 import 'package:esystem_church/screens/audit_screen.dart';
 import 'package:esystem_church/screens/carte_portefeuille_screen.dart';
 import 'package:esystem_church/screens/settings_screen.dart';
-import 'package:esystem_church/screens/consultations_screen.dart';
 import 'package:esystem_church/screens/deux_fa_screen.dart';
 import 'package:esystem_church/screens/documents_screen.dart';
 import 'package:esystem_church/screens/dons_nature_screen.dart';
-import 'package:esystem_church/screens/evenements_vie_screen.dart';
 import 'package:esystem_church/screens/file_hors_ligne_screen.dart';
 import 'package:esystem_church/screens/gouvernance_screen.dart';
 import 'package:esystem_church/screens/langue_donnees_screen.dart';
@@ -22,7 +20,6 @@ import 'package:esystem_church/screens/reunions_conseil_screen.dart';
 import 'package:esystem_church/screens/sauvegarde_screen.dart';
 import 'package:esystem_church/screens/transparence_screen.dart';
 import 'package:esystem_church/screens/visiteurs_screen.dart';
-import 'package:esystem_church/screens/whatsapp_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -58,10 +55,12 @@ class _EtatFaux extends AppState {
 /// vérifie qu'aucune exception n'est remontée (débordement compris).
 Future<void> _ouvrir(WidgetTester tester, Widget ecran) async {
   final api = FauxApiService();
-  await tester.runAsync(() => api.login(
-        identifiant: DemoAccounts.adminEmail,
-        password: DemoAccounts.password,
-      ));
+  await tester.runAsync(
+    () => api.login(
+      identifiant: DemoAccounts.adminEmail,
+      password: DemoAccounts.password,
+    ),
+  );
   tester.view.physicalSize = const Size(390, 580);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -71,22 +70,25 @@ Future<void> _ouvrir(WidgetTester tester, Widget ecran) async {
       providers: [
         ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
-            value: PreferencesLocales()),
+          value: PreferencesLocales(),
+        ),
       ],
       // Les fournisseurs sont au-dessus de MaterialApp, comme dans main.dart :
       // une route poussée ne voit pas les fournisseurs placés dans `home`.
       child: MaterialApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => ecran),
+          builder:
+              (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed:
+                        () => Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute(builder: (_) => ecran)),
+                    child: const Text('Ouvrir l’écran'),
+                  ),
                 ),
-                child: const Text('Ouvrir l’écran'),
               ),
-            ),
-          ),
         ),
       ),
     ),
@@ -149,17 +151,13 @@ void main() {
         tester,
         const GouvernanceScreen(),
         titre: 'Gouvernance',
-        attendus: [
-          'Mandats',
-          'Nominations',
-          'Procès-verbaux',
-          'Documents',
-        ],
+        attendus: ['Mandats', 'Nominations', 'Procès-verbaux', 'Documents'],
       );
     });
 
-    testWidgets('Mandats et nominations : état vide, quatre onglets',
-        (tester) async {
+    testWidgets('Mandats et nominations : état vide, quatre onglets', (
+      tester,
+    ) async {
       await _testerEcran(
         tester,
         const MandatsScreen(),
@@ -174,17 +172,14 @@ void main() {
       );
     });
 
-    testWidgets('Conseil et décisions : état vide, deux onglets',
-        (tester) async {
+    testWidgets('Conseil et décisions : état vide, deux onglets', (
+      tester,
+    ) async {
       await _testerEcran(
         tester,
         const ReunionsConseilScreen(),
         titre: 'Conseil et décisions',
-        attendus: [
-          'Réunions',
-          'Décisions',
-          'Aucune réunion.',
-        ],
+        attendus: ['Réunions', 'Décisions', 'Aucune réunion.'],
       );
     });
 
@@ -218,8 +213,9 @@ void main() {
   });
 
   group('T11 confiance', () {
-    testWidgets('Réglages et confidentialité : les 3 cartes Confiance',
-        (tester) async {
+    testWidgets('Réglages et confidentialité : les 3 cartes Confiance', (
+      tester,
+    ) async {
       await _testerEcran(
         tester,
         const SettingsScreen(),
@@ -250,8 +246,9 @@ void main() {
       );
     });
 
-    testWidgets('Double authentification : activation proposée',
-        (tester) async {
+    testWidgets('Double authentification : activation proposée', (
+      tester,
+    ) async {
       await _testerEcran(
         tester,
         const DeuxFaScreen(),
@@ -295,10 +292,7 @@ void main() {
         tester,
         const DonsNatureScreen(),
         titre: 'Dons en nature',
-        attendus: [
-          'Aucun don en nature enregistré.',
-          'Nouveau don en nature'
-        ],
+        attendus: ['Aucun don en nature enregistré.', 'Nouveau don en nature'],
       );
     });
 
@@ -307,15 +301,6 @@ void main() {
         tester,
         const VisiteursScreen(),
         titre: 'Visiteurs',
-        attendus: ['Rien.'],
-      );
-    });
-
-    testWidgets('Événements de vie : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const EvenementsVieScreen(),
-        titre: 'Événements de vie',
         attendus: ['Rien.'],
       );
     });
@@ -338,15 +323,6 @@ void main() {
       );
     });
 
-    testWidgets('WhatsApp : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const WhatsappScreen(),
-        titre: 'WhatsApp',
-        attendus: ['Rien.'],
-      );
-    });
-
     testWidgets('Alertes du réseau : état vide', (tester) async {
       await _testerEcran(
         tester,
@@ -362,15 +338,6 @@ void main() {
         const ListesConfigurablesScreen(),
         titre: 'Listes configurables',
         attendus: ['Rien.'],
-      );
-    });
-
-    testWidgets('Consultations sensibles : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const ConsultationsScreen(),
-        titre: 'Consultations sensibles',
-        attendus: ['Aucune consultation.'],
       );
     });
 

@@ -1,283 +1,841 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/announcement.dart';
-import '../models/ecole_biblique.dart';
-import '../models/medias.dart';
-import '../services/recherche_globale.dart';
+import '../models/bible.dart';
+import '../models/contribution.dart';
+import '../models/cultes.dart';
+import '../models/member.dart';
+import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/menu_esc.dart';
+import 'a_propos_screen.dart';
+import 'a_traiter_screen.dart';
+import 'abonnement_screen.dart';
+import 'activites_screen.dart';
+import 'annexes_screen.dart';
+import 'assistant_fidele_screen.dart';
+import 'attestations_screen.dart';
+import 'bible_fidele_screen.dart';
+import 'camps_fidele_screen.dart';
+import 'cartes_membres_screen.dart';
+import 'chaine_priere_screen.dart';
+import 'cotisations_screen.dart';
+import 'cultes_direct_screen.dart';
+import 'cultes_screen.dart';
+import 'departements_screen.dart';
 import 'ecole_biblique_screen.dart';
+import 'gouvernance_screen.dart';
+import 'journal_screen.dart';
+import 'member_detail_screen.dart';
+import 'member_form_screen.dart';
+import 'mes_attestations_screen.dart';
+import 'messages_admin_screen.dart';
+import 'mon_eglise_identite_screen.dart';
+import 'notifications_screen.dart';
+import 'parametres_fidele_screen.dart';
+import 'pastoral_screen.dart';
+import 'patrimoine_screen.dart';
+import 'prieres_screen.dart';
+import 'receipt_screen.dart';
+import 'rendez_vous_admin_screen.dart';
+import 'rendez_vous_screen.dart';
+import 'serviteurs_screen.dart';
+import 'settings_screen.dart';
+import 'temoignages_screen.dart';
+import 'transparence_screen.dart';
 
-/// Recherche globale (T2, modèle CP) : un seul champ, quatre sources
-/// déjà chargées localement, annonces, activités, cours de l'École
-/// biblique, livres de la Librairie, résultats groupés par source.
-/// Aucun appel serveur pendant la frappe, aucun verset ni membre ici.
+/// Une entrée du catalogue Écrans et actions, selon le rôle.
+class _EcranCherchable {
+  final String icone;
+  final String titre;
+  final String sousTitre;
+  final Widget Function() ecran;
+
+  const _EcranCherchable(this.icone, this.titre, this.sousTitre, this.ecran);
+}
+
+/// Recherche globale restaurée, lot 5. Une place par rôle,
+/// depuis la pilule d'en-tête et depuis le Menu. Admin mère et
+/// annexe : Membres, Départements, Cultes, Finances, Écrans et
+/// actions, Assistant, sur les données réelles de sa propre
+/// église seulement. L'annexe ne voit ni ses sœurs ni
+/// l'intérieur de la mère. Fidèle : Bible, Activités, Annonces,
+/// Écrans et actions, Assistant, limité à son espace, aucun
+/// admin. Pagination honnête sur les membres, aucun résultat
+/// inventé.
 class RechercheGlobaleScreen extends StatefulWidget {
   const RechercheGlobaleScreen({super.key});
 
   @override
-  State<RechercheGlobaleScreen> createState() =>
-      _RechercheGlobaleScreenState();
+  State<RechercheGlobaleScreen> createState() => _RechercheGlobaleScreenState();
 }
 
 class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
+  static const _limiteMembres = 20;
+  static const _limiteAffichage = 20;
+
   final _controller = TextEditingController();
+  Timer? _debounce;
+  int _generation = 0;
   String _requete = '';
-  bool _chargement = true;
+  bool _chargement = false;
+  bool _chargePlus = false;
+
+  // Admin.
+  List<Member> _membres = [];
+  int _membresTotal = 0;
+  List<Departement> _departements = [];
+  List<Culte> _cultes = [];
+  List<Contribution> _finances = [];
+
+  // Fidèle.
   List<Announcement> _annonces = [];
   List<Activite> _activites = [];
-  List<CoursEcole> _cours = [];
-  List<Livre> _livres = [];
+  List<ResultatRechercheBible> _versets = [];
 
-  @override
-  void initState() {
-    super.initState();
-    _charger();
-  }
+  bool get _membre => context.read<AppState>().isMembre;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _charger() async {
+  void _surSaisie(String valeur) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      _chercher(valeur.trim());
+    });
+    setState(() => _requete = valeur.trim());
+  }
+
+  Future<void> _chercher(String requete) async {
+    final generation = ++_generation;
+    if (requete.isEmpty) {
+      setState(() {
+        _chargement = false;
+        _membres = [];
+        _membresTotal = 0;
+        _departements = [];
+        _cultes = [];
+        _finances = [];
+        _annonces = [];
+        _activites = [];
+        _versets = [];
+      });
+      return;
+    }
+    setState(() => _chargement = true);
     final api = context.read<AppState>().api;
-    List<Announcement> annonces = [];
-    List<Activite> activites = [];
-    List<CoursEcole> cours = [];
-    List<Livre> livres = [];
-    // Chaque source se charge seule : un échec sur l'une n'empêche
-    // pas la recherche sur les autres.
-    try {
-      annonces = await api.getMesAnnonces();
-    } catch (_) {
-      annonces = [];
+    bool correspond(String texte) {
+      final mots = normaliserRecherche(
+        requete,
+      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
+      final normalise = normaliserRecherche(texte);
+      return mots.every(normalise.contains);
     }
-    try {
-      activites = await api.getMesActivites();
-    } catch (_) {
-      activites = [];
+
+    if (_membre) {
+      var annonces = <Announcement>[];
+      var activites = <Activite>[];
+      var versets = <ResultatRechercheBible>[];
+      try {
+        annonces =
+            (await api.getMesAnnonces())
+                .where((a) => correspond('${a.title} ${a.body}'))
+                .toList();
+      } catch (_) {}
+      try {
+        activites =
+            (await api.getMesActivites())
+                .where(
+                  (a) => correspond(
+                    '${a.titre} ${a.description ?? ''} ${a.lieu ?? ''}',
+                  ),
+                )
+                .toList();
+      } catch (_) {}
+      try {
+        versets = await api.rechercherBible(requete);
+      } catch (_) {}
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _annonces = annonces;
+        _activites = activites;
+        _versets = versets;
+        _chargement = false;
+      });
+      return;
     }
+
+    var membres = <Member>[];
+    var membresTotal = 0;
+    var departements = <Departement>[];
+    var cultes = <Culte>[];
+    var finances = <Contribution>[];
     try {
-      cours = await api.getCoursEcole();
-    } catch (_) {
-      cours = [];
-    }
+      final page = await api.getMembers(q: requete, limit: _limiteMembres);
+      membres = page.membres;
+      membresTotal = page.total;
+    } catch (_) {}
     try {
-      livres = await api.getLivres();
-    } catch (_) {
-      livres = [];
-    }
-    if (!mounted) return;
+      departements =
+          (await api.getDepartements())
+              .where((d) => correspond('${d.nom} ${d.description ?? ''}'))
+              .toList();
+    } catch (_) {}
+    try {
+      cultes =
+          (await api.getCultes())
+              .where(
+                (c) => correspond(
+                  '${c.titre} ${c.lieu ?? ''} ${c.orateur ?? ''} '
+                  '${c.theme ?? ''}',
+                ),
+              )
+              .toList();
+    } catch (_) {}
+    try {
+      final page = await api.getContributions();
+      finances =
+          page.contributions
+              .where(
+                (c) => correspond(
+                  '${c.typeLabel} ${c.membreNom ?? ''} '
+                  '${c.membreMatricule ?? ''} ${c.note ?? ''} '
+                  '${c.recuNumero ?? ''}',
+                ),
+              )
+              .toList();
+    } catch (_) {}
+    if (!mounted || generation != _generation) return;
     setState(() {
-      _annonces = annonces;
-      _activites = activites;
-      _cours = cours;
-      _livres = livres;
+      _membres = membres;
+      _membresTotal = membresTotal;
+      _departements = departements;
+      _cultes = cultes;
+      _finances = finances;
       _chargement = false;
     });
   }
 
-  ResultatsRecherche get _resultats => rechercherContenus(
-        requete: _requete,
-        annonces: _annonces,
-        activites: _activites,
-        cours: _cours,
-        livres: _livres,
+  Future<void> _voirPlusMembres() async {
+    if (_chargePlus || _membres.length >= _membresTotal) return;
+    setState(() => _chargePlus = true);
+    try {
+      final page = await context.read<AppState>().api.getMembers(
+        q: _requete,
+        limit: _limiteMembres,
+        offset: _membres.length,
       );
+      if (!mounted) return;
+      setState(() {
+        _membres = [..._membres, ...page.membres];
+        _membresTotal = page.total;
+      });
+    } catch (_) {
+      // La page déjà affichée reste, rien d'inventé.
+    } finally {
+      if (mounted) setState(() => _chargePlus = false);
+    }
+  }
+
+  void _ouvrir(Widget ecran) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  }
+
+  List<_EcranCherchable> _catalogue() {
+    final state = context.read<AppState>();
+    if (state.isMembre) {
+      return [
+        _EcranCherchable(
+          'circle-alert',
+          'À traiter',
+          'Annonces non lues de mon église',
+          () => const ATraiterScreen(),
+        ),
+        _EcranCherchable(
+          'pencil',
+          'Mon journal',
+          'Mes notes et mes rêves',
+          () => const JournalScreen(),
+        ),
+        _EcranCherchable(
+          'wallet',
+          'Mes cotisations',
+          'Mes cotisations et mes reçus',
+          () => const CotisationsScreen(),
+        ),
+        _EcranCherchable(
+          'award',
+          'Mes attestations',
+          'Mes attestations annuelles',
+          () => const MesAttestationsScreen(),
+        ),
+        _EcranCherchable(
+          'tent',
+          'Mes camps',
+          'Camps de mon église',
+          () => const CampsFideleScreen(),
+        ),
+        _EcranCherchable(
+          'calendar-check',
+          'Prendre rendez-vous',
+          'Rendez-vous avec mon église',
+          () => const RendezVousScreen(),
+        ),
+        _EcranCherchable(
+          'mic',
+          'Témoignages',
+          'Témoignages de mon église',
+          () => const TemoignagesScreen(),
+        ),
+        _EcranCherchable(
+          'flame',
+          'Chaîne de prière',
+          'Créneaux de prière de mon église',
+          () => const ChainePriereScreen(),
+        ),
+        _EcranCherchable(
+          'graduation-cap',
+          'École biblique',
+          'Cours et parcours de formation',
+          () => const EcoleBibliqueScreen(),
+        ),
+        _EcranCherchable(
+          'eye',
+          'Transparence financière',
+          'Les finances de mon église en lecture',
+          () => const TransparenceScreen(),
+        ),
+        _EcranCherchable(
+          'settings',
+          'Réglages',
+          'Paramètres de mon compte',
+          () => const ParametresFideleScreen(),
+        ),
+        _EcranCherchable(
+          'info',
+          'À propos',
+          'À propos de e-System Church',
+          () => const AProposScreen(),
+        ),
+      ];
+    }
+    final estMere = state.church?.isMere ?? true;
+    return [
+      _EcranCherchable(
+        'circle-alert',
+        'À traiter',
+        'Validations et éléments en attente',
+        () => const ATraiterScreen(),
+      ),
+      _EcranCherchable(
+        'church',
+        'Mon église',
+        'Présentation et identité de mon église',
+        () => const MonEgliseIdentiteScreen(),
+      ),
+      if (estMere)
+        _EcranCherchable(
+          'network',
+          'Mes annexes',
+          'Réseau, transferts et rattachements',
+          () => const AnnexesScreen(),
+        ),
+      _EcranCherchable(
+        'id-card',
+        'Cartes des membres',
+        'Cartes et codes QR des membres',
+        () => const CartesMembresScreen(),
+      ),
+      _EcranCherchable(
+        'scale',
+        'Gouvernance',
+        'Mandats, procès-verbaux et documents',
+        () => const GouvernanceScreen(),
+      ),
+      _EcranCherchable(
+        'building-2',
+        'Patrimoine',
+        'Biens, salles et maintenance',
+        () => const PatrimoineScreen(),
+      ),
+      _EcranCherchable(
+        'award',
+        'Actes et certificats',
+        'Baptêmes, mariages et attestations',
+        () => const AttestationsScreen(),
+      ),
+      _EcranCherchable(
+        'send',
+        'Messages admin',
+        'Messages de l’administration aux églises',
+        () => const MessagesAdminScreen(),
+      ),
+      _EcranCherchable(
+        'bell',
+        'Notifications',
+        'Envois et file des notifications',
+        () => const NotificationsScreen(),
+      ),
+      _EcranCherchable(
+        'book-open',
+        'Bible',
+        'Lire la Bible',
+        () => const _BibleRechercheScreen(),
+      ),
+      _EcranCherchable(
+        'graduation-cap',
+        'École biblique',
+        'Cours et parcours de formation',
+        () => const EcoleBibliqueScreen(),
+      ),
+      _EcranCherchable(
+        'video',
+        'Cultes en direct',
+        'Conducteur chronométré et portes',
+        () => const CultesDirectScreen(),
+      ),
+      _EcranCherchable(
+        'calendar-days',
+        'Activités',
+        'Sorties, réunions et formations',
+        () => const ActivitesScreen(),
+      ),
+      _EcranCherchable(
+        'calendar-check',
+        'Serviteurs',
+        'Affectations et planning',
+        () => const ServiteursScreen(),
+      ),
+      _EcranCherchable(
+        'flame',
+        'Prières',
+        'Demandes de prière des membres',
+        () => const PrieresScreen(),
+      ),
+      _EcranCherchable(
+        'message-square-heart',
+        'Témoignages',
+        'Témoignages modérés par l’église',
+        () => const TemoignagesScreen(),
+      ),
+      _EcranCherchable(
+        'clock',
+        'Rendez-vous',
+        'Demandes et créneaux pastoraux',
+        () => const RendezVousAdminScreen(),
+      ),
+      _EcranCherchable(
+        'heart-handshake',
+        'Suivi pastoral',
+        'Visites et accompagnements',
+        () => const PastoralScreen(),
+      ),
+      _EcranCherchable(
+        'user-check',
+        'Nouveau membre',
+        'Créer une fiche membre',
+        () => const MemberFormScreen(),
+      ),
+      _EcranCherchable(
+        'settings',
+        'Réglages',
+        'Profil, clés, rôles et paramètres',
+        () => const SettingsScreen(),
+      ),
+      _EcranCherchable(
+        'credit-card',
+        'Mon abonnement',
+        'État et renouvellement de l’abonnement',
+        () => const AbonnementScreen(),
+      ),
+      _EcranCherchable(
+        'info',
+        'À propos',
+        'À propos de e-System Church',
+        () => const AProposScreen(),
+      ),
+    ];
+  }
+
+  List<_EcranCherchable> get _ecransTrouves {
+    if (_requete.isEmpty) return const [];
+    final mots = normaliserRecherche(
+      _requete,
+    ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
+    return _catalogue().where((e) {
+      final texte = normaliserRecherche('${e.titre} ${e.sousTitre}');
+      return mots.every(texte.contains);
+    }).toList();
+  }
+
+  bool get _assistantVisible {
+    if (_requete.isEmpty) return true;
+    final q = normaliserRecherche(_requete);
+    return q.contains('assistant') ||
+        q.contains('aide') ||
+        q.contains('question');
+  }
+
+  bool get _aucunResultat =>
+      _membres.isEmpty &&
+      _departements.isEmpty &&
+      _cultes.isEmpty &&
+      _finances.isEmpty &&
+      _annonces.isEmpty &&
+      _activites.isEmpty &&
+      _versets.isEmpty &&
+      _ecransTrouves.isEmpty &&
+      !_assistantVisible;
 
   void _voirAnnonce(Announcement annonce) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(annonce.title),
-        content: Text(
-          [
-            if (annonce.createdAt != null) formatDate(annonce.createdAt),
-            annonce.body,
-          ].join('\n\n'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
+      builder:
+          (context) => AlertDialog(
+            title: Text(annonce.title),
+            content: Text(
+              [
+                if (annonce.createdAt != null) formatDate(annonce.createdAt),
+                annonce.body,
+              ].join('\n\n'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _voirActivite(Activite activite) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(activite.titre),
-        content: Text(
-          [
-            afficherDateTimeSansDecalage(activite.dateHeure),
-            if (activite.lieu != null) activite.lieu!,
-            if (activite.responsable != null)
-              'Avec ${activite.responsable!}',
-            if (activite.description != null) activite.description!,
-          ].join('\n'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
+      builder:
+          (context) => AlertDialog(
+            title: Text(activite.titre),
+            content: Text(
+              [
+                afficherDateTimeSansDecalage(activite.dateHeure),
+                if (activite.lieu != null) activite.lieu!,
+                if (activite.responsable != null)
+                  'Avec ${activite.responsable!}',
+                if (activite.description != null) activite.description!,
+              ].join('\n'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
-  void _voirLivre(Livre livre) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(livre.titre),
-        content: Text(
-          [
-            if (livre.auteur != null) livre.auteur!,
-            if (livre.categorie != null) livre.categorie!,
-          ].join('\n'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
+  EntreeMenuEsc _entree(
+    String icone,
+    String titre,
+    String? sousTitre,
+    VoidCallback onTap,
+  ) {
+    return EntreeMenuEsc(
+      icone: icone,
+      titre: titre,
+      sousTitre: sousTitre,
+      onTap: onTap,
     );
   }
 
-  void _voirCours() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const EcoleBibliqueScreen(),
-      ),
+  Widget _groupeAssistant() {
+    return GroupeMenuEsc(
+      titre: 'Assistant',
+      entrees: [
+        _entree(
+          'message-circle-question',
+          'Assistant ESC',
+          'Aide guidée dans l’application',
+          () => _ouvrir(const AssistantFideleScreen()),
+        ),
+      ],
+    );
+  }
+
+  Widget _resultats() {
+    final state = context.read<AppState>();
+    final ecrans = _ecransTrouves;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        if (_membres.isNotEmpty) ...[
+          GroupeMenuEsc(
+            titre: 'Membres',
+            entrees: [
+              for (final membre in _membres)
+                _entree(
+                  'user',
+                  membre.fullName,
+                  [
+                    membre.matricule,
+                    if ((membre.department ?? '').isNotEmpty)
+                      membre.department!,
+                  ].join(' · '),
+                  () => _ouvrir(MemberDetailScreen(member: membre)),
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Text(
+              '${_membres.length} sur $_membresTotal membres affichés.',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+          if (_membres.length < _membresTotal)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _chargePlus ? null : _voirPlusMembres,
+                  child: Text(
+                    _chargePlus ? 'Chargement…' : 'Voir plus de membres',
+                  ),
+                ),
+              ),
+            ),
+        ],
+        if (_departements.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Départements',
+            entrees: [
+              for (final departement in _departements.take(_limiteAffichage))
+                _entree(
+                  'users-round',
+                  departement.nom,
+                  departement.description,
+                  () => _ouvrir(const DepartementsScreen()),
+                ),
+            ],
+          ),
+        if (_cultes.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Cultes',
+            entrees: [
+              for (final culte in _cultes.take(_limiteAffichage))
+                _entree(
+                  'church',
+                  culte.titre,
+                  [
+                    afficherDateTimeSansDecalage(culte.dateHeure),
+                    if ((culte.lieu ?? '').isNotEmpty) culte.lieu!,
+                  ].join(' · '),
+                  () => _ouvrir(const CultesScreen(afficheRetour: true)),
+                ),
+            ],
+          ),
+        if (_finances.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Finances',
+            entrees: [
+              for (final contribution in _finances.take(_limiteAffichage))
+                _entree(
+                  'wallet',
+                  '${contribution.typeLabel} · '
+                      '${formatMontant(contribution.amountFcfa, state.devise)}',
+                  [
+                    if ((contribution.membreNom ?? '').isNotEmpty)
+                      contribution.membreNom!,
+                    contribution.statusLabel,
+                    if ((contribution.recuNumero ?? '').isNotEmpty)
+                      contribution.recuNumero!,
+                  ].join(' · '),
+                  () => _ouvrir(ReceiptScreen(contributionId: contribution.id)),
+                ),
+            ],
+          ),
+        if (_versets.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Bible',
+            entrees: [
+              for (final verset in _versets.take(_limiteAffichage))
+                _entree(
+                  'book-open',
+                  verset.reference,
+                  verset.texte,
+                  () => _ouvrir(
+                    _BibleRechercheScreen(
+                      code: verset.code,
+                      chapitre: verset.chapitre,
+                      verset: verset.verset,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        if (_activites.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Activités',
+            entrees: [
+              for (final activite in _activites.take(_limiteAffichage))
+                _entree(
+                  'calendar-days',
+                  activite.titre,
+                  [
+                    afficherDateTimeSansDecalage(activite.dateHeure),
+                    if (activite.lieu != null) activite.lieu!,
+                  ].join(' · '),
+                  () => _voirActivite(activite),
+                ),
+            ],
+          ),
+        if (_annonces.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Annonces',
+            entrees: [
+              for (final annonce in _annonces.take(_limiteAffichage))
+                _entree(
+                  'megaphone',
+                  annonce.title,
+                  annonce.body,
+                  () => _voirAnnonce(annonce),
+                ),
+            ],
+          ),
+        if (ecrans.isNotEmpty)
+          GroupeMenuEsc(
+            titre: 'Écrans et actions',
+            entrees: [
+              for (final ecran in ecrans)
+                _entree(
+                  ecran.icone,
+                  ecran.titre,
+                  ecran.sousTitre,
+                  () => _ouvrir(ecran.ecran()),
+                ),
+            ],
+          ),
+        if (_assistantVisible) _groupeAssistant(),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final resultats = _resultats;
-    final requete = _requete.trim();
+    final membre = context.watch<AppState>().isMembre;
     return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
       appBar: AppBar(title: const Text('Rechercher')),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: TextField(
               controller: _controller,
               autofocus: true,
+              style: const TextStyle(fontSize: 16),
               decoration: const InputDecoration(
                 hintText: 'Rechercher dans l’application',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: IconeLucide(
+                  nom: 'search',
+                  taille: 20,
+                  couleur: PaletteEsc.texteSecondaire,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(999)),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(999)),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(999)),
+                  borderSide: BorderSide(color: PaletteEsc.bleu, width: 1.5),
+                ),
               ),
               textInputAction: TextInputAction.search,
-              onChanged: (valeur) => setState(() => _requete = valeur),
+              onChanged: _surSaisie,
+              onSubmitted: (valeur) {
+                _debounce?.cancel();
+                _chercher(valeur.trim());
+              },
             ),
           ),
           Expanded(
-            child: _chargement
-                ? const AppLoading()
-                : requete.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.search,
-                        message:
-                            'Tapez un mot pour chercher dans les annonces, '
-                            'les activités, les cours et les livres.',
-                      )
-                    : resultats.estVide
-                        ? EmptyState(
-                            icon: Icons.search_off_outlined,
-                            message: 'Aucun résultat pour « $requete ».',
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-                            children: [
-                              if (resultats.annonces.isNotEmpty) ...[
-                                const SectionTitle(title: 'Annonces'),
-                                for (final annonce in resultats.annonces)
-                                  ListTile(
-                                    leading: const Icon(
-                                      Icons.campaign_outlined,
-                                    ),
-                                    title: Text(annonce.title),
-                                    subtitle: Text(
-                                      annonce.body,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    onTap: () => _voirAnnonce(annonce),
-                                  ),
-                              ],
-                              if (resultats.activites.isNotEmpty) ...[
-                                const SectionTitle(title: 'Activités'),
-                                for (final activite in resultats.activites)
-                                  ListTile(
-                                    leading: const Icon(Icons.event_outlined),
-                                    title: Text(activite.titre),
-                                    subtitle: Text(
-                                      [
-                                        afficherDateTimeSansDecalage(
-                                          activite.dateHeure,
-                                        ),
-                                        if (activite.lieu != null)
-                                          activite.lieu!,
-                                      ].join(' · '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    onTap: () => _voirActivite(activite),
-                                  ),
-                              ],
-                              if (resultats.cours.isNotEmpty) ...[
-                                const SectionTitle(title: 'Cours'),
-                                for (final cours in resultats.cours)
-                                  ListTile(
-                                    leading: const Icon(Icons.school_outlined),
-                                    title: Text(cours.titre),
-                                    subtitle: Text(
-                                      cours.niveauLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    onTap: _voirCours,
-                                  ),
-                              ],
-                              if (resultats.livres.isNotEmpty) ...[
-                                const SectionTitle(title: 'Livres'),
-                                for (final livre in resultats.livres)
-                                  ListTile(
-                                    leading: const Icon(
-                                      Icons.menu_book_outlined,
-                                    ),
-                                    title: Text(livre.titre),
-                                    subtitle: Text(
-                                      [
-                                        if (livre.auteur != null)
-                                          livre.auteur!,
-                                        if (livre.categorie != null)
-                                          livre.categorie!,
-                                      ].join(' · '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    onTap: () => _voirLivre(livre),
-                                  ),
-                              ],
-                            ],
+            child:
+                _chargement
+                    ? const AppLoading()
+                    : _requete.isEmpty
+                    ? ListView(
+                      padding: const EdgeInsets.only(bottom: 32),
+                      children: [
+                        _groupeAssistant(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                          child: Text(
+                            membre
+                                ? 'Tapez un mot pour chercher dans la '
+                                    'Bible, les activités, les annonces '
+                                    'et les écrans.'
+                                : 'Tapez un mot pour chercher dans les '
+                                    'membres, les départements, les '
+                                    'cultes, les finances et les écrans.',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 16,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
                           ),
+                        ),
+                      ],
+                    )
+                    : _aucunResultat
+                    ? EmptyState(
+                      icon: Icons.search_off_outlined,
+                      message: 'Aucun résultat pour « $_requete ».',
+                    )
+                    : _resultats(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Bible depuis la recherche. Écran Bible existant, retour visible.
+class _BibleRechercheScreen extends StatelessWidget {
+  const _BibleRechercheScreen({this.code, this.chapitre, this.verset});
+
+  final String? code;
+  final int? chapitre;
+  final int? verset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bible')),
+      body: BibleFideleScreen(
+        codeInitial: code,
+        chapitreInitial: chapitre,
+        versetInitial: verset,
       ),
     );
   }

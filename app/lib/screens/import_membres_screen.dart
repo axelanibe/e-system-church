@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../config/app_theme.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
@@ -52,7 +53,12 @@ const Map<String, List<String>> _alias = {
   'nom_complet': ['nom_complet', 'full_name', 'fullname', 'nom_prenom'],
   'telephone': ['telephone', 'tel', 'phone'],
   'email': ['email', 'e_mail', 'courriel'],
-  'naissance': ['naissance', 'date_naissance', 'date_de_naissance', 'birth_date'],
+  'naissance': [
+    'naissance',
+    'date_naissance',
+    'date_de_naissance',
+    'birth_date',
+  ],
   'sexe': ['sexe', 'sex', 'genre'],
   'departement': ['departement', 'department'],
   'fonction': ['fonction', 'function'],
@@ -102,9 +108,9 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
   bool _enCours = false;
 
   Map<String, String> get _mappingUtile => {
-        for (final e in _mapping.entries)
-          if (e.value.isNotEmpty) e.key: e.value,
-      };
+    for (final e in _mapping.entries)
+      if (e.value.isNotEmpty) e.key: e.value,
+  };
 
   Future<void> _telechargerModele() async {
     setState(() => _enCours = true);
@@ -114,8 +120,11 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [
-            XFile.fromData(bytes,
-                name: 'modele-import-fideles.csv', mimeType: 'text/csv'),
+            XFile.fromData(
+              bytes,
+              name: 'modele-import-fideles.csv',
+              mimeType: 'text/csv',
+            ),
           ],
           subject: 'Modèle import fidèles',
         ),
@@ -139,7 +148,9 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
     if (bytes == null) {
       if (mounted) {
         showApiError(
-            context, 'Impossible de lire ce fichier sur cet appareil.');
+          context,
+          'Impossible de lire ce fichier sur cet appareil.',
+        );
       }
       return;
     }
@@ -161,8 +172,9 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
         });
       } else {
         final texte = utf8.decode(bytes).replaceAll('\uFEFF', '');
-        final premiereLigne =
-            texte.split(RegExp(r'\r\n|\n|\r')).firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
+        final premiereLigne = texte
+            .split(RegExp(r'\r\n|\n|\r'))
+            .firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
         if (premiereLigne.isEmpty) throw 'Le fichier CSV est vide.';
         final separateur = premiereLigne.contains(';') ? ';' : ',';
         final colonnes =
@@ -185,10 +197,13 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
   /// Première feuille, première ligne non vide = en-têtes.
   List<Map<String, String>> _lireXlsx(Uint8List bytes) {
     final excel = Excel.decodeBytes(bytes);
-    if (excel.tables.isEmpty) throw 'Le fichier XLSX ne contient aucune feuille.';
+    if (excel.tables.isEmpty) {
+      throw 'Le fichier XLSX ne contient aucune feuille.';
+    }
     final lignes = excel.tables.values.first.rows;
     final debut = lignes.indexWhere(
-        (r) => r.any((c) => _celluleEnTexte(c).trim().isNotEmpty));
+      (r) => r.any((c) => _celluleEnTexte(c).trim().isNotEmpty),
+    );
     if (debut < 0) throw 'Le fichier XLSX est vide.';
     final entetes =
         lignes[debut].map((c) => _celluleEnTexte(c).trim()).toList();
@@ -224,11 +239,11 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
     setState(() => _enCours = true);
     try {
       final apercu = await context.read<AppState>().api.apercuImport(
-            contenuCsv: _contenuCsv,
-            lignes: _lignesXlsx,
-            mapping: _mappingUtile,
-            nomFichier: _nomFichier,
-          );
+        contenuCsv: _contenuCsv,
+        lignes: _lignesXlsx,
+        mapping: _mappingUtile,
+        nomFichier: _nomFichier,
+      );
       setState(() => _apercu = apercu);
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -241,35 +256,36 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
     final api = context.read<AppState>().api;
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Vérifiez avant d’importer'),
-        content: Text(
-          '${pluriel(_apercu?['valides'] ?? 0, 'membre')} '
-          '${(_apercu?['valides'] ?? 0) == 1 ? 'sera créé' : 'seront créés'}. '
-          'Les doublons seront ignorés, les lignes en erreur ne seront pas créées.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Vérifiez avant d’importer'),
+            content: Text(
+              '${pluriel(_apercu?['valides'] ?? 0, 'membre')} '
+              '${(_apercu?['valides'] ?? 0) == 1 ? 'sera créé' : 'seront créés'}. '
+              'Les doublons seront ignorés, les lignes en erreur ne seront pas créées.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Importer'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Importer'),
-          ),
-        ],
-      ),
     );
     if (confirme != true) return;
     if (!mounted) return;
     setState(() => _enCours = true);
     try {
       final rapport = await api.confirmerImport(
-            contenuCsv: _contenuCsv,
-            lignes: _lignesXlsx,
-            mapping: _mappingUtile,
-            nomFichier: _nomFichier,
-          );
+        contenuCsv: _contenuCsv,
+        lignes: _lignesXlsx,
+        mapping: _mappingUtile,
+        nomFichier: _nomFichier,
+      );
       setState(() => _rapport = rapport);
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -279,112 +295,124 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
   }
 
   void _recommencer() => setState(() {
-        _nomFichier = null;
-        _contenuCsv = null;
-        _lignesXlsx = null;
-        _colonnes = [];
-        _mapping = {};
-        _apercu = null;
-        _rapport = null;
-      });
+    _nomFichier = null;
+    _contenuCsv = null;
+    _lignesXlsx = null;
+    _colonnes = [];
+    _mapping = {};
+    _apercu = null;
+    _rapport = null;
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Importer des fidèles')),
-      body: _enCours
-          ? const AppLoading()
-          : _rapport != null
+      body:
+          _enCours
+              ? const AppLoading()
+              : _rapport != null
               ? _buildRapport()
               : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: _telechargerModele,
-                          icon: const Icon(Icons.download_outlined),
-                          label: const Text('Modèle CSV'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _choisirFichier,
-                          icon: const Icon(Icons.upload_outlined),
-                          label: const Text('Choisir un fichier'),
-                        ),
-                      ],
-                    ),
-                    if (_nomFichier != null) ...[
-                      const SizedBox(height: 16),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.description_outlined),
-                          title: Text(_nomFichier!),
-                          subtitle: Text(
-                            _lignesXlsx != null
-                                ? '${pluriel(_lignesXlsx!.length, 'ligne lue', 'lignes lues')} du fichier Excel'
-                                : 'Fichier CSV',
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.close),
-                            tooltip: 'Retirer le fichier',
-                            onPressed: _recommencer,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Correspondance des colonnes',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      ..._colonnes.map((colonne) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _mapping[colonne] ?? '',
-                              decoration: InputDecoration(
-                                labelText: colonne,
-                                border: const OutlineInputBorder(),
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                    value: '', child: Text('Ignorer')),
-                                for (final e in _champs.entries)
-                                  DropdownMenuItem(
-                                      value: e.key, child: Text(e.value)),
-                              ],
-                              onChanged: (v) => setState(
-                                  () => _mapping[colonne] = v ?? ''),
-                            ),
-                          )),
-                      const SizedBox(height: 8),
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
                       FilledButton.icon(
-                        onPressed: _voirApercu,
-                        icon: const Icon(Icons.preview_outlined),
-                        label: const Text('Voir l’aperçu'),
+                        onPressed: _telechargerModele,
+                        icon: const Icon(Icons.download_outlined),
+                        label: const Text('Modèle CSV'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _choisirFichier,
+                        icon: const Icon(Icons.upload_outlined),
+                        label: const Text('Choisir un fichier'),
                       ),
                     ],
-                    if (_apercu != null) ...[
-                      const SizedBox(height: 24),
-                      _buildApercu(),
-                    ],
+                  ),
+                  if (_nomFichier != null) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.description_outlined),
+                        title: Text(_nomFichier!),
+                        subtitle: Text(
+                          _lignesXlsx != null
+                              ? '${pluriel(_lignesXlsx!.length, 'ligne lue', 'lignes lues')} du fichier Excel'
+                              : 'Fichier CSV',
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: 'Retirer le fichier',
+                          onPressed: _recommencer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Correspondance des colonnes',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._colonnes.map(
+                      (colonne) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _mapping[colonne] ?? '',
+                          decoration: InputDecoration(
+                            labelText: colonne,
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            const DropdownMenuItem(
+                              value: '',
+                              child: Text('Ignorer'),
+                            ),
+                            for (final e in _champs.entries)
+                              DropdownMenuItem(
+                                value: e.key,
+                                child: Text(e.value),
+                              ),
+                          ],
+                          onChanged:
+                              (v) =>
+                                  setState(() => _mapping[colonne] = v ?? ''),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: _voirApercu,
+                      icon: const Icon(Icons.preview_outlined),
+                      label: const Text('Voir l’aperçu'),
+                    ),
                   ],
-                ),
+                  if (_apercu != null) ...[
+                    const SizedBox(height: 24),
+                    _buildApercu(),
+                  ],
+                ],
+              ),
     );
   }
 
   Widget _buildApercu() {
     final apercu = _apercu!;
-    final lignes = (apercu['lignes'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>();
+    final lignes =
+        (apercu['lignes'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
     final valides = (apercu['valides'] as num?)?.toInt() ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Aperçu',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const Text(
+          'Aperçu',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -392,16 +420,16 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
           children: [
             Chip(label: Text('${apercu['total_lignes']} lignes')),
             Chip(label: Text('$valides à créer')),
-            Chip(
-                label: Text('${apercu['doublons']} doublons ignorés')),
+            Chip(label: Text('${apercu['doublons']} doublons ignorés')),
             Chip(label: Text('${apercu['invalides']} en erreur')),
           ],
         ),
         const SizedBox(height: 8),
         ...lignes.map((l) {
-          final erreurs = (l['erreurs'] as List<dynamic>? ?? [])
-              .map((e) => e.toString())
-              .toList();
+          final erreurs =
+              (l['erreurs'] as List<dynamic>? ?? [])
+                  .map((e) => e.toString())
+                  .toList();
           final doublon = l['doublon'] == true;
           final valide = l['valide'] == true;
           return Card(
@@ -410,23 +438,26 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
                 valide
                     ? Icons.check_circle_outline
                     : doublon
-                        ? Icons.copy_outlined
-                        : Icons.error_outline,
-                color: valide
-                    ? Colors.green
-                    : doublon
-                        ? Colors.orange
+                    ? Icons.copy_outlined
+                    : Icons.error_outline,
+                color:
+                    valide
+                        ? PaletteEsc.bleu
+                        : doublon
+                        ? PaletteEsc.texteSecondaire
                         : Colors.red,
               ),
-              title: Text((l['nom_complet'] as String?)?.isNotEmpty == true
-                  ? l['nom_complet'] as String
-                  : 'Ligne ${l['ligne']}'),
+              title: Text(
+                (l['nom_complet'] as String?)?.isNotEmpty == true
+                    ? l['nom_complet'] as String
+                    : 'Ligne ${l['ligne']}',
+              ),
               subtitle: Text(
                 valide
                     ? 'Sera créé'
                     : doublon
-                        ? 'Doublon : ne sera pas créé'
-                        : erreurs.join(' '),
+                    ? 'Doublon : ne sera pas créé'
+                    : erreurs.join(' '),
               ),
             ),
           );
@@ -448,15 +479,19 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
 
   Widget _buildRapport() {
     final rapport = _rapport!;
-    final erreurs = (rapport['erreurs'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>();
-    final membres = (rapport['membres'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>();
+    final erreurs =
+        (rapport['erreurs'] as List<dynamic>? ?? [])
+            .cast<Map<String, dynamic>>();
+    final membres =
+        (rapport['membres'] as List<dynamic>? ?? [])
+            .cast<Map<String, dynamic>>();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Import terminé',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text(
+          'Import terminé',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -470,29 +505,39 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
         ),
         const SizedBox(height: 12),
         if (membres.isNotEmpty) ...[
-          const Text('Membres créés',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          ...membres.take(20).map((m) => ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(m['full_name'] as String? ?? ''),
-                subtitle: Text(m['matricule'] as String? ?? ''),
-              )),
+          const Text(
+            'Membres créés',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          ...membres
+              .take(20)
+              .map(
+                (m) => ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(m['full_name'] as String? ?? ''),
+                  subtitle: Text(m['matricule'] as String? ?? ''),
+                ),
+              ),
           if (membres.length > 20)
             Text('… et ${pluriel(membres.length - 20, 'autre')}.'),
           const SizedBox(height: 12),
         ],
         if (erreurs.isNotEmpty) ...[
-          const Text('Lignes en erreur',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          ...erreurs.map((e) => ListTile(
-                leading: const Icon(Icons.error_outline, color: Colors.red),
-                title: Text('Ligne ${e['ligne']}'),
-                subtitle: Text(
-                  ((e['erreurs'] as List<dynamic>? ?? [])
-                          .map((x) => x.toString())
-                          .join(' ')),
-                ),
-              )),
+          const Text(
+            'Lignes en erreur',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          ...erreurs.map(
+            (e) => ListTile(
+              leading: const Icon(Icons.error_outline, color: Colors.red),
+              title: Text('Ligne ${e['ligne']}'),
+              subtitle: Text(
+                ((e['erreurs'] as List<dynamic>? ?? [])
+                    .map((x) => x.toString())
+                    .join(' ')),
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
         ],
         FilledButton(

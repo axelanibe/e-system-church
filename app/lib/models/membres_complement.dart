@@ -213,6 +213,44 @@ class Poste {
 /// Catalogue de départ, pas une structure rigide, à valider par Axel, tous
 /// modifiables ensuite par l'administrateur. Mêmes valeurs côté serveur
 /// (`DEPARTEMENTS_DEFAUT` dans `server/src/auth.ts`, pôle en description).
+/// Les 16 départements groupés par pôle, dans l'ordre du catalogue.
+/// Mêmes valeurs côté serveur (`DEPARTEMENTS_DEFAUT`, pôle conservé en
+/// description « Pôle : … » du département).
+const Map<String, List<String>> departementsParPole = {
+  'Spiritualité et ministère': [
+    'Prière et intercession',
+    'Évangélisation et missions',
+    'Formation biblique',
+    'Louange et adoration',
+    'Accompagnement pastoral',
+  ],
+  'Administration et gestion': [
+    'Administration générale',
+    'Finances et comptabilité',
+    'Ressources humaines',
+    'Logistique et patrimoine',
+    'Protocole, accueil et sécurité',
+  ],
+  'Communication et développement': [
+    'Communication et médias',
+    'Informatique et numérique',
+    'Événementiel',
+  ],
+  'Communauté et action sociale': [
+    'Jeunesse et enfants',
+    'Femmes, hommes et familles',
+    'Action sociale et solidarité',
+  ],
+};
+
+/// Pôle du catalogue pour un nom de département, null hors catalogue.
+String? poleDuDepartement(String nom) {
+  for (final entree in departementsParPole.entries) {
+    if (entree.value.contains(nom)) return entree.key;
+  }
+  return null;
+}
+
 const List<String> departementsParDefaut = [
   'Prière et intercession',
   'Évangélisation et missions',
@@ -289,6 +327,60 @@ class Cellule {
         responsableMemberId: json['responsable_member_id'] as String?,
         jourReunion: json['jour_reunion'] as String?,
         heureReunion: json['heure_reunion'] as String?,
+        createdAt: parseDate(json['created_at'] as String?),
+      );
+}
+
+
+/// Affectation d'un membre à un département (`membre_departements`).
+/// Un membre peut servir dans plusieurs départements, en plus de son
+/// département principal porté par sa fiche.
+class MembreDepartement {
+  final String id;
+  final String memberId;
+  final String departementId;
+  final String role;
+  final String statut; // active | terminee
+  final DateTime? createdAt;
+
+  const MembreDepartement({
+    required this.id,
+    required this.memberId,
+    required this.departementId,
+    this.role = 'membre',
+    this.statut = 'active',
+    this.createdAt,
+  });
+
+  factory MembreDepartement.fromJson(Map<String, dynamic> json) =>
+      MembreDepartement(
+        id: json['id'] as String,
+        memberId: json['member_id'] as String,
+        departementId: json['departement_id'] as String,
+        role: json['role'] as String? ?? 'membre',
+        statut: json['statut'] as String? ?? 'active',
+        createdAt: parseDate(json['created_at'] as String?),
+      );
+}
+
+/// Affectation d'un membre à une cellule (`membre_cellules`).
+class MembreCellule {
+  final String id;
+  final String memberId;
+  final String celluleId;
+  final DateTime? createdAt;
+
+  const MembreCellule({
+    required this.id,
+    required this.memberId,
+    required this.celluleId,
+    this.createdAt,
+  });
+
+  factory MembreCellule.fromJson(Map<String, dynamic> json) => MembreCellule(
+        id: json['id'] as String,
+        memberId: json['member_id'] as String,
+        celluleId: json['cellule_id'] as String,
         createdAt: parseDate(json['created_at'] as String?),
       );
 }

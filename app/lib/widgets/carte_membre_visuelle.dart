@@ -60,17 +60,10 @@ class CarteMembreVisuelle extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              PaletteMembre.violetRoyal,
-              PaletteMembre.degradeSecondaire,
-              PaletteMembre.accent,
-            ],
-            stops: [0, 0.55, 1],
-          ),
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc,
+          border: Border.all(color: PaletteEsc.bordure),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
@@ -85,42 +78,56 @@ class CarteMembreVisuelle extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 28,
-                        backgroundColor: Colors.white24,
-                        backgroundImage: member.photoUrl != null
-                            ? NetworkImage(member.photoUrl!)
-                            : null,
-                        child: member.photoUrl == null
-                            ? Text(
-                                member.fullName.isNotEmpty
-                                    ? member.fullName[0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                    fontSize: 23, color: Colors.white),
-                              )
-                            : null,
+                        backgroundColor: PaletteEsc.boutonSecondaire,
+                        backgroundImage:
+                            member.photoUrl != null
+                                ? NetworkImage(member.photoUrl!)
+                                : null,
+                        child:
+                            member.photoUrl == null
+                                ? Text(
+                                  member.fullName.isNotEmpty
+                                      ? member.fullName[0].toUpperCase()
+                                      : '?',
+                                  style: const TextStyle(
+                                    fontSize: 23,
+                                    color: PaletteEsc.texte,
+                                  ),
+                                )
+                                : null,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              member.fullName,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 17),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                member.fullName,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  color: PaletteEsc.texte,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 17,
+                                ),
+                              ),
+                            ),
+                            const Text(
+                              'Tu es un don de Dieu',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                color: PaletteEsc.texteSecondaire,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Matricule : ${member.matricule}',
                               style: AppTheme.styleCode.copyWith(
-                                color: PaletteMembre.or,
+                                color: PaletteEsc.texteSecondaire,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -134,15 +141,13 @@ class CarteMembreVisuelle extends StatelessWidget {
                         height: 40,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: PaletteMembre.violetRoyal,
+                          color: PaletteEsc.surface,
                           borderRadius: BorderRadius.circular(11),
-                          border:
-                              Border.all(color: PaletteMembre.or, width: 2),
                         ),
                         child: const Text(
                           'ESC',
                           style: TextStyle(
-                            color: PaletteMembre.or,
+                            color: PaletteEsc.bleu,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -154,26 +159,26 @@ class CarteMembreVisuelle extends StatelessWidget {
                   if (nomEglise != null)
                     Text(
                       'Église : $nomEglise',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: Colors.white70, fontSize: 12.5),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                      ),
                     ),
                   if (estAnnexe)
                     Text(
                       'Annexe : $nomEglise · ${eglise!.code}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: Colors.white70, fontSize: 12.5),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                      ),
                     ),
                   if (member.createdAt != null)
                     Text(
                       'Membre depuis : ${formatDate(member.createdAt)}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: Colors.white70, fontSize: 12.5),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                      ),
                     ),
                   if (avecStatut) ...[
                     const SizedBox(height: 8),
@@ -190,13 +195,23 @@ class CarteMembreVisuelle extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: PaletteEsc.blanc,
+                          border: Border.all(color: PaletteEsc.bordure),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: QrImageView(
                           data: qrData,
                           version: QrVersions.auto,
                           size: 104,
+                          backgroundColor: PaletteEsc.blanc,
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: PaletteEsc.texte,
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.square,
+                            color: PaletteEsc.texte,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -206,17 +221,17 @@ class CarteMembreVisuelle extends StatelessWidget {
                             children: [
                               TextSpan(
                                 text: 'Code de vérification : ',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                        color: Colors.white70,
-                                        fontSize: 11.5),
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall?.copyWith(
+                                  color: PaletteEsc.texteSecondaire,
+                                  fontSize: 11.5,
+                                ),
                               ),
                               TextSpan(
                                 text: qrData,
                                 style: AppTheme.styleCode.copyWith(
-                                  color: Colors.white,
+                                  color: PaletteEsc.texte,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 11.5,
                                 ),
@@ -230,7 +245,7 @@ class CarteMembreVisuelle extends StatelessWidget {
                 ],
               ),
             ),
-            Container(height: 6, color: PaletteMembre.or),
+            Container(height: 1, color: PaletteEsc.bordure),
           ],
         ),
       ),
@@ -249,12 +264,12 @@ class CarteMembreVisuelle extends StatelessWidget {
     final church = context.read<AppState>().church;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: PaletteMembre.bordure),
+        border: Border.all(color: PaletteEsc.bordure),
         boxShadow: [
           BoxShadow(
-            color: PaletteMembre.violetRoyal.withValues(alpha: 0.16),
+            color: PaletteEsc.texte.withValues(alpha: 0.08),
             blurRadius: 36,
             offset: const Offset(0, 18),
           ),
@@ -268,96 +283,81 @@ class CarteMembreVisuelle extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
             clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  PaletteMembre.violetRoyal,
-                  PaletteMembre.degradeSecondaire,
-                  PaletteMembre.accent,
-                ],
-                stops: [0, 0.55, 1],
-              ),
-            ),
+            decoration: const BoxDecoration(color: PaletteEsc.blanc),
             child: Stack(
               children: [
-                // Lueur or radiale en haut à droite (maquette
-                // pass-head::after) : cercle 150 px, or 0,4 vers
-                // transparent, comme le héros.
-                Positioned(
-                  right: -50,
-                  top: -60,
-                  child: Container(
-                    width: 150,
-                    height: 150,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          PaletteMembre.or.withValues(alpha: 0.4),
-                          PaletteMembre.or.withValues(alpha: 0),
-                        ],
-                        stops: const [0, 0.68],
-                      ),
-                    ),
-                  ),
-                ),
                 Column(
                   children: [
+                    const Text(
+                      'ESC',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Container(
                       width: 58,
                       height: 58,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: PaletteMembre.or,
-                          width: 2,
-                        ),
-                        color: Colors.white.withValues(alpha: 0.12),
-                        image: member.photoUrl != null
-                            ? DecorationImage(
-                                image: NetworkImage(member.photoUrl!),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
+                        border: Border.all(color: PaletteEsc.bordure),
+                        color: PaletteEsc.boutonSecondaire,
+                        image:
+                            member.photoUrl != null
+                                ? DecorationImage(
+                                  image: NetworkImage(member.photoUrl!),
+                                  fit: BoxFit.cover,
+                                )
+                                : null,
                       ),
                       alignment: Alignment.center,
-                      child: member.photoUrl == null
-                          ? Text(
-                              _initiales(member.fullName),
-                              style: const TextStyle(
-                                fontSize: 19,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            )
-                          : null,
+                      child:
+                          member.photoUrl == null
+                              ? Text(
+                                _initiales(member.fullName),
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  color: PaletteEsc.texte,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                              : null,
                     ),
                     const SizedBox(height: 9),
-                    Text(
-                      member.fullName,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        member.fullName,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          color: PaletteEsc.texte,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'Tu es un don de Dieu',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       '${member.matricule}'
                       '${church?.isMere == true ? ' · Église mère' : ''}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -368,8 +368,7 @@ class CarteMembreVisuelle extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
             child: Column(
               children: [
-                if (nomEglise != null)
-                  _lignePass(context, 'Église', nomEglise),
+                if (nomEglise != null) _lignePass(context, 'Église', nomEglise),
                 if (codeEglise != null && codeEglise.isNotEmpty)
                   _lignePass(context, 'Code église', codeEglise),
                 if (member.createdAt != null)
@@ -382,14 +381,23 @@ class CarteMembreVisuelle extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: PaletteMembre.bordure),
+                    color: PaletteEsc.blanc,
+                    border: Border.all(color: PaletteEsc.bordure),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: QrImageView(
                     data: qrData,
                     version: QrVersions.auto,
                     size: 196,
+                    backgroundColor: PaletteEsc.blanc,
+                    eyeStyle: const QrEyeStyle(
+                      eyeShape: QrEyeShape.square,
+                      color: PaletteEsc.texte,
+                    ),
+                    dataModuleStyle: const QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: PaletteEsc.texte,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -397,10 +405,10 @@ class CarteMembreVisuelle extends StatelessWidget {
                   'Code de vérification\n$qrData',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: PaletteMembre.texteSecondaire,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: PaletteEsc.texteSecondaire,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -419,10 +427,10 @@ class CarteMembreVisuelle extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: PaletteMembre.texteSecondaire,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
+              color: PaletteEsc.texteSecondaire,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -432,10 +440,10 @@ class CarteMembreVisuelle extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: PaletteMembre.texte,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
+                color: PaletteEsc.texte,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
             ),
           ),
         ],

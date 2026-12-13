@@ -1,41 +1,104 @@
-import 'dart:async';
-import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/anniversaire.dart';
+import '../config/app_theme.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/liste_avec_fab.dart';
-import '../widgets/dialog_helpers.dart';
-import 'cartes_membres_screen.dart';
-import 'checkin_enfants_screen.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/vitrine_esc.dart';
+import 'departements_screen.dart';
 import 'familles_screen.dart';
+import 'import_membres_screen.dart';
 import 'member_detail_screen.dart';
 import 'member_form_screen.dart';
-import 'import_membres_screen.dart';
 import 'visiteurs_screen.dart';
 
-/// Demande d’onglet pour MembresScreen : onglet cible et numéro de
-/// série, qui change à chaque demande pour que deux demandes du même
-/// onglet soient vues toutes les deux. Le tableau de bord l’utilise :
-/// Présences → Check-in Enfants (5), Membres et Visiteurs → Liste (0).
+/// Demande de segment pour MembresScreen, segment cible et numéro
+/// de série. 0 Tous, 1 Départements, 2 Familles, 3 Cellules.
+/// L'ancien onglet Check-in Enfants, 5, retombe sur Tous, le
+/// check-in va dans Cultes au lot suivant.
 typedef DemandeOngletMembres = ({int onglet, int serie});
 
-/// Membres de mon église, en 6 onglets (maquette Charismatic,
-/// mise en service, 6 déc. 2026) : Liste, Fiche, Familles,
-/// Cellules, Anniversaires, Check-in Enfants. L'onglet Fréquentation a été
-/// retiré (décision d'Axel) : les présences restent suivies depuis
-/// l'écran Présences (pointage de culte) et la fiche de chaque
-/// membre garde sa carte Fréquentation.
-/// Le trésorier ne peut pas créer de membre.
+/// Filtres réels du segment Tous. Fonction, statut et
+/// anniversaire du mois, appliqués sur tous les membres chargés
+/// par pages de 100, compte de résultats exact.
+class FiltresMembres {
+  final String? fonction;
+  final String? statut;
+  final bool anniversaireDuMois;
+
+  const FiltresMembres({
+    this.fonction,
+    this.statut,
+    this.anniversaireDuMois = false,
+  });
+
+  int get compte =>
+      (fonction == null ? 0 : 1) +
+      (statut == null ? 0 : 1) +
+      (anniversaireDuMois ? 1 : 0);
+
+  bool get aucun => compte == 0;
+
+  FiltresMembres copie({
+    String? fonction,
+    bool effacerFonction = false,
+    String? statut,
+    bool effacerStatut = false,
+    bool? anniversaireDuMois,
+  }) {
+    return FiltresMembres(
+      fonction: effacerFonction ? null : (fonction ?? this.fonction),
+      statut: effacerStatut ? null : (statut ?? this.statut),
+      anniversaireDuMois: anniversaireDuMois ?? this.anniversaireDuMois,
+    );
+  }
+
+  bool correspond(Member membre, {DateTime? maintenant}) {
+    if (fonction != null) {
+      final f = membre.fonction?.trim() ?? '';
+      if (fonction == 'Sans fonction') {
+        if (f.isNotEmpty && f != 'Aucun') return false;
+      } else if (f != fonction) {
+        return false;
+      }
+    }
+    if (statut != null) {
+      final ok = switch (statut) {
+        'actif' => membre.status == 'actif' && !membre.estAncien,
+        'nouveau_converti' => membre.status == 'nouveau_converti',
+        'inactif' => membre.status == 'inactif' && !membre.estAncien,
+        'ancien' => membre.estAncien,
+        _ => true,
+      };
+      if (!ok) return false;
+    }
+    if (anniversaireDuMois) {
+      final naissance = DateTime.tryParse(membre.birthDate ?? '');
+      if (naissance == null) return false;
+      if (naissance.month != (maintenant ?? DateTime.now()).month) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+const Map<String, String> _libellesStatuts = {
+  'actif': 'Actif',
+  'nouveau_converti': 'Nouveau converti',
+  'inactif': 'Inactif',
+  'ancien': 'Ancien',
+};
+
+/// Membres, lot 3. Quatre segments, Tous, Départements, Familles,
+/// Cellules. Même structure mère et annexe, isolation par
+/// l'église de la session, lecture seule préservée. Check-in
+/// Enfants, Anniversaires, Cartes et Importer ne sont plus des
+/// sous onglets.
 class MembresScreen extends StatefulWidget {
-  /// Demande d’onglet venue de l’extérieur (tableau de bord) : quand
-  /// elle change, l’écran bascule sur l’onglet demandé.
   final ValueNotifier<DemandeOngletMembres?>? demandeOnglet;
 
   const MembresScreen({super.key, this.demandeOnglet});
@@ -44,928 +107,382 @@ class MembresScreen extends StatefulWidget {
   State<MembresScreen> createState() => _MembresScreenState();
 }
 
-class _MembresScreenState extends State<MembresScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-  int _tabIndex = 0;
+class _MembresScreenState extends State<MembresScreen> {
+  int _segment = 0;
+  DonneesMembres? _donnees;
+  String? _erreur;
+  bool _chargement = true;
 
-  final _searchController = TextEditingController();
-  Timer? _debounce;
-  String _query = '';
-
-  /// Recherche tapée, appliquée tout de suite sur la page déjà chargée :
-  /// l'API pagine à 50, le filtre local ne remplace donc pas l'appel
-  /// serveur, il donne seulement un retour immédiat en attendant.
-  String _filtreLocal = '';
-
-  /// Pastille active : 'tous', 'anciens' ou 'nouveaux' (maquette,
-  /// écran 1). Seule « Nouveaux » a un filtre serveur
-  /// ('nouveau_converti') ; « Anciens » filtre côté client, sur la
-  /// page déjà chargée, avec la même réserve de pagination à 50 que
-  /// la recherche locale.
-  String _pastille = 'tous';
-
-  /// Liste paginée (50 par page, maquette) : membres chargés,
-  /// total serveur, chargement de la suite (« Afficher plus »).
-  static const int _limitePage = 50;
-  List<Member> _membres = [];
-  int _total = 0;
-  bool _chargementListe = true;
-  bool _chargementSuite = false;
-  String? _erreurListe;
-
-  /// Membre choisi dans l'onglet Fiche, pour « Voir la carte ».
-  Member? _membreFiche;
-
-  late Future<List<Anniversaire>> _anniversairesFuture;
-  late Future<MemberPage> _membresFicheFuture;
+  final _recherche = TextEditingController();
+  String _requete = '';
+  FiltresMembres _filtres = const FiltresMembres();
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
-    _tabController.addListener(() {
-      final i = _tabController.index;
-      if (i != _tabIndex) setState(() => _tabIndex = i);
-    });
-    // Demande d’onglet (tableau de bord) : appliquée dès la création
-    // — la demande part avant la bascule d’onglet — puis à chaque
-    // changement tant que l’écran est monté.
-    widget.demandeOnglet?.addListener(_appliquerDemandeOnglet);
-    _appliquerDemandeOnglet();
-    final api = context.read<AppState>().api;
-    _chargerListe();
-    _anniversairesFuture = api.getAnniversaires(jours: 30);
-    _membresFicheFuture = api.getMembers();
+    widget.demandeOnglet?.addListener(_appliquerDemande);
+    _appliquerDemande();
+    _charger();
   }
 
   @override
   void dispose() {
-    widget.demandeOnglet?.removeListener(_appliquerDemandeOnglet);
-    _tabController.dispose();
-    _searchController.dispose();
-    _debounce?.cancel();
+    widget.demandeOnglet?.removeListener(_appliquerDemande);
+    _recherche.dispose();
     super.dispose();
   }
 
-  /// Bascule sur l’onglet demandé, s’il diffère de l’onglet courant.
-  void _appliquerDemandeOnglet() {
+  void _appliquerDemande() {
     final demande = widget.demandeOnglet?.value;
     if (demande == null) return;
-    final onglet = demande.onglet.clamp(0, 5);
-    if (onglet != _tabController.index) _tabController.animateTo(onglet);
-  }
-
-  /// Charge la liste paginée (50 par page) : première page ou
-  /// suite (« Afficher plus »), avec la recherche et la pastille
-  /// courantes.
-  Future<void> _chargerListe({bool suite = false}) async {
-    if (suite) {
-      setState(() => _chargementSuite = true);
+    final segment = demande.onglet.clamp(0, 3);
+    if (segment != _segment && mounted) {
+      setState(() => _segment = segment);
     } else {
-      setState(() {
-        _chargementListe = true;
-        _erreurListe = null;
-      });
-    }
-    try {
-      final page = await context.read<AppState>().api.getMembers(
-        q: _query.isEmpty ? null : _query,
-        status: _pastille == 'nouveaux' ? 'nouveau_converti' : null,
-        limit: _limitePage,
-        offset: suite ? _membres.length : 0,
-      );
-      if (!mounted) return;
-      setState(() {
-        _total = page.total;
-        _membres =
-            suite ? [..._membres, ...page.membres] : page.membres;
-        _chargementListe = false;
-        _chargementSuite = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _erreurListe = e.toString();
-        _chargementListe = false;
-        _chargementSuite = false;
-      });
+      _segment = segment;
     }
   }
 
-  void _refresh() {
-    _chargerListe();
-  }
-
-  void _refreshAnniversaires() {
-    setState(
-      () =>
-          _anniversairesFuture = context.read<AppState>().api.getAnniversaires(
-            jours: 30,
-          ),
-    );
-  }
-
-  Future<void> _deleteMember(Member member) async {
-    final confirmed = await confirmDelete(
-      context,
-      'Supprimer définitivement le membre « ${member.fullName} » (${member.matricule}) ?',
-    );
-    if (!confirmed) return;
-    if (!mounted) return;
-    try {
-      await context.read<AppState>().api.deleteMember(member.id);
-      if (mounted) showSuccess(context, 'Membre supprimé.');
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  void _onSearchChanged(String value) {
-    // Retour immédiat : on filtre d'abord la page déjà chargée, puis
-    // l'appel serveur (temporisé) apporte les résultats complets.
-    setState(() => _filtreLocal = value.trim());
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      setState(() => _query = value.trim());
-      _chargerListe();
+  Future<void> _charger() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
     });
-  }
-
-  bool _correspondRecherche(Member m) {
-    final q = _filtreLocal.toLowerCase();
-    if (q.isEmpty) return true;
-    return m.fullName.toLowerCase().contains(q) ||
-        m.matricule.toLowerCase().contains(q);
-  }
-
-  bool _correspondPastille(Member m) {
-    switch (_pastille) {
-      case 'anciens':
-        // « Anciens » (maquette, écran 1) : membres établis, ni
-        // nouveaux convertis ni sympathisants.
-        return m.status != 'nouveau_converti' &&
-            m.statutRiche != 'sympathisant';
-      default:
-        return true;
+    try {
+      final donnees = await chargerDonneesMembres(context.read<AppState>().api);
+      if (!mounted) return;
+      setState(() {
+        _donnees = donnees;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e.toString();
+        _chargement = false;
+      });
     }
   }
 
-  Future<void> _openForm() async {
-    final created = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const MemberFormScreen()));
-    if (created == true && mounted) {
-      showSuccess(context, 'Membre ajouté.');
-      _refresh();
-    }
-  }
-
-  Future<void> _openImport() async {
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ImportMembresScreen()),
-    );
-    if (changed == true && mounted) {
-      showSuccess(context, 'Import terminé.');
-      _refresh();
-    }
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'actif':
-        return PaletteAdmin.vert;
-      case 'nouveau_converti':
-        return PaletteAdmin.or;
-      case 'inactif':
-        return Colors.grey;
-      case 'ancien':
-        return PaletteAdmin.or;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  /// Initiales du membre (2 lettres, maquette) : première lettre du
-  /// prénom et du nom, ou 2 premières lettres si un seul mot.
-  String _initiales(String nomComplet) {
-    final parties =
-        nomComplet
-            .trim()
-            .split(RegExp(r'\s+'))
-            .where((e) => e.isNotEmpty)
-            .toList();
-    if (parties.isEmpty) return '?';
-    if (parties.length == 1) {
-      final mot = parties.first;
-      return mot.length >= 2
-          ? mot.substring(0, 2).toUpperCase()
-          : mot.toUpperCase();
-    }
-    return (parties.first[0] + parties.last[0]).toUpperCase();
-  }
-
-  /// Fonction à afficher dans la ligne, seulement si le membre en a
-  /// une (« Aucun » veut dire sans fonction précise).
-  String? _fonctionTexte(Member member) {
-    final f = member.fonction?.trim() ?? '';
-    if (f.isEmpty || f == 'Aucun') return null;
-    return f;
-  }
-
-  /// État vide de l'onglet Liste (maquette écran 1) : quand aucun
-  /// membre n'est enregistré du tout, titre, sous-texte et bouton
-  /// « + Enregistrer un membre » (même formulaire que « + Nouveau »). Avec un
-  /// filtre ou une recherche actifs, simple message d'absence de
-  /// résultat.
-  Widget _etatVideListe({required AppState state, required bool vraimentVide}) {
-    if (!vraimentVide) {
-      return EmptyState(
-        icone: const IconeLucide(nom: 'users'),
-        message:
-            _filtreLocal.isNotEmpty || _query.isNotEmpty
-                ? 'Aucun membre ne correspond à « ${_filtreLocal.isNotEmpty ? _filtreLocal : _query} ».'
-                : 'Aucun membre enregistré',
-      );
-    }
-    return Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const IconeLucide(
-                nom: 'users',
-                taille: 26,
-                couleur: PaletteAdmin.violet,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Aucun membre enregistré',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: PaletteAdmin.violet,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'La liste se remplira dès la première inscription.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: PaletteAdmin.violet.withValues(alpha: 0.7),
-                ),
-              ),
-              if (state.canManageMembers) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _openForm,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: PaletteAdmin.violet,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      '+ Enregistrer un membre',
-                      style: TextStyle(fontSize: 13.5),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Onglet Liste : recherche, boutons, pastilles, compteur,
-  /// liste paginée (« Afficher plus »). La carte
-  /// anniversaires a déménagé dans l'onglet Anniversaires.
-  Widget _listeTab(AppState state) {
+  List<Member> get _membresFiltres {
+    final donnees = _donnees;
+    if (donnees == null) return const [];
     final membres =
-        _membres
-            .where(_correspondRecherche)
-            .where(_correspondPastille)
-            .toList();
-    // Pastilles et compteur masqués tant que la liste est vide
-    // (maquette) : aucun membre enregistré, aucune recherche,
-    // aucune pastille active. Dès qu'un filtre ou une recherche
-    // est actif, ils restent visibles pour revenir en arrière.
-    final montrerPastilles =
-        _total > 0 ||
-        _query.isNotEmpty ||
-        _filtreLocal.isNotEmpty ||
-        _pastille != 'tous';
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          // Recherche + « + Nouveau » + menu « ⋯ » (maquette) :
-          // Importer, Cartes et Visiteurs sont groupés dans le menu,
-          // un seul bouton icône à côté du champ. Le bouton ESC est
-          // déjà dans l'en-tête clair de la coque.
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: _onSearchChanged,
-                  decoration: const InputDecoration(
-                    labelText: 'Rechercher…',
-                    // Conteneur fixe 48 px (correction web27) : le
-                    // préfixe impose 48 px minimum à son enfant, ce
-                    // qui gonflait la loupe à 48 px. Le conteneur
-                    // recentre le SVG à 16 px.
-                    prefixIcon: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: IconeLucide(nom: 'search', taille: 16),
-                      ),
-                    ),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              if (state.canManageMembers) ...[
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _openForm,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteAdmin.violet,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    '+ Nouveau',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
-                ),
-              ],
-              if (state.isAdmin || state.canManageMembers) ...[
-                const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert),
-                  tooltip: 'Plus',
-                  onSelected: (choix) {
-                    if (choix == 'importer') {
-                      _openImport();
-                    } else if (choix == 'cartes') {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const CartesMembresScreen(),
-                        ),
-                      );
-                    } else if (choix == 'visiteurs') {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const VisiteursScreen(),
-                        ),
-                      );
-                    }
-                  },
-                  itemBuilder:
-                      (context) => [
-                        if (state.isAdmin) ...[
-                          const PopupMenuItem(
-                            value: 'importer',
-                            child: Text('Importer'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'cartes',
-                            child: Text('Cartes'),
-                          ),
-                        ],
-                        if (state.canManageMembers)
-                          const PopupMenuItem(
-                            value: 'visiteurs',
-                            child: Text('Visiteurs'),
-                          ),
-                      ],
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (_chargementListe)
-          const Expanded(child: AppLoading())
-        else if (_erreurListe != null)
-          Expanded(
-            child: AppError(message: _erreurListe!, onRetry: _refresh),
-          )
-        else
-          Expanded(
-            child: Column(
-              children: [
-                if (montrerPastilles)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          pluriel(_total, 'membre'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: PaletteAdmin.violet,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        // Pastilles en défilement horizontal (maquette
-                        // de refonte) : fini l'empilement de boutons,
-                        // les pastilles défilent.
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final entry
-                                  in <String, String>{
-                                    'Tous': 'tous',
-                                    'Anciens': 'anciens',
-                                    'Récents': 'nouveaux',
-                                  }.entries) ...[
-                                ChoiceChip(
-                                  label: Text(
-                                    entry.key,
-                                    style: const TextStyle(fontSize: 12.5),
-                                  ),
-                                  selected: _pastille == entry.value,
-                                  onSelected: (_) {
-                                    setState(
-                                      () => _pastille = entry.value,
-                                    );
-                                    _chargerListe();
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child:
-                      membres.isEmpty
-                          ? _etatVideListe(
-                            state: state,
-                            vraimentVide:
-                                _total == 0 &&
-                                _query.isEmpty &&
-                                _filtreLocal.isEmpty &&
-                                _pastille == 'tous',
-                          )
-                          : ListeAvecFab(
-                            child: RefreshIndicator(
-                              onRefresh: () async => _refresh(),
-                              child: ListView.builder(
-                                itemCount: membres.length,
-                                itemBuilder: (context, index) {
-                                  final member = membres[index];
-                                  final fonction = _fonctionTexte(member);
-                                  return ListTile(
-                                    leading: CircleAvatar(
-                                      child: Text(
-                                        _initiales(member.fullName),
-                                      ),
-                                    ),
-                                    title: Text(member.fullName),
-                                    subtitle: Text(
-                                      '${member.matricule}'
-                                      '${fonction != null ? ' · $fonction' : ''}'
-                                      ' · ${member.department ?? '—'}',
-                                    ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        StatusChip(
-                                          label: member.statutAffiche,
-                                          color: _statusColor(
-                                            member.estAncien
-                                                ? 'ancien'
-                                                : member.status,
-                                          ),
-                                        ),
-                                        if (state.canManageMembers)
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.delete_outline,
-                                            ),
-                                            tooltip: 'Supprimer',
-                                            onPressed:
-                                                () => _deleteMember(member),
-                                          ),
-                                      ],
-                                    ),
-                                    onTap: () async {
-                                      final changed = await Navigator.of(
-                                        context,
-                                      ).push<bool>(
-                                        MaterialPageRoute(
-                                          builder:
-                                              (_) => MemberDetailScreen(
-                                                member: member,
-                                              ),
-                                        ),
-                                      );
-                                      if (changed == true && mounted) {
-                                        _refresh();
-                                      }
-                                    },
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                ),
-                // Pagination (maquette) : « Affichage N sur N » et
-                // « Afficher plus », tant que tout n'est pas chargé.
-                if (_membres.length < _total)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: Column(
-                      children: [
-                        Text(
-                          'Affichage ${_membres.length} sur $_total',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: PaletteAdmin.texteAttenue,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            onPressed:
-                                _chargementSuite
-                                    ? null
-                                    : () => _chargerListe(suite: true),
-                            child:
-                                _chargementSuite
-                                    ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                    : const Text(
-                                      'Afficher plus',
-                                      style: TextStyle(fontSize: 13.5),
-                                    ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
+        donnees.membres.where((m) {
+            if (_requete.isNotEmpty &&
+                !m.fullName.toLowerCase().contains(_requete) &&
+                !m.matricule.toLowerCase().contains(_requete)) {
+              return false;
+            }
+            return _filtres.correspond(m);
+          }).toList()
+          ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    return membres;
   }
 
-  /// Onglet Fiche : choisir un membre, puis « Voir la carte »
-  /// ouvre sa carte seule (MemberDetailScreen, carteSeule).
-  Widget _ficheTab() {
-    return FutureBuilder<MemberPage>(
-      future: _membresFicheFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry:
-                () => setState(
-                  () =>
-                      _membresFicheFuture =
-                          context.read<AppState>().api.getMembers(),
-                ),
-          );
-        }
-        final membres = snapshot.data!.membres;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SectionTitle(title: 'Fiche d’un membre'),
-              DropdownButtonFormField<Member>(
-                isExpanded: true,
-                initialValue: _membreFiche,
-                decoration: const InputDecoration(
-                  labelText: 'Choisir un membre',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                items:
-                    membres
-                        .map(
-                          (m) => DropdownMenuItem<Member>(
-                            value: m,
-                            child: Text(
-                              '${m.fullName} (${m.matricule})',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                onChanged: (m) => setState(() => _membreFiche = m),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed:
-                      _membreFiche == null
-                          ? null
-                          : () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder:
-                                    (_) => MemberDetailScreen(
-                                      member: _membreFiche!,
-                                      carteSeule: true,
-                                    ),
-                              ),
-                            );
-                          },
-                  child: const Text(
-                    'Voir la carte',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
+  List<String> get _fonctionsProposees {
+    final donnees = _donnees;
+    if (donnees == null) return const [];
+    final noms =
+        <String>{
+            for (final f in donnees.fonctions)
+              if (f.nom.trim().isNotEmpty && f.nom.trim() != 'Aucun')
+                f.nom.trim(),
+            for (final m in donnees.membres)
+              if ((m.fonction ?? '').trim().isNotEmpty &&
+                  m.fonction!.trim() != 'Aucun')
+                m.fonction!.trim(),
+          }.toList()
+          ..sort();
+    return [...noms, 'Sans fonction'];
+  }
+
+  Future<void> _ouvrirFiltres() async {
+    var brouillon = _filtres;
+    final fonctions = _fonctionsProposees;
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Filtres',
+      libelleBouton: 'Appliquer',
+      onBouton: () {
+        setState(() => _filtres = brouillon);
+        Navigator.of(context).pop();
       },
-    );
-  }
-
-  /// Onglet Cellules (maquette, écran 1) : il n’existe aucune
-  /// notion de cellule dans le code — ni table, ni route, ni modèle.
-  /// La seule occurrence du mot est l’étape pastorale
-  /// « intégration en cellule » (parcours pastoral), qui n’est pas
-  /// une cellule listable. Les départements existent, mais ce sont
-  /// des ministères, pas des cellules de maison : on ne les liste
-  /// pas ici sous un faux nom. État vide honnête de la maquette.
-  Widget _cellulesTab() {
-    return const SingleChildScrollView(
-      padding: EdgeInsets.all(24),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Maquette ESC (T2 icônes) : SVG accueil pour l'état
-            // vide « Aucune cellule. ».
-            IconeLucide(
-              nom: 'home',
-              taille: 26,
-              couleur: PaletteAdmin.violet,
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Aucune cellule.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: PaletteAdmin.violet,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Les cellules de maison et groupes de proximité apparaîtront ici.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: PaletteAdmin.violet),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Onglet Anniversaires : la liste des anniversaires 30 jours
-  /// (même Future, mêmes items que l'ancienne carte au-dessus de la
-  /// liste), en plein onglet.
-  Widget _anniversairesTab() {
-    return FutureBuilder<List<Anniversaire>>(
-      future: _anniversairesFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry: _refreshAnniversaires,
-          );
-        }
-        final items = snapshot.data!;
-        if (items.isEmpty) {
-          // Maquette ESC (T2 icônes) : icône Lucide « cake » pour
-          // l'état vide « Aucun anniversaire proche ».
-          return const EmptyState(
-            icone: IconeLucide(nom: 'cake', taille: 26),
-            message: 'Aucun anniversaire proche',
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Row(
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setStateFeuille) {
+            Widget section(String titre, List<Widget> puces) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const IconeLucide(nom: 'cake'),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Anniversaires proches (30 jours)',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  TitreSectionEsc(titre: titre),
+                  Wrap(spacing: 8, runSpacing: 8, children: puces),
                 ],
-              ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async => _refreshAnniversaires(),
-                child: ListView.builder(
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final a = items[index];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        child: Text(
-                          a.fullName.isNotEmpty
-                              ? a.fullName[0].toUpperCase()
-                              : '?',
-                        ),
-                      ),
-                      title: Text(a.fullName),
-                      subtitle: Text('${a.matricule} · ${a.ageAtteint} ans'),
-                      trailing: Text(
-                        a.joursRestants == 0
-                            ? "Aujourd'hui"
-                            : 'dans ${a.joursRestants} j',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      onTap: () async {
-                        try {
-                          final membre = await context
-                              .read<AppState>()
-                              .api
-                              .getMember(a.id);
-                          if (!context.mounted) return;
-                          final changed = await Navigator.of(
-                            context,
-                          ).push<bool>(
-                            MaterialPageRoute(
-                              builder:
-                                  (_) => MemberDetailScreen(member: membre),
-                            ),
-                          );
-                          if (changed == true && mounted) _refresh();
-                        } catch (e) {
-                          if (context.mounted) showApiError(context, e);
-                        }
-                      },
-                    );
-                  },
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {
+                      setStateFeuille(() => brouillon = const FiltresMembres());
+                    },
+                    child: const Text('Effacer tout'),
+                  ),
                 ),
+                section('Fonction', [
+                  for (final fonction in fonctions)
+                    PastilleEsc(
+                      libelle: fonction,
+                      choisie: brouillon.fonction == fonction,
+                      onTap: () {
+                        setStateFeuille(() {
+                          brouillon =
+                              brouillon.fonction == fonction
+                                  ? brouillon.copie(effacerFonction: true)
+                                  : brouillon.copie(fonction: fonction);
+                        });
+                      },
+                    ),
+                ]),
+                section('Statut', [
+                  for (final entree in _libellesStatuts.entries)
+                    PastilleEsc(
+                      libelle: entree.value,
+                      choisie: brouillon.statut == entree.key,
+                      onTap: () {
+                        setStateFeuille(() {
+                          brouillon =
+                              brouillon.statut == entree.key
+                                  ? brouillon.copie(effacerStatut: true)
+                                  : brouillon.copie(statut: entree.key);
+                        });
+                      },
+                    ),
+                ]),
+                section('Anniversaire du mois', [
+                  PastilleEsc(
+                    libelle: 'Anniversaires du mois',
+                    choisie: brouillon.anniversaireDuMois,
+                    onTap: () {
+                      setStateFeuille(() {
+                        brouillon = brouillon.copie(
+                          anniversaireDuMois: !brouillon.anniversaireDuMois,
+                        );
+                      });
+                    },
+                  ),
+                ]),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _ouvrirPlus(AppState state) async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Membres',
+      builder: (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (state.canManageMembers)
+              LignePlateEsc(
+                icone: 'user-check',
+                titre: 'Créer un membre',
+                onTap: () => Navigator.of(sheetContext).pop('creer'),
               ),
-            ),
+            if (state.isAdmin && !state.lectureSeule)
+              LignePlateEsc(
+                icone: 'download',
+                titre: 'Importer',
+                sousTitre: 'Importer des membres depuis un fichier',
+                onTap: () => Navigator.of(sheetContext).pop('importer'),
+              ),
+            if (state.canManageMembers)
+              LignePlateEsc(
+                icone: 'users',
+                titre: 'Visiteurs',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('visiteurs'),
+              ),
           ],
         );
       },
     );
+    if (!mounted || choix == null) return;
+    if (choix == 'creer') {
+      final cree = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute(builder: (_) => const MemberFormScreen()));
+      if (cree == true && mounted) {
+        showSuccess(context, 'Membre ajouté.');
+        await _charger();
+      }
+    } else if (choix == 'importer') {
+      final change = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const ImportMembresScreen()),
+      );
+      if (change == true && mounted) {
+        showSuccess(context, 'Import terminé.');
+        await _charger();
+      }
+    } else if (choix == 'visiteurs') {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const VisiteursScreen()));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-
+    final donnees = _donnees;
     return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Titre dans le contenu (point 1) : l'en-tête clair ne
-          // montre plus de titre. Sous-titre pleine largeur, jamais
-          // coupé (ni maxLines ni points de suspension).
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Membres et familles',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: PaletteAdmin.violet,
-                  ),
+                TitreEcranMembres(
+                  titre: 'Membres',
+                  tooltipPlus: 'Créer ou importer',
+                  onPlus:
+                      _segment == 0 &&
+                              (state.canManageMembers ||
+                                  (state.isAdmin && !state.lectureSeule))
+                          ? () => _ouvrirPlus(state)
+                          : null,
                 ),
-                SizedBox(height: 2),
-                Text(
-                  'Registre des membres et des familles.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: PaletteAdmin.texteAttenue,
-                  ),
+                const SizedBox(height: 16),
+                SegmentsEsc(
+                  libelles: const [
+                    'Tous',
+                    'Départements',
+                    'Familles',
+                    'Cellules',
+                  ],
+                  index: _segment,
+                  onChanged: (i) => setState(() => _segment = i),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          // Onglets style maquette : fond #F3EEFA, onglet
-          // sélectionné fond blanc avec texte violet et ombre,
-          // défilant sur téléphone étroit. Alignement à gauche
-          // explicite (correction web27) : l'alignement par défaut
-          // (startOffset) décalait la rangée à droite. Le premier
-          // onglet s'aligne sur le bord du contenu (16 px).
-          Container(
-            color: PaletteAdmin.surfaceDouce,
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-            child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicator: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              dividerColor: Colors.transparent,
-              labelColor: PaletteAdmin.violet,
-              labelStyle: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 12.5,
-              ),
-              unselectedLabelColor: PaletteAdmin.violet.withValues(
-                alpha: 0.6,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 12.5,
-              ),
-              tabs: const [
-                Tab(text: 'Liste'),
-                Tab(text: 'Fiche'),
-                Tab(text: 'Familles'),
-                Tab(text: 'Cellules'),
-                Tab(text: 'Anniversaires'),
-                Tab(text: 'Check-in Enfants'),
-              ],
-            ),
+          Expanded(child: _segmentContenu(state, donnees)),
+        ],
+      ),
+    );
+  }
+
+  Widget _segmentContenu(AppState state, DonneesMembres? donnees) {
+    if (_chargement) return const AppLoading();
+    if (_erreur != null) return AppError(message: _erreur!, onRetry: _charger);
+    final chargees = donnees!;
+    return switch (_segment) {
+      1 => DepartementsSegment(donnees: chargees, onChangement: _charger),
+      2 => FamillesSegment(donnees: chargees, onChangement: _charger),
+      3 => CellulesSegment(donnees: chargees, onChangement: _charger),
+      _ => _tous(state, chargees),
+    };
+  }
+
+  Widget _tous(AppState state, DonneesMembres donnees) {
+    final membres = _membresFiltres;
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          RecherchePiluleEsc(
+            controller: _recherche,
+            hint: 'Rechercher un membre',
+            filtresActifs: _filtres.compte,
+            onFiltre: _ouvrirFiltres,
+            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
           ),
-          // Retour vers Liste (maquette, 6 déc. 2026) : visible dès
-          // qu'on quitte l'onglet Liste, il y revient.
-          if (_tabIndex != 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: LigneRetour(
-                onPressed: () => _tabController.animateTo(0),
-              ),
-            ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
+          if (!_filtres.aucun) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                _listeTab(state),
-                _ficheTab(),
-                // Familles sans boutons de création (maquette écran
-                // 1) : la création se fait dans l'écran Départements.
-                const FamillesScreen(masquerCreation: true),
-                _cellulesTab(),
-                _anniversairesTab(),
-                const CheckinEnfantsScreen(),
+                if (_filtres.fonction != null)
+                  PastilleEsc(
+                    libelle: _filtres.fonction!,
+                    choisie: true,
+                    onRetirer: () {
+                      setState(
+                        () => _filtres = _filtres.copie(effacerFonction: true),
+                      );
+                    },
+                  ),
+                if (_filtres.statut != null)
+                  PastilleEsc(
+                    libelle: _libellesStatuts[_filtres.statut!]!,
+                    choisie: true,
+                    onRetirer: () {
+                      setState(
+                        () => _filtres = _filtres.copie(effacerStatut: true),
+                      );
+                    },
+                  ),
+                if (_filtres.anniversaireDuMois)
+                  PastilleEsc(
+                    libelle: 'Anniversaires du mois',
+                    choisie: true,
+                    onRetirer: () {
+                      setState(
+                        () =>
+                            _filtres = _filtres.copie(
+                              anniversaireDuMois: false,
+                            ),
+                      );
+                    },
+                  ),
               ],
             ),
+          ],
+          const SizedBox(height: 16),
+          Text(
+            pluriel(membres.length, 'membre'),
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              color: PaletteEsc.texteSecondaire,
+            ),
           ),
+          const SizedBox(height: 8),
+          if (membres.isEmpty)
+            EtatVideEsc(
+              message:
+                  donnees.membres.isEmpty
+                      ? 'Aucun membre enregistré.'
+                      : 'Aucun membre ne correspond à la recherche.',
+            )
+          else
+            for (var i = 0; i < membres.length; i++)
+              LigneMembreEsc(
+                membre: membres[i],
+                separateur: i < membres.length - 1,
+                onTap: () async {
+                  final change = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => MemberDetailScreen(member: membres[i]),
+                    ),
+                  );
+                  if (change == true && mounted) await _charger();
+                },
+              ),
         ],
       ),
     );

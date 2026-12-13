@@ -2,29 +2,123 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
-import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/common_widgets.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/vitrine_esc.dart';
 import 'departement_detail_screen.dart';
-import 'enfants_screen.dart';
-import 'familles_screen.dart';
 
-/// Départements de l'église, en 4 onglets (maquette Charismatic,
-/// mise en service, 6 déc. 2026) : Liste (les 16 départements du
-/// catalogue validé, cliquables, avec le nombre de membres, qui
-/// ouvrent la fiche du département), Familles, Cellules,
-/// Enfants & jeunesse. Les onglets Familles et Cellules réutilisent
-/// FamillesScreen, avec les boutons de création affichés ici.
-/// L'onglet Enfants & jeunesse reste tel quel.
-///
-/// Les 16 départements sont un catalogue validé et fixe : l'interface
-/// de gestion (créer, renommer, supprimer) a été retirée de cet écran.
-/// L'onglet Budgets est retiré aussi : la création de budget relève
-/// de l'écran 28, un seul accès aux budgets. Le titre
-/// « Départements », le logo ESC et le bouton de menu sont déjà dans
-/// l'en-tête clair de la coque (HomeScreen), on ne les duplique pas
-/// ici : pas d'AppBar propre.
+/// Segment Départements du lot 3. Seize départements groupés par
+/// quatre pôles, recherche pilule grise, lignes plates. Nom,
+/// responsable réel ou vide honnête, nombre de membres réel,
+/// prochain service réel ou rien. Aucun flottant, aucun bleu.
+class DepartementsSegment extends StatefulWidget {
+  final DonneesMembres donnees;
+  final VoidCallback onChangement;
+
+  const DepartementsSegment({
+    super.key,
+    required this.donnees,
+    required this.onChangement,
+  });
+
+  @override
+  State<DepartementsSegment> createState() => _DepartementsSegmentState();
+}
+
+class _DepartementsSegmentState extends State<DepartementsSegment> {
+  final _recherche = TextEditingController();
+  String _requete = '';
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final donnees = widget.donnees;
+    final vues =
+        departementsFusionnes(donnees.departements)
+            .where(
+              (vue) =>
+                  _requete.isEmpty ||
+                  vue.nom.toLowerCase().contains(_requete) ||
+                  vue.pole.toLowerCase().contains(_requete),
+            )
+            .toList();
+    final poles = <String>[];
+    for (final vue in vues) {
+      if (!poles.contains(vue.pole)) poles.add(vue.pole);
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        RecherchePiluleEsc(
+          controller: _recherche,
+          hint: 'Rechercher un département',
+          onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
+        ),
+        if (vues.isEmpty) ...[
+          const SizedBox(height: 24),
+          const EtatVideEsc(
+            message: 'Aucun département ne correspond à la recherche.',
+          ),
+        ],
+        for (final pole in poles) ...[
+          TitreSectionEsc(titre: pole),
+          for (final vue in vues.where((v) => v.pole == pole))
+            _ligne(context, donnees, vue),
+        ],
+      ],
+    );
+  }
+
+  Widget _ligne(
+    BuildContext context,
+    DonneesMembres donnees,
+    DepartementVue vue,
+  ) {
+    final membres = membresDuDepartement(donnees, vue);
+    final responsable = donnees.nomMembre(vue.responsableMemberId);
+    final prochain = prochainService(donnees, vue);
+    final index = departementsFusionnes(
+      donnees.departements,
+    ).indexWhere((v) => v.nom == vue.nom);
+    final code = 'D-${(index + 1).toString().padLeft(2, '0')}';
+    return LignePlateEsc(
+      icone: 'users-round',
+      titre: vue.nom,
+      sousTitre: [
+        if (responsable != null)
+          'Responsable : $responsable'
+        else
+          'Sans responsable désigné',
+        pluriel(membres.length, 'membre'),
+        if (prochain != null)
+          'Prochain service le ${dateSeuleLisible(prochain)}',
+      ].join(' · '),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder:
+                (_) => DepartementDetailScreen(
+                  departement: vue.nom,
+                  code: code,
+                  donnees: donnees,
+                  onChangement: widget.onChangement,
+                ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Écran Départements poussé, même segment, retour visible. Le
+/// Menu ne le propose plus, les départements vivent dans Membres.
 class DepartementsScreen extends StatefulWidget {
   const DepartementsScreen({super.key});
 
@@ -32,221 +126,47 @@ class DepartementsScreen extends StatefulWidget {
   State<DepartementsScreen> createState() => _DepartementsScreenState();
 }
 
-class _DepartementsScreenState extends State<DepartementsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-  int _tabIndex = 0;
+class _DepartementsScreenState extends State<DepartementsScreen> {
+  late Future<DonneesMembres> _future;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _tabController.addListener(() {
-      if (_tabIndex != _tabController.index) {
-        setState(() => _tabIndex = _tabController.index);
-      }
+    _future = chargerDonneesMembres(context.read<AppState>().api);
+  }
+
+  void _rafraichir() {
+    setState(() {
+      _future = chargerDonneesMembres(context.read<AppState>().api);
     });
   }
 
   @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      body: Column(
-        children: [
-          // Bandeau (même style que MembresScreen) : 4 onglets,
-          // indicateur du thème, défilant sur téléphone étroit.
-          // Le retour est ici : l'écran n'a pas d'AppBar propre,
-          // il est poussé depuis la grille Services.
-          Container(
-            color: PaletteAdmin.surfaceDouce,
-            child: Row(
-              children: [
-                const BackButton(color: PaletteAdmin.violet),
-                Expanded(
-                  child: TabBar(
-                    controller: _tabController,
-                    isScrollable: true,
-                    labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
-                    ),
-                    unselectedLabelStyle: const TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13.5,
-                    ),
-                    tabs: const [
-                      Tab(text: 'Liste'),
-                      Tab(text: 'Familles'),
-                      Tab(text: 'Cellules'),
-                      Tab(text: 'Enfants & jeunesse'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Sous-titre retiré (correction web27) : il répétait les
-          // onglets, trop d'écritures en haut.
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: const [
-                // 1er onglet : les 16 départements, cliquables.
-                _ListeDepartements(),
-                // 2e onglet : Familles, avec le bouton « + Famille ».
-                FamillesScreen(ongletUnique: 0),
-                // 3e onglet : Cellules, avec le bouton « + Cellule ».
-                FamillesScreen(ongletUnique: 1),
-                // 4e onglet : « Enfants & jeunesse », déplacé de
-                // Familles (maquette).
-                EnfantsScreen(sansAppBar: true),
-              ],
-            ),
-          ),
-        ],
-      ),
-      // Pas de FAB propre : FamillesScreen apporte le sien sur les
-      // onglets Familles et Cellules, EnfantsScreen sur le sien.
-    ));
-  }
-}
-
-/// Liste des 16 départements du catalogue validé : chaque ligne
-/// est un bouton avec le nombre de membres, qui ouvre la fiche
-/// du département. Les compteurs viennent d’un seul appel
-/// (100 membres au maximum, plafond de l’API) : au-delà de
-/// 100 membres dans l’église, ils sont tronqués.
-class _ListeDepartements extends StatefulWidget {
-  const _ListeDepartements();
-
-  @override
-  State<_ListeDepartements> createState() => _ListeDepartementsState();
-}
-
-class _ListeDepartementsState extends State<_ListeDepartements> {
-  late final Future<Map<String, int>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = _charger();
-  }
-
-  Future<Map<String, int>> _charger() async {
-    final page = await context.read<AppState>().api.getMembers(limit: 100);
-    final compteurs = <String, int>{
-      for (final d in departementsParDefaut) d: 0,
-    };
-    for (final m in page.membres) {
-      final d = m.department;
-      if (d != null && compteurs.containsKey(d)) {
-        compteurs[d] = compteurs[d]! + 1;
-      }
-    }
-    return compteurs;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, int>>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                snapshot.error.toString(),
-                style: const TextStyle(color: PaletteAdmin.rouge),
-              ),
-            ),
-          );
-        }
-        final compteurs = snapshot.data!;
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          itemCount: departementsParDefaut.length,
-          itemBuilder: (context, index) {
-            final nom = departementsParDefaut[index];
-            final code =
-                'D-${(index + 1).toString().padLeft(2, '0')}';
-            final nombre = compteurs[nom] ?? 0;
-            return Card(
-              child: ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: PaletteAdmin.surfaceDouce,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    code,
-                    style: AppTheme.styleCode.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: PaletteAdmin.ambre,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  nom,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      pluriel(nombre, 'membre'),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: PaletteAdmin.texteAttenue,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const IconeLucide(
-                      nom: 'chevron-right',
-                      couleur: PaletteAdmin.texteAttenue,
-                    ),
-                  ],
-                ),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => DepartementDetailScreen(
-                            departement: nom,
-                            code: code,
-                          ),
-                    ),
-                  );
-                },
-              ),
+        backgroundColor: PaletteEsc.blanc,
+        appBar: AppBar(title: const Text('Départements')),
+        body: FutureBuilder<DonneesMembres>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry: _rafraichir,
+              );
+            }
+            return DepartementsSegment(
+              donnees: snapshot.data!,
+              onChangement: _rafraichir,
             );
           },
-        );
-      },
+        ),
+      ),
     );
   }
 }

@@ -20,8 +20,11 @@ class DictionnaireScreen extends StatefulWidget {
   /// Scaffold ni AppBar. Vrai par défaut pour l'usage en écran.
   final bool avecBarre;
 
-  const DictionnaireScreen(
-      {super.key, this.langue = 'fra', this.avecBarre = true});
+  const DictionnaireScreen({
+    super.key,
+    this.langue = 'fra',
+    this.avecBarre = true,
+  });
 
   @override
   State<DictionnaireScreen> createState() => _DictionnaireScreenState();
@@ -47,8 +50,7 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
     if (q.length < 2) return;
     setState(() {
       _articleChoisi = null;
-      _resultatsFuture =
-          _api.rechercherDictionnaire(q, langue: widget.langue);
+      _resultatsFuture = _api.rechercherDictionnaire(q, langue: widget.langue);
     });
   }
 
@@ -60,7 +62,7 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
   Widget build(BuildContext context) {
     final enFrancais = widget.langue == 'fra';
     final contenu = ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
         Center(
           child: ConstrainedBox(
@@ -82,9 +84,10 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
                 TextField(
                   controller: _rechercheController,
                   decoration: InputDecoration(
-                    labelText: enFrancais
-                        ? 'Rechercher un mot (ex. Moïse)'
-                        : 'Search for a word (e.g. Moses)',
+                    labelText:
+                        enFrancais
+                            ? 'Rechercher un mot (ex. Moïse)'
+                            : 'Search for a word (e.g. Moses)',
                     prefixIcon: const IconeLucide(nom: 'search'),
                   ),
                   textInputAction: TextInputAction.search,
@@ -113,8 +116,10 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
     if (!widget.avecBarre) return contenu;
     return Scaffold(
       appBar: AppBar(
-          title: Text(
-              'Dictionnaire biblique (${enFrancais ? 'français' : 'anglais'})')),
+        title: Text(
+          'Dictionnaire biblique (${enFrancais ? 'français' : 'anglais'})',
+        ),
+      ),
       body: contenu,
     );
   }
@@ -144,20 +149,22 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
           children: [
             SectionTitle(title: '${resultats.length} article(s) trouvé(s)'),
             const SizedBox(height: 8),
-            ...resultats.map((a) => Card(
-                  child: ListTile(
-                    title: Text(a.titre),
-                    subtitle: Text(
-                      a.texte.split('\n\n').length > 1
-                          ? a.texte.split('\n\n')[1]
-                          : a.texte,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: const IconeLucide(nom: 'chevron-right'),
-                    onTap: () => _ouvrirArticle(a),
+            ...resultats.map(
+              (a) => Card(
+                child: ListTile(
+                  title: Text(a.titre),
+                  subtitle: Text(
+                    a.texte.split('\n\n').length > 1
+                        ? a.texte.split('\n\n')[1]
+                        : a.texte,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                )),
+                  trailing: const IconeLucide(nom: 'chevron-right'),
+                  onTap: () => _ouvrirArticle(a),
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -179,7 +186,7 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
         ),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -188,8 +195,10 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
-                Text(article.texte,
-                    style: Theme.of(context).textTheme.bodyLarge),
+                Text(
+                  article.texte,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
               ],
             ),
           ),

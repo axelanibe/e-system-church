@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import 'package:provider/provider.dart';
 
+import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
+import '../widgets/vitrine_esc.dart';
 
 /// Validation du téléphone facultatif : vide accepté, sinon au moins
 /// 8 caractères. L’indicatif choisi est préfixé à l’envoi, le serveur
@@ -19,10 +22,11 @@ String? validerTelephoneFacultatif(String? v) {
   return null;
 }
 
-/// Inscription en deux choix :
-/// - « Créer une église mère » : l'église naît active, sans mère.
-/// - « Rejoindre une église mère » : code d'invitation de la mère ;
-///   la demande reste en attente jusqu'à acceptation par la mère.
+/// Inscription église, lot 2. Même standard que la connexion,
+/// champs alignés, essai de 30 jours sans carte, bouton bleu bas
+/// Créer mon église. Deux choix réels, créer une église mère, ou
+/// rejoindre une église mère avec son code d'invitation, demande
+/// en attente jusqu'à acceptation. Logique et API inchangées.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -54,7 +58,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _indicatifAdminIso = 'CI';
   // Logo choisi à l'inscription (facultatif) : téléversé après la création
   // de l'église, comme dans Mon église. Sans logo, les initiales de
-  // l'église s'affichent sur fond violet profond.
+  // l'église s'affichent sur fond gris.
   Uint8List? _logoBytes;
   String? _logoName;
 
@@ -111,37 +115,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     try {
       final result = await context.read<AppState>().register(
-            churchName: _churchNameController.text.trim(),
-            city: _cityController.text.trim(),
-            churchPhone: _churchPhoneController.text.trim().isEmpty
+        churchName: _churchNameController.text.trim(),
+        city: _cityController.text.trim(),
+        churchPhone:
+            _churchPhoneController.text.trim().isEmpty
                 ? null
                 : composerTelephoneAvecIndicatif(
-                    indicatifParIso(_indicatifEgliseIso).indicatif,
-                    _churchPhoneController.text.trim(),
-                  ),
-            adminName: _adminNameController.text.trim(),
-            adminEmail: _adminEmailController.text.trim(),
-            adminPhone: _adminPhoneController.text.trim().isEmpty
+                  indicatifParIso(_indicatifEgliseIso).indicatif,
+                  _churchPhoneController.text.trim(),
+                ),
+        adminName: _adminNameController.text.trim(),
+        adminEmail: _adminEmailController.text.trim(),
+        adminPhone:
+            _adminPhoneController.text.trim().isEmpty
                 ? null
                 : composerTelephoneAvecIndicatif(
-                    indicatifParIso(_indicatifAdminIso).indicatif,
-                    _adminPhoneController.text.trim(),
-                  ),
-            password: _passwordController.text,
-            parentCode: _joinMother
+                  indicatifParIso(_indicatifAdminIso).indicatif,
+                  _adminPhoneController.text.trim(),
+                ),
+        password: _passwordController.text,
+        parentCode:
+            _joinMother
                 ? _parentCodeController.text.trim().toUpperCase()
                 : null,
-            logoBase64: _logoBytes == null
-                ? null
-                : base64Encode(_logoBytes!),
-            logoFilename: _logoName,
-          );
+        logoBase64: _logoBytes == null ? null : base64Encode(_logoBytes!),
+        logoFilename: _logoName,
+      );
       if (!mounted) return;
       if (result.rattachement != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-                'Église créée. Votre demande de rattachement est en attente de validation par l’église mère.'),
+              'Église créée. Votre demande de rattachement est en attente de validation par l’église mère.',
+            ),
           ),
         );
       }
@@ -155,59 +161,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  Widget _choiceCard({
-    required String title,
-    required IconData icon,
-    required bool selected,
+  Widget _choix({
+    required String titre,
+    required String icone,
     required VoidCallback onTap,
+    bool separateur = true,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: selected ? AppTheme.orClair : null,
-      shape: selected
-          ? RoundedRectangleBorder(
-              side: const BorderSide(color: AppTheme.orAttention, width: 2),
-              borderRadius: BorderRadius.circular(12),
-            )
-          : null,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(icon,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              Radio<bool>(
-                value: title.startsWith('Créer') ? false : true,
-              ),
-            ],
-          ),
-        ),
-      ),
+    return LignePlateEsc(
+      icone: icone,
+      titre: titre,
+      separateur: separateur,
+      onTap: onTap,
+      fin: Radio<bool>(value: titre.startsWith('Rejoindre')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Inscrire mon église')),
+      appBar: AppBar(title: const Text('Créer une église')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -219,235 +193,227 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   if (value != null) setState(() => _joinMother = value);
                 },
                 child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _choiceCard(
-                    title: 'Créer une église mère',
-                    icon: Icons.church,
-                    selected: !_joinMother,
-                    onTap: () => setState(() => _joinMother = false),
-                  ),
-                  const SizedBox(height: 8),
-                  _choiceCard(
-                    title: 'Rejoindre une église mère',
-                    icon: Icons.group_add_outlined,
-                    selected: _joinMother,
-                    onTap: () => setState(() => _joinMother = true),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Votre église',
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _churchNameController,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Nom de l’église *',
-                      border: OutlineInputBorder(),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const EnTeteMarqueEsc(),
+                    const SizedBox(height: 24),
+                    _choix(
+                      titre: 'Créer une église mère',
+                      icone: 'church',
+                      onTap: () => setState(() => _joinMother = false),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().length < 2)
-                            ? 'Nom requis (2 caractères minimum).'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _cityController,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Ville *',
-                      border: OutlineInputBorder(),
+                    _choix(
+                      titre: 'Rejoindre une église mère',
+                      icone: 'users',
+                      separateur: false,
+                      onTap: () => setState(() => _joinMother = true),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().length < 2)
-                            ? 'Ville requise.'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _churchPhoneController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: 'Téléphone de l’église',
-                      prefix: SelecteurIndicatifPays(
+                    const TitreSectionEsc(titre: 'Votre église'),
+                    ChampEsc(
+                      controller: _churchNameController,
+                      libelle: 'Nom de l’église',
+                      action: TextInputAction.next,
+                      validateur:
+                          (v) =>
+                              (v == null || v.trim().length < 2)
+                                  ? 'Nom requis (2 caractères minimum).'
+                                  : null,
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _cityController,
+                      libelle: 'Ville',
+                      action: TextInputAction.next,
+                      validateur:
+                          (v) =>
+                              (v == null || v.trim().length < 2)
+                                  ? 'Ville requise.'
+                                  : null,
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _churchPhoneController,
+                      libelle: 'Téléphone de l’église',
+                      aide: 'Ex. 07 00 00 00',
+                      clavier: TextInputType.phone,
+                      action: TextInputAction.next,
+                      prefixe: SelecteurIndicatifPays(
                         iso: _indicatifEgliseIso,
-                        onChanged: (iso) =>
-                            setState(() => _indicatifEgliseIso = iso),
+                        onChanged:
+                            (iso) => setState(() => _indicatifEgliseIso = iso),
                       ),
-                      hintText: 'Ex. 07 00 00 00',
-                      border: const OutlineInputBorder(),
                     ),
-                  ),
-                  if (_joinMother) ...[
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _parentCodeController,
-                      textCapitalization: TextCapitalization.characters,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Code d’invitation de l’église mère *',
-                        border: OutlineInputBorder(),
+                    if (_joinMother) ...[
+                      const SizedBox(height: 16),
+                      ChampEsc(
+                        controller: _parentCodeController,
+                        libelle: 'Code d’invitation de l’église mère',
+                        capitalisation: TextCapitalization.characters,
+                        action: TextInputAction.next,
+                        validateur:
+                            (v) =>
+                                (_joinMother &&
+                                        (v == null || v.trim().length < 4))
+                                    ? 'Code d’invitation requis.'
+                                    : null,
                       ),
-                      validator: (v) => (_joinMother &&
-                              (v == null || v.trim().length < 4))
-                          ? 'Code d’invitation requis.'
-                          : null,
+                    ],
+                    const TitreSectionEsc(titre: 'Logo de l’église, optionnel'),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: PaletteEsc.boutonSecondaire,
+                          backgroundImage:
+                              _logoBytes == null
+                                  ? null
+                                  : MemoryImage(_logoBytes!),
+                          child:
+                              _logoBytes == null
+                                  ? const IconeLucide(
+                                    nom: 'church',
+                                    taille: 28,
+                                    couleur: PaletteEsc.texteSecondaire,
+                                  )
+                                  : null,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              OutlinedButton(
+                                onPressed: _choisirLogo,
+                                child: const Text('Choisir un logo'),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'PNG ou JPG, 2 Mo maximum.',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  color: PaletteEsc.texteSecondaire,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 24),
-                  Text('Logo de l’église (optionnel)',
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundImage: _logoBytes == null
-                            ? null
-                            : MemoryImage(_logoBytes!),
-                        child: _logoBytes == null
-                            ? const Icon(Icons.church_outlined, size: 32)
-                            : null,
+                    const TitreSectionEsc(
+                      titre: 'Vous, administrateur de l’église',
+                    ),
+                    ChampEsc(
+                      controller: _adminNameController,
+                      libelle: 'Nom complet',
+                      action: TextInputAction.next,
+                      validateur:
+                          (v) =>
+                              (v == null || v.trim().length < 2)
+                                  ? 'Nom requis.'
+                                  : null,
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _adminEmailController,
+                      libelle: 'E-mail',
+                      clavier: TextInputType.emailAddress,
+                      action: TextInputAction.next,
+                      validateur: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'E-mail requis.';
+                        }
+                        if (!v.contains('@')) return 'E-mail invalide.';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _adminPhoneController,
+                      libelle: 'Téléphone de l’administrateur',
+                      aide: 'Ex. 07 00 00 00',
+                      clavier: TextInputType.phone,
+                      action: TextInputAction.next,
+                      prefixe: SelecteurIndicatifPays(
+                        iso: _indicatifAdminIso,
+                        onChanged:
+                            (iso) => setState(() => _indicatifAdminIso = iso),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            FilledButton.tonalIcon(
-                              onPressed: _choisirLogo,
-                              icon: const Icon(Icons.image_outlined),
-                              label: const Text('Choisir un logo'),
+                      validateur: validerTelephoneFacultatif,
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _passwordController,
+                      libelle: 'Mot de passe, 8 caractères minimum',
+                      masque: _obscurePassword,
+                      action: TextInputAction.next,
+                      suffixe: OeilMotDePasseEsc(
+                        masque: _obscurePassword,
+                        onTap:
+                            () => setState(
+                              () => _obscurePassword = !_obscurePassword,
                             ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'PNG/JPG, max 2 Mo.',
-                              style: TextStyle(fontSize: 12),
+                      ),
+                      validateur:
+                          (v) =>
+                              (v == null || v.length < 8)
+                                  ? 'Mot de passe trop court (8 caractères minimum).'
+                                  : null,
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _passwordConfirmController,
+                      libelle: 'Confirmer le mot de passe',
+                      masque: _obscurePasswordConfirm,
+                      action: TextInputAction.done,
+                      onSubmitted: (_) => _register(),
+                      suffixe: OeilMotDePasseEsc(
+                        masque: _obscurePasswordConfirm,
+                        onTap:
+                            () => setState(
+                              () =>
+                                  _obscurePasswordConfirm =
+                                      !_obscurePasswordConfirm,
                             ),
-                          ],
+                      ),
+                      validateur:
+                          (v) =>
+                              v != _passwordController.text
+                                  ? 'Les mots de passe ne correspondent pas.'
+                                  : null,
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Essai de 30 jours, sans carte bancaire.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          color: PaletteEsc.rouge,
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Vous, administrateur de l’église',
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _adminNameController,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Nom complet *',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) =>
-                        (v == null || v.trim().length < 2)
-                            ? 'Nom requis.'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _adminEmailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'E-mail *',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return 'E-mail requis.';
-                      }
-                      if (!v.contains('@')) return 'E-mail invalide.';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _adminPhoneController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: 'Téléphone de l’administrateur',
-                      prefix: SelecteurIndicatifPays(
-                        iso: _indicatifAdminIso,
-                        onChanged: (iso) =>
-                            setState(() => _indicatifAdminIso = iso),
-                      ),
-                      hintText: 'Ex. 07 00 00 00',
-                      border: const OutlineInputBorder(),
-                    ),
-                    validator: validerTelephoneFacultatif,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: 'Mot de passe * (8 caractères minimum)',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
-                        onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword),
-                      ),
-                    ),
-                    validator: (v) => (v == null || v.length < 8)
-                        ? 'Mot de passe trop court (8 caractères minimum).'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _passwordConfirmController,
-                    obscureText: _obscurePasswordConfirm,
-                    decoration: InputDecoration(
-                      labelText: 'Confirmer le mot de passe *',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscurePasswordConfirm
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
-                        onPressed: () => setState(() =>
-                            _obscurePasswordConfirm =
-                                !_obscurePasswordConfirm),
-                      ),
-                    ),
-                    validator: (v) => v != _passwordController.text
-                        ? 'Les mots de passe ne correspondent pas.'
-                        : null,
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error),
-                      textAlign: TextAlign.center,
-                    ),
                   ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _loading ? null : _register,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: _loading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Inscrire mon église'),
-                    ),
-                  ),
-                ],
-              ),
+                ),
               ),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: BoutonPrincipalBas(
+        label: _loading ? 'Création…' : 'Créer mon église',
+        onPressed: _loading ? null : _register,
       ),
     );
   }

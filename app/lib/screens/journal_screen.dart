@@ -5,15 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../config/app_theme.dart';
 import '../services/journal_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 
-/// Mon journal (tranche P1) : notes privées du fidèle, conservées sur
-/// l'appareil seulement, jamais envoyées. Export et import JSON par
-/// fusion, comme dans CONNEXION PROPHÉTIQUE.
+/// Mon journal, lot 6 : notes privées du fidèle, sur l'appareil
+/// seulement, jamais envoyées. Liste plate, recherche, plus gris
+/// pour créer, édition directe en un clic. Catégories : notes,
+/// rêves, messages préparés. Export et import JSON par fusion.
 class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key});
 
@@ -25,11 +29,22 @@ class _JournalScreenState extends State<JournalScreen> {
   final _service = JournalService();
   late Future<List<NoteJournal>> _future;
   String? _userId;
-  bool _editeurOuvert = false;
-  NoteJournal? _noteEnCours;
-  final _titreController = TextEditingController();
-  final _texteController = TextEditingController();
-  bool _enregistrement = false;
+  final _recherche = TextEditingController();
+  String _filtreTexte = '';
+  String _categorie = 'toutes';
+
+  static const _categories = [
+    ('toutes', 'Toutes'),
+    ('note', 'Notes'),
+    ('reve', 'Rêves'),
+    ('message_prepare', 'Messages préparés'),
+  ];
+
+  static String libelleCategorie(String categorie) => switch (categorie) {
+    'reve' => 'Rêve',
+    'message_prepare' => 'Message préparé',
+    _ => 'Note',
+  };
 
   @override
   void initState() {
@@ -48,71 +63,39 @@ class _JournalScreenState extends State<JournalScreen> {
 
   @override
   void dispose() {
-    _titreController.dispose();
-    _texteController.dispose();
+    _recherche.dispose();
     super.dispose();
   }
 
-  void _ouvrirEditeur([NoteJournal? note]) {
-    setState(() {
-      _noteEnCours = note;
-      _editeurOuvert = true;
-      _titreController.text = note?.titre ?? '';
-      _texteController.text = note?.texte ?? '';
-    });
+  List<NoteJournal> _filtrees(List<NoteJournal> notes) {
+    final q = _filtreTexte.toLowerCase();
+    return notes.where((note) {
+      if (_categorie != 'toutes' && note.categorie != _categorie) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return note.titre.toLowerCase().contains(q) ||
+          note.texte.toLowerCase().contains(q);
+    }).toList();
   }
 
-  void _fermerEditeur() {
-    setState(() {
-      _editeurOuvert = false;
-      _noteEnCours = null;
-      _titreController.clear();
-      _texteController.clear();
-    });
-  }
-
-  Future<void> _enregistrer() async {
+  Future<void> _ouvrirEditeur([NoteJournal? note]) async {
     final userId = _userId;
     if (userId == null) return;
-    final titre = _titreController.text.trim();
-    final texte = _texteController.text.trim();
-    if (titre.isEmpty && texte.isEmpty) {
-      showApiError(context, 'Écrivez votre note.');
-      return;
-    }
-    setState(() => _enregistrement = true);
-    try {
-      final note = _noteEnCours;
-      if (note == null) {
-        await _service.ajouter(userId, titre: titre, texte: texte);
-      } else {
-        await _service.modifier(userId, note, titre: titre, texte: texte);
-      }
-      if (mounted) {
-        _fermerEditeur();
-        showSuccess(context, 'Note enregistrée.');
-        _refresh();
-      }
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _enregistrement = false);
-    }
-  }
-
-  Future<void> _supprimer(NoteJournal note) async {
-    final userId = _userId;
-    if (userId == null) return;
-    final confirme = await confirmDelete(
-      context,
-      'Supprimer définitivement cette note ?',
+    final change = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder:
+            (_) => _EditeurNote(
+              service: _service,
+              userId: userId,
+              note: note,
+              categorieInitiale:
+                  note?.categorie ??
+                  (_categorie == 'toutes' ? 'note' : _categorie),
+            ),
+      ),
     );
-    if (!confirme) return;
-    await _service.supprimer(userId, note.id);
-    if (mounted) {
-      showSuccess(context, 'Note supprimée.');
-      _refresh();
-    }
+    if (change == true && mounted) _refresh();
   }
 
   Future<void> _exporter() async {
@@ -180,172 +163,261 @@ class _JournalScreenState extends State<JournalScreen> {
               onRetry: _refresh,
             );
           }
-          final notes = snapshot.data ?? [];
+          final notes = _filtrees(snapshot.data ?? []);
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Journal privé pour prendre vos notes. Vos notes '
-                          'restent privées, elles ne sont jamais envoyées.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Mes notes',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium,
-                              ),
-                            ),
-                            Text(
-                              pluriel(notes.length, 'note'),
-                              style:
-                                  Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (notes.isEmpty && !_editeurOuvert)
-                          const EmptyState(
-                            icon: Icons.edit_outlined,
-                            message: 'Aucune note pour l’instant.',
-                          )
-                        else
-                          ...notes.map((note) => Card(
-                                child: ListTile(
-                                  leading:
-                                      const Icon(Icons.edit_outlined),
-                                  title: Text(
-                                    note.titre.isEmpty
-                                        ? 'Sans titre'
-                                        : note.titre,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13.5),
-                                  ),
-                                  subtitle: Text(
-                                    note.texte,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  trailing: IconButton(
-                                    icon:
-                                        const Icon(Icons.delete_outline),
-                                    tooltip: 'Supprimer',
-                                    onPressed: () => _supprimer(note),
-                                  ),
-                                  onTap: () => _ouvrirEditeur(note),
-                                ),
-                              )),
-                        const SizedBox(height: 12),
-                        if (_editeurOuvert) ...[
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    _noteEnCours == null
-                                        ? 'Nouvelle note'
-                                        : 'Modifier la note',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _titreController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Titre',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  TextField(
-                                    controller: _texteController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Texte',
-                                    ),
-                                    maxLines: 6,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: FilledButton(
-                                          onPressed: _enregistrement
-                                              ? null
-                                              : _enregistrer,
-                                          child: Text(
-                                            _enregistrement
-                                                ? 'Enregistrement…'
-                                                : 'Enregistrer',
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: OutlinedButton(
-                                          onPressed: _fermerEditeur,
-                                          child: const Text('Annuler'),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-
-                                ],
-                              ),
-                            ),
-                          ),
-                        ] else ...[
-                          FilledButton.icon(
-                            onPressed: () => _ouvrirEditeur(),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Nouvelle note'),
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        const SectionTitle(title: 'Export et import'),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _exporter,
-                                icon: const Icon(Icons.download_outlined),
-                                label: const Text('Exporter en JSON'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _importer,
-                                icon: const Icon(Icons.upload_outlined),
-                                label: const Text('Importer en JSON'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                TitreListeEsc(
+                  titre: 'Mon journal',
+                  action: BoutonCreationPlus(
+                    tooltip: 'Nouvelle note',
+                    onPressed: () => _ouvrirEditeur(),
                   ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Journal privé. Vos notes restent sur cet '
+                  'appareil, elles ne sont jamais envoyées.',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ChampRechercheEsc(
+                  controller: _recherche,
+                  aide: 'Rechercher dans mon journal',
+                  onChanged: (v) => setState(() => _filtreTexte = v.trim()),
+                ),
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (valeur, libelle) in _categories)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(libelle),
+                            selected: _categorie == valeur,
+                            selectedColor: PaletteEsc.boutonSecondaire,
+                            backgroundColor: PaletteEsc.surface,
+                            side: BorderSide.none,
+                            labelStyle: TextStyle(
+                              fontWeight:
+                                  _categorie == valeur
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                              color: PaletteEsc.texte,
+                            ),
+                            onSelected:
+                                (_) => setState(() => _categorie = valeur),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const TitreSectionEsc(titre: 'Mes notes'),
+                if (notes.isEmpty)
+                  const EtatVideEsc(message: 'Aucune note pour l’instant.')
+                else
+                  for (var i = 0; i < notes.length; i++)
+                    LignePlateEsc(
+                      icone: 'pencil',
+                      titre:
+                          notes[i].titre.isEmpty
+                              ? 'Sans titre'
+                              : notes[i].titre,
+                      sousTitre:
+                          '${libelleCategorie(notes[i].categorie)} · '
+                          '${formatDate(notes[i].updatedAt)}'
+                          '${notes[i].texte.isEmpty ? '' : ' · ${notes[i].texte}'}',
+                      separateur: i < notes.length - 1,
+                      onTap: () => _ouvrirEditeur(notes[i]),
+                    ),
+                const TitreSectionEsc(titre: 'Export et import'),
+                LignePlateEsc(
+                  icone: 'download',
+                  titre: 'Exporter en JSON',
+                  sousTitre: 'Garder une copie de mon journal',
+                  onTap: _exporter,
+                ),
+                LignePlateEsc(
+                  icone: 'file-text',
+                  titre: 'Importer en JSON',
+                  sousTitre: 'Fusionner sans effacer mes notes',
+                  separateur: false,
+                  onTap: _importer,
                 ),
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Édition directe, un clic depuis la liste. Un seul bouton bleu,
+/// Enregistrer, en bas. Suppression en trois points.
+class _EditeurNote extends StatefulWidget {
+  final JournalService service;
+  final String userId;
+  final NoteJournal? note;
+  final String categorieInitiale;
+
+  const _EditeurNote({
+    required this.service,
+    required this.userId,
+    required this.note,
+    required this.categorieInitiale,
+  });
+
+  @override
+  State<_EditeurNote> createState() => _EditeurNoteState();
+}
+
+class _EditeurNoteState extends State<_EditeurNote> {
+  late final _titreController = TextEditingController(
+    text: widget.note?.titre ?? '',
+  );
+  late final _texteController = TextEditingController(
+    text: widget.note?.texte ?? '',
+  );
+  late String _categorie = widget.categorieInitiale;
+  bool _enregistrement = false;
+
+  @override
+  void dispose() {
+    _titreController.dispose();
+    _texteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enregistrer() async {
+    final titre = _titreController.text.trim();
+    final texte = _texteController.text.trim();
+    if (titre.isEmpty && texte.isEmpty) {
+      showApiError(context, 'Écrivez votre note.');
+      return;
+    }
+    setState(() => _enregistrement = true);
+    try {
+      final note = widget.note;
+      if (note == null) {
+        await widget.service.ajouter(
+          widget.userId,
+          titre: titre,
+          texte: texte,
+          categorie: _categorie,
+        );
+      } else {
+        await widget.service.modifier(
+          widget.userId,
+          note,
+          titre: titre,
+          texte: texte,
+          categorie: _categorie,
+        );
+      }
+      if (mounted) {
+        showSuccess(context, 'Note enregistrée.');
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _enregistrement = false);
+    }
+  }
+
+  Future<void> _supprimer() async {
+    final note = widget.note;
+    if (note == null) return;
+    final confirme = await confirmDelete(
+      context,
+      'Supprimer définitivement cette note ?',
+    );
+    if (!confirme) return;
+    await widget.service.supprimer(widget.userId, note.id);
+    if (mounted) {
+      showSuccess(context, 'Note supprimée.');
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.note == null ? 'Nouvelle note' : 'Modifier la note'),
+        actions: [
+          if (widget.note != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: BoutonPointsSecondaire(
+                tooltip: 'Supprimer',
+                onPressed: _supprimer,
+              ),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (valeur, libelle) in const [
+                ('note', 'Note'),
+                ('reve', 'Rêve'),
+                ('message_prepare', 'Message préparé'),
+              ])
+                ChoiceChip(
+                  label: Text(libelle),
+                  selected: _categorie == valeur,
+                  selectedColor: PaletteEsc.boutonSecondaire,
+                  backgroundColor: PaletteEsc.surface,
+                  side: BorderSide.none,
+                  labelStyle: TextStyle(
+                    fontWeight:
+                        _categorie == valeur
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                    color: PaletteEsc.texte,
+                  ),
+                  onSelected: (_) => setState(() => _categorie = valeur),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ChampEsc(controller: _titreController, libelle: 'Titre'),
+          const SizedBox(height: 16),
+          const Text(
+            'Texte',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: PaletteEsc.texte,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _texteController,
+            style: const TextStyle(fontSize: 16),
+            maxLines: 10,
+            decoration: const InputDecoration(hintText: 'Écrivez ici'),
+          ),
+        ],
+      ),
+      bottomNavigationBar: BoutonPrincipalBas(
+        label: _enregistrement ? 'Enregistrement…' : 'Enregistrer',
+        onPressed: _enregistrement ? null : _enregistrer,
       ),
     );
   }

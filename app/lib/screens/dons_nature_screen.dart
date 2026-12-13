@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/liste_avec_fab.dart';
 
 /// Dons en nature (US5) : matériel, nourriture ou temps. Un don en nature
@@ -24,7 +25,7 @@ class DonsNatureScreen extends StatefulWidget {
 class _DonsNatureScreenState extends State<DonsNatureScreen> {
   late Future<List<DonNature>> _future;
 
-  // La liste est-elle vide ? Sert à masquer le FAB quand l'état vide
+  // La liste est-elle vide ? Sert à masquer le plus quand l'état vide
   // affiche déjà le bouton de création (un seul bouton, pas deux).
   bool _listeVide = false;
   Map<String, String> _nomsMembres = const {};
@@ -154,14 +155,19 @@ class _DonsNatureScreenState extends State<DonsNatureScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(title: Text(t.donsNature)),
-      floatingActionButton: _listeVide
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _creer,
-              icon: const Icon(Icons.add),
-              label: Text(t.nouveauDonNature, style: const TextStyle(fontSize: 13.5)),
+      appBar: AppBar(
+        title: Text(t.donsNature),
+        actions: [
+          if (!_listeVide)
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: BoutonCreationPlus(
+                tooltip: t.nouveauDonNature,
+                onPressed: _creer,
+              ),
             ),
+        ],
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -220,7 +226,7 @@ class _DonsNatureScreenState extends State<DonsNatureScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           child: ListTile(
                             leading: const Icon(Icons.card_giftcard_outlined,
-                                color: PaletteAdmin.or),
+                                color: PaletteEsc.bleu),
                             title: Text(d.description,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

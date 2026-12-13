@@ -55,7 +55,7 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
   @override
   Widget build(BuildContext context) {
     final contenu = ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
         Center(
           child: ConstrainedBox(
@@ -131,18 +131,20 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
           children: [
             SectionTitle(title: '${resultats.length} entrée(s) trouvée(s)'),
             const SizedBox(height: 8),
-            ...resultats.map((e) => Card(
-                  child: ListTile(
-                    title: Text('${e.numero} — ${e.lemma} (${e.translit})'),
-                    subtitle: Text(
-                      e.definition,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: const IconeLucide(nom: 'chevron-right'),
-                    onTap: () => _choisirEntree(e),
+            ...resultats.map(
+              (e) => Card(
+                child: ListTile(
+                  title: Text('${e.numero} — ${e.lemma} (${e.translit})'),
+                  subtitle: Text(
+                    e.definition,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                )),
+                  trailing: const IconeLucide(nom: 'chevron-right'),
+                  onTap: () => _choisirEntree(e),
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -164,7 +166,7 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
         ),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -180,19 +182,25 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
                 ),
                 if (entree.pron != null && entree.pron!.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text('Prononciation : ${entree.pron}',
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  Text(
+                    'Prononciation : ${entree.pron}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ],
                 const SizedBox(height: 12),
                 const SectionTitle(title: 'Définition'),
-                Text(entree.definition,
-                    style: Theme.of(context).textTheme.bodyLarge),
+                Text(
+                  entree.definition,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
                 if (entree.derivation != null &&
                     entree.derivation!.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const SectionTitle(title: 'Dérivation'),
-                  Text(entree.derivation!,
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  Text(
+                    entree.derivation!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ],
                 if (entree.kjvDef != null &&
                     entree.kjvDef!.isNotEmpty &&
@@ -200,8 +208,10 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
                     entree.strongsDef!.trim().isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const SectionTitle(title: 'Définition KJV'),
-                  Text(entree.kjvDef!,
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  Text(
+                    entree.kjvDef!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ],
               ],
             ),

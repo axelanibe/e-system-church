@@ -1,28 +1,44 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/finances.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../widgets/common_widgets.dart';
-import 'contribution_form_screen.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/lot4_esc.dart';
+import '../widgets/vitrine_esc.dart';
+import 'finances_screen.dart';
 
-/// Cotisations de l'église (tranche T7) : montant fixé par l'église,
-/// suivi payé et reste par membre, pour la période. Le suivi est calculé
-/// par le serveur depuis les contributions confirmées de type
-/// « cotisation » : pas de double comptabilité. Saisie admin et
-/// trésorier ; lecture admin, trésorier et responsable de culte.
-class CotisationsAdminScreen extends StatefulWidget {
+/// Ancien écran Cotisations, lot 4. Débranché, il redirige vers
+/// la section Cotisations des finances unifiées.
+class CotisationsAdminScreen extends StatelessWidget {
   const CotisationsAdminScreen({super.key});
 
   @override
-  State<CotisationsAdminScreen> createState() =>
-      _CotisationsAdminScreenState();
+  Widget build(BuildContext context) {
+    return const FinancesScreen(sectionInitiale: 1, afficheRetour: true);
+  }
 }
 
-class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
+/// Section Cotisations des finances unifiées, lot 4. Montant
+/// fixé par l'église, suivi payé et reste par membre pour la
+/// période, calculé par le serveur depuis les contributions
+/// confirmées de type cotisation, pas de double comptabilité.
+/// Le plus du haut saisit une cotisation. Lecture seule, aucune
+/// modification de configuration.
+class ContenuCotisations extends StatefulWidget {
+  final ValueNotifier<int>? signalRafraichir;
+
+  const ContenuCotisations({super.key, this.signalRafraichir});
+
+  @override
+  State<ContenuCotisations> createState() => _ContenuCotisationsState();
+}
+
+class _ContenuCotisationsState extends State<ContenuCotisations> {
   late Future<SuiviCotisations> _future;
   String? _periode;
 
@@ -30,6 +46,17 @@ class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
   void initState() {
     super.initState();
     _future = _charger();
+    widget.signalRafraichir?.addListener(_surRafraichir);
+  }
+
+  @override
+  void dispose() {
+    widget.signalRafraichir?.removeListener(_surRafraichir);
+    super.dispose();
+  }
+
+  void _surRafraichir() {
+    if (mounted) _refresh();
   }
 
   Future<SuiviCotisations> _charger() =>
@@ -37,325 +64,314 @@ class _CotisationsAdminScreenState extends State<CotisationsAdminScreen> {
 
   void _refresh() => setState(() => _future = _charger());
 
-  /// Période affichée : mois (AAAA-MM) pour une cotisation mensuelle,
-  /// année (AAAA) pour une cotisation annuelle.
   void _periodePrecedente(String periodeActuelle, bool annuelle) {
     setState(() {
-      _periode = annuelle
-          ? anneePrecedente(periodeActuelle)
-          : moisPrecedent(periodeActuelle);
+      _periode =
+          annuelle
+              ? anneePrecedente(periodeActuelle)
+              : moisPrecedent(periodeActuelle);
       _future = _charger();
     });
   }
 
   void _periodeSuivante(String periodeActuelle, bool annuelle) {
     setState(() {
-      _periode = annuelle
-          ? anneeSuivante(periodeActuelle)
-          : moisSuivant(periodeActuelle);
+      _periode =
+          annuelle
+              ? anneeSuivante(periodeActuelle)
+              : moisSuivant(periodeActuelle);
       _future = _charger();
     });
   }
 
   Future<void> _modifierConfig(CotisationConfig? actuelle) async {
     final montantController = TextEditingController(
-        text: actuelle == null ? '' : '${actuelle.montantFcfa}');
+      text: actuelle == null ? '' : '${actuelle.montantFcfa}',
+    );
     var periodicite = actuelle?.periodicite ?? 'mensuelle';
     var actif = actuelle?.actif ?? true;
     final formKey = GlobalKey<FormState>();
     final enregistre = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(actuelle == null
-              ? 'Fixer la cotisation'
-              : 'Modifier la cotisation'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: montantController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Montant (FCFA) *',
-                    border: OutlineInputBorder(),
+      builder:
+          (context) => StatefulBuilder(
+            builder:
+                (context, setDialogState) => AlertDialog(
+                  title: Text(
+                    actuelle == null
+                        ? 'Fixer la cotisation'
+                        : 'Modifier la cotisation',
                   ),
-                  validator: (v) {
-                    final montant = int.tryParse(v?.trim() ?? '');
-                    if (montant == null || montant <= 0) {
-                      return 'Montant invalide.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: periodicite,
-                  decoration: const InputDecoration(
-                    labelText: 'Périodicité',
-                    border: OutlineInputBorder(),
+                  content: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                          controller: montantController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(fontSize: 16),
+                          decoration: const InputDecoration(
+                            labelText: 'Montant (FCFA) *',
+                          ),
+                          validator: (v) {
+                            final montant = int.tryParse(v?.trim() ?? '');
+                            if (montant == null || montant <= 0) {
+                              return 'Montant invalide.';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: periodicite,
+                          decoration: const InputDecoration(
+                            labelText: 'Périodicité',
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'mensuelle',
+                              child: Text('Mensuelle'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'annuelle',
+                              child: Text('Annuelle'),
+                            ),
+                          ],
+                          onChanged:
+                              (v) => setDialogState(
+                                () => periodicite = v ?? 'mensuelle',
+                              ),
+                        ),
+                        SwitchListTile(
+                          title: const Text('Cotisation active'),
+                          value: actif,
+                          onChanged: (v) => setDialogState(() => actif = v),
+                        ),
+                      ],
+                    ),
                   ),
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'mensuelle', child: Text('Mensuelle')),
-                    DropdownMenuItem(
-                        value: 'annuelle', child: Text('Annuelle')),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        try {
+                          await context
+                              .read<AppState>()
+                              .api
+                              .saveCotisationsConfig(
+                                montantFcfa: int.parse(
+                                  montantController.text.trim(),
+                                ),
+                                periodicite: periodicite,
+                                actif: actif,
+                              );
+                          if (context.mounted) {
+                            Navigator.of(context).pop(true);
+                          }
+                        } catch (e) {
+                          if (context.mounted) showApiError(context, e);
+                        }
+                      },
+                      child: const Text('Enregistrer'),
+                    ),
                   ],
-                  onChanged: (v) =>
-                      setDialogState(() => periodicite = v ?? 'mensuelle'),
                 ),
-                SwitchListTile(
-                  title: const Text('Cotisation active'),
-                  value: actif,
-                  onChanged: (v) => setDialogState(() => actif = v),
-                ),
-              ],
-            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                try {
-                  await context.read<AppState>().api.saveCotisationsConfig(
-                        montantFcfa:
-                            int.parse(montantController.text.trim()),
-                        periodicite: periodicite,
-                        actif: actif,
-                      );
-                  if (context.mounted) Navigator.of(context).pop(true);
-                } catch (e) {
-                  if (context.mounted) showApiError(context, e);
-                }
-              },
-              child: const Text('Enregistrer'),
-            ),
-          ],
-        ),
-      ),
     );
     montantController.dispose();
     if (enregistre == true && mounted) {
-      // Un changement de périodicité change le format de période :
-      // on repart de la période en cours.
       setState(() => _periode = null);
       _refresh();
       showSuccess(context, 'Cotisation enregistrée.');
     }
   }
 
-  Future<void> _nouvelleCotisation() async {
-    final cree = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) =>
-            const ContributionFormScreen(initialType: 'cotisation'),
-      ),
-    );
-    if (cree != null && mounted) {
-      showSuccess(context, 'Cotisation enregistrée (en attente).');
-      _refresh();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    // Poussé : une route poussée n’hérite pas du thème local de la
-    // coquille, l’écran s’enveloppe lui-même dans le thème admin
-    // (correction écarts web25).
-    final themeAdmin = AppTheme.themeAdmin(Theme.of(context));
     if (!state.canReadFinances) {
-      return Theme(
-        data: themeAdmin,
-        child: Scaffold(
-        appBar: AppBar(title: const Text('Cotisations')),
-        body: const EmptyState(
-          icon: Icons.lock_outline,
-          message: 'Votre rôle ne donne pas accès aux finances de l’église.',
-        ),
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: EtatVideEsc(
+            message: 'Votre rôle ne donne pas accès aux finances de l’église.',
+          ),
         ),
       );
     }
-    return Theme(
-      data: themeAdmin,
-      child: Scaffold(
-      appBar: AppBar(title: const Text('Cotisations')),
-      body: FutureBuilder<SuiviCotisations>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: _refresh,
-            );
-          }
-          final suivi = snapshot.data!;
-          final config = suivi.config;
-          final annuelle = config?.periodicite == 'annuelle';
-          final periode = suivi.periode;
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Titre sur sa propre ligne, bouton en
-                        // dessous, largeur bornée : en ligne, le
-                        // bouton écrasait le titre.
-                        const Text(
-                          'Montant fixé par l’église',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        if (state.canManageFinances) ...[
-                          const SizedBox(height: 8),
-                          OutlinedButton(
-                            onPressed: () => _modifierConfig(config),
-                            child: Text(config == null
-                                ? 'Fixer le montant'
-                                : 'Modifier'),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        if (config == null)
-                          const Text(
-                            'Aucune cotisation configurée.',
-                          )
-                        else ...[
-                          Text(
-                            formatMontant(config.montantFcfa, state.devise),
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          Text(
-                            'Par membre, ${config.periodiciteLabel.toLowerCase()}${config.actif ? '' : ' · inactive'}',
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+    return FutureBuilder<SuiviCotisations>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _refresh,
+          );
+        }
+        final suivi = snapshot.data!;
+        final config = suivi.config;
+        final annuelle = config?.periodicite == 'annuelle';
+        final periode = suivi.periode;
+        return RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            children: [
+              BlocGrisEsc(
+                enfant: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left),
-                      onPressed: () =>
-                          _periodePrecedente(periode, annuelle),
-                      tooltip: 'Période précédente',
+                    const Text(
+                      'Montant fixé par l’église',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
                     ),
-                    Text(
-                      annuelle
-                          ? periode
-                          : libellePeriodeMois(periode),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right),
-                      onPressed: () =>
-                          _periodeSuivante(periode, annuelle),
-                      tooltip: 'Période suivante',
+                    const SizedBox(height: 8),
+                    if (config == null)
+                      const Text(
+                        'Aucune cotisation configurée.',
+                        style: TextStyle(fontSize: 16),
+                      )
+                    else ...[
+                      NomUneLigne(
+                        texte: formatMontant(config.montantFcfa, state.devise),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Par membre, ${config.periodiciteLabel.toLowerCase()}'
+                        '${config.actif ? '' : ' · inactive'}',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Chaque cotisation reçue produira un reçu numéroté.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final crossAxisCount =
-                        constraints.maxWidth > 600 ? 3 : 2;
-                    return GridView.count(
-                      crossAxisCount: crossAxisCount,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 1.6,
-                      children: [
-                        StatCard(
-                          label: 'Total dû',
-                          value: formatMontant(
-                              suivi.totaux.totalDuFcfa, state.devise),
-                          icon: Icons.payments_outlined,
-                          color: PaletteAdmin.violet,
-                        ),
-                        StatCard(
-                          label: 'Total payé',
-                          value: formatMontant(
-                              suivi.totaux.totalPayeFcfa, state.devise),
-                          icon: Icons.trending_up,
-                          color: PaletteAdmin.violet,
-                        ),
-                        StatCard(
-                          label: 'Reste à payer',
-                          value: formatMontant(
-                              suivi.totaux.totalResteFcfa, state.devise),
-                          icon: Icons.trending_down,
-                          color: PaletteAdmin.rouge,
-                        ),
-                      ],
-                    );
-                  },
+              ),
+              if (state.canManageFinances) ...[
+                const SizedBox(height: 12),
+                BoutonSecondaireEsc(
+                  label: config == null ? 'Fixer le montant' : 'Modifier',
+                  onPressed: () => _modifierConfig(config),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  '${pluriel(suivi.totaux.membresPayes, 'membre payé', 'membres payés')} sur ${suivi.totaux.membresTotal}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 16),
-                // Sans montant fixé, la carte du haut l'explique déjà :
-                // la section Par membre n'apparaît qu'avec une config.
-                if (!suivi.configAbsente) ...[
-                  const SectionTitle(title: 'Par membre'),
-                  if (suivi.membres.isEmpty)
-                    const EmptyState(
-                      icon: Icons.payments_outlined,
-                      message: 'Aucun membre actif pour cette période.',
-                    )
-                  else
-                    ...suivi.membres.map(
-                      (ligne) => LigneCotisationTile(
-                        ligne: ligne,
-                        devise: state.devise,
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  BoutonRondGris(
+                    icone: 'chevron-left',
+                    tooltip: 'Période précédente',
+                    onPressed: () => _periodePrecedente(periode, annuelle),
+                  ),
+                  Expanded(
+                    child: NomUneLigne(
+                      texte: annuelle ? periode : libellePeriodeMois(periode),
+                      alignment: Alignment.center,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.texte,
                       ),
                     ),
+                  ),
+                  BoutonRondGris(
+                    icone: 'chevron-right',
+                    tooltip: 'Période suivante',
+                    onPressed: () => _periodeSuivante(periode, annuelle),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ChiffresEsc(
+                chiffres: [
+                  (
+                    valeur: formatMontant(
+                      suivi.totaux.totalDuFcfa,
+                      state.devise,
+                    ),
+                    libelle: 'Total dû',
+                    onTap: null,
+                  ),
+                  (
+                    valeur: formatMontant(
+                      suivi.totaux.totalPayeFcfa,
+                      state.devise,
+                    ),
+                    libelle: 'Total payé',
+                    onTap: null,
+                  ),
+                  (
+                    valeur: formatMontant(
+                      suivi.totaux.totalResteFcfa,
+                      state.devise,
+                    ),
+                    libelle: 'Reste à payer',
+                    onTap: null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${pluriel(suivi.totaux.membresPayes, 'membre payé', 'membres payés')} '
+                'sur ${suivi.totaux.membresTotal}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+              if (!suivi.configAbsente) ...[
+                const TitreSectionEsc(titre: 'Par membre'),
+                if (suivi.membres.isEmpty)
+                  const EtatVideEsc(
+                    message: 'Aucun membre actif pour cette période.',
+                  )
+                else ...[
+                  CompteLignesEsc(
+                    texte: pluriel(suivi.membres.length, 'membre'),
+                  ),
+                  for (final ligne in suivi.membres)
+                    LigneCotisationTile(ligne: ligne, devise: state.devise),
                 ],
               ],
-            ),
-          );
-        },
-      ),
-      floatingActionButton: state.canManageFinances
-          ? FloatingActionButton.extended(
-              onPressed: _nouvelleCotisation,
-              // Maquette Charismatic : bouton principal violet fond,
-              // texte blanc (et non or du thème).
-              backgroundColor: PaletteAdmin.violet,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add),
-              label: const Text('Nouvelle cotisation'),
-            )
-          : null,
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
-/// Une ligne du suivi des cotisations : nom, matricule, dû, payé,
-/// reste, et statut (Payée, Partielle, Impayée).
+/// Une ligne du suivi des cotisations, nom entier sur une
+/// ligne, dû, payé, reste et statut en pastille grise.
 class LigneCotisationTile extends StatelessWidget {
   final LigneCotisation ligne;
   final String devise;
@@ -368,28 +384,17 @@ class LigneCotisationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleur = switch (ligne.statut) {
-      'payee' => PaletteAdmin.violet,
-      'partielle' => Colors.orange,
-      _ => PaletteAdmin.rouge,
-    };
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.payments_outlined),
-        title: Text(ligne.membreNom),
-        subtitle: Text(
-          [
-            if (ligne.membreMatricule != null) ligne.membreMatricule!,
-            'Dû : ${formatMontant(ligne.montantDuFcfa, devise)}',
-            'Payé : ${formatMontant(ligne.montantPayeFcfa, devise)}',
-            'Reste : ${formatMontant(ligne.resteFcfa, devise)}',
-          ].join(' · '),
-        ),
-        trailing: StatusChip(
-          label: ligne.statutLabel,
-          color: couleur,
-        ),
-      ),
+    return LigneValeurEsc(
+      icone: 'hand-coins',
+      titre: ligne.membreNom,
+      sousTitre: [
+        if (ligne.membreMatricule != null) ligne.membreMatricule!,
+        'Dû : ${formatMontant(ligne.montantDuFcfa, devise)}',
+        'Payé : ${formatMontant(ligne.montantPayeFcfa, devise)}',
+        'Reste : ${formatMontant(ligne.resteFcfa, devise)}',
+      ].join(' · '),
+      statut: ligne.statutLabel,
+      statutAlerte: ligne.statut == 'impayee',
     );
   }
 }

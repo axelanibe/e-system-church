@@ -142,14 +142,14 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
                           value: formatMontant(
                               totaux.attenduFcfa, state.devise),
                           icon: Icons.account_balance_wallet_outlined,
-                          color: PaletteAdmin.violet,
+                          color: PaletteEsc.texte,
                         ),
                         StatCard(
                           label: 'En caisse',
                           value: formatMontant(
                               totaux.caisseNetFcfa, state.devise),
                           icon: Icons.trending_up,
-                          color: PaletteAdmin.violet,
+                          color: PaletteEsc.texte,
                         ),
                         StatCard(
                           label: 'Écart total',
@@ -157,8 +157,8 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
                               totaux.ecartFcfa, state.devise),
                           icon: Icons.swap_horiz,
                           color: totaux.ecartFcfa != 0
-                              ? PaletteAdmin.rouge
-                              : PaletteAdmin.violet,
+                              ? PaletteEsc.rouge
+                              : PaletteEsc.texte,
                         ),
                       ],
                     );
@@ -241,7 +241,7 @@ class RapprochementCanalTile extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: PaletteAdmin.texte,
+                      color: PaletteEsc.texte,
                     ),
                   ),
                 ),
@@ -253,8 +253,8 @@ class RapprochementCanalTile extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: ligne.alerte
-                        ? PaletteAdmin.fondRouge
-                        : PaletteAdmin.fondVert,
+                        ? PaletteEsc.surface
+                        : PaletteEsc.surface,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -264,8 +264,8 @@ class RapprochementCanalTile extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                       color: ligne.alerte
-                          ? PaletteAdmin.rouge
-                          : PaletteAdmin.vert,
+                          ? PaletteEsc.rouge
+                          : PaletteEsc.bleu,
                     ),
                   ),
                 ),
@@ -275,7 +275,7 @@ class RapprochementCanalTile extends StatelessWidget {
             Container(
               decoration: const BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: PaletteAdmin.bordure),
+                  top: BorderSide(color: PaletteEsc.bordure),
                 ),
               ),
               padding: const EdgeInsets.only(top: 8),
@@ -286,7 +286,7 @@ class RapprochementCanalTile extends StatelessWidget {
                     child: _ValeurRapprochement(
                       libelle: 'Attendu (API / Bordereau)',
                       valeur: formatMontant(ligne.attenduFcfa, devise),
-                      couleurValeur: PaletteAdmin.texte,
+                      couleurValeur: PaletteEsc.texte,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -294,7 +294,7 @@ class RapprochementCanalTile extends StatelessWidget {
                     child: _ValeurRapprochement(
                       libelle: 'Validé en comptabilité',
                       valeur: formatMontant(ligne.caisseNetFcfa, devise),
-                      couleurValeur: PaletteAdmin.vert,
+                      couleurValeur: PaletteEsc.bleu,
                       aDroite: true,
                     ),
                   ),
@@ -325,10 +325,10 @@ String _sigleCanal(String canal) => switch (canal) {
 ({Color fond, Color texte}) _teinteCanal(String canal) =>
     switch (canal) {
       'orange_money' || 'mtn_momo' =>
-        (fond: PaletteAdmin.orClair, texte: PaletteAdmin.ambre),
+        (fond: PaletteEsc.surface, texte: PaletteEsc.texteSecondaire),
       'especes' =>
-        (fond: PaletteAdmin.fondVert, texte: PaletteAdmin.vert),
-      _ => (fond: PaletteAdmin.surfaceDouce, texte: PaletteAdmin.violet),
+        (fond: PaletteEsc.surface, texte: PaletteEsc.bleu),
+      _ => (fond: PaletteEsc.surface, texte: PaletteEsc.texte),
     };
 
 /// Une valeur de la grille de rapprochement : libellé 11 px, valeur
@@ -357,7 +357,7 @@ class _ValeurRapprochement extends StatelessWidget {
           libelle,
           style: const TextStyle(
             fontSize: 11,
-            color: PaletteAdmin.texteAttenue,
+            color: PaletteEsc.texteSecondaire,
           ),
         ),
         const SizedBox(height: 2),

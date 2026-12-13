@@ -94,4 +94,79 @@ void main() {
     expect(c.statusLabel, 'Actif');
     expect(c.estActif, isTrue);
   });
+
+  test('AnnexeMembresPage.fromJson lit nominatif, total et suite', () {
+    final page = AnnexeMembresPage.fromJson({
+      'membres': [
+        {
+          'id': 'm1',
+          'full_name': 'KOFFI JEAN',
+          'matricule': 'M-0001',
+          'fonction': 'Chantre',
+          'department': 'Louange',
+          'phone': '07 07 07 07 07',
+          'email': null,
+          'status': 'actif',
+        },
+      ],
+      'total': 3,
+      'limit': 1,
+      'offset': 0,
+      'next_offset': 1,
+    });
+    expect(page.membres.single.fullName, 'KOFFI JEAN');
+    expect(page.membres.single.contact, '07 07 07 07 07');
+    expect(page.total, 3);
+    expect(page.nextOffset, 1);
+  });
+
+  test('AnnexeFinances.fromJson lit soldes et mouvements récents', () {
+    final f = AnnexeFinances.fromJson({
+      'eglise_id': 'a1',
+      'soldes': {
+        'solde_caisse_fcfa': 8000,
+        'entrees_caisse_fcfa': 10000,
+        'sorties_caisse_fcfa': 2000,
+        'nombre_mouvements_caisse': 2,
+        'total_contributions_confirmees_fcfa': 10000,
+        'nombre_contributions_confirmees': 1,
+        'depenses_payees_fcfa': 2000,
+        'nombre_depenses_payees': 1,
+        'depenses_contributions_confirmees_fcfa': 0,
+        'total_depenses_fcfa': 2000,
+      },
+      'contributions_recentes': [
+        {
+          'id': 'c1',
+          'type': 'dime',
+          'amount_fcfa': 10000,
+          'payment_method': 'especes',
+          'status': 'confirme',
+          'created_at': '2026-12-01T10:00:00.000Z',
+          'membre_nom': 'KOFFI JEAN',
+          'membre_matricule': 'M-0001',
+        },
+      ],
+      'contributions_total': 1,
+      'contributions_next_offset': null,
+      'depenses_recentes': [
+        {
+          'id': 'd1',
+          'source': 'depense',
+          'libelle': 'Location de chaises',
+          'montant_fcfa': 2000,
+          'statut': 'payee',
+          'mode_paiement': 'especes',
+          'date_depense': '2026-12-02',
+        },
+      ],
+      'depenses_total': 1,
+      'depenses_next_offset': null,
+    });
+    expect(f.soldeCaisseFcfa, 8000);
+    expect(f.totalDepensesFcfa, 2000);
+    expect(f.contributionsRecentes.single.membreNom, 'KOFFI JEAN');
+    expect(f.depensesRecentes.single.libelle, 'Location de chaises');
+    expect(f.contributionsNextOffset, isNull);
+  });
 }

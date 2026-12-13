@@ -406,7 +406,8 @@ void main() {
       final attendu =
           '${_ApiBibleT3.nomLivre(ref.code)} ${ref.chapitre}:${ref.verset}';
       expect(find.text('Psaume 118, 24'), findsNothing);
-      expect(find.text(attendu), findsOneWidget);
+      // Référence suivie de « · Louis Segond 1910 » depuis la refonte.
+      expect(find.textContaining(attendu), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });

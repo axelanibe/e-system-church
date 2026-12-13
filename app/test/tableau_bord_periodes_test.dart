@@ -14,8 +14,7 @@ void main() {
   group('Tableau de bord — périodes', () {
     test('fenêtres : aujourd’hui compare à hier', () {
       final ref = DateTime(2026, 11, 23);
-      final f = fenetresPeriodeTableauBord(
-          PeriodeTableauBord.aujourdHui, ref);
+      final f = fenetresPeriodeTableauBord(PeriodeTableauBord.aujourdHui, ref);
       expect(f.debut, DateTime(2026, 11, 23));
       expect(f.fin, DateTime(2026, 11, 23));
       expect(f.debutPrec, DateTime(2026, 11, 22));
@@ -24,8 +23,7 @@ void main() {
 
     test('fenêtres : 7 jours contre les 7 jours précédents', () {
       final ref = DateTime(2026, 11, 23);
-      final f =
-          fenetresPeriodeTableauBord(PeriodeTableauBord.septJours, ref);
+      final f = fenetresPeriodeTableauBord(PeriodeTableauBord.septJours, ref);
       expect(f.debut, DateTime(2026, 11, 17));
       expect(f.fin, DateTime(2026, 11, 23));
       expect(f.debutPrec, DateTime(2026, 11, 10));
@@ -34,8 +32,7 @@ void main() {
 
     test('fenêtres : 30 jours contre les 30 jours précédents', () {
       final ref = DateTime(2026, 11, 23);
-      final f = fenetresPeriodeTableauBord(
-          PeriodeTableauBord.trenteJours, ref);
+      final f = fenetresPeriodeTableauBord(PeriodeTableauBord.trenteJours, ref);
       expect(f.debut, DateTime(2026, 10, 25));
       expect(f.fin, DateTime(2026, 11, 23));
       expect(f.debutPrec, DateTime(2026, 9, 25));
@@ -43,12 +40,18 @@ void main() {
     });
 
     test('libellés des pastilles', () {
-      expect(libellePeriodeTableauBord(PeriodeTableauBord.aujourdHui),
-          'Aujourd’hui');
-      expect(libellePeriodeTableauBord(PeriodeTableauBord.septJours),
-          '7 jours');
-      expect(libellePeriodeTableauBord(PeriodeTableauBord.trenteJours),
-          '30 jours');
+      expect(
+        libellePeriodeTableauBord(PeriodeTableauBord.aujourdHui),
+        'Aujourd’hui',
+      );
+      expect(
+        libellePeriodeTableauBord(PeriodeTableauBord.septJours),
+        '7 jours',
+      );
+      expect(
+        libellePeriodeTableauBord(PeriodeTableauBord.trenteJours),
+        '30 jours',
+      );
     });
   });
 
@@ -73,13 +76,14 @@ void main() {
   group('Tableau de bord — signaux d’attention', () {
     test('aucune donnée : aucun signal, pas de carte', () {
       expect(
-          signauxAttention(
-            abonnement: null,
-            demandesATraiter: 0,
-            caisseMoisPrecedentNonCloturee: false,
-            moisPrecedent: 'octobre 2026',
-          ),
-          isEmpty);
+        signauxAttention(
+          abonnement: null,
+          demandesATraiter: 0,
+          caisseMoisPrecedentNonCloturee: false,
+          moisPrecedent: 'octobre 2026',
+        ),
+        isEmpty,
+      );
     });
 
     test('abonnement à plus de 30 jours : pas de signal', () {
@@ -88,19 +92,19 @@ void main() {
         statut: 'actif',
         plan: 'annuel',
         montantFcfa: 200000,
-        dateExpiration:
-            DateTime.now().add(const Duration(days: 45)),
+        dateExpiration: DateTime.now().add(const Duration(days: 45)),
         essaiJours: 30,
         lectureSeule: false,
       );
       expect(
-          signauxAttention(
-            abonnement: abo,
-            demandesATraiter: 0,
-            caisseMoisPrecedentNonCloturee: false,
-            moisPrecedent: 'octobre 2026',
-          ),
-          isEmpty);
+        signauxAttention(
+          abonnement: abo,
+          demandesATraiter: 0,
+          caisseMoisPrecedentNonCloturee: false,
+          moisPrecedent: 'octobre 2026',
+        ),
+        isEmpty,
+      );
     });
 
     test('abonnement à 12 jours : signal avec le nombre de jours', () {
@@ -109,8 +113,7 @@ void main() {
         statut: 'actif',
         plan: 'annuel',
         montantFcfa: 200000,
-        dateExpiration:
-            DateTime.now().add(const Duration(days: 12)),
+        dateExpiration: DateTime.now().add(const Duration(days: 12)),
         essaiJours: 30,
         lectureSeule: false,
       );
@@ -152,70 +155,57 @@ void main() {
       );
       expect(signaux, hasLength(2));
       expect(signaux[0], contains('3 éléments à traiter'));
-      expect(
-          signaux[1], 'Caisse de octobre 2026 non clôturée.');
+      expect(signaux[1], 'Caisse de octobre 2026 non clôturée.');
     });
   });
 
   group('Tableau de bord — écran', () {
-    testWidgets('pastilles, changement de période et carte d’attention',
-        (tester) async {
+    testWidgets('vitrine lot 2, chiffres et ligne À traiter discrète', (
+      tester,
+    ) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: DemoAccounts.password,
-          ));
-      tester.view.physicalSize = const Size(390, 580);
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: DemoAccounts.password,
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider<AppState>.value(
-                value: _EtatFaux(api)),
+            ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
             ChangeNotifierProvider<PreferencesLocales>.value(
-                value: PreferencesLocales()),
+              value: PreferencesLocales(),
+            ),
           ],
           child: MaterialApp(
-            home: Scaffold(
-              body: DashboardScreen(onAller: (_) {}),
-            ),
+            home: Scaffold(body: DashboardScreen(onAller: (_) {})),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Pastilles et chiffres présents, sans débordement. Les libellés
-      // des cartes et des sections sont affichés en capitales.
-      expect(find.text('7 jours'), findsOneWidget);
-      expect(find.text('30 jours'), findsOneWidget);
-      expect(find.text('CHIFFRES DE MON ÉGLISE'), findsOneWidget);
-      expect(find.text('MEMBRES'), findsOneWidget);
-      // « Présences du jour » et « Visiteurs du jour » apparaissent
-      // deux fois : mini-stat de la carte « Culte du jour » et carte
-      // de chiffres.
-      expect(find.text('PRÉSENCES DU JOUR'), findsNWidgets(2));
-      expect(find.text('VISITEURS DU JOUR'), findsNWidgets(2));
-      expect(find.text('NOUVEAUX MEMBRES'), findsOneWidget);
-      // Données de démo : des prières en attente, donc la carte
-      // d'attention s'affiche avec le nombre d'éléments à traiter.
-      expect(find.text('À surveiller'), findsOneWidget);
-      expect(find.text('• 3 éléments à traiter.'), findsOneWidget);
-      // Données de démo datées (novembre 2026) : 0 partout sur la
-      // période courante, donc aucune variation affichée, jamais
-      // de faux chiffre.
-      expect(find.textContaining(RegExp(r'^\+[0-9]+$')), findsNothing);
-      expect(find.textContaining(RegExp(r'^-[0-9]+$')), findsNothing);
-
-      // Passage à 7 jours : les libellés des cartes suivent. La
-      // mini-stat de la carte « Culte du jour » garde « du jour ».
-      await tester.tap(find.text('7 jours'));
-      await tester.pumpAndSettle();
-      expect(find.text('PRÉSENCES · 7 JOURS'), findsOneWidget);
-      expect(find.text('VISITEURS · 7 JOURS'), findsOneWidget);
-      expect(find.text('PRÉSENCES DU JOUR'), findsOneWidget);
-      expect(find.text('VISITEURS DU JOUR'), findsOneWidget);
+      // Vitrine lot 2 : culte du jour en bloc gris, chiffres
+      // réels en quatre cellules, actions rapides, bouton bleu
+      // bas. Plus de pastilles de période, plus de carte
+      // d'attention, une ligne discrète À traiter au maximum.
+      expect(find.text('Culte du jour'), findsOneWidget);
+      expect(find.text('Chiffres de mon église'), findsOneWidget);
+      for (final libelle in ['Membres', 'Présences', 'Visiteurs', 'Nouveaux']) {
+        expect(find.text(libelle), findsOneWidget, reason: libelle);
+      }
+      expect(find.text('7 jours'), findsNothing);
+      expect(find.text('À surveiller'), findsNothing);
+      // Données de démo : des éléments réels, donc la ligne
+      // À traiter s'affiche, premier élément en sous titre et
+      // compteur réel partagé en pastille, lot 5.
+      expect(find.text('À traiter'), findsOneWidget);
+      expect(find.text('Scanner les présences'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

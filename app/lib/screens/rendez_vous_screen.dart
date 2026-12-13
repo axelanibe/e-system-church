@@ -8,6 +8,8 @@ import '../models/profil.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 
 /// Prendre rendez-vous (tranche P4) : demande auprès du pasteur de
 /// son église. Date souhaitée, créneau à compléter, motif. Nom du
@@ -27,6 +29,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
   var _envoi = false;
   var _envoye = false;
   late Future<List<CreneauPasteur>> _creneauxFuture;
+  late Future<List<RendezVous>> _mesRendezVousFuture;
   Future<ProfilEglise>? _presentationFuture;
   String? _periodeChoisie;
   String? _creneauChoisi;
@@ -35,12 +38,14 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
   void initState() {
     super.initState();
     _creneauxFuture = context.read<AppState>().api.getMesCreneaux();
+    _mesRendezVousFuture = context.read<AppState>().api.getMesRendezVous();
     // Nom du pasteur : présentation publique de mon église
     // (pasteur_principal). Sans église, le libellé seul s'affiche.
     final code = context.read<AppState>().church?.code;
-    _presentationFuture = code == null
-        ? null
-        : context.read<AppState>().api.getPresentation(code);
+    _presentationFuture =
+        code == null
+            ? null
+            : context.read<AppState>().api.getPresentation(code);
   }
 
   @override
@@ -55,8 +60,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
       context: context,
       initialDate: _date ?? maintenant,
       firstDate: DateTime(maintenant.year, maintenant.month, maintenant.day),
-      lastDate:
-          DateTime(maintenant.year + 1, maintenant.month, maintenant.day),
+      lastDate: DateTime(maintenant.year + 1, maintenant.month, maintenant.day),
     );
     if (choisie != null) setState(() => _date = choisie);
   }
@@ -104,7 +108,10 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
       );
 
       if (!mounted) return;
-      setState(() => _envoye = true);
+      setState(() {
+        _envoye = true;
+        _mesRendezVousFuture = context.read<AppState>().api.getMesRendezVous();
+      });
     } catch (e) {
       if (!mounted) return;
       showApiError(context, e);
@@ -139,7 +146,13 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
             children: [
               Text('À compléter', style: TextStyle(fontSize: 15)),
               SizedBox(height: 4),
-              Text('Les créneaux de votre pasteur s’afficheront ici.', style: TextStyle(fontSize: 11.5)),
+              Text(
+                'Les créneaux de votre pasteur s’afficheront ici.',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
             ],
           );
         }
@@ -165,12 +178,16 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
               children: [
                 for (final p in presentes)
                   ChoiceChip(
-                    label: Text(periodes[p]!, style: const TextStyle(fontSize: 12.5)),
+                    label: Text(periodes[p]!),
                     selected: periode == p,
-                    onSelected: (_) => setState(() {
-                      _periodeChoisie = p;
-                      _creneauChoisi = null;
-                    }),
+                    selectedColor: PaletteEsc.boutonSecondaire,
+                    backgroundColor: PaletteEsc.surface,
+                    side: BorderSide.none,
+                    onSelected:
+                        (_) => setState(() {
+                          _periodeChoisie = p;
+                          _creneauChoisi = null;
+                        }),
                   ),
               ],
             ),
@@ -180,15 +197,67 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
               children: [
                 for (final libelle in libelles)
                   ChoiceChip(
-                    label: Text(libelle, style: const TextStyle(fontSize: 12.5)),
+                    label: Text(libelle),
                     selected: _creneauChoisi == libelle,
-                    onSelected: (_) => setState(() {
-                      _creneauChoisi =
-                          _creneauChoisi == libelle ? null : libelle;
-                    }),
+                    selectedColor: PaletteEsc.boutonSecondaire,
+                    backgroundColor: PaletteEsc.surface,
+                    side: BorderSide.none,
+                    onSelected:
+                        (_) => setState(() {
+                          _creneauChoisi =
+                              _creneauChoisi == libelle ? null : libelle;
+                        }),
                   ),
               ],
             ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _libelleStatut(String statut) => switch (statut) {
+    'confirme' => 'Confirmé',
+    'refuse' => 'Refusé',
+    'annule' => 'Annulé',
+    _ => 'En attente',
+  };
+
+  Widget _mesRendezVous() {
+    return FutureBuilder<List<RendezVous>>(
+      future: _mesRendezVousFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return const EtatVideEsc(
+            message: 'Mes rendez-vous sont illisibles pour le moment.',
+          );
+        }
+        final rendezVous = snapshot.data ?? const <RendezVous>[];
+        if (rendezVous.isEmpty) {
+          return const EtatVideEsc(
+            message: 'Aucune demande de rendez-vous pour le moment.',
+          );
+        }
+        return Column(
+          children: [
+            for (var i = 0; i < rendezVous.length; i++)
+              LignePlateEsc(
+                icone: 'calendar-check',
+                titre:
+                    rendezVous[i].motif.isEmpty
+                        ? 'Rendez-vous'
+                        : rendezVous[i].motif,
+                sousTitre: [
+                  formatDateSeule(rendezVous[i].date),
+                  if ((rendezVous[i].creneau ?? '').isNotEmpty)
+                    rendezVous[i].creneau!,
+                  _libelleStatut(rendezVous[i].statut),
+                ].join(' · '),
+                separateur: i < rendezVous.length - 1,
+              ),
           ],
         );
       },
@@ -200,157 +269,124 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Prendre rendez-vous')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const IconeLucide(nom: 'arrow-left', taille: 18),
-                    label: const Text(
-                      'Retour au menu',
-                      style: TextStyle(fontSize: 13.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Demandez un rendez-vous auprès de votre pasteur local.',
-                ),
-                const SizedBox(height: 16),
-                if (_envoye) ...[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const IconeLucide(nom: 'check-circle-2', couleur: AppTheme.orFonce),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Demande envoyée à votre pasteur',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Votre pasteur recevra votre demande dans '
-                            'son espace.',
-                          ),
-                          const SizedBox(height: 12),
-                          TextButton(
-                            onPressed: _nouvelleDemande,
-                            child: const Text('Faire une autre demande', style: TextStyle(fontSize: 13.5)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                const SectionTitle(title: 'Votre pasteur'),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: FutureBuilder<ProfilEglise>(
-                      future: _presentationFuture,
-                      builder: (context, snapshot) {
-                        final nom = snapshot.data?.pasteurPrincipal;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Pasteur de mon église',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                            if (nom != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                nom,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium,
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SectionTitle(title: 'Date et créneau'),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const TitreListeEsc(titre: 'Mes rendez-vous'),
+            const SizedBox(height: 8),
+            _mesRendezVous(),
+            const TitreSectionEsc(titre: 'Nouvelle demande'),
+            const Text(
+              'Demandez un rendez-vous auprès de votre pasteur local.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+            if (_envoye) ...[
+              const SizedBox(height: 16),
+              BlocGrisEsc(
+                enfant: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
                       children: [
-                        const Text('Date souhaitée', style: TextStyle(fontSize: 10.5)),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: _choisirDate,
-                          icon: const IconeLucide(nom: 'calendar-days'),
-                          label: Text(_dateTexte, style: const TextStyle(fontSize: 13.5)),
+                        IconeLucide(
+                          nom: 'check-circle-2',
+                          couleur: PaletteEsc.texteSecondaire,
                         ),
-                        const SizedBox(height: 12),
-                        const Text('Créneau', style: TextStyle(fontSize: 10.5)),
-                        const SizedBox(height: 8),
-                        _creneaux(),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Demande envoyée à votre pasteur',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: PaletteEsc.texte,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                ),
-                const SectionTitle(title: 'Motif du rendez-vous'),
-                TextField(
-                  controller: _motifController,
-                  decoration: const InputDecoration(
-                    labelText: 'Motif du rendez-vous *',
-                    helperText:
-                        'Ex. Entretien pastoral, prière, conseil.',
-                    helperMaxLines: 2,
-                  ),
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 16),
-                if (!_envoye)
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _envoi ? null : _demander,
-                      child: Text(
-                        _envoi ? 'Envoi…' : 'Demander ce rendez-vous',
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Votre pasteur recevra votre demande dans '
+                      'son espace.',
+                      style: TextStyle(fontSize: 15),
                     ),
-                  ),
-                const SizedBox(height: 24),
-                Center(
-                  child: Text(
-                    'Tu es un don de Dieu',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppTheme.orFonce,
-                          fontSize: 12.5,
-                        ),
-                  ),
+                    TextButton(
+                      onPressed: _nouvelleDemande,
+                      child: const Text('Faire une autre demande'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-              ],
+              ),
+            ],
+            const TitreSectionEsc(titre: 'Votre pasteur'),
+            FutureBuilder<ProfilEglise>(
+              future: _presentationFuture,
+              builder: (context, snapshot) {
+                final nom = snapshot.data?.pasteurPrincipal;
+                return LignePlateEsc(
+                  icone: 'user',
+                  titre: nom ?? 'Pasteur de mon église',
+                  sousTitre: nom == null ? null : 'Pasteur de mon église',
+                  separateur: false,
+                );
+              },
             ),
-          ),
+            const TitreSectionEsc(titre: 'Date et créneau'),
+            const Text(
+              'Date souhaitée',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: PaletteEsc.texte,
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _choisirDate,
+              icon: const IconeLucide(nom: 'calendar-days'),
+              label: Text(_dateTexte),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Créneau',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: PaletteEsc.texte,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _creneaux(),
+            const TitreSectionEsc(titre: 'Motif du rendez-vous'),
+            TextField(
+              controller: _motifController,
+              style: const TextStyle(fontSize: 16),
+              decoration: const InputDecoration(
+                labelText: 'Motif du rendez-vous *',
+                helperText: 'Ex. Entretien pastoral, prière, conseil.',
+                helperMaxLines: 2,
+              ),
+              maxLines: 3,
+            ),
+          ],
         ),
       ),
+      bottomNavigationBar:
+          _envoye
+              ? null
+              : BoutonPrincipalBas(
+                label: _envoi ? 'Envoi…' : 'Demander ce rendez-vous',
+                onPressed: _envoi ? null : _demander,
+              ),
     );
   }
 }

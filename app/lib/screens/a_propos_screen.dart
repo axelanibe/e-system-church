@@ -28,10 +28,12 @@ class AProposScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 20,
+                    horizontal: 18,
+                  ),
                   decoration: BoxDecoration(
-                    color: PaletteAdmin.violet,
+                    color: PaletteEsc.texte,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Column(
@@ -54,7 +56,7 @@ class AProposScreen extends StatelessWidget {
                         'L’église sans frontières',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: PaletteAdmin.or,
+                          color: PaletteEsc.texteSecondaire,
                           fontSize: 13,
                         ),
                       ),
@@ -67,7 +69,7 @@ class AProposScreen extends StatelessWidget {
                 // section « Son objectif » séparée.
                 const Card(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
+                    padding: EdgeInsets.fromLTRB(20, 16, 20, 32),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -125,26 +127,33 @@ class AProposScreen extends StatelessWidget {
                       ListTile(
                         leading: IconeLucide(nom: 'info'),
                         title: Text(
-                            'Version ${AppConfig.appVersion}',
-                            style: TextStyle(fontSize: 13.5)),
+                          'Version ${AppConfig.appVersion}',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
                       ),
                       Divider(height: 1),
                       ListTile(
                         leading: Icon(Icons.auto_awesome_outlined),
-                        title: Text('Fondateur',
-                            style: TextStyle(fontSize: 13.5)),
+                        title: Text(
+                          'Fondateur',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
                         subtitle: Text(
-                            'Axel Maurice Anibe, créateur du projet',
-                            style: TextStyle(fontSize: 11.5)),
+                          'Axel Maurice Anibe, créateur du projet',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
                       ),
                       Divider(height: 1),
                       ListTile(
                         leading: Icon(Icons.person_outlined),
-                        title: Text('Axel Maurice Anibe',
-                            style: TextStyle(fontSize: 13.5)),
+                        title: Text(
+                          'Axel Maurice Anibe',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
                         subtitle: Text(
-                            'Contact à ajouter une fois un numéro public confirmé',
-                            style: TextStyle(fontSize: 11.5)),
+                          'Contact à ajouter une fois un numéro public confirmé',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
                       ),
                     ],
                   ),
@@ -163,21 +172,21 @@ class _UtiliteLigne extends StatelessWidget {
   final String qui;
   final String quoi;
 
-  const _UtiliteLigne(
-      {required this.icone, required this.qui, required this.quoi});
+  const _UtiliteLigne({
+    required this.icone,
+    required this.qui,
+    required this.quoi,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icone, color: PaletteAdmin.or),
+      leading: Icon(icone, color: PaletteEsc.texteSecondaire),
       title: Text(
         qui,
         style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
       ),
-      subtitle: Text(
-        quoi,
-        style: const TextStyle(fontSize: 11.5),
-      ),
+      subtitle: Text(quoi, style: const TextStyle(fontSize: 11.5)),
     );
   }
 }

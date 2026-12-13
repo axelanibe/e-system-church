@@ -294,6 +294,38 @@ void main() {
       await service.deconnecter();
     });
 
+    test(
+      'échec de connexion : erreur avalée et reconnexion programmée',
+      () async {
+        final canaux = <_CanalFaux>[];
+        final service = MessagerieTempsReel(
+          baseUrl: 'https://faux.local',
+          jeton: () => 'faux-jeton',
+          fabriqueCanal: (uri) {
+            final canal = _CanalFaux(erreurConnexion: canaux.isEmpty);
+            canaux.add(canal);
+            return canal;
+          },
+        );
+        final etats = <bool>[];
+        service.connecte.listen(etats.add);
+        service.abonner('c1');
+        service.connecter();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(service.estConnecte, isFalse);
+        expect(etats, [false]);
+        expect(canaux.single.envoyes, isEmpty);
+        await Future<void>.delayed(
+          const Duration(seconds: 1, milliseconds: 200),
+        );
+        expect(canaux.length, 2);
+        expect(service.estConnecte, isTrue);
+        expect(etats, [false, true]);
+        expect(canaux[1].envoyes.single, contains('subscribe'));
+        await service.deconnecter();
+      },
+    );
+
     test('fermeture 1008 : pas de reconnexion', () async {
       final canaux = <_CanalFaux>[];
       final service = MessagerieTempsReel(
@@ -451,7 +483,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Premier message'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.byTooltip('Signaler'), findsOneWidget);
+      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
       // Le champ de saisie est à 16 px minimum (pas de zoom iPhone) :
       // sans taille en dur, il hérite du bodyLarge du thème (plancher
       // compensé dans AppTheme, taille_texte_test).
@@ -461,7 +493,11 @@ void main() {
       expect(theme.textTheme.bodyLarge?.fontSize, 16);
       // Signaler ouvre la feuille de signalement (T-Msg-4) : motif,
       // destinataire et phrase de visibilité avant envoi.
-      await tester.tap(find.byTooltip('Signaler'));
+      // Lot 7 : Signaler vit dans les trois points, avec Bloquer.
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Signaler'));
+      await tester.pumpAndSettle();
       await tester.pump();
       expect(find.text('Motif *'), findsOneWidget);
       expect(find.textContaining('ne verra jamais votre nom'), findsOneWidget);
@@ -492,9 +528,17 @@ class _CanalFaux extends StreamChannelMixin<dynamic>
   final _sortant = StreamController<String>();
   final List<String> envoyes = [];
 
-  _CanalFaux() {
+  _CanalFaux({bool erreurConnexion = false})
+    : _ready =
+          erreurConnexion
+              ? Future<void>.error(
+                WebSocketChannelException('Failed host lookup: faux.local'),
+              )
+              : Future<void>.value() {
     _sortant.stream.listen(envoyes.add);
   }
+
+  final Future<void> _ready;
 
   void recevoir(String trame) => _entrant.add(trame);
 
@@ -522,7 +566,7 @@ class _CanalFaux extends StreamChannelMixin<dynamic>
   String? get closeReason => null;
 
   @override
-  Future<void> get ready => Future.value();
+  Future<void> get ready => _ready;
 }
 
 class _PuitsFaux implements WebSocketSink {

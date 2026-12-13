@@ -8,6 +8,8 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 import 'creation_temoignage_screen.dart';
 import 'lecteur_temoignage_screen.dart';
 
@@ -43,9 +45,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
 
   Future<void> _publier() async {
     final publie = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const CreationTemoignageScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const CreationTemoignageScreen()),
     );
     if (publie == true) _recharger();
   }
@@ -107,16 +107,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Témoignages'),
-        actions: [
-          IconButton(
-            icon: const IconeLucide(nom: 'refresh-cw'),
-            tooltip: 'Actualiser',
-            onPressed: _recharger,
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Témoignages')),
       body: FutureBuilder<TemoignagesPageData>(
         future: _donneesFuture,
         builder: (context, snapshot) {
@@ -131,32 +122,24 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
               onAction: _recharger,
             );
           }
-          final donnees = snapshot.data ??
-              const TemoignagesPageData();
+          final donnees = snapshot.data ?? const TemoignagesPageData();
           return RefreshIndicator(
             onRefresh: () async => _recharger(),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton.icon(
+                TitreListeEsc(
+                  titre: 'Témoignages',
+                  action: BoutonCreationPlus(
+                    tooltip: 'Publier un témoignage',
                     onPressed: _publier,
-                    icon: const IconeLucide(nom: 'mic'),
-                    label: const Text('Publier un témoignage'),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 if (donnees.moderation.isNotEmpty) ...[
-                  Text(
-                    'À modérer (${donnees.moderation.length})',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  TitreSectionEsc(
+                    titre: 'À modérer (${donnees.moderation.length})',
                   ),
-                  const SizedBox(height: 8),
                   for (final t in donnees.moderation) ...[
                     _CarteTemoignage(
                       temoignage: t,
@@ -164,36 +147,30 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
                       actions: [
                         IconButton(
                           tooltip: 'Supprimer',
-                          onPressed: _actionEnCours ? null : () => _supprimer(t),
+                          onPressed:
+                              _actionEnCours ? null : () => _supprimer(t),
                           icon: const IconeLucide(nom: 'trash-2'),
                         ),
                         TextButton(
-                          onPressed: _actionEnCours
-                              ? null
-                              : () => _moderer(t, 'rejete'),
+                          onPressed:
+                              _actionEnCours
+                                  ? null
+                                  : () => _moderer(t, 'rejete'),
                           child: const Text('Refuser'),
                         ),
-                        FilledButton(
-                          onPressed: _actionEnCours
-                              ? null
-                              : () => _moderer(t, 'approuve'),
+                        OutlinedButton(
+                          onPressed:
+                              _actionEnCours
+                                  ? null
+                                  : () => _moderer(t, 'approuve'),
                           child: const Text('Approuver'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 8),
                 ],
                 if (donnees.miens.isNotEmpty) ...[
-                  Text(
-                    'Mes témoignages',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
+                  const TitreSectionEsc(titre: 'Mes témoignages'),
                   for (final t in donnees.miens) ...[
                     _CarteTemoignage(
                       temoignage: t,
@@ -207,21 +184,15 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 8),
                 ],
                 if (donnees.fil.isEmpty)
-                  const EmptyState(
-                    icone: IconeLucide(nom: 'mic'),
+                  const EtatVideEsc(
                     message: 'Aucun témoignage approuvé pour le moment.',
                   )
                 else
                   for (final t in donnees.fil) ...[
-                    _CarteTemoignage(
-                      temoignage: t,
-                      onTap: () => _lire(t),
-                    ),
+                    _CarteTemoignage(temoignage: t, onTap: () => _lire(t)),
                     const SizedBox(height: 8),
                   ],
               ],
@@ -266,98 +237,95 @@ class _CarteTemoignage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = temoignage;
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 64),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: PaletteAdmin.violet,
+                    backgroundColor: PaletteEsc.boutonSecondaire,
                     child: IconeLucide(
                       nom: _iconeTypeMedia(t.typeMedia),
-                      couleur: PaletteAdmin.or,
+                      couleur: PaletteEsc.texteSecondaire,
                       taille: 24,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          t.auteurNom.isEmpty ? 'Témoignage' : t.auteurNom,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        if (t.creeLe != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            formatDateSeule(t.creeLe),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
+                        NomUneLigne(
+                          texte:
+                              t.auteurNom.isEmpty ? 'Témoignage' : t.auteurNom,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.texte,
                           ),
-                        ],
-                        if (montreStatut) ...[
-                          const SizedBox(height: 4),
+                        ),
+                        if (montreStatut)
                           Text(
                             libelleStatutTemoignage(t.statut),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: t.approuve
-                                      ? const Color(0xFF1B6B3A)
-                                      : t.rejete
-                                          ? const Color(0xFF7A1F2B)
-                                          : Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  t.rejete
+                                      ? PaletteEsc.rouge
+                                      : PaletteEsc.texteSecondaire,
+                            ),
                           ),
-                        ],
+                        Text(
+                          [
+                            if (t.creeLe != null) formatDateSeule(t.creeLe),
+                            if (t.texte.isNotEmpty) t.texte,
+                          ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            color:
+                                montreStatut && t.rejete
+                                    ? PaletteEsc.rouge
+                                    : PaletteEsc.texteSecondaire,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  if (t.estVideo || t.estAudio)
-                    const IconeLucide(nom: 'circle-play', taille: 28, couleur: PaletteAdmin.violet),
+                  if (t.estVideo || t.estAudio) ...[
+                    const SizedBox(width: 12),
+                    const IconeLucide(
+                      nom: 'circle-play',
+                      taille: 28,
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
+                  ],
                 ],
               ),
-              if (t.texte.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(t.texte, maxLines: 3, overflow: TextOverflow.ellipsis),
-              ],
-              if (actions != null) ...[
-                const SizedBox(height: 8),
-                // Wrap plutôt que Row : sur écran étroit, les trois
-                // boutons de modération (Supprimer, Refuser, Approuver)
-                // débordent de 20 px en Row.
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: actions!,
-                ),
-              ],
-            ],
+            ),
           ),
         ),
-      ),
+        if (actions != null)
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 4,
+            runSpacing: 4,
+            children: actions!,
+          ),
+        const Divider(height: 1, thickness: 1, color: PaletteEsc.surface),
+      ],
     );
   }
 }

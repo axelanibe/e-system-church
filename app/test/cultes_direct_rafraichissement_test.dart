@@ -101,7 +101,7 @@ void main() {
       expect(find.byType(CultesScreen), findsOneWidget);
       api.definirCultes([_culteCree]);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Retour'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
@@ -127,7 +127,7 @@ void main() {
       api.definirCultes([_culteCree]);
       api.definirCultes([]);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Retour'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));

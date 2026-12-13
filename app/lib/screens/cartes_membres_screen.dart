@@ -6,12 +6,16 @@ import '../config/app_theme.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 import 'impression_cartes_screen.dart';
 
-/// Espace cartes (admin seulement) : la liste des cartes des membres
-/// de l'église, avec un bouton « Imprimer » par carte et
-/// « Tout imprimer ». Rien d'inventé : photo, nom et matricule
-/// viennent de `GET /membres`, page par page (limite 100).
+/// Espace cartes (admin seulement), lot 6 : liste plate des cartes
+/// des membres de l'église. L'impression, débranchée au lot 5,
+/// revient ici seulement, un seul endroit : toucher une carte
+/// l'imprime seule, « Tout imprimer » imprime la liste affichée.
+/// Rien d'inventé : photo, nom et matricule viennent de
+/// `GET /membres`, page par page (limite 100).
 class CartesMembresScreen extends StatefulWidget {
   const CartesMembresScreen({super.key});
 
@@ -43,31 +47,33 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
     var total = 0;
     do {
       final page = await context.read<AppState>().api.getMembers(
-            limit: limite,
-            offset: toutes.length,
-          );
+        limit: limite,
+        offset: toutes.length,
+      );
       total = page.total;
       toutes.addAll(page.membres);
     } while (toutes.length < total && toutes.isNotEmpty);
     return toutes;
   }
 
+  void _imprimer(List<Member> membres) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImpressionCartesScreen(membres: membres),
+      ),
+    );
+  }
+
   List<Member> _filtrees(List<Member> membres) {
     final q = _filtre.toLowerCase();
     if (q.isEmpty) return membres;
     return membres
-        .where((m) =>
-            m.fullName.toLowerCase().contains(q) ||
-            m.matricule.toLowerCase().contains(q))
+        .where(
+          (m) =>
+              m.fullName.toLowerCase().contains(q) ||
+              m.matricule.toLowerCase().contains(q),
+        )
         .toList();
-  }
-
-  void _imprimer(BuildContext context, List<Member> membres) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ImpressionCartesScreen(membres: membres),
-      ),
-    );
   }
 
   @override
@@ -79,83 +85,84 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Cartes des membres')),
-      body: !state.isAdmin
-          ? const EmptyState(
-              icon: Icons.badge_outlined,
-              message: 'Accès réservé.',
-            )
-          : FutureBuilder<List<Member>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const AppLoading();
-                }
-                if (snapshot.hasError) {
-                  return AppError(
-                    message: snapshot.error.toString(),
-                    onRetry: () =>
-                        setState(() => _future = _chargerToutes()),
-                  );
-                }
-                final membres = _filtrees(snapshot.data!);
-                if (snapshot.data!.isEmpty) {
-                  return const EmptyState(
-                    icon: Icons.badge_outlined,
-                    message: 'Aucun membre.',
-                  );
-                }
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _recherche,
-                              onChanged: (v) =>
-                                  setState(() => _filtre = v.trim()),
-                              decoration: const InputDecoration(
-                                labelText: 'Rechercher (nom ou matricule)',
-                                prefixIcon: Icon(Icons.search),
-                                border: OutlineInputBorder(),
+        appBar: AppBar(title: const Text('Cartes des membres')),
+        body:
+            !state.isAdmin
+                ? const EmptyState(
+                  icon: Icons.badge_outlined,
+                  message: 'Accès réservé.',
+                )
+                : FutureBuilder<List<Member>>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const AppLoading();
+                    }
+                    if (snapshot.hasError) {
+                      return AppError(
+                        message: snapshot.error.toString(),
+                        onRetry:
+                            () => setState(() => _future = _chargerToutes()),
+                      );
+                    }
+                    final membres = _filtrees(snapshot.data!);
+                    if (snapshot.data!.isEmpty) {
+                      return const EmptyState(
+                        icon: Icons.badge_outlined,
+                        message: 'Aucun membre.',
+                      );
+                    }
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ChampRechercheEsc(
+                                controller: _recherche,
+                                aide: 'Rechercher, nom ou matricule',
+                                onChanged:
+                                    (v) => setState(() => _filtre = v.trim()),
                               ),
+                              LignePlateEsc(
+                                icone: 'file-text',
+                                titre: 'Tout imprimer',
+                                sousTitre:
+                                    '${membres.length} carte(s) affichée(s)',
+                                separateur: false,
+                                onTap:
+                                    membres.isEmpty
+                                        ? null
+                                        : () => _imprimer(membres),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (membres.isEmpty)
+                          const Expanded(
+                            child: EmptyState(
+                              icon: Icons.search_off_outlined,
+                              message: 'Aucune carte pour cette recherche.',
+                            ),
+                          )
+                        else
+                          Expanded(
+                            child: ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                              itemCount: membres.length,
+                              itemBuilder:
+                                  (context, i) => _LigneCarte(
+                                    membre: membres[i],
+                                    separateur: i < membres.length - 1,
+                                    onTap: () => _imprimer([membres[i]]),
+                                  ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          FilledButton.icon(
-                            onPressed: membres.isEmpty
-                                ? null
-                                : () => _imprimer(context, membres),
-                            icon: const Icon(Icons.print_outlined),
-                            label: const Text('Tout imprimer'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (membres.isEmpty)
-                      const Expanded(
-                        child: EmptyState(
-                          icon: Icons.search_off_outlined,
-                          message: 'Aucune carte pour cette recherche.',
-                        ),
-                      )
-                    else
-                      Expanded(
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                          itemCount: membres.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (context, i) =>
-                              _LigneCarte(membre: membres[i]),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
+                      ],
+                    );
+                  },
+                ),
       ),
     );
   }
@@ -165,8 +172,14 @@ class _CartesMembresScreenState extends State<CartesMembresScreen> {
 /// « Imprimer » qui ouvre la vue d'impression de cette seule carte.
 class _LigneCarte extends StatelessWidget {
   final Member membre;
+  final bool separateur;
+  final VoidCallback onTap;
 
-  const _LigneCarte({required this.membre});
+  const _LigneCarte({
+    required this.membre,
+    required this.separateur,
+    required this.onTap,
+  });
 
   String _qrData(BuildContext context) {
     final code = context.read<AppState>().church?.code;
@@ -177,64 +190,93 @@ class _LigneCarte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: PaletteAdmin.orClair,
-          backgroundImage: membre.photoUrl != null
-              ? NetworkImage(membre.photoUrl!)
-              : null,
-          child: membre.photoUrl == null
-              ? Text(
-                  membre.fullName.isNotEmpty
-                      ? membre.fullName[0].toUpperCase()
-                      : '?',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                )
-              : null,
-        ),
-        title: Text(
-          membre.fullName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          'Matricule : ${membre.matricule}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTheme.styleCode.copyWith(color: PaletteAdmin.violet),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: PaletteAdmin.bordure),
-              ),
-              child: QrImageView(
-                data: _qrData(context),
-                version: QrVersions.auto,
-                size: 48,
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.print_outlined),
-              tooltip: 'Imprimer cette carte',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ImpressionCartesScreen(membres: [membre]),
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 64),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: PaletteEsc.boutonSecondaire,
+                    backgroundImage:
+                        membre.photoUrl != null
+                            ? NetworkImage(membre.photoUrl!)
+                            : null,
+                    child:
+                        membre.photoUrl == null
+                            ? Text(
+                              membre.fullName.isNotEmpty
+                                  ? membre.fullName[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: PaletteEsc.texte,
+                              ),
+                            )
+                            : null,
                   ),
-                );
-              },
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        NomUneLigne(
+                          texte: membre.fullName,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        Text(
+                          'Matricule : ${membre.matricule}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.styleCode.copyWith(
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: PaletteEsc.bordure),
+                    ),
+                    child: QrImageView(
+                      data: _qrData(context),
+                      version: QrVersions.auto,
+                      size: 48,
+                      backgroundColor: PaletteEsc.blanc,
+                      eyeStyle: const QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: PaletteEsc.texte,
+                      ),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
-      ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.surface),
+      ],
     );
   }
 }

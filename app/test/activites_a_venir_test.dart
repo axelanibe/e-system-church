@@ -61,12 +61,73 @@ const _activiteServeurUtc = Activite(
 
 /// PNG 1x1 transparent, pour les aperçus photo des tests.
 final _png1x1 = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 Future<FauxApiService> _connecter(
@@ -92,9 +153,7 @@ Future<void> _pomper(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-        ),
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -123,19 +182,15 @@ void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
   group('Accueil fidèle : section Activités à venir', () {
-    testWidgets('activité publiée affichée, brouillon caché',
-        (tester) async {
+    testWidgets('activité publiée affichée, brouillon caché', (tester) async {
       final api = await _connecter(tester);
       api.definirActivites([_activitePubliee, _activiteBrouillon]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('ACTIVITÉS À VENIR'), findsOneWidget);
+      expect(find.text('Activités à venir'), findsOneWidget);
       expect(find.text('Sortie jeunesse EXEMPLE'), findsOneWidget);
       // Le lieu s'affiche dans la même ligne que la date : on cherche
       // la ligne complète plutôt que le lieu seul.
-      expect(
-        find.textContaining('Parc EXEMPLE'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Parc EXEMPLE'), findsOneWidget);
       expect(find.text('Formation EXEMPLE'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
@@ -145,15 +200,16 @@ void main() {
       final api = await _connecter(tester);
       api.definirActivites([_activiteBrouillon]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('ACTIVITÉS À VENIR'), findsOneWidget);
-      expect(find.text('Aucune activité à venir'), findsOneWidget);
+      expect(find.text('Activités à venir'), findsOneWidget);
+      expect(find.text('Aucune activité à venir.'), findsOneWidget);
       expect(find.text('Sortie jeunesse EXEMPLE'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
 
-    testWidgets('heure renvoyée en UTC affichée telle quelle, sans décalage',
-        (tester) async {
+    testWidgets('heure renvoyée en UTC affichée telle quelle, sans décalage', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirActivites([_activiteServeurUtc]);
       await _pomper(tester, const FideleHomeScreen(), api);
@@ -189,8 +245,9 @@ void main() {
       await _demonter(tester);
     });
 
-    testWidgets('publier un brouillon : pastille devient Publié',
-        (tester) async {
+    testWidgets('publier un brouillon : pastille devient Publié', (
+      tester,
+    ) async {
       final api = await _connecter(
         tester,
         identifiant: DemoAccounts.adminEmail,
@@ -208,8 +265,9 @@ void main() {
       await _demonter(tester);
     });
 
-    testWidgets('liste vide : état vide sans bouton de création',
-        (tester) async {
+    testWidgets('liste vide : état vide sans bouton de création', (
+      tester,
+    ) async {
       final api = await _connecter(
         tester,
         identifiant: DemoAccounts.adminEmail,
@@ -229,8 +287,9 @@ void main() {
       await _demonter(tester);
     });
 
-    testWidgets('liste admin : heure renvoyée en UTC affichée telle quelle',
-        (tester) async {
+    testWidgets('liste admin : heure renvoyée en UTC affichée telle quelle', (
+      tester,
+    ) async {
       final api = await _connecter(
         tester,
         identifiant: DemoAccounts.adminEmail,
@@ -244,8 +303,9 @@ void main() {
       await _demonter(tester);
     });
 
-    testWidgets('modale : titre Publier un programme et section Photo',
-        (tester) async {
+    testWidgets('modale : titre Publier un programme et section Photo', (
+      tester,
+    ) async {
       final api = await _connecter(
         tester,
         identifiant: DemoAccounts.adminEmail,
@@ -316,8 +376,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('carte : photo affichée en haut quand elle existe',
-        (tester) async {
+    testWidgets('carte : photo affichée en haut quand elle existe', (
+      tester,
+    ) async {
       const activite = Activite(
         id: 'test-act-photo',
         titre: 'Veillée EXEMPLE',
@@ -347,9 +408,7 @@ void main() {
     testWidgets('carte : sans photo, aucune image', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: CarteProgramme(activite: _activitePubliee),
-          ),
+          home: Scaffold(body: CarteProgramme(activite: _activitePubliee)),
         ),
       );
       await tester.pump();
@@ -375,55 +434,51 @@ void main() {
       );
       expect(url, startsWith('/activites-photos/'));
       final apres = await api.getActivites();
-      expect(
-        apres.firstWhere((a) => a.id == creee.id).photos,
-        [url],
-      );
+      expect(apres.firstWhere((a) => a.id == creee.id).photos, [url]);
       await api.supprimerPhotoActivite(
         activiteId: creee.id,
         fichier: url.split('/').last,
       );
       final apresRetrait = await api.getActivites();
-      expect(
-        apresRetrait.firstWhere((a) => a.id == creee.id).photos,
-        isEmpty,
-      );
+      expect(apresRetrait.firstWhere((a) => a.id == creee.id).photos, isEmpty);
     });
   });
 
   group('Accueil fidèle : Je serai présent aux activités (lot 3b)', () {
     testWidgets(
-        'activité publiée : bouton confirme, pastille puis Annuler annule',
-        (tester) async {
-      final api = await _connecter(tester);
-      // Sans culte daté, la carte Prochain culte est masquée : le seul
-      // bouton « Je serai présent » de l'écran est celui de l'activité.
-      api.definirCultes([]);
-      api.definirActivites([_activitePubliee]);
-      await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Sortie jeunesse EXEMPLE'), findsOneWidget);
-      final bouton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Je serai présent'),
-      );
-      expect(bouton.onPressed, isNotNull);
-      await tester.ensureVisible(find.text('Je serai présent'));
-      await tester.tap(find.text('Je serai présent'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Présence confirmée'), findsOneWidget);
-      expect(find.text('Annuler'), findsOneWidget);
-      expect(find.text('Je serai présent'), findsNothing);
-      await tester.tap(find.text('Annuler'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Je serai présent'), findsOneWidget);
-      expect(find.text('Présence confirmée'), findsNothing);
-      expect(tester.takeException(), isNull);
-      await _demonter(tester);
-    });
+      'activité publiée : bouton confirme, pastille puis Annuler annule',
+      (tester) async {
+        final api = await _connecter(tester);
+        // Sans culte daté, la carte Prochain culte est masquée : le seul
+        // bouton « Je serai présent » de l'écran est celui de l'activité.
+        api.definirCultes([]);
+        api.definirActivites([_activitePubliee]);
+        await _pomper(tester, const FideleHomeScreen(), api);
+        expect(find.text('Sortie jeunesse EXEMPLE'), findsOneWidget);
+        final bouton = tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, 'Je serai présent'),
+        );
+        expect(bouton.onPressed, isNotNull);
+        await tester.ensureVisible(find.text('Je serai présent'));
+        await tester.tap(find.text('Je serai présent'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Présence confirmée'), findsOneWidget);
+        expect(find.text('Annuler'), findsOneWidget);
+        expect(find.text('Je serai présent'), findsNothing);
+        await tester.tap(find.text('Annuler'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Je serai présent'), findsOneWidget);
+        expect(find.text('Présence confirmée'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await _demonter(tester);
+      },
+    );
 
-    testWidgets('activité déjà confirmée : pastille affichée d’emblée',
-        (tester) async {
+    testWidgets('activité déjà confirmée : pastille affichée d’emblée', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([]);
       api.definirActivites([

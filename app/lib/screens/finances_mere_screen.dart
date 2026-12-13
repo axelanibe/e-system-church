@@ -44,9 +44,9 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
 
   Future<RapportDetailConsolide> _load() {
     return context.read<AppState>().api.getRapportDetail(
-          periode: _periode,
-          mois: _moisAncre,
-        );
+      periode: _periode,
+      mois: _moisAncre,
+    );
   }
 
   void _refresh() {
@@ -54,9 +54,10 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
   }
 
   void _decaler(int sens) {
-    final pas = _periode == 'mois'
-        ? 1
-        : _periode == 'trimestre'
+    final pas =
+        _periode == 'mois'
+            ? 1
+            : _periode == 'trimestre'
             ? 3
             : 12;
     setState(() {
@@ -78,22 +79,25 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
       'Branche;Niveau;Code;Ville;Membres actifs;Dîmes FCFA;Offrandes FCFA;Dons FCFA;Dépenses FCFA;Entrées FCFA;Solde FCFA',
     ];
     for (final b in rapport.branches) {
-      lignes.add([
-        b.egliseNom,
-        niveauLabel(b.niveau),
-        b.egliseCode,
-        b.egliseVille ?? '',
-        '${b.membresActifs}',
-        '${b.totaux['dime']?.totalFcfa ?? 0}',
-        '${b.totaux['offrande']?.totalFcfa ?? 0}',
-        '${b.totaux['don']?.totalFcfa ?? 0}',
-        '${b.totaux['depense']?.totalFcfa ?? 0}',
-        '${b.entreesFcfa}',
-        '${b.soldeFcfa}',
-      ].join(';'));
+      lignes.add(
+        [
+          b.egliseNom,
+          niveauLabel(b.niveau),
+          b.egliseCode,
+          b.egliseVille ?? '',
+          '${b.membresActifs}',
+          '${b.totaux['dime']?.totalFcfa ?? 0}',
+          '${b.totaux['offrande']?.totalFcfa ?? 0}',
+          '${b.totaux['don']?.totalFcfa ?? 0}',
+          '${b.totaux['depense']?.totalFcfa ?? 0}',
+          '${b.entreesFcfa}',
+          '${b.soldeFcfa}',
+        ].join(';'),
+      );
     }
     lignes.add(
-        'Total réseau;;;;${rapport.membresActifs};${rapport.totaux['dime']?.totalFcfa ?? 0};${rapport.totaux['offrande']?.totalFcfa ?? 0};${rapport.totaux['don']?.totalFcfa ?? 0};${rapport.totaux['depense']?.totalFcfa ?? 0};${rapport.entreesFcfa};${rapport.soldeFcfa}');
+      'Total réseau;;;;${rapport.membresActifs};${rapport.totaux['dime']?.totalFcfa ?? 0};${rapport.totaux['offrande']?.totalFcfa ?? 0};${rapport.totaux['don']?.totalFcfa ?? 0};${rapport.totaux['depense']?.totalFcfa ?? 0};${rapport.entreesFcfa};${rapport.soldeFcfa}',
+    );
     // Agrégats seulement (Lot B, tranche 1, US17) : aucune transaction
     // nominative dans l'export.
     return lignes.join('\n');
@@ -105,18 +109,17 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
     if (!mounted) return;
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Rapport — ${rapport.periode.label}'),
-        content: SingleChildScrollView(
-          child: SelectableText(csv),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
+      builder:
+          (context) => AlertDialog(
+            title: Text('Rapport — ${rapport.periode.label}'),
+            content: SingleChildScrollView(child: SelectableText(csv)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (mounted) {
       showSuccess(context, 'Rapport copié (CSV). Collez-le dans un tableur.');
@@ -130,9 +133,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
     if (!state.isAdmin) {
       return Scaffold(
         appBar: AppBar(title: const Text('Finances des annexes')),
-        body: const Center(
-          child: Icon(Icons.lock_outline, size: 48),
-        ),
+        body: const Center(child: Icon(Icons.lock_outline, size: 48)),
       );
     }
 
@@ -155,16 +156,19 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        for (final entry in <String, String>{
-                          'Mois': 'mois',
-                          'Trimestre': 'trimestre',
-                          'Année': 'annee',
-                        }.entries)
+                        for (final entry
+                            in <String, String>{
+                              'Mois': 'mois',
+                              'Trimestre': 'trimestre',
+                              'Année': 'annee',
+                            }.entries)
                           Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: ChoiceChip(
-                              label: Text(entry.key, style: const TextStyle(fontSize: 12.5)),
+                              label: Text(
+                                entry.key,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
                               selected: _periode == entry.value,
                               onSelected: (_) {
                                 setState(() {
@@ -201,14 +205,16 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                 }
                 final rapport = snapshot.data!;
                 final maxEntrees = rapport.branches.fold<int>(
-                    0, (m, b) => b.entreesFcfa > m ? b.entreesFcfa : m);
-                final large =
-                    MediaQuery.of(context).size.width > 1000;
+                  0,
+                  (m, b) => b.entreesFcfa > m ? b.entreesFcfa : m,
+                );
+                final large = MediaQuery.of(context).size.width > 1000;
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
-                  child: large
-                      ? _buildDeuxVolets(context, rapport, maxEntrees)
-                      : _buildUneColonne(context, rapport, maxEntrees),
+                  child:
+                      large
+                          ? _buildDeuxVolets(context, rapport, maxEntrees)
+                          : _buildUneColonne(context, rapport, maxEntrees),
                 );
               },
             ),
@@ -229,14 +235,14 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
           children: [
             Text(
               rapport.periode.label,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             Text(
-                '${pluriel(rapport.membresActifs, 'membre actif', 'membres actifs')} dans le réseau'),
+              '${pluriel(rapport.membresActifs, 'membre actif', 'membres actifs')} dans le réseau',
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -244,7 +250,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                   child: _Total(
                     label: 'Entrées',
                     value: formatFcfa(rapport.entreesFcfa),
-                    // Bleu nuit : le vert vif Colors.green est
+                    // Bleu nuit : le vert vif est
                     // illisible en texte sur fond clair.
                     color: PaletteAdmin.violet,
                   ),
@@ -276,24 +282,22 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
               children: [
                 Chip(
                   label: Text(
-                      'Cotisations du mois : ${formatFcfa(rapport.totaux['cotisation']?.totalFcfa ?? 0)}',
-                      style: const TextStyle(fontSize: 12.5)),
+                    'Cotisations du mois : ${formatFcfa(rapport.totaux['cotisation']?.totalFcfa ?? 0)}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
                 ),
                 Chip(
                   label: Text(
-                      'Annexes rattachées : ${rapport.branches.length}',
-                      style: const TextStyle(fontSize: 12.5)),
+                    'Annexes rattachées : ${rapport.branches.length}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
                 ),
-                for (final type in [
-                  'dime',
-                  'offrande',
-                  'don',
-                  'depense'
-                ])
+                for (final type in ['dime', 'offrande', 'don', 'depense'])
                   Chip(
                     label: Text(
-                        '${Contribution.labelForType(type)} : ${formatFcfa(rapport.totaux[type]?.totalFcfa ?? 0)}',
-                        style: const TextStyle(fontSize: 12.5)),
+                      '${Contribution.labelForType(type)} : ${formatFcfa(rapport.totaux[type]?.totalFcfa ?? 0)}',
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
                   ),
               ],
             ),
@@ -303,7 +307,10 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
               child: FilledButton.icon(
                 onPressed: () => _exporter(rapport),
                 icon: const Icon(Icons.download_outlined),
-                label: const Text('Exporter le rapport', style: TextStyle(fontSize: 13.5)),
+                label: const Text(
+                  'Exporter le rapport',
+                  style: TextStyle(fontSize: 13.5),
+                ),
               ),
             ),
           ],
@@ -314,7 +321,10 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
 
   /// Carte de comparaison d'une branche (barre d'entrées).
   Widget _carteComparaison(
-      BuildContext context, RapportDetailBranche b, int maxEntrees) {
+    BuildContext context,
+    RapportDetailBranche b,
+    int maxEntrees,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -323,19 +333,23 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
           children: [
             Text(
               b.egliseNom,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 13.5),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontSize: 13.5),
             ),
             Text(
-                '${niveauLabel(b.niveau)} · ${b.egliseCode} · ${b.egliseVille ?? ''} · ${pluriel(b.membresActifs, 'membre actif', 'membres actifs')}',
-                style: const TextStyle(fontSize: 11.5)),
+              '${niveauLabel(b.niveau)} · ${b.egliseCode} · ${b.egliseVille ?? ''} · ${pluriel(b.membresActifs, 'membre actif', 'membres actifs')}',
+              style: const TextStyle(fontSize: 11.5),
+            ),
             const SizedBox(height: 8),
             LinearProgressIndicator(
               value: maxEntrees == 0 ? 0 : b.entreesFcfa / maxEntrees,
             ),
             const SizedBox(height: 4),
             Text(
-                'Entrées ${formatFcfa(b.entreesFcfa)} · Dépenses ${formatFcfa(b.depensesFcfa)} · Solde ${formatFcfa(b.soldeFcfa)}',
-                style: const TextStyle(fontSize: 11.5)),
+              'Entrées ${formatFcfa(b.entreesFcfa)} · Dépenses ${formatFcfa(b.depensesFcfa)} · Solde ${formatFcfa(b.soldeFcfa)}',
+              style: const TextStyle(fontSize: 11.5),
+            ),
           ],
         ),
       ),
@@ -344,8 +358,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
 
   /// Détail d'une branche : totaux par type, en agrégats seulement —
   /// jamais de transaction nominative (Lot B, tranche 1, US17).
-  Widget _detailBranche(
-      BuildContext context, RapportDetailBranche b) {
+  Widget _detailBranche(BuildContext context, RapportDetailBranche b) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -354,14 +367,15 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
           children: [
             Text(
               b.egliseNom,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             Text(
-                '${niveauLabel(b.niveau)} · ${b.egliseCode} · ${b.egliseVille ?? ''} · ${pluriel(b.membresActifs, 'membre actif', 'membres actifs')}',
-                style: const TextStyle(fontSize: 11.5)),
+              '${niveauLabel(b.niveau)} · ${b.egliseCode} · ${b.egliseVille ?? ''} · ${pluriel(b.membresActifs, 'membre actif', 'membres actifs')}',
+              style: const TextStyle(fontSize: 11.5),
+            ),
             const SizedBox(height: 8),
             Text('Solde ${formatFcfa(b.soldeFcfa)}'),
             const SizedBox(height: 12),
@@ -372,8 +386,9 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                 for (final type in ['dime', 'offrande', 'don', 'depense'])
                   Chip(
                     label: Text(
-                        '${Contribution.labelForType(type)} : ${formatFcfa(b.totaux[type]?.totalFcfa ?? 0)} (${b.totaux[type]?.nombre ?? 0})',
-                                        style: const TextStyle(fontSize: 12.5)),
+                      '${Contribution.labelForType(type)} : ${formatFcfa(b.totaux[type]?.totalFcfa ?? 0)} (${b.totaux[type]?.nombre ?? 0})',
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
                   ),
               ],
             ),
@@ -385,8 +400,11 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
 
   /// Une colonne (téléphone et tablette) : total, comparaison, puis
   /// détail repliable par branche. Colonne de texte centrée, 720 px au plus.
-  Widget _buildUneColonne(BuildContext context,
-      RapportDetailConsolide rapport, int maxEntrees) {
+  Widget _buildUneColonne(
+    BuildContext context,
+    RapportDetailConsolide rapport,
+    int maxEntrees,
+  ) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -419,14 +437,20 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                   ...rapport.branches.map(
                     (b) => Card(
                       child: ExpansionTile(
-                        title: Text(b.egliseNom, style: const TextStyle(fontSize: 13.5)),
+                        title: Text(
+                          b.egliseNom,
+                          style: const TextStyle(fontSize: 13.5),
+                        ),
                         subtitle: Text(
-                            '${niveauLabel(b.niveau)} · Solde ${formatFcfa(b.soldeFcfa)}',
-                            style: const TextStyle(fontSize: 11.5)),
+                          '${niveauLabel(b.niveau)} · Solde ${formatFcfa(b.soldeFcfa)}',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
                         children: [
                           Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                             child: Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -435,12 +459,13 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                                   'dime',
                                   'offrande',
                                   'don',
-                                  'depense'
+                                  'depense',
                                 ])
                                   Chip(
                                     label: Text(
-                                        '${Contribution.labelForType(type)} : ${formatFcfa(b.totaux[type]?.totalFcfa ?? 0)} (${b.totaux[type]?.nombre ?? 0})',
-                                        style: const TextStyle(fontSize: 12.5)),
+                                      '${Contribution.labelForType(type)} : ${formatFcfa(b.totaux[type]?.totalFcfa ?? 0)} (${b.totaux[type]?.nombre ?? 0})',
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
                                   ),
                               ],
                             ),
@@ -471,8 +496,11 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
   /// Deux volets (écran large, au-delà de 1 000 px) : total et liste des
   /// branches à gauche, détail de la branche choisie à droite, centré
   /// dans une colonne de 720 px au plus.
-  Widget _buildDeuxVolets(BuildContext context,
-      RapportDetailConsolide rapport, int maxEntrees) {
+  Widget _buildDeuxVolets(
+    BuildContext context,
+    RapportDetailConsolide rapport,
+    int maxEntrees,
+  ) {
     if (rapport.branches.isEmpty) {
       return const EmptyState(
         icon: Icons.account_tree_outlined,
@@ -502,19 +530,22 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
               const SectionTitle(title: 'Branches du réseau'),
               ...rapport.branches.map(
                 (b) => Card(
-                  color: b.egliseId == selection.egliseId
-                      ? Theme.of(context)
-                          .colorScheme
-                          .secondaryContainer
-                      : null,
+                  color:
+                      b.egliseId == selection.egliseId
+                          ? Theme.of(context).colorScheme.secondaryContainer
+                          : null,
                   child: ListTile(
-                    title: Text(b.egliseNom, style: const TextStyle(fontSize: 13.5)),
+                    title: Text(
+                      b.egliseNom,
+                      style: const TextStyle(fontSize: 13.5),
+                    ),
                     subtitle: Text(
-                        '${niveauLabel(b.niveau)} · Solde ${formatFcfa(b.soldeFcfa)}',
-                        style: const TextStyle(fontSize: 11.5)),
+                      '${niveauLabel(b.niveau)} · Solde ${formatFcfa(b.soldeFcfa)}',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
                     selected: b.egliseId == selection.egliseId,
-                    onTap: () => setState(
-                        () => _selectionEgliseId = b.egliseId),
+                    onTap:
+                        () => setState(() => _selectionEgliseId = b.egliseId),
                   ),
                 ),
               ),
@@ -544,8 +575,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                     children: [
                       const SectionTitle(title: 'Par annexe'),
                       ...rapport.branches.map(
-                        (b) =>
-                            _carteComparaison(context, b, maxEntrees),
+                        (b) => _carteComparaison(context, b, maxEntrees),
                       ),
                       const SizedBox(height: 16),
                       const SectionTitle(title: 'Détail de la branche'),
@@ -567,11 +597,7 @@ class _Total extends StatelessWidget {
   final String value;
   final Color color;
 
-  const _Total({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _Total({required this.label, required this.value, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -580,9 +606,7 @@ class _Total extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 10,
-              ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
         ),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -590,10 +614,10 @@ class _Total extends StatelessWidget {
           child: Text(
             value,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
         ),
       ],
