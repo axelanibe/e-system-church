@@ -314,19 +314,4 @@ export function registerPresencesRoutes(app: FastifyInstance, db: Pool) {
           total: r.adultes + r.visiteurs + r.enfants });
       } catch (e) { return dbError(reply, e); }
     });
-
-  app.delete("/presences/:id",
-    { preHandler: [requireAuth(db), requireRole(...WRITE_STD)] },
-    async (req, reply) => {
-      const id = (req.params as { id: string }).id;
-      try {
-        const { rowCount } = await db.query(
-          `DELETE FROM presences WHERE id = $1 AND church_id = $2`,
-          [id, req.session.churchId]);
-        if (!rowCount) return reply.code(404).send({ error: "not_found", message: "Présence introuvable." });
-        await auditLog(db, { churchId: req.session.churchId, userId: req.session.userId,
-          action: "presence.retiree", details: { presence_id: id } });
-        return reply.send({ ok: true });
-      } catch (e) { return dbError(reply, e); }
-    });
 }

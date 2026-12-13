@@ -102,7 +102,7 @@ try {
   r = await get("/membres/anniversaires?jours=30");
   const annivs = r.d.anniversaires ?? [];
   const cible = annivs.find((a) => a.id === membreId);
-  check("anniversaire dans 5 jours listé", !!cible && cible.jours_restants === 5 && cible.age_atteint === dans5.getFullYear() - 1990, cible ? JSON.stringify(cible).slice(0, 200) : "absent");
+  check("anniversaire dans 5 jours listé, âge jamais affiché", !!cible && cible.jours_restants === 5 && cible.age_atteint === undefined, cible ? JSON.stringify(cible).slice(0, 200) : "absent");
   r = await get("/membres/anniversaires?jours=2");
   const annivs2 = r.d.anniversaires ?? [];
   check("anniversaire hors fenêtre absent", !annivs2.some((a) => a.id === membreId), `trouvés=${annivs2.length}`);

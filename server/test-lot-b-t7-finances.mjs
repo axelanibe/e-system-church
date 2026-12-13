@@ -557,7 +557,7 @@ async function main() {
     // --- G. Budgets par département -------------------------------------------
     console.log('G. Budgets par département :');
     const { rows: depRows } = await pool.query(
-      `INSERT INTO departements (church_id, nom) VALUES ($1, 'Louange'), ($1, 'Jeunesse') RETURNING id, nom`,
+      `INSERT INTO departements (church_id, nom) VALUES ($1, 'Louange'), ($1, 'Jeunesse') ON CONFLICT (church_id, nom) DO UPDATE SET nom = EXCLUDED.nom RETURNING id, nom`,
       [egliseId],
     );
     const idLouange = depRows.find((d) => d.nom === 'Louange').id;

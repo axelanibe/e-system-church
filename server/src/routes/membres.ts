@@ -244,7 +244,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
           const { rows } = await db.query(
             `INSERT INTO members
                (church_id, matricule, full_name, phone, email, birth_date, annee_naissance_visible, sexe, department, fonction, poste, cell_group, status, date_mariage, date_conversion)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
              RETURNING id, church_id, matricule, full_name, phone, email, birth_date, annee_naissance_visible, sexe,
                        department, fonction, poste, cell_group, status, created_at,
                        photo_url, date_mariage, date_conversion`,
