@@ -20,17 +20,27 @@ class SoftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final forme = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: Color(0xFFE4E6EB)),
+    );
     final card = Card(
       color: color ?? Colors.white,
       margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: forme,
       child: Padding(padding: padding, child: child),
     );
     if (onTap == null) return card;
     return Card(
       color: color ?? Colors.white,
       margin: EdgeInsets.zero,
-      clipBehavior: Clip.none,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: forme,
       child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(padding: padding, child: child),
       ),

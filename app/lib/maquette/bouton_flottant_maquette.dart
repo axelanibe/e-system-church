@@ -34,21 +34,34 @@ class BoutonFlottantMaquette extends StatelessWidget {
         label: tooltip,
         child: Material(
           color: PaletteEsc.bleu,
-          shape: const CircleBorder(),
+          borderRadius: BorderRadius.circular(999),
           elevation: 6,
           shadowColor: PaletteEsc.bleu.withValues(alpha: 0.34),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: Center(
-                child: IconeLucide(
-                  nom: icone,
-                  taille: 26,
-                  couleur: PaletteEsc.blanc,
-                ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconeLucide(
+                    nom: icone,
+                    taille: 22,
+                    couleur: PaletteEsc.blanc,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    tooltip,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.blanc,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

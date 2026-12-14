@@ -363,7 +363,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   Widget build(BuildContext context) {
     final titre = widget.avecFilEglise ? 'Clavardage' : 'Messagerie';
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -749,7 +749,7 @@ class _FeuilleNouvelleConversationState
                   label: Text(libelle),
                   selected: _type == valeur,
                   selectedColor: PaletteEsc.bleu,
-                  backgroundColor: PaletteEsc.blanc,
+                  backgroundColor: PaletteEsc.surface,
                   side: const BorderSide(color: PaletteEsc.bordure),
                   labelStyle: TextStyle(
                     fontWeight: FontWeight.w700,
@@ -796,7 +796,7 @@ class _FeuilleNouvelleConversationState
                     label: Text(libelle),
                     selected: _dureeType == valeur,
                     selectedColor: PaletteEsc.bleu,
-                    backgroundColor: PaletteEsc.blanc,
+                    backgroundColor: PaletteEsc.surface,
                     side: const BorderSide(color: PaletteEsc.bordure),
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w700,

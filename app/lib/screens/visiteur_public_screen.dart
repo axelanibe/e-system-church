@@ -116,7 +116,7 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
     final activites = _cartes('activites').map(Activite.fromJson).toList();
     final enseignementsBruts = _cartes('enseignements');
     return Scaffold(
-      backgroundColor: MaquetteTokens.blanc,
+      backgroundColor: MaquetteTokens.surface,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,

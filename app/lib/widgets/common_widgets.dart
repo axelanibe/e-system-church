@@ -279,25 +279,25 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Titre de section (majuscules légères, espacement).
-/// Maquette : 11,5 px (.sect) par défaut ; les titres mis en avant
-/// (15 px) passent [taille].
+/// Titre de section maquette, 17 noir, casse normale.
 class SectionTitle extends StatelessWidget {
   final String title;
   final double taille;
 
-  const SectionTitle({super.key, required this.title, this.taille = 11.5});
+  const SectionTitle({super.key, required this.title, this.taille = 17});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
       child: Text(
-        title.toUpperCase(),
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        title,
+        style: TextStyle(
+          fontFamily: 'Inter',
           fontSize: taille,
-          color: Theme.of(context).colorScheme.primary,
-          letterSpacing: 1.2,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.texte,
+          letterSpacing: -0.15,
         ),
       ),
     );
@@ -496,7 +496,7 @@ void showApiError(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(messageErreurSimple(error)),
-      backgroundColor: Theme.of(context).colorScheme.error,
+      backgroundColor: PaletteEsc.texte,
     ),
   );
 }

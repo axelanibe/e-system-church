@@ -14,7 +14,6 @@ import 'fidele_home_screen.dart';
 import 'menu_fidele_screen.dart';
 import 'messagerie_liste_screen.dart';
 import 'recherche_globale_screen.dart';
-import 'rendez_vous_screen.dart';
 
 /// Coquille membre, lot 1. Cinq onglets, Accueil, Bible, Carte,
 /// Clavardage, Menu. Aucun hamburger, aucun bouton flottant.
@@ -40,7 +39,6 @@ class _FideleShellState extends State<FideleShell> {
   late int _index;
   int _messagesNonLus = 0;
   int _notifications = 0;
-  int _rendezVousEnAttente = 0;
 
   @override
   void initState() {
@@ -69,17 +67,6 @@ class _FideleShellState extends State<FideleShell> {
       setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
-    }
-    try {
-      final rdv = await api.getMesRendezVous();
-      if (!mounted) return;
-      setState(
-        () =>
-            _rendezVousEnAttente =
-                rdv.where((r) => r.statut == 'en_attente').length,
-      );
-    } catch (_) {
-      // Sans rendez-vous lisibles, pas de pastille.
     }
   }
 
@@ -156,7 +143,7 @@ class _FideleShellState extends State<FideleShell> {
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
         extendBody: true,
-        backgroundColor: PaletteEsc.blanc,
+        backgroundColor: PaletteEsc.surface,
         body: Row(
           children: [
             if (wide)
@@ -181,12 +168,6 @@ class _FideleShellState extends State<FideleShell> {
                     sousTitre: sousTitre,
                     actions: [
                       MaquetteActionEntete(
-                        icone: 'calendar-clock',
-                        libelle: 'Rendez-vous',
-                        badge: _rendezVousEnAttente,
-                        onTap: () => _ouvrir(const RendezVousScreen()),
-                      ),
-                      MaquetteActionEntete(
                         icone: 'bell',
                         libelle: 'Notifications',
                         badge: _notifications,
@@ -194,6 +175,8 @@ class _FideleShellState extends State<FideleShell> {
                       ),
                     ],
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
+                    afficherRecherche: false,
+                    logoUrl: eglise?.logoUrl,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
                   Expanded(child: ecran),

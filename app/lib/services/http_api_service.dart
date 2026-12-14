@@ -1124,7 +1124,8 @@ class HttpApiService implements ApiService {
     required String nom,
     required String ville,
     required String telephone,
-    String? email,
+    required String email,
+    required String pasteurNom,
   }) async => Map<String, dynamic>.from(
     await _call(
       'POST',
@@ -1133,7 +1134,8 @@ class HttpApiService implements ApiService {
         'nom': nom,
         'ville': ville,
         'telephone': telephone,
-        if (email != null && email.isNotEmpty) 'email': email,
+        'email': email,
+        'pasteur_nom': pasteurNom,
       },
     ),
   );

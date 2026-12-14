@@ -82,7 +82,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
       if (superAdmin) ...[
         const MaquetteOnglet(icone: 'church', libelle: 'Églises'),
-        const MaquetteOnglet(icone: 'ticket', libelle: 'Codes promo'),
+        const MaquetteOnglet(icone: 'tag', libelle: 'Codes promo'),
         const MaquetteOnglet(icone: 'receipt', libelle: 'Factures'),
         MaquetteOnglet(
           icone: 'message-circle',
@@ -145,13 +145,20 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                     ),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Text(
+                            'Bonjour ${state.user?.fullName ?? ''}'.trim(),
+                            style: MaquetteTokens.texte(
+                              taille: 24,
+                              poids: FontWeight.w800,
+                            ),
+                          ),
                           const SectionTitle(title: 'Églises'),
                           LayoutBuilder(
                             builder: (context, constraints) {
@@ -163,7 +170,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                 physics: const NeverScrollableScrollPhysics(),
                                 mainAxisSpacing: 12,
                                 crossAxisSpacing: 12,
-                                childAspectRatio: 1.45,
+                                childAspectRatio: 1.2,
                                 children: [
                                   _PlatStat(
                                     label: 'Églises mères',
@@ -196,7 +203,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                 physics: const NeverScrollableScrollPhysics(),
                                 mainAxisSpacing: 12,
                                 crossAxisSpacing: 12,
-                                childAspectRatio: 1.45,
+                                childAspectRatio: 1.2,
                                 children: [
                                   _PlatStat(
                                     label: 'Membres actifs',
@@ -265,7 +272,12 @@ class _PlatStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MaquetteTokens.ligne),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -331,6 +343,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
 
   late Future<List<AccesPlateforme>> _future;
   final _emailController = TextEditingController();
+  final _pasteurController = TextEditingController();
   final _nomController = TextEditingController();
   final _droits = <String>{'chiffres'};
   bool _creation = false;
@@ -346,6 +359,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
   @override
   void dispose() {
     _emailController.dispose();
+    _pasteurController.dispose();
     _nomController.dispose();
     super.dispose();
   }
@@ -383,6 +397,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
       setState(() {
         _dernierCree = cree;
         _emailController.clear();
+        _pasteurController.clear();
         _nomController.clear();
       });
       _recharger();
@@ -555,7 +570,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
           Card(
             color: PaletteEsc.bleuPale,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -609,6 +624,7 @@ class _CreationEgliseMereSectionState
   final _villeController = TextEditingController();
   final _telephoneController = TextEditingController();
   final _emailController = TextEditingController();
+  final _pasteurController = TextEditingController();
 
   @override
   void dispose() {
@@ -616,6 +632,7 @@ class _CreationEgliseMereSectionState
     _villeController.dispose();
     _telephoneController.dispose();
     _emailController.dispose();
+    _pasteurController.dispose();
     super.dispose();
   }
 
@@ -624,8 +641,13 @@ class _CreationEgliseMereSectionState
   Future<void> _creer() async {
     if (_nomController.text.trim().length < 2 ||
         _villeController.text.trim().length < 2 ||
-        _telephoneController.text.trim().length < 8) {
-      showApiError(context, 'Nom, ville et téléphone sont obligatoires.');
+        _telephoneController.text.trim().length < 8 ||
+        _pasteurController.text.trim().length < 2 ||
+        !_emailController.text.contains('@')) {
+      showApiError(
+        context,
+        'Nom, ville, téléphone, Pasteur Principal et courriel sont obligatoires.',
+      );
       return;
     }
     setState(() => _envoi = true);
@@ -634,18 +656,24 @@ class _CreationEgliseMereSectionState
         nom: _nomController.text.trim(),
         ville: _villeController.text.trim(),
         telephone: _telephoneController.text.trim(),
-        email:
-            _emailController.text.trim().isEmpty
-                ? null
-                : _emailController.text.trim(),
+        email: _emailController.text.trim(),
+        pasteurNom: _pasteurController.text.trim(),
       );
       if (!mounted) return;
       final eglise = resultat['eglise'] as Map?;
-      showSuccess(context, 'Église créée. Code ${eglise?['code'] ?? ''}.');
+      final lien = resultat['lien_invitation'] as String?;
+      showSuccess(
+        context,
+        lien == null
+            ? 'Église créée. Code ${eglise?['code'] ?? ''}.'
+            : 'Église créée. Lien invitation copié.',
+      );
+      if (lien != null) await Clipboard.setData(ClipboardData(text: lien));
       _nomController.clear();
       _villeController.clear();
       _telephoneController.clear();
       _emailController.clear();
+      _pasteurController.clear();
       widget.onCreee?.call();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -685,8 +713,14 @@ class _CreationEgliseMereSectionState
               ),
               const SizedBox(height: 12),
               ChampEsc(
+                controller: _pasteurController,
+                libelle: 'Pasteur Principal',
+                action: TextInputAction.next,
+              ),
+              const SizedBox(height: 12),
+              ChampEsc(
                 controller: _emailController,
-                libelle: 'Courriel, facultatif',
+                libelle: 'Courriel du Pasteur Principal',
                 clavier: TextInputType.emailAddress,
                 action: TextInputAction.done,
               ),
@@ -786,7 +820,7 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         TitreListeEsc(
           titre: 'Codes promo',
@@ -1036,7 +1070,7 @@ class _FacturesPlateformeSection extends StatelessWidget {
           );
         }
         return ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             for (final f in factures)
               ListTile(
@@ -1150,7 +1184,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
               const SectionTitle(
                 title: 'Nettoyage des comptes TEST',
@@ -1159,7 +1193,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
               Card(
                 color: PaletteEsc.rouge.withValues(alpha: 0.08),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

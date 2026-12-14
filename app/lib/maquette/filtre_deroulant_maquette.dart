@@ -117,8 +117,8 @@ class RechercheMaquette extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.fromLTRB(13, 3, 5, 3),
       decoration: BoxDecoration(
-        color: PaletteEsc.surface,
-        borderRadius: BorderRadius.circular(999),
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
@@ -184,10 +184,43 @@ class SegmentsMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (rangees.isNotEmpty) {
+      var debut = 0;
+      final lignes = <Widget>[];
+      for (final nombre in rangees) {
+        final fin = (debut + nombre).clamp(0, libelles.length);
+        lignes.add(
+          Row(
+            children: [
+              for (var i = debut; i < fin; i++) ...[
+                if (i > debut) const SizedBox(width: 2),
+                Expanded(child: _bouton(i)),
+              ],
+            ],
+          ),
+        );
+        debut = fin;
+      }
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < lignes.length; i++) ...[
+              if (i > 0) const SizedBox(height: 2),
+              lignes[i],
+            ],
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: PaletteEsc.surface,
+        color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -226,7 +259,7 @@ class SegmentsMaquette extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
                   color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
@@ -630,7 +663,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                             descripteur.libelle,
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               height: 1.2,
                               color: PaletteEsc.texteSecondaire,

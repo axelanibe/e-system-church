@@ -373,52 +373,70 @@ class EnTeteMarqueEsc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const LogoApp(taille: 88, anime: true),
-        const SizedBox(height: 14),
-        const Text(
-          'e-System Church',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 27,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.7,
-            color: PaletteEsc.texte,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'L’église sans frontières',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16.5,
-            fontWeight: FontWeight.w600,
-            color: PaletteEsc.bleuFonce,
-          ),
-        ),
-        if (avecBadgeEssai) ...[
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: [
+          const LogoApp(taille: 88, anime: true),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-            decoration: BoxDecoration(
-              color: PaletteEsc.bleuPale,
-              borderRadius: BorderRadius.circular(999),
+          const Text(
+            'e-System Church',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 27,
+              fontWeight: FontWeight.bold,
+              letterSpacing: -0.7,
+              color: PaletteEsc.texte,
             ),
-            child: const Text(
-              'Essai gratuit 30 jours, sans carte',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: PaletteEsc.bleuFonce,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'L’église sans frontière',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16.5,
+              fontWeight: FontWeight.w600,
+              color: PaletteEsc.bleuFonce,
+            ),
+          ),
+          if (avecBadgeEssai) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: PaletteEsc.bleuPale,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconeLucide(
+                    nom: 'check',
+                    taille: 16,
+                    couleur: PaletteEsc.bleuFonce,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Essai gratuit, 30 jours, sans carte',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.bleuFonce,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -456,7 +474,7 @@ class BoutonEntreeEsc extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: principal ? null : Border.all(color: PaletteEsc.ligne),
+            border: null,
           ),
           child: Row(
             children: [
@@ -563,9 +581,9 @@ class ChampEsc extends StatelessWidget {
           libelle,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: PaletteEsc.texte,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: PaletteEsc.texteSecondaire,
           ),
         ),
         const SizedBox(height: 8),
@@ -584,6 +602,24 @@ class ChampEsc extends StatelessWidget {
             hintText: aide,
             prefix: prefixe,
             suffixIcon: suffixe,
+            filled: true,
+            fillColor: PaletteEsc.blanc,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 13,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.bleu, width: 1.5),
+            ),
           ),
         ),
       ],

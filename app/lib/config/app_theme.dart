@@ -83,7 +83,7 @@ class AppTheme {
     );
     const corps = TextStyle(fontFamily: 'Inter', color: PaletteEsc.texte);
     final formeBouton = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
     );
     return ThemeData(
       useMaterial3: true,
@@ -138,21 +138,25 @@ class AppTheme {
           fontWeight: FontWeight.bold,
         ),
       ),
-      cardTheme: const CardThemeData(
+      cardTheme: CardThemeData(
         color: PaletteEsc.blanc,
         surfaceTintColor: PaletteEsc.blanc,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: Border(bottom: BorderSide(color: PaletteEsc.ligne)),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: PaletteEsc.ligne),
+        ),
       ),
       listTileTheme: const ListTileThemeData(
         iconColor: PaletteEsc.texteSecondaire,
         textColor: PaletteEsc.texte,
         minTileHeight: 56,
-        contentPadding: EdgeInsets.symmetric(horizontal: 20),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16),
         titleTextStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 16,
+          fontSize: 15.5,
           color: PaletteEsc.texte,
         ),
         subtitleTextStyle: TextStyle(
@@ -397,6 +401,9 @@ class AppTheme {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: PaletteEsc.blanc,
         surfaceTintColor: PaletteEsc.blanc,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
       ),
       badgeTheme: const BadgeThemeData(
         backgroundColor: PaletteEsc.bleu,
@@ -434,9 +441,12 @@ class AppTheme {
               : PaletteEsc.texteSecondaire;
         }),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         backgroundColor: PaletteEsc.texte,
-        contentTextStyle: TextStyle(
+        contentTextStyle: const TextStyle(
           fontFamily: 'Inter',
           fontSize: 15,
           color: PaletteEsc.blanc,

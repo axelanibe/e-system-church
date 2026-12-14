@@ -247,7 +247,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final state = context.watch<AppState>();
     if (!state.canReadFinances) {
       return Scaffold(
-        backgroundColor: PaletteEsc.blanc,
+        backgroundColor: PaletteEsc.surface,
         body: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
           child: Column(
@@ -266,7 +266,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     }
     final gestion = state.canManageFinances;
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

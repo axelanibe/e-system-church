@@ -1558,7 +1558,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,

@@ -337,7 +337,7 @@ class _CultesScreenState extends State<CultesScreen> {
     final state = context.watch<AppState>();
     final lectureSeule = state.lectureSeule;
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -806,7 +806,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
     final culte = widget.culte;
     final lectureSeule = context.watch<AppState>().lectureSeule;
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         title: NomUneLigne(
           texte: culte.titre,

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, codeFideleDerive, createAuthToken, generateChurchCode, seedCatalogues } from "../auth.js";
+import { auditLog, codeFideleDerive, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
 import { creerEssai } from "../lecture_seule.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
@@ -332,7 +332,8 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     nom: z.string().trim().min(2).max(200),
     ville: z.string().trim().min(2).max(120),
     telephone: z.string().trim().min(8).max(30),
-    email: z.string().trim().email().max(254).optional(),
+    email: z.string().trim().email().max(254),
+    pasteur_nom: z.string().trim().min(2).max(200),
   });
   app.get("/plateforme/eglises",
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
@@ -363,7 +364,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
     async (req, reply) => {
       const parsed = egliseSchema.safeParse(req.body);
-      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Nom, ville et téléphone obligatoires." });
+      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Nom, ville, téléphone, Pasteur Principal et courriel obligatoires." });
       const client = await db.connect();
       try {
         await client.query("BEGIN");
@@ -382,17 +383,52 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
            RETURNING id, code, code_fidele, name AS nom, city AS ville,
                      phone AS telephone, email, status AS statut, created_at`,
           [code, codeFideleDerive(code), parsed.data.nom, parsed.data.ville,
-           parsed.data.telephone, parsed.data.email?.toLowerCase() ?? null]);
+           parsed.data.telephone, parsed.data.email.toLowerCase()]);
         await creerEssai(client, rows[0].id);
         await seedCatalogues(client, rows[0].id);
+        const emailAdmin = parsed.data.email.toLowerCase();
+        const existant = await client.query(
+          `SELECT id, password_hash FROM users WHERE lower(email) = $1 FOR UPDATE`,
+          [emailAdmin]);
+        let adminId = existant.rows[0]?.id as string | undefined;
+        let lienInvitation: string | null = null;
+        let invitationExpire: Date | null = null;
+        if (!adminId) {
+          const cree = await client.query(
+            `INSERT INTO users (email, password_hash, full_name, phone)
+             VALUES ($1,NULL,$2,$3) RETURNING id`,
+            [emailAdmin, parsed.data.pasteur_nom, parsed.data.telephone]);
+          adminId = cree.rows[0].id;
+        }
+        await client.query(
+          `INSERT INTO church_users (user_id, church_id, role)
+           VALUES ($1,$2,'admin_eglise') ON CONFLICT DO NOTHING`,
+          [adminId, rows[0].id]);
+        const matricule = await generateMatricule(client, parsed.data.pasteur_nom, null, null);
+        const membre = await client.query(
+          `INSERT INTO members
+             (church_id,user_id,matricule,full_name,phone,email,department,fonction,status)
+           VALUES ($1,$2,$3,$4,$5,$6,'Conseil de l’église','Pasteur Principal','actif')
+           RETURNING id`,
+          [rows[0].id, adminId, matricule, parsed.data.pasteur_nom, parsed.data.telephone, emailAdmin]);
+        await client.query(
+          `INSERT INTO membre_departements (church_id, member_id, departement_id)
+           SELECT $1,$2,id FROM departements WHERE church_id=$1 AND nom='Conseil de l’église'
+           ON CONFLICT DO NOTHING`,
+          [rows[0].id, membre.rows[0].id]);
+        if (!existant.rows[0]?.password_hash) {
+          const invitation = await createAuthToken(client, adminId!, "invitation");
+          lienInvitation = inviteLink(invitation.token);
+          invitationExpire = invitation.expiresAt;
+        }
         await auditLog(client, {
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "plateforme.eglise_creee",
-          details: { eglise_id: rows[0].id, eglise_nom: rows[0].nom },
+          details: { eglise_id: rows[0].id, eglise_nom: rows[0].nom, admin_id: adminId, invitation: lienInvitation != null },
         });
         await client.query("COMMIT");
-        return reply.code(201).send({ eglise: rows[0] });
+        return reply.code(201).send({ eglise: rows[0], admin: { id: adminId, email: emailAdmin, nom: parsed.data.pasteur_nom }, lien_invitation: lienInvitation, expires_at: invitationExpire });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);

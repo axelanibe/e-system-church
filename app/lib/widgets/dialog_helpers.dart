@@ -26,7 +26,6 @@ Widget dialogTextField({
         hintText: hintText,
         helperText: aide,
         helperMaxLines: 2,
-        border: const OutlineInputBorder(),
         isDense: true,
       ),
     ),
@@ -71,8 +70,9 @@ class _DialogDateFieldState extends State<_DialogDateField> {
   @override
   void initState() {
     super.initState();
-    _displayController =
-        TextEditingController(text: _versFrancais(widget.controller.text));
+    _displayController = TextEditingController(
+      text: _versFrancais(widget.controller.text),
+    );
   }
 
   @override
@@ -101,15 +101,15 @@ class _DialogDateFieldState extends State<_DialogDateField> {
         readOnly: true,
         decoration: InputDecoration(
           labelText: widget.label,
-          border: const OutlineInputBorder(),
           isDense: true,
           suffixIcon: const Icon(Icons.calendar_today_outlined),
         ),
         onTap: () async {
           final initial = parseDate(widget.controller.text) ?? DateTime.now();
-          final initialDate = initial.isBefore(DateTime(2000))
-              ? DateTime(2000)
-              : initial.isAfter(DateTime(2100))
+          final initialDate =
+              initial.isBefore(DateTime(2000))
+                  ? DateTime(2000)
+                  : initial.isAfter(DateTime(2100))
                   ? DateTime(2100)
                   : initial;
           final picked = await showDatePicker(
@@ -174,7 +174,6 @@ class _DialogTimeFieldState extends State<_DialogTimeField> {
         decoration: InputDecoration(
           labelText: widget.label,
           hintText: 'Choisir l’heure',
-          border: const OutlineInputBorder(),
           isDense: true,
           suffixIcon: const Icon(Icons.access_time_outlined),
         ),
@@ -201,22 +200,26 @@ class _DialogTimeFieldState extends State<_DialogTimeField> {
 Future<bool> confirmDelete(BuildContext context, String message) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      // Maquette : titre de dialogue 17 px (.dialog h4).
-      title: const Text('Supprimer ?',
-          style: TextStyle(fontSize: 17)),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Annuler'),
+    builder:
+        (context) => AlertDialog(
+          // Maquette : titre de dialogue 17 px (.dialog h4).
+          title: const Text('Supprimer ?', style: TextStyle(fontSize: 17)),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB3261E),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Supprimer'),
+            ),
+          ],
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Supprimer'),
-        ),
-      ],
-    ),
   );
   return result ?? false;
 }
@@ -244,21 +247,23 @@ Widget dialogDropdown<T>({
         labelText: label,
         helperText: aide,
         helperMaxLines: 2,
-        border: const OutlineInputBorder(),
         isDense: true,
       ),
-      items: options.entries
-          .map((e) => DropdownMenuItem<T>(
-                value: e.key,
-                child: Text(
-                  e.value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // Maquette : valeur de champ 13,5 px (.fld .val).
-                  style: const TextStyle(fontSize: 13.5),
+      items:
+          options.entries
+              .map(
+                (e) => DropdownMenuItem<T>(
+                  value: e.key,
+                  child: Text(
+                    e.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // Maquette : valeur de champ 13,5 px (.fld .val).
+                    style: const TextStyle(fontFamily: 'Inter', fontSize: 15.5),
+                  ),
                 ),
-              ))
-          .toList(),
+              )
+              .toList(),
       onChanged: onChanged,
     ),
   );
@@ -281,9 +286,8 @@ Widget searchField({
   bool dansCarte = false,
 }) {
   return Padding(
-    padding: dansCarte
-        ? EdgeInsets.zero
-        : const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    padding:
+        dansCarte ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 16, 16, 0),
     child: TextField(
       controller: controller,
       onChanged: onChanged,
@@ -292,14 +296,14 @@ Widget searchField({
         // Conteneur fixe 48 px (correction web27) : le préfixe
         // impose 48 px minimum à son enfant, ce qui gonflait la
         // loupe SVG à 48 px. Le conteneur recentre le SVG à 16 px.
-        prefixIcon: iconePrefixe == null
-            ? const Icon(Icons.search, size: 16)
-            : SizedBox(
-                width: 48,
-                height: 48,
-                child: Center(child: iconePrefixe),
-              ),
-        border: const OutlineInputBorder(),
+        prefixIcon:
+            iconePrefixe == null
+                ? const Icon(Icons.search, size: 16)
+                : SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(child: iconePrefixe),
+                ),
       ),
     ),
   );
@@ -327,52 +331,67 @@ Future<void> showCreateDialog({
 }) async {
   await showDialog<void>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      // Maquette : titre de dialogue 17 px (.dialog h4).
-      title: Text(title, style: const TextStyle(fontSize: 17)),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...fields,
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop(),
-                      child: const Text('Annuler'),
+    builder:
+        (dialogContext) => AlertDialog(
+          // Maquette : titre de dialogue 17 px (.dialog h4).
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: fields,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () async {
-                        if (!isValid()) {
-                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(
-                              content: Text(messageInvalide ??
-                                  'Vérifiez les champs du formulaire.'),
-                            ),
-                          );
-                          return;
-                        }
-                        Navigator.of(dialogContext).pop();
-                        await onSave();
-                      },
-                      child: Text(saveLabel),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Annuler'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          if (!isValid()) {
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  messageInvalide ??
+                                      'Vérifiez les champs du formulaire.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.of(dialogContext).pop();
+                          await onSave();
+                        },
+                        child: Text(saveLabel),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    ),
   );
 }

@@ -2074,7 +2074,8 @@ class FauxApiService implements ApiService {
     required String nom,
     required String ville,
     required String telephone,
-    String? email,
+    required String email,
+    required String pasteurNom,
   }) async {
     final eglise = {
       'id': _nextId('eglise-plateforme'),

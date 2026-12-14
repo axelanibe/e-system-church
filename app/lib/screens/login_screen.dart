@@ -130,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
         statusBarBrightness: Brightness.light,
       ),
       child: Scaffold(
-        backgroundColor: PaletteEsc.blanc,
+        backgroundColor: PaletteEsc.surface,
         appBar:
             _formulaire
                 ? AppBarMaquette(
@@ -178,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const EnTeteMarqueEsc(avecBadgeEssai: true),
         const SizedBox(height: 24),
         BoutonEntreeEsc(
-          icone: 'lock',
+          icone: 'key',
           titre: 'Connexion',
           sousTitre: 'Courriel ou téléphone',
           principal: true,
@@ -241,86 +241,94 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _vueFormulaire() {
     return Form(
       key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ChampEsc(
-            controller: _identifiantController,
-            libelle: 'Courriel ou téléphone',
-            aide: 'Courriel ou +225 07 00 00 00 00',
-            prefixe:
-                _estTelephone
-                    ? SelecteurIndicatifPays(
-                      iso: _indicatifIso,
-                      onChanged: (iso) => setState(() => _indicatifIso = iso),
-                    )
-                    : null,
-            clavier: TextInputType.text,
-            action: TextInputAction.next,
-            validateur: validerIdentifiant,
-          ),
-          const SizedBox(height: 16),
-          ChampEsc(
-            controller: _passwordController,
-            libelle: 'Mot de passe',
-            aide: 'Mot de passe',
-            masque: _obscurePassword,
-            action: TextInputAction.done,
-            onSubmitted: (_) => _login(),
-            suffixe: OeilMotDePasseEsc(
-              masque: _obscurePassword,
-              onTap: () => setState(() => _obscurePassword = !_obscurePassword),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChampEsc(
+              controller: _identifiantController,
+              libelle: 'Courriel ou téléphone',
+              aide: 'Courriel ou +225 07 00 00 00 00',
+              prefixe:
+                  _estTelephone
+                      ? SelecteurIndicatifPays(
+                        iso: _indicatifIso,
+                        onChanged: (iso) => setState(() => _indicatifIso = iso),
+                      )
+                      : null,
+              clavier: TextInputType.text,
+              action: TextInputAction.next,
+              validateur: validerIdentifiant,
             ),
-            validateur: (v) {
-              if (v == null || v.isEmpty) {
-                return 'Saisissez votre mot de passe.';
-              }
-              return null;
-            },
-          ),
-          if (_demande2fa) ...[
             const SizedBox(height: 16),
             ChampEsc(
-              controller: _code2faController,
-              libelle: 'Code à 6 chiffres',
-              clavier: TextInputType.number,
+              controller: _passwordController,
+              libelle: 'Mot de passe',
+              aide: 'Mot de passe',
+              masque: _obscurePassword,
               action: TextInputAction.done,
               onSubmitted: (_) => _login(),
+              suffixe: OeilMotDePasseEsc(
+                masque: _obscurePassword,
+                onTap:
+                    () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
               validateur: (v) {
-                if (v == null || v.trim().length != 6) {
-                  return 'Le code compte 6 chiffres.';
+                if (v == null || v.isEmpty) {
+                  return 'Saisissez votre mot de passe.';
                 }
                 return null;
               },
             ),
-          ],
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed:
-                  _loading
-                      ? null
-                      : () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordScreen(),
+            if (_demande2fa) ...[
+              const SizedBox(height: 16),
+              ChampEsc(
+                controller: _code2faController,
+                libelle: 'Code à 6 chiffres',
+                clavier: TextInputType.number,
+                action: TextInputAction.done,
+                onSubmitted: (_) => _login(),
+                validateur: (v) {
+                  if (v == null || v.trim().length != 6) {
+                    return 'Le code compte 6 chiffres.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed:
+                    _loading
+                        ? null
+                        : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ForgotPasswordScreen(),
+                          ),
                         ),
-                      ),
-              child: const Text('Mot de passe oublié'),
-            ),
-          ),
-          if (_error != null) ...[
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                color: PaletteEsc.rouge,
+                child: const Text('Mot de passe oublié'),
               ),
             ),
-            const SizedBox(height: 12),
+            if (_error != null) ...[
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  color: PaletteEsc.rouge,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

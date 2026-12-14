@@ -512,7 +512,7 @@ class _MessagerieConversationScreenState
   Widget build(BuildContext context) {
     final reponsesDesactivees = widget.conversation.reponsesDesactivees;
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -529,32 +529,6 @@ class _MessagerieConversationScreenState
                   onPressed: _menuConversation,
                 ),
               ],
-            ),
-            Container(
-              width: double.infinity,
-              color: PaletteEsc.blanc,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 14,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Échanges modérés par la structure',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
             if (!_connecte && !_chargement)
               Container(
@@ -701,7 +675,7 @@ class _MessagerieConversationScreenState
                       child: TextField(
                         controller: _saisieController,
                         decoration: InputDecoration(
-                          hintText: 'Écrire un message…',
+                          hintText: 'Écrire un message',
                           filled: true,
                           fillColor: PaletteEsc.blanc,
                           border: OutlineInputBorder(

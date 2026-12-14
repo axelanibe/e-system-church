@@ -316,7 +316,8 @@ abstract class ApiService {
     required String nom,
     required String ville,
     required String telephone,
-    String? email,
+    required String email,
+    required String pasteurNom,
   });
   Future<Map<String, dynamic>> modifierEglisePlateforme(
     String id, {

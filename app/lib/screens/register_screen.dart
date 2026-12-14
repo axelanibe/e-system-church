@@ -139,16 +139,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
         churchPhone: null,
         adminName: _adminNameController.text.trim(),
         adminEmail: _adminEmailController.text.trim(),
-        adminPhone: _adminPhoneController.text.trim().isEmpty
-            ? null
-            : composerTelephoneAvecIndicatif(
-                indicatifParIso(_indicatifAdminIso).indicatif,
-                _adminPhoneController.text.trim(),
-              ),
+        adminPhone:
+            _adminPhoneController.text.trim().isEmpty
+                ? null
+                : composerTelephoneAvecIndicatif(
+                  indicatifParIso(_indicatifAdminIso).indicatif,
+                  _adminPhoneController.text.trim(),
+                ),
         password: _passwordController.text,
-        parentCode: _parentCodeController.text.trim().isEmpty
-            ? null
-            : _parentCodeController.text.trim().toUpperCase(),
+        parentCode:
+            _parentCodeController.text.trim().isEmpty
+                ? null
+                : _parentCodeController.text.trim().toUpperCase(),
         logoBase64: _logoBytes == null ? null : base64Encode(_logoBytes!),
         logoFilename: _logoName,
         packCapaciteGo: null,
@@ -156,16 +158,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       try {
         await etat.api.updateProfil(
           churchId: result.church.id,
-          name: _ministereController.text.trim().isEmpty
-              ? null
-              : _ministereController.text.trim(),
+          name:
+              _ministereController.text.trim().isEmpty
+                  ? null
+                  : _ministereController.text.trim(),
           nomTemple: _churchNameController.text.trim(),
           commune: _cityController.text.trim(),
           paysIso: _paysIso,
           country: indicatifParIso(_paysIso).nom,
-          devise: _deviseController.text.trim().isEmpty
-              ? null
-              : _deviseController.text.trim().toUpperCase(),
+          devise:
+              _deviseController.text.trim().isEmpty
+                  ? null
+                  : _deviseController.text.trim().toUpperCase(),
         );
       } catch (_) {
         // Compte créé, identité à compléter dans Identité du temple.
@@ -195,7 +199,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final nomApercu = _churchNameController.text.trim();
     final villeApercu = _cityController.text.trim();
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -239,16 +243,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       CircleAvatar(
                         radius: 22,
                         backgroundColor: PaletteEsc.bleuPale,
-                        backgroundImage: _logoBytes == null
-                            ? null
-                            : MemoryImage(_logoBytes!),
-                        child: _logoBytes == null
-                            ? const IconeLucide(
-                                nom: 'church',
-                                taille: 22,
-                                couleur: PaletteEsc.bleu,
-                              )
-                            : null,
+                        backgroundImage:
+                            _logoBytes == null
+                                ? null
+                                : MemoryImage(_logoBytes!),
+                        child:
+                            _logoBytes == null
+                                ? const IconeLucide(
+                                  nom: 'church',
+                                  taille: 22,
+                                  couleur: PaletteEsc.bleu,
+                                )
+                                : null,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -303,16 +309,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             CircleAvatar(
                               radius: 20,
                               backgroundColor: PaletteEsc.bleuPale,
-                              backgroundImage: _logoBytes == null
-                                  ? null
-                                  : MemoryImage(_logoBytes!),
-                              child: _logoBytes == null
-                                  ? const IconeLucide(
-                                      nom: 'church',
-                                      taille: 20,
-                                      couleur: PaletteEsc.bleu,
-                                    )
-                                  : null,
+                              backgroundImage:
+                                  _logoBytes == null
+                                      ? null
+                                      : MemoryImage(_logoBytes!),
+                              child:
+                                  _logoBytes == null
+                                      ? const IconeLucide(
+                                        nom: 'church',
+                                        taille: 20,
+                                        couleur: PaletteEsc.bleu,
+                                      )
+                                      : null,
                             ),
                             const SizedBox(width: 12),
                             const Expanded(
@@ -358,19 +366,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     libelle: 'Nom du temple',
                     aide: 'Temple Shalom',
                     action: TextInputAction.next,
-                    validateur: (v) => (v == null || v.trim().length < 2)
-                        ? 'Nom requis (2 caractères minimum).'
-                        : null,
+                    validateur:
+                        (v) =>
+                            (v == null || v.trim().length < 2)
+                                ? 'Nom requis (2 caractères minimum).'
+                                : null,
                   ),
                   const SizedBox(height: 16),
                   ChampsPaysVilleDevise(
                     paysIso: _paysIso,
                     villeController: _cityController,
                     deviseController: _deviseController,
-                    onPaysChanged: (iso) => setState(() {
-                      _paysIso = iso;
-                      _indicatifAdminIso = iso;
-                    }),
+                    onPaysChanged:
+                        (iso) => setState(() {
+                          _paysIso = iso;
+                          _indicatifAdminIso = iso;
+                        }),
                   ),
                   const SizedBox(height: 16),
                   ChampEsc(
@@ -378,9 +389,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     libelle: 'Pasteur Principal',
                     aide: 'Nom du Pasteur Principal',
                     action: TextInputAction.next,
-                    validateur: (v) => (v == null || v.trim().length < 2)
-                        ? 'Écris le nom du Pasteur Principal.'
-                        : null,
+                    validateur:
+                        (v) =>
+                            (v == null || v.trim().length < 2)
+                                ? 'Écris le nom du Pasteur Principal.'
+                                : null,
                   ),
                   const SizedBox(height: 16),
                   ChampEsc(
@@ -406,8 +419,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     action: TextInputAction.next,
                     prefixe: SelecteurIndicatifPays(
                       iso: _indicatifAdminIso,
-                      onChanged: (iso) =>
-                          setState(() => _indicatifAdminIso = iso),
+                      onChanged:
+                          (iso) => setState(() => _indicatifAdminIso = iso),
                     ),
                     validateur: validerTelephoneFacultatif,
                   ),
@@ -420,13 +433,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     action: TextInputAction.next,
                     suffixe: OeilMotDePasseEsc(
                       masque: _obscurePassword,
-                      onTap: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
+                      onTap:
+                          () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                     ),
-                    validateur: (v) => (v == null || v.length < 8)
-                        ? 'Mot de passe trop court (8 caractères minimum).'
-                        : null,
+                    validateur:
+                        (v) =>
+                            (v == null || v.length < 8)
+                                ? 'Mot de passe trop court (8 caractères minimum).'
+                                : null,
                   ),
                   const SizedBox(height: 16),
                   ChampEsc(
