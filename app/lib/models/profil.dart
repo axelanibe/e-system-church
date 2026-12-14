@@ -1,4 +1,5 @@
 import 'church.dart';
+import 'json_lecture.dart';
 
 /// Horaire de culte affiché dans la présentation de l'église
 /// (`horaires_cultes` : `[{ jour, heure, titre }]`).
@@ -14,16 +15,30 @@ class HoraireCulte {
   });
 
   factory HoraireCulte.fromJson(Map<String, dynamic> json) => HoraireCulte(
-        jour: json['jour'] as String,
-        heure: json['heure'] as String,
-        titre: json['titre'] as String,
-      );
+    jour: texteJson(json['jour']),
+    heure: texteJson(json['heure']),
+    titre: texteJson(json['titre']),
+  );
+
+  /// Horaires anciens ou incomplets. Null, objet unique, texte JSON
+  /// et entrées partielles ne bloquent jamais la connexion.
+  static List<HoraireCulte> listeDepuisJson(Object? valeur) {
+    return listeMapsJson(valeur)
+        .map(HoraireCulte.fromJson)
+        .where(
+          (horaire) =>
+              horaire.jour.isNotEmpty ||
+              horaire.heure.isNotEmpty ||
+              horaire.titre.isNotEmpty,
+        )
+        .toList();
+  }
 
   Map<String, dynamic> toJson() => {
-        'jour': jour,
-        'heure': heure,
-        'titre': titre,
-      };
+    'jour': jour,
+    'heure': heure,
+    'titre': titre,
+  };
 }
 
 /// Présentation publique d'une église (`GET /eglises/:code/presentation` :
@@ -40,10 +55,8 @@ class ProfilEglise {
   });
 
   factory ProfilEglise.fromJson(Map<String, dynamic> json) => ProfilEglise(
-        eglise: Church.fromJson(json['eglise'] as Map<String, dynamic>),
-        pasteurPrincipal: json['pasteur_principal'] as String?,
-        antennes: (json['antennes'] as List<dynamic>? ?? [])
-            .map((e) => Church.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    eglise: Church.fromJson(mapJsonRequis(json['eglise'], 'eglise')),
+    pasteurPrincipal: texteOptionnelJson(json['pasteur_principal']),
+    antennes: listeMapsJson(json['antennes']).map(Church.fromJson).toList(),
+  );
 }
