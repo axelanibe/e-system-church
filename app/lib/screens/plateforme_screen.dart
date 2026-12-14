@@ -41,7 +41,6 @@ class PlateformeScreen extends StatefulWidget {
 
 class _PlateformeScreenState extends State<PlateformeScreen> {
   late Future<ChiffresPlateforme> _future;
-  Future<List<Map<String, dynamic>>>? _eglisesAccueil;
   Future<List<Map<String, dynamic>>>? _supportAccueil;
   int _index = 0;
   int _supportOuvert = 0;
@@ -51,21 +50,23 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     super.initState();
     _future = context.read<AppState>().api.getPlateforme();
     if (context.read<AppState>().isSuperAdmin) {
-      _eglisesAccueil = context.read<AppState>().api.getEglisesPlateforme();
       _supportAccueil = context.read<AppState>().api.getSupportPlateforme();
     }
     _chargerSupport();
   }
 
-  /// Recharge les données réelles de l'accueil, super admin seulement.
-  /// L'aide plateforme garde les chiffres seuls, isolation gardée.
+  /// Recharge le badge Support, super admin seulement.
   void _rechargerAccueil() {
     if (!context.read<AppState>().isSuperAdmin) return;
     setState(() {
-      _eglisesAccueil = context.read<AppState>().api.getEglisesPlateforme();
       _supportAccueil = context.read<AppState>().api.getSupportPlateforme();
     });
     _chargerSupport();
+  }
+
+  void _accueil() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _index = 0);
   }
 
   Future<void> _chargerSupport() async {
@@ -91,15 +92,6 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       });
       _chargerSupport();
     }
-  }
-
-  Future<void> _ouvrirEglise(Map<String, dynamic> eglise) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => _DetailEglisePlateformeScreen(eglise: eglise),
-      ),
-    );
-    if (mounted) _rechargerAccueil();
   }
 
   @override
@@ -135,12 +127,16 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     return Scaffold(
       extendBody: true,
       backgroundColor: MaquetteTokens.blanc,
-      appBar: const AppBarMaquette(
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
         title: Row(
           children: [
-            LogoApp(taille: 38),
-            SizedBox(width: 9),
-            Text('Plateforme'),
+            LogoAccueilMaquette(
+              onTap: _accueil,
+              child: const LogoApp(taille: 38),
+            ),
+            const SizedBox(width: 9),
+            const Text('Plateforme'),
           ],
         ),
       ),
@@ -190,99 +186,14 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Bonjour ${state.user?.fullName ?? ''}'.trim(),
+                            _bonjourPlateforme(state.user?.fullName),
                             style: MaquetteTokens.texte(
                               taille: 24,
                               poids: FontWeight.w800,
                             ),
                           ),
-                          const SectionTitle(title: 'Églises'),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final crossAxisCount =
-                                  constraints.maxWidth > 600 ? 3 : 2;
-                              return GridView.count(
-                                crossAxisCount: crossAxisCount,
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: 1.2,
-                                children: [
-                                  _PlatStat(
-                                    label: 'Églises mères',
-                                    value: '${chiffres.eglisesMeres}',
-                                    icone: 'church',
-                                  ),
-                                  _PlatStat(
-                                    label: 'Branches',
-                                    value: '${chiffres.branches}',
-                                    icone: 'network',
-                                  ),
-                                  _PlatStat(
-                                    label: 'Églises',
-                                    value: '${chiffres.eglisesTotal}',
-                                    icone: 'building-2',
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          const SectionTitle(title: 'Membres et contributions'),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final crossAxisCount =
-                                  constraints.maxWidth > 600 ? 3 : 2;
-                              return GridView.count(
-                                crossAxisCount: crossAxisCount,
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: 1.2,
-                                children: [
-                                  _PlatStat(
-                                    label: 'Membres actifs',
-                                    value: '${chiffres.membresActifs}',
-                                    icone: 'users',
-                                  ),
-                                  _PlatStat(
-                                    label: 'Contributions confirmées',
-                                    value: '${chiffres.nombreContributions}',
-                                    icone: 'receipt',
-                                  ),
-                                  _PlatStat(
-                                    label: 'Total des contributions',
-                                    value: formatFcfa(
-                                      chiffres.totalContributionsFcfa,
-                                    ),
-                                    icone: 'trending-up',
-                                  ),
-                                  _PlatStat(
-                                    label: 'Dépenses confirmées',
-                                    value: formatFcfa(chiffres.depensesFcfa),
-                                    icone: 'trending-down',
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                          if (state.isSuperAdmin) ...[
-                            const SizedBox(height: 16),
-                            _ExpirationsAccueil(
-                              future: _eglisesAccueil,
-                              onOuvrir: _ouvrirEglise,
-                              onVoirTout: () => _allerOnglet(1),
-                            ),
-                            const SizedBox(height: 16),
-                            _SupportAccueil(
-                              future: _supportAccueil,
-                              onVoir: () => _allerOnglet(4),
-                            ),
-                            const SizedBox(height: 16),
-                            const _AccesPlateformeSection(),
-                          ],
+                          const SizedBox(height: 14),
+                          _ChiffresAccueilPlateforme(chiffres: chiffres),
                         ],
                       ),
                     ),
@@ -304,35 +215,84 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   }
 }
 
-/// Chiffre Plateforme, maquette exacte. Rond bleu pâle 38,
-/// icône Lucide 22 entière, valeur 17,5, libellé 13.
-class _PlatStat extends StatelessWidget {
-  final String label;
-  final String value;
-  final String icone;
+String _bonjourPlateforme(String? nomComplet) {
+  final prenom = (nomComplet ?? '').trim().split(RegExp(r'\s+')).first;
+  return prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom';
+}
 
-  const _PlatStat({
-    required this.label,
-    required this.value,
-    required this.icone,
-  });
+/// Chiffres réels de l'accueil Plateforme, lignes pleines.
+/// Aucune carte carrée, aucune troisième carte seule, aucun vide.
+class _ChiffresAccueilPlateforme extends StatelessWidget {
+  final ChiffresPlateforme chiffres;
+
+  const _ChiffresAccueilPlateforme({required this.chiffres});
 
   @override
   Widget build(BuildContext context) {
+    final lignes = <(String, String, String)>[
+      ('church', 'Églises mères', '${chiffres.eglisesMeres}'),
+      ('network', 'Branches', '${chiffres.branches}'),
+      ('building-2', 'Églises', '${chiffres.eglisesTotal}'),
+      ('users', 'Membres actifs', '${chiffres.membresActifs}'),
+      (
+        'receipt',
+        'Contributions confirmées',
+        '${chiffres.nombreContributions}',
+      ),
+      (
+        'trending-up',
+        'Total des contributions',
+        formatFcfa(chiffres.totalContributionsFcfa),
+      ),
+      (
+        'trending-down',
+        'Dépenses confirmées',
+        formatFcfa(chiffres.depensesFcfa),
+      ),
+    ];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       decoration: BoxDecoration(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: MaquetteTokens.ligne),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 70),
+            _LigneChiffrePlateforme(
+              icone: lignes[i].$1,
+              label: lignes[i].$2,
+              value: lignes[i].$3,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LigneChiffrePlateforme extends StatelessWidget {
+  final String icone;
+  final String label;
+  final String value;
+
+  const _LigneChiffrePlateforme({
+    required this.icone,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 19, 16, 19),
+      child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 42,
+            height: 42,
             decoration: const BoxDecoration(
               color: PaletteEsc.bleuPale,
               shape: BoxShape.circle,
@@ -345,27 +305,33 @@ class _PlatStat extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
           Text(
             value,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 17.5,
+              fontSize: 19,
               fontWeight: FontWeight.bold,
               color: PaletteEsc.texte,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 2,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: PaletteEsc.texteSecondaire,
             ),
           ),
         ],
@@ -397,163 +363,6 @@ String _libelleExpirationPlateforme(Map<String, dynamic> eglise) {
   if (jours < 0) return 'Expiré depuis ${-jours} jour(s)$suffixe';
   if (jours == 0) return 'Expire aujourd’hui$suffixe';
   return 'Expire dans $jours jour(s)$suffixe';
-}
-
-/// Expirations réelles sur l'accueil plateforme, super admin seulement.
-/// Églises à 30 jours ou moins, expirées comprises, plus proches d'abord.
-class _ExpirationsAccueil extends StatelessWidget {
-  final Future<List<Map<String, dynamic>>>? future;
-  final void Function(Map<String, dynamic> eglise) onOuvrir;
-  final VoidCallback onVoirTout;
-
-  const _ExpirationsAccueil({
-    required this.future,
-    required this.onOuvrir,
-    required this.onVoirTout,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const Expanded(child: SectionTitle(title: 'Expirations')),
-            TextButton(
-              onPressed: onVoirTout,
-              child: const Text('Voir les églises'),
-            ),
-          ],
-        ),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: AppLoading(),
-              );
-            }
-            if (snapshot.hasError) {
-              return const Text('Expirations indisponibles.');
-            }
-            final proches =
-                (snapshot.data ?? const <Map<String, dynamic>>[]).where((e) {
-                    final jours = _joursRestantsPlateforme(e);
-                    return jours != null && jours <= 30;
-                  }).toList()
-                  ..sort(
-                    (a, b) => (_joursRestantsPlateforme(a) ?? 0).compareTo(
-                      _joursRestantsPlateforme(b) ?? 0,
-                    ),
-                  );
-            if (proches.isEmpty) {
-              return const Text('Aucune expiration dans les 30 jours.');
-            }
-            return Column(
-              children: [
-                for (final eglise in proches.take(5))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const IconeLucide(
-                      nom: 'calendar-clock',
-                      taille: 22,
-                      couleur: PaletteEsc.bleu,
-                    ),
-                    title: MaquetteNomUneLigne(
-                      texte: _nomEglisePlateforme(eglise),
-                      style: MaquetteTokens.texte(
-                        taille: 15.5,
-                        poids: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(_libelleExpirationPlateforme(eglise)),
-                    onTap: () => onOuvrir(eglise),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// Support réel sur l'accueil plateforme, super admin seulement.
-/// Demandes ouvertes d'abord, toucher ouvre l'onglet Support.
-class _SupportAccueil extends StatelessWidget {
-  final Future<List<Map<String, dynamic>>>? future;
-  final VoidCallback onVoir;
-
-  const _SupportAccueil({required this.future, required this.onVoir});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const Expanded(child: SectionTitle(title: 'Support')),
-            TextButton(onPressed: onVoir, child: const Text('Voir tout')),
-          ],
-        ),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: AppLoading(),
-              );
-            }
-            if (snapshot.hasError) {
-              return const Text('Support indisponible.');
-            }
-            final ouvertes =
-                (snapshot.data ?? const <Map<String, dynamic>>[])
-                    .where((d) => d['statut'] == 'ouverte')
-                    .toList();
-            if (ouvertes.isEmpty) {
-              return const Text('Aucune demande ouverte.');
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${ouvertes.length} demande(s) ouverte(s)',
-                  style: MaquetteTokens.texte(
-                    taille: 14,
-                    poids: FontWeight.w700,
-                    couleur: MaquetteTokens.gris,
-                  ),
-                ),
-                for (final demande in ouvertes.take(3))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const IconeLucide(
-                      nom: 'message-circle',
-                      taille: 22,
-                      couleur: PaletteEsc.bleu,
-                    ),
-                    title: MaquetteNomUneLigne(
-                      texte: '${demande['sujet'] ?? 'Support'}',
-                      style: MaquetteTokens.texte(
-                        taille: 15.5,
-                        poids: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text('${demande['eglise_nom'] ?? ''}'),
-                    onTap: onVoir,
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
 }
 
 /// Réponse support plateforme, partagée onglet Support et détail église.
@@ -930,7 +739,9 @@ class _DetailEglisePlateformeScreenState
 /// Accès Plateforme (super_admin seulement) : liste des accès, ajout
 /// d'une personne pour aider (droits limités, révocable), révocation.
 class _AccesPlateformeSection extends StatefulWidget {
-  const _AccesPlateformeSection();
+  const _AccesPlateformeSection({this.afficherTitre = true});
+
+  final bool afficherTitre;
 
   @override
   State<_AccesPlateformeSection> createState() =>
@@ -1055,7 +866,8 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle(title: 'Accès Plateforme'),
+        if (widget.afficherTitre)
+          const SectionTitle(title: 'Accès Plateforme'),
         FutureBuilder<List<AccesPlateforme>>(
           future: _future,
           builder: (context, snapshot) {
@@ -2094,6 +1906,31 @@ class _MenuPlateformeSection extends StatelessWidget {
           icone: 'settings',
           titre: 'Plateforme',
           lignes: [
+            if (superAdmin)
+              MaquetteLigneMenu(
+                icone: 'shield',
+                titre: 'Accès Plateforme',
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder:
+                            (_) => const Scaffold(
+                              appBar: AppBarMaquette(
+                                automaticallyImplyLeading: false,
+                                leadingWidth: 84,
+                                leading: RetourMotMaquette(),
+                                title: Text('Accès Plateforme'),
+                              ),
+                              body: SingleChildScrollView(
+                                padding: EdgeInsets.fromLTRB(16, 16, 16, 32),
+                                child: _AccesPlateformeSection(
+                                  afficherTitre: false,
+                                ),
+                              ),
+                            ),
+                      ),
+                    ),
+              ),
             if (superAdmin)
               MaquetteLigneMenu(
                 icone: 'trash-2',

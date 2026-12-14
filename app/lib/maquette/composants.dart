@@ -175,6 +175,43 @@ class MaquetteLogo extends StatelessWidget {
   }
 }
 
+/// Logo d'en-tête touchable. Cible 44 minimum, retour accueil
+/// du rôle actif, pile nettoyée, session gardée.
+class LogoAccueilMaquette extends StatelessWidget {
+  const LogoAccueilMaquette({super.key, required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Accueil',
+      child: Tooltip(
+        message: 'Accueil',
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap:
+                onTap ??
+                () => Navigator.of(
+                  context,
+                ).popUntil((route) => route.isFirst),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              alignment: Alignment.center,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Recherche basse, sous la rangée du nom, dans l'en-tête fixe.
 class MaquetteRecherche extends StatelessWidget {
   const MaquetteRecherche({super.key, required this.onTap});
@@ -230,6 +267,7 @@ class MaquetteEntete extends StatelessWidget {
     required this.onRecherche,
     this.afficherRecherche = true,
     this.logoUrl,
+    this.onLogo,
   }) : assert(actions.length <= 4);
 
   final String nom;
@@ -238,6 +276,7 @@ class MaquetteEntete extends StatelessWidget {
   final VoidCallback onRecherche;
   final bool afficherRecherche;
   final String? logoUrl;
+  final VoidCallback? onLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -256,19 +295,24 @@ class MaquetteEntete extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  logoUrl != null && logoUrl!.isNotEmpty
-                      ? ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.network(
-                          logoUrl!,
-                          width: 38,
-                          height: 38,
-                          fit: BoxFit.contain,
-                          errorBuilder:
-                              (_, _, _) => const MaquetteLogo(taille: 38),
-                        ),
-                      )
-                      : const MaquetteLogo(taille: 38),
+                  LogoAccueilMaquette(
+                    onTap: onLogo,
+                    child:
+                        logoUrl != null && logoUrl!.isNotEmpty
+                            ? ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                logoUrl!,
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.contain,
+                                errorBuilder:
+                                    (_, _, _) =>
+                                        const MaquetteLogo(taille: 38),
+                              ),
+                            )
+                            : const MaquetteLogo(taille: 38),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

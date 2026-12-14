@@ -91,6 +91,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _chargerCompteurs();
   }
 
+  void _accueil() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _aller(0);
+  }
+
   void _allerCultes(int segment, {bool scanner = false}) {
     _demandeSegmentCultes.value = (
       segment: segment,
@@ -211,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
+                    onLogo: _accueil,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
                   Expanded(child: _screenFor(courant, church?.id)),

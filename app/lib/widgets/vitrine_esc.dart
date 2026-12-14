@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/composants.dart';
 import 'en_tete_esc.dart';
 import 'logo_app.dart';
 
@@ -369,8 +370,13 @@ class EtatVideEsc extends StatelessWidget {
 /// seulement. Aucune pastille, aucune écriture superflue.
 class EnTeteMarqueEsc extends StatelessWidget {
   final bool avecBadgeEssai;
+  final VoidCallback? onLogo;
 
-  const EnTeteMarqueEsc({super.key, this.avecBadgeEssai = false});
+  const EnTeteMarqueEsc({
+    super.key,
+    this.avecBadgeEssai = false,
+    this.onLogo,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -382,7 +388,10 @@ class EnTeteMarqueEsc extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const LogoApp(taille: 88, anime: true),
+          LogoAccueilMaquette(
+            onTap: onLogo,
+            child: const LogoApp(taille: 88, anime: true),
+          ),
           const SizedBox(height: 14),
           const Text(
             'e-System Church',

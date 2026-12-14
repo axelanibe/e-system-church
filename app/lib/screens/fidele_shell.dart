@@ -75,6 +75,11 @@ class _FideleShellState extends State<FideleShell> {
     _chargerCompteurs();
   }
 
+  void _accueil() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _aller(0);
+  }
+
   void _ouvrir(Widget ecran) {
     final theme = AppTheme.themeMembre(Theme.of(context));
     Navigator.of(context)
@@ -177,6 +182,7 @@ class _FideleShellState extends State<FideleShell> {
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                     afficherRecherche: false,
                     logoUrl: eglise?.logoUrl,
+                    onLogo: _accueil,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
                   Expanded(child: ecran),

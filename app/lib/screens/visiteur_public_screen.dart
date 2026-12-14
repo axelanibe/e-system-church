@@ -10,6 +10,7 @@ import '../models/enseignement_audio.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/logo_app.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/vitrine_esc.dart';
 import 'lecteur_enseignement_screen.dart';
@@ -121,7 +122,13 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
         automaticallyImplyLeading: false,
         leadingWidth: 84,
         leading: RetourMotMaquette(),
-        title: Text('Découvrir'),
+        title: Row(
+          children: [
+            LogoAccueilMaquette(child: LogoApp(taille: 38)),
+            SizedBox(width: 9),
+            Text('Découvrir'),
+          ],
+        ),
       ),
       body: SafeArea(
         child: ListView(

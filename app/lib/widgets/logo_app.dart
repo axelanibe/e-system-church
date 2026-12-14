@@ -5,6 +5,7 @@ import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../maquette/composants.dart';
 import 'church_avatar.dart';
 
 /// Logo pro e-System Church, colombe et globe, fond transparent,
@@ -90,17 +91,19 @@ class EnteteEspace extends StatelessWidget {
   /// couleur (maquette ESC : le tableau de bord admin passe son
   /// violet #2D0A5E).
   final Color couleurAvatarRepli;
+  final VoidCallback? onLogo;
 
   const EnteteEspace({
     super.key,
     required this.eglise,
     this.couleurAvatarRepli = PaletteAdmin.violet,
+    this.onLogo,
   });
 
   @override
   Widget build(BuildContext context) {
     final eglise = this.eglise;
-    if (eglise == null) return const EnteteMarque();
+    if (eglise == null) return EnteteMarque(onLogo: onLogo);
     final codeVille = [
       eglise.code,
       eglise.city,
@@ -120,10 +123,13 @@ class EnteteEspace extends StatelessWidget {
     }
     return Row(
       children: [
-        ChurchAvatar(
-          church: eglise,
-          radius: 27,
-          couleurRepli: couleurAvatarRepli,
+        LogoAccueilMaquette(
+          onTap: onLogo,
+          child: ChurchAvatar(
+            church: eglise,
+            radius: 27,
+            couleurRepli: couleurAvatarRepli,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -209,13 +215,18 @@ class EnteteEspace extends StatelessWidget {
 /// de repli quand aucune église n'est connectée (EnteteEspace),
 /// et sur les pages publiques.
 class EnteteMarque extends StatelessWidget {
-  const EnteteMarque({super.key});
+  const EnteteMarque({super.key, this.onLogo});
+
+  final VoidCallback? onLogo;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const LogoApp(taille: 54),
+        LogoAccueilMaquette(
+          onTap: onLogo,
+          child: const LogoApp(taille: 54),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
