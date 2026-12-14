@@ -253,7 +253,7 @@ void main() {
     expect(find.text('Se connecter'), findsOneWidget);
     final champ = tester.widget<TextField>(find.byType(TextField).last);
     expect(champ.obscureText, isTrue);
-    _controleEcran(tester);
+    _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 1);
     await _demonter(tester);
   });
 
