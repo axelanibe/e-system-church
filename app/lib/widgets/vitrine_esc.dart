@@ -609,10 +609,10 @@ class OeilMotDePasseEsc extends StatelessWidget {
     return IconButton(
       onPressed: onTap,
       tooltip: masque ? 'Afficher le mot de passe' : 'Masquer le mot de passe',
-      icon: Icon(
-        masque ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-        color: PaletteEsc.texteSecondaire,
-        size: 22,
+      icon: IconeLucide(
+        nom: masque ? 'eye' : 'eye-off',
+        couleur: PaletteEsc.texteSecondaire,
+        taille: 22,
       ),
     );
   }

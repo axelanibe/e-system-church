@@ -121,7 +121,7 @@ void main() {
     );
     expect(avatar.radius, 20);
     // Boutons de bande, touche 44.
-    for (final tooltip in ['Modération', 'Mes sanctions', 'Nouveau message']) {
+    for (final tooltip in ['Modération', 'Plus d’actions', 'Nouveau message']) {
       final taille = tester.getSize(find.byTooltip(tooltip));
       expect(taille.width, 44, reason: tooltip);
       expect(taille.height, 44, reason: tooltip);
@@ -167,7 +167,7 @@ void main() {
       find.byType(AvatarMessagerie),
     );
     expect(avatar.radius, 18);
-    for (final tooltip in ['Signaler', 'Plus d’actions', 'Envoyer']) {
+    for (final tooltip in ['Plus d’actions', 'Envoyer']) {
       final taille = tester.getSize(find.byTooltip(tooltip));
       expect(taille.width, 44, reason: tooltip);
       expect(taille.height, 44, reason: tooltip);
@@ -221,6 +221,8 @@ void main() {
     expect(find.text('Retour'), findsNWidgets(2));
 
     await tester.tap(find.text('Bloquer Koffi Yao'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bloquer la conversation'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Koffi Yao est bloqué.'), findsOneWidget);

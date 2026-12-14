@@ -66,7 +66,7 @@ void main() {
 
     test('texte exact lu dans les assets LSG 1910', () async {
       final questions = await chargerQuestionsQuiz(date: DateTime(2026, 1, 1));
-      expect(questions.length, 10);
+      expect(questions.length, 5);
       for (final question in questions) {
         final ref = question.reference;
         final brut =
@@ -212,14 +212,13 @@ void main() {
     ) async {
       await pomper(tester);
       expect(find.text('Quiz biblique'), findsWidgets);
-      expect(find.text('Jouer'), findsOneWidget);
+      expect(find.text('Commencer'), findsOneWidget);
       expect(find.text('Solo'), findsOneWidget);
-      await tester.tap(find.text('Jouer'));
+      await tester.tap(find.text('Commencer'));
       await tester.pump();
       expect(find.text('Retour'), findsOneWidget);
-      expect(find.text('Palier 1 sur 1'), findsOneWidget);
-      expect(find.textContaining('question 1 sur 2'), findsOneWidget);
-      expect(find.text('Score : 0'), findsOneWidget);
+      expect(find.textContaining('Question 1 sur 2'), findsOneWidget);
+      expect(find.text('Score 0'), findsOneWidget);
       expect(find.textContaining('Au commencement, Dieu créa'), findsNothing);
       expect(
         find.textContaining('Genèse 1:1'),
@@ -252,7 +251,7 @@ void main() {
 
       await tester.tap(find.text('Lévitique'));
       await tester.pump();
-      expect(find.textContaining('Bonne réponse : Genèse'), findsOneWidget);
+      expect(find.text('Pas cette fois'), findsOneWidget);
       expect(
         find.textContaining('Au commencement, Dieu créa'),
         findsOneWidget,
@@ -261,12 +260,12 @@ void main() {
         find.textContaining('Genèse 1:1 · Louis Segond 1910'),
         findsOneWidget,
       );
-      expect(find.text('Score : 0'), findsOneWidget);
+      expect(find.text('Score 0'), findsOneWidget);
 
       await tester.tap(find.text('Genèse'));
       await tester.pump();
       expect(
-        find.text('Score : 0'),
+        find.text('Score 0'),
         findsOneWidget,
         reason: 'choix verrouillé, le score ne bouge plus',
       );
@@ -275,30 +274,29 @@ void main() {
       await tester.ensureVisible(find.text('Question suivante'));
       await tester.tap(find.text('Question suivante'));
       await tester.pump();
-      expect(find.textContaining('question 2 sur 2'), findsOneWidget);
+      expect(find.textContaining('Question 2 sur 2'), findsOneWidget);
       await tester.ensureVisible(find.text('Psaumes'));
       await tester.tap(find.text('Psaumes'));
       await tester.pump();
-      expect(find.text('Score : 1'), findsOneWidget);
+      expect(find.text('Score 1'), findsOneWidget);
       await tester.ensureVisible(find.text('Voir le score'));
       await tester.tap(find.text('Voir le score'));
       await tester.pump();
-      expect(find.text('Score final'), findsOneWidget);
-      expect(find.text('1 sur 2'), findsWidgets);
-      expect(find.text('Paliers réussis : 0 sur 1'), findsOneWidget);
+      expect(find.text('Score, solo'), findsOneWidget);
+      expect(find.text('1 / 2'), findsWidgets);
+      expect(find.text('Paliers'), findsOneWidget);
       expect(find.textContaining('duel'), findsNothing);
       expect(find.textContaining('classement'), findsNothing);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Recommencer'));
+      await tester.tap(find.text('Rejouer'));
       await tester.pump();
-      expect(find.text('Palier 1 sur 1'), findsOneWidget);
-      expect(find.textContaining('question 1 sur 2'), findsOneWidget);
-      expect(find.text('Score : 0'), findsOneWidget);
+      expect(find.textContaining('Question 1 sur 2'), findsOneWidget);
+      expect(find.text('Score 0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('deux paliers, palier suivant, bilan par palier', (
+    testWidgets('quatre questions, score et paliers', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -318,40 +316,23 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Jouer'), findsOneWidget);
-      await tester.tap(find.text('Jouer'));
+      expect(find.text('Commencer'), findsOneWidget);
+      await tester.tap(find.text('Commencer'));
       await tester.pump();
-      expect(find.text('Palier 1 sur 2'), findsOneWidget);
-      await tester.tap(find.text('Genèse'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('Question suivante'));
-      await tester.tap(find.text('Question suivante'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('Genèse'));
-      await tester.tap(find.text('Genèse'));
-      await tester.pump();
-      expect(find.textContaining('Palier 1 réussi'), findsOneWidget);
-      await tester.ensureVisible(find.text('Palier suivant'));
-      await tester.tap(find.text('Palier suivant'));
-      await tester.pump();
-      expect(find.text('Palier 2 sur 2'), findsOneWidget);
-      await tester.ensureVisible(find.text('Lévitique'));
-      await tester.tap(find.text('Lévitique'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('Question suivante'));
-      await tester.tap(find.text('Question suivante'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('Genèse'));
-      await tester.tap(find.text('Genèse'));
-      await tester.pump();
-      expect(find.textContaining('Palier 2 terminé'), findsOneWidget);
-      await tester.ensureVisible(find.text('Voir le score'));
-      await tester.tap(find.text('Voir le score'));
-      await tester.pump();
-      expect(find.text('3 sur 4'), findsOneWidget);
-      expect(find.text('Paliers réussis : 1 sur 2'), findsOneWidget);
-      expect(find.text('Palier 1'), findsOneWidget);
-      expect(find.text('Palier 2'), findsOneWidget);
+      for (final choix in ['Genèse', 'Genèse', 'Lévitique', 'Genèse']) {
+        await tester.ensureVisible(find.text(choix));
+        await tester.tap(find.text(choix));
+        await tester.pump();
+        final suite = choix == 'Genèse' && find.text('Voir le score').evaluate().isNotEmpty
+            ? 'Voir le score'
+            : 'Question suivante';
+        await tester.ensureVisible(find.text(suite));
+        await tester.tap(find.text(suite));
+        await tester.pump();
+      }
+      expect(find.text('3 / 4'), findsWidgets);
+      expect(find.text('Paliers'), findsOneWidget);
+      expect(find.text('Confirmé'), findsWidgets);
       expect(find.textContaining('duel'), findsNothing);
       expect(find.textContaining('classement'), findsNothing);
       expect(tester.takeException(), isNull);

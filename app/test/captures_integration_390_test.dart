@@ -3,9 +3,11 @@ import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/bible.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/maquette/maquette.dart';
+import 'package:esystem_church/models/annexe.dart';
 import 'package:esystem_church/models/member.dart';
+import 'package:esystem_church/models/messagerie.dart';
 import 'package:esystem_church/models/quiz_biblique.dart';
-import 'package:esystem_church/screens/annexes_screen.dart';
+import 'package:esystem_church/screens/annexe_detail_screen.dart';
 import 'package:esystem_church/screens/bible_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
@@ -30,7 +32,7 @@ import 'faux_donnees.dart';
 
 /// Captures d'intégration maquette exacte, 390 par 844.
 /// Accueil, annexe, membre, menu, membres, finances, bible,
-/// entrée plateforme, messagerie, fiche. Données de démo seulement.
+/// entrée plateforme, messagerie, fiche. Données maquette seulement.
 class _Etat extends AppState {
   _Etat(this._api, {required this.admin});
 
@@ -194,6 +196,49 @@ class ApiBibleMemoire extends FauxApiService {
       ],
     );
   }
+
+  @override
+  Future<AnnexeDetail> getAnnexeDetail(String id) async => const AnnexeDetail(
+    id: 'annexe-nord',
+    code: 'ESC-AN01',
+    name: 'Annexe Nord',
+    city: 'Cocody',
+    status: 'active',
+    membresActifs: 128,
+    nombreContributions: 42,
+    totalFcfa: 1250000,
+    depensesFcfa: 310000,
+    cultes: 18,
+    presences: 96,
+    annonces: 3,
+    modules: [],
+  );
+
+  @override
+  Future<List<ConversationMessagerie>> getConversationsMessagerie() async => [
+    ConversationMessagerie(
+      id: 'conversation-awa',
+      type: 'directe',
+      title: 'Awa Koné',
+      lastMessageAt: DateTime(2026, 12, 13, 18, 42),
+      dernierMessage: 'Merci, à dimanche.',
+      nonLus: 2,
+    ),
+    ConversationMessagerie(
+      id: 'conversation-louange',
+      type: 'groupe',
+      title: 'Louange',
+      lastMessageAt: DateTime(2026, 12, 13, 17, 15),
+      dernierMessage: 'Répétition samedi à 16 h.',
+    ),
+  ];
+
+  @override
+  Future<List<MessageMessagerie>> getMessagesConversation(
+    String conversationId, {
+    int limit = 50,
+    int offset = 0,
+  }) async => const [];
 }
 
 Future<void> _chargerPolices() async {
@@ -246,7 +291,7 @@ void main() {
     final api = await _api(tester, DemoAccounts.adminEmail);
     await _capture(
       tester,
-      const AnnexesScreen(),
+      const AnnexeDetailScreen(annexeId: 'annexe-nord'),
       _Etat(api, admin: true),
       'annexe_390',
     );
@@ -325,9 +370,9 @@ void main() {
   testWidgets('capture fiche membre 390', (tester) async {
     final api = await _api(tester, DemoAccounts.adminEmail);
     const membre = Member(
-      id: 'm-me',
-      matricule: 'ESC-0002',
-      fullName: 'Mel Emmanuel',
+      id: 'demo-m-001',
+      matricule: 'GD-001',
+      fullName: 'Awa Koné',
       status: 'actif',
     );
     await _capture(
@@ -344,7 +389,7 @@ void main() {
       tester,
       QuizBibliqueScreen(
         questions: [
-          for (var i = 0; i < 10; i++)
+          for (var i = 0; i < 5; i++)
             QuestionQuiz(
               reference: const ReferenceQuiz('GEN', 1, 1),
               livre: 'Genèse',

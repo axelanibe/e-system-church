@@ -16,7 +16,8 @@ import 'messagerie_signalement.dart';
 
 /// Une conversation (T-Msg-1, spécification §6).
 ///
-/// Bulles contrastées (blanc sur violet, violet sur blanc), zone de
+/// Bulles blanches et bleues, disposition CONNEXION PROPHÉTIQUE,
+/// identité blanc et bleu e-System, zone de
 /// saisie fixe en bas, cibles tactiles de 48 px minimum, champs à
 /// 16 px minimum sur iPhone. Les nouveaux messages arrivent par
 /// WebSocket ; quand il est coupé, l'écran rafraîchit par HTTP toutes
@@ -67,6 +68,12 @@ class _MessagerieConversationScreenState
   /// Détail chargé pour le blocage (lot 7) : participants et état
   /// de mon blocage en conversation directe.
   ConversationMessagerie? _detail;
+
+  /// Réactions maquette, toucher une bulle ouvre la barre
+  /// ❤️ 👍 🙏, la réaction choisie paraît sous la bulle.
+  /// Aucun branchement serveur de réaction n'existe, état local.
+  final Map<String, String> _reactions = {};
+  String? _reactionOuverte;
 
   @override
   void initState() {
@@ -123,11 +130,6 @@ class _MessagerieConversationScreenState
                     onFermer: () => Navigator.of(ctx).pop(),
                   ),
                   const SizedBox(height: 8),
-                  LigneActionMessagerie(
-                    icone: 'circle-alert',
-                    titre: 'Signaler',
-                    onTap: () => Navigator.of(ctx).pop('signaler'),
-                  ),
                   if (autre != null)
                     LigneActionMessagerie(
                       icone: 'lock',
@@ -141,6 +143,11 @@ class _MessagerieConversationScreenState
                               : 'Cette personne ne pourra plus vous écrire en direct. Elle ne sera pas avertie.',
                       onTap: () => Navigator.of(ctx).pop('blocage'),
                     ),
+                  LigneActionMessagerie(
+                    icone: 'circle-alert',
+                    titre: 'Signaler',
+                    onTap: () => Navigator.of(ctx).pop('signaler'),
+                  ),
                   LigneActionMessagerie(
                     icone: 'users',
                     titre: 'Utilisateurs bloqués',
@@ -162,28 +169,66 @@ class _MessagerieConversationScreenState
       );
       await _chargerDetail();
     } else if (choix == 'blocage' && autre != null) {
-      final api = context.read<AppState>().api;
-      try {
-        if (bloque) {
-          await api.debloquerMembre(autre.memberId);
-        } else {
-          await api.bloquerMembre(autre.memberId);
-        }
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              bloque
-                  ? '${autre.fullName} est débloqué.'
-                  : '${autre.fullName} est bloqué.',
+      if (!bloque) {
+        final confirme = await _confirmerBlocage(autre.fullName);
+        if (!confirme || !mounted) return;
+      }
+      await _basculerBlocage(autre.memberId, autre.fullName, bloque);
+    }
+  }
+
+  /// Confirmation de blocage, feuille maquette.
+  Future<bool> _confirmerBlocage(String nom) async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TitreFeuilleMessagerie(
+                    titre: 'Bloquer, $nom',
+                    onFermer: () => Navigator.of(ctx).pop(),
+                  ),
+                  const SizedBox(height: 8),
+                  LigneActionMessagerie(
+                    icone: 'lock',
+                    titre: 'Bloquer la conversation',
+                    onTap: () => Navigator.of(ctx).pop('bloquer'),
+                  ),
+                ],
+              ),
             ),
           ),
-        );
-        await _chargerDetail();
-        await _charger();
-      } catch (e) {
-        if (mounted) showApiError(context, e);
+    );
+    return choix == 'bloquer';
+  }
+
+  Future<void> _basculerBlocage(
+    String membreId,
+    String nom,
+    bool bloque,
+  ) async {
+    final api = context.read<AppState>().api;
+    try {
+      if (bloque) {
+        await api.debloquerMembre(membreId);
+      } else {
+        await api.bloquerMembre(membreId);
       }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(bloque ? '$nom est débloqué.' : '$nom est bloqué.'),
+        ),
+      );
+      await _chargerDetail();
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
     }
   }
 
@@ -344,7 +389,7 @@ class _MessagerieConversationScreenState
                   const SizedBox(height: 8),
                   if (mien && !message.supprime)
                     LigneActionMessagerie(
-                      icone: 'pencil',
+                      icone: 'type',
                       titre: 'Modifier',
                       onTap: () => Navigator.of(ctx).pop('modifier'),
                     ),
@@ -479,11 +524,6 @@ class _MessagerieConversationScreenState
               onRetour: () => Navigator.of(context).maybePop(),
               actions: [
                 BoutonMessagerie44(
-                  icone: 'circle-alert',
-                  tooltip: 'Signaler',
-                  onPressed: _signaler,
-                ),
-                BoutonMessagerie44(
                   iconeMaterial: Icons.more_horiz,
                   tooltip: 'Plus d’actions',
                   onPressed: _menuConversation,
@@ -566,12 +606,73 @@ class _MessagerieConversationScreenState
                                 widget.conversation.estGroupe && !mien
                                     ? nom
                                     : null,
+                            reaction: _reactions[message.id],
+                            reactionOuverte: _reactionOuverte == message.id,
+                            onTap:
+                                () => setState(
+                                  () =>
+                                      _reactionOuverte =
+                                          _reactionOuverte == message.id
+                                              ? null
+                                              : message.id,
+                                ),
+                            onReaction:
+                                (emoji) => setState(() {
+                                  if (_reactions[message.id] == emoji) {
+                                    _reactions.remove(message.id);
+                                  } else {
+                                    _reactions[message.id] = emoji;
+                                  }
+                                  _reactionOuverte = null;
+                                }),
                             onLongPress: () => _menuMessage(message, mien),
                           );
                         },
                       ),
             ),
-            if (reponsesDesactivees)
+            if (_detail?.autreBloque ?? false)
+              Container(
+                width: double.infinity,
+                color: PaletteEsc.blanc,
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  12,
+                  12,
+                  12 + MediaQuery.of(context).viewInsets.bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Conversation bloquée',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: () {
+                        final autre = _detail?.autreParticipant;
+                        if (autre != null) {
+                          _basculerBlocage(
+                            autre.memberId,
+                            autre.fullName,
+                            true,
+                          );
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(64, 48),
+                        foregroundColor: PaletteEsc.bleu,
+                      ),
+                      child: const Text('Débloquer'),
+                    ),
+                  ],
+                ),
+              )
+            else if (reponsesDesactivees)
               Container(
                 width: double.infinity,
                 color: PaletteEsc.blanc,
@@ -649,9 +750,10 @@ class _MessagerieConversationScreenState
   }
 }
 
-/// Une bulle de message : à droite sur violet pour mes messages, à
-/// gauche sur blanc pour les autres. L'heure est sous la bulle, en
-/// ambre sur fond clair, jamais en blanc atténué sur violet.
+/// Une bulle de message : bleue à droite pour mes messages,
+/// blanche à gauche pour les autres, heure sous la bulle.
+/// Toucher ouvre les réactions ❤️ 👍 🙏, la réaction choisie
+/// paraît sous la bulle.
 /// T-Msg-4 : appui long (Modifier / Supprimer / Signaler),
 /// « (modifié) » quand l'auteur a modifié le message, style atténué
 /// pour un message supprimé.
@@ -659,12 +761,20 @@ class _Bulle extends StatelessWidget {
   final MessageMessagerie message;
   final bool mien;
   final String? nomExpediteur;
+  final String? reaction;
+  final bool reactionOuverte;
+  final VoidCallback? onTap;
+  final ValueChanged<String>? onReaction;
   final VoidCallback? onLongPress;
 
   const _Bulle({
     required this.message,
     required this.mien,
     this.nomExpediteur,
+    this.reaction,
+    this.reactionOuverte = false,
+    this.onTap,
+    this.onReaction,
     this.onLongPress,
   });
 
@@ -691,6 +801,7 @@ class _Bulle extends StatelessWidget {
                 mien ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
               GestureDetector(
+                onTap: onTap,
                 onLongPress: onLongPress,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -738,6 +849,68 @@ class _Bulle extends StatelessWidget {
                   ),
                 ),
               ),
+              if (reaction != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: PaletteEsc.bordure),
+                    ),
+                    child: Text(
+                      reaction!,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
+              if (reactionOuverte)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: PaletteEsc.bordure),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final emoji in const ['❤️', '👍', '🙏'])
+                          InkWell(
+                            onTap: () => onReaction?.call(emoji),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color:
+                                    reaction == emoji
+                                        ? PaletteEsc.bleuPale
+                                        : PaletteEsc.blanc,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                emoji,
+                                style: const TextStyle(fontSize: 20),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               if (sousTitre.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
@@ -745,7 +918,6 @@ class _Bulle extends StatelessWidget {
                     sousTitre,
                     style: const TextStyle(
                       fontSize: 12,
-                      // Horodatage ambre (or foncé de la maquette).
                       color: PaletteEsc.texteSecondaire,
                     ),
                   ),

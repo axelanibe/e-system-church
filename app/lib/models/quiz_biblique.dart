@@ -45,6 +45,10 @@ class QuestionQuiz {
   final String personnage;
   final String question;
   final String referenceAffichee;
+
+  /// Explication affichée après la réponse verrouillée, sous la
+  /// référence, texte de la banque maquette.
+  final String explication;
   final List<String> choix;
   final int indexBonneReponse;
 
@@ -55,6 +59,7 @@ class QuestionQuiz {
     this.personnage = '',
     this.question = 'Dans quel livre se trouve ce verset ?',
     this.referenceAffichee = '',
+    this.explication = '',
     required List<String> choix,
     required this.indexBonneReponse,
   }) : choix = List.unmodifiable(choix) {
@@ -70,23 +75,38 @@ class QuestionQuiz {
     if (indexBonneReponse < 0 || indexBonneReponse >= this.choix.length) {
       throw ArgumentError('Bonne réponse hors des choix.');
     }
-    if (personnage.isEmpty &&
-        this.choix[indexBonneReponse] != livre) {
+    if (personnage.isEmpty && this.choix[indexBonneReponse] != livre) {
       throw ArgumentError('La bonne réponse doit être le livre du verset.');
     }
   }
 
   /// Référence courte affichée après la réponse, par exemple
   /// Genèse 1:1. Le nom vient de livres.json.
-  String get referenceTexte => referenceAffichee.isNotEmpty
-      ? referenceAffichee
-      : '$livre ${reference.chapitre}:${reference.verset}';
+  String get referenceTexte =>
+      referenceAffichee.isNotEmpty
+          ? referenceAffichee
+          : '$livre ${reference.chapitre}:${reference.verset}';
 }
 
-/// Questions par palier. La banque de dix questions donne cinq
-/// paliers de deux questions. Solo seulement, aucun duel, aucun
+/// Questions par palier. Solo seulement, aucun duel, aucun
 /// classement.
 const questionsParPalier = 2;
+
+/// Paliers du score final, partie de cinq questions, maquette.
+/// Bornes incluses, libellé atteint.
+const paliersQuiz = <(int, int, String)>[
+  (0, 1, 'Débutant'),
+  (2, 3, 'En chemin'),
+  (4, 4, 'Confirmé'),
+  (5, 5, 'Excellent'),
+];
+
+String palierQuizPourScore(int score) {
+  for (final (min, max, libelle) in paliersQuiz) {
+    if (score >= min && score <= max) return libelle;
+  }
+  return score > 5 ? 'Excellent' : 'Débutant';
+}
 
 /// Session de quiz solo en paliers, logique pure sans interface.
 ///
@@ -119,6 +139,9 @@ class SessionQuiz {
   int get index => _index;
   int get total => questions.length;
   int get score => _score;
+
+  /// Palier atteint au score actuel, Débutant à Excellent.
+  String get palierAtteint => palierQuizPourScore(_score);
   bool get terminee => _terminee;
   int? get choixVerrouille => _choixVerrouille;
   bool get repondue => _choixVerrouille != null;

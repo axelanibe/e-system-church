@@ -160,7 +160,10 @@ class _HomeScreenState extends State<HomeScreen> {
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         extendBody: true,
-        backgroundColor: MaquetteTokens.surface,
+        // Accueil mère sur fond blanc, pilule comprise.
+        // Les autres onglets gardent la surface maquette.
+        backgroundColor:
+            courant == 0 ? MaquetteTokens.blanc : MaquetteTokens.surface,
         body: Row(
           children: [
             if (wide)

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
 import '../utils/organes_eglise.dart';
@@ -39,7 +40,6 @@ class RegisterFideleScreen extends StatefulWidget {
 class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nomController = TextEditingController();
-  final _prenomController = TextEditingController();
   final _contactController = TextEditingController();
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -50,6 +50,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   // départ. L’indicatif est préfixé au numéro, ignoré pour un e-mail,
   // comme sur la connexion.
   String _indicatifIso = 'CI';
+  bool _estTelephone = true;
   DateTime? _naissance;
   bool _anneeVisible = true;
   Uint8List? _photoBytes;
@@ -58,7 +59,6 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   @override
   void dispose() {
     _nomController.dispose();
-    _prenomController.dispose();
     _contactController.dispose();
     _codeController.dispose();
     _passwordController.dispose();
@@ -76,6 +76,12 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   @override
   void initState() {
     super.initState();
+    _contactController.addListener(() {
+      final estTel = estNumeroTelephone(_contactController.text);
+      if (estTel != _estTelephone) {
+        setState(() => _estTelephone = estTel);
+      }
+    });
     final code = widget.invitationCode;
     if (code != null && code.isNotEmpty) {
       context
@@ -118,8 +124,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       final contact = _contactController.text.trim();
       final estEmail = contact.contains('@');
       await context.read<AppState>().registerMembreParCode(
-        nomPrenom:
-            '${_prenomController.text.trim()} ${_nomController.text.trim()}',
+        nomPrenom: _nomController.text.trim(),
         email: estEmail ? contact : null,
         telephone: estEmail
             ? null
@@ -155,9 +160,14 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Rejoindre mon église')),
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Rejoindre avec un code'),
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -166,8 +176,6 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const EnTeteMarqueEsc(),
-                  const SizedBox(height: 24),
                   const Text(
                     'Avec le code reçu de votre église, créez votre '
                     'compte membre.',
@@ -193,8 +201,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   if (widget.invitationCode == null)
                     ChampEsc(
                       controller: _codeController,
-                      libelle: 'Code de l’église',
-                      aide: 'ESC-F-1234 ou ESC-T-1234',
+                      libelle: 'Code reçu',
+                      aide: 'ESC-0000',
                       capitalisation: TextCapitalization.characters,
                       formateurs: const [],
                       action: TextInputAction.next,
@@ -208,7 +216,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                       ),
                       validateur: (v) {
                         if (v == null || v.trim().length < 4) {
-                          return 'Saisissez le code de votre église.';
+                          return 'Saisis le code reçu.';
                         }
                         return null;
                       },
@@ -216,24 +224,12 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   const SizedBox(height: 16),
                   ChampEsc(
                     controller: _nomController,
-                    libelle: 'Nom',
-                    aide: 'Nom de famille',
+                    libelle: 'Ton nom',
+                    aide: 'Nom et prénom',
                     action: TextInputAction.next,
                     validateur: (v) {
                       if (v == null || v.trim().length < 2) {
-                        return 'Saisissez votre nom.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  ChampEsc(
-                    controller: _prenomController,
-                    libelle: 'Prénom',
-                    action: TextInputAction.next,
-                    validateur: (v) {
-                      if (v == null || v.trim().length < 2) {
-                        return 'Saisissez votre prénom.';
+                        return 'Écris ton nom.';
                       }
                       return null;
                     },
@@ -241,24 +237,27 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   const SizedBox(height: 16),
                   ChampEsc(
                     controller: _contactController,
-                    libelle: 'Téléphone ou e-mail',
-                    aide: 'Votre contact',
+                    libelle: 'Courriel ou téléphone',
+                    aide: 'Courriel ou +225 07 00 00 00 00',
                     clavier: TextInputType.text,
                     action: TextInputAction.next,
-                    prefixe: SelecteurIndicatifPays(
-                      iso: _indicatifIso,
-                      onChanged: (iso) => setState(() => _indicatifIso = iso),
-                    ),
+                    prefixe: _estTelephone
+                        ? SelecteurIndicatifPays(
+                            iso: _indicatifIso,
+                            onChanged: (iso) =>
+                                setState(() => _indicatifIso = iso),
+                          )
+                        : null,
                     validateur: (v) {
                       if (v == null || v.trim().isEmpty) {
-                        return 'Saisissez votre téléphone ou votre e-mail.';
+                        return 'Écris ton courriel ou ton téléphone.';
                       }
                       if (v.contains('@')) {
                         if (!v.contains('.')) return 'E-mail invalide.';
                       } else {
                         final chiffres = v.replaceAll(RegExp(r'[^0-9]'), '');
                         if (chiffres.length < 8) {
-                          return 'Téléphone ou e-mail invalide.';
+                          return 'Courriel ou numéro incomplet, vérifie doucement.';
                         }
                       }
                       return null;
@@ -267,8 +266,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   const SizedBox(height: 16),
                   ChampEsc(
                     controller: _passwordController,
-                    libelle: 'Mot de passe, 8 caractères minimum',
-                    aide: '••••••••',
+                    libelle: 'Mot de passe',
+                    aide: '8 caractères minimum',
                     masque: _obscurePassword,
                     action: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
@@ -287,16 +286,21 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   const SizedBox(height: 16),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.cake_outlined, size: 22),
+                    leading: const IconeLucide(
+                      nom: 'cake',
+                      taille: 22,
+                      couleur: PaletteEsc.bleu,
+                    ),
                     title: const Text('Date de naissance, facultatif'),
                     subtitle: Text(
                       _naissance == null
                           ? 'Pour les rappels d’anniversaire, âge jamais affiché'
                           : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}',
                     ),
-                    trailing: const Icon(
-                      Icons.calendar_month_outlined,
-                      size: 22,
+                    trailing: const IconeLucide(
+                      nom: 'calendar',
+                      taille: 22,
+                      couleur: PaletteEsc.texteSecondaire,
                     ),
                     onTap: () async {
                       final d = await showDatePicker(
@@ -325,12 +329,20 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                           ? null
                           : MemoryImage(_photoBytes!),
                       child: _photoBytes == null
-                          ? const Icon(Icons.person_outline, size: 22)
+                          ? const IconeLucide(
+                              nom: 'user',
+                              taille: 22,
+                              couleur: PaletteEsc.bleu,
+                            )
                           : null,
                     ),
                     title: const Text('Photo de profil, facultatif'),
                     subtitle: Text(_photoName ?? 'PNG ou JPG, 2 Mo maximum'),
-                    trailing: const Icon(Icons.photo_camera_outlined, size: 22),
+                    trailing: const IconeLucide(
+                      nom: 'image',
+                      taille: 22,
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
                     onTap: () async {
                       final result = await FilePicker.platform.pickFiles(
                         type: FileType.image,

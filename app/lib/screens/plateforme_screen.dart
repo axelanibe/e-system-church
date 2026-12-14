@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
 
 import 'package:provider/provider.dart';
 
@@ -52,7 +53,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     if (!state.isPlateforme) {
       return const Scaffold(
         appBar: AppBarMaquette(title: Text('Plateforme')),
-        body: EmptyState(icon: Icons.lock_outline, message: ''),
+        body: EmptyState(icon: Icons.lock_outline, message: 'Accès Plateforme seulement.'),
       );
     }
 
@@ -74,27 +75,27 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
               (context) => BarreDuBas(
                 destinations: const [
                   NavigationDestination(
-                    icon: Icon(Icons.bar_chart_outlined),
-                    label: 'Chiffres',
+                    icon: IconeLucide(nom: 'home', taille: 23),
+                    label: 'Accueil',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.church_outlined),
+                    icon: IconeLucide(nom: 'church', taille: 23),
                     label: 'Églises',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.local_offer_outlined),
-                    label: 'Promo',
+                    icon: IconeLucide(nom: 'ticket', taille: 23),
+                    label: 'Codes promo',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.receipt_long_outlined),
+                    icon: IconeLucide(nom: 'receipt', taille: 23),
                     label: 'Factures',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.cleaning_services_outlined),
+                    icon: IconeLucide(nom: 'trash-2', taille: 23),
                     label: 'Nettoyage',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.person_outline),
+                    icon: IconeLucide(nom: 'user', taille: 23),
                     label: 'Menu',
                   ),
                 ],
@@ -115,7 +116,11 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 ListTile(
-                                  leading: const Icon(Icons.shield_outlined),
+                                  leading: const IconeLucide(
+                                  nom: 'shield',
+                                  taille: 22,
+                                  couleur: PaletteEsc.bleu,
+                                ),
                                   title: const Text('Verrouillage de sécurité'),
                                   onTap: () {
                                     final service =
@@ -133,7 +138,11 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                   },
                                 ),
                                 ListTile(
-                                  leading: const Icon(Icons.logout),
+                                  leading: const IconeLucide(
+                                  nom: 'log-out',
+                                  taille: 22,
+                                  couleur: PaletteEsc.bleu,
+                                ),
                                   title: const Text('Se déconnecter'),
                                   onTap:
                                       () =>
@@ -178,7 +187,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                       ),
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 720),
@@ -196,22 +205,22 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                   physics: const NeverScrollableScrollPhysics(),
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
-                                  childAspectRatio: 1.6,
+                                  childAspectRatio: 1.25,
                                   children: [
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Églises mères',
                                       value: '${chiffres.eglisesMeres}',
-                                      icon: Icons.account_balance_outlined,
+                                      icone: 'church',
                                     ),
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Branches',
                                       value: '${chiffres.branches}',
-                                      icon: Icons.account_tree_outlined,
+                                      icone: 'network',
                                     ),
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Églises',
                                       value: '${chiffres.eglisesTotal}',
-                                      icon: Icons.church_outlined,
+                                      icone: 'building-2',
                                     ),
                                   ],
                                 );
@@ -231,31 +240,29 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                   physics: const NeverScrollableScrollPhysics(),
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
-                                  childAspectRatio: 1.6,
+                                  childAspectRatio: 1.25,
                                   children: [
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Membres actifs',
                                       value: '${chiffres.membresActifs}',
-                                      icon: Icons.people_outline,
+                                      icone: 'users',
                                     ),
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Contributions confirmées',
                                       value: '${chiffres.nombreContributions}',
-                                      icon: Icons.receipt_long_outlined,
+                                      icone: 'receipt',
                                     ),
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Total des contributions',
                                       value: formatFcfa(
                                         chiffres.totalContributionsFcfa,
                                       ),
-                                      icon: Icons.trending_up,
-                                      color: AppTheme.violetProfond,
+                                      icone: 'trending-up',
                                     ),
-                                    StatCard(
+                                    _PlatStat(
                                       label: 'Dépenses confirmées',
                                       value: formatFcfa(chiffres.depensesFcfa),
-                                      icon: Icons.trending_down,
-                                      color: AppTheme.rougeErreur,
+                                      icone: 'trending-down',
                                     ),
                                   ],
                                 );
@@ -279,6 +286,76 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
             const _NettoyageTestSection(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Chiffre Plateforme, maquette exacte. Rond bleu pâle 38,
+/// icône Lucide 22 entière, valeur 17,5, libellé 13.
+class _PlatStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final String icone;
+
+  const _PlatStat({
+    required this.label,
+    required this.value,
+    required this.icone,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        border: Border.all(color: PaletteEsc.ligne),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: PaletteEsc.bleuPale,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: IconeLucide(
+                nom: icone,
+                taille: 22,
+                couleur: PaletteEsc.bleu,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 17.5,
+              fontWeight: FontWeight.bold,
+              color: PaletteEsc.texte,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 2,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -384,11 +461,11 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+                child: const Text('Annuler', style: TextStyle(fontSize: 16)),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Révoquer', style: TextStyle(fontSize: 13.5)),
+                child: const Text('Révoquer', style: TextStyle(fontSize: 16)),
               ),
             ],
           ),
@@ -434,24 +511,28 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                 for (final a in acces)
                   Card(
                     child: ListTile(
-                      leading: Icon(
-                        a.estSuperAdmin
-                            ? Icons.admin_panel_settings
-                            : Icons.person_outline,
+                      leading: IconeLucide(
+                        nom: a.estSuperAdmin ? 'shield' : 'user',
+                        taille: 22,
+                        couleur: PaletteEsc.bleu,
                       ),
                       title: Text(
                         a.nom,
-                        style: const TextStyle(fontSize: 13.5),
+                        style: const TextStyle(fontSize: 16),
                       ),
                       subtitle: Text(
                         '${a.email} · ${a.roleLabel} · ${a.droits.map((d) => libellesDroitsPlateforme[d] ?? d).join(', ')}',
-                        style: const TextStyle(fontSize: 11.5),
+                        style: const TextStyle(fontSize: 13),
                       ),
                       trailing:
                           a.estSuperAdmin
                               ? null
                               : IconButton(
-                                icon: const Icon(Icons.delete_outline),
+                                icon: const IconeLucide(
+                                  nom: 'trash-2',
+                                  taille: 22,
+                                  couleur: PaletteEsc.rouge,
+                                ),
                                 tooltip: 'Révoquer cet accès',
                                 onPressed: () => _revoquer(a),
                               ),
@@ -463,29 +544,25 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
         ),
         const SizedBox(height: 16),
         const SectionTitle(title: 'Ajouter une personne pour aider'),
-        TextField(
+        ChampEsc(
           controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: 'E-mail',
-            border: OutlineInputBorder(),
-          ),
-          keyboardType: TextInputType.emailAddress,
+          libelle: 'Courriel',
+          clavier: TextInputType.emailAddress,
+          action: TextInputAction.next,
         ),
         const SizedBox(height: 12),
-        TextField(
+        ChampEsc(
           controller: _nomController,
-          decoration: const InputDecoration(
-            labelText: 'Nom complet (facultatif)',
-            border: OutlineInputBorder(),
-          ),
-          textCapitalization: TextCapitalization.words,
+          libelle: 'Nom, facultatif',
+          capitalisation: TextCapitalization.words,
+          action: TextInputAction.done,
         ),
         const SizedBox(height: 8),
         for (final droit in _droitsProposables)
           CheckboxListTile(
             title: Text(
               libellesDroitsPlateforme[droit] ?? droit,
-              style: const TextStyle(fontSize: 13.5),
+              style: const TextStyle(fontSize: 16),
             ),
             value: _droits.contains(droit),
             onChanged: (v) {
@@ -519,16 +596,16 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                     )
                     : const Text(
                       'Ajouter cet accès',
-                      style: TextStyle(fontSize: 13.5),
+                      style: TextStyle(fontSize: 16),
                     ),
           ),
         ),
         if (_dernierCree?.lienInvitation != null) ...[
           const SizedBox(height: 12),
           Card(
-            color: AppTheme.orClair,
+            color: PaletteEsc.bleuPale,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -545,10 +622,14 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                         showSuccess(context, 'Lien copié.');
                       }
                     },
-                    icon: const Icon(Icons.copy),
+                    icon: const IconeLucide(
+                            nom: 'copy',
+                            taille: 22,
+                            couleur: PaletteEsc.bleu,
+                          ),
                     label: const Text(
                       'Copier le lien',
-                      style: TextStyle(fontSize: 13.5),
+                      style: TextStyle(fontSize: 16),
                     ),
                   ),
                 ],
@@ -615,7 +696,7 @@ class _CreationEgliseMereSectionState
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -623,51 +704,38 @@ class _CreationEgliseMereSectionState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SectionTitle(title: 'Créer une église mère'),
-              TextField(
+              ChampEsc(
                 controller: _nomController,
-                decoration: const InputDecoration(
-                  labelText: 'Nom de l’église mère *',
-                  border: OutlineInputBorder(),
-                ),
+                libelle: 'Nom de l’église mère',
+                action: TextInputAction.next,
               ),
               const SizedBox(height: 12),
-              TextField(
+              ChampEsc(
                 controller: _villeController,
-                decoration: const InputDecoration(
-                  labelText: 'Ville *',
-                  border: OutlineInputBorder(),
-                ),
+                libelle: 'Ville',
+                action: TextInputAction.next,
               ),
               const SizedBox(height: 12),
-              TextField(
+              ChampEsc(
                 controller: _telephoneController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Téléphone *',
-                  border: OutlineInputBorder(),
-                ),
+                libelle: 'Téléphone',
+                clavier: TextInputType.phone,
+                action: TextInputAction.next,
               ),
               const SizedBox(height: 12),
-              TextField(
+              ChampEsc(
                 controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'E-mail (facultatif)',
-                  border: OutlineInputBorder(),
-                ),
+                libelle: 'Courriel, facultatif',
+                clavier: TextInputType.emailAddress,
+                action: TextInputAction.done,
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Le code de l’église est généré à la création ; '
-                'l’activité et l’abonnement se suivent ensuite côté Plateforme.',
-                style: TextStyle(fontSize: 11.5),
-              ),
+              const SizedBox(height: 16),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _creer,
                 child: const Text(
                   'Créer l’église mère',
-                  style: TextStyle(fontSize: 13.5),
+                  style: TextStyle(fontSize: 16),
                 ),
               ),
             ],
@@ -769,13 +837,12 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
         ),
         const SizedBox(height: 12),
         if (_formulaireOuvert) ...[
-          TextField(
+          ChampEsc(
             controller: _code,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              labelText: 'Code *',
-              border: OutlineInputBorder(),
-            ),
+            libelle: 'Code',
+            aide: 'EXEMPLE',
+            capitalisation: TextCapitalization.characters,
+            action: TextInputAction.next,
           ),
           const SizedBox(height: 12),
           SegmentedButton<String>(
@@ -787,16 +854,14 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
             onSelectionChanged: (v) => setState(() => _type = v.first),
           ),
           const SizedBox(height: 12),
-          TextField(
+          ChampEsc(
             controller: _valeur,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText:
-                  _type == 'pourcentage'
-                      ? 'Réduction en % *'
-                      : 'Réduction en FCFA *',
-              border: const OutlineInputBorder(),
-            ),
+            libelle:
+                _type == 'pourcentage'
+                    ? 'Réduction, pour cent'
+                    : 'Réduction, FCFA',
+            clavier: TextInputType.number,
+            action: TextInputAction.next,
           ),
           const SizedBox(height: 12),
           ListTile(
@@ -807,7 +872,11 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
                   ? 'Obligatoire'
                   : '${_dateFin!.day}/${_dateFin!.month}/${_dateFin!.year}',
             ),
-            trailing: const Icon(Icons.calendar_month_outlined, size: 22),
+            trailing: const IconeLucide(
+              nom: 'calendar',
+              taille: 22,
+              couleur: PaletteEsc.texteSecondaire,
+            ),
             onTap: () async {
               final d = await showDatePicker(
                 context: context,
@@ -818,18 +887,16 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
               if (d != null) setState(() => _dateFin = d);
             },
           ),
-          TextField(
+          ChampEsc(
             controller: _utilisations,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Utilisations maximum, facultatif',
-              border: OutlineInputBorder(),
-            ),
+            libelle: 'Utilisations maximum',
+            clavier: TextInputType.number,
+            action: TextInputAction.done,
           ),
           const SizedBox(height: 12),
           FilledButton(
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(54),
             ),
             onPressed: _envoi ? null : _creer,
             child: const Text('Créer le code promo'),
@@ -935,7 +1002,11 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
                             ),
                             IconButton(
                               tooltip: 'Copier',
-                              icon: const Icon(Icons.copy, size: 22),
+                              icon: const IconeLucide(
+                                  nom: 'copy',
+                                  taille: 22,
+                                  couleur: PaletteEsc.bleu,
+                                ),
                               onPressed: () async {
                                 await Clipboard.setData(
                                   ClipboardData(text: '${promo['code']}'),
@@ -947,11 +1018,10 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
                             ),
                             IconButton(
                               tooltip: actif ? 'Désactiver' : 'Activer',
-                              icon: Icon(
-                                actif
-                                    ? Icons.block_outlined
-                                    : Icons.check_circle_outline,
-                                size: 22,
+                              icon: IconeLucide(
+                                nom: actif ? 'circle-alert' : 'circle-check',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
                               ),
                               onPressed:
                                   expire
@@ -1010,7 +1080,11 @@ class _FacturesPlateformeSection extends StatelessWidget {
             for (final f in factures)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.receipt_long_outlined, size: 22),
+                leading: const IconeLucide(
+                  nom: 'receipt',
+                  taille: 22,
+                  couleur: PaletteEsc.bleu,
+                ),
                 title: Text('${f['numero']} · ${f['eglise_nom'] ?? ''}'),
                 subtitle: Text(
                   [
@@ -1076,11 +1150,11 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+                child: const Text('Annuler', style: TextStyle(fontSize: 16)),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Nettoyer', style: TextStyle(fontSize: 13.5)),
+                child: const Text('Nettoyer', style: TextStyle(fontSize: 16)),
               ),
             ],
           ),
@@ -1118,16 +1192,16 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
             children: [
               const SectionTitle(
                 title: 'Nettoyage des comptes TEST',
                 taille: 12.5,
               ),
               Card(
-                color: AppTheme.rougeErreur.withValues(alpha: 0.12),
+                color: PaletteEsc.rouge.withValues(alpha: 0.08),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1135,13 +1209,13 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
                         'Aperçu : ${apercu.total} élément(s) TEST détecté(s).',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
+                          fontSize: 15,
                         ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
                         'La suppression se fait en une seule transaction, après confirmation.',
-                        style: TextStyle(fontSize: 12.5),
+                        style: TextStyle(fontSize: 15),
                       ),
                     ],
                   ),
@@ -1157,14 +1231,18 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
                 for (final e in apercu.elements)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.delete_outline),
+                      leading: const IconeLucide(
+                    nom: 'trash-2',
+                    taille: 22,
+                    couleur: PaletteEsc.rouge,
+                  ),
                       title: Text(
                         e.label,
-                        style: const TextStyle(fontSize: 13.5),
+                        style: const TextStyle(fontSize: 16),
                       ),
                       subtitle: Text(
                         e.type,
-                        style: const TextStyle(fontSize: 11.5),
+                        style: const TextStyle(fontSize: 13),
                       ),
                     ),
                   ),
@@ -1176,7 +1254,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
                         : () => _nettoyer(apercu.total),
                 child: const Text(
                   'Nettoyer les comptes TEST',
-                  style: TextStyle(fontSize: 13.5),
+                  style: TextStyle(fontSize: 16),
                 ),
               ),
             ],

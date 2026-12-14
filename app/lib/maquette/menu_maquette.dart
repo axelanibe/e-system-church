@@ -12,7 +12,6 @@ import '../screens/cartes_membres_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/ecole_biblique_screen.dart';
 import '../screens/enfants_screen.dart';
-import '../screens/gouvernance_screen.dart';
 import '../screens/mon_eglise_identite_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/patrimoine_screen.dart';
@@ -160,7 +159,6 @@ class MaquetteMenu extends StatelessWidget {
               'Mon église',
               const MonEgliseIdentiteScreen(),
             ),
-            _ligne(context, 'scale', 'Gouvernance', const GouvernanceScreen()),
             _ligne(
               context,
               'building-2',

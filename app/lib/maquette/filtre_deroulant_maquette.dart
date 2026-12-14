@@ -40,13 +40,15 @@ class DescripteurFiltreMaquette<T> {
   bool get actif => valeur != valeurParDefaut;
 
   String get libelleChoisi {
+    String court(String libelle) =>
+        libelle == 'Toutes les périodes' ? 'Toutes' : libelle;
     for (final option in options) {
-      if (option.valeur == valeur) return option.libelle;
+      if (option.valeur == valeur) return court(option.libelle);
     }
     for (final option in options) {
-      if (option.valeur == valeurParDefaut) return option.libelle;
+      if (option.valeur == valeurParDefaut) return court(option.libelle);
     }
-    return options.isEmpty ? '' : options.first.libelle;
+    return options.isEmpty ? '' : court(options.first.libelle);
   }
 }
 
@@ -92,6 +94,391 @@ String normaliserSansAccentsMaquette(String texte) {
 }
 
 const Color _bleuFonceMaquette = Color(0xFF1463CC);
+
+/// Recherche de la maquette. Barre blanche basse, rayon 14,
+/// loupe grise à gauche, texte 15, fond surface derrière.
+class RechercheMaquette extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final String hint;
+  final String libelleAccessible;
+
+  const RechercheMaquette({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    this.hint = 'Rechercher',
+    required this.libelleAccessible,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.fromLTRB(13, 3, 5, 3),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const IconeLucide(
+            nom: 'search',
+            taille: 22,
+            couleur: PaletteEsc.texteSecondaire,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              textField: true,
+              label: libelleAccessible,
+              child: TextField(
+                controller: controller,
+                onChanged: onChanged,
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  color: PaletteEsc.texte,
+                ),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  hintStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Segments de la maquette. Contenant blanc, rayon 12, intérieur
+/// 4, écart 2, bouton 44, rayon 9, texte 12,5 jamais réduit.
+/// Les rangées évitent tout serrage à 390 px.
+class SegmentsMaquette extends StatelessWidget {
+  final List<String> libelles;
+  final int index;
+  final ValueChanged<int> onChanged;
+  final List<int> rangees;
+
+  const SegmentsMaquette({
+    super.key,
+    required this.libelles,
+    required this.index,
+    required this.onChanged,
+    this.rangees = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tailles =
+        rangees.isEmpty ||
+                rangees.fold<int>(0, (a, b) => a + b) != libelles.length
+            ? [libelles.length]
+            : rangees;
+    var debut = 0;
+    final lignes = <Widget>[];
+    for (final taille in tailles) {
+      final fin = debut + taille;
+      lignes.add(
+        Row(
+          children: [
+            for (var i = debut; i < fin; i++) ...[
+              if (i > debut) const SizedBox(width: 2),
+              Expanded(child: _bouton(i)),
+            ],
+          ],
+        ),
+      );
+      debut = fin;
+    }
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0) const SizedBox(height: 2),
+            lignes[i],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _bouton(int i) {
+    final actif = i == index;
+    return Semantics(
+      button: true,
+      selected: actif,
+      label: libelles[i],
+      child: Material(
+        color: actif ? PaletteEsc.bleu : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onChanged(i),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
+            alignment: Alignment.center,
+            child: Text(
+              libelles[i],
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+                color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre de section de la maquette, 17 gras, étiquette facultative.
+class TitreSectionMaquette extends StatelessWidget {
+  final String titre;
+  final String? etiquette;
+  final double haut;
+
+  const TitreSectionMaquette({
+    super.key,
+    required this.titre,
+    this.etiquette,
+    this.haut = 20,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(2, haut, 2, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(
+            child: Text(
+              titre,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.17,
+                color: PaletteEsc.texte,
+              ),
+            ),
+          ),
+          if (etiquette != null) ...[
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                etiquette!,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Liste blanche de la maquette, rayon 16, lignes séparées par
+/// les lignes elles mêmes.
+class ListeMaquette extends StatelessWidget {
+  final List<Widget> enfants;
+  final double bas;
+
+  const ListeMaquette({super.key, required this.enfants, this.bas = 12});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: EdgeInsets.only(bottom: bas),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: enfants,
+      ),
+    );
+  }
+}
+
+/// Ligne de liste de la maquette. Cercle 40 surface, icône bleue
+/// 22 entière, titre 15,5, sous titre 13 seulement si utile,
+/// valeur 14 à droite, hauteur 60, intérieur 13 et 16.
+class LigneMaquette extends StatelessWidget {
+  final String? icone;
+  final Widget? debut;
+  final String titre;
+  final String? sousTitre;
+  final String? valeur;
+  final Widget? fin;
+  final VoidCallback? onTap;
+  final bool separateur;
+
+  const LigneMaquette({
+    super.key,
+    this.icone,
+    this.debut,
+    required this.titre,
+    this.sousTitre,
+    this.valeur,
+    this.fin,
+    this.onTap,
+    this.separateur = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final contenu = Container(
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        children: [
+          if (debut != null) ...[debut!, const SizedBox(width: 12)],
+          if (icone != null) ...[
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: PaletteEsc.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: IconeLucide(
+                  nom: icone!,
+                  taille: 22,
+                  couleur: PaletteEsc.bleu,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  titre,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.28,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                if (sousTitre != null && sousTitre!.trim().isNotEmpty)
+                  Text(
+                    sousTitre!,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      height: 1.28,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (valeur != null) ...[
+            const SizedBox(width: 12),
+            Text(
+              valeur!,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.texte,
+              ),
+            ),
+          ],
+          if (fin != null) ...[const SizedBox(width: 12), fin!],
+        ],
+      ),
+    );
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          child:
+              onTap == null ? contenu : InkWell(onTap: onTap, child: contenu),
+        ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+}
+
+/// État vide de la maquette, carte blanche centrée.
+class EtatVideMaquette extends StatelessWidget {
+  final String message;
+
+  const EtatVideMaquette({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14.5,
+          height: 1.5,
+          color: PaletteEsc.texteSecondaire,
+        ),
+      ),
+    );
+  }
+}
 
 /// Un seul filtre déroulant, pleine largeur.
 class FiltreDeroulantMaquette<T> extends StatefulWidget {
@@ -162,35 +549,37 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _ChampFiltreMaquette<A>(
-                descripteur: widget.premier,
-                ouvert: _ouvert == 0,
-                onBasculer:
-                    () => setState(() => _ouvert = _ouvert == 0 ? null : 0),
-                onRetirer: () {
-                  setState(() => _ouvert = null);
-                  widget.premier.onChanged(widget.premier.valeurParDefaut);
-                },
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _ChampFiltreMaquette<A>(
+                  descripteur: widget.premier,
+                  ouvert: _ouvert == 0,
+                  onBasculer:
+                      () => setState(() => _ouvert = _ouvert == 0 ? null : 0),
+                  onRetirer: () {
+                    setState(() => _ouvert = null);
+                    widget.premier.onChanged(widget.premier.valeurParDefaut);
+                  },
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _ChampFiltreMaquette<B>(
-                descripteur: widget.second,
-                ouvert: _ouvert == 1,
-                onBasculer:
-                    () => setState(() => _ouvert = _ouvert == 1 ? null : 1),
-                onRetirer: () {
-                  setState(() => _ouvert = null);
-                  widget.second.onChanged(widget.second.valeurParDefaut);
-                },
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ChampFiltreMaquette<B>(
+                  descripteur: widget.second,
+                  ouvert: _ouvert == 1,
+                  onBasculer:
+                      () => setState(() => _ouvert = _ouvert == 1 ? null : 1),
+                  onRetirer: () {
+                    setState(() => _ouvert = null);
+                    widget.second.onChanged(widget.second.valeurParDefaut);
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (_ouvert == 0)
           _PanneauFiltreMaquette<A>(
@@ -244,7 +633,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
               onTap: onBasculer,
               child: Container(
                 constraints: const BoxConstraints(minHeight: 56),
-                padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
@@ -261,8 +650,6 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                         children: [
                           Text(
                             descripteur.libelle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 11.5,
@@ -273,8 +660,6 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                           ),
                           Text(
                             choisi,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 15,
@@ -289,8 +674,8 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
                         color: ouvert ? PaletteEsc.bleu : PaletteEsc.surface,
                         shape: BoxShape.circle,
@@ -383,7 +768,7 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
             option.libelle,
           ).contains(requete);
         }).toList();
-    return Container(
+    final panneau = Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -533,6 +918,21 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
             ),
         ],
       ),
+    );
+    if (MediaQuery.of(context).disableAnimations) return panneau;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      builder:
+          (context, valeur, enfant) => Opacity(
+            opacity: valeur,
+            child: Transform.translate(
+              offset: Offset(0, -8 * (1 - valeur)),
+              child: enfant,
+            ),
+          ),
+      child: panneau,
     );
   }
 }

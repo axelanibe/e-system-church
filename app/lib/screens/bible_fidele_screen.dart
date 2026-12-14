@@ -827,7 +827,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   /// Bible, maquette exacte. Livre à gauche, Chapitre à droite,
   /// proportions 1,35 contre 1. Sept outils en icônes, Recherche,
-  /// Favoris, Écouter, Plan, Strong, Dico, École. Aucun titre,
+  /// Favoris, Écouter, Plan, Strong, Dictionnaire, École biblique,
+  /// libellés entiers jamais tronqués. Aucun titre,
   /// aucune recherche permanente, aucune écriture superflue.
   /// La référence du chapitre porte la version, toucher change.
   Widget _carteLecture() {
@@ -930,15 +931,23 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                     ),
                   ),
                   const SizedBox(height: 5),
-                  Text(
-                    libelle,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          actif ? PaletteEsc.bleu : PaletteEsc.texteSecondaire,
+                  // Libellé entier, réduit à la largeur de la
+                  // colonne, jamais tronqué ni coupé.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      libelle,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color:
+                            actif
+                                ? PaletteEsc.bleu
+                                : PaletteEsc.texteSecondaire,
+                      ),
                     ),
                   ),
                 ],
@@ -989,11 +998,11 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             actif: _outilActif == 'plan',
           ),
           outil('strong', 'languages', 'Strong', () => _ouvrirOutil(0)),
-          outil('dico', 'book', 'Dico', () => _ouvrirOutil(1)),
+          outil('dico', 'book', 'Dictionnaire', () => _ouvrirOutil(1)),
           outil(
             'ecole',
             'graduation-cap',
-            'École',
+            'École biblique',
             () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const EcoleBibliqueScreen(),

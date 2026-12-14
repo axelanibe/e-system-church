@@ -145,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 24, 14, 24),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: _formulaire ? _vueFormulaire() : _vueEntrees(),
@@ -174,9 +174,9 @@ class _LoginScreenState extends State<LoginScreen> {
         const EnTeteMarqueEsc(avecBadgeEssai: true),
         const SizedBox(height: 24),
         BoutonEntreeEsc(
-          icone: 'user',
+          icone: 'lock',
           titre: 'Connexion',
-          sousTitre: 'Retrouver mon église',
+          sousTitre: 'Courriel ou téléphone',
           principal: true,
           onTap: () => setState(() => _formulaire = true),
         ),
@@ -184,15 +184,15 @@ class _LoginScreenState extends State<LoginScreen> {
         BoutonEntreeEsc(
           icone: 'church',
           titre: 'Créer une église',
-          sousTitre: 'Inscrire mon église',
+          sousTitre: 'Essai gratuit, sans carte',
           onTap: () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
         ),
         const SizedBox(height: 10),
         BoutonEntreeEsc(
-          icone: 'users',
-          titre: 'Rejoindre mon église',
-          sousTitre: 'Avec le code reçu de mon église',
+          icone: 'qr-code',
+          titre: 'Rejoindre avec un code',
+          sousTitre: 'Fidèle ou annexe, selon le code',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const RegisterFideleScreen()),
           ),
@@ -224,12 +224,10 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const EnTeteMarqueEsc(),
-          const SizedBox(height: 32),
           ChampEsc(
             controller: _identifiantController,
-            libelle: 'E-mail ou téléphone',
-            aide: 'E-mail ou numéro de téléphone',
+            libelle: 'Courriel ou téléphone',
+            aide: 'Courriel ou +225 07 00 00 00 00',
             prefixe: _estTelephone
                 ? SelecteurIndicatifPays(
                     iso: _indicatifIso,
@@ -244,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ChampEsc(
             controller: _passwordController,
             libelle: 'Mot de passe',
-            aide: '••••••••',
+            aide: 'Mot de passe',
             masque: _obscurePassword,
             action: TextInputAction.done,
             onSubmitted: (_) => _login(),

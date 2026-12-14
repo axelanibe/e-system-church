@@ -28,7 +28,7 @@ List<OptionFiltreMaquette<String>> optionsPeriodeFinancesMaquette(
   final options = <OptionFiltreMaquette<String>>[
     const OptionFiltreMaquette(
       valeur: periodeToutesMaquette,
-      libelle: 'Toutes',
+      libelle: 'Toutes les périodes',
     ),
   ];
   for (final annee in anneesTriees) {

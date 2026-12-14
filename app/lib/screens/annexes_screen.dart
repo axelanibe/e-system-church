@@ -86,7 +86,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
     );
   }
 
-  /// Création d’une annexe par le + de l’AppBar : le même flux que
+  /// Création d’une annexe par le bouton flottant étiqueté : le même flux que
   /// le gros bouton retirait (tree_screen, demanderCreationAnnexe).
   /// Après création, la liste des annexes et l’arbre se rechargent.
   Future<void> _creerAnnexe() async {
@@ -105,197 +105,229 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBarMaquette(
-          title: const Text('Mes annexes'),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Tooltip(
-                message: 'Créer une nouvelle annexe',
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: FilledButton(
-                    onPressed: _creerAnnexe,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: PaletteEsc.bleu,
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+        appBar: const AppBarMaquette(title: Text('Mes annexes')),
+        body: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: () async => _load(q: _recherche.text.trim()),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  14,
+                  14,
+                  162 + MediaQuery.of(context).padding.bottom,
+                ),
+                children: [
+                  TextField(
+                    controller: _recherche,
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher une annexe',
+                      hintStyle: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                      filled: true,
+                      fillColor: PaletteEsc.surface,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                      // Conteneur fixe 48 px (correction web27) : le
+                      // préfixe impose 48 px minimum à son enfant, ce qui
+                      // gonflait la loupe à 48 px. Le conteneur recentre
+                      // le SVG à 16 px.
+                      prefixIcon: const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: IconeLucide(nom: 'search', taille: 16),
+                        ),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: const BorderSide(color: PaletteEsc.bleu),
                       ),
                     ),
-                    child: const IconeLucide(
-                      nom: 'plus',
-                      couleur: PaletteEsc.blanc,
-                      taille: 22,
+                    onChanged: _onRechercheChanged,
+                    onSubmitted: (value) {
+                      _debounce?.cancel();
+                      _load(q: value.trim());
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  // Une seule carte « Mon réseau » (maquette, vue Réseau,
+                  // 6 déc. 2026) : arbre, lignes d’annexes, code de
+                  // tutelle, transfert compact, rattachements et alertes.
+                  // Le bandeau doré (doublon du sous-titre de l’en-tête)
+                  // et la carte « Annexes » séparée ont disparu.
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _EnTeteMonReseau(),
+                          const SizedBox(height: 12),
+                          ArbreReseau(key: _arbreKey),
+                          const SizedBox(height: 12),
+                          if (_loading)
+                            const AppLoading()
+                          else if (_error != null)
+                            AppError(
+                              message: _error!,
+                              onRetry: () => _load(q: _recherche.text.trim()),
+                            )
+                          else if (_annexes.isEmpty)
+                            // Carte vide retirée (correction web27) : quand il n'y
+                            // a pas d'annexe, rien ne s'affiche au milieu. Pour
+                            // une recherche sans résultat, une simple ligne de
+                            // texte suffit, pas une carte.
+                            if (_recherche.text.trim().isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  'Aucune annexe ne correspond à « ${_recherche.text.trim()} ».',
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              )
+                            else
+                              const SizedBox.shrink()
+                          else
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: PaletteEsc.ligne),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    children: [
+                                      for (
+                                        var i = 0;
+                                        i < _annexes.length;
+                                        i++
+                                      ) ...[
+                                        if (i > 0)
+                                          const Divider(
+                                            height: 1,
+                                            color: PaletteEsc.ligne,
+                                          ),
+                                        _ligneAnnexe(_annexes[i]),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Total du réseau : ${pluriel(_totalMembres, 'membre')} · ${formatFcfa(_totalFcfa)}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: PaletteAdmin.texteAttenue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          const SizedBox(height: 12),
+                          const Divider(height: 1),
+                          const SizedBox(height: 12),
+                          const _TransfertCompact(),
+                          const SizedBox(height: 12),
+                          const Divider(height: 1),
+                          // Demandes de rattachement et alertes des annexes ne
+                          // sont joignables nulle part ailleurs (ni tiroir, ni
+                          // Services, ni tableau de bord qui n’en montre qu’un
+                          // compteur) : elles restent, en lignes compactes dans
+                          // cette même carte, sans jamais disparaître.
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.group_add_outlined),
+                            title: const Text(
+                              'Demandes de rattachement',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const RattachementsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.warning_amber_outlined),
+                            title: const Text(
+                              'Alertes des annexes',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const AlertesMereScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 15,
+              bottom: 92 + MediaQuery.of(context).padding.bottom,
+              child: Material(
+                color: PaletteEsc.bleu,
+                borderRadius: BorderRadius.circular(999),
+                elevation: 6,
+                shadowColor: PaletteEsc.bleu.withValues(alpha: 0.34),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _creerAnnexe,
+                  child: const SizedBox(
+                    height: 52,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 18),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconeLucide(
+                            nom: 'plus',
+                            taille: 22,
+                            couleur: PaletteEsc.blanc,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Nouvelle annexe',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: PaletteEsc.blanc,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ],
-        ),
-        body: RefreshIndicator(
-          onRefresh: () async => _load(q: _recherche.text.trim()),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
-            children: [
-              TextField(
-                controller: _recherche,
-                decoration: InputDecoration(
-                  hintText: 'Rechercher une annexe',
-                  hintStyle: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
-                  filled: true,
-                  fillColor: PaletteEsc.surface,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  // Conteneur fixe 48 px (correction web27) : le
-                  // préfixe impose 48 px minimum à son enfant, ce qui
-                  // gonflait la loupe à 48 px. Le conteneur recentre
-                  // le SVG à 16 px.
-                  prefixIcon: const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: IconeLucide(nom: 'search', taille: 16),
-                    ),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: const BorderSide(color: PaletteEsc.bleu),
-                  ),
-                ),
-                onChanged: _onRechercheChanged,
-                onSubmitted: (value) {
-                  _debounce?.cancel();
-                  _load(q: value.trim());
-                },
-              ),
-              const SizedBox(height: 16),
-              // Une seule carte « Mon réseau » (maquette, vue Réseau,
-              // 6 déc. 2026) : arbre, lignes d’annexes, code de
-              // tutelle, transfert compact, rattachements et alertes.
-              // Le bandeau doré (doublon du sous-titre de l’en-tête)
-              // et la carte « Annexes » séparée ont disparu.
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _EnTeteMonReseau(),
-                      const SizedBox(height: 12),
-                      ArbreReseau(key: _arbreKey),
-                      const SizedBox(height: 12),
-                      if (_loading)
-                        const AppLoading()
-                      else if (_error != null)
-                        AppError(
-                          message: _error!,
-                          onRetry: () => _load(q: _recherche.text.trim()),
-                        )
-                      else if (_annexes.isEmpty)
-                        // Carte vide retirée (correction web27) : quand il n'y
-                        // a pas d'annexe, rien ne s'affiche au milieu. Pour
-                        // une recherche sans résultat, une simple ligne de
-                        // texte suffit, pas une carte.
-                        if (_recherche.text.trim().isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              'Aucune annexe ne correspond à « ${_recherche.text.trim()} ».',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          )
-                        else
-                          const SizedBox.shrink()
-                      else
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            GridView.count(
-                              crossAxisCount: 3,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              mainAxisSpacing: 8,
-                              crossAxisSpacing: 8,
-                              childAspectRatio: 0.82,
-                              children: [
-                                for (final a in _annexes) _tuileAnnexe(a),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Total du réseau : ${pluriel(_totalMembres, 'membre')} · ${formatFcfa(_totalFcfa)}',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: PaletteAdmin.texteAttenue,
-                              ),
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 12),
-                      const Divider(height: 1),
-                      const SizedBox(height: 12),
-                      const _TransfertCompact(),
-                      const SizedBox(height: 12),
-                      const Divider(height: 1),
-                      // Demandes de rattachement et alertes des annexes ne
-                      // sont joignables nulle part ailleurs (ni tiroir, ni
-                      // Services, ni tableau de bord qui n’en montre qu’un
-                      // compteur) : elles restent, en lignes compactes dans
-                      // cette même carte, sans jamais disparaître.
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.group_add_outlined),
-                        title: const Text(
-                          'Demandes de rattachement',
-                          style: TextStyle(fontSize: 13.5),
-                        ),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const RattachementsScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.warning_amber_outlined),
-                        title: const Text(
-                          'Alertes des annexes',
-                          style: TextStyle(fontSize: 13.5),
-                        ),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const AlertesMereScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -305,21 +337,21 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
       _annexes.fold(0, (total, a) => total + a.membresActifs);
   int get _totalFcfa => _annexes.fold(0, (total, a) => total + a.totalFcfa);
 
-  /// Tuile annexe, grille trois colonnes, nom une ligne entier,
-  /// code et membres, touche entière vers le détail réel.
-  Widget _tuileAnnexe(Annexe a) {
+  /// Ligne annexe, proportions maquette. Logo 40, nom entier,
+  /// ville, code et membres dessous, touche entière vers le
+  /// détail en trois colonnes, lecture seule.
+  Widget _ligneAnnexe(Annexe a) {
     final mots = a.egliseNom.trim().split(RegExp(r'\s+'))
       ..removeWhere((m) => m.isEmpty);
-    final initiales = mots.isEmpty
-        ? '?'
-        : mots.take(2).map((m) => m[0].toUpperCase()).join();
+    final initiales =
+        mots.isEmpty ? '?' : mots.take(2).map((m) => m[0].toUpperCase()).join();
+    final sousTitre = [
+      if ((a.egliseVille ?? '').trim().isNotEmpty) a.egliseVille!.trim(),
+      a.egliseCode,
+      '${a.membresActifs} membres',
+    ].join(', ');
     return Material(
       color: PaletteEsc.blanc,
-      shape: RoundedRectangleBorder(
-        side: const BorderSide(color: PaletteEsc.ligne),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () async {
           final supprimee = await Navigator.of(context).push(
@@ -332,13 +364,13 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
             _load(q: _recherche.text.trim());
           }
         },
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
             children: [
               CircleAvatar(
-                radius: 22,
+                radius: 20,
                 backgroundColor: PaletteEsc.bleuPale,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -349,7 +381,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                       maxLines: 1,
                       style: const TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 15,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: PaletteEsc.bleu,
                       ),
@@ -357,37 +389,32 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  a.egliseNom,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: PaletteEsc.texte,
-                  ),
-                ),
-              ),
-              Text(
-                a.egliseCode,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 11.5,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-              Text(
-                '${a.membresActifs} membres',
-                maxLines: 1,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 11.5,
-                  color: PaletteEsc.texteSecondaire,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      a.egliseNom,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                        height: 1.28,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      sousTitre,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                        height: 1.28,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -428,29 +455,30 @@ class _EnTeteMonReseauState extends State<_EnTeteMonReseau> {
   Future<void> _regenerer(CodeTutelle? actif) async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(
-          'Régénérer le code ?',
-          style: TextStyle(fontSize: 17),
-        ),
-        content: const Text(
-          'Ce code sert aux demandes de rattachement des annexes. '
-          'Le régénérer arrête immédiatement l’ancien code.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(
-              'Régénérer le code',
-              style: TextStyle(fontSize: 13.5),
+      builder:
+          (context) => AlertDialog(
+            title: const Text(
+              'Régénérer le code ?',
+              style: TextStyle(fontSize: 17),
             ),
+            content: const Text(
+              'Ce code sert aux demandes de rattachement des annexes. '
+              'Le régénérer arrête immédiatement l’ancien code.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text(
+                  'Régénérer le code',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _traitement = true);
@@ -553,21 +581,22 @@ class _EnTeteMonReseauState extends State<_EnTeteMonReseau> {
         }
 
         return LayoutBuilder(
-          builder: (context, contraintes) => Row(
-            children: [
-              const Text(
-                'Mon réseau',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          builder:
+              (context, contraintes) => Row(
+                children: [
+                  const Text(
+                    'Mon réseau',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: ligneFin(contraintes.maxWidth >= 340),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: ligneFin(contraintes.maxWidth >= 340),
-                ),
-              ),
-            ],
-          ),
         );
       },
     );
@@ -645,9 +674,10 @@ class _TransfertCompactState extends State<_TransfertCompact> {
     Member? membre;
     try {
       final page = await context.read<AppState>().api.getMembers(q: matricule);
-      membre = page.membres
-          .where((m) => m.matricule.toUpperCase() == matricule)
-          .firstOrNull;
+      membre =
+          page.membres
+              .where((m) => m.matricule.toUpperCase() == matricule)
+              .firstOrNull;
     } catch (_) {
       membre = null;
     }
@@ -655,9 +685,8 @@ class _TransfertCompactState extends State<_TransfertCompact> {
     setState(() {
       _verificationEnCours = false;
       _membreVerifie = membre;
-      _membreIntrouvable = membre == null
-          ? 'Membre introuvable pour ce matricule.'
-          : null;
+      _membreIntrouvable =
+          membre == null ? 'Membre introuvable pour ce matricule.' : null;
     });
   }
 
@@ -694,13 +723,17 @@ class _TransfertCompactState extends State<_TransfertCompact> {
             const SizedBox(width: 8),
             FilledButton(
               onPressed: _verificationEnCours ? null : _verifier,
-              child: _verificationEnCours
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Vérifier', style: TextStyle(fontSize: 13.5)),
+              child:
+                  _verificationEnCours
+                      ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Text(
+                        'Vérifier',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
             ),
           ],
         ),
@@ -730,9 +763,11 @@ class _TransfertCompactState extends State<_TransfertCompact> {
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => TransfertsScreen(
-                        initialMatricule: _matricule.text.trim().toUpperCase(),
-                      ),
+                      builder:
+                          (_) => TransfertsScreen(
+                            initialMatricule:
+                                _matricule.text.trim().toUpperCase(),
+                          ),
                     ),
                   );
                 },
@@ -789,8 +824,9 @@ class StatMini extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
             FittedBox(

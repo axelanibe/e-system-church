@@ -18,7 +18,6 @@ import 'enfants_screen.dart';
 import 'cultes_direct_screen.dart';
 import 'ecole_biblique_screen.dart';
 import 'enseignements_audio_screen.dart';
-import 'gouvernance_screen.dart';
 import 'mon_eglise_identite_screen.dart';
 import 'notifications_screen.dart';
 import 'pastoral_screen.dart';
@@ -39,8 +38,11 @@ class MenuAdminScreen extends StatelessWidget {
   void _ouvrir(BuildContext context, Widget ecran) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            Theme(data: AppTheme.themeAdmin(Theme.of(context)), child: ecran),
+        builder:
+            (_) => Theme(
+              data: AppTheme.themeAdmin(Theme.of(context)),
+              child: ecran,
+            ),
       ),
     );
   }
@@ -110,13 +112,6 @@ class MenuAdminScreen extends StatelessWidget {
               'Mon église',
               'Présentation et identité de mon église',
               const MonEgliseIdentiteScreen(),
-            ),
-            _entree(
-              context,
-              'scale',
-              'Gouvernance',
-              'Mandats, nominations et procès-verbaux',
-              const GouvernanceScreen(),
             ),
             _entree(
               context,

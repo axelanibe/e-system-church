@@ -9,17 +9,15 @@ import '../models/annexe.dart';
 import '../models/contribution.dart';
 import '../models/finances.dart';
 import '../models/rapport_annexe.dart';
-import '../models/suppression_eglise.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/dialog_helpers.dart';
 import '../maquette/maquette.dart';
 
 /// Détail d'une annexe, vu par sa mère, maquette exacte.
 /// Trois colonnes fixes, Tableau de bord, Finances, Membres.
 /// Chaque entrée porte son contenu complet, zéro doublon.
-/// Bouton Modifier fixe, aligné à droite des trois colonnes, admin seul.
+/// Lecture seule pour la mère, aucun bouton modifier.
 /// Aucun bouton flottant. Membres et finances en lecture seule.
 class AnnexeDetailScreen extends StatefulWidget {
   final String annexeId;
@@ -36,7 +34,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
   /// Rapports reçus de toutes les annexes, filtrés par nom
   /// d'église expéditrice dans la section Rapports reçus.
   late Future<List<RapportAnnexe>> _rapportsFuture;
-  bool _actionEnCours = false;
 
   /// Entrée affichée. 0 Tableau de bord, 1 Finances, 2 Membres.
   int _entree = 0;
@@ -551,220 +548,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     );
   }
 
-  /// Modification d'une annexe par sa mère : nom, ville, téléphone,
-  /// e-mail, adresse. Les champs vides ne sont pas modifiés. Même route
-  /// PATCH que le profil de sa propre église.
-  Future<void> _modifierAnnexe(AnnexeDetail d) async {
-    final nomController = TextEditingController(text: d.name);
-    final villeController = TextEditingController(text: d.city ?? '');
-    final telephoneController = TextEditingController();
-    final emailController = TextEditingController();
-    final adresseController = TextEditingController();
-    String? valeur(TextEditingController c) {
-      final v = c.text.trim();
-      return v.isEmpty ? null : v;
-    }
-
-    await showCreateDialog(
-      context: context,
-      title: 'Modifier l\u2019annexe',
-      saveLabel: 'Enregistrer',
-      fields: [
-        mentionChampsObligatoires,
-        dialogTextField(
-          controller: nomController,
-          label: 'Nom de l\u2019église *',
-          aide: 'Ex. Église Annexe de Yopougon',
-        ),
-        dialogTextField(
-          controller: villeController,
-          label: 'Ville',
-          aide: 'Ex. Yopougon',
-        ),
-        dialogTextField(
-          controller: telephoneController,
-          label: 'Téléphone',
-          keyboardType: TextInputType.phone,
-          aide: 'Ex. 07 07 07 07 07',
-        ),
-        dialogTextField(
-          controller: emailController,
-          label: 'E-mail',
-          keyboardType: TextInputType.emailAddress,
-          aide: 'Ex. contact@eglise.ci',
-        ),
-        dialogTextField(
-          controller: adresseController,
-          label: 'Adresse',
-          aide: 'Ex. Rue des Jardins, Yopougon',
-        ),
-      ],
-      isValid: () => nomController.text.trim().length >= 2,
-      messageInvalide: 'Entrez le nom de l’église (2 lettres au minimum).',
-      onSave: () async {
-        try {
-          await context.read<AppState>().api.updateProfil(
-            churchId: widget.annexeId,
-            name: nomController.text.trim(),
-            city: valeur(villeController),
-            phone: valeur(telephoneController),
-            email: valeur(emailController),
-            address: valeur(adresseController),
-          );
-          if (mounted) showSuccess(context, 'Annexe mise à jour.');
-          _refresh();
-        } catch (e) {
-          if (mounted) showApiError(context, e);
-        }
-      },
-    );
-  }
-
-  /// Suppression d'une annexe par sa mère : aperçu, puis confirmation
-  /// nommant ce qui sera supprimé. Une vraie annexe peut contenir de
-  /// vrais membres : l'aperçu les montre. Retour à la liste ensuite.
-  Future<void> _supprimerAnnexe(AnnexeDetail d) async {
-    final api = context.read<AppState>().api;
-    setState(() => _actionEnCours = true);
-    SuppressionEgliseApercu apercu;
-    try {
-      apercu = await api.getSuppressionEgliseApercu(egliseId: widget.annexeId);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _actionEnCours = false);
-      showApiError(context, e);
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _actionEnCours = false);
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Supprimer cette annexe ?'),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu\u2019elle contient :',
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        for (final a in apercu.annexes)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              '• Annexe ${a.nom} (${a.code})',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          ),
-                        for (final ligne in apercu.lignesComptes)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              '• $ligne',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          ),
-                        if (apercu.utilisateursSupprimes > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              '• Comptes utilisateurs supprimés : ${apercu.utilisateursSupprimes}',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Cette annexe peut contenir de vrais membres : vérifiez les chiffres ci-dessus.',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Annuler'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(
-                  'Supprimer définitivement',
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                ),
-              ),
-            ],
-          ),
-    );
-    if (confirme != true || !mounted) return;
-    setState(() => _actionEnCours = true);
-    try {
-      await api.executerSuppressionEglise(egliseId: widget.annexeId);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _actionEnCours = false);
-      showApiError(context, e);
-      return;
-    }
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
-  }
-
-  /// Feuille Modifier et Supprimer, admin de la mère seulement.
-  /// Ouverte par le bouton Modifier fixe, aligné sur les colonnes.
-  Future<void> _menuAnnexe() async {
-    final d = await context.read<AppState>().api.getAnnexeDetail(
-      widget.annexeId,
-    );
-    if (!mounted) return;
-    final choix = await showModalBottomSheet<String>(
-      context: context,
-      builder:
-          (ctx) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const IconeLucide(
-                    nom: 'pencil',
-                    taille: 20,
-                    couleur: MaquetteTokens.bleu,
-                  ),
-                  title: const Text('Modifier l’annexe'),
-                  onTap: () => Navigator.of(ctx).pop('modifier'),
-                ),
-                ListTile(
-                  leading: const IconeLucide(
-                    nom: 'trash-2',
-                    taille: 20,
-                    couleur: MaquetteTokens.encre,
-                  ),
-                  title: const Text('Supprimer cette annexe'),
-                  onTap: () => Navigator.of(ctx).pop('supprimer'),
-                ),
-              ],
-            ),
-          ),
-    );
-    if (!mounted || _actionEnCours) return;
-    if (choix == 'modifier') {
-      await _modifierAnnexe(d);
-    } else if (choix == 'supprimer') {
-      await _supprimerAnnexe(d);
-    }
-  }
-
   /// Bouton de suite, pleine largeur, hauteur 48, contraste clair.
   /// Dans son entrée, jamais flottant, jamais derrière la pilule.
   Widget _boutonPlus({
@@ -887,11 +670,8 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                     .toList();
             if (rapports.isEmpty) {
               return const EmptyState(
-                icon: Icons.inbox_outlined,
-                message:
-                    'Aucun rapport reçu.\n'
-                    'Les bilans envoyés par cette annexe '
-                    'apparaîtront ici.',
+                icone: IconeLucide(nom: 'file-text', taille: 22),
+                message: 'Aucun rapport',
               );
             }
             return Column(
@@ -912,8 +692,8 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         const MaquetteTitreSection(titre: 'Modules de l’annexe'),
         if (d.modules.isEmpty)
           const EmptyState(
-            icon: Icons.extension_outlined,
-            message: 'Aucun module.',
+            icone: IconeLucide(nom: 'check', taille: 22),
+            message: 'Aucun module',
           )
         else
           MaquetteCarte(
@@ -956,23 +736,26 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     );
   }
 
-  /// Zone fixe en haut de l'annexe. Identité, bouton Modifier
-  /// aligné à droite, puis trois colonnes pleine largeur, 48.
+  /// Zone fixe en haut de l'annexe. Identité avec étiquette
+  /// Lecture seule, puis trois colonnes pleine largeur.
+  /// Colonne active en bleu, icône, titre entier, chiffre utile.
   /// Toujours visible. Jamais en fin de liste. Jamais noyé.
-  Widget _zoneFixe(AnnexeDetail d, bool admin) {
+  Widget _zoneFixe(AnnexeDetail d) {
     final sousTitre = [
       if ((d.city ?? '').trim().isNotEmpty) d.city!.trim(),
       d.code,
     ].join(' · ');
+    final solde =
+        _finances == null ? '—' : formatFcfa(_finances!.soldeCaisseFcfa);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
               color: MaquetteTokens.blanc,
-              borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
               children: [
@@ -982,21 +765,51 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      MaquetteNomUneLigne(
-                        texte: d.name,
+                      Text(
+                        d.name,
                         style: MaquetteTokens.texte(
                           taille: 15.5,
                           poids: FontWeight.w700,
-                          hauteur: 1.15,
+                          hauteur: 1.3,
                         ),
                       ),
                       const SizedBox(height: 1),
                       Text(
                         sousTitre,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: MaquetteTokens.texte(
                           taille: 12.5,
+                          couleur: MaquetteTokens.gris,
+                          hauteur: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MaquetteTokens.surface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const IconeLucide(
+                        nom: 'lock',
+                        taille: 14,
+                        couleur: MaquetteTokens.gris,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Lecture seule',
+                        maxLines: 1,
+                        style: MaquetteTokens.texte(
+                          taille: 11.5,
+                          poids: FontWeight.w700,
                           couleur: MaquetteTokens.gris,
                           hauteur: 1.2,
                         ),
@@ -1009,67 +822,123 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
           ),
           const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: MaquetteTokens.blanc,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const IconeLucide(
-                      nom: 'lock',
-                      taille: 14,
-                      couleur: MaquetteTokens.gris,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Lecture seule',
-                      style: MaquetteTokens.texte(
-                        taille: 11.5,
-                        poids: FontWeight.w700,
-                        couleur: MaquetteTokens.gris,
-                        hauteur: 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              if (admin)
-                MaquetteBoutonAction(
-                  icone: 'pencil',
-                  libelle: 'Modifier',
-                  onTap: _actionEnCours ? null : _menuAnnexe,
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          MaquetteBarreEntrees(
-            entrees: const [
-              MaquetteEntree(
+              _colonneAnnexe(
+                index: 0,
                 icone: 'layout-dashboard',
                 libelle: 'Tableau de bord',
+                chiffre:
+                    (d.city ?? '').trim().isNotEmpty ? d.city!.trim() : d.code,
               ),
-              MaquetteEntree(icone: 'wallet', libelle: 'Finances'),
-              MaquetteEntree(icone: 'users', libelle: 'Membres'),
+              const SizedBox(width: 8),
+              _colonneAnnexe(
+                index: 1,
+                icone: 'wallet',
+                libelle: 'Finances',
+                chiffre: solde,
+              ),
+              const SizedBox(width: 8),
+              _colonneAnnexe(
+                index: 2,
+                icone: 'users',
+                libelle: 'Membres',
+                chiffre: '${d.membresActifs} membres',
+              ),
             ],
-            indexActif: _entree,
-            onTap: (index) => setState(() => _entree = index),
           ),
         ],
       ),
     );
   }
 
+  /// Une colonne d'entrée d'annexe, proportions maquette.
+  /// Hauteur 112 au moins, rayon 16, cercle 40, titre 13,5
+  /// entier sur deux lignes, chiffre 12,5 dessous.
+  Widget _colonneAnnexe({
+    required int index,
+    required String icone,
+    required String libelle,
+    required String chiffre,
+  }) {
+    final actif = _entree == index;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: actif,
+        label: '$libelle, $chiffre',
+        child: Material(
+          color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => _entree = index),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 112),
+              padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+              child: Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color:
+                          actif
+                              ? MaquetteTokens.blanc.withValues(alpha: 0.20)
+                              : MaquetteTokens.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: IconeLucide(
+                        nom: icone,
+                        taille: 22,
+                        couleur:
+                            actif ? MaquetteTokens.blanc : MaquetteTokens.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 33),
+                    child: Text(
+                      libelle,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: MaquetteTokens.texte(
+                        taille: 13.5,
+                        poids: FontWeight.w700,
+                        couleur:
+                            actif ? MaquetteTokens.blanc : MaquetteTokens.encre,
+                        hauteur: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    chiffre,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: MaquetteTokens.texte(
+                      taille: 12.5,
+                      poids: FontWeight.w700,
+                      couleur:
+                          actif
+                              ? MaquetteTokens.blanc.withValues(alpha: 0.92)
+                              : MaquetteTokens.gris,
+                      hauteur: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final admin = context.watch<AppState>().isAdmin;
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
@@ -1110,7 +979,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                   final d = snapshot.data! as AnnexeDetail;
                   return Column(
                     children: [
-                      _zoneFixe(d, admin),
+                      _zoneFixe(d),
                       Expanded(
                         child: RefreshIndicator(
                           color: MaquetteTokens.bleu,
@@ -1120,7 +989,12 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                           },
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 102),
+                            padding: EdgeInsets.fromLTRB(
+                              14,
+                              4,
+                              14,
+                              96 + MediaQuery.of(context).padding.bottom,
+                            ),
                             children: [
                               if (_entree == 0)
                                 _sectionTableau(d)

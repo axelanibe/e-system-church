@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 104 noms Lucide sont définis, filtres du lot 3 compris',
+    testWidgets('les 105 noms Lucide sont définis, filtres du lot 3 compris',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -86,6 +86,7 @@ void main() {
           'mail',
           'id-card',
           'eye',
+          'eye-off',
           'trash-2',
           'type',
           'circle',

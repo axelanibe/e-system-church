@@ -385,17 +385,12 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                   ),
                 if (!widget.sansAppBar)
                   BoutonMessagerie44(
-                    icone: 'scale',
-                    tooltip: 'Mes sanctions',
-                    onPressed:
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const MesSanctionsScreen(),
-                          ),
-                        ),
+                    icone: 'more-horizontal',
+                    tooltip: 'Plus d’actions',
+                    onPressed: _menuListe,
                   ),
                 BoutonMessagerie44(
-                  icone: 'pencil',
+                  icone: 'plus',
                   tooltip: 'Nouveau message',
                   onPressed: _nouvelleConversation,
                 ),
@@ -466,12 +461,9 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                           builder:
                                               (_) => const Scaffold(
                                                 appBar: AppBarMaquette(
-                                                  title: Text(
-                                                    'Mon église',
-                                                  ),
+                                                  title: Text('Mon église'),
                                                 ),
-                                                body:
-                                                    MessagesFideleScreen(),
+                                                body: MessagesFideleScreen(),
                                               ),
                                         ),
                                       ),
@@ -479,7 +471,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                               ),
                             ChampRechercheEsc(
                               controller: _rechercheController,
-                              aide: 'Rechercher une conversation…',
+                              aide: 'Rechercher',
                               onChanged:
                                   (valeur) => setState(() {
                                     _recherche = valeur;
@@ -601,6 +593,40 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
         ),
       ),
     );
+  }
+
+  /// Trois points de la liste, maquette. Mes sanctions reste
+  /// accessible en texte, aucune balance, aucun crayon.
+  Future<void> _menuListe() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TitreFeuilleMessagerie(
+                    titre: 'Messagerie',
+                    onFermer: () => Navigator.of(ctx).pop(),
+                  ),
+                  const SizedBox(height: 8),
+                  LigneActionMessagerie(
+                    icone: 'shield',
+                    titre: 'Mes sanctions',
+                    onTap: () => Navigator.of(ctx).pop('sanctions'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (!mounted || choix != 'sanctions') return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const MesSanctionsScreen()));
   }
 
   /// Création : type, puis membres de la même église. La liste des

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/cultes.dart';
 import '../models/stats.dart';
@@ -42,13 +43,11 @@ class _DonneesAccueil {
   final int radar;
 }
 
-/// Accueil mère et annexe, maquette exacte, composants neufs.
-/// Bonjour, tous les accès rapides fixes au même endroit.
-/// Radar, Actes, Membres, puis Nouveau membre, Publier, Rendez-vous.
-/// Le dimanche, Scanner, Présences, Écodim, Offrande en plus.
-/// Carte culte bleue, chiffres, activités horizontales dessous.
-/// Données réelles de l'API seulement. Radar porte son badge.
-/// Le dimanche, scan, présences, Écodim et offrande passent devant.
+/// Accueil mère et annexe, maquette exacte.
+/// Fond blanc. Bonjour, carte culte, ligne de chiffres.
+/// Dimanche, quatre actions du culte en deux colonnes.
+/// Actions en tuiles verticales, trois colonnes, ordre maquette.
+/// Activités horizontales dessous. Données réelles de l'API.
 class MaquetteAccueil extends StatefulWidget {
   const MaquetteAccueil({
     super.key,
@@ -203,46 +202,130 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   Widget _carteCulte(_DonneesAccueil donnees, AppState state) {
     final culte = _culteAffiche(donnees.cultes);
     final nom = state.church?.nomAffiche ?? 'e-System Church';
-    if (culte == null) {
-      return MaquetteCarteCulte(
-        nomEglise: nom,
-        etiquette: 'Culte du jour',
-        titre: 'Aucun culte programmé',
-        details: const [],
-        pastilles: const [],
+    final details = <String>[
+      if (_dimanche && (culte?.theme ?? '').trim().isNotEmpty)
+        'Thème, ${culte!.theme!.trim()}',
+      if (_dimanche && (culte?.orateur ?? '').trim().isNotEmpty)
+        'Orateur, ${culte!.orateur!.trim()}',
+      if (_dimanche && (culte?.moderateur ?? '').trim().isNotEmpty)
+        'Dirigeant, ${culte!.moderateur!.trim()}',
+    ];
+    final pastilles = <Widget>[
+      if (culte != null && _heure(culte).isNotEmpty)
+        _pastilleCulte('clock', _heure(culte)),
+      if ((culte?.lieu ?? '').trim().isNotEmpty)
+        _pastilleCulte('map-pin', culte!.lieu!.trim()),
+      if (culte != null) _pastilleCulte('users', 'Présences ouvertes'),
+    ];
+    return Material(
+      color: MaquetteTokens.bleu,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: () {
-          if (state.canManageMembers) {
-            ouvrirNouveauCulte(context);
+          if (culte == null) {
+            if (state.canManageMembers) {
+              ouvrirNouveauCulte(context);
+            } else {
+              widget.onAller(2);
+            }
           } else {
-            widget.onAller(2);
+            _ouvrir(const CultesDirectScreen());
           }
         },
-      );
-    }
-    final details = <String>[
-      if ((culte.theme ?? '').trim().isNotEmpty)
-        'Thème, ${culte.theme!.trim()}',
-      if ((culte.orateur ?? '').trim().isNotEmpty)
-        'Orateur, ${culte.orateur!.trim()}',
-      if ((culte.moderateur ?? '').trim().isNotEmpty)
-        'Dirigeant, ${culte.moderateur!.trim()}',
-    ];
-    return MaquetteCarteCulte(
-      nomEglise: nom,
-      etiquette: _estAujourdhui(culte) ? 'Culte du jour' : 'Prochain culte',
-      titre: culte.titre,
-      details: _dimanche ? details : const [],
-      pastilles: [
-        if (_heure(culte).isNotEmpty)
-          MaquettePastilleCulte(icone: 'clock', texte: _heure(culte)),
-        if ((culte.lieu ?? '').trim().isNotEmpty)
-          MaquettePastilleCulte(icone: 'map-pin', texte: culte.lieu!.trim()),
-        const MaquettePastilleCulte(
-          icone: 'users',
-          texte: 'Présences ouvertes',
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const MaquetteLogo(taille: 32, surBleu: true),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: MaquetteNomUneLigne(
+                      texte: nom,
+                      style: MaquetteTokens.texte(
+                        taille: 15,
+                        poids: FontWeight.w700,
+                        couleur: MaquetteTokens.blanc,
+                        hauteur: 1.15,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                (_estAujourdhui(culte) ? 'Culte du jour' : 'Prochain culte')
+                    .toUpperCase(),
+                style: MaquetteTokens.texte(
+                  taille: 13,
+                  poids: FontWeight.w700,
+                  couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                  hauteur: 1.2,
+                ).copyWith(letterSpacing: 0.78),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                culte?.titre ?? 'Aucun culte programmé',
+                style: MaquetteTokens.texte(
+                  taille: 20,
+                  poids: FontWeight.w700,
+                  couleur: MaquetteTokens.blanc,
+                  hauteur: 1.2,
+                ),
+              ),
+              if (details.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                for (var i = 0; i < details.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 3),
+                  Text(
+                    details[i],
+                    style: MaquetteTokens.texte(
+                      taille: 14,
+                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
+                      hauteur: 1.45,
+                    ),
+                  ),
+                ],
+              ],
+              if (pastilles.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(spacing: 8, runSpacing: 8, children: pastilles),
+              ],
+            ],
+          ),
         ),
-      ],
-      onTap: () => _ouvrir(const CultesDirectScreen()),
+      ),
+    );
+  }
+
+  Widget _pastilleCulte(String icone, String texte) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.blanc),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              texte,
+              style: MaquetteTokens.texte(
+                taille: 13,
+                poids: FontWeight.w600,
+                couleur: MaquetteTokens.blanc,
+                hauteur: 1.2,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -259,12 +342,33 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
         '${donnees.compteReseau} départements',
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 2, 2, 4),
+      padding: const EdgeInsets.fromLTRB(0, 2, 0, 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          morceaux.join(' · '),
+          maxLines: 1,
+          softWrap: false,
+          style: MaquetteTokens.texte(
+            taille: 13,
+            couleur: MaquetteTokens.gris,
+            hauteur: 1.3,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _titreSection(String titre) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
       child: Text(
-        morceaux.join(' · '),
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        style: MaquetteTokens.texte(taille: 13, couleur: MaquetteTokens.gris),
+        titre,
+        style: MaquetteTokens.texte(
+          taille: 16.5,
+          poids: FontWeight.w700,
+          hauteur: 1.2,
+        ),
       ),
     );
   }
@@ -302,125 +406,380 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 radar: 0,
               );
           final activites = _activitesAVenir(donnees.activites);
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const MaquetteTitreEcran(titre: 'Bonjour'),
-                    MaquetteAccesConcrets(
-                      acces: [
-                        MaquetteAccesConcret(
-                          icone: 'scan-line',
-                          libelle: 'Radar',
-                          badge: donnees.radar,
-                          onTap: () => _ouvrir(const PastoralScreen()),
-                        ),
-                        MaquetteAccesConcret(
-                          icone: 'file-text',
-                          libelle: 'Actes',
-                          onTap: () => _ouvrir(const AttestationsScreen()),
-                        ),
-                        MaquetteAccesConcret(
-                          icone: 'id-card',
-                          libelle: 'Membres',
-                          onTap: () => _ouvrir(const CartesMembresScreen()),
-                        ),
-                      ],
+          final bas = MediaQuery.of(context).padding.bottom;
+          return ColoredBox(
+            color: MaquetteTokens.blanc,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(14, 14, 14, 96 + bas),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
+                  child: Text(
+                    'Bonjour',
+                    style: MaquetteTokens.texte(
+                      taille: 24,
+                      poids: FontWeight.w700,
+                      hauteur: 1.15,
                     ),
-                    const SizedBox(height: 10),
-                    MaquetteAccesConcrets(
-                      acces: [
-                        MaquetteAccesConcret(
-                          icone: 'user-check',
-                          libelle: 'Nouveau membre',
-                          onTap: () => _ouvrir(const MemberFormScreen()),
-                        ),
-                        MaquetteAccesConcret(
-                          icone: 'megaphone',
-                          libelle: 'Publier',
-                          onTap: () => diffuserAnnonce(context),
-                        ),
-                        MaquetteAccesConcret(
-                          icone: 'calendar-clock',
-                          libelle: 'Rendez-vous',
-                          badge: donnees.rendezVous,
-                          onTap: () => _ouvrir(const RendezVousAdminScreen()),
-                        ),
-                      ],
-                    ),
-                    if (_dimanche) ...[
-                      const SizedBox(height: 10),
-                      MaquetteAccesConcrets(
-                        acces: [
-                          MaquetteAccesConcret(
-                            icone: 'scan-line',
-                            libelle: 'Scanner',
-                            onTap: () => widget.onAllerCultes(1),
-                          ),
-                          MaquetteAccesConcret(
-                            icone: 'users',
-                            libelle: 'Présences',
-                            badge: donnees.stats?.presencesMois ?? 0,
-                            onTap: () => widget.onAllerCultes(1),
-                          ),
-                          MaquetteAccesConcret(
-                            icone: 'baby',
-                            libelle: 'Écodim',
-                            onTap: () => _ouvrir(const EnfantsScreen()),
-                          ),
-                          MaquetteAccesConcret(
-                            icone: 'hand-coins',
-                            libelle: 'Offrande',
-                            onTap: () => widget.onAller(3),
-                          ),
-                        ],
+                  ),
+                ),
+                _carteCulte(donnees, state),
+                _ligneChiffres(donnees, estMere),
+                if (_dimanche) ...[
+                  const SizedBox(height: 8),
+                  _GrilleActionsAccueil(
+                    colonnes: 2,
+                    hauteur: 96,
+                    tailleLibelle: 14.5,
+                    actions: [
+                      _ActionAccueil(
+                        icone: 'scan-line',
+                        libelle: 'Scanner',
+                        onTap: () => widget.onAllerCultes(1),
+                      ),
+                      _ActionAccueil(
+                        icone: 'users',
+                        libelle: 'Présences',
+                        badge: donnees.stats?.presencesMois ?? 0,
+                        onTap: () => widget.onAllerCultes(1),
+                      ),
+                      _ActionAccueil(
+                        icone: 'baby',
+                        libelle: 'Écodim',
+                        onTap: () => _ouvrir(const EnfantsScreen()),
+                      ),
+                      _ActionAccueil(
+                        icone: 'hand-coins',
+                        libelle: 'Offrande',
+                        onTap: () => widget.onAller(3),
                       ),
                     ],
+                  ),
+                ],
+                _titreSection('Actions'),
+                _GrilleActionsAccueil(
+                  colonnes: 3,
+                  hauteur: 106,
+                  tailleLibelle: 13,
+                  actions: [
+                    _ActionAccueil(
+                      icone: 'user-check',
+                      libelle: 'Nouveau membre',
+                      onTap: () => _ouvrir(const MemberFormScreen()),
+                    ),
+                    _ActionAccueil(
+                      icone: 'megaphone',
+                      libelle: 'Publier',
+                      onTap: () => diffuserAnnonce(context),
+                    ),
+                    _ActionAccueil(
+                      icone: 'scan-line',
+                      libelle: 'Radar',
+                      badge: donnees.radar,
+                      onTap: () => _ouvrir(const PastoralScreen()),
+                    ),
+                    _ActionAccueil(
+                      icone: 'calendar-clock',
+                      libelle: 'Rendez-vous',
+                      badge: donnees.rendezVous,
+                      onTap: () => _ouvrir(const RendezVousAdminScreen()),
+                    ),
+                    _ActionAccueil(
+                      icone: 'file-text',
+                      libelle: 'Actes',
+                      onTap: () => _ouvrir(const AttestationsScreen()),
+                    ),
+                    _ActionAccueil(
+                      icone: 'id-card',
+                      libelle: 'Membres',
+                      onTap: () => _ouvrir(const CartesMembresScreen()),
+                    ),
                   ],
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(top: 4, bottom: 102),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _carteCulte(donnees, state),
-                          _ligneChiffres(donnees, estMere),
-                          const MaquetteTitreSection(titre: 'Activités'),
-                        ],
-                      ),
-                    ),
-                    MaquetteActivitesHorizontales(
-                      activites: [
-                        for (final activite in activites)
-                          MaquetteActiviteCarte(
-                            titre: activite.titre,
-                            ligneDate: formatDateTimeSansDecalage(
-                              activite.date,
-                            ),
-                            ligneLieu: (activite.lieu ?? '').trim(),
-                            onTap:
-                                () => _ouvrir(
-                                  ActiviteDetailScreen(activite: activite),
-                                ),
-                          ),
-                      ],
-                    ),
-                  ],
+                _titreSection('Activités'),
+                _ActivitesAccueil(
+                  activites: activites,
+                  onTap:
+                      (activite) =>
+                          _ouvrir(ActiviteDetailScreen(activite: activite)),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
+    );
+  }
+}
+
+/// Action verticale de l'accueil, proportions maquette.
+/// Fond surface sur fond blanc, cercle blanc 42, icône 22.
+/// Libellé entier, deux lignes au plus, badge sur l'icône.
+class _ActionAccueil {
+  const _ActionAccueil({
+    required this.icone,
+    required this.libelle,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final String icone;
+  final String libelle;
+  final VoidCallback onTap;
+  final int badge;
+}
+
+class _GrilleActionsAccueil extends StatelessWidget {
+  const _GrilleActionsAccueil({
+    required this.actions,
+    required this.colonnes,
+    required this.hauteur,
+    required this.tailleLibelle,
+  });
+
+  final List<_ActionAccueil> actions;
+  final int colonnes;
+  final double hauteur;
+  final double tailleLibelle;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: actions.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: colonnes,
+        mainAxisSpacing: 9,
+        crossAxisSpacing: 9,
+        mainAxisExtent: hauteur,
+      ),
+      itemBuilder: (context, index) => _tuile(actions[index]),
+    );
+  }
+
+  Widget _tuile(_ActionAccueil action) {
+    return Semantics(
+      button: true,
+      label:
+          action.badge > 0
+              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+              : action.libelle,
+      child: Material(
+        color: MaquetteTokens.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: action.onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: const BoxDecoration(
+                        color: MaquetteTokens.blanc,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: IconeLucide(
+                          nom: action.icone,
+                          taille: 22,
+                          couleur: MaquetteTokens.bleu,
+                        ),
+                      ),
+                    ),
+                    if (action.badge > 0)
+                      Positioned(
+                        top: -5,
+                        right: -9,
+                        child: MaquettePastille(valeur: action.badge),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  action.libelle,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: MaquetteTokens.texte(
+                    taille: tailleLibelle,
+                    poids: FontWeight.w600,
+                    hauteur: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Activités horizontales, carte 82 pour cent, points dessous.
+/// Fond surface sur fond blanc, texte entier dans la carte.
+class _ActivitesAccueil extends StatefulWidget {
+  const _ActivitesAccueil({required this.activites, required this.onTap});
+
+  final List<Activite> activites;
+  final ValueChanged<Activite> onTap;
+
+  @override
+  State<_ActivitesAccueil> createState() => _ActivitesAccueilState();
+}
+
+class _ActivitesAccueilState extends State<_ActivitesAccueil> {
+  int _page = 0;
+  PageController? _controleur;
+  double _fraction = 0;
+
+  @override
+  void dispose() {
+    _controleur?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.activites.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: MaquetteTokens.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          'Aucune activité à venir.',
+          style: MaquetteTokens.texte(taille: 14, couleur: MaquetteTokens.gris),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        SizedBox(
+          height: 172,
+          child: LayoutBuilder(
+            builder: (context, contraintes) {
+              final largeur = contraintes.maxWidth;
+              final fraction =
+                  largeur > 0
+                      ? ((largeur * 0.82 + 12) / largeur).clamp(0.5, 1.0)
+                      : 0.82;
+              if (_controleur == null || (_fraction - fraction).abs() > 0.001) {
+                _controleur?.dispose();
+                _fraction = fraction;
+                _controleur = PageController(
+                  viewportFraction: fraction,
+                  initialPage: _page,
+                );
+              }
+              return PageView.builder(
+                controller: _controleur,
+                padEnds: false,
+                itemCount: widget.activites.length,
+                onPageChanged: (page) => setState(() => _page = page),
+                itemBuilder: (context, index) {
+                  final activite = widget.activites[index];
+                  final lieu = (activite.lieu ?? '').trim();
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 12, bottom: 8),
+                    child: Material(
+                      color: MaquetteTokens.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => widget.onTap(activite),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: const BoxDecoration(
+                                  color: MaquetteTokens.blanc,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: IconeLucide(
+                                    nom: 'calendar',
+                                    taille: 22,
+                                    couleur: MaquetteTokens.bleu,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                activite.titre,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: MaquetteTokens.texte(
+                                  taille: 16.5,
+                                  poids: FontWeight.w700,
+                                  hauteur: 1.25,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                formatDateTimeSansDecalage(activite.date),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MaquetteTokens.texte(
+                                  taille: 13.5,
+                                  couleur: MaquetteTokens.gris,
+                                  hauteur: 1.4,
+                                ),
+                              ),
+                              if (lieu.isNotEmpty)
+                                Text(
+                                  lieu,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: MaquetteTokens.texte(
+                                    taille: 13.5,
+                                    couleur: MaquetteTokens.gris,
+                                    hauteur: 1.4,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < widget.activites.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _page ? 20 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color:
+                      i == _page ? MaquetteTokens.bleu : MaquetteTokens.ligne,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+      ],
     );
   }
 }
