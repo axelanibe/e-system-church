@@ -512,7 +512,7 @@ class _MessagerieConversationScreenState
   Widget build(BuildContext context) {
     final reponsesDesactivees = widget.conversation.reponsesDesactivees;
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -661,60 +661,65 @@ class _MessagerieConversationScreenState
                 ),
               )
             else
-              Container(
-                color: PaletteEsc.blanc,
+              Padding(
                 padding: EdgeInsets.fromLTRB(
                   12,
-                  8,
+                  4,
                   12,
                   12 + MediaQuery.of(context).viewInsets.bottom,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _saisieController,
-                        decoration: InputDecoration(
-                          hintText: 'Écrire un message',
-                          filled: true,
-                          fillColor: PaletteEsc.blanc,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: const BorderSide(
-                              color: PaletteEsc.bordure,
+                child: VerreMessagerie(
+                  rayon: 999,
+                  enfant: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _saisieController,
+                            decoration: InputDecoration(
+                              hintText: 'Écrire un message',
+                              filled: true,
+                              fillColor: Colors.transparent,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: const BorderSide(
+                                  color: PaletteEsc.bordure,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: const BorderSide(
+                                  color: PaletteEsc.bordure,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: const BorderSide(
+                                  color: PaletteEsc.bleu,
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
                             ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: const BorderSide(
-                              color: PaletteEsc.bordure,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: const BorderSide(
-                              color: PaletteEsc.bleu,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                            minLines: 1,
+                            maxLines: 4,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _envoyer(),
                           ),
                         ),
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _envoyer(),
-                      ),
+                        const SizedBox(width: 8),
+                        BoutonMessagerie44(
+                          icone: 'send',
+                          tooltip: 'Envoyer',
+                          fondBleu: true,
+                          onPressed: _envoiEnCours ? null : _envoyer,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    BoutonMessagerie44(
-                      icone: 'send',
-                      tooltip: 'Envoyer',
-                      fondBleu: true,
-                      onPressed: _envoiEnCours ? null : _envoyer,
-                    ),
-                  ],
+                  ),
                 ),
               ),
           ],
@@ -783,9 +788,27 @@ class _Bulle extends StatelessWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: mien ? PaletteEsc.bleu : PaletteEsc.blanc,
+                    color:
+                        mien
+                            ? PaletteEsc.bleu
+                            : PaletteEsc.blanc.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(16),
-                    border: mien ? null : Border.all(color: PaletteEsc.bordure),
+                    border:
+                        mien
+                            ? null
+                            : Border.all(
+                              color: PaletteEsc.blanc.withValues(alpha: 0.75),
+                            ),
+                    boxShadow:
+                        mien
+                            ? null
+                            : const [
+                              BoxShadow(
+                                color: Color(0x14050505),
+                                blurRadius: 18,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

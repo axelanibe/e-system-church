@@ -3,137 +3,153 @@ import '../config/app_theme.dart';
 import '../config/icones_admin.dart';
 import 'package:provider/provider.dart';
 
+import '../maquette/creation_maquette.dart';
+import '../maquette/tokens.dart';
 import '../models/church.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/vitrine_esc.dart';
 
-/// Demande la création d’une annexe : dialogue (nom, ville,
-/// téléphone, e-mail), appel API, message de succès. Renvoie vrai
-/// si une annexe a été créée. Un seul flux de création, partagé par
-/// le + de l’AppBar de Mes annexes (maquette 6 déc. 2026) : le gros
-/// bouton pleine largeur sous Mon réseau a disparu. L’appelant
-/// rafraîchit son affichage quand vrai est renvoyé.
+/// Création d’une annexe, écran maquette exacte.
+/// Retour en mot, champs ChampEsc, coche flottante pour créer.
+/// Après création, codes de l’annexe copiables et partageables.
+/// Renvoie vrai si une annexe a été créée, l’appelant rafraîchit.
 Future<bool> demanderCreationAnnexe(BuildContext context) async {
   final nameController = TextEditingController();
   final cityController = TextEditingController();
   final phoneController = TextEditingController();
   final emailController = TextEditingController();
-  final formKey = GlobalKey<FormState>();
-  final created = await showDialog<bool>(
+  Church? creee;
+
+  bool estValide() =>
+      nameController.text.trim().length >= 2 &&
+      cityController.text.trim().length >= 2 &&
+      phoneController.text.trim().length >= 8 &&
+      (emailController.text.trim().isEmpty ||
+          emailController.text.contains('@'));
+
+  await ouvrirCreationMaquette(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Créer une annexe', style: TextStyle(fontSize: 17)),
-      content: Form(
-        key: formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Tranche Formulaires (21 nov. 2026) : mention des
-              // champs obligatoires, aides concrètes et messages
-              // d'erreur précis — pas « Nom requis. ».
-              const Text(
-                '(*) Champs obligatoires',
-                style: TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nom de l’église *',
-                  helperText: 'Ex. Église Annexe de Bouaké',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().length < 2)
-                        ? 'Entrez le nom de l’église '
-                            '(2 lettres au minimum).'
-                        : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: cityController,
-                decoration: const InputDecoration(
-                  labelText: 'Ville *',
-                  helperText: 'Ex. Bouaké',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().length < 2)
-                        ? 'Entrez la ville (2 lettres au minimum).'
-                        : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: phoneController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Téléphone *',
-                  helperText: 'Ex. 07 07 07 07 07',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) => (v == null || v.trim().length < 8)
-                    ? 'Entrez un téléphone valide '
-                        '(8 chiffres au minimum).'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'E-mail (facultatif)',
-                  helperText: 'Ex. contact@eglise.ci',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Code de l’église — Généré automatiquement à la création',
-              ),
-            ],
-          ),
-        ),
+    titre: 'Créer une annexe',
+    libelleEnregistrer: 'Créer l’annexe',
+    fermerApresEnregistrement: false,
+    estValide: estValide,
+    messageInvalide:
+        'Nom, ville et téléphone obligatoires. E-mail valide si renseigné.',
+    champs: [
+      ChampEsc(
+        controller: nameController,
+        libelle: 'Nom de l’église *',
+        aide: 'Ex. Église Annexe de Bouaké',
+        capitalisation: TextCapitalization.words,
+        action: TextInputAction.next,
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (!formKey.currentState!.validate()) return;
-            Navigator.of(context).pop(true);
-          },
-          child: const Text('Créer', style: TextStyle(fontSize: 13.5)),
-        ),
-      ],
-    ),
-  );
-  if (created != true || !context.mounted) return false;
-  try {
-    await context.read<AppState>().api.createSubChurch(
+      const SizedBox(height: 14),
+      ChampEsc(
+        controller: cityController,
+        libelle: 'Ville *',
+        aide: 'Ex. Bouaké',
+        capitalisation: TextCapitalization.words,
+        action: TextInputAction.next,
+      ),
+      const SizedBox(height: 14),
+      ChampEsc(
+        controller: phoneController,
+        libelle: 'Téléphone *',
+        aide: 'Ex. 07 07 07 07 07',
+        clavier: TextInputType.phone,
+        action: TextInputAction.next,
+      ),
+      const SizedBox(height: 14),
+      ChampEsc(
+        controller: emailController,
+        libelle: 'E-mail, facultatif',
+        aide: 'Ex. contact@eglise.ci',
+        clavier: TextInputType.emailAddress,
+        action: TextInputAction.done,
+      ),
+      const SizedBox(height: 14),
+      Text(
+        'Code de l’église généré automatiquement à la création.',
+        style: MaquetteTokens.texte(taille: 13, couleur: MaquetteTokens.gris),
+      ),
+    ],
+    onEnregistrer: () async {
+      try {
+        creee = await context.read<AppState>().api.createSubChurch(
           name: nameController.text.trim(),
           city: cityController.text.trim(),
           phone: phoneController.text.trim(),
-          email: emailController.text.trim().isEmpty
-              ? null
-              : emailController.text.trim(),
+          email:
+              emailController.text.trim().isEmpty
+                  ? null
+                  : emailController.text.trim(),
         );
-    if (!context.mounted) return false;
-    showSuccess(context, 'Annexe créée.');
-    return true;
-  } catch (e) {
-    if (context.mounted) showApiError(context, e);
-    return false;
-  }
+        if (context.mounted) Navigator.of(context).pop();
+      } catch (e) {
+        if (context.mounted) showApiError(context, e);
+      }
+    },
+  );
+
+  final annexe = creee;
+  if (annexe == null || !context.mounted) return false;
+  showSuccess(context, 'Annexe créée.');
+  final codeFidele = annexe.codeFidele ?? annexe.codeFideleDerive;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: MaquetteTokens.blanc,
+    builder:
+        (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Annexe créée',
+                  style: MaquetteTokens.texte(
+                    taille: 19,
+                    poids: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  annexe.name,
+                  style: MaquetteTokens.texte(
+                    taille: 14,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                ),
+                CodeCopiableEsc(
+                  libelle: 'Code de l’annexe',
+                  code: annexe.code,
+                  textePartage:
+                      'Code de l’annexe ${annexe.name} : ${annexe.code}',
+                ),
+                if (RegExp(r'[0-9]').hasMatch(codeFidele)) ...[
+                  const Divider(height: 1, color: MaquetteTokens.ligne),
+                  CodeCopiableEsc(
+                    libelle: 'Code fidèle',
+                    code: codeFidele,
+                    textePartage: 'Code fidèle ${annexe.name} : $codeFidele',
+                  ),
+                ],
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: const Text('Fermer'),
+                ),
+              ],
+            ),
+          ),
+        ),
+  );
+  return true;
 }
 
 /// Arborescence de mon réseau (`GET /eglises/arbre`) : vue dépliable
@@ -151,7 +167,6 @@ class ArbreReseau extends StatefulWidget {
 
 class _ArbreReseauState extends State<ArbreReseau> {
   late Future<TreeResult> _future;
-
 
   @override
   void initState() {
@@ -186,7 +201,8 @@ class _ArbreReseauState extends State<ArbreReseau> {
         // ce qu'est le réseau. La création d’une annexe passe par
         // le + de l’AppBar de Mes annexes (maquette 6 déc. 2026),
         // le gros bouton pleine largeur a disparu.
-        final reseauVide = result.arbre.totalEglises <= 1 &&
+        final reseauVide =
+            result.arbre.totalEglises <= 1 &&
             result.arbre.children.isEmpty &&
             result.demandesRattachement.isEmpty;
         return Column(
@@ -217,9 +233,7 @@ class _ArbreReseauState extends State<ArbreReseau> {
               const Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Une annexe ne peut pas avoir d’annexe.',
-                  ),
+                  child: Text('Une annexe ne peut pas avoir d’annexe.'),
                 ),
               ),
             ],
@@ -286,9 +300,9 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
     setState(() => _saving = true);
     try {
       await context.read<AppState>().api.updateProfil(
-            churchId: widget.node.id,
-            name: name,
-          );
+        churchId: widget.node.id,
+        name: name,
+      );
       if (!mounted) return;
       setState(() => _editing = false);
       showSuccess(context, 'Nom modifié.');
@@ -311,10 +325,10 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
         child: Text(
           widget.node.name,
           maxLines: 1,
-          style: widget.isRoot
-              ? const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 13.5)
-              : const TextStyle(fontSize: 13.5),
+          style:
+              widget.isRoot
+                  ? const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)
+                  : const TextStyle(fontSize: 13.5),
         ),
       );
     }
@@ -336,22 +350,24 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check, color: PaletteAdmin.violet),
+            icon:
+                _saving
+                    ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                    : const Icon(Icons.check, color: PaletteAdmin.violet),
             tooltip: 'Enregistrer',
             onPressed: _saving ? null : _save,
           ),
           IconButton(
             icon: const Icon(Icons.close),
             tooltip: 'Annuler',
-            onPressed: _saving
-                ? null
-                : () => setState(() {
+            onPressed:
+                _saving
+                    ? null
+                    : () => setState(() {
                       _editing = false;
                       _nameController.text = widget.node.name;
                     }),
@@ -362,13 +378,14 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(pluriel(widget.node.membresActifs, 'membre'), style: const TextStyle(fontSize: 11.5)),
+        Text(
+          pluriel(widget.node.membresActifs, 'membre'),
+          style: const TextStyle(fontSize: 11.5),
+        ),
         // Flèche de dépliage : le trailing remplace celle par défaut
         // de l'ExpansionTile, il faut la remettre à côté du compteur.
         if (widget.node.children.isNotEmpty)
-          Icon(_ouvert
-              ? Icons.keyboard_arrow_up
-              : Icons.keyboard_arrow_down),
+          Icon(_ouvert ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
         if (widget.isRoot && widget.canEdit)
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 20),
@@ -385,15 +402,13 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
     // Ligne d’annexe : SVG Lucide « network » (lot Mes annexes
     // rangée) ; l’église mère garde son icône actuelle, l’audit
     // complet des icônes la traitera.
-    final Widget leading = node.isMere
-        ? Icon(
-            Icons.church,
-            color: Theme.of(context).colorScheme.primary,
-          )
-        : IconeAdmin(
-            nom: 'network',
-            couleur: Theme.of(context).colorScheme.primary,
-          );
+    final Widget leading =
+        node.isMere
+            ? Icon(Icons.church, color: Theme.of(context).colorScheme.primary)
+            : IconeAdmin(
+              nom: 'network',
+              couleur: Theme.of(context).colorScheme.primary,
+            );
     // Code, ville et statut sur une seule ligne, au complet
     // (correction web27) : la police se réduit jusqu'à ce que la
     // ligne entière tienne. Plus de coupure.
@@ -423,12 +438,13 @@ class _TreeNodeTileState extends State<_TreeNodeTile> {
       initiallyExpanded: true,
       onExpansionChanged: (ouvert) => setState(() => _ouvert = ouvert),
       childrenPadding: const EdgeInsets.only(left: 24),
-      children: node.children
-          .map((child) => _TreeNodeTile(
-                node: child,
-                onRenamed: widget.onRenamed,
-              ))
-          .toList(),
+      children:
+          node.children
+              .map(
+                (child) =>
+                    _TreeNodeTile(node: child, onRenamed: widget.onRenamed),
+              )
+              .toList(),
     );
   }
 }

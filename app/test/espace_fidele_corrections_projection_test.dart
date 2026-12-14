@@ -11,7 +11,7 @@ import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
-import 'package:esystem_church/widgets/en_tete_esc.dart';
+import 'package:esystem_church/maquette/composants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -175,12 +175,13 @@ void main() {
   });
 
   group('Page Carte : visuel seul avec la note', () {
-    testWidgets('note sous le visuel, titre Ma carte, recto verso lot 6', (
-      tester,
-    ) async {
+    testWidgets('visuel seul, titre Membre, recto verso lot 6', (tester) async {
       final api = await _connecter(tester);
       await _pomper(tester, const CarteFideleScreen(), api);
-      expect(find.textContaining('Présentez ce QR'), findsOneWidget);
+      expect(find.textContaining('Présentez ce QR'), findsNothing);
+      expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
+      expect(find.text('Télécharger ma carte'), findsOneWidget);
+      expect(find.text('Copier mon code'), findsOneWidget);
       expect(find.text('Membre'), findsWidgets);
       expect(find.text('Recto'), findsOneWidget);
       expect(find.text('Verso'), findsOneWidget);
@@ -206,7 +207,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(EnTeteEsc), findsOneWidget);
+      expect(find.byType(MaquetteEntete), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -229,7 +230,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(EnTeteEsc), findsOneWidget);
+      expect(find.byType(MaquetteEntete), findsOneWidget);
       expect(find.bySemanticsLabel('Accueil'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);

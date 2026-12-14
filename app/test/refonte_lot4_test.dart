@@ -580,9 +580,9 @@ void main() {
     for (final libelle in ['Cultes', 'Présences', 'Enfants']) {
       expect(find.text(libelle), findsWidgets);
     }
-    expect(find.text('1 culte'), findsOneWidget);
+    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
     expect(find.text('Culte du dimanche'), findsOneWidget);
-    expect(find.textContaining('Modérateur : Koffi Exemple'), findsOneWidget);
+    expect(find.textContaining('Modérateur, Koffi Exemple'), findsOneWidget);
     expect(find.byTooltip('Nouveau culte'), findsOneWidget);
     expect(find.byType(BoutonPointsSecondaire), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
@@ -638,7 +638,10 @@ void main() {
     _controle(tester);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Rechercher un membre'),
+      find.descendant(
+        of: find.byType(RechercheMaquette),
+        matching: find.byType(TextField),
+      ),
       'Awa',
     );
     await tester.pump();

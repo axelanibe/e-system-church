@@ -249,7 +249,7 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
               ChiffresEsc(
                 chiffres: [
@@ -318,10 +318,10 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   if (mounted) _refresh();
                 },
               ),
-              const TitreSectionEsc(titre: 'Mouvements'),
-              RecherchePiluleEsc(
+              const SizedBox(height: 12),
+              RechercheMaquette(
                 controller: _rechercheController,
-                hint: 'Rechercher un mouvement',
+                libelleAccessible: 'Rechercher un mouvement',
                 onChanged:
                     (v) => setState(() {
                       _requete = v.trim().toLowerCase();
@@ -331,7 +331,7 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
               if (mouvements.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: EtatVideEsc(
+                  child: EtatVideMaquette(
                     message:
                         d.mouvements.isEmpty
                             ? 'Aucun mouvement de caisse.'
@@ -339,7 +339,11 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   ),
                 )
               else ...[
-                CompteLignesEsc(texte: pluriel(mouvements.length, 'mouvement')),
+                TitreSectionMaquette(
+                  titre: 'Mouvements',
+                  etiquette: pluriel(mouvements.length, 'mouvement'),
+                  haut: 8,
+                ),
                 for (final m in affichees)
                   LigneValeurEsc(
                     icone: m.type == 'entree' ? 'trending-up' : 'trending-down',
@@ -1124,11 +1128,11 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
-              RecherchePiluleEsc(
+              RechercheMaquette(
                 controller: _rechercheController,
-                hint: 'Rechercher une dépense',
+                libelleAccessible: 'Rechercher une dépense',
                 onChanged:
                     (v) => setState(() {
                       _requete = v.trim().toLowerCase();
@@ -1180,7 +1184,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
               if (depenses.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: EtatVideEsc(
+                  child: EtatVideMaquette(
                     message:
                         d.depenses.isEmpty
                             ? 'Aucune dépense enregistrée.'
@@ -1188,7 +1192,11 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   ),
                 )
               else ...[
-                CompteLignesEsc(texte: pluriel(depenses.length, 'dépense')),
+                TitreSectionMaquette(
+                  titre: 'Dépenses',
+                  etiquette: pluriel(depenses.length, 'dépense'),
+                  haut: 8,
+                ),
                 for (final dep in affichees)
                   Row(
                     children: [
@@ -1241,7 +1249,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   onPlus: () => setState(() => _affichees += _page),
                 ),
               ],
-              const TitreSectionEsc(titre: 'Budget'),
+              const TitreSectionMaquette(titre: 'Budget', haut: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1312,7 +1320,10 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                 ),
               ),
               if (depassements.isNotEmpty) ...[
-                const TitreSectionEsc(titre: 'Alerte, enveloppe dépassée'),
+                const TitreSectionMaquette(
+                  titre: 'Alerte, enveloppe dépassée',
+                  haut: 8,
+                ),
                 for (final depassement in depassements)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -1326,7 +1337,10 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   ),
               ],
               if (d.suivi.parCategories.isNotEmpty)
-                const TitreSectionEsc(titre: 'Suivi par catégorie'),
+                const TitreSectionMaquette(
+                  titre: 'Suivi par catégorie',
+                  haut: 8,
+                ),
               if (d.suivi.parCategories.isNotEmpty)
                 for (final ligne in d.suivi.parCategories)
                   LigneValeurEsc(
@@ -1339,7 +1353,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     statutAlerte: ligne.depassement,
                   ),
               if (d.suivi.parPostes.isNotEmpty)
-                const TitreSectionEsc(titre: 'Suivi par poste'),
+                const TitreSectionMaquette(titre: 'Suivi par poste', haut: 8),
               if (d.suivi.parPostes.isNotEmpty)
                 for (final ligne in d.suivi.parPostes)
                   LigneValeurEsc(
@@ -1353,7 +1367,10 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     statutAlerte: ligne.depassement,
                   ),
               if (d.suiviDepartements.parDepartements.isNotEmpty)
-                const TitreSectionEsc(titre: 'Suivi par département'),
+                const TitreSectionMaquette(
+                  titre: 'Suivi par département',
+                  haut: 8,
+                ),
               if (d.suiviDepartements.parDepartements.isNotEmpty)
                 for (final ligne in d.suiviDepartements.parDepartements)
                   LigneValeurEsc(
@@ -1366,7 +1383,10 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     statutAlerte: ligne.depasse,
                   ),
               if (d.postes.isNotEmpty)
-                const TitreSectionEsc(titre: 'Postes budgétaires'),
+                const TitreSectionMaquette(
+                  titre: 'Postes budgétaires',
+                  haut: 8,
+                ),
               if (d.postes.isNotEmpty)
                 for (final p in d.postes)
                   LigneValeurEsc(
@@ -1386,7 +1406,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     onTap: gestion ? () => _ouvrirPoste(p) : null,
                   ),
               if (d.budgets.isNotEmpty)
-                const TitreSectionEsc(titre: 'Budgets annuels'),
+                const TitreSectionMaquette(titre: 'Budgets annuels', haut: 8),
               if (d.budgets.isNotEmpty)
                 for (final b in d.budgets)
                   LigneValeurEsc(
@@ -1406,7 +1426,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                             : null,
                   ),
               if (d.budgetsMensuels.isNotEmpty)
-                const TitreSectionEsc(titre: 'Budgets mensuels'),
+                const TitreSectionMaquette(titre: 'Budgets mensuels', haut: 8),
               if (d.budgetsMensuels.isNotEmpty)
                 for (final b in d.budgetsMensuels)
                   LigneValeurEsc(
@@ -1427,7 +1447,10 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                             : null,
                   ),
               if (d.budgetsDepartements.isNotEmpty)
-                const TitreSectionEsc(titre: 'Budgets des départements'),
+                const TitreSectionMaquette(
+                  titre: 'Budgets des départements',
+                  haut: 8,
+                ),
               if (d.budgetsDepartements.isNotEmpty)
                 for (final b in d.budgetsDepartements)
                   LigneValeurEsc(
@@ -1449,7 +1472,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                             : null,
                   ),
               if (gestion) ...[
-                const TitreSectionEsc(titre: 'Exports'),
+                const TitreSectionMaquette(titre: 'Exports', haut: 8),
                 LigneValeurEsc(
                   icone: 'download',
                   titre: 'Rapport mensuel, PDF',
@@ -1566,7 +1589,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
         title: Text('Rapport financier'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
         children: [
           RapportVerrouilleMaquette(paysIso: state.church?.paysIso),
           const SizedBox(height: 16),
@@ -1606,7 +1629,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
           if (_rapportFuture == null)
             const Padding(
               padding: EdgeInsets.only(top: 16),
-              child: EtatVideEsc(message: 'Aucun rapport affiché.'),
+              child: EtatVideMaquette(message: 'Aucun rapport affiché.'),
             )
           else
             FutureBuilder<RapportFinancier>(
@@ -1629,7 +1652,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (rapport.parMois.isNotEmpty)
-                      const TitreSectionEsc(titre: 'Par mois'),
+                      const TitreSectionMaquette(titre: 'Par mois', haut: 8),
                     if (rapport.parMois.isNotEmpty)
                       for (final l in rapport.parMois)
                         LigneValeurEsc(
@@ -1646,7 +1669,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
                           ),
                         ),
                     if (rapport.parPoste.isNotEmpty)
-                      const TitreSectionEsc(titre: 'Par poste'),
+                      const TitreSectionMaquette(titre: 'Par poste', haut: 8),
                     if (rapport.parPoste.isNotEmpty)
                       for (final l in rapport.parPoste)
                         LigneValeurEsc(
@@ -1657,7 +1680,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
                               'Réalisé : ${formatMontant((l['realise_fcfa'] as num?)?.toInt() ?? 0, state.devise)}',
                         ),
                     if (rapport.parBranche.isNotEmpty)
-                      const TitreSectionEsc(titre: 'Par branche'),
+                      const TitreSectionMaquette(titre: 'Par branche', haut: 8),
                     if (rapport.parBranche.isNotEmpty)
                       for (final b in rapport.parBranche)
                         LigneValeurEsc(

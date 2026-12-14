@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/acces_plateforme.dart';
 import '../models/nettoyage_test.dart';
@@ -17,6 +18,7 @@ import '../maquette/composants.dart';
 import '../maquette/tokens.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/logo_app.dart';
@@ -39,6 +41,8 @@ class PlateformeScreen extends StatefulWidget {
 
 class _PlateformeScreenState extends State<PlateformeScreen> {
   late Future<ChiffresPlateforme> _future;
+  Future<List<Map<String, dynamic>>>? _eglisesAccueil;
+  Future<List<Map<String, dynamic>>>? _supportAccueil;
   int _index = 0;
   int _supportOuvert = 0;
 
@@ -46,6 +50,21 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getPlateforme();
+    if (context.read<AppState>().isSuperAdmin) {
+      _eglisesAccueil = context.read<AppState>().api.getEglisesPlateforme();
+      _supportAccueil = context.read<AppState>().api.getSupportPlateforme();
+    }
+    _chargerSupport();
+  }
+
+  /// Recharge les données réelles de l'accueil, super admin seulement.
+  /// L'aide plateforme garde les chiffres seuls, isolation gardée.
+  void _rechargerAccueil() {
+    if (!context.read<AppState>().isSuperAdmin) return;
+    setState(() {
+      _eglisesAccueil = context.read<AppState>().api.getEglisesPlateforme();
+      _supportAccueil = context.read<AppState>().api.getSupportPlateforme();
+    });
     _chargerSupport();
   }
 
@@ -53,7 +72,8 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     if (!context.read<AppState>().isSuperAdmin) return;
     try {
       final demandes =
-          await context.read<AppState>().api.getSupportPlateforme();
+          await (_supportAccueil ??=
+              context.read<AppState>().api.getSupportPlateforme());
       if (!mounted) return;
       setState(
         () =>
@@ -61,6 +81,25 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                 demandes.where((d) => d['statut'] == 'ouverte').length,
       );
     } catch (_) {}
+  }
+
+  void _allerOnglet(int index) {
+    setState(() => _index = index);
+    if (index == 4) {
+      setState(() {
+        _supportAccueil = context.read<AppState>().api.getSupportPlateforme();
+      });
+      _chargerSupport();
+    }
+  }
+
+  Future<void> _ouvrirEglise(Map<String, dynamic> eglise) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _DetailEglisePlateformeScreen(eglise: eglise),
+      ),
+    );
+    if (mounted) _rechargerAccueil();
   }
 
   @override
@@ -108,10 +147,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       bottomNavigationBar: MaquettePilule(
         onglets: onglets,
         indexActif: courant,
-        onTap: (i) {
-          setState(() => _index = i);
-          if (i == 4) _chargerSupport();
-        },
+        onTap: _allerOnglet,
         avatarNom: state.user?.fullName ?? 'Plateforme',
         avatarPhotoUrl: state.user?.photoUrl,
       ),
@@ -137,12 +173,13 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
               }
               final chiffres = snapshot.data!;
               return RefreshIndicator(
-                onRefresh:
-                    () async => setState(
-                      () =>
-                          _future =
-                              context.read<AppState>().api.getPlateforme(),
-                    ),
+                onRefresh: () async {
+                  setState(
+                    () =>
+                        _future = context.read<AppState>().api.getPlateforme(),
+                  );
+                  _rechargerAccueil();
+                },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -233,6 +270,17 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                           ),
                           if (state.isSuperAdmin) ...[
                             const SizedBox(height: 16),
+                            _ExpirationsAccueil(
+                              future: _eglisesAccueil,
+                              onOuvrir: _ouvrirEglise,
+                              onVoirTout: () => _allerOnglet(1),
+                            ),
+                            const SizedBox(height: 16),
+                            _SupportAccueil(
+                              future: _supportAccueil,
+                              onVoir: () => _allerOnglet(4),
+                            ),
+                            const SizedBox(height: 16),
                             const _AccesPlateformeSection(),
                           ],
                         ],
@@ -318,6 +366,559 @@ class _PlatStat extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: PaletteEsc.texteSecondaire,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _nomEglisePlateforme(Map<String, dynamic> eglise) =>
+    '${eglise['nom_temple'] ?? eglise['nom'] ?? ''}';
+
+int? _joursRestantsPlateforme(Map<String, dynamic> eglise) =>
+    (eglise['jours_restants'] as num?)?.toInt();
+
+String _dateFrPlateforme(Object? valeur) {
+  final brut = '${valeur ?? ''}';
+  if (brut.length < 10) return brut;
+  final jour = brut.substring(8, 10);
+  final mois = brut.substring(5, 7);
+  final annee = brut.substring(0, 4);
+  return '$jour/$mois/$annee';
+}
+
+String _libelleExpirationPlateforme(Map<String, dynamic> eglise) {
+  final jours = _joursRestantsPlateforme(eglise);
+  final date = _dateFrPlateforme(eglise['date_expiration']);
+  final suffixe = date.isEmpty ? '' : ', le $date';
+  if (jours == null) return 'Expiration non renseignée';
+  if (jours < 0) return 'Expiré depuis ${-jours} jour(s)$suffixe';
+  if (jours == 0) return 'Expire aujourd’hui$suffixe';
+  return 'Expire dans $jours jour(s)$suffixe';
+}
+
+/// Expirations réelles sur l'accueil plateforme, super admin seulement.
+/// Églises à 30 jours ou moins, expirées comprises, plus proches d'abord.
+class _ExpirationsAccueil extends StatelessWidget {
+  final Future<List<Map<String, dynamic>>>? future;
+  final void Function(Map<String, dynamic> eglise) onOuvrir;
+  final VoidCallback onVoirTout;
+
+  const _ExpirationsAccueil({
+    required this.future,
+    required this.onOuvrir,
+    required this.onVoirTout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(child: SectionTitle(title: 'Expirations')),
+            TextButton(
+              onPressed: onVoirTout,
+              child: const Text('Voir les églises'),
+            ),
+          ],
+        ),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: AppLoading(),
+              );
+            }
+            if (snapshot.hasError) {
+              return const Text('Expirations indisponibles.');
+            }
+            final proches =
+                (snapshot.data ?? const <Map<String, dynamic>>[]).where((e) {
+                    final jours = _joursRestantsPlateforme(e);
+                    return jours != null && jours <= 30;
+                  }).toList()
+                  ..sort(
+                    (a, b) => (_joursRestantsPlateforme(a) ?? 0).compareTo(
+                      _joursRestantsPlateforme(b) ?? 0,
+                    ),
+                  );
+            if (proches.isEmpty) {
+              return const Text('Aucune expiration dans les 30 jours.');
+            }
+            return Column(
+              children: [
+                for (final eglise in proches.take(5))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const IconeLucide(
+                      nom: 'calendar-clock',
+                      taille: 22,
+                      couleur: PaletteEsc.bleu,
+                    ),
+                    title: MaquetteNomUneLigne(
+                      texte: _nomEglisePlateforme(eglise),
+                      style: MaquetteTokens.texte(
+                        taille: 15.5,
+                        poids: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(_libelleExpirationPlateforme(eglise)),
+                    onTap: () => onOuvrir(eglise),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Support réel sur l'accueil plateforme, super admin seulement.
+/// Demandes ouvertes d'abord, toucher ouvre l'onglet Support.
+class _SupportAccueil extends StatelessWidget {
+  final Future<List<Map<String, dynamic>>>? future;
+  final VoidCallback onVoir;
+
+  const _SupportAccueil({required this.future, required this.onVoir});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(child: SectionTitle(title: 'Support')),
+            TextButton(onPressed: onVoir, child: const Text('Voir tout')),
+          ],
+        ),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: AppLoading(),
+              );
+            }
+            if (snapshot.hasError) {
+              return const Text('Support indisponible.');
+            }
+            final ouvertes =
+                (snapshot.data ?? const <Map<String, dynamic>>[])
+                    .where((d) => d['statut'] == 'ouverte')
+                    .toList();
+            if (ouvertes.isEmpty) {
+              return const Text('Aucune demande ouverte.');
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${ouvertes.length} demande(s) ouverte(s)',
+                  style: MaquetteTokens.texte(
+                    taille: 14,
+                    poids: FontWeight.w700,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                ),
+                for (final demande in ouvertes.take(3))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const IconeLucide(
+                      nom: 'message-circle',
+                      taille: 22,
+                      couleur: PaletteEsc.bleu,
+                    ),
+                    title: MaquetteNomUneLigne(
+                      texte: '${demande['sujet'] ?? 'Support'}',
+                      style: MaquetteTokens.texte(
+                        taille: 15.5,
+                        poids: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text('${demande['eglise_nom'] ?? ''}'),
+                    onTap: onVoir,
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Réponse support plateforme, partagée onglet Support et détail église.
+/// Renvoie vrai quand la réponse est envoyée au serveur.
+Future<bool> _repondreSupportPlateforme(
+  BuildContext context,
+  Map<String, dynamic> demande,
+) async {
+  final controller = TextEditingController(text: '${demande['reponse'] ?? ''}');
+  final reponse = await showDialog<String>(
+    context: context,
+    builder:
+        (dialogContext) => AlertDialog(
+          title: Text('${demande['sujet'] ?? 'Support'}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${demande['message'] ?? ''}'),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                minLines: 3,
+                maxLines: 6,
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(
+                  labelText: 'Réponse',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed:
+                  () => Navigator.of(dialogContext).pop(controller.text.trim()),
+              child: const Text('Répondre'),
+            ),
+          ],
+        ),
+  );
+  controller.dispose();
+  if (reponse == null || reponse.length < 2 || !context.mounted) return false;
+  try {
+    await context.read<AppState>().api.repondreSupportPlateforme(
+      '${demande['id']}',
+      reponse,
+    );
+    if (context.mounted) showSuccess(context, 'Réponse envoyée.');
+    return true;
+  } catch (e) {
+    if (context.mounted) showApiError(context, e);
+    return false;
+  }
+}
+
+/// Ligne facture plateforme, onglet Factures et détail église.
+Widget _ligneFacturePlateforme(
+  Map<String, dynamic> facture, {
+  bool avecEglise = true,
+}) {
+  return ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const IconeLucide(
+      nom: 'receipt',
+      taille: 22,
+      couleur: PaletteEsc.bleu,
+    ),
+    title: Text(
+      avecEglise
+          ? '${facture['numero']} · ${facture['eglise_nom'] ?? ''}'
+          : '${facture['numero']}',
+    ),
+    subtitle: Text(
+      [
+        '${facture['duree_annees']} an(s) · ${facture['statut']}',
+        if (ligneFactureDevise(facture) != null)
+          'Base ${formatFcfa((facture['montant_fcfa'] as num).toInt())}',
+        if (ligneRecuCad(facture) != null) ligneRecuCad(facture)!,
+      ].join('\n'),
+    ),
+    trailing: Text(
+      ligneFactureDevise(facture) ??
+          formatFcfa((facture['montant_fcfa'] as num).toInt()),
+    ),
+  );
+}
+
+/// Détail d'une église cliente, super admin seulement.
+/// Codes copiables et partageables, factures de cette église,
+/// support de cette église, réglages abonnement et statut.
+/// Isolation gardée, aucune donnée d'une autre église affichée.
+class _DetailEglisePlateformeScreen extends StatefulWidget {
+  final Map<String, dynamic> eglise;
+
+  const _DetailEglisePlateformeScreen({required this.eglise});
+
+  @override
+  State<_DetailEglisePlateformeScreen> createState() =>
+      _DetailEglisePlateformeScreenState();
+}
+
+class _DetailEglisePlateformeScreenState
+    extends State<_DetailEglisePlateformeScreen> {
+  late Map<String, dynamic> _eglise;
+  late Future<List<Map<String, dynamic>>> _factures;
+  late Future<List<Map<String, dynamic>>> _support;
+  bool _envoi = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _eglise = Map<String, dynamic>.of(widget.eglise);
+    final api = context.read<AppState>().api;
+    _factures = api.getFacturesPlateforme();
+    _support = api.getSupportPlateforme();
+  }
+
+  Future<void> _modifier({String? statut, int? prolongerJours}) async {
+    setState(() => _envoi = true);
+    try {
+      final resultat = await context
+          .read<AppState>()
+          .api
+          .modifierEglisePlateforme(
+            '${_eglise['id']}',
+            statut: statut,
+            prolongerJours: prolongerJours,
+          );
+      if (!mounted) return;
+      final maj = resultat['eglise'];
+      setState(() {
+        if (maj is Map) {
+          _eglise = {..._eglise, ...Map<String, dynamic>.from(maj)};
+        }
+      });
+      showSuccess(context, 'Église mise à jour.');
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
+  }
+
+  Widget _kv(String libelle, String valeur) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              libelle,
+              style: MaquetteTokens.texte(
+                taille: 14,
+                couleur: MaquetteTokens.gris,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              valeur,
+              textAlign: TextAlign.right,
+              style: MaquetteTokens.texte(taille: 14, poids: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _estFactureEglise(Map<String, dynamic> facture) {
+    final code = '${_eglise['code'] ?? ''}';
+    if (code.isNotEmpty && '${facture['eglise_code'] ?? ''}' == code) {
+      return true;
+    }
+    return '${facture['church_id'] ?? ''}' == '${_eglise['id']}';
+  }
+
+  bool _estSupportEglise(Map<String, dynamic> demande) {
+    if ('${demande['church_id'] ?? ''}' == '${_eglise['id']}') return true;
+    final code = '${_eglise['code'] ?? ''}';
+    return code.isNotEmpty && '${demande['eglise_code'] ?? ''}' == code;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nom = _nomEglisePlateforme(_eglise);
+    final code = '${_eglise['code'] ?? ''}';
+    final codeFidele = '${_eglise['code_fidele'] ?? ''}';
+    final lieu = [
+      _eglise['commune'] ?? _eglise['ville'],
+      _eglise['pays'] ?? _eglise['country'],
+    ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ');
+    final suspendue = _eglise['statut'] != 'active';
+    return Scaffold(
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Église'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MaquetteNomUneLigne(
+                    texte: nom,
+                    style: MaquetteTokens.texte(
+                      taille: 22,
+                      poids: FontWeight.w800,
+                    ),
+                  ),
+                  if (lieu.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      lieu,
+                      style: MaquetteTokens.texte(
+                        taille: 14,
+                        couleur: MaquetteTokens.gris,
+                      ),
+                    ),
+                  ],
+                  const SectionTitle(title: 'Codes'),
+                  if (code.isNotEmpty)
+                    CodeCopiableEsc(
+                      libelle: 'Code de l’église',
+                      code: code,
+                      textePartage: 'Code de l’église $nom : $code',
+                    ),
+                  if (codeFidele.isNotEmpty) ...[
+                    const Divider(height: 1, color: MaquetteTokens.ligne),
+                    CodeCopiableEsc(
+                      libelle: 'Code fidèle',
+                      code: codeFidele,
+                      textePartage: 'Code fidèle $nom : $codeFidele',
+                    ),
+                  ],
+                  const SectionTitle(title: 'Factures'),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _factures,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const AppLoading();
+                      }
+                      if (snapshot.hasError) {
+                        return const Text('Factures indisponibles.');
+                      }
+                      final factures =
+                          (snapshot.data ?? const <Map<String, dynamic>>[])
+                              .where(_estFactureEglise)
+                              .toList();
+                      if (factures.isEmpty) {
+                        return const Text('Aucune facture pour cette église.');
+                      }
+                      return Column(
+                        children: [
+                          for (final facture in factures)
+                            _ligneFacturePlateforme(facture, avecEglise: false),
+                        ],
+                      );
+                    },
+                  ),
+                  const SectionTitle(title: 'Support'),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _support,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const AppLoading();
+                      }
+                      if (snapshot.hasError) {
+                        return const Text('Support indisponible.');
+                      }
+                      final demandes =
+                          (snapshot.data ?? const <Map<String, dynamic>>[])
+                              .where(_estSupportEglise)
+                              .toList();
+                      if (demandes.isEmpty) {
+                        return const Text('Aucune demande pour cette église.');
+                      }
+                      return Column(
+                        children: [
+                          for (final demande in demandes)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const IconeLucide(
+                                nom: 'message-circle',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
+                              ),
+                              title: Text('${demande['sujet'] ?? ''}'),
+                              subtitle: Text(
+                                '${demande['statut'] == 'repondue' ? 'Répondu' : 'Ouverte'}\n'
+                                '${demande['message'] ?? ''}',
+                              ),
+                              isThreeLine: true,
+                              onTap: () async {
+                                final envoye = await _repondreSupportPlateforme(
+                                  context,
+                                  demande,
+                                );
+                                if (envoye && mounted) {
+                                  setState(
+                                    () =>
+                                        _support =
+                                            context
+                                                .read<AppState>()
+                                                .api
+                                                .getSupportPlateforme(),
+                                  );
+                                }
+                              },
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SectionTitle(title: 'Réglages'),
+                  _kv('Statut', '${_eglise['statut'] ?? ''}'),
+                  _kv(
+                    'Abonnement',
+                    '${_eglise['abonnement_statut'] ?? 'Non renseigné'}',
+                  ),
+                  _kv('Expiration', _libelleExpirationPlateforme(_eglise)),
+                  _kv('Annexes', '${_eglise['annexes'] ?? 0}'),
+                  _kv('Membres actifs', '${_eglise['membres_actifs'] ?? 0}'),
+                  if ('${_eglise['telephone'] ?? ''}'.isNotEmpty)
+                    _kv('Téléphone', '${_eglise['telephone']}'),
+                  if ('${_eglise['email'] ?? ''}'.isNotEmpty)
+                    _kv('Courriel', '${_eglise['email']}'),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed:
+                            _envoi
+                                ? null
+                                : () => _modifier(prolongerJours: 365),
+                        child: const Text('Prolonger 1 an'),
+                      ),
+                      OutlinedButton(
+                        onPressed:
+                            _envoi
+                                ? null
+                                : () => _modifier(
+                                  statut: suspendue ? 'active' : 'suspendue',
+                                ),
+                        child: Text(suspendue ? 'Activer' : 'Suspendre'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -637,6 +1238,8 @@ class _CreationEgliseMereSectionState
   }
 
   bool _envoi = false;
+  Map<String, dynamic>? _egliseCreee;
+  String? _lienInvitation;
 
   Future<void> _creer() async {
     if (_nomController.text.trim().length < 2 ||
@@ -661,14 +1264,12 @@ class _CreationEgliseMereSectionState
       );
       if (!mounted) return;
       final eglise = resultat['eglise'] as Map?;
-      final lien = resultat['lien_invitation'] as String?;
-      showSuccess(
-        context,
-        lien == null
-            ? 'Église créée. Code ${eglise?['code'] ?? ''}.'
-            : 'Église créée. Lien invitation copié.',
-      );
-      if (lien != null) await Clipboard.setData(ClipboardData(text: lien));
+      setState(() {
+        _egliseCreee =
+            eglise == null ? null : Map<String, dynamic>.from(eglise);
+        _lienInvitation = resultat['lien_invitation'] as String?;
+      });
+      showSuccess(context, 'Église créée.');
       _nomController.clear();
       _villeController.clear();
       _telephoneController.clear();
@@ -733,6 +1334,29 @@ class _CreationEgliseMereSectionState
                   style: TextStyle(fontSize: 16),
                 ),
               ),
+              if (_egliseCreee != null) ...[
+                const SectionTitle(title: 'Église créée'),
+                if ('${_egliseCreee!['code'] ?? ''}'.isNotEmpty)
+                  CodeCopiableEsc(
+                    libelle: 'Code de l’église',
+                    code: '${_egliseCreee!['code']}',
+                    textePartage:
+                        'Code de l’église ${_egliseCreee!['nom'] ?? ''} : ${_egliseCreee!['code']}',
+                  ),
+                if ('${_egliseCreee!['code_fidele'] ?? ''}'.isNotEmpty)
+                  CodeCopiableEsc(
+                    libelle: 'Code fidèle',
+                    code: '${_egliseCreee!['code_fidele']}',
+                    textePartage:
+                        'Code fidèle ${_egliseCreee!['nom'] ?? ''} : ${_egliseCreee!['code_fidele']}',
+                  ),
+                if ((_lienInvitation ?? '').isNotEmpty)
+                  CodeCopiableEsc(
+                    libelle: 'Lien invitation Pasteur Principal',
+                    code: _lienInvitation!,
+                    textePartage: _lienInvitation!,
+                  ),
+              ],
             ],
           ),
         ),
@@ -1012,6 +1636,28 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
                               },
                             ),
                             IconButton(
+                              tooltip: 'Partager',
+                              icon: const IconeLucide(
+                                nom: 'send',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
+                              ),
+                              onPressed: () async {
+                                try {
+                                  await SharePlus.instance.share(
+                                    ShareParams(
+                                      text: '${promo['code']}',
+                                      subject: 'Code promo',
+                                    ),
+                                  );
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    showApiError(context, e);
+                                  }
+                                }
+                              },
+                            ),
+                            IconButton(
                               tooltip: actif ? 'Désactiver' : 'Activer',
                               icon: IconeLucide(
                                 nom: actif ? 'circle-alert' : 'circle-check',
@@ -1071,30 +1717,7 @@ class _FacturesPlateformeSection extends StatelessWidget {
         }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-          children: [
-            for (final f in factures)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const IconeLucide(
-                  nom: 'receipt',
-                  taille: 22,
-                  couleur: PaletteEsc.bleu,
-                ),
-                title: Text('${f['numero']} · ${f['eglise_nom'] ?? ''}'),
-                subtitle: Text(
-                  [
-                    '${f['duree_annees']} an(s) · ${f['statut']}',
-                    if (ligneFactureDevise(f) != null)
-                      'Base ${formatFcfa((f['montant_fcfa'] as num).toInt())}',
-                    if (ligneRecuCad(f) != null) ligneRecuCad(f)!,
-                  ].join('\n'),
-                ),
-                trailing: Text(
-                  ligneFactureDevise(f) ??
-                      formatFcfa((f['montant_fcfa'] as num).toInt()),
-                ),
-              ),
-          ],
+          children: [for (final f in factures) _ligneFacturePlateforme(f)],
         );
       },
     );
@@ -1281,101 +1904,13 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
     () => _future = context.read<AppState>().api.getEglisesPlateforme(),
   );
 
-  Future<void> _modifier(
-    Map<String, dynamic> eglise, {
-    String? statut,
-    int? prolongerJours,
-  }) async {
-    try {
-      await context.read<AppState>().api.modifierEglisePlateforme(
-        '${eglise['id']}',
-        statut: statut,
-        prolongerJours: prolongerJours,
-      );
-      if (mounted) showSuccess(context, 'Église mise à jour.');
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  void _detail(Map<String, dynamic> eglise) {
-    final nom = '${eglise['nom_temple'] ?? eglise['nom'] ?? ''}';
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder:
-          (sheetContext) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  MaquetteNomUneLigne(
-                    texte: nom,
-                    style: MaquetteTokens.texte(
-                      taille: 19,
-                      poids: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '${eglise['code'] ?? ''} · ${eglise['code_fidele'] ?? ''}',
-                  ),
-                  Text(
-                    [
-                          eglise['commune'] ?? eglise['ville'],
-                          eglise['pays'] ?? eglise['country'],
-                        ]
-                        .where((v) => '$v'.trim().isNotEmpty && v != null)
-                        .join(' · '),
-                  ),
-                  Text(
-                    'Statut ${eglise['statut'] ?? ''} · '
-                    '${eglise['abonnement_statut'] ?? ''} · '
-                    '${eglise['jours_restants'] ?? '—'} jours',
-                  ),
-                  Text(
-                    '${eglise['annexes'] ?? 0} annexes · '
-                    '${eglise['membres_actifs'] ?? 0} membres actifs',
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton(
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          _modifier(eglise, prolongerJours: 365);
-                        },
-                        child: const Text('Prolonger 1 an'),
-                      ),
-                      OutlinedButton(
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          _modifier(
-                            eglise,
-                            statut:
-                                eglise['statut'] == 'suspendue'
-                                    ? 'active'
-                                    : 'suspendue',
-                          );
-                        },
-                        child: Text(
-                          eglise['statut'] == 'suspendue'
-                              ? 'Activer'
-                              : 'Suspendre',
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+  Future<void> _detail(Map<String, dynamic> eglise) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _DetailEglisePlateformeScreen(eglise: eglise),
+      ),
     );
+    if (mounted) _refresh();
   }
 
   @override
@@ -1414,13 +1949,7 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
                 ),
               ],
             ),
-            if (_creationOuverte)
-              _CreationEgliseMereSection(
-                onCreee: () {
-                  setState(() => _creationOuverte = false);
-                  _refresh();
-                },
-              ),
+            if (_creationOuverte) _CreationEgliseMereSection(onCreee: _refresh),
             TextField(
               onChanged: (v) => setState(() => _requete = v),
               style: const TextStyle(fontSize: 16),
@@ -1498,58 +2027,8 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
   }
 
   Future<void> _repondre(Map<String, dynamic> demande) async {
-    final controller = TextEditingController(
-      text: '${demande['reponse'] ?? ''}',
-    );
-    final reponse = await showDialog<String>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text('${demande['sujet'] ?? 'Support'}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${demande['message'] ?? ''}'),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: controller,
-                  minLines: 3,
-                  maxLines: 6,
-                  style: const TextStyle(fontSize: 16),
-                  decoration: const InputDecoration(
-                    labelText: 'Réponse',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed:
-                    () =>
-                        Navigator.of(dialogContext).pop(controller.text.trim()),
-                child: const Text('Répondre'),
-              ),
-            ],
-          ),
-    );
-    controller.dispose();
-    if (reponse == null || reponse.length < 2 || !mounted) return;
-    try {
-      await context.read<AppState>().api.repondreSupportPlateforme(
-        '${demande['id']}',
-        reponse,
-      );
-      if (mounted) showSuccess(context, 'Réponse envoyée.');
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
+    final envoye = await _repondreSupportPlateforme(context, demande);
+    if (envoye && mounted) _refresh();
   }
 
   @override

@@ -36,8 +36,8 @@ class TitreSectionEsc extends StatelessWidget {
   }
 }
 
-/// Bloc gris de mise en avant. Surface grise, rayon 12, intérieur
-/// 16 px. Culte du jour, prochain culte, verset du jour.
+/// Bloc de mise en avant maquette. Carte blanche, rayon 16,
+/// intérieur 16 px. Aucun carré ancien.
 class BlocGrisEsc extends StatelessWidget {
   final Widget enfant;
   final VoidCallback? onTap;
@@ -46,13 +46,15 @@ class BlocGrisEsc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: PaletteEsc.blanc,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: enfant,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.all(16), child: enfant),
         ),
       ),
     );
@@ -144,8 +146,8 @@ class LignePlateEsc extends StatelessWidget {
 /// Un chiffre réel, valeur et libellé.
 typedef ChiffreEsc = ({String valeur, String libelle, VoidCallback? onTap});
 
-/// Quatre cellules égales sur une rangée. Valeur noire grasse,
-/// libellé gris sur une ligne. Aucune pastille, aucune couleur.
+/// Chiffres en cartes maquette. Carte blanche, rayon 16,
+/// valeur noire grasse, libellé gris. Aucun carré ancien.
 class ChiffresEsc extends StatelessWidget {
   final List<ChiffreEsc> chiffres;
 
@@ -154,14 +156,13 @@ class ChiffresEsc extends StatelessWidget {
   Widget _cellule(ChiffreEsc chiffre) {
     return Material(
       color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: chiffre.onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 68),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: PaletteEsc.ligne)),
-          ),
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,13 +423,19 @@ class EnTeteMarqueEsc extends StatelessWidget {
                     couleur: PaletteEsc.bleuFonce,
                   ),
                   SizedBox(width: 6),
-                  Text(
-                    'Essai gratuit, 30 jours, sans carte',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.bleuFonce,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Essai gratuit, 30 jours, sans carte',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.bleuFonce,
+                        ),
+                      ),
                     ),
                   ),
                 ],

@@ -23,6 +23,8 @@ import 'package:esystem_church/screens/login_plateforme_screen.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
 import 'package:esystem_church/screens/menu_fidele_screen.dart';
+import 'package:esystem_church/screens/mon_eglise_identite_screen.dart';
+import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/screens/plateforme_screen.dart';
 import 'package:esystem_church/screens/cultes_screen.dart';
@@ -197,6 +199,15 @@ class ApiBibleMemoire extends FauxApiService {
         'message': 'Question EXEMPLE',
         'statut': 'ouverte',
         'created_at': '2026-12-14T10:00:00Z',
+      },
+    ];
+    facturesAbonnement = [
+      {
+        'numero': 'FAC-EXEMPLE-1',
+        'duree_annees': 1,
+        'statut': 'payee',
+        'montant_fcfa': 200000,
+        'created_at': '2026-12-01T00:00:00Z',
       },
     ];
     visiteurPublicTest = {
@@ -481,7 +492,7 @@ class ApiBibleMemoire extends FauxApiService {
 
   @override
   Future<List<CaisseMouvement>> getCaisseMouvements({String? type}) async {
-    final maintenant = DateTime.now();
+    final maintenant = DateTime(2026, 12, 14, 10);
     return [
       CaisseMouvement(
         id: 'mvt-1',
@@ -513,7 +524,7 @@ class ApiBibleMemoire extends FauxApiService {
         paymentMethod: 'especes',
         status: 'confirme',
         membreNom: 'Awa Exemple',
-        createdAt: DateTime.now(),
+        createdAt: DateTime(2026, 12, 14, 10),
       ),
     ],
     totaux: const {
@@ -850,6 +861,26 @@ void main() {
       _Etat(api, admin: true),
       'abonnement_factures_390',
       toucher: 'Factures',
+    );
+  });
+
+  testWidgets('capture reglages 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const SettingsScreen(),
+      _Etat(api, admin: true),
+      'reglages_390',
+    );
+  });
+
+  testWidgets('capture mon eglise 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const MonEgliseIdentiteScreen(),
+      _Etat(api, admin: true),
+      'mon_eglise_390',
     );
   });
 

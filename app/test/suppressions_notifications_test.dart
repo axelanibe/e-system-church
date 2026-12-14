@@ -166,15 +166,32 @@ void main() {
       hauteur: 3000,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 10, reason: '$titres');
-    expect(titres, contains('Offrir l’abonnement'));
+    // Menu fidèle actuel, trois groupes, dix neuf entrées uniques.
+    expect(titres, [
+      'École biblique',
+      'Mes camps',
+      'Calendrier',
+      'Enseignements',
+      'Témoignages',
+      'Prière',
+      'Chaîne de prière',
+      'Mon église',
+      'Quiz biblique',
+      'Notes de prédication',
+      'Journal',
+      'Ma carte',
+      'Mes cotisations',
+      'Rendez-vous',
+      'Offrir l’abonnement',
+      'Mes attestations',
+      'Assistant',
+      'Réglages',
+      'Se déconnecter',
+    ], reason: '$titres');
     for (final absent in [
       'À traiter',
       'À propos',
       'Transparence financière',
-      'Chaîne de prière',
-      'Prière',
-      'Mes cotisations',
       'Prendre rendez-vous',
       'Connexion',
       'Inscription',
@@ -296,10 +313,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('gouvernance sans Documents', (tester) async {
+  testWidgets('gouvernance avec Documents replacé', (tester) async {
     final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
     await _pomper(tester, const GouvernanceScreen(), _Etat(api));
-    expect(find.text('Documents'), findsNothing);
+    expect(find.text('Documents'), findsOneWidget);
     expect(find.text('Mandats'), findsOneWidget);
     expect(find.text('Action sociale'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -330,14 +347,10 @@ void main() {
     final recherche =
         File('lib/screens/recherche_globale_screen.dart').readAsStringSync();
     for (final absent in [
-      "'Messages admin'",
-      "'Serviteurs'",
       "'À traiter'",
       "'À propos'",
       "'Transparence financière'",
       "'Attestations annuelles'",
-      'MessagesAdminScreen',
-      'ServiteursScreen',
       'ListeNotificationsScreen',
     ]) {
       expect(recherche, isNot(contains(absent)), reason: absent);

@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import 'identite_institutionnelle_screen.dart';
 import 'mon_eglise_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Mon église et identité, écran fusionné du lot 5. Une seule
 /// entrée dans le Menu, deux sections existantes sans perte,
@@ -30,21 +31,17 @@ class _MonEgliseIdentiteScreenState extends State<MonEgliseIdentiteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: const AppBarMaquette(title: Text('Mon église')),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Présentation')),
-                ButtonSegment(value: 1, label: Text('Identité')),
-              ],
-              selected: {_section},
-              onSelectionChanged:
-                  (choix) => setState(() => _section = choix.first),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            child: SegmentsMaquette(
+              libelles: const ['Présentation', 'Identité'],
+              index: _section,
+              onChanged: (i) => setState(() => _section = i),
             ),
           ),
           Expanded(

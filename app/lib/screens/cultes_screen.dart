@@ -20,6 +20,8 @@ import 'checkin_enfants_screen.dart';
 import 'presences_screen.dart';
 import 'rapports_culte_activite_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/composants.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Demande de segment pour CultesScreen, segment cible et numéro
 /// de série. 0 Cultes, 1 Présences, 2 Enfants.
@@ -39,8 +41,9 @@ String _nomJour(int jour) {
   return (jour >= 0 && jour < noms.length) ? noms[jour] : 'Jour $jour';
 }
 
-/// Cultes, lot 4. Trois segments, Cultes, Présences, Enfants.
-/// Liste plate des cultes réels, recherche pilule, plus gris en
+/// Cultes. Trois segments, Cultes, Présences, Enfants.
+/// Carte bleue du culte affiché, liste maquette des autres
+/// cultes réels, recherche maquette, plus en
 /// haut à droite pour créer un culte, trois points pour les
 /// actions secondaires, types, événements, export et médias.
 /// Détail avec programme, modérateur et participants réels.
@@ -342,7 +345,7 @@ class _CultesScreenState extends State<CultesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -357,8 +360,8 @@ class _CultesScreenState extends State<CultesScreen> {
                   onPoints:
                       _segment == 0 ? () => _ouvrirPoints(lectureSeule) : null,
                 ),
-                const SizedBox(height: 16),
-                SegmentsEsc(
+                const SizedBox(height: 12),
+                SegmentsMaquette(
                   libelles: const ['Cultes', 'Présences', 'Enfants'],
                   index: _segment,
                   onChanged: (i) => setState(() => _segment = i),
@@ -370,7 +373,7 @@ class _CultesScreenState extends State<CultesScreen> {
             child: switch (_segment) {
               1 => ContenuPresences(demandeScanner: _demandeScanner),
               2 => const ContenuCheckinEnfants(),
-              _ => _segmentCultes(lectureSeule),
+              _ => _segmentCultes(state, lectureSeule),
             },
           ),
         ],
@@ -378,17 +381,18 @@ class _CultesScreenState extends State<CultesScreen> {
     );
   }
 
-  Widget _segmentCultes(bool lectureSeule) {
+  Widget _segmentCultes(AppState state, bool lectureSeule) {
     return RefreshIndicator(
       onRefresh: () async => _refresh(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
         children: [
-          RecherchePiluleEsc(
+          RechercheMaquette(
             controller: _rechercheController,
-            hint: 'Rechercher un culte',
+            libelleAccessible: 'Rechercher un culte',
             onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
           ),
+          const SizedBox(height: 12),
           FutureBuilder<List<Culte>>(
             future: _cultesFuture,
             builder: (context, snapshot) {
@@ -416,41 +420,96 @@ class _CultesScreenState extends State<CultesScreen> {
                       )
                       .toList();
               if (items.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: EtatVideEsc(
-                    message:
-                        tous.isEmpty
-                            ? 'Aucun culte planifié.'
-                            : 'Aucun culte ne correspond à la recherche.',
-                  ),
+                return EtatVideMaquette(
+                  message:
+                      tous.isEmpty
+                          ? 'Aucun culte planifié.'
+                          : 'Aucun culte ne correspond à la recherche.',
                 );
               }
+              final affiche = items.first;
+              final autres = items.skip(1).toList();
+              final maintenant = DateTime.now();
+              final dateAffichee = affiche.date;
+              final duJour =
+                  dateAffichee != null &&
+                  dateAffichee.year == maintenant.year &&
+                  dateAffichee.month == maintenant.month &&
+                  dateAffichee.day == maintenant.day;
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CompteLignesEsc(texte: pluriel(items.length, 'culte')),
-                  for (final culte in items)
-                    LigneValeurEsc(
-                      icone: 'church',
-                      titre: culte.titre,
-                      sousTitre: [
-                        afficherDateTimeSansDecalage(culte.dateHeure),
-                        if ((culte.lieu ?? '').isNotEmpty) culte.lieu!,
-                        if ((culte.orateur ?? '').isNotEmpty)
-                          'Conducteur : ${culte.orateur}',
-                        if ((culte.moderateur ?? '').isNotEmpty)
-                          'Modérateur : ${culte.moderateur}',
-                        if ((culte.theme ?? '').isNotEmpty) culte.theme!,
-                      ].join(' · '),
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => CulteDetailScreen(culte: culte),
-                          ),
-                        );
-                        if (mounted) _refresh();
-                      },
+                  MaquetteCarteCulte(
+                    nomEglise: state.church?.nomAffiche ?? 'e-System Church',
+                    etiquette: duJour ? 'Culte du jour' : 'Prochain culte',
+                    titre: affiche.titre,
+                    details: [
+                      afficherDateTimeSansDecalage(affiche.dateHeure),
+                      if ((affiche.theme ?? '').trim().isNotEmpty)
+                        'Thème, ${affiche.theme!.trim()}',
+                      if ((affiche.orateur ?? '').trim().isNotEmpty)
+                        'Conducteur, ${affiche.orateur!.trim()}',
+                      if ((affiche.moderateur ?? '').trim().isNotEmpty)
+                        'Modérateur, ${affiche.moderateur!.trim()}',
+                    ],
+                    pastilles: [
+                      if ((affiche.lieu ?? '').trim().isNotEmpty)
+                        MaquettePastilleCulte(
+                          icone: 'map-pin',
+                          texte: affiche.lieu!.trim(),
+                        ),
+                      const MaquettePastilleCulte(
+                        icone: 'users',
+                        texte: 'Présences ouvertes',
+                      ),
+                    ],
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CulteDetailScreen(culte: affiche),
+                        ),
+                      );
+                      if (mounted) _refresh();
+                    },
+                  ),
+                  if (autres.isNotEmpty) ...[
+                    TitreSectionMaquette(
+                      titre: 'Cultes',
+                      etiquette: pluriel(items.length, 'culte'),
+                      haut: 8,
                     ),
+                    ListeMaquette(
+                      enfants: [
+                        for (var i = 0; i < autres.length; i++)
+                          LigneMaquette(
+                            icone: 'church',
+                            titre: autres[i].titre,
+                            sousTitre: [
+                              afficherDateTimeSansDecalage(autres[i].dateHeure),
+                              if ((autres[i].lieu ?? '').isNotEmpty)
+                                autres[i].lieu!,
+                              if ((autres[i].orateur ?? '').isNotEmpty)
+                                'Conducteur, ${autres[i].orateur}',
+                              if ((autres[i].moderateur ?? '').isNotEmpty)
+                                'Modérateur, ${autres[i].moderateur}',
+                              if ((autres[i].theme ?? '').isNotEmpty)
+                                autres[i].theme!,
+                            ].join(', '),
+                            separateur: i < autres.length - 1,
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder:
+                                      (_) =>
+                                          CulteDetailScreen(culte: autres[i]),
+                                ),
+                              );
+                              if (mounted) _refresh();
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               );
             },
@@ -473,7 +532,11 @@ class _CultesScreenState extends State<CultesScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const TitreSectionEsc(titre: 'Types de cultes'),
+                  TitreSectionMaquette(
+                    titre: 'Types de cultes',
+                    etiquette: '${types.length}',
+                    haut: 8,
+                  ),
                   for (final t in types)
                     LigneValeurEsc(
                       icone: 'calendar-clock',
@@ -507,7 +570,11 @@ class _CultesScreenState extends State<CultesScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const TitreSectionEsc(titre: 'Événements spéciaux'),
+                  TitreSectionMaquette(
+                    titre: 'Événements spéciaux',
+                    etiquette: '${evenements.length}',
+                    haut: 8,
+                  ),
                   for (final e in evenements)
                     LigneValeurEsc(
                       icone: 'calendar-days',
@@ -838,7 +905,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
       body: RefreshIndicator(
         onRefresh: () async => _refresh(),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
           children: [
             BlocGrisEsc(
               enfant: Column(
@@ -889,10 +956,10 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 ],
               ),
             ),
-            const TitreSectionEsc(titre: 'Programme'),
-            RecherchePiluleEsc(
+            const SizedBox(height: 12),
+            RechercheMaquette(
               controller: _rechercheController,
-              hint: 'Rechercher un élément',
+              libelleAccessible: 'Rechercher un élément',
               onChanged:
                   (v) => setState(() => _requete = v.trim().toLowerCase()),
             ),
@@ -923,7 +990,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 if (items.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: EtatVideEsc(
+                    child: EtatVideMaquette(
                       message:
                           tous.isEmpty
                               ? 'Aucun élément dans le programme.'
@@ -933,7 +1000,11 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 }
                 return Column(
                   children: [
-                    CompteLignesEsc(texte: pluriel(items.length, 'élément')),
+                    TitreSectionMaquette(
+                      titre: 'Programme',
+                      etiquette: pluriel(items.length, 'élément'),
+                      haut: 8,
+                    ),
                     for (final item in items)
                       LigneValeurEsc(
                         titre: '${item.ordre}. ${item.titre}',
@@ -950,7 +1021,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 );
               },
             ),
-            const TitreSectionEsc(titre: 'Participants pointés'),
+            const TitreSectionMaquette(titre: 'Participants pointés', haut: 8),
             FutureBuilder<List<Presence>>(
               future: _presencesFuture,
               builder: (context, snapshot) {
@@ -965,14 +1036,16 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 }
                 final presences = snapshot.data!;
                 if (presences.isEmpty) {
-                  return const EtatVideEsc(
+                  return const EtatVideMaquette(
                     message: 'Aucun participant pointé pour ce culte.',
                   );
                 }
                 return Column(
                   children: [
-                    CompteLignesEsc(
-                      texte: pluriel(presences.length, 'participant'),
+                    TitreSectionMaquette(
+                      titre: 'Participants',
+                      etiquette: pluriel(presences.length, 'participant'),
+                      haut: 8,
                     ),
                     for (final p in presences)
                       LigneValeurEsc(
@@ -986,7 +1059,10 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 );
               },
             ),
-            const TitreSectionEsc(titre: 'Confirmations « Je serai présent »'),
+            const TitreSectionMaquette(
+              titre: 'Confirmations « Je serai présent »',
+              haut: 8,
+            ),
             FutureBuilder<RsvpListe>(
               future: _rsvpFuture,
               builder: (context, snapshot) {
@@ -1001,18 +1077,20 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
                 }
                 final rsvp = snapshot.data!;
                 if (rsvp.confirmes.isEmpty) {
-                  return const EtatVideEsc(
+                  return const EtatVideMaquette(
                     message: 'Aucune confirmation pour ce culte.',
                   );
                 }
                 return Column(
                   children: [
-                    CompteLignesEsc(
-                      texte: pluriel(
+                    TitreSectionMaquette(
+                      titre: 'Confirmés',
+                      etiquette: pluriel(
                         rsvp.total,
                         'membre confirmé',
                         'membres confirmés',
                       ),
+                      haut: 8,
                     ),
                     for (final c in rsvp.confirmes)
                       LigneValeurEsc(

@@ -110,12 +110,14 @@ void main() {
     ]) {
       expect(find.text(filtre), findsOneWidget);
     }
-    expect(find.byType(Card), findsNWidgets(2));
-    final carte = tester.widget<Card>(find.byType(Card).first);
-    expect(carte.color, PaletteEsc.blanc);
-    final forme = carte.shape! as RoundedRectangleBorder;
-    expect(forme.borderRadius, BorderRadius.circular(12));
-    expect(forme.side.color, PaletteEsc.bordure);
+    // Lignes verre maquette, plus de Card ancienne.
+    expect(find.byType(Card), findsNothing);
+    expect(find.byType(VerreMessagerie), findsNWidgets(2));
+    final verre = tester.widget<VerreMessagerie>(
+      find.byType(VerreMessagerie).first,
+    );
+    expect(verre.rayon, 16);
+    expect(find.byType(BackdropFilter), findsWidgets);
     final avatar = tester.widget<AvatarMessagerie>(
       find.byType(AvatarMessagerie).first,
     );

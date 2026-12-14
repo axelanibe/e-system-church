@@ -6,10 +6,12 @@ import '../config/icones_lucide.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import 'cartes_membres_screen.dart';
 import 'departements_screen.dart';
 import 'familles_screen.dart';
 import 'import_membres_screen.dart';
@@ -18,7 +20,8 @@ import 'member_form_screen.dart';
 import 'visiteurs_screen.dart';
 
 /// Demande de segment pour MembresScreen, segment cible et numéro
-/// de série. 0 Tous, 1 Départements, 2 Familles, 3 Cellules.
+/// de série. 0 Tous, 1 Départements, 2 Familles, 3 Cellules,
+/// 4 Impression.
 /// L'ancien onglet Check-in Enfants, 5, retombe sur Tous, le
 /// check-in va dans Cultes au lot suivant.
 typedef DemandeOngletMembres = ({int onglet, int serie});
@@ -95,12 +98,13 @@ const Map<String, String> _libellesStatuts = {
   'ancien': 'Ancien',
 };
 
-/// Membres, lot 3. Quatre segments, Tous, Départements, Familles,
-/// Cellules. Même structure mère et annexe, isolation par
-/// l'église de la session, lecture seule préservée. Check-in
-/// Enfants, Anniversaires, Cartes et Importer ne sont plus des
-/// sous onglets. Entrée Membres séparée côté église pour les
-/// cartes et l'impression, aucune fusion ici.
+/// Membres. Cinq segments, Tous, Départements, Familles,
+/// Cellules, Impression. Même structure mère et annexe, isolation
+/// par l'église de la session, lecture seule préservée.
+/// Impression montre les cartes, la sélection et l'impression,
+/// fonctions gardées. Entrée séparée côté église gardée aussi.
+/// Flottant Nouveau membre sur Tous, feuille créer, importer,
+/// visiteurs, aucune fonction perdue.
 class MembresScreen extends StatefulWidget {
   final ValueNotifier<DemandeOngletMembres?>? demandeOnglet;
 
@@ -138,7 +142,7 @@ class _MembresScreenState extends State<MembresScreen> {
   void _appliquerDemande() {
     final demande = widget.demandeOnglet?.value;
     if (demande == null) return;
-    final segment = demande.onglet.clamp(0, 3);
+    final segment = demande.onglet.clamp(0, 4);
     if (segment != _segment && mounted) {
       setState(() => _segment = segment);
     } else {
@@ -280,8 +284,9 @@ class _MembresScreenState extends State<MembresScreen> {
                     'Départements',
                     'Familles',
                     'Cellules',
+                    'Impression',
                   ],
-                  rangees: const [2, 2],
+                  rangees: const [3, 2],
                   index: _segment,
                   onChanged: (i) => setState(() => _segment = i),
                 ),
@@ -302,6 +307,7 @@ class _MembresScreenState extends State<MembresScreen> {
       1 => DepartementsSegment(donnees: chargees, onChangement: _charger),
       2 => FamillesSegment(donnees: chargees, onChangement: _charger),
       3 => CellulesSegment(donnees: chargees, onChangement: _charger),
+      4 => const CartesMembresScreen(integre: true),
       _ => _tous(state, chargees),
     };
   }
@@ -310,123 +316,120 @@ class _MembresScreenState extends State<MembresScreen> {
     final membres = _membresFiltres;
     final peutCreer =
         state.canManageMembers || (state.isAdmin && !state.lectureSeule);
-    // Aucun bouton flottant ici. Le flottant reste réservé aux
-    // contextes clairs département, famille, tribu et cellule.
-    // Créer ou importer garde une entrée écrite dans la liste.
-    return RefreshIndicator(
-      onRefresh: _charger,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
-        children: [
-          if (peutCreer)
-            ListeMaquette(
-              enfants: [
-                LigneMaquette(
-                  icone: 'user-check',
-                  titre: 'Créer ou importer un membre',
-                  separateur: false,
-                  onTap: () => _ouvrirPlus(state),
-                ),
-              ],
-            ),
-          RechercheMaquette(
-            controller: _recherche,
-            libelleAccessible: 'Rechercher un membre',
-            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
-          ),
-          const SizedBox(height: 12),
-          PaireFiltresDeroulantsMaquette<String?, String?>(
-            premier: DescripteurFiltreMaquette<String?>(
-              libelle: 'Fonction',
-              hintRecherche: 'Rechercher une fonction',
-              valeur: _filtres.fonction,
-              valeurParDefaut: null,
-              options: [
-                const OptionFiltreMaquette<String?>(
-                  valeur: null,
-                  libelle: 'Toutes',
-                ),
-                for (final fonction in _fonctionsProposees)
-                  OptionFiltreMaquette<String?>(
-                    valeur: fonction,
-                    libelle: fonction,
-                  ),
-              ],
+    // Flottant Nouveau membre, bas droite, au dessus de la pilule.
+    // Il ouvre créer, importer et visiteurs, fonctions gardées.
+    return ZoneBoutonFlottantMaquette(
+      tooltip: 'Nouveau membre',
+      visible: peutCreer,
+      onPressed: () => _ouvrirPlus(state),
+      child: RefreshIndicator(
+        onRefresh: _charger,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+          children: [
+            RechercheMaquette(
+              controller: _recherche,
+              libelleAccessible: 'Rechercher un membre',
               onChanged:
-                  (v) => setState(
-                    () =>
-                        _filtres =
-                            v == null
-                                ? _filtres.copie(effacerFonction: true)
-                                : _filtres.copie(fonction: v),
-                  ),
+                  (v) => setState(() => _requete = v.trim().toLowerCase()),
             ),
-            second: DescripteurFiltreMaquette<String?>(
-              libelle: 'Statut',
-              hintRecherche: 'Rechercher un statut',
-              valeur: _filtres.statut,
-              valeurParDefaut: null,
-              options: [
-                const OptionFiltreMaquette<String?>(
-                  valeur: null,
-                  libelle: 'Tous',
-                ),
-                for (final entree in _libellesStatuts.entries)
-                  OptionFiltreMaquette<String?>(
-                    valeur: entree.key,
-                    libelle: entree.value,
+            const SizedBox(height: 12),
+            PaireFiltresDeroulantsMaquette<String?, String?>(
+              premier: DescripteurFiltreMaquette<String?>(
+                libelle: 'Fonction',
+                hintRecherche: 'Rechercher une fonction',
+                valeur: _filtres.fonction,
+                valeurParDefaut: null,
+                options: [
+                  const OptionFiltreMaquette<String?>(
+                    valeur: null,
+                    libelle: 'Toutes',
                   ),
-              ],
-              onChanged:
-                  (v) => setState(
-                    () =>
-                        _filtres =
-                            v == null
-                                ? _filtres.copie(effacerStatut: true)
-                                : _filtres.copie(statut: v),
+                  for (final fonction in _fonctionsProposees)
+                    OptionFiltreMaquette<String?>(
+                      valeur: fonction,
+                      libelle: fonction,
+                    ),
+                ],
+                onChanged:
+                    (v) => setState(
+                      () =>
+                          _filtres =
+                              v == null
+                                  ? _filtres.copie(effacerFonction: true)
+                                  : _filtres.copie(fonction: v),
+                    ),
+              ),
+              second: DescripteurFiltreMaquette<String?>(
+                libelle: 'Statut',
+                hintRecherche: 'Rechercher un statut',
+                valeur: _filtres.statut,
+                valeurParDefaut: null,
+                options: [
+                  const OptionFiltreMaquette<String?>(
+                    valeur: null,
+                    libelle: 'Tous',
                   ),
+                  for (final entree in _libellesStatuts.entries)
+                    OptionFiltreMaquette<String?>(
+                      valeur: entree.key,
+                      libelle: entree.value,
+                    ),
+                ],
+                onChanged:
+                    (v) => setState(
+                      () =>
+                          _filtres =
+                              v == null
+                                  ? _filtres.copie(effacerStatut: true)
+                                  : _filtres.copie(statut: v),
+                    ),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          FiltreDeroulantMaquette<bool>(
-            descripteur: DescripteurFiltreMaquette<bool>(
-              libelle: 'Anniversaire',
-              hintRecherche: 'Rechercher un anniversaire',
-              valeur: _filtres.anniversaireDuMois,
-              valeurParDefaut: false,
-              options: const [
-                OptionFiltreMaquette<bool>(valeur: false, libelle: 'Tous'),
-                OptionFiltreMaquette<bool>(
-                  valeur: true,
-                  libelle: 'Anniversaires du mois',
-                ),
-              ],
-              onChanged:
-                  (v) => setState(
-                    () => _filtres = _filtres.copie(anniversaireDuMois: v),
+            const SizedBox(height: 8),
+            FiltreDeroulantMaquette<bool>(
+              descripteur: DescripteurFiltreMaquette<bool>(
+                libelle: 'Anniversaire',
+                hintRecherche: 'Rechercher un anniversaire',
+                valeur: _filtres.anniversaireDuMois,
+                valeurParDefaut: false,
+                options: const [
+                  OptionFiltreMaquette<bool>(valeur: false, libelle: 'Tous'),
+                  OptionFiltreMaquette<bool>(
+                    valeur: true,
+                    libelle: 'Anniversaires du mois',
                   ),
+                ],
+                onChanged:
+                    (v) => setState(
+                      () => _filtres = _filtres.copie(anniversaireDuMois: v),
+                    ),
+              ),
             ),
-          ),
-          TitreSectionMaquette(
-            titre: 'Membres',
-            etiquette: pluriel(membres.length, 'membre'),
-            haut: 8,
-          ),
-          if (membres.isEmpty)
-            EtatVideMaquette(
-              message:
-                  donnees.membres.isEmpty
-                      ? 'Aucun membre enregistré.'
-                      : 'Aucun membre ne correspond à la recherche.',
-            )
-          else
-            ListeMaquette(
-              enfants: [
-                for (var i = 0; i < membres.length; i++)
-                  _ligneMembre(membres[i], separateur: i < membres.length - 1),
-              ],
+            TitreSectionMaquette(
+              titre: 'Membres',
+              etiquette: pluriel(membres.length, 'membre'),
+              haut: 8,
             ),
-        ],
+            if (membres.isEmpty)
+              EtatVideMaquette(
+                message:
+                    donnees.membres.isEmpty
+                        ? 'Aucun membre enregistré.'
+                        : 'Aucun membre ne correspond à la recherche.',
+              )
+            else
+              ListeMaquette(
+                enfants: [
+                  for (var i = 0; i < membres.length; i++)
+                    _ligneMembre(
+                      membres[i],
+                      separateur: i < membres.length - 1,
+                    ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

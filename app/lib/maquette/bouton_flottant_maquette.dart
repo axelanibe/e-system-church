@@ -5,8 +5,9 @@ import '../config/icones_lucide.dart';
 
 /// Petit bouton flottant bas droite de la maquette exacte.
 ///
-/// Rond bleu de 52 px, au dessus de la pilule du bas, toujours
-/// visible pendant le défilement. Créer avec le plus,
+/// Pilule bleue de 52 px de haut, libellé visible, au dessus de
+/// la pilule du bas, toujours visible pendant le défilement.
+/// Largeur bornée à l'écran, libellé sur une ligne. Créer avec le plus,
 /// enregistrer avec la coche. Il remplace les boutons actuels
 /// de création et d'enregistrement des écrans concernés.
 ///
@@ -41,7 +42,10 @@ class BoutonFlottantMaquette extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
+              constraints: BoxConstraints(
+                minHeight: 52,
+                maxWidth: MediaQuery.sizeOf(context).width - 30,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -52,13 +56,17 @@ class BoutonFlottantMaquette extends StatelessWidget {
                     couleur: PaletteEsc.blanc,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    tooltip,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.blanc,
+                  Flexible(
+                    child: Text(
+                      tooltip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.blanc,
+                      ),
                     ),
                   ),
                 ],

@@ -14,6 +14,8 @@ import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'langue_donnees_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../widgets/cartes_paiement_section.dart';
+import 'fonctions_replacees_screen.dart';
 
 /// Paramètres du fidèle : profil modifiable réel (nom, e-mail,
 /// téléphone, lot 7), langue, taille du texte, mot de passe,
@@ -68,7 +70,7 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Paramètres')),
+      appBar: const AppBarMaquette(title: Text('Réglages')),
       body: FutureBuilder<FideleProfil>(
         future: _future,
         builder: (context, snapshot) {
@@ -90,7 +92,7 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
             children: [
-              const TitreListeEsc(titre: 'Paramètres'),
+              const TitreListeEsc(titre: 'Réglages'),
               const TitreSectionEsc(titre: 'Mon profil'),
               LignePlateEsc(
                 icone: 'user',
@@ -132,6 +134,41 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                       _future = context.read<AppState>().api.getMoi();
                     });
                   }
+                },
+              ),
+              const TitreSectionEsc(titre: 'Paiement et carte'),
+              LignePlateEsc(
+                icone: 'credit-card',
+                titre: 'Carte de paiement',
+                sousTitre: 'Quatre derniers chiffres seulement',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder:
+                          (_) => const Scaffold(
+                            appBar: AppBarMaquette(
+                              title: Text('Carte de paiement'),
+                            ),
+                            body: SingleChildScrollView(
+                              padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                              child: CartesPaiementSection(),
+                            ),
+                          ),
+                    ),
+                  );
+                },
+              ),
+              LignePlateEsc(
+                icone: 'wallet',
+                titre: 'Carte portefeuille',
+                sousTitre: 'Ma carte dans le portefeuille',
+                separateur: false,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CartePortefeuilleScreen(),
+                    ),
+                  );
                 },
               ),
               const TitreSectionEsc(titre: 'Sécurité'),

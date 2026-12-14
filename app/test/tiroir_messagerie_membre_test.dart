@@ -157,12 +157,14 @@ void main() {
       ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
+      // Prière, Chaîne de prière et Mes cotisations sont des
+      // entrées du Menu actuel, chacune une seule fois.
+      for (final present in ['Prière', 'Chaîne de prière', 'Mes cotisations']) {
+        expect(find.text(present), findsOneWidget, reason: present);
+      }
       for (final absent in [
         'À traiter',
-        'Prière',
-        'Mes cotisations',
         'Prendre rendez-vous',
-        'Chaîne de prière',
         'Transparence financière',
         'À propos',
       ]) {

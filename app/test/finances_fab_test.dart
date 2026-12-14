@@ -43,17 +43,14 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    for (final libelle in [
-      'Vue',
-      'Cotisations',
-      'Caisse',
-      'Dépenses',
-      'SYCEBNL',
-    ]) {
+    await tester.pumpAndSettle();
+    for (final libelle in ['Historique', 'Caisse', 'Dépenses', 'Rapports']) {
       expect(find.text(libelle), findsWidgets, reason: libelle);
       final rect = tester.getRect(find.text(libelle).first);
       expect(rect.right, lessThanOrEqualTo(390), reason: libelle);
     }
+    await tester.tap(find.text('Historique'));
+    await tester.pumpAndSettle();
     expect(find.text('Type'), findsOneWidget);
     expect(find.text('Mois / Année'), findsOneWidget);
     expect(find.textContaining('Contributions ·'), findsOneWidget);

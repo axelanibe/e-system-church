@@ -204,7 +204,8 @@ void main() {
     expect(find.byTooltip('Messagerie'), findsNothing);
     expect(find.byTooltip('Scanner'), findsNothing);
     expect(find.byTooltip('Notifications'), findsOneWidget);
-    expect(find.byTooltip('Rendez-vous'), findsOneWidget);
+    // Rendez-vous vit dans le Menu, pas en en-tête fidèle.
+    expect(find.byTooltip('Rendez-vous'), findsNothing);
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
@@ -240,6 +241,7 @@ void main() {
     );
     expect(groupesMembre.map((g) => g.titre), [
       'Vie de l’église',
+      'Étude',
       'Mon espace',
     ]);
     expect(find.text('Menu'), findsOneWidget);

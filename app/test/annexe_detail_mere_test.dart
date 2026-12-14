@@ -188,7 +188,7 @@ void main() {
     await tester.tap(find.text('Finances'));
     await tester.pumpAndSettle();
     expect(find.text('Dîmes'), findsOneWidget);
-    expect(find.text('10 000 FCFA'), findsOneWidget);
+    expect(find.text('10 000 FCFA'), findsNWidgets(2));
     expect(find.text('Offrandes'), findsOneWidget);
     await tester.tap(find.text('Membres').first);
     await tester.pumpAndSettle();

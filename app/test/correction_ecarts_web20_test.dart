@@ -156,7 +156,7 @@ void main() {
       expect(find.text('Mes annexes'), findsWidgets);
       expect(find.text('Mon réseau'), findsNothing);
       expect(find.text('Transfert inter-annexes'), findsNothing);
-      expect(find.text('Code de tutelle'), findsNothing);
+      expect(find.text('Code de tutelle'), findsOneWidget);
       expect(find.text('Alertes des annexes'), findsNothing);
       expect(find.text('Nouvelle annexe'), findsOneWidget);
       expect(find.text('Créer une sous-église'), findsNothing);

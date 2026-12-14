@@ -8,6 +8,7 @@ import '../config/app_theme.dart';
 import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
@@ -137,29 +138,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     );
   }
 
-  Widget _ligne(String label, String valeur, {bool gras = false}) {
-    final style = TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 15,
-      fontWeight: gras ? FontWeight.bold : FontWeight.normal,
-      color: PaletteEsc.texte,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          const SizedBox(width: 12),
-          NomUneLigne(
-            texte: valeur,
-            alignment: Alignment.centerRight,
-            style: style,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _etat({
     required String id,
     required String titre,
@@ -171,12 +149,24 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TitreSectionEsc(titre: titre),
-        for (final (label, valeur) in resume) _ligne(label, valeur, gras: true),
-        if (visible) ...[
-          const Divider(height: 17, thickness: 1, color: PaletteEsc.surface),
-          for (final (label, valeur) in detail) _ligne(label, valeur),
-        ],
+        TitreSectionMaquette(titre: titre, haut: 8),
+        ListeMaquette(
+          enfants: [
+            for (var i = 0; i < resume.length; i++)
+              LigneMaquette(
+                titre: resume[i].$1,
+                valeur: resume[i].$2,
+                separateur: i < resume.length - 1 || visible,
+              ),
+            if (visible)
+              for (var i = 0; i < detail.length; i++)
+                LigneMaquette(
+                  titre: detail[i].$1,
+                  valeur: detail[i].$2.isEmpty ? null : detail[i].$2,
+                  separateur: i < detail.length - 1,
+                ),
+          ],
+        ),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -215,7 +205,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
             children: [
               Builder(
                 builder: (context) {
@@ -223,7 +213,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                   return RapportVerrouilleMaquette(paysIso: eglise?.paysIso);
                 },
               ),
-              const TitreSectionEsc(titre: 'Dépôt et registres'),
+              const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
               LigneValeurEsc(
                 icone: 'send',
                 titre: 'Dépôt SYCEBNL',
@@ -237,7 +227,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 separateur: false,
                 onTap: () => _ouvrir(const RegistresSycebnlScreen()),
               ),
-              const TitreSectionEsc(titre: 'États financiers'),
+              const TitreSectionMaquette(titre: 'États financiers', haut: 8),
               TextField(
                 controller: _anneeController,
                 keyboardType: TextInputType.number,
@@ -245,7 +235,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 decoration: const InputDecoration(labelText: 'Année'),
               ),
               if (etats != null) ...[
-                const TitreSectionEsc(titre: 'États'),
+                const TitreSectionMaquette(titre: 'États', haut: 8),
                 BoutonSecondaireEsc(
                   label: 'Exporter en Excel',
                   onPressed: _exporterExcel,

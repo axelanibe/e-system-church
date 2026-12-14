@@ -286,9 +286,9 @@ class _BoutonFace extends StatelessWidget {
   }
 }
 
-/// Verso de la carte, blanc sobre, données réelles seulement.
-/// Aucune date d'expiration n'est fournie par le serveur, la
-/// carte le dit honnêtement, sans rappel inventé.
+/// Verso de la carte, maquette. Coordonnées réelles de l'église
+/// et du membre, renvoyées par GET /moi/carte. Une coordonnée
+/// absente ne s'affiche pas, rien n'est inventé.
 class _VersoCarte extends StatelessWidget {
   final MaCarte carte;
   final String qrData;
@@ -298,12 +298,26 @@ class _VersoCarte extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final membre = carte.member;
+    final eglise = carte.church;
+    final lieu = [
+      eglise.commune,
+      eglise.city,
+      eglise.country,
+    ].where((v) => v != null && v.trim().isNotEmpty).join(', ');
+    Widget ligne(String titre, String? valeur) {
+      if (valeur == null || valeur.trim().isEmpty) {
+        return const SizedBox.shrink();
+      }
+      return LignePlateEsc(titre: titre, sousTitre: valeur.trim());
+    }
+
     return Container(
+      key: const Key('carte-verso-coordonnees'),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: PaletteEsc.blanc,
         border: Border.all(color: PaletteEsc.bordure),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -330,8 +344,17 @@ class _VersoCarte extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          LignePlateEsc(titre: 'Matricule', sousTitre: membre.matricule),
-          LignePlateEsc(titre: 'Église', sousTitre: carte.church.name),
+          ligne('Matricule', membre.matricule),
+          ligne('Téléphone', membre.phone),
+          ligne('Courriel', membre.email),
+          const SizedBox(height: 8),
+          const TitreSectionEsc(titre: 'Mon église'),
+          ligne('Église', eglise.name),
+          ligne('Code église', eglise.code),
+          ligne('Adresse', lieu),
+          ligne('Téléphone de l’église', eglise.phone),
+          ligne('Courriel de l’église', eglise.email),
+          ligne('Code de vérification', qrData),
         ],
       ),
     );

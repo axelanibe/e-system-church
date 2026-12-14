@@ -306,8 +306,10 @@ void main() {
       expect(find.text('GD-001 · Église mère'), findsOneWidget);
       expect(find.byType(QrImageView), findsOneWidget);
       expect(find.textContaining('GD-PLAT:GD-001'), findsOneWidget);
-      expect(find.text('Église'), findsOneWidget);
+      expect(find.text('Carte de membre'), findsOneWidget);
       expect(find.text('Grâce Divine — Plateau'), findsOneWidget);
+      expect(find.text('Code église'), findsOneWidget);
+      expect(find.text('GD-PLAT'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

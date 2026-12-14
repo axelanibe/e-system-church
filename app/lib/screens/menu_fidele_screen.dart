@@ -7,6 +7,16 @@ import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import 'assistant_fidele_screen.dart';
+import 'carte_fidele_screen.dart';
+import 'chaine_priere_screen.dart';
+import 'cotisations_screen.dart';
+import 'journal_screen.dart';
+import 'mon_eglise_screen.dart';
+import 'notes_predication_screen.dart';
+import 'prieres_screen.dart';
+import 'quiz_biblique_screen.dart';
+import 'recherche_globale_screen.dart';
+import 'rendez_vous_screen.dart';
 import 'calendrier_annuel_screen.dart';
 import 'camps_fidele_screen.dart';
 import 'ecole_biblique_screen.dart';
@@ -66,6 +76,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     required String? photoUrl,
     required String? matricule,
     required String? code,
+    required String? nomEglise,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -90,6 +101,16 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                         couleur: MaquetteTokens.blanc,
                       ),
                     ),
+                    if (nomEglise != null && nomEglise.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      MaquetteNomUneLigne(
+                        texte: nomEglise,
+                        style: MaquetteTokens.texte(
+                          taille: 12.5,
+                          couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 3),
                     Wrap(
                       spacing: 14,
@@ -150,6 +171,13 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
                   matricule: matricule,
                   code: profil?.church.code ?? state.church?.code,
+                  nomEglise: profil?.church.name ?? state.church?.name,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: MaquetteRecherche(
+                    onTap: () => _ouvrir(const RechercheGlobaleScreen()),
+                  ),
                 ),
                 MaquetteGroupeMenu(
                   icone: 'church',
@@ -176,12 +204,47 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       'Témoignages',
                       const TemoignagesScreen(),
                     ),
+                    _ligne('flame', 'Prière', const PrieresScreen()),
+                    _ligne(
+                      'users-round',
+                      'Chaîne de prière',
+                      const ChainePriereScreen(),
+                    ),
+                    _ligne('church', 'Mon église', const MonEgliseScreen()),
+                  ],
+                ),
+                MaquetteGroupeMenu(
+                  icone: 'book-open',
+                  titre: 'Étude',
+                  lignes: [
+                    _ligne(
+                      'book-open',
+                      'Quiz biblique',
+                      const QuizBibliqueScreen(),
+                    ),
+                    _ligne(
+                      'note',
+                      'Notes de prédication',
+                      const NotesPredicationScreen(),
+                    ),
+                    _ligne('book', 'Journal', const JournalScreen()),
                   ],
                 ),
                 MaquetteGroupeMenu(
                   icone: 'wallet',
                   titre: 'Mon espace',
                   lignes: [
+                    _ligne('id-card', 'Ma carte', const CarteFideleScreen()),
+                    _ligne(
+                      'wallet',
+                      'Mes cotisations',
+                      const CotisationsScreen(),
+                    ),
+                    _ligne(
+                      'calendar-check',
+                      'Rendez-vous',
+                      const RendezVousScreen(),
+                    ),
                     _ligne(
                       'heart',
                       'Offrir l’abonnement',

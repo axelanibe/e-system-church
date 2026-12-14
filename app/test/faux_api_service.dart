@@ -2791,29 +2791,47 @@ class FauxApiService implements ApiService {
     );
   }
 
+  /// Codes de tutelle de la démo, avec état pour les tests du lot
+  /// plateforme annexe. Génération, liste et annulation réelles.
+  final List<CodeTutelle> codesTutelleTest = [];
+
   @override
   Future<List<CodeTutelle>> getCodesTutelle() async {
     await _latence();
     _requireAuth();
-    return const [];
+    return List.of(codesTutelleTest);
   }
 
   @override
   Future<CodeTutelle> createCodeTutelle() async {
     await _latence();
     _requireAuth();
-    return CodeTutelle(
+    final numero = (codesTutelleTest.length + 1).toString().padLeft(2, '0');
+    final code = CodeTutelle(
       id: _nextId('code'),
-      code: 'ESC-T-DEMO01',
+      code: 'ESC-T-DEMO$numero',
       status: 'actif',
       createdAt: DateTime.now(),
     );
+    codesTutelleTest.insert(0, code);
+    return code;
   }
 
   @override
   Future<void> annulerCodeTutelle(String id) async {
     await _latence();
     _requireAuth();
+    for (var i = 0; i < codesTutelleTest.length; i++) {
+      final code = codesTutelleTest[i];
+      if (code.id == id) {
+        codesTutelleTest[i] = CodeTutelle(
+          id: code.id,
+          code: code.code,
+          status: 'annule',
+          createdAt: code.createdAt,
+        );
+      }
+    }
   }
 
   @override

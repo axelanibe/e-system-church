@@ -16,6 +16,11 @@ import 'common_widgets.dart';
 /// la fiche membre, par la page Carte seule et par l'impression
 /// des cartes.
 class CarteMembreVisuelle extends StatelessWidget {
+  /// Bleu profond du recto fidèle, maquette. Le QR reste noir
+  /// sur blanc, lisible par le scanner.
+  static const Color bleuProfond = Color(0xFF0B2A5B);
+  static const Color bleuProfondClair = Color(0xFF1463CC);
+
   final Member member;
   final String qrData;
 
@@ -252,168 +257,198 @@ class CarteMembreVisuelle extends StatelessWidget {
     );
   }
 
-  /// Format pass vertical centré (maquette de refonte) : tête en
-  /// dégradé avec avatar, nom et matricule, lignes d'église, QR
-  /// haute définition sur fond blanc, code de vérification. Même
-  /// QR réel que la carte horizontale (code:matricule).
+  /// Recto fidèle, maquette. Bleu profond plein, logo et nom de
+  /// l'église, photo, nom une ligne, matricule, lignes réelles,
+  /// QR noir sur tuile blanche, code de vérification en blanc.
   Widget _passVertical(
     BuildContext context,
     String? nomEglise,
     String? codeEglise,
   ) {
     final church = context.read<AppState>().church;
+    const blancDoux = Color(0xFFD6E4F8);
     return Container(
+      key: const Key('carte-recto-bleu-profond'),
       decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [bleuProfond, bleuProfondClair],
+        ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: PaletteEsc.bordure),
         boxShadow: [
           BoxShadow(
-            color: PaletteEsc.texte.withValues(alpha: 0.08),
+            color: bleuProfond.withValues(alpha: 0.32),
             blurRadius: 36,
             offset: const Offset(0, 18),
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-            clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(color: PaletteEsc.blanc),
-            child: Stack(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
               children: [
-                Column(
-                  children: [
-                    const Text(
-                      'ESC',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: PaletteEsc.bordure),
-                        color: PaletteEsc.boutonSecondaire,
-                        image:
-                            member.photoUrl != null
-                                ? DecorationImage(
-                                  image: NetworkImage(member.photoUrl!),
-                                  fit: BoxFit.cover,
-                                )
-                                : null,
-                      ),
-                      alignment: Alignment.center,
-                      child:
-                          member.photoUrl == null
-                              ? Text(
-                                _initiales(member.fullName),
-                                style: const TextStyle(
-                                  fontSize: 19,
-                                  color: PaletteEsc.texte,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                              : null,
-                    ),
-                    const SizedBox(height: 9),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        member.fullName,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          color: PaletteEsc.texte,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ),
-                    const Text(
-                      'Tu es un don de Dieu',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${member.matricule}'
-                      '${church?.isMere == true ? ' · Église mère' : ''}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: PaletteEsc.texteSecondaire,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            child: Column(
-              children: [
-                if (nomEglise != null) _lignePass(context, 'Église', nomEglise),
-                if (codeEglise != null && codeEglise.isNotEmpty)
-                  _lignePass(context, 'Code église', codeEglise),
-                if (member.createdAt != null)
-                  _lignePass(
-                    context,
-                    'Membre depuis',
-                    formatDate(member.createdAt),
-                  ),
-                const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     color: PaletteEsc.blanc,
-                    border: Border.all(color: PaletteEsc.bordure),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(11),
                   ),
-                  child: QrImageView(
-                    data: qrData,
-                    version: QrVersions.auto,
-                    size: 196,
-                    backgroundColor: PaletteEsc.blanc,
-                    eyeStyle: const QrEyeStyle(
-                      eyeShape: QrEyeShape.square,
-                      color: PaletteEsc.texte,
-                    ),
-                    dataModuleStyle: const QrDataModuleStyle(
-                      dataModuleShape: QrDataModuleShape.square,
-                      color: PaletteEsc.texte,
-                    ),
+                  child: Image.asset(
+                    'assets/logo-e-system-pro-transparent.png',
+                    fit: BoxFit.contain,
+                    errorBuilder:
+                        (context, error, trace) => const Center(
+                          child: Text(
+                            'ESC',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: bleuProfond,
+                            ),
+                          ),
+                        ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Code de vérification\n$qrData',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: PaletteEsc.texteSecondaire,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          nomEglise ?? 'e-System Church',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'Carte de membre',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          color: blancDoux,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: PaletteEsc.blanc, width: 2.5),
+                color: PaletteEsc.blanc.withValues(alpha: 0.16),
+                image:
+                    member.photoUrl != null
+                        ? DecorationImage(
+                          image: NetworkImage(member.photoUrl!),
+                          fit: BoxFit.cover,
+                        )
+                        : null,
+              ),
+              alignment: Alignment.center,
+              child:
+                  member.photoUrl == null
+                      ? Text(
+                        _initiales(member.fullName),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 23,
+                          color: PaletteEsc.blanc,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      )
+                      : null,
+            ),
+            const SizedBox(height: 12),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                member.fullName,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  color: PaletteEsc.blanc,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 20,
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '${member.matricule}'
+              '${church?.isMere == true ? ' · Église mère' : ''}',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                color: blancDoux,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (codeEglise != null && codeEglise.isNotEmpty)
+              _lignePass(context, 'Code église', codeEglise),
+            if (member.createdAt != null)
+              _lignePass(
+                context,
+                'Membre depuis',
+                formatDate(member.createdAt),
+              ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: QrImageView(
+                data: qrData,
+                version: QrVersions.auto,
+                size: 188,
+                backgroundColor: PaletteEsc.blanc,
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square,
+                  color: PaletteEsc.texte,
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: PaletteEsc.texte,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Code de vérification\n$qrData',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                color: blancDoux,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -427,7 +462,7 @@ class CarteMembreVisuelle extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: PaletteEsc.texteSecondaire,
+              color: const Color(0xFFD6E4F8),
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -440,7 +475,7 @@ class CarteMembreVisuelle extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: PaletteEsc.texte,
+                color: PaletteEsc.blanc,
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
               ),

@@ -344,6 +344,18 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               color: PaletteEsc.texteSecondaire,
             ),
           ),
+          if (quota.packsOctets > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Base ${tailleAudioLisible(quota.baseOctets)}, '
+              'packs ${tailleAudioLisible(quota.packsOctets)}.',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ],
           if (quota.alerte80) ...[
             const SizedBox(height: 8),
             const Text(
@@ -394,6 +406,59 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                 ),
               ),
             ),
+          if (admin && quota.cataloguePacks.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Packs d’espace',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: PaletteEsc.texte,
+              ),
+            ),
+            for (final pack in quota.cataloguePacks)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pack ${pack.tailleGo} Go',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: PaletteEsc.texte,
+                            ),
+                          ),
+                          Text(
+                            pack.prixLisible,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          _actionEnCours ? null : () => _commanderPack(pack),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        foregroundColor: PaletteEsc.bleu,
+                      ),
+                      child: const Text('Choisir'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (quota.detailEglises.length > 1) ...[
             const SizedBox(height: 16),
             const Text(
@@ -439,6 +504,52 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
         ],
       ),
     );
+  }
+
+  /// Commande d'un pack d'espace, admin de la mère. Le total se
+  /// fige au paiement, tout changement exige un nouveau paiement.
+  /// La commande part en attente de paiement, rien n'est débité ici.
+  Future<void> _commanderPack(PackCatalogue pack) async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(
+              'Pack ${pack.tailleGo} Go',
+              style: const TextStyle(fontSize: 17),
+            ),
+            content: Text(
+              '${pack.prixLisible}. Le total se fige au paiement. '
+              'Tout changement exige un nouveau paiement.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Commander'),
+              ),
+            ],
+          ),
+    );
+    if (confirmer != true || !mounted) return;
+    setState(() => _actionEnCours = true);
+    try {
+      await context.read<AppState>().api.commanderPackAudio(pack.tailleGo);
+      if (mounted) {
+        showSuccess(
+          context,
+          'Pack ${pack.tailleGo} Go en attente de paiement.',
+        );
+      }
+      _recharger();
+    } catch (erreur) {
+      if (mounted) showApiError(context, erreur);
+    } finally {
+      if (mounted) setState(() => _actionEnCours = false);
+    }
   }
 
   Future<void> _poserLimite(EglisePoolDetail eglise) async {

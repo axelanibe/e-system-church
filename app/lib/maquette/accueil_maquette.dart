@@ -11,7 +11,7 @@ import '../screens/cartes_membres_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/cultes_screen.dart';
 import '../screens/diffuser_annonce_dialog.dart';
-import '../screens/enfants_screen.dart';
+import '../screens/departements_screen.dart';
 import '../screens/member_form_screen.dart';
 import '../screens/pastoral_screen.dart';
 import '../screens/rendez_vous_admin_screen.dart';
@@ -452,7 +452,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       _ActionAccueil(
                         icone: 'baby',
                         libelle: 'Écodim',
-                        onTap: () => _ouvrir(const EnfantsScreen()),
+                        onTap: () => _ouvrir(const DepartementsScreen()),
                       ),
                       _ActionAccueil(
                         icone: 'hand-coins',

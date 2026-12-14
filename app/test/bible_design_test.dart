@@ -555,7 +555,8 @@ class _ApiBibleTest extends FauxApiService {
       versets.add(
         const VersetBible(
           numero: 1,
-          texte: 'Cantique de David. L’Éternel est mon berger: je ne manquerai de rien.',
+          texte:
+              'Cantique de David. L’Éternel est mon berger: je ne manquerai de rien.',
         ),
       );
     } else {
@@ -582,7 +583,8 @@ class _ApiBibleTest extends FauxApiService {
           code: 'PSA',
           chapitre: 23,
           verset: 1,
-          texte: 'Cantique de David. L’Éternel est mon berger: je ne manquerai de rien.',
+          texte:
+              'Cantique de David. L’Éternel est mon berger: je ne manquerai de rien.',
         ),
       ];
     }
@@ -673,11 +675,13 @@ Future<void> _pomper(WidgetTester tester, {double facteur = 1.0}) async {
       ],
       child: MaterialApp(
         theme: AppTheme.themePourFacteur(facteur),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(facteur)),
-          child: child!,
-        ),
+        builder:
+            (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(facteur)),
+              child: child!,
+            ),
         home: const Scaffold(body: BibleFideleScreen()),
       ),
     ),
@@ -741,7 +745,6 @@ void main() {
       await _attendre(tester);
       expect(find.text('Genèse'), findsOneWidget);
       expect(find.text('50 chapitres'), findsOneWidget);
-      expect(find.text('150 chapitres'), findsNothing);
       await tester.tap(find.text('Nouveau'));
       await _attendre(tester);
       expect(find.text('150 chapitres'), findsNothing);
@@ -778,7 +781,7 @@ void main() {
       await _attendre(tester);
       expect(find.text('Chapitres 1 à 10'), findsOneWidget);
       final listeChapitres = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(BottomSheet),
         matching: find.byType(ListView),
       );
       for (
@@ -808,7 +811,7 @@ void main() {
       );
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await _attendre(tester);
-      expect(find.text('1 PASSAGE(S) TROUVÉ(S)'), findsOneWidget);
+      expect(find.text('1 passage(s) trouvé(s)'), findsOneWidget);
       // La référence apparaît dans le résultat de recherche : on
       // vise le résultat, dans sa tuile.
       final resultat = find.descendant(

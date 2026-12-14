@@ -368,9 +368,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       _sansHamburgerNiFlottant();
-      expect(find.text('Assistant'), findsOneWidget);
       expect(find.text('Prendre rendez-vous'), findsNothing);
       expect(find.text('Notes'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Assistant'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Assistant'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Se déconnecter'),
         300,
@@ -384,8 +389,8 @@ void main() {
     });
   });
 
-  group('Carte fidèle blanche', () {
-    testWidgets('ESC bleu et mention grise, nom entier', (tester) async {
+  group('Carte fidèle bleu profond', () {
+    testWidgets('recto bleu profond, nom entier une ligne', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -412,13 +417,17 @@ void main() {
           ),
         ),
       );
-      expect(find.text('ESC'), findsOneWidget);
-      expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-      expect(find.text('Awa Koné Exemple Au Nom Long'), findsOneWidget);
-      final esc = tester.widget<Text>(find.text('ESC'));
-      expect(esc.style?.color, PaletteEsc.bleu);
-      final mention = tester.widget<Text>(find.text('Tu es un don de Dieu'));
-      expect(mention.style?.color, PaletteEsc.texteSecondaire);
+      expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
+      expect(find.text('Carte de membre'), findsOneWidget);
+      expect(find.text('Église Exemple Mère Au Nom Très Long'), findsOneWidget);
+      final nom = tester.widget<Text>(
+        find.text('Awa Koné Exemple Au Nom Long'),
+      );
+      expect(nom.maxLines, 1);
+      expect(nom.style?.color, PaletteEsc.blanc);
+      expect(find.text('GD-001 · Église mère'), findsOneWidget);
+      expect(find.text('Code église'), findsOneWidget);
+      expect(find.text('ESC-0001'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

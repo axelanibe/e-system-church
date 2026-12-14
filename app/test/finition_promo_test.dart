@@ -58,10 +58,10 @@ void main() {
     await tester.tap(find.text('Appliquer'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.textContaining('LANCEMENT ·'), findsOneWidget);
+    expect(find.textContaining('LANCEMENT,'), findsOneWidget);
     await tester.tap(find.byKey(const Key('retirer-promo')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('LANCEMENT ·'), findsNothing);
+    expect(find.textContaining('LANCEMENT,'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

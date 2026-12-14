@@ -114,9 +114,10 @@ class PastilleStatutEsc extends StatelessWidget {
   }
 }
 
-/// Ligne plate avec valeur à droite. Titre entier sur une ligne,
-/// sous titre gris facultatif, valeur noire à droite, pastille de
-/// statut facultative, séparateur fin en bas.
+/// Ligne valeur en carte maquette. Carte blanche, rayon 16,
+/// cercle surface, icône bleue, titre 15,5, sous titre 13,
+/// valeur à droite, pastille de statut facultative.
+/// Aucun carré ancien, aucune ligne plate sur fond gris.
 class LigneValeurEsc extends StatelessWidget {
   final String? icone;
   final String titre;
@@ -141,93 +142,105 @@ class LigneValeurEsc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Material(
-          color: PaletteEsc.blanc,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              color: Colors.transparent,
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Row(
-                children: [
-                  if (icone != null) ...[
-                    IconeLucide(
-                      nom: icone!,
-                      taille: 24,
-                      couleur: PaletteEsc.texteSecondaire,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              children: [
+                if (icone != null) ...[
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: PaletteEsc.surface,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 16),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        NomUneLigne(
-                          texte: titre,
+                    child: Center(
+                      child: IconeLucide(
+                        nom: icone!,
+                        taille: 22,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        titre,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.28,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                      if (sousTitre != null && sousTitre!.trim().isNotEmpty)
+                        Text(
+                          sousTitre!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 16,
-                            color: PaletteEsc.texte,
+                            fontSize: 13,
+                            height: 1.28,
+                            color: PaletteEsc.texteSecondaire,
                           ),
                         ),
-                        if (sousTitre != null)
-                          Text(
-                            sousTitre!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                    ],
+                  ),
+                ),
+                if (valeur != null || statut != null) ...[
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (valeur != null)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          child: NomUneLigne(
+                            texte: valeur!,
+                            alignment: Alignment.centerRight,
                             style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 14,
-                              color: PaletteEsc.texteSecondaire,
+                              fontWeight: FontWeight.w700,
+                              color: PaletteEsc.texte,
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                      if (valeur != null && statut != null)
+                        const SizedBox(height: 4),
+                      if (statut != null)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
+                          child: PastilleStatutEsc(
+                            libelle: statut!,
+                            alerte: statutAlerte,
+                          ),
+                        ),
+                    ],
                   ),
-                  if (valeur != null || statut != null) ...[
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (valeur != null)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 140),
-                            child: NomUneLigne(
-                              texte: valeur!,
-                              alignment: Alignment.centerRight,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: PaletteEsc.texte,
-                              ),
-                            ),
-                          ),
-                        if (valeur != null && statut != null)
-                          const SizedBox(height: 4),
-                        if (statut != null)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 120),
-                            child: PastilleStatutEsc(
-                              libelle: statut!,
-                              alerte: statutAlerte,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
-        if (separateur)
-          const Divider(height: 1, thickness: 1, color: PaletteEsc.surface),
-      ],
+      ),
     );
   }
 }

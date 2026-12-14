@@ -257,9 +257,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('conversation : bandeau de modération, bulles rayon 16', (
-      tester,
-    ) async {
+    testWidgets('conversation : sans bandeau, bulles rayon 16', (tester) async {
       final api = FauxApiService();
       late ConversationMessagerie conversation;
       await tester.runAsync(() async {
@@ -296,7 +294,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Shalom, bienvenue !'), findsOneWidget);
-      expect(find.text('Échanges modérés par la structure'), findsOneWidget);
+      // Bandeau retiré, maquette actuelle. Aucune écriture superflue.
+      expect(find.text('Échanges modérés par la structure'), findsNothing);
       expect(
         find.byWidgetPredicate((w) {
           if (w is! Container) return false;

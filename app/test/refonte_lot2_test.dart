@@ -238,7 +238,7 @@ void main() {
 
     expect(find.text('ESC'), findsNothing);
     expect(find.text('e-System Church'), findsOneWidget);
-    expect(find.text('L’église sans frontières'), findsOneWidget);
+    expect(find.text('L’église sans frontière'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Créer une église'), findsOneWidget);
     expect(find.text('Rejoindre avec un code'), findsOneWidget);
@@ -291,6 +291,12 @@ void main() {
     expect(code.textAlign, TextAlign.center);
     expect(code.style?.fontSize, 24);
     expect(code.style?.letterSpacing, 4);
+    expect(find.textContaining('Étape 1 sur 2'), findsOneWidget);
+    expect(find.text('Ton nom'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
+    await tester.tap(find.text('Continuer'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Étape 2 sur 2'), findsOneWidget);
     expect(find.text('Ton nom'), findsOneWidget);
     expect(find.text('Courriel ou téléphone'), findsOneWidget);
     expect(find.text('Mot de passe'), findsOneWidget);

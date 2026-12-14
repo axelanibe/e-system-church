@@ -400,12 +400,17 @@ void main() {
         hauteur: 1600,
       );
       expect(find.text('Membre'), findsWidgets);
-      expect(find.text('ESC'), findsOneWidget);
-      expect(find.textContaining('Aucun blocage'), findsOneWidget);
+      // Recto bleu profond, carte affichée sans blocage ni paiement.
+      expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
+      expect(find.text('Carte de membre'), findsOneWidget);
+      expect(find.text('Télécharger ma carte'), findsOneWidget);
+      expect(find.text('Copier mon code'), findsOneWidget);
       await tester.tap(find.text('Verso'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Expiration'), findsOneWidget);
-      expect(find.text('Aucune date d’expiration fournie'), findsOneWidget);
+      expect(find.byKey(const Key('carte-verso-coordonnees')), findsOneWidget);
+      expect(find.text('ESC'), findsOneWidget);
+      expect(find.text('Mon église'), findsOneWidget);
+      expect(find.text('Matricule'), findsOneWidget);
       await tester.tap(find.text('Plein écran'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Membre'), findsWidgets);
@@ -604,7 +609,8 @@ void main() {
       );
       expect(find.text('Mes camps'), findsOneWidget);
       expect(find.text('Transparence financière'), findsNothing);
-      expect(find.text('Prière'), findsNothing);
+      // Prière est une entrée du Menu actuel, une seule fois.
+      expect(find.text('Prière'), findsOneWidget);
       expect(find.text('Membres'), findsNothing);
       _sansFlottant(tester);
     });

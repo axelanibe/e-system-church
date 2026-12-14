@@ -16,6 +16,7 @@ import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'contribution_form_screen.dart';
+import 'fonctions_replacees_screen.dart';
 import 'finances_complement_screen.dart';
 import 'nouvelle_depense_screen.dart';
 import 'receipt_screen.dart';
@@ -300,7 +301,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 signalAction: _signalDepenses,
                 signalRafraichir: _signalRafraichir,
               ),
-              3 => const ContenuSycebnl(),
+              3 => _RapportsFinances(estMere: state.church?.isMere ?? false),
               _ => _VueEnsembleFinances(signalRafraichir: _signalRafraichir),
             },
           ),
@@ -689,6 +690,59 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Rapports, portes maquette des fonctions uniques replacées.
+/// Rapport financier, promesses, dons en nature, alertes mère,
+/// puis comptabilité SYCEBNL dessous, rien perdu.
+class _RapportsFinances extends StatelessWidget {
+  final bool estMere;
+  const _RapportsFinances({required this.estMere});
+
+  void _ouvrir(BuildContext context, Widget ecran) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          child: ListeMaquette(
+            bas: 0,
+            enfants: [
+              LigneMaquette(
+                icone: 'file-text',
+                titre: 'Rapport financier',
+                onTap: () => _ouvrir(context, const RapportFinancierScreen()),
+              ),
+              LigneMaquette(
+                icone: 'heart',
+                titre: 'Promesses de don',
+                onTap: () => _ouvrir(context, const PromessesDonScreen()),
+              ),
+              LigneMaquette(
+                icone: 'heart-handshake',
+                titre: 'Dons en nature',
+                separateur: estMere,
+                onTap: () => _ouvrir(context, const DonsNatureScreen()),
+              ),
+              if (estMere)
+                LigneMaquette(
+                  icone: 'bell',
+                  titre: 'Alertes du réseau',
+                  separateur: false,
+                  onTap: () => _ouvrir(context, const AlertesMereScreen()),
+                ),
+            ],
+          ),
+        ),
+        const Expanded(child: ContenuSycebnl()),
+      ],
     );
   }
 }

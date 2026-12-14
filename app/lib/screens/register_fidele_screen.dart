@@ -45,6 +45,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _envoi = false;
+
+  /// Deux étapes, maquette. Étape 1, le code seul. Étape 2,
+  /// le compte. Une invitation ouvre directement l'étape 2.
+  int _etape = 1;
   String? _erreur;
   // Indicatif du champ « Téléphone ou e-mail » : Côte d’Ivoire au
   // départ. L’indicatif est préfixé au numéro, ignoré pour un e-mail,
@@ -82,6 +86,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         setState(() => _estTelephone = estTel);
       }
     });
+    if (widget.invitationCode != null) _etape = 2;
     final code = widget.invitationCode;
     if (code != null && code.isNotEmpty) {
       context
@@ -97,10 +102,36 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     }
   }
 
+  /// Étape 1 vers étape 2. Le type de code est vérifié ici,
+  /// comme à l'envoi, aucune fonction perdue.
+  Future<void> _continuer() async {
+    if (!_formKey.currentState!.validate()) return;
+    final type = typeCodeEntree(_codeController.text);
+    if (type == TypeCodeEntree.annexe) {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+      return;
+    }
+    if (type == TypeCodeEntree.eglise) {
+      setState(() => _erreur = 'Code église, utilisez Connexion.');
+      return;
+    }
+    if (type == TypeCodeEntree.inconnu) {
+      setState(() => _erreur = 'Code inconnu.');
+      return;
+    }
+    setState(() {
+      _erreur = null;
+      _etape = 2;
+    });
+  }
+
   Future<void> _submit() async {
-    final type = widget.invitationCode != null
-        ? TypeCodeEntree.fidele
-        : typeCodeEntree(_codeController.text);
+    final type =
+        widget.invitationCode != null
+            ? TypeCodeEntree.fidele
+            : typeCodeEntree(_codeController.text);
     if (type == TypeCodeEntree.annexe) {
       await Navigator.of(
         context,
@@ -126,16 +157,18 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       await context.read<AppState>().registerMembreParCode(
         nomPrenom: _nomController.text.trim(),
         email: estEmail ? contact : null,
-        telephone: estEmail
-            ? null
-            : composerTelephoneAvecIndicatif(
-                indicatifParIso(_indicatifIso).indicatif,
-                contact,
-              ),
+        telephone:
+            estEmail
+                ? null
+                : composerTelephoneAvecIndicatif(
+                  indicatifParIso(_indicatifIso).indicatif,
+                  contact,
+                ),
         password: _passwordController.text,
-        codeEglise: widget.invitationCode == null
-            ? _codeController.text.trim().toUpperCase()
-            : null,
+        codeEglise:
+            widget.invitationCode == null
+                ? _codeController.text.trim().toUpperCase()
+                : null,
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
         anneeNaissanceVisible: _anneeVisible,
@@ -160,11 +193,18 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(
+      appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Rejoindre avec un code'),
+        leading: RetourMotMaquette(
+          onPressed:
+              _etape == 2 && widget.invitationCode == null
+                  ? () => setState(() => _etape = 1)
+                  : null,
+        ),
+        title: Text(
+          _etape == 1 ? 'Rejoindre avec un code' : 'Créer mon compte',
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
@@ -176,11 +216,12 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Avec le code reçu de votre église, créez votre '
-                    'compte membre.',
+                  Text(
+                    _etape == 1
+                        ? 'Étape 1 sur 2. Entrez le code reçu de votre église.'
+                        : 'Étape 2 sur 2. Créez votre compte membre.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 15,
                       color: PaletteEsc.texteSecondaire,
@@ -198,7 +239,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (widget.invitationCode == null)
+                  if (_etape == 1 && widget.invitationCode == null)
                     ChampEsc(
                       controller: _codeController,
                       libelle: 'Code reçu',
@@ -221,148 +262,157 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                         return null;
                       },
                     ),
-                  const SizedBox(height: 16),
-                  ChampEsc(
-                    controller: _nomController,
-                    libelle: 'Ton nom',
-                    aide: 'Nom et prénom',
-                    action: TextInputAction.next,
-                    validateur: (v) {
-                      if (v == null || v.trim().length < 2) {
-                        return 'Écris ton nom.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  ChampEsc(
-                    controller: _contactController,
-                    libelle: 'Courriel ou téléphone',
-                    aide: 'Courriel ou +225 07 00 00 00 00',
-                    clavier: TextInputType.text,
-                    action: TextInputAction.next,
-                    prefixe: _estTelephone
-                        ? SelecteurIndicatifPays(
-                            iso: _indicatifIso,
-                            onChanged: (iso) =>
-                                setState(() => _indicatifIso = iso),
-                          )
-                        : null,
-                    validateur: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return 'Écris ton courriel ou ton téléphone.';
-                      }
-                      if (v.contains('@')) {
-                        if (!v.contains('.')) return 'E-mail invalide.';
-                      } else {
-                        final chiffres = v.replaceAll(RegExp(r'[^0-9]'), '');
-                        if (chiffres.length < 8) {
-                          return 'Courriel ou numéro incomplet, vérifie doucement.';
+                  if (_etape == 2) ...[
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _nomController,
+                      libelle: 'Ton nom',
+                      aide: 'Nom et prénom',
+                      action: TextInputAction.next,
+                      validateur: (v) {
+                        if (v == null || v.trim().length < 2) {
+                          return 'Écris ton nom.';
                         }
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  ChampEsc(
-                    controller: _passwordController,
-                    libelle: 'Mot de passe',
-                    aide: '8 caractères minimum',
-                    masque: _obscurePassword,
-                    action: TextInputAction.done,
-                    onSubmitted: (_) => _submit(),
-                    suffixe: OeilMotDePasseEsc(
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _contactController,
+                      libelle: 'Courriel ou téléphone',
+                      aide: 'Courriel ou +225 07 00 00 00 00',
+                      clavier: TextInputType.text,
+                      action: TextInputAction.next,
+                      prefixe:
+                          _estTelephone
+                              ? SelecteurIndicatifPays(
+                                iso: _indicatifIso,
+                                onChanged:
+                                    (iso) =>
+                                        setState(() => _indicatifIso = iso),
+                              )
+                              : null,
+                      validateur: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'Écris ton courriel ou ton téléphone.';
+                        }
+                        if (v.contains('@')) {
+                          if (!v.contains('.')) return 'E-mail invalide.';
+                        } else {
+                          final chiffres = v.replaceAll(RegExp(r'[^0-9]'), '');
+                          if (chiffres.length < 8) {
+                            return 'Courriel ou numéro incomplet, vérifie doucement.';
+                          }
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ChampEsc(
+                      controller: _passwordController,
+                      libelle: 'Mot de passe',
+                      aide: '8 caractères minimum',
                       masque: _obscurePassword,
-                      onTap: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
+                      action: TextInputAction.done,
+                      onSubmitted: (_) => _submit(),
+                      suffixe: OeilMotDePasseEsc(
+                        masque: _obscurePassword,
+                        onTap:
+                            () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                      ),
+                      validateur: (v) {
+                        if (v == null || v.length < 8) {
+                          return '8 caractères minimum.';
+                        }
+                        return null;
+                      },
                     ),
-                    validateur: (v) {
-                      if (v == null || v.length < 8) {
-                        return '8 caractères minimum.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const IconeLucide(
-                      nom: 'cake',
-                      taille: 22,
-                      couleur: PaletteEsc.bleu,
-                    ),
-                    title: const Text('Date de naissance, facultatif'),
-                    subtitle: Text(
-                      _naissance == null
-                          ? 'Pour les rappels d’anniversaire, âge jamais affiché'
-                          : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}',
-                    ),
-                    trailing: const IconeLucide(
-                      nom: 'calendar',
-                      taille: 22,
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
-                    onTap: () async {
-                      final d = await showDatePicker(
-                        context: context,
-                        initialDate: DateTime.now().subtract(
-                          const Duration(days: 365 * 25),
-                        ),
-                        firstDate: DateTime(1900),
-                        lastDate: DateTime.now(),
-                      );
-                      if (d != null) setState(() => _naissance = d);
-                    },
-                  ),
-                  if (_naissance != null)
-                    SwitchListTile(
+                    const SizedBox(height: 16),
+                    ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Afficher l’année de naissance'),
-                      value: _anneeVisible,
-                      onChanged: (v) => setState(() => _anneeVisible = v),
-                    ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      radius: 22,
-                      backgroundImage: _photoBytes == null
-                          ? null
-                          : MemoryImage(_photoBytes!),
-                      child: _photoBytes == null
-                          ? const IconeLucide(
-                              nom: 'user',
-                              taille: 22,
-                              couleur: PaletteEsc.bleu,
-                            )
-                          : null,
-                    ),
-                    title: const Text('Photo de profil, facultatif'),
-                    subtitle: Text(_photoName ?? 'PNG ou JPG, 2 Mo maximum'),
-                    trailing: const IconeLucide(
-                      nom: 'image',
-                      taille: 22,
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
-                    onTap: () async {
-                      final result = await FilePicker.platform.pickFiles(
-                        type: FileType.image,
-                        withData: true,
-                      );
-                      final file = result?.files.single;
-                      if (file == null || file.bytes == null) return;
-                      if (file.size > 2 * 1024 * 1024) {
-                        setState(
-                          () =>
-                              _erreur = 'La photo doit peser 2 Mo au maximum.',
+                      leading: const IconeLucide(
+                        nom: 'cake',
+                        taille: 22,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                      title: const Text('Date de naissance, facultatif'),
+                      subtitle: Text(
+                        _naissance == null
+                            ? 'Pour les rappels d’anniversaire, âge jamais affiché'
+                            : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}',
+                      ),
+                      trailing: const IconeLucide(
+                        nom: 'calendar',
+                        taille: 22,
+                        couleur: PaletteEsc.texteSecondaire,
+                      ),
+                      onTap: () async {
+                        final d = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now().subtract(
+                            const Duration(days: 365 * 25),
+                          ),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
                         );
-                        return;
-                      }
-                      setState(() {
-                        _photoBytes = file.bytes;
-                        _photoName = file.name;
-                      });
-                    },
-                  ),
+                        if (d != null) setState(() => _naissance = d);
+                      },
+                    ),
+                    if (_naissance != null)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Afficher l’année de naissance'),
+                        value: _anneeVisible,
+                        onChanged: (v) => setState(() => _anneeVisible = v),
+                      ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 22,
+                        backgroundImage:
+                            _photoBytes == null
+                                ? null
+                                : MemoryImage(_photoBytes!),
+                        child:
+                            _photoBytes == null
+                                ? const IconeLucide(
+                                  nom: 'user',
+                                  taille: 22,
+                                  couleur: PaletteEsc.bleu,
+                                )
+                                : null,
+                      ),
+                      title: const Text('Photo de profil, facultatif'),
+                      subtitle: Text(_photoName ?? 'PNG ou JPG, 2 Mo maximum'),
+                      trailing: const IconeLucide(
+                        nom: 'image',
+                        taille: 22,
+                        couleur: PaletteEsc.texteSecondaire,
+                      ),
+                      onTap: () async {
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.image,
+                          withData: true,
+                        );
+                        final file = result?.files.single;
+                        if (file == null || file.bytes == null) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          setState(
+                            () =>
+                                _erreur =
+                                    'La photo doit peser 2 Mo au maximum.',
+                          );
+                          return;
+                        }
+                        setState(() {
+                          _photoBytes = file.bytes;
+                          _photoName = file.name;
+                        });
+                      },
+                    ),
+                  ],
                   if (_erreur != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -382,8 +432,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         ),
       ),
       bottomNavigationBar: BoutonPrincipalBas(
-        label: _envoi ? 'Création…' : 'Rejoindre',
-        onPressed: _envoi ? null : _submit,
+        label: _etape == 1 ? 'Continuer' : (_envoi ? 'Création…' : 'Rejoindre'),
+        onPressed: _envoi ? null : (_etape == 1 ? _continuer : _submit),
       ),
     );
   }

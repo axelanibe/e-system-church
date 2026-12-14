@@ -30,6 +30,8 @@ import 'cultes_direct_screen.dart';
 import 'cultes_screen.dart';
 import 'departements_screen.dart';
 import 'ecole_biblique_screen.dart';
+import 'finances_complement_screen.dart';
+import 'fonctions_replacees_screen.dart';
 import 'gouvernance_screen.dart';
 import 'journal_screen.dart';
 import 'member_detail_screen.dart';
@@ -303,6 +305,12 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           () => const EcoleBibliqueScreen(),
         ),
         _EcranCherchable(
+          'wallet',
+          'Carte portefeuille',
+          'Ma carte dans le portefeuille',
+          () => const CartePortefeuilleScreen(),
+        ),
+        _EcranCherchable(
           'settings',
           'Réglages',
           'Paramètres de mon compte',
@@ -426,6 +434,49 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Réglages',
         'Profil, clés, rôles et paramètres',
         () => const SettingsScreen(),
+      ),
+      _EcranCherchable(
+        'file-text',
+        'Rapport financier',
+        'Rapport financier annuel',
+        () => const RapportFinancierScreen(),
+      ),
+      _EcranCherchable(
+        'heart',
+        'Promesses de don',
+        'Promesses et échéances',
+        () => const PromessesDonScreen(),
+      ),
+      _EcranCherchable(
+        'heart-handshake',
+        'Dons en nature',
+        'Dons en nature reçus',
+        () => const DonsNatureScreen(),
+      ),
+      if (estMere)
+        _EcranCherchable(
+          'bell',
+          'Alertes du réseau',
+          'Alertes des annexes',
+          () => const AlertesMereScreen(),
+        ),
+      _EcranCherchable(
+        'users',
+        'Serviteurs',
+        'Serviteurs et planning',
+        () => const ServiteursScreen(),
+      ),
+      _EcranCherchable(
+        'folder',
+        'Documents',
+        'Documents classés de la gouvernance',
+        () => const DocumentsScreen(),
+      ),
+      _EcranCherchable(
+        'bell',
+        'Messages admin',
+        'Envois et file des notifications',
+        () => const NotificationsScreen(),
       ),
       _EcranCherchable(
         'credit-card',
