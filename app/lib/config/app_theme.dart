@@ -138,15 +138,12 @@ class AppTheme {
           fontWeight: FontWeight.bold,
         ),
       ),
-      cardTheme: CardThemeData(
+      cardTheme: const CardThemeData(
         color: PaletteEsc.blanc,
         surfaceTintColor: PaletteEsc.blanc,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: PaletteEsc.bordure),
-        ),
+        shape: Border(bottom: BorderSide(color: PaletteEsc.ligne)),
       ),
       listTileTheme: const ListTileThemeData(
         iconColor: PaletteEsc.texteSecondaire,

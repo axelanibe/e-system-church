@@ -262,12 +262,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   const SectionTitle(title: 'Boîte d’envoi'),
                   if (_notifications.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('Aucune notification.', style: TextStyle(fontSize: 13)),
-                      ),
-                    ),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucune notification.', style: TextStyle(fontSize: 13))),
                   for (final notification in _notifications)
                     Card(
                       child: ListTile(

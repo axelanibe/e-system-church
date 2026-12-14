@@ -19,8 +19,8 @@ import 'contribution_form_screen.dart';
 import 'cotisations_admin_screen.dart';
 import 'dons_nature_screen.dart';
 import 'finances_complement_screen.dart';
-import 'nouvelle_depense_screen.dart';
 import 'promesses_screen.dart';
+import 'nouvelle_depense_screen.dart';
 import 'receipt_screen.dart';
 import 'sycebnl_screen.dart';
 
@@ -253,7 +253,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final state = context.watch<AppState>();
     if (!state.canReadFinances) {
       return Scaffold(
-        backgroundColor: PaletteEsc.surface,
+        backgroundColor: PaletteEsc.blanc,
         body: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
           child: Column(
@@ -272,7 +272,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     }
     final gestion = state.canManageFinances;
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -291,7 +291,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     'Dépenses',
                     'SYCEBNL',
                   ],
-                  rangees: const [3, 2],
                   index: _section,
                   onChanged: (i) => setState(() => _section = i),
                 ),
@@ -367,7 +366,6 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   final _rechercheController = TextEditingController();
   String _requete = '';
   int _historiqueAffiche = _limiteHistorique;
-  bool _outilsOuverts = false;
   late Future<_DonneesVue> _future;
 
   @override
@@ -450,12 +448,6 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     'Cotisation': 'cotisation',
     'Don en nature': 'don_nature',
   };
-  static const _statuts = <String, String?>{
-    'Tous': null,
-    'En attente': 'en_attente',
-    'Confirmées': 'confirme',
-    'Annulées': 'annule',
-  };
 
   void _refresh() => setState(() => _future = _charger());
 
@@ -510,17 +502,16 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
 
   Widget _stat(String valeur, String libelle) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(14),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: PaletteEsc.ligne)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             valeur,
-            textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 19,
@@ -532,7 +523,6 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
           const SizedBox(height: 2),
           Text(
             libelle,
-            textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 11,
@@ -593,71 +583,31 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     );
   }
 
-  Widget _kv(String libelle, String valeur, {bool premier = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: premier
-          ? null
-          : const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: PaletteEsc.ligne),
-              ),
-            ),
+  Widget _resume(String titre, int ecritures, String total) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Text(
-              libelle,
+              '$titre · $ecritures',
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 14.5,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              valeur,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
                 color: PaletteEsc.texte,
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _resume(String titre, int ecritures, String total) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
           Text(
-            titre,
+            total,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.16,
               color: PaletteEsc.texte,
             ),
           ),
-          const SizedBox(height: 10),
-          _kv('Écritures', '$ecritures', premier: true),
-          _kv('Total', total),
         ],
       ),
     );
@@ -763,14 +713,15 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
               _chiffres(chiffres, state.devise),
-              const SizedBox(height: 12),
+              const TitreSectionMaquette(titre: 'Historique'),
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher dans l’historique',
-                onChanged: (v) => setState(() {
-                  _requete = v.trim();
-                  _historiqueAffiche = _limiteHistorique;
-                }),
+                onChanged:
+                    (v) => setState(() {
+                      _requete = v.trim();
+                      _historiqueAffiche = _limiteHistorique;
+                    }),
               ),
               const SizedBox(height: 12),
               PaireFiltresDeroulantsMaquette<String?, String>(
@@ -786,11 +737,12 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                         libelle: entree.key,
                       ),
                   ],
-                  onChanged: (v) => setState(() {
-                    _typeFilter = v;
-                    _historiqueAffiche = _limiteHistorique;
-                    _future = _charger();
-                  }),
+                  onChanged:
+                      (v) => setState(() {
+                        _typeFilter = v;
+                        _historiqueAffiche = _limiteHistorique;
+                        _future = _charger();
+                      }),
                 ),
                 second: DescripteurFiltreMaquette<String>(
                   libelle: 'Mois / Année',
@@ -798,31 +750,11 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   valeur: _periode,
                   valeurParDefaut: periodeToutesMaquette,
                   options: optionsPeriode,
-                  onChanged: (v) => setState(() {
-                    _periode = v;
-                    _historiqueAffiche = _limiteHistorique;
-                  }),
-                ),
-              ),
-              const SizedBox(height: 8),
-              FiltreDeroulantMaquette<String?>(
-                descripteur: DescripteurFiltreMaquette<String?>(
-                  libelle: 'Statut',
-                  hintRecherche: 'Rechercher un statut',
-                  valeur: _statusFilter,
-                  valeurParDefaut: null,
-                  options: [
-                    for (final entree in _statuts.entries)
-                      OptionFiltreMaquette<String?>(
-                        valeur: entree.value,
-                        libelle: entree.key,
-                      ),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _statusFilter = v;
-                    _historiqueAffiche = _limiteHistorique;
-                    _future = _charger();
-                  }),
+                  onChanged:
+                      (v) => setState(() {
+                        _periode = v;
+                        _historiqueAffiche = _limiteHistorique;
+                      }),
                 ),
               ),
               const SizedBox(height: 12),
@@ -836,54 +768,47 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 ),
               if (historique.isEmpty)
                 EtatVideMaquette(
-                  message: _requete.isNotEmpty
-                      ? 'Aucune contribution ne correspond à '
-                            '« $_requete ».'
-                      : switch (_typeFilter) {
-                          'dime' => 'Aucune dîme trouvée.',
-                          'offrande' => 'Aucune offrande trouvée.',
-                          'don' => 'Aucun don trouvé.',
-                          _ => 'Aucune contribution pour l’instant.',
-                        },
+                  message:
+                      _requete.isNotEmpty
+                          ? 'Aucune contribution ne correspond à '
+                              '« $_requete ».'
+                          : switch (_typeFilter) {
+                            'dime' => 'Aucune dîme trouvée.',
+                            'offrande' => 'Aucune offrande trouvée.',
+                            'don' => 'Aucun don trouvé.',
+                            _ => 'Aucune contribution pour l’instant.',
+                          },
                 )
               else ...[
                 ..._groupes(affichees, state.devise),
                 PaginationEsc(
                   affichees: affichees.length,
                   total: historique.length,
-                  onPlus: () => setState(
-                    () => _historiqueAffiche += _limiteHistorique,
-                  ),
+                  onPlus:
+                      () => setState(
+                        () => _historiqueAffiche += _limiteHistorique,
+                      ),
                 ),
               ],
-              const TitreSectionMaquette(titre: 'Outils et suivis'),
+              const SizedBox(height: 16),
               ListeMaquette(
                 enfants: [
                   LigneMaquette(
-                    icone: 'sliders-horizontal',
-                    titre: _outilsOuverts ? 'Voir moins' : 'Voir les outils',
-                    separateur: _outilsOuverts,
-                    onTap: () =>
-                        setState(() => _outilsOuverts = !_outilsOuverts),
+                    icone: 'file-text',
+                    titre: 'Rapport financier',
+                    onTap: () => _ouvrir(const RapportFinancierScreen()),
                   ),
-                  if (_outilsOuverts) ...[
-                    LigneMaquette(
-                      icone: 'heart-handshake',
-                      titre: 'Promesses de don',
-                      onTap: () => _ouvrir(const PromessesScreen()),
-                    ),
-                    LigneMaquette(
-                      icone: 'heart',
-                      titre: 'Dons en nature',
-                      onTap: () => _ouvrir(const DonsNatureScreen()),
-                    ),
-                    LigneMaquette(
-                      icone: 'file-text',
-                      titre: 'Rapport financier',
-                      separateur: false,
-                      onTap: () => _ouvrir(const RapportFinancierScreen()),
-                    ),
-                  ],
+                  LigneMaquette(
+                    icone: 'heart-handshake',
+                    titre: 'Promesses de don',
+                    onTap: () => _ouvrir(const PromessesScreen()),
+                  ),
+                  LigneMaquette(
+                    icone: 'hand-coins',
+                    titre: 'Dons en nature',
+                    separateur: false,
+                    onTap: () => _ouvrir(const DonsNatureScreen()),
+                  ),
                 ],
               ),
             ],

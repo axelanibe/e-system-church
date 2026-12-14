@@ -576,7 +576,7 @@ class MaquetteCarte extends StatelessWidget {
     super.key,
     required this.enfant,
     this.onTap,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.symmetric(vertical: 12),
   });
 
   final Widget enfant;
@@ -586,12 +586,12 @@ class MaquetteCarte extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: MaquetteTokens.ligne)),
+      ),
       child: Material(
         color: MaquetteTokens.blanc,
-        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
         child: InkWell(
-          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
           onTap: onTap,
           child: Padding(padding: padding, child: enfant),
         ),
@@ -1009,8 +1009,9 @@ class _MaquetteActivitesHorizontalesState
     if (widget.activites.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: MaquetteCarte(
-          enfant: Text(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
             'Aucune activité à venir.',
             style: MaquetteTokens.texte(
               taille: 14,

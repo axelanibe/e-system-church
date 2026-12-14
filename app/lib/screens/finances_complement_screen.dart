@@ -12,6 +12,7 @@ import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../utils/plan_comptable_excel.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
@@ -274,14 +275,13 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   ),
                 ],
               ),
-              const TitreSectionEsc(titre: 'Outils de caisse'),
               LigneValeurEsc(
                 icone: 'credit-card',
                 titre: 'Comptes',
                 sousTitre:
                     d.comptes.isEmpty
-                        ? 'Bancaires et marchands'
-                        : 'Bancaires et marchands, ${pluriel(d.comptes.length, 'compte bancaire enregistré', 'comptes bancaires enregistrés')}',
+                        ? null
+                        : pluriel(d.comptes.length, 'compte'),
                 onTap: () async {
                   await _ouvrirEcran(context, const ComptesScreen());
                   if (mounted) _refresh();
@@ -290,7 +290,6 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
               LigneValeurEsc(
                 icone: 'refresh-cw',
                 titre: 'Rapprochement',
-                sousTitre: 'Écart entre la caisse et la banque',
                 valeur: formatMontant(
                   d.rapprochement.totaux.ecartFcfa,
                   state.devise,
@@ -303,13 +302,7 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
               LigneValeurEsc(
                 icone: 'lock',
                 titre: 'Clôture de période',
-                sousTitre:
-                    d.clotures.isEmpty
-                        ? 'Aucune période clôturée, à clôturer : '
-                            '${libellePeriodeMois(aCloturer)}'
-                        : 'Dernière clôture : '
-                            '${libellePeriodeMois(d.clotures.first.periode)}, '
-                            'à clôturer : ${libellePeriodeMois(aCloturer)}',
+                sousTitre: libellePeriodeMois(aCloturer),
                 statut: cloturee ? 'Clôturé' : 'Ouvert',
                 onTap: () async {
                   await _ouvrirEcran(context, const ClotureCaisseScreen());
@@ -325,7 +318,7 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   if (mounted) _refresh();
                 },
               ),
-              const TitreSectionEsc(titre: 'Mouvements de caisse'),
+              const TitreSectionEsc(titre: 'Mouvements'),
               RecherchePiluleEsc(
                 controller: _rechercheController,
                 hint: 'Rechercher un mouvement',
@@ -890,7 +883,11 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
           valeur: '${d.montantFcfa}',
           nombre: true,
         ),
-        ChampCorrection(cle: 'motif', label: 'Motif de la dépense', valeur: d.motif),
+        ChampCorrection(
+          cle: 'motif',
+          label: 'Motif de la dépense',
+          valeur: d.motif,
+        ),
         ChampCorrection(
           cle: 'date_depense',
           label: 'Date, AAAA-MM-JJ',
@@ -1004,20 +1001,24 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
               LignePlateEsc(
                 icone: 'pencil',
                 titre: 'Corriger',
-                onTap: () => Navigator.of(sheetContext).pop(choixCorrigerErreur),
+                onTap:
+                    () => Navigator.of(sheetContext).pop(choixCorrigerErreur),
               ),
               if (state.isAdmin)
                 LignePlateEsc(
                   icone: 'clock',
                   titre: 'Historique',
-                  onTap: () =>
-                      Navigator.of(sheetContext).pop(choixHistoriqueCorrection),
+                  onTap:
+                      () => Navigator.of(
+                        sheetContext,
+                      ).pop(choixHistoriqueCorrection),
                 ),
               LignePlateEsc(
                 icone: 'x',
                 titre: 'Supprimer',
                 separateur: false,
-                onTap: () => Navigator.of(sheetContext).pop(choixSupprimerErreur),
+                onTap:
+                    () => Navigator.of(sheetContext).pop(choixSupprimerErreur),
               ),
             ],
           ],
@@ -1135,29 +1136,47 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     }),
               ),
               const SizedBox(height: 12),
-              FiltresPastillesEsc(
-                pastilles: [
-                  for (final entry
-                      in <String, String?>{
-                        'Tous statuts': null,
-                        'Soumises': 'soumise',
-                        'Validées (trésorier)': 'validee_tresorier',
-                        'Validées (pasteur)': 'validee_pasteur',
-                        'Payées': 'payee',
-                        'Refusées': 'refusee',
-                      }.entries)
-                    (
-                      libelle: entry.key,
-                      choisie: _statutFilter == entry.value,
-                      onTap:
-                          () => setState(() {
-                            _statutFilter = entry.value;
-                            _affichees = _page;
-                            _future = _charger();
-                          }),
+              FiltreDeroulantMaquette<String?>(
+                descripteur: DescripteurFiltreMaquette<String?>(
+                  libelle: 'Statut',
+                  hintRecherche: 'Rechercher un statut',
+                  valeur: _statutFilter,
+                  valeurParDefaut: null,
+                  options: const [
+                    OptionFiltreMaquette<String?>(
+                      valeur: null,
+                      libelle: 'Tous',
                     ),
-                ],
+                    OptionFiltreMaquette<String?>(
+                      valeur: 'soumise',
+                      libelle: 'Soumises',
+                    ),
+                    OptionFiltreMaquette<String?>(
+                      valeur: 'validee_tresorier',
+                      libelle: 'Validées trésorier',
+                    ),
+                    OptionFiltreMaquette<String?>(
+                      valeur: 'validee_pasteur',
+                      libelle: 'Validées pasteur',
+                    ),
+                    OptionFiltreMaquette<String?>(
+                      valeur: 'payee',
+                      libelle: 'Payées',
+                    ),
+                    OptionFiltreMaquette<String?>(
+                      valeur: 'refusee',
+                      libelle: 'Refusées',
+                    ),
+                  ],
+                  onChanged:
+                      (v) => setState(() {
+                        _statutFilter = v;
+                        _affichees = _page;
+                        _future = _charger();
+                      }),
+                ),
               ),
+              const SizedBox(height: 8),
               if (depenses.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -1211,8 +1230,8 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                               await _supprimerDepense(dep);
                             }
                           },
-                          itemBuilder: (_) =>
-                              itemsCorrectionMenu(admin: state.isAdmin),
+                          itemBuilder:
+                              (_) => itemsCorrectionMenu(admin: state.isAdmin),
                         ),
                     ],
                   ),
@@ -1222,7 +1241,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   onPlus: () => setState(() => _affichees += _page),
                 ),
               ],
-              const TitreSectionEsc(titre: 'Suivi mensuel du budget'),
+              const TitreSectionEsc(titre: 'Budget'),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1252,16 +1271,19 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   ),
                 ],
               ),
-              BoutonSecondaireEsc(
-                label: 'Afficher le suivi',
-                onPressed: () {
-                  setState(() {
-                    _anneeSuivi =
-                        int.tryParse(_anneeSuiviController.text.trim()) ??
-                        DateTime.now().year;
-                  });
-                  _refresh();
-                },
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  child: const Text('Afficher le suivi'),
+                  onPressed: () {
+                    setState(() {
+                      _anneeSuivi =
+                          int.tryParse(_anneeSuiviController.text.trim()) ??
+                          DateTime.now().year;
+                    });
+                    _refresh();
+                  },
+                ),
               ),
               const SizedBox(height: 12),
               BlocGrisEsc(
@@ -1303,10 +1325,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     ),
                   ),
               ],
-              const TitreSectionEsc(titre: 'Suivi par catégorie'),
-              if (d.suivi.parCategories.isEmpty)
-                const EtatVideEsc(message: 'Aucun poste de dépense.')
-              else
+              if (d.suivi.parCategories.isNotEmpty)
+                const TitreSectionEsc(titre: 'Suivi par catégorie'),
+              if (d.suivi.parCategories.isNotEmpty)
                 for (final ligne in d.suivi.parCategories)
                   LigneValeurEsc(
                     titre: ligne.libelle,
@@ -1317,10 +1338,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     statut: ligne.depassement ? 'Dépassement' : null,
                     statutAlerte: ligne.depassement,
                   ),
-              const TitreSectionEsc(titre: 'Suivi par poste'),
-              if (d.suivi.parPostes.isEmpty)
-                const EtatVideEsc(message: 'Aucun poste de dépense.')
-              else
+              if (d.suivi.parPostes.isNotEmpty)
+                const TitreSectionEsc(titre: 'Suivi par poste'),
+              if (d.suivi.parPostes.isNotEmpty)
                 for (final ligne in d.suivi.parPostes)
                   LigneValeurEsc(
                     titre: ligne.libelle,
@@ -1332,10 +1352,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     statut: ligne.depassement ? 'Dépassement' : null,
                     statutAlerte: ligne.depassement,
                   ),
-              const TitreSectionEsc(titre: 'Suivi par département'),
-              if (d.suiviDepartements.parDepartements.isEmpty)
-                const EtatVideEsc(message: 'Aucun département suivi.')
-              else
+              if (d.suiviDepartements.parDepartements.isNotEmpty)
+                const TitreSectionEsc(titre: 'Suivi par département'),
+              if (d.suiviDepartements.parDepartements.isNotEmpty)
                 for (final ligne in d.suiviDepartements.parDepartements)
                   LigneValeurEsc(
                     titre: ligne.departement,
@@ -1346,10 +1365,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     statut: ligne.depasse ? 'Dépassement' : null,
                     statutAlerte: ligne.depasse,
                   ),
-              const TitreSectionEsc(titre: 'Postes budgétaires'),
-              if (d.postes.isEmpty)
-                const EtatVideEsc(message: 'Aucun poste budgétaire.')
-              else
+              if (d.postes.isNotEmpty)
+                const TitreSectionEsc(titre: 'Postes budgétaires'),
+              if (d.postes.isNotEmpty)
                 for (final p in d.postes)
                   LigneValeurEsc(
                     icone:
@@ -1367,10 +1385,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                     ].join(' · '),
                     onTap: gestion ? () => _ouvrirPoste(p) : null,
                   ),
-              const TitreSectionEsc(titre: 'Budgets annuels'),
-              if (d.budgets.isEmpty)
-                const EtatVideEsc(message: 'Aucun budget défini.')
-              else
+              if (d.budgets.isNotEmpty)
+                const TitreSectionEsc(titre: 'Budgets annuels'),
+              if (d.budgets.isNotEmpty)
                 for (final b in d.budgets)
                   LigneValeurEsc(
                     titre: nomPoste(b.posteId) ?? 'Poste inconnu',
@@ -1388,10 +1405,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                             )
                             : null,
                   ),
-              const TitreSectionEsc(titre: 'Budgets mensuels'),
-              if (d.budgetsMensuels.isEmpty)
-                const EtatVideEsc(message: 'Aucun budget mensuel pour ce mois.')
-              else
+              if (d.budgetsMensuels.isNotEmpty)
+                const TitreSectionEsc(titre: 'Budgets mensuels'),
+              if (d.budgetsMensuels.isNotEmpty)
                 for (final b in d.budgetsMensuels)
                   LigneValeurEsc(
                     titre: nomPoste(b.posteId) ?? 'Poste inconnu',
@@ -1410,12 +1426,9 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                             )
                             : null,
                   ),
-              const TitreSectionEsc(titre: 'Budgets des départements'),
-              if (d.budgetsDepartements.isEmpty)
-                const EtatVideEsc(
-                  message: 'Aucun budget de département pour ce mois.',
-                )
-              else
+              if (d.budgetsDepartements.isNotEmpty)
+                const TitreSectionEsc(titre: 'Budgets des départements'),
+              if (d.budgetsDepartements.isNotEmpty)
                 for (final b in d.budgetsDepartements)
                   LigneValeurEsc(
                     titre: b.departementNom ?? 'Département inconnu',
@@ -1436,7 +1449,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                             : null,
                   ),
               if (gestion) ...[
-                const TitreSectionEsc(titre: 'Exports du rapport des dépenses'),
+                const TitreSectionEsc(titre: 'Exports'),
                 LigneValeurEsc(
                   icone: 'download',
                   titre: 'Rapport mensuel, PDF',
@@ -1555,7 +1568,6 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          const TitreSectionEsc(titre: 'Modèle de rapport'),
           RapportVerrouilleMaquette(paysIso: state.church?.paysIso),
           const SizedBox(height: 16),
           TextField(
@@ -1566,11 +1578,9 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
           ),
           const SizedBox(height: 12),
           BoutonSecondaireEsc(label: 'Afficher', onPressed: _afficher),
-          const TitreSectionEsc(titre: 'Transparence'),
           LigneValeurEsc(
             icone: 'eye',
             titre: 'Transparence financière',
-            sousTitre: 'Les finances de mon église en lecture',
             separateur: false,
             onTap: () {
               Navigator.of(context).push(
@@ -1596,9 +1606,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
           if (_rapportFuture == null)
             const Padding(
               padding: EdgeInsets.only(top: 16),
-              child: EtatVideEsc(
-                message: 'Choisissez une année, puis touchez Afficher.',
-              ),
+              child: EtatVideEsc(message: 'Aucun rapport affiché.'),
             )
           else
             FutureBuilder<RapportFinancier>(
@@ -1620,13 +1628,9 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const TitreSectionEsc(titre: 'Par mois'),
-                    if (rapport.parMois.isEmpty)
-                      const EtatVideEsc(
-                        message:
-                            'Aucune contribution confirmée sur cette période.',
-                      )
-                    else
+                    if (rapport.parMois.isNotEmpty)
+                      const TitreSectionEsc(titre: 'Par mois'),
+                    if (rapport.parMois.isNotEmpty)
                       for (final l in rapport.parMois)
                         LigneValeurEsc(
                           icone: 'calendar-days',
@@ -1641,10 +1645,9 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
                             state.devise,
                           ),
                         ),
-                    const TitreSectionEsc(titre: 'Par poste'),
-                    if (rapport.parPoste.isEmpty)
-                      const EtatVideEsc(message: 'Aucun poste budgétaire.')
-                    else
+                    if (rapport.parPoste.isNotEmpty)
+                      const TitreSectionEsc(titre: 'Par poste'),
+                    if (rapport.parPoste.isNotEmpty)
                       for (final l in rapport.parPoste)
                         LigneValeurEsc(
                           titre: '${l['poste'] ?? 'Poste non renseigné'}',
@@ -1653,10 +1656,9 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
                           valeur:
                               'Réalisé : ${formatMontant((l['realise_fcfa'] as num?)?.toInt() ?? 0, state.devise)}',
                         ),
-                    const TitreSectionEsc(titre: 'Par branche'),
-                    if (rapport.parBranche.isEmpty)
-                      const EtatVideEsc(message: 'Aucune annexe rattachée.')
-                    else
+                    if (rapport.parBranche.isNotEmpty)
+                      const TitreSectionEsc(titre: 'Par branche'),
+                    if (rapport.parBranche.isNotEmpty)
                       for (final b in rapport.parBranche)
                         LigneValeurEsc(
                           icone: 'network',

@@ -937,12 +937,8 @@ class _ActivitesState extends State<_Activites> {
             return da.compareTo(db);
           });
         if (activites.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: MaquetteTokens.surface,
-              borderRadius: BorderRadius.circular(16),
-            ),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
               'Aucune activité à venir.',
               style: MaquetteTokens.texte(

@@ -47,12 +47,13 @@ class BlocGrisEsc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: PaletteEsc.surface,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
+      color: PaletteEsc.blanc,
       child: InkWell(
         onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(16), child: enfant),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: enfant,
+        ),
       ),
     );
   }
@@ -127,10 +128,7 @@ class LignePlateEsc extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (fin != null) ...[
-                    const SizedBox(width: 12),
-                    fin!,
-                  ],
+                  if (fin != null) ...[const SizedBox(width: 12), fin!],
                 ],
               ),
             ),
@@ -156,16 +154,13 @@ class ChiffresEsc extends StatelessWidget {
   Widget _cellule(ChiffreEsc chiffre) {
     return Material(
       color: PaletteEsc.blanc,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: chiffre.onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border.all(color: PaletteEsc.ligne),
-            borderRadius: BorderRadius.circular(14),
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: PaletteEsc.ligne)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -310,9 +305,10 @@ class ActionsRapidesEsc extends StatelessWidget {
               for (var i = 0; i < 4; i++) ...[
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
-                  child: i < rangees[r].length
-                      ? _action(rangees[r][i])
-                      : const SizedBox.shrink(),
+                  child:
+                      i < rangees[r].length
+                          ? _action(rangees[r][i])
+                          : const SizedBox.shrink(),
                 ),
               ],
             ],
@@ -468,9 +464,10 @@ class BoutonEntreeEsc extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: principal
-                      ? PaletteEsc.blanc.withValues(alpha: 0.18)
-                      : PaletteEsc.bleuPale,
+                  color:
+                      principal
+                          ? PaletteEsc.blanc.withValues(alpha: 0.18)
+                          : PaletteEsc.bleuPale,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -504,9 +501,10 @@ class BoutonEntreeEsc extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
-                        color: principal
-                            ? PaletteEsc.blanc.withValues(alpha: 0.86)
-                            : PaletteEsc.texteSecondaire,
+                        color:
+                            principal
+                                ? PaletteEsc.blanc.withValues(alpha: 0.86)
+                                : PaletteEsc.texteSecondaire,
                       ),
                     ),
                   ],

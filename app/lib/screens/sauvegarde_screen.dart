@@ -336,12 +336,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (_sauvegardes.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('Aucune sauvegarde.'),
-                      ),
-                    ),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucune sauvegarde.')),
                   for (final sauvegarde in _sauvegardes)
                     Card(
                       child: Column(

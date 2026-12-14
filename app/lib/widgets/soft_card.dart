@@ -15,7 +15,7 @@ class SoftCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.color,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.symmetric(vertical: 12),
   });
 
   @override
@@ -29,7 +29,7 @@ class SoftCard extends StatelessWidget {
     return Card(
       color: color ?? Colors.white,
       margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: Clip.none,
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),

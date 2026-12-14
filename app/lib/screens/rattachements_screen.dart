@@ -45,12 +45,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     try {
       await context.read<AppState>().api.decideRattachement(id, accept: accept);
       if (!mounted) return;
-      showSuccess(
-        context,
-        accept
-            ? 'Tutelle acceptée. Le même compte église est gardé.'
-            : 'Demande refusée. L’église reste autonome.',
-      );
+      showSuccess(context, accept ? 'Tutelle acceptée.' : 'Demande refusée.');
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -74,10 +69,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       );
       if (!mounted) return;
       _codeController.clear();
-      showSuccess(
-        context,
-        'Demande envoyée. Votre église reste isolée jusqu’à acceptation.',
-      );
+      showSuccess(context, 'Demande envoyée.');
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -90,7 +82,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     try {
       await context.read<AppState>().api.annulerRattachement(id);
       if (!mounted) return;
-      showSuccess(context, 'Demande annulée. Votre église reste autonome.');
+      showSuccess(context, 'Demande annulée.');
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -103,67 +95,65 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       'refusee' => PaletteAdmin.rouge,
       _ => PaletteEsc.texteSecondaire,
     };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  r.egliseNom,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              StatusChip(label: r.statusLabel, color: color),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${r.egliseCode} · ${r.egliseVille ?? ''} · '
+            '${formatDate(r.createdAt)} · ${r.origineLabel}',
+            style: const TextStyle(fontSize: 12.5),
+          ),
+          const SizedBox(height: 6),
+          Text(r.transfertResume, style: const TextStyle(fontSize: 12.5)),
+          if (r.message != null && r.message!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(r.message!, style: const TextStyle(fontSize: 12.5)),
+          ],
+          if (r.status == 'en_attente' && isRecue) ...[
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    r.egliseNom,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: OutlinedButton(
+                    onPressed: () => _decide(r.id, false),
+                    child: const Text('Refuser'),
                   ),
                 ),
-                StatusChip(label: r.statusLabel, color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _decide(r.id, true),
+                    child: const Text('Accepter'),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              '${r.egliseCode} · ${r.egliseVille ?? ''} · '
-              '${formatDate(r.createdAt)} · ${r.origineLabel}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-            const SizedBox(height: 6),
-            Text(r.transfertResume, style: const TextStyle(fontSize: 12.5)),
-            if (r.message != null && r.message!.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(r.message!, style: const TextStyle(fontSize: 12.5)),
-            ],
-            if (r.status == 'en_attente' && isRecue) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _decide(r.id, false),
-                      child: const Text('Refuser'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => _decide(r.id, true),
-                      child: const Text('Accepter'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (r.status == 'en_attente' && !isRecue) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => _annuler(r.id),
-                child: const Text('Annuler la demande'),
-              ),
-            ],
           ],
-        ),
+          if (r.status == 'en_attente' && !isRecue) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => _annuler(r.id),
+              child: const Text('Annuler la demande'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -197,84 +187,44 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Maquette, écran 11 : phrase d'intro.
-                Text(
-                  'Un seul compte église. Isolation avant acceptation. '
-                  'Membres, finances et historique gardés après acceptation.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
                 if (state.isAdmin &&
                     (state.church?.parentChurchId == null) &&
                     !result.emises.any((r) => r.status == 'en_attente')) ...[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Demander la tutelle',
-                            style: Theme.of(
-                              context,
-                            ).textTheme.titleMedium?.copyWith(fontSize: 15),
-                          ),
-                          const SizedBox(height: 8),
-                          // Maquette, écran 11 : champ pleine largeur,
-                          // puis bouton pleine largeur dessous (pas
-                          // côte à côte).
-                          TextField(
-                            controller: _codeController,
-                            textCapitalization: TextCapitalization.characters,
-                            inputFormatters: [
-                              CodeInputFormatter(expectedPrefix: 'ESC-'),
-                            ],
-                            decoration: const InputDecoration(
-                              labelText: 'Code de tutelle ou code de l’église mère *',
-                              hintText: 'Saisir le code',
-                              helperText:
-                                  'Ex. ESC-T-AB12CD (code de tutelle) ou '
-                                  'ESC-1234 (code permanent de la mère).',
-                              helperMaxLines: 2,
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: _sending ? null : _request,
-                            child: const Text(
-                              'Demander la tutelle',
-                              style: TextStyle(fontSize: 13.5),
-                            ),
-                          ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _codeController,
+                        textCapitalization: TextCapitalization.characters,
+                        inputFormatters: [
+                          CodeInputFormatter(expectedPrefix: 'ESC-'),
                         ],
+                        decoration: const InputDecoration(
+                          labelText: 'Code de tutelle',
+                          hintText: 'ESC-T-…',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _sending ? null : _request,
+                        child: const Text('Envoyer la demande'),
+                      ),
+                    ],
                   ),
                 ],
-                const SectionTitle(title: 'Demandes reçues'),
-                if (result.recues.isEmpty)
-                  const EmptyState(
-                    icon: Icons.inbox_outlined,
-                    message: 'Aucune demande reçue.',
-                  )
-                else
+                if (result.recues.isNotEmpty) ...[
+                  const SectionTitle(title: 'Demandes reçues'),
                   ...result.recues.map(
                     (r) => _rattachementTile(r, isRecue: true),
                   ),
-                const SectionTitle(title: 'Demandes émises'),
-                if (result.emises.isEmpty)
-                  const EmptyState(
-                    icon: Icons.outbox_outlined,
-                    message: 'Aucune demande émise.',
-                  )
-                else
+                ],
+                if (result.emises.isNotEmpty) ...[
+                  const SectionTitle(title: 'Demandes émises'),
                   ...result.emises.map(
                     (r) => _rattachementTile(r, isRecue: false),
                   ),
+                ],
               ],
             ),
           );

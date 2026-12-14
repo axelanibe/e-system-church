@@ -172,9 +172,8 @@ String formatMontantDeviseMaquette(num montant, String devise) {
     tampon.write(chiffres[i]);
   }
   final signe = montant < 0 ? '-' : '';
-  final decimales = centimes == 0
-      ? ''
-      : ',${centimes.toString().padLeft(2, '0')}';
+  final decimales =
+      centimes == 0 ? '' : ',${centimes.toString().padLeft(2, '0')}';
   return '$signe$tampon$decimales $devise';
 }
 
@@ -187,85 +186,24 @@ class DeviseVerrouilleeLigneMaquette extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final devise = DeviseVerrouilleeMaquette.pourPays(paysIso);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              color: PaletteEsc.surface,
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: IconeLucide(
-                nom: 'lock',
-                taille: 22,
-                couleur: PaletteEsc.bleu,
-              ),
-            ),
+    final libelle =
+        devise == null
+            ? 'Devise verrouillée'
+            : '${devise.libelle} · Verrouillé';
+    return Row(
+      children: [
+        const IconeLucide(nom: 'lock', taille: 18, couleur: PaletteEsc.bleu),
+        const SizedBox(width: 8),
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: PaletteEsc.texte,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  devise == null
-                      ? 'Devise du pays d’inscription'
-                      : '${devise.nomPays}, ${devise.libelle} (${devise.code})',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.28,
-                    color: PaletteEsc.texte,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Monnaie du pays d’inscription. Finances, rapport, abonnement et factures.',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    height: 1.28,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: PaletteEsc.surface,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconeLucide(nom: 'lock', taille: 14, couleur: PaletteEsc.bleu),
-                SizedBox(width: 4),
-                Text(
-                  'Verrouillé',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteEsc.bleu,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

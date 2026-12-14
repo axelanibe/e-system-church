@@ -253,11 +253,7 @@ void main() {
       ),
     );
     expect(find.textContaining('T3010'), findsWidgets);
-    expect(
-      find.textContaining('Pays d’inscription, devise CAD'),
-      findsOneWidget,
-    );
-    expect(find.text('Verrouillé'), findsOneWidget);
+    expect(find.textContaining('· Verrouillé'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -311,7 +307,7 @@ void main() {
       ),
     );
     expect(find.textContaining('CAD'), findsWidgets);
-    expect(find.text('Verrouillé'), findsOneWidget);
+    expect(find.textContaining('· Verrouillé'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
   });

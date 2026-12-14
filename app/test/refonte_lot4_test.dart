@@ -717,20 +717,15 @@ void main() {
       expect(find.text(libelle), findsWidgets);
     }
     expect(find.text('Cotisations du mois'), findsOneWidget);
-    expect(find.text('Contributions'), findsOneWidget);
-    expect(find.text('Écritures'), findsOneWidget);
+    expect(find.textContaining('Contributions ·'), findsOneWidget);
+    expect(find.text('Écritures'), findsNothing);
     expect(find.text('1'), findsWidgets);
     expect(find.byTooltip('Ajouter'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Outils et suivis'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
+    expect(find.text('Outils et suivis'), findsNothing);
+    expect(find.text('Voir les outils'), findsNothing);
     // Campagnes débranchées au lot 5.
     expect(find.text('Campagnes de collecte'), findsNothing);
-    await tester.tap(find.text('Voir les outils'));
-    await tester.pump();
     await tester.scrollUntilVisible(
       find.text('Rapport financier').first,
       300,
@@ -781,7 +776,7 @@ void main() {
     expect(find.byTooltip('Nouvelle dépense'), findsOneWidget);
     expect(find.byTooltip('Plus d’actions'), findsNWidgets(2));
     await tester.scrollUntilVisible(
-      find.text('Suivi mensuel du budget'),
+      find.text('Budget'),
       300,
       scrollable: _scrollVertical.first,
     );
@@ -798,12 +793,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    await tester.scrollUntilVisible(
-      find.text('Cadre de l’export'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    expect(find.text('Cadre de l’export'), findsOneWidget);
+    expect(find.text('Cadre de l’export'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Dépôt SYCEBNL'),
       300,
@@ -840,10 +830,11 @@ void main() {
     await _pomper(tester, const FinancesScreen(), api, eglise: _annexe);
     expect(find.text('Vue'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Outils et suivis'),
+      find.text('Rapport financier').first,
       300,
       scrollable: _scrollVertical.first,
     );
+    expect(find.text('Outils et suivis'), findsNothing);
     expect(find.text('Finances des annexes'), findsNothing);
     _controle(tester);
 

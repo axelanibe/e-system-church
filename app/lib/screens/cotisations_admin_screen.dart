@@ -264,22 +264,19 @@ class _ContenuCotisationsState extends State<ContenuCotisations> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Chaque cotisation reçue produira un reçu numéroté.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
                   ],
                 ),
               ),
               if (state.canManageFinances) ...[
                 const SizedBox(height: 12),
-                BoutonSecondaireEsc(
-                  label: config == null ? 'Fixer le montant' : 'Modifier',
-                  onPressed: () => _modifierConfig(config),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => _modifierConfig(config),
+                    child: Text(
+                      config == null ? 'Fixer le montant' : 'Modifier',
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 20),

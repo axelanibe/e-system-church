@@ -649,12 +649,8 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
   @override
   Widget build(BuildContext context) {
     if (widget.activites.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: MaquetteTokens.surface,
-          borderRadius: BorderRadius.circular(16),
-        ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
           'Aucune activité à venir.',
           style: MaquetteTokens.texte(taille: 14, couleur: MaquetteTokens.gris),

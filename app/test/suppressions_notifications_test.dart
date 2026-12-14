@@ -246,13 +246,11 @@ void main() {
       hauteur: 2400,
     );
     await tester.scrollUntilVisible(
-      find.text('Voir les outils'),
+      find.text('Rapport financier'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Voir les outils'));
-    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Voir les outils'), findsNothing);
     for (final absent in [
       'Transparence financière',
       'Finances des annexes',
