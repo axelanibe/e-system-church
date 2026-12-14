@@ -19,7 +19,8 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
 /// Lot plateforme annexe, données EXEMPLE seulement.
-/// Accueil chiffres réels, expirations, support. Détail église
+/// Accueil chiffres réels seulement. Expirations dans Églises,
+/// support dans son onglet. Détail église
 /// codes, factures, support, réglages. Annexe création, code de
 /// tutelle copiable partageable, détail trois colonnes. Captures 390.
 class _Etat extends AppState {
@@ -311,7 +312,7 @@ Future<void> _chargerPolices() async {
 void main() {
   setUpAll(_chargerPolices);
 
-  testWidgets('accueil plateforme, chiffres, expirations, support', (
+  testWidgets('accueil plateforme chiffres, portes expirations et support', (
     tester,
   ) async {
     final api = await _api(tester);
@@ -320,26 +321,26 @@ void main() {
       const PlateformeScreen(),
       _Etat(api, superAdmin: true),
     );
+    expect(find.text('Bonjour Awa'), findsOneWidget);
+    expect(find.text('Retour'), findsNothing);
     expect(find.text('Églises mères'), findsOneWidget);
     expect(find.text('Membres actifs'), findsOneWidget);
+    expect(find.text('Expirations'), findsNothing);
+    expect(find.text('Accès Plateforme'), findsNothing);
+    expect(find.text('Ajouter une personne pour aider'), findsNothing);
     await _capture(tester, 'plateforme_accueil_390');
-    await tester.scrollUntilVisible(
-      find.text('Expirations'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Expire dans 12 jour(s), le 26/12/2026'), findsOneWidget);
-    expect(find.textContaining('214'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Support'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('2 demande(s) ouverte(s)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
+    expect(find.textContaining('12 jours'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('onglet-Support')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Support'), findsWidgets);
     expect(find.text('Abonnement EXEMPLE'), findsOneWidget);
-    await _capture(tester, 'plateforme_expirations_support_390');
+    expect(find.text('Autre sujet EXEMPLE'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('détail église, codes, factures, support, réglages isolés', (
@@ -351,13 +352,10 @@ void main() {
       const PlateformeScreen(),
       _Etat(api, superAdmin: true),
     );
-    await tester.scrollUntilVisible(
-      find.text('Temple Shalom EXEMPLE').first,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Temple Shalom EXEMPLE').first);
+    await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
+    await tester.tap(find.text('Temple Shalom EXEMPLE'));
     await tester.pumpAndSettle();
     expect(find.text('Codes'), findsOneWidget);
     expect(find.text('ESC-0001'), findsOneWidget);
