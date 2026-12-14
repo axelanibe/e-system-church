@@ -2,10 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../maquette/composants.dart';
+import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
-import '../widgets/menu_esc.dart';
 import 'assistant_fidele_screen.dart';
+import 'carte_fidele_screen.dart';
+import 'chaine_priere_screen.dart';
+import 'cotisations_screen.dart';
+import 'journal_screen.dart';
+import 'mon_eglise_screen.dart';
+import 'notes_predication_screen.dart';
+import 'prieres_screen.dart';
+import 'quiz_biblique_screen.dart';
+import 'recherche_globale_screen.dart';
+import 'rendez_vous_screen.dart';
 import 'calendrier_annuel_screen.dart';
 import 'camps_fidele_screen.dart';
 import 'ecole_biblique_screen.dart';
@@ -15,12 +26,9 @@ import 'offrir_abonnement_screen.dart';
 import 'parametres_fidele_screen.dart';
 import 'temoignages_screen.dart';
 
-/// Menu membre, lot 1. Liste plate, titre seul, aucune carte
-/// raccourci, aucun sous-titre. Groupes Vie de l'église et
-/// Mon espace. Code église en carte compacte en tête.
-/// Cotisation, rendez-vous et chaîne de prière sur l'accueil,
-/// hors Menu. Bible, Carte et Clavardage dans les onglets.
-/// Assistant ici et dans la recherche, jamais flottant.
+/// Menu fidèle, maquette exacte. Titre Menu, carte bleue,
+/// groupes, lignes titre seul. Aucun sous-titre.
+/// Aucun signe de navigation à droite.
 class MenuFideleScreen extends StatefulWidget {
   const MenuFideleScreen({super.key});
 
@@ -46,31 +54,99 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   void _ouvrir(Widget ecran) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            Theme(data: AppTheme.themeMembre(Theme.of(context)), child: ecran),
+        builder:
+            (_) => Theme(
+              data: AppTheme.themeMembre(Theme.of(context)),
+              child: ecran,
+            ),
       ),
     );
   }
 
-  EntreeMenuEsc _entree(
-    String icone,
-    String titre,
-    String sousTitre,
-    Widget ecran,
-  ) {
-    return EntreeMenuEsc(
+  MaquetteLigneMenu _ligne(String icone, String titre, Widget ecran) {
+    return MaquetteLigneMenu(
       icone: icone,
       titre: titre,
-      sousTitre: sousTitre,
       onTap: () => _ouvrir(ecran),
     );
   }
 
-  String _initiales(String nom) {
-    final mots = nom.split(' ').where((m) => m.isNotEmpty).toList();
-    if (mots.isEmpty) return '?';
-    if (mots.length == 1) return mots.first[0].toUpperCase();
-    return (mots.first[0] + mots.last[0]).toUpperCase();
+  Widget _carteCode({
+    required String nom,
+    required String? photoUrl,
+    required String? matricule,
+    required String? code,
+    required String? nomEglise,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: MaquetteTokens.bleu,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MaquetteNomUneLigne(
+                      texte: nom,
+                      style: MaquetteTokens.texte(
+                        taille: 15,
+                        poids: FontWeight.w700,
+                        couleur: MaquetteTokens.blanc,
+                      ),
+                    ),
+                    if (nomEglise != null && nomEglise.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      MaquetteNomUneLigne(
+                        texte: nomEglise,
+                        style: MaquetteTokens.texte(
+                          taille: 12.5,
+                          couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 14,
+                      children: [
+                        if (matricule != null && matricule.isNotEmpty)
+                          Text(
+                            matricule,
+                            style: MaquetteTokens.texte(
+                              taille: 12.5,
+                              poids: FontWeight.w700,
+                              couleur: MaquetteTokens.blanc.withValues(
+                                alpha: 0.92,
+                              ),
+                            ),
+                          ),
+                        if (code != null && code.isNotEmpty)
+                          Text(
+                            code,
+                            style: MaquetteTokens.texte(
+                              taille: 12.5,
+                              poids: FontWeight.w700,
+                              couleur: MaquetteTokens.blanc.withValues(
+                                alpha: 0.92,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -80,111 +156,118 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
       future: _profilFuture,
       builder: (context, snapshot) {
         final profil = snapshot.data;
-        final nom = profil?.user.fullName ?? state.user?.fullName ?? '';
+        final nom = profil?.user.fullName ?? state.user?.fullName ?? 'Membre';
         return FutureBuilder<MaCarte?>(
           future: _carteFuture,
           builder: (context, carteSnapshot) {
             final matricule =
                 carteSnapshot.data?.member.matricule ?? profil?.matricule;
-            final sousTitre = [
-              if (matricule != null && matricule.isNotEmpty) matricule,
-              if (profil != null) profil.church.name,
-            ].join(' · ');
             return ListView(
-              padding: const EdgeInsets.only(bottom: 104),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
               children: [
-                CarteEnteteMenu(
-                  avatar: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: PaletteEsc.boutonSecondaire,
-                    backgroundImage: profil?.user.photoUrl != null
-                        ? NetworkImage(profil!.user.photoUrl!)
-                        : null,
-                    child: profil?.user.photoUrl == null
-                        ? Text(
-                            _initiales(nom),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: PaletteEsc.texte,
-                            ),
-                          )
-                        : null,
-                  ),
-                  nom: nom.isEmpty ? 'Mon compte' : nom,
-                  sousTitre: sousTitre,
+                const MaquetteTitreEcran(titre: 'Menu'),
+                _carteCode(
+                  nom: nom,
+                  photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
+                  matricule: matricule,
+                  code: profil?.church.code ?? state.church?.code,
+                  nomEglise: profil?.church.name ?? state.church?.name,
                 ),
-                CarteCodeEglise(code: profil?.church.code),
-                GroupeMenuEsc(
-                  sousTitres: false,
-                  limite: null,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: MaquetteRecherche(
+                    onTap: () => _ouvrir(const RechercheGlobaleScreen()),
+                  ),
+                ),
+                MaquetteGroupeMenu(
+                  icone: 'church',
                   titre: 'Vie de l’église',
-                  entrees: [
-                    _entree(
+                  lignes: [
+                    _ligne(
                       'graduation-cap',
                       'École biblique',
-                      'Cours et parcours de formation',
                       const EcoleBibliqueScreen(),
                     ),
-                    _entree(
-                      'tent',
-                      'Mes camps',
-                      'Camps de mon église',
-                      const CampsFideleScreen(),
-                    ),
-                    _entree(
+                    _ligne('tent', 'Mes camps', const CampsFideleScreen()),
+                    _ligne(
                       'calendar-days',
                       'Calendrier',
-                      'Événements de l’année',
                       const CalendrierAnnuelScreen(),
                     ),
-                    _entree(
-                      'circle-play',
-                      'Enseignements audio',
-                      'Enseignements de mon église',
+                    _ligne(
+                      'headphones',
+                      'Enseignements',
                       const EnseignementsAudioScreen(),
                     ),
-                    _entree(
-                      'mic',
+                    _ligne(
+                      'message-square-heart',
                       'Témoignages',
-                      'Témoignages de mon église',
                       const TemoignagesScreen(),
                     ),
+                    _ligne('flame', 'Prière', const PrieresScreen()),
+                    _ligne(
+                      'users-round',
+                      'Chaîne de prière',
+                      const ChainePriereScreen(),
+                    ),
+                    _ligne('church', 'Mon église', const MonEgliseScreen()),
                   ],
                 ),
-                GroupeMenuEsc(
-                  sousTitres: false,
-                  limite: null,
+                MaquetteGroupeMenu(
+                  icone: 'book-open',
+                  titre: 'Étude',
+                  lignes: [
+                    _ligne(
+                      'book-open',
+                      'Quiz biblique',
+                      const QuizBibliqueScreen(),
+                    ),
+                    _ligne(
+                      'note',
+                      'Notes de prédication',
+                      const NotesPredicationScreen(),
+                    ),
+                    _ligne('book', 'Journal', const JournalScreen()),
+                  ],
+                ),
+                MaquetteGroupeMenu(
+                  icone: 'wallet',
                   titre: 'Mon espace',
-                  entrees: [
-                    _entree(
+                  lignes: [
+                    _ligne('id-card', 'Ma carte', const CarteFideleScreen()),
+                    _ligne(
+                      'wallet',
+                      'Mes cotisations',
+                      const CotisationsScreen(),
+                    ),
+                    _ligne(
+                      'calendar-check',
+                      'Rendez-vous',
+                      const RendezVousScreen(),
+                    ),
+                    _ligne(
                       'heart',
                       'Offrir l’abonnement',
-                      'Pour mon église mère',
                       const OffrirAbonnementScreen(),
                     ),
-                    _entree(
+                    _ligne(
                       'award',
                       'Mes attestations',
-                      'Mes attestations annuelles',
                       const MesAttestationsScreen(),
                     ),
-                    _entree(
-                      'message-circle-question',
-                      'Assistant ESC',
-                      'Aide guidée',
+                    _ligne(
+                      'sparkles',
+                      'Assistant',
                       const AssistantFideleScreen(),
                     ),
-                    _entree(
+                    _ligne(
                       'settings',
                       'Réglages',
-                      'Paramètres de mon compte',
                       const ParametresFideleScreen(),
                     ),
-                    EntreeMenuEsc(
+                    MaquetteLigneMenu(
                       icone: 'log-out',
                       titre: 'Se déconnecter',
-                      destructif: true,
                       onTap: () => context.read<AppState>().logout(),
                     ),
                   ],

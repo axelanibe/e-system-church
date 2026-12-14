@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_theme.dart';
 import '../models/corrections.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
@@ -9,43 +8,27 @@ import '../models/presences.dart';
 import '../models/rsvp.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
 import 'qr_scan_screen.dart';
 
-/// Présences, lot 4. Segment Présences de l'onglet Cultes, et
-/// écran autonome depuis l'accueil. Choix du culte, recherche de
+/// Présences, lot 4. Segment Présences de l'onglet Cultes.
+/// Choix du culte, recherche de
 /// membre, pointage par matricule, scanner existant gardé,
 /// confirmations « Je serai présent », liste des présences avec
 /// compte exact et pagination honnête par pages de 100, l'API ne
 /// pagine pas les présences. Lecture seule, aucun pointage.
-class PresencesScreen extends StatelessWidget {
-  const PresencesScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: PaletteEsc.blanc,
-      appBar: AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Présences'),
-      ),
-      body: ContenuPresences(),
-    );
-  }
-}
-
 /// Contenu des présences, sans barre de titre, pour le segment.
 class ContenuPresences extends StatefulWidget {
-  const ContenuPresences({super.key});
+  const ContenuPresences({super.key, this.demandeScanner});
+
+  /// Série scanner demandée depuis Accueil ou en-tête.
+  /// Culte du jour choisi, caméra ouverte ensuite.
+  final ValueNotifier<int>? demandeScanner;
 
   @override
   State<ContenuPresences> createState() => _ContenuPresencesState();
@@ -63,6 +46,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   String _filtrePresence = 'tous';
   int _affichees = _page;
   bool _pointageEnCours = false;
+  int _scannerTraite = 0;
 
   late Future<PresenceStats> _statsFuture;
   late Future<List<Culte>> _cultesFuture;
@@ -81,14 +65,47 @@ class _ContenuPresencesState extends State<ContenuPresences> {
     _statsFuture = api.getPresenceStats();
     _cultesFuture = api.getCultes();
     _membresFuture = chargerTousMembres(api);
+    widget.demandeScanner?.addListener(_appliquerScanner);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _appliquerScanner());
   }
 
   @override
   void dispose() {
+    widget.demandeScanner?.removeListener(_appliquerScanner);
     _matriculeController.dispose();
     _rechercheMembreController.dispose();
     _recherchePresenceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _appliquerScanner() async {
+    final serie = widget.demandeScanner?.value ?? 0;
+    if (serie == 0 || serie == _scannerTraite || !mounted) return;
+    _scannerTraite = serie;
+    try {
+      final cultes = await _cultesFuture;
+      if (!mounted) return;
+      final maintenant = DateTime.now();
+      Culte? culteDuJour;
+      for (final culte in cultes) {
+        final date = culte.date;
+        if (date != null &&
+            date.year == maintenant.year &&
+            date.month == maintenant.month &&
+            date.day == maintenant.day) {
+          culteDuJour = culte;
+          break;
+        }
+      }
+      if (culteDuJour == null) {
+        showApiError(context, 'Aucun culte aujourd’hui.');
+        return;
+      }
+      _choisirCulte(culteDuJour.id);
+      await _scanner();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   void _refresh() {
@@ -214,29 +231,34 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                         stats.total > 0
                             ? '${((stats.presents / stats.total) * 100).round()} %'
                             : 'Non calculé';
-                    return ChiffresEsc(
-                      chiffres: [
-                        (
+                    return ListeMaquette(
+                      enfants: [
+                        LigneMaquette(
+                          icone: 'users',
+                          titre: 'Pointages',
                           valeur: '${stats.total}',
-                          libelle: 'Pointages',
-                          onTap: null,
                         ),
-                        (
+                        LigneMaquette(
+                          icone: 'user-check',
+                          titre: 'Présents',
                           valeur: '${stats.presents}',
-                          libelle: 'Présents',
-                          onTap: null,
                         ),
-                        (
+                        LigneMaquette(
+                          icone: 'x',
+                          titre: 'Absents',
                           valeur: '${stats.absents}',
-                          libelle: 'Absents',
-                          onTap: null,
                         ),
-                        (valeur: taux, libelle: 'Taux', onTap: null),
+                        LigneMaquette(
+                          icone: 'trending-up',
+                          titre: 'Taux',
+                          valeur: taux,
+                          separateur: false,
+                        ),
                       ],
                     );
                   },
                 ),
-                const TitreSectionEsc(titre: 'Culte'),
+                const TitreSectionMaquette(titre: 'Culte', haut: 8),
                 FutureBuilder<List<Culte>>(
                   future: _cultesFuture,
                   builder: (context, snapshot) {
@@ -251,7 +273,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     }
                     final cultes = snapshot.data!;
                     if (cultes.isEmpty) {
-                      return const EtatVideEsc(
+                      return const EtatVideMaquette(
                         message: 'Aucun culte planifié.',
                       );
                     }
@@ -278,17 +300,17 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     );
                   },
                 ),
-                const TitreSectionEsc(titre: 'Pointer un membre'),
+                const TitreSectionMaquette(titre: 'Pointer un membre', haut: 8),
                 if (lectureSeule)
-                  const EtatVideEsc(
+                  const EtatVideMaquette(
                     message:
                         'Lecture seule, le pointage est bloqué pendant '
                         'l’essai expiré.',
                   )
                 else ...[
-                  RecherchePiluleEsc(
+                  RechercheMaquette(
                     controller: _rechercheMembreController,
-                    hint: 'Rechercher un membre',
+                    libelleAccessible: 'Rechercher un membre',
                     onChanged:
                         (v) => setState(
                           () => _requeteMembre = v.trim().toLowerCase(),
@@ -324,31 +346,41 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                                 )
                                 .toList();
                         if (membres.isEmpty) {
-                          return const EtatVideEsc(
+                          return const EtatVideMaquette(
                             message:
                                 'Aucun membre ne correspond à la recherche.',
                           );
                         }
+                        final affiches = membres.take(_page).toList();
                         return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            CompteLignesEsc(
-                              texte: pluriel(membres.length, 'membre'),
+                            TitreSectionMaquette(
+                              titre: 'Membres',
+                              etiquette: pluriel(membres.length, 'membre'),
+                              haut: 8,
                             ),
-                            for (final membre in membres.take(_page))
-                              LigneMembreEsc(
-                                membre: membre,
-                                sousTitre: membre.matricule,
-                                onTap:
-                                    _pointageEnCours || _culteId == null
-                                        ? null
-                                        : () => _pointer(
-                                          memberId: membre.id,
-                                          nomExact:
-                                              '${membre.fullName}, ${membre.matricule}',
-                                        ),
-                              ),
+                            ListeMaquette(
+                              enfants: [
+                                for (var i = 0; i < affiches.length; i++)
+                                  LigneMaquette(
+                                    icone: 'user-check',
+                                    titre: affiches[i].fullName,
+                                    sousTitre: affiches[i].matricule,
+                                    separateur: i < affiches.length - 1,
+                                    onTap:
+                                        _pointageEnCours || _culteId == null
+                                            ? null
+                                            : () => _pointer(
+                                              memberId: affiches[i].id,
+                                              nomExact:
+                                                  '${affiches[i].fullName}, ${affiches[i].matricule}',
+                                            ),
+                                  ),
+                              ],
+                            ),
                             if (membres.length > _page)
-                              const EtatVideEsc(
+                              const EtatVideMaquette(
                                 message:
                                     'Affichage des 100 premiers résultats, '
                                     'précisez la recherche.',
@@ -382,8 +414,9 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                   ),
                 ],
                 if (_culteId != null && _rsvpFuture != null) ...[
-                  const TitreSectionEsc(
+                  const TitreSectionMaquette(
                     titre: 'Confirmations « Je serai présent »',
+                    haut: 8,
                   ),
                   FutureBuilder<RsvpListe>(
                     future: _rsvpFuture,
@@ -399,30 +432,41 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                       }
                       final rsvp = snapshot.data!;
                       if (rsvp.confirmes.isEmpty) {
-                        return const EtatVideEsc(
+                        return const EtatVideMaquette(
                           message: 'Aucune confirmation pour ce culte.',
                         );
                       }
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          CompteLignesEsc(
-                            texte: pluriel(
+                          TitreSectionMaquette(
+                            titre: 'Confirmés',
+                            etiquette: pluriel(
                               rsvp.total,
                               'membre confirmé',
                               'membres confirmés',
                             ),
+                            haut: 8,
                           ),
-                          for (final c in rsvp.confirmes)
-                            LigneValeurEsc(
-                              icone: 'user-check',
-                              titre: c.membreNom,
-                              sousTitre: [
-                                if (c.membreMatricule != null)
-                                  c.membreMatricule!,
-                                if (c.createdAt != null)
-                                  afficherDateTime(c.createdAt),
-                              ].join(' · '),
-                            ),
+                          ListeMaquette(
+                            enfants: [
+                              for (var i = 0; i < rsvp.confirmes.length; i++)
+                                LigneMaquette(
+                                  icone: 'user-check',
+                                  titre: rsvp.confirmes[i].membreNom,
+                                  sousTitre: [
+                                    if (rsvp.confirmes[i].membreMatricule !=
+                                        null)
+                                      rsvp.confirmes[i].membreMatricule!,
+                                    if (rsvp.confirmes[i].createdAt != null)
+                                      afficherDateTime(
+                                        rsvp.confirmes[i].createdAt,
+                                      ),
+                                  ].join(', '),
+                                  separateur: i < rsvp.confirmes.length - 1,
+                                ),
+                            ],
+                          ),
                         ],
                       );
                     },
@@ -433,61 +477,61 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     future: _rapportFuture,
                     builder: (context, snap) {
                       final r = snap.data ?? const {};
-                      Widget compteur(String libelle, Object? valeur) =>
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Text(
-                                  '${valeur ?? 0}',
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  libelle,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          );
+                      LigneMaquette compteur(
+                        String libelle,
+                        Object? valeur, {
+                        bool separateur = true,
+                      }) => LigneMaquette(
+                        icone: 'users',
+                        titre: libelle,
+                        valeur: '${valeur ?? 0}',
+                        separateur: separateur,
+                      );
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
+                          const TitreSectionMaquette(
+                            titre: 'Rapport du culte',
+                            haut: 8,
+                          ),
+                          ListeMaquette(
+                            enfants: [
                               compteur('Adultes', r['adultes']),
                               compteur('Enfants', r['enfants']),
                               compteur('Visiteurs', r['visiteurs']),
-                              compteur('Total', r['total']),
+                              compteur('Total', r['total'], separateur: false),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            icon: const Icon(
-                              Icons.person_add_outlined,
-                              size: 20,
-                            ),
-                            label: const Text('Visiteur'),
-                            onPressed:
-                                lectureSeule || _culteId == null
-                                    ? null
-                                    : () async {
-                                      await context
-                                          .read<AppState>()
-                                          .api
-                                          .ajouterVisiteurCulte(_culteId!);
-                                      if (mounted) _refresh();
-                                    },
+                          ListeMaquette(
+                            enfants: [
+                              LigneMaquette(
+                                icone: 'user-check',
+                                titre: 'Visiteur',
+                                sousTitre: 'Ajouter un visiteur au culte',
+                                separateur: false,
+                                onTap:
+                                    lectureSeule || _culteId == null
+                                        ? null
+                                        : () async {
+                                          await context
+                                              .read<AppState>()
+                                              .api
+                                              .ajouterVisiteurCulte(_culteId!);
+                                          if (mounted) _refresh();
+                                        },
+                              ),
+                            ],
                           ),
                         ],
                       );
                     },
                   ),
-                const TitreSectionEsc(titre: 'Présences du culte'),
+                const TitreSectionMaquette(
+                  titre: 'Présences du culte',
+                  haut: 8,
+                ),
                 if (_presencesFuture == null)
-                  const EtatVideEsc(
-                    message: 'Choisissez un culte pour voir ses présences.',
-                  )
+                  const EtatVideMaquette(message: 'Aucun culte choisi.')
                 else ...[
                   FiltreDeroulantMaquette<String>(
                     descripteur: DescripteurFiltreMaquette<String>(
@@ -517,9 +561,9 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  RecherchePiluleEsc(
+                  RechercheMaquette(
                     controller: _recherchePresenceController,
-                    hint: 'Rechercher un présent',
+                    libelleAccessible: 'Rechercher un présent',
                     onChanged:
                         (v) => setState(() {
                           _requetePresence = v.trim().toLowerCase();
@@ -558,7 +602,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                               )
                               .toList();
                       if (items.isEmpty) {
-                        return EtatVideEsc(
+                        return EtatVideMaquette(
                           message:
                               toutes.isEmpty
                                   ? 'Aucune présence pour ce culte.'
@@ -569,104 +613,21 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          CompteLignesEsc(
-                            texte: pluriel(items.length, 'présence'),
+                          TitreSectionMaquette(
+                            titre: 'Présences',
+                            etiquette: pluriel(items.length, 'présence'),
+                            haut: 8,
                           ),
-                          for (final p in affichees)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                Icons.how_to_reg_outlined,
-                                size: 22,
-                              ),
-                              title: Text(
-                                p.membreNom ?? p.memberId,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(afficherDateTime(p.pointeAt)),
-                              trailing:
-                                  lectureSeule
-                                      ? null
-                                      : PopupMenuButton<String>(
-                                        tooltip: 'Plus d’actions',
-                                        constraints: const BoxConstraints(
-                                          minWidth: 44,
-                                          minHeight: 44,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.more_vert,
-                                          size: 22,
-                                        ),
-                                        onSelected: (v) async {
-                                          if (v == choixCorrigerErreur) {
-                                            final fait =
-                                                await ouvrirCorrectionErreur(
-                                                  context,
-                                                  entite:
-                                                      EntiteCorrection.presence,
-                                                  id: p.id,
-                                                  titre: 'Corriger la présence',
-                                                  champs: [
-                                                    ChampCorrection(
-                                                      cle: 'statut',
-                                                      label: 'Statut',
-                                                      valeur: p.statut,
-                                                      choix: const {
-                                                        'present': 'Présent',
-                                                        'absent': 'Absent',
-                                                        'excuse': 'Excusé',
-                                                      },
-                                                    ),
-                                                    ChampCorrection(
-                                                      cle: 'mode',
-                                                      label: 'Mode de pointage',
-                                                      valeur: p.mode,
-                                                      choix: const {
-                                                        'manuel': 'Manuel',
-                                                        'liste': 'Liste',
-                                                        'scan_qr': 'Scan QR',
-                                                      },
-                                                    ),
-                                                  ],
-                                                );
-                                            if (fait && mounted) _refresh();
-                                          } else if (v ==
-                                              choixHistoriqueCorrection) {
-                                            await ouvrirHistoriqueCorrection(
-                                              context,
-                                              entite: EntiteCorrection.presence,
-                                              id: p.id,
-                                              titre:
-                                                  'Historique de la présence',
-                                            );
-                                          } else if (v ==
-                                              choixSupprimerErreur) {
-                                            final fait =
-                                                await ouvrirSuppressionCorrection(
-                                                  context,
-                                                  entite:
-                                                      EntiteCorrection.presence,
-                                                  id: p.id,
-                                                  titre:
-                                                      'Supprimer la présence',
-                                                  message:
-                                                      'Supprimer la présence de '
-                                                      '${p.membreNom ?? 'ce membre'} '
-                                                      'pour ce culte ?',
-                                                );
-                                            if (fait && mounted) _refresh();
-                                          }
-                                        },
-                                        itemBuilder:
-                                            (context) => itemsCorrectionMenu(
-                                              admin:
-                                                  context
-                                                      .read<AppState>()
-                                                      .isAdmin,
-                                            ),
-                                      ),
-                            ),
+                          ListeMaquette(
+                            enfants: [
+                              for (var i = 0; i < affichees.length; i++)
+                                _lignePresence(
+                                  affichees[i],
+                                  lectureSeule,
+                                  separateur: i < affichees.length - 1,
+                                ),
+                            ],
+                          ),
                           PaginationEsc(
                             affichees: affichees.length,
                             total: items.length,
@@ -692,6 +653,85 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     : () => _pointer(matricule: _matriculeController.text),
           ),
       ],
+    );
+  }
+
+  /// Ligne présence maquette. Menu corriger, historique et
+  /// supprimer gardé, lecture seule sans menu.
+  Widget _lignePresence(
+    Presence p,
+    bool lectureSeule, {
+    required bool separateur,
+  }) {
+    return LigneMaquette(
+      icone: 'user-check',
+      titre: p.membreNom ?? p.memberId,
+      sousTitre: afficherDateTime(p.pointeAt),
+      separateur: separateur,
+      fin:
+          lectureSeule
+              ? null
+              : PopupMenuButton<String>(
+                tooltip: 'Plus d’actions',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                icon: const Icon(Icons.more_vert, size: 22),
+                onSelected: (v) async {
+                  if (v == choixCorrigerErreur) {
+                    final fait = await ouvrirCorrectionErreur(
+                      context,
+                      entite: EntiteCorrection.presence,
+                      id: p.id,
+                      titre: 'Corriger la présence',
+                      champs: [
+                        ChampCorrection(
+                          cle: 'statut',
+                          label: 'Statut',
+                          valeur: p.statut,
+                          choix: const {
+                            'present': 'Présent',
+                            'absent': 'Absent',
+                            'excuse': 'Excusé',
+                          },
+                        ),
+                        ChampCorrection(
+                          cle: 'mode',
+                          label: 'Mode de pointage',
+                          valeur: p.mode,
+                          choix: const {
+                            'manuel': 'Manuel',
+                            'liste': 'Liste',
+                            'scan_qr': 'Scan QR',
+                          },
+                        ),
+                      ],
+                    );
+                    if (fait && mounted) _refresh();
+                  } else if (v == choixHistoriqueCorrection) {
+                    await ouvrirHistoriqueCorrection(
+                      context,
+                      entite: EntiteCorrection.presence,
+                      id: p.id,
+                      titre: 'Historique de la présence',
+                    );
+                  } else if (v == choixSupprimerErreur) {
+                    final fait = await ouvrirSuppressionCorrection(
+                      context,
+                      entite: EntiteCorrection.presence,
+                      id: p.id,
+                      titre: 'Supprimer la présence',
+                      message:
+                          'Supprimer la présence de '
+                          '${p.membreNom ?? 'ce membre'} '
+                          'pour ce culte ?',
+                    );
+                    if (fait && mounted) _refresh();
+                  }
+                },
+                itemBuilder:
+                    (context) => itemsCorrectionMenu(
+                      admin: context.read<AppState>().isAdmin,
+                    ),
+              ),
     );
   }
 }

@@ -8,7 +8,6 @@ import 'faux_donnees.dart';
 import 'package:esystem_church/firebase_options.dart';
 import 'package:esystem_church/main.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
-import 'package:esystem_church/screens/messages_admin_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/http_api_service.dart';
@@ -155,8 +154,11 @@ void main() {
     test('écran selon le rôle', () {
       expect(ecranMessagesPourRole('membre'), isA<FideleShell>());
       expect((ecranMessagesPourRole('membre') as FideleShell).ongletInitial, 3);
-      expect(ecranMessagesPourRole('admin_eglise'), isA<MessagesAdminScreen>());
-      expect(ecranMessagesPourRole(null), isA<MessagesAdminScreen>());
+      expect(
+        ecranMessagesPourRole('admin_eglise'),
+        isA<MessagerieListeScreen>(),
+      );
+      expect(ecranMessagesPourRole(null), isA<MessagerieListeScreen>());
     });
   });
 
@@ -212,7 +214,7 @@ void main() {
       const PushMessageRecue(conversationId: 'conv-9'),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(MessagesAdminScreen), findsOneWidget);
+    expect(find.byType(MessagerieListeScreen), findsOneWidget);
     await service.dispose();
   });
 

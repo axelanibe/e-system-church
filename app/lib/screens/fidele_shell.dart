@@ -6,9 +6,7 @@ import '../config/icones_lucide.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../maquette/composants.dart';
-import '../maquette/tokens.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_esc.dart';
 import 'liste_notifications_screen.dart';
 import 'bible_fidele_screen.dart';
 import 'carte_fidele_screen.dart';
@@ -16,7 +14,6 @@ import 'fidele_home_screen.dart';
 import 'menu_fidele_screen.dart';
 import 'messagerie_liste_screen.dart';
 import 'recherche_globale_screen.dart';
-import 'rendez_vous_screen.dart';
 
 /// Coquille membre, lot 1. Cinq onglets, Accueil, Bible, Carte,
 /// Clavardage, Menu. Aucun hamburger, aucun bouton flottant.
@@ -42,7 +39,6 @@ class _FideleShellState extends State<FideleShell> {
   late int _index;
   int _messagesNonLus = 0;
   int _notifications = 0;
-  int _rendezVousEnAttente = 0;
 
   @override
   void initState() {
@@ -71,17 +67,6 @@ class _FideleShellState extends State<FideleShell> {
       setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
-    }
-    try {
-      final rdv = await api.getMesRendezVous();
-      if (!mounted) return;
-      setState(
-        () =>
-            _rendezVousEnAttente =
-                rdv.where((r) => r.statut == 'en_attente').length,
-      );
-    } catch (_) {
-      // Sans rendez-vous lisibles, pas de pastille.
     }
   }
 
@@ -157,8 +142,8 @@ class _FideleShellState extends State<FideleShell> {
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
-        extendBody: false,
-        backgroundColor: PaletteEsc.blanc,
+        extendBody: true,
+        backgroundColor: PaletteEsc.surface,
         body: Row(
           children: [
             if (wide)
@@ -178,16 +163,20 @@ class _FideleShellState extends State<FideleShell> {
             Expanded(
               child: Column(
                 children: [
-                  EnTeteEsc(
+                  MaquetteEntete(
                     nom: eglise?.nomAffiche ?? 'e-System Church',
-                    sousTitre: sousTitre.isEmpty ? null : sousTitre,
-                    logo: const MaquetteLogo(taille: 40),
-                    notificationsNonLues: _notifications,
-                    onNotifications:
-                        () => _ouvrir(const ListeNotificationsScreen()),
+                    sousTitre: sousTitre,
+                    actions: [
+                      MaquetteActionEntete(
+                        icone: 'bell',
+                        libelle: 'Notifications',
+                        badge: _notifications,
+                        onTap: () => _ouvrir(const ListeNotificationsScreen()),
+                      ),
+                    ],
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
-                    onRendezVous: () => _ouvrir(const RendezVousScreen()),
-                    rendezVousEnAttente: _rendezVousEnAttente,
+                    afficherRecherche: false,
+                    logoUrl: eglise?.logoUrl,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
                   Expanded(child: ecran),
@@ -199,27 +188,21 @@ class _FideleShellState extends State<FideleShell> {
         bottomNavigationBar:
             wide
                 ? null
-                : ColoredBox(
-                  color: MaquetteTokens.blanc,
-                  child: MaquettePilule(
-                    onglets: [
-                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                      const MaquetteOnglet(
-                        icone: 'book-open',
-                        libelle: 'Bible',
-                      ),
-                      const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
-                      MaquetteOnglet(
-                        icone: 'messenger',
-                        libelle: 'Clavardage',
-                        badge: _messagesNonLus,
-                      ),
-                    ],
-                    indexActif: courant,
-                    onTap: _aller,
-                    avatarNom: nom,
-                    avatarPhotoUrl: state.user?.photoUrl,
-                  ),
+                : MaquettePilule(
+                  onglets: [
+                    const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                    const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
+                    MaquetteOnglet(
+                      icone: 'messenger',
+                      libelle: 'Clavardage',
+                      badge: _messagesNonLus,
+                    ),
+                  ],
+                  indexActif: courant,
+                  onTap: _aller,
+                  avatarNom: nom,
+                  avatarPhotoUrl: state.user?.photoUrl,
                 ),
       ),
     );

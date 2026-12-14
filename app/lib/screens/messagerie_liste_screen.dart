@@ -210,16 +210,10 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   /// la première ligne, aperçu dessous, pastille bleue des non lus.
   Widget _ligneConversation(ConversationMessagerie conversation, String nom) {
     final date = heureCourteConversation(conversation.lastMessageAt);
-    return Card(
-      color: PaletteEsc.blanc,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: PaletteEsc.bordure),
-      ),
-      child: ListTile(
-        onTap: () => _ouvrir(conversation),
+    return VerreMessagerie(
+      marge: const EdgeInsets.only(bottom: 8),
+      onTap: () => _ouvrir(conversation),
+      enfant: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         leading: AvatarMessagerie(nom: nom, radius: 20),
         title: Row(
@@ -319,7 +313,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   Widget _puceFiltre(String valeur, String libelle, String? icone) {
     final choisi = _filtre == valeur;
     return Material(
-      color: choisi ? PaletteEsc.bleu : PaletteEsc.blanc,
+      color:
+          choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
         side: BorderSide(color: choisi ? PaletteEsc.bleu : PaletteEsc.bordure),
@@ -425,17 +420,9 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                             ),
                             const SizedBox(height: 8),
                             if (widget.avecFilEglise)
-                              Card(
-                                color: PaletteEsc.blanc,
-                                elevation: 0,
-                                margin: const EdgeInsets.only(bottom: 8),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: const BorderSide(
-                                    color: PaletteEsc.bordure,
-                                  ),
-                                ),
-                                child: ListTile(
+                              VerreMessagerie(
+                                marge: const EdgeInsets.only(bottom: 8),
+                                enfant: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 4,
@@ -515,17 +502,9 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                   ),
                                 ),
                               ),
-                              Card(
-                                color: PaletteEsc.blanc,
-                                elevation: 0,
-                                margin: const EdgeInsets.only(bottom: 8),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: const BorderSide(
-                                    color: PaletteEsc.bordure,
-                                  ),
-                                ),
-                                child: ListTile(
+                              VerreMessagerie(
+                                marge: const EdgeInsets.only(bottom: 8),
+                                enfant: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 4,
@@ -749,7 +728,7 @@ class _FeuilleNouvelleConversationState
                   label: Text(libelle),
                   selected: _type == valeur,
                   selectedColor: PaletteEsc.bleu,
-                  backgroundColor: PaletteEsc.blanc,
+                  backgroundColor: PaletteEsc.surface,
                   side: const BorderSide(color: PaletteEsc.bordure),
                   labelStyle: TextStyle(
                     fontWeight: FontWeight.w700,
@@ -796,7 +775,7 @@ class _FeuilleNouvelleConversationState
                     label: Text(libelle),
                     selected: _dureeType == valeur,
                     selectedColor: PaletteEsc.bleu,
-                    backgroundColor: PaletteEsc.blanc,
+                    backgroundColor: PaletteEsc.surface,
                     side: const BorderSide(color: PaletteEsc.bordure),
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w700,

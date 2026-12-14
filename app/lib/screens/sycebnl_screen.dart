@@ -8,7 +8,7 @@ import '../config/app_theme.dart';
 import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../utils/modeles_financiers.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
@@ -27,7 +27,7 @@ class SycebnlScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FinancesScreen(sectionInitiale: 4, afficheRetour: true);
+    return const FinancesScreen(sectionInitiale: 3, afficheRetour: true);
   }
 }
 
@@ -138,29 +138,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     );
   }
 
-  Widget _ligne(String label, String valeur, {bool gras = false}) {
-    final style = TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 15,
-      fontWeight: gras ? FontWeight.bold : FontWeight.normal,
-      color: PaletteEsc.texte,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          const SizedBox(width: 12),
-          NomUneLigne(
-            texte: valeur,
-            alignment: Alignment.centerRight,
-            style: style,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _etat({
     required String id,
     required String titre,
@@ -172,20 +149,24 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TitreSectionEsc(titre: titre),
-        Text(
-          sousTitre,
-          style: const TextStyle(
-            fontSize: 15,
-            color: PaletteEsc.texteSecondaire,
-          ),
+        TitreSectionMaquette(titre: titre, haut: 8),
+        ListeMaquette(
+          enfants: [
+            for (var i = 0; i < resume.length; i++)
+              LigneMaquette(
+                titre: resume[i].$1,
+                valeur: resume[i].$2,
+                separateur: i < resume.length - 1 || visible,
+              ),
+            if (visible)
+              for (var i = 0; i < detail.length; i++)
+                LigneMaquette(
+                  titre: detail[i].$1,
+                  valeur: detail[i].$2.isEmpty ? null : detail[i].$2,
+                  separateur: i < detail.length - 1,
+                ),
+          ],
         ),
-        const SizedBox(height: 8),
-        for (final (label, valeur) in resume) _ligne(label, valeur, gras: true),
-        if (visible) ...[
-          const Divider(height: 17, thickness: 1, color: PaletteEsc.surface),
-          for (final (label, valeur) in detail) _ligne(label, valeur),
-        ],
         const SizedBox(height: 12),
         Row(
           children: [
@@ -224,57 +205,15 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
             children: [
-              Builder(builder: (context) {
-                final eglise = context.watch<AppState>().church;
-                final modele = modeleFinancierParCode(
-                    RapportVerrouilleMaquette.codeModelePourPays(
-                        eglise?.paysIso));
-                return BlocGrisEsc(
-                  enfant: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(modele.titre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Text(modele.preparation, style: const TextStyle(fontSize: 14)),
-                    const SizedBox(height: 6),
-                    Text(modele.source, style: const TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire)),
-                    const Text('Export de préparation seulement, dépôt sur le portail officiel par l’église.',
-                        style: TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire)),
-                  ]),
-                );
-              }),
-              const SizedBox(height: 16),
-              const BlocGrisEsc(
-                enfant: Text(
-                  'Obligatoire pour les églises avec 50 millions de FCFA '
-                  'de ressources annuelles ou plus, dépôt en ligne avant '
-                  'le 30 mai. En dessous, ce dépôt n’est pas imposé, '
-                  'mais l’export reste disponible.',
-                  style: TextStyle(fontSize: 15, height: 1.45),
-                ),
+              Builder(
+                builder: (context) {
+                  final eglise = context.watch<AppState>().church;
+                  return RapportVerrouilleMaquette(paysIso: eglise?.paysIso);
+                },
               ),
-              const TitreSectionEsc(titre: 'Cadre de l’export'),
-              const Text(
-                'Acte uniforme OHADA en vigueur depuis le 1er janvier '
-                '2024. Système normal : bilan, compte de résultat, '
-                'tableau des flux de trésorerie, notes annexes. Dépôt '
-                'exclusivement numérique, avant le 30 mai de chaque '
-                'année pour les entités concernées. Premier dépôt le '
-                '30 mai 2027, pour l’exercice clos le 31 décembre 2026.',
-                style: TextStyle(fontSize: 15, height: 1.45),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'À produire depuis votre comptabilité, aucun formulaire '
-                'officiel à remplir. L’application prépare et exporte, '
-                'le dépôt se fait par l’église.',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  height: 1.45,
-                ),
-              ),
-              const TitreSectionEsc(titre: 'Dépôt et registres'),
+              const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
               LigneValeurEsc(
                 icone: 'send',
                 titre: 'Dépôt SYCEBNL',
@@ -288,15 +227,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 separateur: false,
                 onTap: () => _ouvrir(const RegistresSycebnlScreen()),
               ),
-              const TitreSectionEsc(titre: 'États financiers SYCEBNL'),
-              const Text(
-                'Bilan, compte de résultat, flux de trésorerie',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-              const SizedBox(height: 12),
+              const TitreSectionMaquette(titre: 'États financiers', haut: 8),
               TextField(
                 controller: _anneeController,
                 keyboardType: TextInputType.number,
@@ -304,9 +235,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 decoration: const InputDecoration(labelText: 'Année'),
               ),
               if (etats != null) ...[
-                const TitreSectionEsc(
-                  titre: 'Les quatre états, système normal',
-                ),
+                const TitreSectionMaquette(titre: 'États', haut: 8),
                 BoutonSecondaireEsc(
                   label: 'Exporter en Excel',
                   onPressed: _exporterExcel,

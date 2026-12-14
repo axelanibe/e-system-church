@@ -136,6 +136,7 @@ class RechercheMaquette extends StatelessWidget {
                 controller: controller,
                 onChanged: onChanged,
                 textInputAction: TextInputAction.search,
+                textAlignVertical: TextAlignVertical.center,
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
@@ -153,7 +154,7 @@ class RechercheMaquette extends StatelessWidget {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
             ),
@@ -183,6 +184,39 @@ class SegmentsMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (rangees.isNotEmpty) {
+      var debut = 0;
+      final lignes = <Widget>[];
+      for (final nombre in rangees) {
+        final fin = (debut + nombre).clamp(0, libelles.length);
+        lignes.add(
+          Row(
+            children: [
+              for (var i = debut; i < fin; i++) ...[
+                if (i > debut) const SizedBox(width: 2),
+                Expanded(child: _bouton(i)),
+              ],
+            ],
+          ),
+        );
+        debut = fin;
+      }
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < lignes.length; i++) ...[
+              if (i > 0) const SizedBox(height: 2),
+              lignes[i],
+            ],
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -216,17 +250,20 @@ class SegmentsMaquette extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
             alignment: Alignment.center,
-            child: Text(
-              libelles[i],
-              maxLines: 1,
-              softWrap: false,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                height: 1.2,
-                color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                libelles[i],
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+                ),
               ),
             ),
           ),
@@ -430,7 +467,7 @@ class LigneMaquette extends StatelessWidget {
   }
 }
 
-/// État vide de la maquette, carte blanche centrée.
+/// État vide de la maquette, texte seul, aucune carte.
 class EtatVideMaquette extends StatelessWidget {
   final String message;
 
@@ -438,13 +475,8 @@ class EtatVideMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
       child: Text(
         message,
         textAlign: TextAlign.center,
@@ -605,7 +637,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
           expanded: ouvert,
           label: '${descripteur.libelle}, $choisi',
           child: Material(
-            color: PaletteEsc.blanc,
+            color: PaletteEsc.bleuPale,
             borderRadius: BorderRadius.circular(999),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -631,7 +663,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                             descripteur.libelle,
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               height: 1.2,
                               color: PaletteEsc.texteSecondaire,
@@ -656,7 +688,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: ouvert ? PaletteEsc.bleu : PaletteEsc.surface,
+                        color: ouvert ? PaletteEsc.bleu : PaletteEsc.blanc,
                         shape: BoxShape.circle,
                       ),
                       child: Center(

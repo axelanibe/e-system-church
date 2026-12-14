@@ -138,56 +138,19 @@ void main() {
     });
   });
 
-  group('Mon abonnement, identité lot 1', () {
-    testWidgets('barre 1 an et bandeau IMPORTANT', (tester) async {
+  group('Mon abonnement, maquette', () {
+    testWidgets('aucune carte noire, aucun IMPORTANT', (tester) async {
       await _pomper(tester, const AbonnementScreen());
-      // Deux fonds violets #2D0A5E sur l'écran : la barre de
-      // durée sélectionnée (« 1 an », durée par défaut) et le
-      // bandeau IMPORTANT. Rien d'autre ne porte ce fond.
-      final violets = find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == PaletteAdmin.violet,
-      );
-      expect(violets, findsNWidgets(2));
-      final barre = tester.widget<Container>(
-        find
-            .ancestor(
-              of: find.text('1 an'),
-              matching: find.byWidgetPredicate(
-                (w) =>
-                    w is Container &&
-                    w.decoration is BoxDecoration &&
-                    (w.decoration as BoxDecoration).color ==
-                        PaletteAdmin.violet,
-              ),
-            )
-            .first,
-      );
-      expect((barre.decoration as BoxDecoration).color, PaletteAdmin.violet);
-      final bandeau = tester.widget<Container>(
-        find
-            .ancestor(
-              of: find.text('IMPORTANT'),
-              matching: find.byWidgetPredicate(
-                (w) =>
-                    w is Container &&
-                    w.decoration is BoxDecoration &&
-                    (w.decoration as BoxDecoration).color ==
-                        PaletteAdmin.violet,
-              ),
-            )
-            .first,
-      );
-      expect((bandeau.decoration as BoxDecoration).color, PaletteAdmin.violet);
-      // Plus aucun fond #2A0059 sur l'écran.
+      expect(find.text('IMPORTANT'), findsNothing);
+      expect(find.text('1 an'), findsOneWidget);
+      expect(find.text('Enseignements'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (w) =>
               w is Container &&
               w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).color == const Color(0xFF2A0059),
+              ((w.decoration as BoxDecoration).color == PaletteAdmin.violet ||
+                  (w.decoration as BoxDecoration).color == Colors.black),
         ),
         findsNothing,
       );

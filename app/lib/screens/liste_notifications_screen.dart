@@ -17,6 +17,8 @@ import 'mon_eglise_screen.dart';
 import 'prieres_screen.dart';
 import 'rendez_vous_admin_screen.dart';
 import 'transferts_screen.dart';
+import 'notifications_screen.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Une notification réelle. Le poids est sa part du compteur
 /// de la cloche en en-tête. Chaque notification mène à son
@@ -310,9 +312,9 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
     setState(() => _decisionsEnCours.add(id));
     try {
       await context.read<AppState>().api.decideRattachement(
-            id,
-            accept: accepter,
-          );
+        id,
+        accept: accepter,
+      );
       if (!mounted) return;
       showSuccess(
         context,
@@ -340,135 +342,174 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
         leading: RetourMotMaquette(),
         title: Text('Notifications'),
       ),
-      body: FutureBuilder<List<ElementNotification>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          final elements = snapshot.data ?? const <ElementNotification>[];
-          if (elements.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  'Aucune notification',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    color: PaletteEsc.texteSecondaire,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (context.watch<AppState>().isAdmin)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: ListeMaquette(
+                bas: 0,
+                enfants: [
+                  LigneMaquette(
+                    icone: 'bell',
+                    titre: 'Messages admin',
+                    sousTitre: 'Envois et file des notifications',
+                    separateur: false,
+                    onTap:
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const NotificationsScreen(),
+                          ),
+                        ),
                   ),
-                ),
+                ],
               ),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async {
-              _rafraichir();
-              await _future;
-            },
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                for (final element in elements)
-                  if (element.rattachementId != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                      child: Card(
-                        margin: EdgeInsets.zero,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              InkWell(
-                                onTap: () => Navigator.of(context)
-                                    .push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => element.ecran(),
-                                      ),
-                                    )
-                                    .then((_) => _rafraichir()),
+            ),
+          Expanded(
+            child: FutureBuilder<List<ElementNotification>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
+                }
+                final elements = snapshot.data ?? const <ElementNotification>[];
+                if (elements.isEmpty) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                        'Aucune notification',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _rafraichir();
+                    await _future;
+                  },
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 32),
+                    children: [
+                      for (final element in elements)
+                        if (element.rattachementId != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                            child: Card(
+                              margin: EdgeInsets.zero,
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
                                 child: Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      element.titre,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
+                                    InkWell(
+                                      onTap:
+                                          () => Navigator.of(context)
+                                              .push(
+                                                MaterialPageRoute<void>(
+                                                  builder:
+                                                      (_) => element.ecran(),
+                                                ),
+                                              )
+                                              .then((_) => _rafraichir()),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            element.titre,
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            element.sousTitre,
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 14,
+                                              height: 1.35,
+                                              color: PaletteEsc.texteSecondaire,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      element.sousTitre,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 14,
-                                        height: 1.35,
-                                        color: PaletteEsc.texteSecondaire,
-                                      ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton(
+                                            onPressed:
+                                                _decisionsEnCours.contains(
+                                                      element.rattachementId,
+                                                    )
+                                                    ? null
+                                                    : () => _deciderTutelle(
+                                                      element,
+                                                      false,
+                                                    ),
+                                            child: const Text('Refuser'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: FilledButton(
+                                            onPressed:
+                                                _decisionsEnCours.contains(
+                                                      element.rattachementId,
+                                                    )
+                                                    ? null
+                                                    : () => _deciderTutelle(
+                                                      element,
+                                                      true,
+                                                    ),
+                                            child: const Text('Accepter'),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: _decisionsEnCours.contains(
-                                            element.rattachementId,
-                                          )
-                                          ? null
-                                          : () =>
-                                              _deciderTutelle(element, false),
-                                      child: const Text('Refuser'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: FilledButton(
-                                      onPressed: _decisionsEnCours.contains(
-                                            element.rattachementId,
-                                          )
-                                          ? null
-                                          : () =>
-                                              _deciderTutelle(element, true),
-                                      child: const Text('Accepter'),
-                                    ),
-                                  ),
-                                ],
+                            ),
+                          )
+                        else
+                          GroupeMenuEsc(
+                            entrees: [
+                              EntreeMenuEsc(
+                                icone: element.icone,
+                                titre: element.titre,
+                                sousTitre: element.sousTitre,
+                                compteur:
+                                    element.poids > 1 ? element.poids : null,
+                                onTap:
+                                    () => Navigator.of(context)
+                                        .push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => element.ecran(),
+                                          ),
+                                        )
+                                        .then((_) => _rafraichir()),
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                    )
-                  else
-                    GroupeMenuEsc(
-                      entrees: [
-                        EntreeMenuEsc(
-                          icone: element.icone,
-                          titre: element.titre,
-                          sousTitre: element.sousTitre,
-                          compteur: element.poids > 1 ? element.poids : null,
-                          onTap: () => Navigator.of(context)
-                              .push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => element.ecran(),
-                                ),
-                              )
-                              .then((_) => _rafraichir()),
-                        ),
-                      ],
-                    ),
-              ],
+                    ],
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

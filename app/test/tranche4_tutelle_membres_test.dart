@@ -74,6 +74,13 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: RegisterFideleScreen()));
       expect(find.text('Rejoindre avec un code'), findsWidgets);
       expect(find.text('Code reçu'), findsOneWidget);
+      expect(find.textContaining('Étape 1 sur 2'), findsOneWidget);
+      expect(find.text('Rejoindre'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
+      await tester.tap(find.text('Continuer'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Étape 2 sur 2'), findsOneWidget);
+      expect(find.text('Ton nom'), findsOneWidget);
       expect(find.text('Rejoindre'), findsOneWidget);
     });
   });

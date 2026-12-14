@@ -122,7 +122,9 @@ void main() {
     final api = await _connecter(tester);
     api.enseignementsAudioTest.add(_publie);
     await _pomper(tester, const EnseignementsAudioScreen(), api);
-    expect(find.text('Enseignements audio'), findsOneWidget);
+    // Titre sans le mot audio, maquette actuelle.
+    expect(find.text('Enseignements audio'), findsNothing);
+    expect(find.text('Enseignements'), findsNWidgets(2));
     expect(find.text('La foi qui déplace EXEMPLE'), findsOneWidget);
     expect(find.textContaining('Pasteur EXEMPLE'), findsOneWidget);
     expect(find.textContaining('06/12/2026'), findsOneWidget);
@@ -138,10 +140,7 @@ void main() {
   testWidgets('liste vide membre, message honnête', (tester) async {
     final api = await _connecter(tester);
     await _pomper(tester, const EnseignementsAudioScreen(), api);
-    expect(
-      find.text('Aucun enseignement audio pour le moment.'),
-      findsOneWidget,
-    );
+    expect(find.text('Aucun enseignement.'), findsOneWidget);
   });
 
   testWidgets('admin 390 px, quota, modération, approuver', (tester) async {
@@ -185,7 +184,7 @@ void main() {
     final api = await _connecter(tester);
     api.stockageAudioTestDisponible = false;
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    expect(find.textContaining('non encore configuré'), findsOneWidget);
+    expect(find.text('Publication fermée.'), findsOneWidget);
     final bouton = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Publier un enseignement'),
     );
@@ -232,7 +231,7 @@ void main() {
     // 1,7 Go utilisés sur base 2 Go, au-delà de 80 pour cent.
     api.utilisePoolTestOctets = (1.7 * 1024 * 1024 * 1024).round();
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    expect(find.textContaining('80 pour cent atteint'), findsOneWidget);
+    expect(find.text('Espace presque plein.'), findsOneWidget);
     final jauge = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );

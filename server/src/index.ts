@@ -79,6 +79,7 @@ import { registerConfianceRoutes } from "./routes/confiance.js";
 import { registerDriveRoutes } from "./routes/drive.js";
 import { registerUsRestantesRoutes } from "./routes/us_restantes.js";
 import { registerTemoignagesRoutes } from "./routes/temoignages.js";
+import { registerVisiteurPublicRoutes } from "./routes/visiteur_public.js";
 
 export function buildApp(db: Pool) {
   const app = Fastify({ logger: true });
@@ -240,6 +241,7 @@ export function buildApp(db: Pool) {
   registerDriveRoutes(app, db);
   registerUsRestantesRoutes(app, db);
   registerTemoignagesRoutes(app, db);
+  registerVisiteurPublicRoutes(app, db);
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: "not_found", message: "Route inconnue." });

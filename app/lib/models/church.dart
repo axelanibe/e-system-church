@@ -20,6 +20,11 @@ class Church {
   final String name;
   final String? parentChurchId;
   final String? city;
+
+  /// Coordonnées de l'église, renvoyées par le serveur
+  /// (phone, email de churches), verso de la carte fidèle.
+  final String? phone;
+  final String? email;
   final String status;
 
   /// Rôle de l'utilisateur dans cette église (présent dans les réponses
@@ -59,9 +64,12 @@ class Church {
   /// Nom affiché, temple jusqu'à 24 caractères, sinon choix de
   /// l'église, abréviation par défaut.
   String get nomAffiche => nomAfficheEglise(
-        nomComplet: name, nomTemple: nomTemple,
-        templeReduit: templeReduit, abreviation: abreviation,
-        prefereTempleReduit: prefereTempleReduit);
+    nomComplet: name,
+    nomTemple: nomTemple,
+    templeReduit: templeReduit,
+    abreviation: abreviation,
+    prefereTempleReduit: prefereTempleReduit,
+  );
 
   const Church({
     required this.id,
@@ -70,6 +78,8 @@ class Church {
     required this.name,
     this.parentChurchId,
     this.city,
+    this.phone,
+    this.email,
     required this.status,
     this.role,
     this.logoUrl,
@@ -79,38 +89,46 @@ class Church {
     this.fuseauHoraire,
     this.description,
     this.horairesCultes = const [],
-    this.nomTemple, this.templeReduit, this.abreviation, this.commune,
-    this.paysIso, this.country, this.prefereTempleReduit = false,
+    this.nomTemple,
+    this.templeReduit,
+    this.abreviation,
+    this.commune,
+    this.paysIso,
+    this.country,
+    this.prefereTempleReduit = false,
     this.modeleFinancier,
   });
 
   factory Church.fromJson(Map<String, dynamic> json) => Church(
-        id: json['id'] as String,
-        code: json['code'] as String,
-        codeFidele: json['code_fidele'] as String?,
-        name: json['name'] as String,
-        parentChurchId: json['parent_church_id'] as String?,
-        city: json['city'] as String?,
-        status: json['status'] as String? ?? 'active',
-        role: json['role'] as String?,
-        logoUrl: json['logo_url'] as String?,
-        banniereUrl: json['banniere_url'] as String?,
-        couleurPrincipale: json['couleur_principale'] as String?,
-        devise: json['devise'] as String?,
-        fuseauHoraire: json['fuseau_horaire'] as String?,
-        description: json['description'] as String?,
-        horairesCultes: (json['horaires_cultes'] as List<dynamic>? ?? [])
+    id: json['id'] as String,
+    code: json['code'] as String,
+    codeFidele: json['code_fidele'] as String?,
+    name: json['name'] as String,
+    parentChurchId: json['parent_church_id'] as String?,
+    city: json['city'] as String?,
+    phone: json['phone'] as String?,
+    email: json['email'] as String?,
+    status: json['status'] as String? ?? 'active',
+    role: json['role'] as String?,
+    logoUrl: json['logo_url'] as String?,
+    banniereUrl: json['banniere_url'] as String?,
+    couleurPrincipale: json['couleur_principale'] as String?,
+    devise: json['devise'] as String?,
+    fuseauHoraire: json['fuseau_horaire'] as String?,
+    description: json['description'] as String?,
+    horairesCultes:
+        (json['horaires_cultes'] as List<dynamic>? ?? [])
             .map((e) => HoraireCulte.fromJson(e as Map<String, dynamic>))
             .toList(),
-        nomTemple: json['nom_temple'] as String?,
-        templeReduit: json['temple_reduit'] as String?,
-        abreviation: json['abreviation'] as String?,
-        commune: json['commune'] as String?,
-        paysIso: json['pays'] as String?,
-        country: json['country'] as String?,
-        prefereTempleReduit: json['prefere_temple_reduit'] == true,
-        modeleFinancier: json['modele_financier'] as String?,
-      );
+    nomTemple: json['nom_temple'] as String?,
+    templeReduit: json['temple_reduit'] as String?,
+    abreviation: json['abreviation'] as String?,
+    commune: json['commune'] as String?,
+    paysIso: json['pays'] as String?,
+    country: json['country'] as String?,
+    prefereTempleReduit: json['prefere_temple_reduit'] == true,
+    modeleFinancier: json['modele_financier'] as String?,
+  );
 
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
@@ -162,11 +180,12 @@ class Church {
       'Ü': 'U',
       'Ý': 'Y',
     };
-    final mots = name
-        .split(RegExp(r'\s+'))
-        .where((mot) => mot.isNotEmpty)
-        .take(3)
-        .toList();
+    final mots =
+        name
+            .split(RegExp(r'\s+'))
+            .where((mot) => mot.isNotEmpty)
+            .take(3)
+            .toList();
     if (mots.isEmpty) return '';
     return mots.map((mot) {
       final lettre = mot[0].toUpperCase();
@@ -201,6 +220,8 @@ class ChurchNode extends Church {
     required super.name,
     super.parentChurchId,
     super.city,
+    super.phone,
+    super.email,
     required super.status,
     super.role,
     super.logoUrl,
@@ -210,44 +231,53 @@ class ChurchNode extends Church {
     super.fuseauHoraire,
     super.description,
     super.horairesCultes,
-    super.nomTemple, super.templeReduit, super.abreviation, super.commune,
-    super.paysIso, super.country, super.prefereTempleReduit,
+    super.nomTemple,
+    super.templeReduit,
+    super.abreviation,
+    super.commune,
+    super.paysIso,
+    super.country,
+    super.prefereTempleReduit,
     super.modeleFinancier,
     this.membresActifs = 0,
     this.children = const [],
   });
 
   factory ChurchNode.fromJson(Map<String, dynamic> json) => ChurchNode(
-        id: json['id'] as String,
-        code: json['code'] as String,
-        codeFidele: json['code_fidele'] as String?,
-        name: json['name'] as String,
-        parentChurchId: json['parent_church_id'] as String?,
-        city: json['city'] as String?,
-        status: json['status'] as String? ?? 'active',
-        role: json['role'] as String?,
-        logoUrl: json['logo_url'] as String?,
-        banniereUrl: json['banniere_url'] as String?,
-        couleurPrincipale: json['couleur_principale'] as String?,
-        devise: json['devise'] as String?,
-        fuseauHoraire: json['fuseau_horaire'] as String?,
-        description: json['description'] as String?,
-        horairesCultes: (json['horaires_cultes'] as List<dynamic>? ?? [])
+    id: json['id'] as String,
+    code: json['code'] as String,
+    codeFidele: json['code_fidele'] as String?,
+    name: json['name'] as String,
+    parentChurchId: json['parent_church_id'] as String?,
+    city: json['city'] as String?,
+    phone: json['phone'] as String?,
+    email: json['email'] as String?,
+    status: json['status'] as String? ?? 'active',
+    role: json['role'] as String?,
+    logoUrl: json['logo_url'] as String?,
+    banniereUrl: json['banniere_url'] as String?,
+    couleurPrincipale: json['couleur_principale'] as String?,
+    devise: json['devise'] as String?,
+    fuseauHoraire: json['fuseau_horaire'] as String?,
+    description: json['description'] as String?,
+    horairesCultes:
+        (json['horaires_cultes'] as List<dynamic>? ?? [])
             .map((e) => HoraireCulte.fromJson(e as Map<String, dynamic>))
             .toList(),
-        nomTemple: json['nom_temple'] as String?,
-        templeReduit: json['temple_reduit'] as String?,
-        abreviation: json['abreviation'] as String?,
-        commune: json['commune'] as String?,
-        paysIso: json['pays'] as String?,
-        country: json['country'] as String?,
-        prefereTempleReduit: json['prefere_temple_reduit'] == true,
-        modeleFinancier: json['modele_financier'] as String?,
-        membresActifs: (json['membres_actifs'] as num?)?.toInt() ?? 0,
-        children: (json['children'] as List<dynamic>? ?? [])
+    nomTemple: json['nom_temple'] as String?,
+    templeReduit: json['temple_reduit'] as String?,
+    abreviation: json['abreviation'] as String?,
+    commune: json['commune'] as String?,
+    paysIso: json['pays'] as String?,
+    country: json['country'] as String?,
+    prefereTempleReduit: json['prefere_temple_reduit'] == true,
+    modeleFinancier: json['modele_financier'] as String?,
+    membresActifs: (json['membres_actifs'] as num?)?.toInt() ?? 0,
+    children:
+        (json['children'] as List<dynamic>? ?? [])
             .map((e) => ChurchNode.fromJson(e as Map<String, dynamic>))
             .toList(),
-      );
+  );
 
   /// Nombre total d'églises dans ce sous-arbre (le nœud compris).
   int get totalEglises =>
@@ -268,9 +298,9 @@ class Membership {
   const Membership({required this.church, required this.role});
 
   factory Membership.fromJson(Map<String, dynamic> json) => Membership(
-        church: Church.fromJson(json['church'] as Map<String, dynamic>),
-        role: json['role'] as String,
-      );
+    church: Church.fromJson(json['church'] as Map<String, dynamic>),
+    role: json['role'] as String,
+  );
 }
 
 /// Une page de `GET /moi/eglises` : mes églises, paginées + recherche.
@@ -291,16 +321,16 @@ class MesEglisesPage {
     required this.pages,
   });
 
-  factory MesEglisesPage.fromJson(Map<String, dynamic> json) =>
-      MesEglisesPage(
-        eglises: (json['eglises'] as List<dynamic>? ?? [])
+  factory MesEglisesPage.fromJson(Map<String, dynamic> json) => MesEglisesPage(
+    eglises:
+        (json['eglises'] as List<dynamic>? ?? [])
             .map((e) => Membership.fromJson(e as Map<String, dynamic>))
             .toList(),
-        total: json['total'] as int? ?? 0,
-        page: json['page'] as int? ?? 1,
-        limite: json['limite'] as int? ?? 50,
-        pages: json['pages'] as int? ?? 0,
-      );
+    total: json['total'] as int? ?? 0,
+    page: json['page'] as int? ?? 1,
+    limite: json['limite'] as int? ?? 50,
+    pages: json['pages'] as int? ?? 0,
+  );
 
   /// Vrai s'il reste des pages à charger après celle-ci.
   bool get aUneSuite => page < pages;

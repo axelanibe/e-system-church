@@ -107,8 +107,7 @@ void main() {
       final api = await _connecter(tester);
       api.definirCultes([_culteRsvp]);
       api.definirRsvpCulte(_culteRsvp.id, _confirmes);
-      await _pomper(tester, const PresencesScreen(), api);
-      expect(find.text('Présences'), findsOneWidget);
+      await _pomper(tester, const Scaffold(body: ContenuPresences()), api);
       // Sans culte choisi, pas de section Confirmations.
       expect(find.text('Confirmations « Je serai présent »'), findsNothing);
       await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
@@ -130,7 +129,7 @@ void main() {
     ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteRsvp]);
-      await _pomper(tester, const PresencesScreen(), api);
+      await _pomper(tester, const Scaffold(body: ContenuPresences()), api);
       await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.textContaining('Culte RSVP EXEMPLE'));

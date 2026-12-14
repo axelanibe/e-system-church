@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
@@ -126,9 +128,9 @@ class BandeMessagerie extends StatelessWidget {
     final conversation = avatarNom != null;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      decoration: const BoxDecoration(
-        color: PaletteEsc.blanc,
-        border: Border(bottom: BorderSide(color: PaletteEsc.surface)),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc.withValues(alpha: 0.72),
+        border: const Border(bottom: BorderSide(color: PaletteEsc.surface)),
       ),
       child: Row(
         children: [
@@ -241,6 +243,66 @@ class LigneActionMessagerie extends StatelessWidget {
       title: Text(titre, style: const TextStyle(fontSize: 16)),
       subtitle: sousTitre == null ? null : Text(sousTitre!),
       onTap: onTap,
+    );
+  }
+}
+
+/// Surface verre du clavardage, maquette. Flou réel derrière,
+/// blanc translucide, bordure blanche, ombre douce. Le contenu
+/// reste visible derrière, aucun fond gris ajouté.
+class VerreMessagerie extends StatelessWidget {
+  const VerreMessagerie({
+    super.key,
+    required this.enfant,
+    this.rayon = 16,
+    this.marge = EdgeInsets.zero,
+    this.onTap,
+  });
+
+  final Widget enfant;
+  final double rayon;
+  final EdgeInsets marge;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final verre = ClipRRect(
+      borderRadius: BorderRadius.circular(rayon),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          decoration: BoxDecoration(
+            color: PaletteEsc.blanc.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(rayon),
+            border: Border.all(color: PaletteEsc.blanc.withValues(alpha: 0.75)),
+          ),
+          child: Material(type: MaterialType.transparency, child: enfant),
+        ),
+      ),
+    );
+    return Container(
+      margin: marge,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(rayon),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14050505),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child:
+          onTap == null
+              ? verre
+              : Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(rayon),
+                  onTap: onTap,
+                  child: verre,
+                ),
+              ),
     );
   }
 }

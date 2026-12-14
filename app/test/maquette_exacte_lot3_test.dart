@@ -14,6 +14,7 @@ import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/utils/devise_abonnement.dart';
 import 'package:esystem_church/utils/villes_pays.dart';
+import 'package:esystem_church/maquette/composants.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/widgets/logo_app.dart';
 import 'package:esystem_church/widgets/selecteur_indicatif_pays.dart';
@@ -192,7 +193,7 @@ void main() {
     );
     expect(logo.fit, BoxFit.contain);
     expect(find.text('e-System Church'), findsOneWidget);
-    expect(find.text('Essai gratuit 30 jours, sans carte'), findsOneWidget);
+    expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Créer une église'), findsOneWidget);
     expect(find.text('Rejoindre avec un code'), findsOneWidget);
@@ -201,23 +202,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('membre en-tête fixe, touche 44, rendez-vous, 390px', (
+  testWidgets('membre en-tête fixe, touche 44, notifications, 390px', (
     tester,
   ) async {
     final api = await _apiMembre(tester);
     await _pomper(tester, const FideleShell(), _Etat(api));
-    expect(find.byType(EnTeteEsc), findsOneWidget);
+    expect(find.byType(MaquetteEntete), findsOneWidget);
     expect(find.text('Temple Shalom'), findsWidgets);
-    expect(find.byTooltip('Rendez-vous'), findsOneWidget);
+    // Rendez-vous vit dans le Menu, pas en en-tête fidèle.
+    expect(find.byTooltip('Rendez-vous'), findsNothing);
     expect(find.byTooltip('Notifications'), findsOneWidget);
-    final bouton = tester.getSize(find.byTooltip('Rendez-vous'));
+    final bouton = tester.getSize(find.byTooltip('Notifications'));
     expect(bouton.width, greaterThanOrEqualTo(44));
     expect(bouton.height, greaterThanOrEqualTo(44));
     // En-tête fixe, il reste après défilement du contenu.
-    final avant = tester.getTopLeft(find.byType(EnTeteEsc));
+    final avant = tester.getTopLeft(find.byType(MaquetteEntete));
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.getTopLeft(find.byType(EnTeteEsc)), avant);
+    expect(tester.getTopLeft(find.byType(MaquetteEntete)), avant);
     expect(tester.takeException(), isNull);
   });
 

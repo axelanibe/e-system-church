@@ -10,6 +10,8 @@ import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../config/icones_lucide.dart';
+import 'fonctions_replacees_screen.dart';
 
 /// T10 — Réunions du conseil et décisions. Les procès-verbaux ont
 /// déménagé dans le hub Mandats et nominations (maquette, écran 7) :
@@ -347,6 +349,20 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
           ),
 
           actions: [
+            IconButton(
+              tooltip: 'Documents',
+              icon: const IconeLucide(
+                nom: 'folder',
+                taille: 22,
+                couleur: PaletteEsc.bleu,
+              ),
+              onPressed:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DocumentsScreen(),
+                    ),
+                  ),
+            ),
             if (!(((_tab == 0 && _reunionsVides) ||
                 (_tab == 1 && _decisionsVides))))
               Padding(

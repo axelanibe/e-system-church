@@ -157,12 +157,7 @@ class _AuditScreenState extends State<AuditScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (entrees.isEmpty)
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('Aucune ligne dans le journal.', style: TextStyle(fontSize: 13)),
-                        ),
-                      ),
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucune ligne dans le journal.', style: TextStyle(fontSize: 13))),
                     for (final entree in entrees)
                       Card(
                         child: ListTile(
@@ -190,12 +185,7 @@ class _AuditScreenState extends State<AuditScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (_consultations.isEmpty)
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('Aucune lecture sensible journalisée.', style: TextStyle(fontSize: 13)),
-                        ),
-                      ),
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucune lecture sensible journalisée.', style: TextStyle(fontSize: 13))),
                     for (final consultation in _consultations)
                       Card(
                         child: ListTile(

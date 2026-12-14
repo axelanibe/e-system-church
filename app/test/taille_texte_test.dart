@@ -5,7 +5,7 @@ import 'package:esystem_church/screens/finances_screen.dart';
 import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/langue_donnees_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
-import 'package:esystem_church/screens/messages_admin_screen.dart';
+import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -85,8 +85,7 @@ void main() {
   });
 
   group('TailleTexte', () {
-    test('facteurs : Petit 0,9, Normal 1,0, Grand 1,15, Très grand 1,3',
-        () {
+    test('facteurs : Petit 0,9, Normal 1,0, Grand 1,15, Très grand 1,3', () {
       expect(TailleTexte.petit.facteur, 0.9);
       expect(TailleTexte.normal.facteur, 1.0);
       expect(TailleTexte.grand.facteur, 1.15);
@@ -138,29 +137,33 @@ void main() {
     test('texte saisi : 16 px minimum une fois mis à l\u2019échelle', () {
       for (final taille in TailleTexte.values) {
         final theme = AppTheme.themePourFacteur(taille.facteur);
-        final rendu =
-            theme.textTheme.bodyLarge!.fontSize! * taille.facteur;
+        final rendu = theme.textTheme.bodyLarge!.fontSize! * taille.facteur;
         expect(rendu, greaterThanOrEqualTo(16.0));
       }
       // Petit : 17,8 px dans le thème, 16 px rendus.
       final petit = AppTheme.themePourFacteur(0.9);
-      expect(petit.textTheme.bodyLarge!.fontSize! * 0.9,
-          closeTo(16.0, 0.01));
+      expect(petit.textTheme.bodyLarge!.fontSize! * 0.9, closeTo(16.0, 0.01));
       // Très grand : 16 px dans le thème, 20,8 px rendus.
       final tresGrand = AppTheme.themePourFacteur(1.3);
-      expect(tresGrand.textTheme.bodyLarge!.fontSize! * 1.3,
-          closeTo(20.8, 0.01));
+      expect(
+        tresGrand.textTheme.bodyLarge!.fontSize! * 1.3,
+        closeTo(20.8, 0.01),
+      );
     });
   });
 
   group('Écran Langue et données', () {
     Future<PreferencesLocales> pomper(
-        WidgetTester tester, TailleTexte taille) async {
+      WidgetTester tester,
+      TailleTexte taille,
+    ) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: DemoAccounts.password,
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: DemoAccounts.password,
+        ),
+      );
       final prefs = PreferencesLocales();
       await prefs.init();
       await prefs.definirTailleTexte(taille);
@@ -178,13 +181,13 @@ void main() {
           // mise à l'échelle globale du texte.
           child: MaterialApp(
             theme: AppTheme.themePourFacteur(prefs.facteurTailleTexte),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler:
-                    TextScaler.linear(prefs.facteurTailleTexte),
-              ),
-              child: child!,
-            ),
+            builder:
+                (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(prefs.facteurTailleTexte),
+                  ),
+                  child: child!,
+                ),
             home: const LangueDonneesScreen(),
           ),
         ),
@@ -220,12 +223,17 @@ void main() {
     // pas une régression de Très grand. Le test exige donc seulement
     // que Très grand n'ajoute aucun débordement par rapport à Normal.
     Future<int> compterDebordements(
-        WidgetTester tester, Widget ecran, TailleTexte taille) async {
+      WidgetTester tester,
+      Widget ecran,
+      TailleTexte taille,
+    ) async {
       final api = FauxApiService();
-      await tester.runAsync(() => api.login(
-            identifiant: DemoAccounts.adminEmail,
-            password: DemoAccounts.password,
-          ));
+      await tester.runAsync(
+        () => api.login(
+          identifiant: DemoAccounts.adminEmail,
+          password: DemoAccounts.password,
+        ),
+      );
       final prefs = PreferencesLocales();
       await prefs.init();
       await prefs.definirTailleTexte(taille);
@@ -241,13 +249,13 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.themePourFacteur(prefs.facteurTailleTexte),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler:
-                    TextScaler.linear(prefs.facteurTailleTexte),
-              ),
-              child: child!,
-            ),
+            builder:
+                (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(prefs.facteurTailleTexte),
+                  ),
+                  child: child!,
+                ),
             home: ecran,
           ),
         ),
@@ -278,13 +286,22 @@ void main() {
       return debordements;
     }
 
-    Future<void> sansRegression(
-        WidgetTester tester, Widget ecran) async {
-      final normal = await compterDebordements(tester, ecran, TailleTexte.normal);
-      final tresGrand =
-          await compterDebordements(tester, ecran, TailleTexte.tresGrand);
-      expect(tresGrand, lessThanOrEqualTo(normal),
-          reason: 'Très grand ajoute des débordements');
+    Future<void> sansRegression(WidgetTester tester, Widget ecran) async {
+      final normal = await compterDebordements(
+        tester,
+        ecran,
+        TailleTexte.normal,
+      );
+      final tresGrand = await compterDebordements(
+        tester,
+        ecran,
+        TailleTexte.tresGrand,
+      );
+      expect(
+        tresGrand,
+        lessThanOrEqualTo(normal),
+        reason: 'Très grand ajoute des débordements',
+      );
     }
 
     testWidgets('Accueil', (tester) async {
@@ -300,7 +317,7 @@ void main() {
     });
 
     testWidgets('Messagerie', (tester) async {
-      await sansRegression(tester, const MessagesAdminScreen());
+      await sansRegression(tester, const MessagerieListeScreen());
     });
 
     testWidgets('Réglages', (tester) async {

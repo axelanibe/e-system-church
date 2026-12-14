@@ -16,7 +16,6 @@ import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/utils/mode_dimanche.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
-import 'package:esystem_church/widgets/menu_esc.dart';
 import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,7 +204,8 @@ void main() {
     expect(find.byTooltip('Messagerie'), findsNothing);
     expect(find.byTooltip('Scanner'), findsNothing);
     expect(find.byTooltip('Notifications'), findsOneWidget);
-    expect(find.byTooltip('Rendez-vous'), findsOneWidget);
+    // Rendez-vous vit dans le Menu, pas en en-tête fidèle.
+    expect(find.byTooltip('Rendez-vous'), findsNothing);
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
@@ -236,13 +236,16 @@ void main() {
       _Etat(apiMembre, admin: false),
       hauteur: 3000,
     );
-    final groupesMembre = tester.widgetList<GroupeMenuEsc>(
-      find.byType(GroupeMenuEsc),
+    final groupesMembre = tester.widgetList<MaquetteGroupeMenu>(
+      find.byType(MaquetteGroupeMenu),
     );
-    expect(groupesMembre.every((g) => !g.cartes), isTrue);
-    expect(groupesMembre.every((g) => !g.sousTitres), isTrue);
-    expect(find.text('Code église'), findsOneWidget);
-    expect(find.text('Assistant ESC'), findsOneWidget);
+    expect(groupesMembre.map((g) => g.titre), [
+      'Vie de l’église',
+      'Étude',
+      'Mon espace',
+    ]);
+    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Assistant'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

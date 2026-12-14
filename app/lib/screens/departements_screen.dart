@@ -10,13 +10,15 @@ import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
 import 'departement_detail_screen.dart';
+import 'enfants_screen.dart';
+import 'fonctions_replacees_screen.dart';
 
-/// Segment Départements. Départements groupés par pôles, recherche
-/// pilule grise, lignes plates. Nom, responsable réel ou vide
-/// honnête, nombre de membres réel, prochain service réel ou rien.
-/// Création par petit bouton flottant bas droite, au dessus pilule.
+/// Segment Départements. Départements groupés par pôles, liste
+/// maquette. Nom, responsable réel ou vide honnête, nombre de
+/// membres réel, prochain service réel ou rien. Écodim est une
+/// porte, elle ouvre les classes, autorisations et activités
+/// jeunesse. Création par flottant bas droite, au dessus pilule.
 class DepartementsSegment extends StatefulWidget {
   final DonneesMembres donnees;
   final VoidCallback onChangement;
@@ -85,13 +87,16 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
     for (final vue in toutes) {
       if (!categories.contains(vue.pole)) categories.add(vue.pole);
     }
-    final vues = toutes
-        .where((vue) =>
-            (_categorie == null || vue.pole == _categorie) &&
-            (_requete.isEmpty ||
-                vue.nom.toLowerCase().contains(_requete) ||
-                vue.pole.toLowerCase().contains(_requete)))
-        .toList();
+    final vues =
+        toutes
+            .where(
+              (vue) =>
+                  (_categorie == null || vue.pole == _categorie) &&
+                  (_requete.isEmpty ||
+                      vue.nom.toLowerCase().contains(_requete) ||
+                      vue.pole.toLowerCase().contains(_requete)),
+            )
+            .toList();
     final poles = <String>[];
     for (final vue in vues) {
       if (!poles.contains(vue.pole)) poles.add(vue.pole);
@@ -101,11 +106,11 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
       visible: state.canManageMembers,
       onPressed: _creerDepartement,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 176),
         children: [
-          RecherchePiluleEsc(
+          RechercheMaquette(
             controller: _recherche,
-            hint: 'Rechercher un département',
+            libelleAccessible: 'Rechercher un département',
             onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
           ),
           const SizedBox(height: 12),
@@ -117,24 +122,57 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
               valeurParDefaut: null,
               options: [
                 const OptionFiltreMaquette<String?>(
-                    valeur: null, libelle: 'Tous'),
+                  valeur: null,
+                  libelle: 'Tous',
+                ),
                 for (final categorie in categories)
                   OptionFiltreMaquette<String?>(
-                      valeur: categorie, libelle: categorie),
+                    valeur: categorie,
+                    libelle: categorie,
+                  ),
               ],
               onChanged: (v) => setState(() => _categorie = v),
             ),
           ),
-          if (vues.isEmpty) ...[
-            const SizedBox(height: 24),
-            const EtatVideEsc(
+          const SizedBox(height: 12),
+          ListeMaquette(
+            bas: 0,
+            enfants: [
+              LigneMaquette(
+                icone: 'users',
+                titre: 'Serviteurs',
+                sousTitre: 'Serviteurs et planning des services',
+                separateur: false,
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ServiteursScreen(),
+                      ),
+                    ),
+              ),
+            ],
+          ),
+          if (vues.isEmpty)
+            const EtatVideMaquette(
               message: 'Aucun département ne correspond à la recherche.',
             ),
-          ],
           for (final pole in poles) ...[
-            TitreSectionEsc(titre: pole),
-            for (final vue in vues.where((v) => v.pole == pole))
-              _ligne(context, donnees, vue),
+            TitreSectionMaquette(
+              titre: pole,
+              etiquette: '${vues.where((v) => v.pole == pole).length}',
+              haut: 8,
+            ),
+            ListeMaquette(
+              enfants: [
+                for (final vue in vues.where((v) => v.pole == pole))
+                  _ligne(
+                    context,
+                    donnees,
+                    vue,
+                    separateur: vue != vues.where((v) => v.pole == pole).last,
+                  ),
+              ],
+            ),
           ],
         ],
       ),
@@ -144,8 +182,9 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
   Widget _ligne(
     BuildContext context,
     DonneesMembres donnees,
-    DepartementVue vue,
-  ) {
+    DepartementVue vue, {
+    required bool separateur,
+  }) {
     final membres = membresDuDepartement(donnees, vue);
     final responsable = donnees.nomMembre(vue.responsableMemberId);
     final prochain = prochainService(donnees, vue);
@@ -153,9 +192,11 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
       donnees.departements,
     ).indexWhere((v) => v.nom == vue.nom);
     final code = 'D-${(index + 1).toString().padLeft(2, '0')}';
-    return LignePlateEsc(
-      icone: 'users-round',
+    final estEcodim = vue.nom.trim().toLowerCase() == 'écodim';
+    return LigneMaquette(
+      icone: estEcodim ? 'baby' : 'users-round',
       titre: vue.nom,
+      separateur: separateur,
       sousTitre: [
         if (responsable != null)
           'Responsable : $responsable'
@@ -164,8 +205,14 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
         pluriel(membres.length, 'membre'),
         if (prochain != null)
           'Prochain service le ${dateSeuleLisible(prochain)}',
-      ].join(' · '),
+      ].join(', '),
       onTap: () {
+        if (estEcodim) {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const EnfantsScreen()));
+          return;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder:
@@ -211,7 +258,7 @@ class _DepartementsScreenState extends State<DepartementsScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: PaletteEsc.blanc,
+        backgroundColor: PaletteEsc.surface,
         appBar: const AppBarMaquette(
           automaticallyImplyLeading: false,
           leadingWidth: 84,

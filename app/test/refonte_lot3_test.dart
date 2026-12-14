@@ -371,7 +371,9 @@ void _controleFlottant(WidgetTester tester, String tooltip) {
   final bouton = find.byType(BoutonFlottantMaquette);
   expect(bouton, findsOneWidget);
   expect(find.byTooltip(tooltip), findsOneWidget);
-  expect(tester.getSize(bouton), const Size(52, 52));
+  expect(tester.getSize(bouton).height, 52);
+  expect(tester.getSize(bouton).width, greaterThan(52));
+  expect(find.text(tooltip), findsOneWidget);
   final rect = tester.getRect(bouton);
   expect(rect.right, closeTo(375, 0.1));
   expect(rect.bottom, closeTo(844 - 92, 0.1));
@@ -439,8 +441,9 @@ void main() {
     expect(find.text('5 membres'), findsOneWidget);
     expect(find.text('Awa Exemple'), findsOneWidget);
     expect(find.text('Chantre, Musical et choral, Actif'), findsOneWidget);
-    expect(find.text('Créer ou importer un membre'), findsOneWidget);
-    expect(find.byType(BoutonFlottantMaquette), findsNothing);
+    expect(find.text('Créer ou importer un membre'), findsNothing);
+    expect(find.text('Nouveau membre'), findsOneWidget);
+    expect(find.byType(BoutonFlottantMaquette), findsOneWidget);
     expect(find.text('Fonction'), findsOneWidget);
     expect(find.text('Statut'), findsOneWidget);
     expect(find.text('Anniversaire'), findsOneWidget);
@@ -516,7 +519,7 @@ void main() {
     await tester.tap(
       find.ancestor(
         of: find.text('Musical et choral'),
-        matching: find.byType(LignePlateEsc),
+        matching: find.byType(LigneMaquette),
       ),
     );
     await tester.pumpAndSettle();

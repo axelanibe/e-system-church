@@ -11,7 +11,7 @@ import '../screens/cartes_membres_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/cultes_screen.dart';
 import '../screens/diffuser_annonce_dialog.dart';
-import '../screens/enfants_screen.dart';
+import '../screens/departements_screen.dart';
 import '../screens/member_form_screen.dart';
 import '../screens/pastoral_screen.dart';
 import '../screens/rendez_vous_admin_screen.dart';
@@ -53,6 +53,7 @@ class MaquetteAccueil extends StatefulWidget {
     super.key,
     required this.onAller,
     required this.onAllerCultes,
+    this.onScanner,
     this.maintenant,
   });
 
@@ -61,6 +62,9 @@ class MaquetteAccueil extends StatefulWidget {
 
   /// Ouverture de l'onglet Cultes sur un segment donné.
   final ValueChanged<int> onAllerCultes;
+
+  /// Scanner dimanche, culte du jour puis caméra.
+  final VoidCallback? onScanner;
 
   /// Jour de référence, réel par défaut, injecté en test.
   final DateTime? maintenant;
@@ -218,7 +222,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       if (culte != null) _pastilleCulte('users', 'Présences ouvertes'),
     ];
     return Material(
-      color: MaquetteTokens.bleu,
+      color: MaquetteTokens.blanc,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -240,7 +244,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             children: [
               Row(
                 children: [
-                  const MaquetteLogo(taille: 32, surBleu: true),
+                  const MaquetteLogo(taille: 32),
                   const SizedBox(width: 9),
                   Expanded(
                     child: MaquetteNomUneLigne(
@@ -248,7 +252,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       style: MaquetteTokens.texte(
                         taille: 15,
                         poids: FontWeight.w700,
-                        couleur: MaquetteTokens.blanc,
+                        couleur: MaquetteTokens.encre,
                         hauteur: 1.15,
                       ),
                     ),
@@ -262,7 +266,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 style: MaquetteTokens.texte(
                   taille: 13,
                   poids: FontWeight.w700,
-                  couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                  couleur: MaquetteTokens.bleu,
                   hauteur: 1.2,
                 ).copyWith(letterSpacing: 0.78),
               ),
@@ -272,7 +276,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 style: MaquetteTokens.texte(
                   taille: 20,
                   poids: FontWeight.w700,
-                  couleur: MaquetteTokens.blanc,
+                  couleur: MaquetteTokens.encre,
                   hauteur: 1.2,
                 ),
               ),
@@ -284,7 +288,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                     details[i],
                     style: MaquetteTokens.texte(
                       taille: 14,
-                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
+                      couleur: MaquetteTokens.gris,
                       hauteur: 1.45,
                     ),
                   ),
@@ -305,13 +309,13 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: MaquetteTokens.blanc.withValues(alpha: 0.18),
+        color: MaquetteTokens.surface,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.blanc),
+          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.bleu),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -411,7 +415,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             color: MaquetteTokens.blanc,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
+              padding: EdgeInsets.fromLTRB(14, 14, 14, 104 + bas),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
@@ -436,7 +440,8 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       _ActionAccueil(
                         icone: 'scan-line',
                         libelle: 'Scanner',
-                        onTap: () => widget.onAllerCultes(1),
+                        onTap:
+                            widget.onScanner ?? () => widget.onAllerCultes(1),
                       ),
                       _ActionAccueil(
                         icone: 'users',
@@ -447,7 +452,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       _ActionAccueil(
                         icone: 'baby',
                         libelle: 'Écodim',
-                        onTap: () => _ouvrir(const EnfantsScreen()),
+                        onTap: () => _ouvrir(const DepartementsScreen()),
                       ),
                       _ActionAccueil(
                         icone: 'hand-coins',
@@ -460,7 +465,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 _titreSection('Actions'),
                 _GrilleActionsAccueil(
                   colonnes: 3,
-                  hauteur: 106,
+                  hauteur: 94,
                   tailleLibelle: 13,
                   actions: [
                     _ActionAccueil(
@@ -553,7 +558,9 @@ class _GrilleActionsAccueil extends StatelessWidget {
         crossAxisCount: colonnes,
         mainAxisSpacing: 9,
         crossAxisSpacing: 9,
-        mainAxisExtent: hauteur,
+        mainAxisExtent:
+            hauteur *
+            (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
       ),
       itemBuilder: (context, index) => _tuile(actions[index]),
     );
@@ -567,13 +574,13 @@ class _GrilleActionsAccueil extends StatelessWidget {
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
       child: Material(
-        color: MaquetteTokens.surface,
+        color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: action.onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -584,7 +591,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: const BoxDecoration(
-                        color: MaquetteTokens.blanc,
+                        color: MaquetteTokens.surface,
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -603,7 +610,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   action.libelle,
                   textAlign: TextAlign.center,
@@ -649,12 +656,8 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
   @override
   Widget build(BuildContext context) {
     if (widget.activites.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: MaquetteTokens.surface,
-          borderRadius: BorderRadius.circular(16),
-        ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
           'Aucune activité à venir.',
           style: MaquetteTokens.texte(taille: 14, couleur: MaquetteTokens.gris),
@@ -664,7 +667,9 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
     return Column(
       children: [
         SizedBox(
-          height: 172,
+          height:
+              172 *
+              (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6),
           child: LayoutBuilder(
             builder: (context, contraintes) {
               final largeur = contraintes.maxWidth;
@@ -691,7 +696,7 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 12, bottom: 8),
                     child: Material(
-                      color: MaquetteTokens.surface,
+                      color: MaquetteTokens.blanc,
                       borderRadius: BorderRadius.circular(18),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(

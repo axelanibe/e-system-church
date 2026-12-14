@@ -59,11 +59,12 @@ class BoutonRondGris extends StatelessWidget {
           message: tooltip,
           child: Material(
             color: PaletteEsc.boutonSecondaire,
-            shape: libelle == null
-                ? const CircleBorder()
-                : RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+            shape:
+                libelle == null
+                    ? const CircleBorder()
+                    : RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onPressed,
@@ -79,22 +80,23 @@ class BoutonRondGris extends StatelessWidget {
                 color: Colors.transparent,
                 child: Center(
                   widthFactor: 1,
-                  child: libelle == null
-                      ? IconeLucide(
-                          nom: icone,
-                          taille: tailleIcone,
-                          couleur: PaletteEsc.texte,
-                        )
-                      : Text(
-                          libelle!,
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: PaletteEsc.texte,
+                  child:
+                      libelle == null
+                          ? IconeLucide(
+                            nom: icone,
+                            taille: tailleIcone,
+                            couleur: PaletteEsc.texte,
+                          )
+                          : Text(
+                            libelle!,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: PaletteEsc.texte,
+                            ),
                           ),
-                        ),
                 ),
               ),
             ),
@@ -360,9 +362,6 @@ class EnTeteEsc extends StatelessWidget {
   /// l'onglet Clavardage, aucune seconde porte ici.
   final VoidCallback? onMessagerie;
 
-  /// Scan en en-tête, admin seulement. Mène à Cultes,
-  /// segment Présences, où vit l'action scanner.
-  final VoidCallback? onScan;
   final VoidCallback? onRendezVous;
   final int rendezVousEnAttente;
   final VoidCallback onNotifications;
@@ -377,7 +376,6 @@ class EnTeteEsc extends StatelessWidget {
     this.sousTitre,
     this.logo,
     this.onMessagerie,
-    this.onScan,
     this.onRendezVous,
     this.rendezVousEnAttente = 0,
     required this.onNotifications,
@@ -435,14 +433,6 @@ class EnTeteEsc extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 7),
-                  if (onScan != null) ...[
-                    BoutonRondGris(
-                      icone: 'scan-line',
-                      tooltip: 'Scanner',
-                      onPressed: onScan,
-                    ),
-                    const SizedBox(width: 7),
-                  ],
                   if (onMessagerie != null) ...[
                     BoutonRondGris(
                       icone: 'messenger',

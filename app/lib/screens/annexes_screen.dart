@@ -5,8 +5,10 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../maquette/maquette.dart';
 import '../models/annexe.dart';
+import '../models/code_tutelle.dart';
 import '../models/rattachement.dart';
 import '../state/app_state.dart';
+import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 import 'annexe_detail_screen.dart';
 import 'tree_screen.dart';
@@ -24,7 +26,9 @@ class AnnexesScreen extends StatefulWidget {
 class _AnnexesScreenState extends State<AnnexesScreen> {
   late Future<List<Annexe>> _annexes;
   late Future<RattachementsResult> _demandes;
+  late Future<List<CodeTutelle>> _codesTutelle;
   bool _traitement = false;
+  bool _codeEnCours = false;
 
   @override
   void initState() {
@@ -36,6 +40,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
     final api = context.read<AppState>().api;
     _annexes = api.getAnnexes();
     _demandes = api.getRattachements();
+    _codesTutelle = api.getCodesTutelle();
   }
 
   Future<void> _decider(Rattachement demande, bool accepter) async {
@@ -57,6 +62,198 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
   Future<void> _creer() async {
     final creee = await demanderCreationAnnexe(context);
     if (creee && mounted) setState(_charger);
+  }
+
+  Future<void> _genererCodeTutelle() async {
+    setState(() => _codeEnCours = true);
+    try {
+      final code = await context.read<AppState>().api.createCodeTutelle();
+      if (!mounted) return;
+      setState(() {
+        _codesTutelle = context.read<AppState>().api.getCodesTutelle();
+      });
+      showSuccess(context, 'Code de tutelle créé : ${code.code}');
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _codeEnCours = false);
+    }
+  }
+
+  Future<void> _annulerCodeTutelle(CodeTutelle code) async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text(
+              'Annuler ce code ?',
+              style: TextStyle(fontSize: 17),
+            ),
+            content: Text('${code.code} ne pourra plus être utilisé.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Garder', style: TextStyle(fontSize: 16)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text(
+                  'Annuler le code',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+    );
+    if (confirme != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.annulerCodeTutelle(code.id);
+      if (!mounted) return;
+      setState(() {
+        _codesTutelle = context.read<AppState>().api.getCodesTutelle();
+      });
+      showSuccess(context, 'Code annulé.');
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  /// Code de tutelle à usage unique, copiable et partageable.
+  /// À donner à une église qui veut se rattacher à la mère.
+  /// La mère valide ensuite la demande, le code seul ne rattache pas.
+  Widget _sectionCodeTutelle() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Code de tutelle',
+                style: MaquetteTokens.texte(
+                  taille: 16.5,
+                  poids: FontWeight.w700,
+                ),
+              ),
+            ),
+            Material(
+              color: MaquetteTokens.surface,
+              borderRadius: BorderRadius.circular(999),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _codeEnCours ? null : _genererCodeTutelle,
+                child: SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const IconeLucide(
+                          nom: 'plus',
+                          taille: 18,
+                          couleur: MaquetteTokens.bleu,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          'Générer un code',
+                          maxLines: 1,
+                          style: MaquetteTokens.texte(
+                            taille: 14,
+                            poids: FontWeight.w700,
+                            couleur: MaquetteTokens.bleu,
+                            hauteur: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Usage unique. À donner à une église qui veut se rattacher.',
+          style: MaquetteTokens.texte(taille: 13, couleur: MaquetteTokens.gris),
+        ),
+        FutureBuilder<List<CodeTutelle>>(
+          future: _codesTutelle,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: AppLoading(),
+              );
+            }
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Codes de tutelle indisponibles.',
+                  style: MaquetteTokens.texte(
+                    taille: 14,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                ),
+              );
+            }
+            final actifs =
+                (snapshot.data ?? const <CodeTutelle>[])
+                    .where((c) => c.estActif)
+                    .toList();
+            if (actifs.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Aucun code actif.',
+                  style: MaquetteTokens.texte(
+                    taille: 14,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final code in actifs) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: MaquetteTokens.blanc,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        CodeCopiableEsc(
+                          libelle: 'Code de tutelle actif',
+                          code: code.code,
+                          textePartage:
+                              'Code de tutelle e-System Church : ${code.code}',
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () => _annulerCodeTutelle(code),
+                            child: const Text('Annuler ce code'),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
   }
 
   Widget _demande(Rattachement demande) {
@@ -308,6 +505,17 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                                 ],
                               ),
                             ),
+                          if (annexes.isEmpty && demandes.isEmpty)
+                            Text(
+                              'Aucune annexe.',
+                              style: MaquetteTokens.texte(
+                                taille: 14,
+                                couleur: MaquetteTokens.gris,
+                              ),
+                            ),
+                          if (context.read<AppState>().church?.parentChurchId ==
+                              null)
+                            _sectionCodeTutelle(),
                         ],
                       );
                     },

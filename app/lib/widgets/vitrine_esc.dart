@@ -36,8 +36,8 @@ class TitreSectionEsc extends StatelessWidget {
   }
 }
 
-/// Bloc gris de mise en avant. Surface grise, rayon 12, intérieur
-/// 16 px. Culte du jour, prochain culte, verset du jour.
+/// Bloc de mise en avant maquette. Carte blanche, rayon 16,
+/// intérieur 16 px. Aucun carré ancien.
 class BlocGrisEsc extends StatelessWidget {
   final Widget enfant;
   final VoidCallback? onTap;
@@ -46,13 +46,16 @@ class BlocGrisEsc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: PaletteEsc.surface,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(16), child: enfant),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.all(16), child: enfant),
+        ),
       ),
     );
   }
@@ -127,10 +130,7 @@ class LignePlateEsc extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (fin != null) ...[
-                    const SizedBox(width: 12),
-                    fin!,
-                  ],
+                  if (fin != null) ...[const SizedBox(width: 12), fin!],
                 ],
               ),
             ),
@@ -146,8 +146,8 @@ class LignePlateEsc extends StatelessWidget {
 /// Un chiffre réel, valeur et libellé.
 typedef ChiffreEsc = ({String valeur, String libelle, VoidCallback? onTap});
 
-/// Quatre cellules égales sur une rangée. Valeur noire grasse,
-/// libellé gris sur une ligne. Aucune pastille, aucune couleur.
+/// Chiffres en cartes maquette. Carte blanche, rayon 16,
+/// valeur noire grasse, libellé gris. Aucun carré ancien.
 class ChiffresEsc extends StatelessWidget {
   final List<ChiffreEsc> chiffres;
 
@@ -156,17 +156,13 @@ class ChiffresEsc extends StatelessWidget {
   Widget _cellule(ChiffreEsc chiffre) {
     return Material(
       color: PaletteEsc.blanc,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: chiffre.onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border.all(color: PaletteEsc.ligne),
-            borderRadius: BorderRadius.circular(14),
-          ),
+          constraints: const BoxConstraints(minHeight: 76),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,9 +306,10 @@ class ActionsRapidesEsc extends StatelessWidget {
               for (var i = 0; i < 4; i++) ...[
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
-                  child: i < rangees[r].length
-                      ? _action(rangees[r][i])
-                      : const SizedBox.shrink(),
+                  child:
+                      i < rangees[r].length
+                          ? _action(rangees[r][i])
+                          : const SizedBox.shrink(),
                 ),
               ],
             ],
@@ -377,52 +374,76 @@ class EnTeteMarqueEsc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const LogoApp(taille: 88, anime: true),
-        const SizedBox(height: 14),
-        const Text(
-          'e-System Church',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 27,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.7,
-            color: PaletteEsc.texte,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'L’église sans frontières',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16.5,
-            fontWeight: FontWeight.w600,
-            color: PaletteEsc.bleuFonce,
-          ),
-        ),
-        if (avecBadgeEssai) ...[
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: [
+          const LogoApp(taille: 88, anime: true),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-            decoration: BoxDecoration(
-              color: PaletteEsc.bleuPale,
-              borderRadius: BorderRadius.circular(999),
+          const Text(
+            'e-System Church',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 27,
+              fontWeight: FontWeight.bold,
+              letterSpacing: -0.7,
+              color: PaletteEsc.texte,
             ),
-            child: const Text(
-              'Essai gratuit 30 jours, sans carte',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: PaletteEsc.bleuFonce,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'L’église sans frontière',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16.5,
+              fontWeight: FontWeight.w600,
+              color: PaletteEsc.bleuFonce,
+            ),
+          ),
+          if (avecBadgeEssai) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: PaletteEsc.bleuPale,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconeLucide(
+                    nom: 'check',
+                    taille: 16,
+                    couleur: PaletteEsc.bleuFonce,
+                  ),
+                  SizedBox(width: 6),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Essai gratuit, 30 jours, sans carte',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.bleuFonce,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -460,7 +481,7 @@ class BoutonEntreeEsc extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: principal ? null : Border.all(color: PaletteEsc.ligne),
+            border: null,
           ),
           child: Row(
             children: [
@@ -468,9 +489,10 @@ class BoutonEntreeEsc extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: principal
-                      ? PaletteEsc.blanc.withValues(alpha: 0.18)
-                      : PaletteEsc.bleuPale,
+                  color:
+                      principal
+                          ? PaletteEsc.blanc.withValues(alpha: 0.18)
+                          : PaletteEsc.bleuPale,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -504,9 +526,10 @@ class BoutonEntreeEsc extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
-                        color: principal
-                            ? PaletteEsc.blanc.withValues(alpha: 0.86)
-                            : PaletteEsc.texteSecondaire,
+                        color:
+                            principal
+                                ? PaletteEsc.blanc.withValues(alpha: 0.86)
+                                : PaletteEsc.texteSecondaire,
                       ),
                     ),
                   ],
@@ -565,9 +588,9 @@ class ChampEsc extends StatelessWidget {
           libelle,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: PaletteEsc.texte,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: PaletteEsc.texteSecondaire,
           ),
         ),
         const SizedBox(height: 8),
@@ -586,6 +609,24 @@ class ChampEsc extends StatelessWidget {
             hintText: aide,
             prefix: prefixe,
             suffixIcon: suffixe,
+            filled: true,
+            fillColor: PaletteEsc.blanc,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 13,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.bleu, width: 1.5),
+            ),
           ),
         ),
       ],

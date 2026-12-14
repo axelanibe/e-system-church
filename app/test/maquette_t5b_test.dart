@@ -73,9 +73,9 @@ void main() {
       expect(find.text('Mot de passe'), findsOneWidget);
       // État réel de la 2FA (faux service : désactivée).
       expect(find.text('Inactif'), findsNWidgets(2));
-      expect(find.text('LISTES CONFIGURABLES'), findsOneWidget);
+      expect(find.text('Listes configurables'), findsNWidgets(2));
       expect(find.text('Biens de l’église'), findsNothing);
-      expect(find.text('Accès sensibles & sauvegardes'), findsOneWidget);
+      expect(find.text('Accès sensibles & sauvegardes'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
 
@@ -84,7 +84,7 @@ void main() {
       await tester.tap(find.text('Église'));
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(find.text('PARAMÈTRES DE L’ÉGLISE'), findsOneWidget);
+      expect(find.text('Paramètres de l’église'), findsOneWidget);
       expect(find.text('Enregistrer les paramètres'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -98,7 +98,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('CLÉS MARCHANDES ET API'), findsOneWidget);
+      expect(find.text('Clés marchandes et API'), findsOneWidget);
       expect(find.text('Enregistrer les clés'), findsOneWidget);
       // Les 4 accordéons, dans l'ordre de la maquette.
       for (final nom in [
@@ -127,24 +127,13 @@ void main() {
 
     testWidgets('Onglet Rôles : rôles, application, version', (tester) async {
       await _pomper(tester, const SettingsScreen());
-      // TabBar défilante (correction web27, point M) : « Rôles »,
-      // 4e onglet, n'est visible qu'après défilement de la barre.
-      // Le libellé existe aussi dans le contenu : on cible l'onglet
-      // dans la TabBar.
-      final ongletRoles = find.descendant(
-        of: find.byType(TabBar),
-        matching: find.text('Rôles'),
-      );
-      // ensureVisible (pas scrollUntilVisible) : la TabBar défilante
-      // a sa propre zone de défilement, imbriquée dans celle du
-      // contenu, scrollUntilVisible y trouve deux ancêtres.
-      await tester.ensureVisible(ongletRoles);
-      await tester.pumpAndSettle();
-      await tester.tap(ongletRoles);
+      // Segments maquette en deux rangées : « Rôles » est visible
+      // directement, sans défilement de barre.
+      await tester.tap(find.text('Rôles'));
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(find.text('RÔLES'), findsOneWidget);
-      expect(find.text('APPLICATION'), findsOneWidget);
+      expect(find.text('Rôles'), findsNWidgets(2));
+      expect(find.text('Application'), findsOneWidget);
       expect(find.text('Langue et données'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -153,9 +142,11 @@ void main() {
       tester,
     ) async {
       await _pomper(tester, const SettingsScreen());
-      await tester.ensureVisible(find.text('Accès sensibles & sauvegardes'));
+      await tester.ensureVisible(
+        find.text('Accès sensibles & sauvegardes').last,
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Accès sensibles & sauvegardes'));
+      await tester.tap(find.text('Accès sensibles & sauvegardes').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       // Consultations débranchées au lot 5, sauvegardes directes.

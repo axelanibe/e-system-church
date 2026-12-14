@@ -21,7 +21,6 @@ import '../config/icones_lucide.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import 'cultes_screen.dart';
-import 'presences_screen.dart';
 import 'qr_scan_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -206,33 +205,35 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: const AppBarMaquette(title: Text('Cultes en direct')),
-      body: _chargement
-          ? const AppLoading()
-          : _erreur != null
-              ? AppError(message: _erreur!, onRetry: _charger)
-              : _cultes.isEmpty
-                  ? EmptyState(
-                      icon: Icons.event_outlined,
-                      message: 'Aucun culte planifié pour l’instant.',
-                      actionLabel: 'Planifier un culte',
-                      // La liste ne se charge qu'au démarrage de
-                      // l'écran : on la recharge au retour de l'écran
-                      // Cultes, sinon un culte créé (ou supprimé)
-                      // là-bas n'apparaît pas ici. Même motif que le
-                      // scan QR ci-dessous, qui rafraîchit les
-                      // présences au retour.
-                      onAction: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const CultesScreen(afficheRetour: true),
-                          ),
-                        );
-                        if (mounted) await _charger();
-                      },
-                    )
-                  : _contenu(),
-    ));
+        appBar: const AppBarMaquette(title: Text('Cultes en direct')),
+        body:
+            _chargement
+                ? const AppLoading()
+                : _erreur != null
+                ? AppError(message: _erreur!, onRetry: _charger)
+                : _cultes.isEmpty
+                ? EmptyState(
+                  icon: Icons.event_outlined,
+                  message: 'Aucun culte planifié pour l’instant.',
+                  actionLabel: 'Planifier un culte',
+                  // La liste ne se charge qu'au démarrage de
+                  // l'écran : on la recharge au retour de l'écran
+                  // Cultes, sinon un culte créé (ou supprimé)
+                  // là-bas n'apparaît pas ici. Même motif que le
+                  // scan QR ci-dessous, qui rafraîchit les
+                  // présences au retour.
+                  onAction: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CultesScreen(afficheRetour: true),
+                      ),
+                    );
+                    if (mounted) await _charger();
+                  },
+                )
+                : _contenu(),
+      ),
+    );
   }
 
   Widget _contenu() {
@@ -245,12 +246,15 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
             isExpanded: true,
             initialValue: _culteId,
             decoration: const InputDecoration(labelText: 'Culte en cours'),
-            items: _cultes
-                .map((c) => DropdownMenuItem(
-                      value: c.id,
-                      child: Text(c.titre, overflow: TextOverflow.ellipsis),
-                    ))
-                .toList(),
+            items:
+                _cultes
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.titre, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
             onChanged: _changerCulte,
           ),
         ),
@@ -264,15 +268,14 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                      'Chaque moment du culte avance avec son temps prévu.'),
+                    'Chaque moment du culte avance avec son temps prévu.',
+                  ),
                   const SizedBox(height: 12),
                   Center(
                     child: Text(
                       formatDureeChrono(_ecoule),
-                      style: Theme.of(context)
-                          .textTheme
-                          .displayMedium
-                          ?.copyWith(color: PaletteAdmin.violet),
+                      style: Theme.of(context).textTheme.displayMedium
+                          ?.copyWith(color: PaletteEsc.bleu),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -306,33 +309,36 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
-                          backgroundColor: courant
-                              ? PaletteAdmin.ambre
-                              : passe
-                                  ? PaletteAdmin.violet
-                                  : PaletteAdmin.violet.withValues(alpha: 0.15),
+                          backgroundColor:
+                              courant
+                                  ? PaletteEsc.bleu
+                                  : passe
+                                  ? PaletteEsc.bleu
+                                  : PaletteEsc.bleu.withValues(alpha: 0.15),
                           child: Text(
                             '${moment.ordre}',
                             style: TextStyle(
                               // Chiffre en cours en blanc sur or foncé.
-                              color: courant
-                                  ? Colors.white
-                                  : passe
+                              color:
+                                  courant
                                       ? Colors.white
-                                      : PaletteAdmin.violet,
-                              fontWeight: courant
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                                      : passe
+                                      ? Colors.white
+                                      : PaletteEsc.bleu,
+                              fontWeight:
+                                  courant ? FontWeight.bold : FontWeight.normal,
                             ),
                           ),
                         ),
                         title: Text(moment.titre),
-                        subtitle: moment.intervenant == null
-                            ? null
-                            : Text(moment.intervenant!),
-                        trailing: moment.dureeMinutes == null
-                            ? null
-                            : Text('${moment.dureeMinutes} min'),
+                        subtitle:
+                            moment.intervenant == null
+                                ? null
+                                : Text(moment.intervenant!),
+                        trailing:
+                            moment.dureeMinutes == null
+                                ? null
+                                : Text('${moment.dureeMinutes} min'),
                       );
                     }),
                 ],
@@ -350,14 +356,21 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                      'Décalez la tonalité des chants pour l’équipe de louange.'),
+                    'Décalez la tonalité des chants pour l’équipe de louange.',
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton(
-                        onPressed: () => setState(() => _transposition =
-                            transpositionSuivante(_transposition, -1)),
+                        onPressed:
+                            () => setState(
+                              () =>
+                                  _transposition = transpositionSuivante(
+                                    _transposition,
+                                    -1,
+                                  ),
+                            ),
                         icon: const Icon(Icons.remove),
                         tooltip: 'Baisser d’un demi-ton',
                       ),
@@ -372,8 +385,14 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => setState(() => _transposition =
-                            transpositionSuivante(_transposition, 1)),
+                        onPressed:
+                            () => setState(
+                              () =>
+                                  _transposition = transpositionSuivante(
+                                    _transposition,
+                                    1,
+                                  ),
+                            ),
                         icon: const Icon(Icons.add),
                         tooltip: 'Monter d’un demi-ton',
                       ),
@@ -394,7 +413,8 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                      'Comptage des entrées pendant le culte, porte par porte.'),
+                    'Comptage des entrées pendant le culte, porte par porte.',
+                  ),
                   const SizedBox(height: 12),
                   // Le total compte les présences réelles : celles
                   // pointées par QR, plus celles comptées à la porte
@@ -404,8 +424,10 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton(
-                        onPressed: () => setState(
-                            () => _entrees = compteurSuivant(_entrees, -1)),
+                        onPressed:
+                            () => setState(
+                              () => _entrees = compteurSuivant(_entrees, -1),
+                            ),
                         icon: const Icon(Icons.remove),
                         tooltip: 'Retirer une entrée comptée à la porte',
                       ),
@@ -418,8 +440,10 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => setState(
-                            () => _entrees = compteurSuivant(_entrees, 1)),
+                        onPressed:
+                            () => setState(
+                              () => _entrees = compteurSuivant(_entrees, 1),
+                            ),
                         icon: const Icon(Icons.add),
                         tooltip: 'Ajouter une entrée comptée à la porte',
                       ),
@@ -444,8 +468,9 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    onChanged: (texte) => setState(
-                        () => _capacite = capaciteValide(texte)),
+                    onChanged:
+                        (texte) =>
+                            setState(() => _capacite = capaciteValide(texte)),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -475,8 +500,8 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                   const SizedBox(height: 8),
                   LinearProgressIndicator(
                     value: progressionJauge(_presents + _entrees, _capacite),
-                    color: PaletteAdmin.ambre,
-                    backgroundColor: PaletteAdmin.violet.withValues(alpha: 0.15),
+                    color: PaletteEsc.bleu,
+                    backgroundColor: PaletteEsc.bleu.withValues(alpha: 0.15),
                     minHeight: 8,
                   ),
                 ],
@@ -494,7 +519,8 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                      'Les présences sont pointées en scannant la carte de membre.'),
+                    'Les présences sont pointées en scannant la carte de membre.',
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -514,40 +540,24 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _culteId == null
-                          ? null
-                          : () async {
-                              await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      QrScanScreen(culteId: _culteId!),
-                                ),
-                              );
-                              await _rafraichirPresences();
-                            },
+                      onPressed:
+                          _culteId == null
+                              ? null
+                              : () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder:
+                                        (_) => QrScanScreen(culteId: _culteId!),
+                                  ),
+                                );
+                                await _rafraichirPresences();
+                              },
                       icon: const IconeLucide(nom: 'qr-code'),
                       label: const Text('Scanner une carte'),
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-        const SectionTitle(title: 'Feuille de présence'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Card(
-            child: ListTile(
-              leading: const IconeLucide(nom: 'user-check'),
-              title: const Text('Feuille de présence'),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const PresencesScreen(),
-                  ),
-                );
-              },
             ),
           ),
         ),
@@ -580,67 +590,68 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
           child: Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _statsErreur
-                  ? const Text('Statistiques indisponibles.')
-                  : _stats == null
-                      ? const Text(
-                          'Aucune présence enregistrée.')
+              child:
+                  _statsErreur
+                      ? const Text('Statistiques indisponibles.')
+                      : _stats == null
+                      ? const Text('Aucune présence enregistrée.')
                       : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Statistiques par culte',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            if (_stats!.parCulte.isEmpty)
-                              const Text(
-                                  'Aucune présence enregistrée.')
-                            else
-                              ..._stats!.parCulte.map((entree) {
-                                final presents = presentsStat(entree);
-                                final date = entree['date_heure'];
-                                return ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(titreStatCulte(entree)),
-                                  subtitle: date == null
-                                      ? null
-                                      : Text(afficherDateTimeSansDecalage(date)),
-                                  trailing: Text(
-                                    '$presents '
-                                    '${presents > 1 ? 'présents' : 'présent'}',
-                                  ),
-                                );
-                              }),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Statistiques par membre',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            // Pas de deuxième phrase quand les deux
-                            // listes sont vides : la première section
-                            // l'affiche déjà.
-                            if (_stats!.parMembre.isEmpty &&
-                                _stats!.parCulte.isNotEmpty)
-                              const Text(
-                                  'Aucune présence enregistrée.')
-                            else
-                              ..._stats!.parMembre.map((entree) {
-                                final presents = presentsStat(entree);
-                                return ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(nomStatMembre(entree)),
-                                  trailing: Text(
-                                    '$presents '
-                                    '${presents > 1 ? 'cultes' : 'culte'}',
-                                  ),
-                                );
-                              }),
-                          ],
-                        ),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Statistiques par culte',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          if (_stats!.parCulte.isEmpty)
+                            const Text('Aucune présence enregistrée.')
+                          else
+                            ..._stats!.parCulte.map((entree) {
+                              final presents = presentsStat(entree);
+                              final date = entree['date_heure'];
+                              return ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(titreStatCulte(entree)),
+                                subtitle:
+                                    date == null
+                                        ? null
+                                        : Text(
+                                          afficherDateTimeSansDecalage(date),
+                                        ),
+                                trailing: Text(
+                                  '$presents '
+                                  '${presents > 1 ? 'présents' : 'présent'}',
+                                ),
+                              );
+                            }),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Statistiques par membre',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          // Pas de deuxième phrase quand les deux
+                          // listes sont vides : la première section
+                          // l'affiche déjà.
+                          if (_stats!.parMembre.isEmpty &&
+                              _stats!.parCulte.isNotEmpty)
+                            const Text('Aucune présence enregistrée.')
+                          else
+                            ..._stats!.parMembre.map((entree) {
+                              final presents = presentsStat(entree);
+                              return ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(nomStatMembre(entree)),
+                                trailing: Text(
+                                  '$presents '
+                                  '${presents > 1 ? 'cultes' : 'culte'}',
+                                ),
+                              );
+                            }),
+                        ],
+                      ),
             ),
           ),
         ),

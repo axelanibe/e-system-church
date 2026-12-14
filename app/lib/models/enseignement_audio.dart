@@ -14,6 +14,7 @@ class EnseignementAudio {
 
   /// en_attente, publie ou retire. Le membre ne reçoit que publie.
   final String statut;
+  final String visibilite;
   final bool aAudio;
   final DateTime? createdAt;
 
@@ -26,6 +27,7 @@ class EnseignementAudio {
     this.audioMime,
     this.audioTailleOctets,
     this.statut = 'publie',
+    this.visibilite = 'membres',
     this.aAudio = true,
     this.createdAt,
   });
@@ -40,6 +42,7 @@ class EnseignementAudio {
         audioMime: json['audio_mime'] as String?,
         audioTailleOctets: (json['audio_taille_octets'] as num?)?.toInt(),
         statut: json['statut'] as String? ?? 'publie',
+        visibilite: json['visibilite'] as String? ?? 'membres',
         aAudio: json['a_audio'] as bool? ?? true,
         createdAt: parseDate(json['created_at'] as String?),
       );
@@ -47,6 +50,7 @@ class EnseignementAudio {
   bool get enAttente => statut == 'en_attente';
   bool get retire => statut == 'retire';
   bool get publie => statut == 'publie';
+  bool get public => visibilite == 'public';
 
   /// Durée lisible, par exemple 42 min ou 1 h 05. Vide si inconnue.
   String get dureeLisible {

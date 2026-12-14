@@ -7,6 +7,7 @@ import '../maquette/maquette.dart';
 import '../models/annexe.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 
 /// Annexe ouverte, composant neuf depuis la maquette.
@@ -103,10 +104,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
-        decoration: BoxDecoration(
-          color: MaquetteTokens.blanc,
-          borderRadius: BorderRadius.circular(16),
-        ),
         child: Column(
           children: [
             FittedBox(
@@ -161,11 +158,18 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               const Divider(height: 1, color: MaquetteTokens.ligne),
               _kv('Devise', 'XOF, FCFA'),
               const Divider(height: 1, color: MaquetteTokens.ligne),
-              _kv('Code', d.code),
+              _kv('Cultes', '${d.cultes}'),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv('Présences', '${d.presences}'),
               const Divider(height: 1, color: MaquetteTokens.ligne),
               _kv('Accès', 'Lecture seule'),
             ],
           ),
+        ),
+        CodeCopiableEsc(
+          libelle: 'Code de l’annexe',
+          code: d.code,
+          textePartage: 'Code de l’annexe ${d.name} : ${d.code}',
         ),
       ],
     );
@@ -181,6 +185,13 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               _kv('Dîmes', formatFcfa(f.dimesFcfa)),
               const Divider(height: 1, color: MaquetteTokens.ligne),
               _kv('Offrandes', formatFcfa(f.offrandesFcfa)),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv(
+                'Contributions confirmées',
+                formatFcfa(f.totalContributionsConfirmeesFcfa),
+              ),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv('Dépenses', formatFcfa(f.totalDepensesFcfa)),
               const Divider(height: 1, color: MaquetteTokens.ligne),
               _kv('Devise', 'XOF, FCFA'),
             ],
@@ -206,6 +217,14 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        if (page.membres.isEmpty)
+          Text(
+            'Aucun membre affiché.',
+            style: MaquetteTokens.texte(
+              taille: 14,
+              couleur: MaquetteTokens.gris,
+            ),
+          ),
         if (page.membres.isNotEmpty)
           MaquetteCarte(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -251,7 +270,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         selected: actif,
         label: '$libelle, $chiffre',
         child: Material(
-          color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
+          color: actif ? MaquetteTokens.bleu : MaquetteTokens.surface,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -325,7 +344,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: MaquetteTokens.surface,
+        backgroundColor: MaquetteTokens.blanc,
         body: Column(
           children: [
             MaquetteBarreRetour(
@@ -365,10 +384,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                color: MaquetteTokens.blanc,
-                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Row(
                                 children: [

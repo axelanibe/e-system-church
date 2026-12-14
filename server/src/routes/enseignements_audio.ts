@@ -56,11 +56,13 @@ const publierSchema = z.object({
   date_predication: z.string().regex(dateRe, "Date au format AAAA-MM-JJ."),
   duree_secondes: z.number().int().positive().max(24 * 3600).optional(),
   audio_base64: z.string().min(1),
+  visibilite: z.enum(["membres", "public"]).default("membres"),
 });
 
 const modererSchema = z.object({
-  statut: z.enum(["publie", "retire"]),
-});
+  statut: z.enum(["publie", "retire"]).optional(),
+  visibilite: z.enum(["membres", "public"]).optional(),
+}).refine((d) => d.statut || d.visibilite, { message: "Action requise." });
 
 const limiteSchema = z.object({
   limite_octets: z
@@ -95,7 +97,7 @@ const confirmerPaiementSchema = z.object({
 const COLONNES = `id, titre, orateur,
   to_char(date_predication, 'YYYY-MM-DD') AS date_predication,
   duree_secondes, duree_minutes, audio_mime, audio_taille_octets,
-  statut, created_at,
+  statut, visibilite, created_at,
   CASE WHEN audio_cle_stockage IS NULL THEN false ELSE true END AS a_audio`;
 
 interface LigneEnseignement {
@@ -108,6 +110,7 @@ interface LigneEnseignement {
   audio_mime: string | null;
   audio_taille_octets: string | number | null;
   statut: StatutEnseignementAudio;
+  visibilite: string;
   created_at: string;
   a_audio: boolean;
 }
@@ -127,6 +130,7 @@ function formater(ligne: LigneEnseignement) {
         ? null
         : Number(ligne.audio_taille_octets),
     statut: ligne.statut,
+    visibilite: ligne.visibilite ?? "membres",
     a_audio: ligne.a_audio,
     created_at: ligne.created_at,
   };
@@ -422,8 +426,8 @@ export function registerEnseignementsAudioRoutes(
             `INSERT INTO predications
                (id, church_id, titre, orateur, date_predication,
                 duree_secondes, audio_cle_stockage, audio_mime,
-                audio_taille_octets, statut, publie_par)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                audio_taille_octets, statut, publie_par, visibilite)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              RETURNING ${COLONNES}`,
             [
               id,
@@ -437,6 +441,7 @@ export function registerEnseignementsAudioRoutes(
               decode.octets.length,
               statut,
               req.session.userId,
+              parsed.data.visibilite,
             ],
           );
           await auditLog(db, {
@@ -550,14 +555,17 @@ export function registerEnseignementsAudioRoutes(
         const parsed = modererSchema.safeParse(req.body);
         if (!parsed.success) return invalidInput(reply, parsed.error);
         const { rows } = await db.query<LigneEnseignement>(
-          `UPDATE predications SET statut = $3
+          `UPDATE predications
+              SET statut = COALESCE($3, statut),
+                  visibilite = COALESCE($4, visibilite)
             WHERE id = $1 AND church_id = $2
               AND audio_cle_stockage IS NOT NULL
             RETURNING ${COLONNES}`,
           [
             (req.params as { id: string }).id,
             req.session.churchId,
-            parsed.data.statut,
+            parsed.data.statut ?? null,
+            parsed.data.visibilite ?? null,
           ],
         );
         if (rows.length === 0) {
@@ -569,7 +577,7 @@ export function registerEnseignementsAudioRoutes(
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "enseignement_audio.moderation",
-          details: { id: rows[0].id, statut: parsed.data.statut },
+          details: { id: rows[0].id, statut: parsed.data.statut ?? null, visibilite: parsed.data.visibilite ?? null },
         });
         return reply.send(formater(rows[0]));
       } catch (e) {

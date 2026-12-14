@@ -310,6 +310,27 @@ abstract class ApiService {
     required String sujet,
     required String message,
   });
+  Future<List<Map<String, dynamic>>> getDemandesSupportAbonnement();
+  Future<List<Map<String, dynamic>>> getEglisesPlateforme();
+  Future<Map<String, dynamic>> creerEglisePlateforme({
+    required String nom,
+    required String ville,
+    required String telephone,
+    required String email,
+    required String pasteurNom,
+  });
+  Future<Map<String, dynamic>> modifierEglisePlateforme(
+    String id, {
+    String? statut,
+    int? prolongerJours,
+  });
+  Future<List<Map<String, dynamic>>> getSupportPlateforme();
+  Future<Map<String, dynamic>> repondreSupportPlateforme(
+    String id,
+    String reponse,
+  );
+  Future<Map<String, dynamic>> getVisiteurPublic(String code);
+  String urlAudioPublic(String code, String enseignementId);
   Future<Map<String, dynamic>> getCartesPaiement();
   Future<Map<String, dynamic>> ajouterCartePaiement();
   Future<Map<String, dynamic>> synchroniserCartesPaiement();
@@ -731,6 +752,7 @@ abstract class ApiService {
     String? lieu,
     String? responsable,
     String statut = 'brouillon',
+    String visibilite = 'membres',
   });
 
   Future<Activite> updateActivite(
@@ -741,6 +763,7 @@ abstract class ApiService {
     String? lieu,
     String? responsable,
     String? statut,
+    String? visibilite,
   });
 
   Future<void> deleteActivite(String id);
@@ -1351,12 +1374,15 @@ abstract class ApiService {
     String? orateur,
     int? dureeSecondes,
     required String audioBase64,
+    String visibilite = 'membres',
   });
 
   /// Modération, admin seul. Statut publie ou retire.
-  Future<EnseignementAudio> modererEnseignementAudio(
+  Future<EnseignementAudio> modererEnseignementAudio(String id, String statut);
+
+  Future<EnseignementAudio> setVisibiliteEnseignementAudio(
     String id,
-    String statut,
+    String visibilite,
   );
 
   /// Suppression définitive, admin seul. Fichier et ligne retirés.
@@ -1364,10 +1390,7 @@ abstract class ApiService {
 
   /// Limite d'espace d'une annexe, admin de la mère seul.
   /// Limite null, limite retirée. Retourne l'espace du pool.
-  Future<QuotaAudio> poserLimiteAnnexeAudio(
-    String churchId,
-    int? limiteOctets,
-  );
+  Future<QuotaAudio> poserLimiteAnnexeAudio(String churchId, int? limiteOctets);
 
   /// Commande un pack d'espace, admin de la mère, au moment du
   /// paiement. Retourne la commande en attente de paiement.

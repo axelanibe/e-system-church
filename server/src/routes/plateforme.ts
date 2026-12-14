@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, createAuthToken } from "../auth.js";
+import { auditLog, codeFideleDerive, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
+import { creerEssai } from "../lecture_seule.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
 
@@ -326,6 +327,207 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       }
     },
   );
+
+  const egliseSchema = z.object({
+    nom: z.string().trim().min(2).max(200),
+    ville: z.string().trim().min(2).max(120),
+    telephone: z.string().trim().min(8).max(30),
+    email: z.string().trim().email().max(254),
+    pasteur_nom: z.string().trim().min(2).max(200),
+  });
+  app.get("/plateforme/eglises",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (_req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT c.id, c.code, c.code_fidele, c.name AS nom,
+                  c.nom_temple, c.temple_reduit, c.city AS ville,
+                  c.commune, c.pays, c.country, c.phone AS telephone,
+                  c.email, c.status AS statut, c.parent_church_id,
+                  c.created_at,
+                  (SELECT count(*)::int FROM churches a
+                    WHERE a.parent_church_id = c.id) AS annexes,
+                  (SELECT count(*)::int FROM members m
+                    WHERE m.church_id = c.id AND m.status = 'actif') AS membres_actifs,
+                  ab.statut AS abonnement_statut,
+                  to_char(ab.date_expiration, 'YYYY-MM-DD') AS date_expiration,
+                  CASE WHEN ab.date_expiration IS NULL THEN NULL
+                       ELSE ab.date_expiration - CURRENT_DATE END AS jours_restants
+             FROM churches c
+             LEFT JOIN abonnements ab ON ab.church_id = c.id
+            ORDER BY c.parent_church_id NULLS FIRST, c.name
+            LIMIT 500`);
+        return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
+  app.post("/plateforme/eglises",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const parsed = egliseSchema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Nom, ville, téléphone, Pasteur Principal et courriel obligatoires." });
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        let code = "";
+        for (let attempt = 0; attempt < 50; attempt++) {
+          code = generateChurchCode();
+          const clash = await client.query(
+            `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
+            [code.slice(-4)]);
+          if (clash.rowCount === 0) break;
+          if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
+        }
+        const { rows } = await client.query(
+          `INSERT INTO churches (code, code_fidele, name, city, phone, email, status)
+           VALUES ($1,$2,$3,$4,$5,$6,'active')
+           RETURNING id, code, code_fidele, name AS nom, city AS ville,
+                     phone AS telephone, email, status AS statut, created_at`,
+          [code, codeFideleDerive(code), parsed.data.nom, parsed.data.ville,
+           parsed.data.telephone, parsed.data.email.toLowerCase()]);
+        await creerEssai(client, rows[0].id);
+        await seedCatalogues(client, rows[0].id);
+        const emailAdmin = parsed.data.email.toLowerCase();
+        const existant = await client.query(
+          `SELECT id, password_hash FROM users WHERE lower(email) = $1 FOR UPDATE`,
+          [emailAdmin]);
+        let adminId = existant.rows[0]?.id as string | undefined;
+        let lienInvitation: string | null = null;
+        let invitationExpire: Date | null = null;
+        if (!adminId) {
+          const cree = await client.query(
+            `INSERT INTO users (email, password_hash, full_name, phone)
+             VALUES ($1,NULL,$2,$3) RETURNING id`,
+            [emailAdmin, parsed.data.pasteur_nom, parsed.data.telephone]);
+          adminId = cree.rows[0].id;
+        }
+        await client.query(
+          `INSERT INTO church_users (user_id, church_id, role)
+           VALUES ($1,$2,'admin_eglise') ON CONFLICT DO NOTHING`,
+          [adminId, rows[0].id]);
+        const matricule = await generateMatricule(client, parsed.data.pasteur_nom, null, null);
+        const membre = await client.query(
+          `INSERT INTO members
+             (church_id,user_id,matricule,full_name,phone,email,department,fonction,status)
+           VALUES ($1,$2,$3,$4,$5,$6,'Conseil de l’église','Pasteur Principal','actif')
+           RETURNING id`,
+          [rows[0].id, adminId, matricule, parsed.data.pasteur_nom, parsed.data.telephone, emailAdmin]);
+        await client.query(
+          `INSERT INTO membre_departements (church_id, member_id, departement_id)
+           SELECT $1,$2,id FROM departements WHERE church_id=$1 AND nom='Conseil de l’église'
+           ON CONFLICT DO NOTHING`,
+          [rows[0].id, membre.rows[0].id]);
+        if (!existant.rows[0]?.password_hash) {
+          const invitation = await createAuthToken(client, adminId!, "invitation");
+          lienInvitation = inviteLink(invitation.token);
+          invitationExpire = invitation.expiresAt;
+        }
+        await auditLog(client, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "plateforme.eglise_creee",
+          details: { eglise_id: rows[0].id, eglise_nom: rows[0].nom, admin_id: adminId, invitation: lienInvitation != null },
+        });
+        await client.query("COMMIT");
+        return reply.code(201).send({ eglise: rows[0], admin: { id: adminId, email: emailAdmin, nom: parsed.data.pasteur_nom }, lien_invitation: lienInvitation, expires_at: invitationExpire });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally { client.release(); }
+    });
+  const statutEgliseSchema = z.object({
+    statut: z.enum(["active", "suspendue", "en_attente"]).optional(),
+    prolonger_jours: z.number().int().min(1).max(3650).optional(),
+  }).refine((d) => d.statut || d.prolonger_jours, { message: "Action requise." });
+  app.patch("/plateforme/eglises/:id",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const parsed = statutEgliseSchema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Action invalide." });
+      const id = (req.params as { id: string }).id;
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const existe = await client.query(`SELECT id FROM churches WHERE id = $1 FOR UPDATE`, [id]);
+        if (!existe.rows[0]) {
+          await client.query("ROLLBACK");
+          return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
+        }
+        if (parsed.data.statut) {
+          await client.query(`UPDATE churches SET status = $2, updated_at = now() WHERE id = $1`,
+            [id, parsed.data.statut]);
+        }
+        if (parsed.data.prolonger_jours) {
+          await client.query(
+            `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
+             VALUES ($1,'annuel',1,200000,'actif',CURRENT_DATE,CURRENT_DATE + $2::integer)
+             ON CONFLICT (church_id) DO UPDATE SET
+               statut = CASE WHEN abonnements.statut = 'annule' THEN 'actif' ELSE abonnements.statut END,
+               date_expiration = GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE) + $2::integer,
+               updated_at = now()`,
+            [id, parsed.data.prolonger_jours]);
+        }
+        await auditLog(client, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "plateforme.eglise_modifiee",
+          details: { eglise_id: id, statut: parsed.data.statut ?? null, prolonger_jours: parsed.data.prolonger_jours ?? null },
+        });
+        const { rows } = await client.query(
+          `SELECT c.id, c.code, c.code_fidele, c.name AS nom, c.city AS ville,
+                  c.commune, c.pays, c.country, c.phone AS telephone, c.email,
+                  c.status AS statut, c.parent_church_id, c.created_at,
+                  ab.statut AS abonnement_statut,
+                  to_char(ab.date_expiration, 'YYYY-MM-DD') AS date_expiration,
+                  CASE WHEN ab.date_expiration IS NULL THEN NULL
+                       ELSE ab.date_expiration - CURRENT_DATE END AS jours_restants
+             FROM churches c LEFT JOIN abonnements ab ON ab.church_id = c.id
+            WHERE c.id = $1`, [id]);
+        await client.query("COMMIT");
+        return reply.send({ eglise: rows[0] });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally { client.release(); }
+    });
+
+  app.get("/plateforme/support",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (_req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT d.id, d.church_id, c.name AS eglise_nom, c.code AS eglise_code,
+                  u.full_name AS demandeur_nom, u.email AS demandeur_email,
+                  d.sujet, d.message, d.statut, d.reponse,
+                  d.repondu_at, d.created_at
+             FROM demandes_support_abonnement d
+             JOIN churches c ON c.id = d.church_id
+             LEFT JOIN users u ON u.id = d.user_id
+            ORDER BY CASE d.statut WHEN 'ouverte' THEN 0 ELSE 1 END,
+                     d.created_at DESC
+            LIMIT 200`);
+        return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
+  const reponseSupportSchema = z.object({
+    reponse: z.string().trim().min(2).max(4000),
+  });
+  app.post("/plateforme/support/:id/reponse",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const parsed = reponseSupportSchema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Réponse requise." });
+      try {
+        const { rows } = await db.query(
+          `UPDATE demandes_support_abonnement
+              SET reponse = $2, repondu_par = $3, repondu_at = now(),
+                  statut = 'repondue'
+            WHERE id = $1
+           RETURNING id, sujet, message, statut, reponse, repondu_at, created_at`,
+          [(req.params as { id: string }).id, parsed.data.reponse, req.session.userId]);
+        if (!rows[0]) return reply.code(404).send({ error: "not_found", message: "Demande introuvable." });
+        return reply.send({ demande: rows[0] });
+      } catch (e) { return dbError(reply, e); }
+    });
   const promoSchema = z.object({
     code: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9-]+$/),
     type_reduction: z.enum(["pourcentage", "montant"]),

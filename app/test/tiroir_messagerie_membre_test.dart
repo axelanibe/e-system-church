@@ -151,18 +151,20 @@ void main() {
       await tester.pump();
       for (final entree in [
         'École biblique',
-        'Assistant ESC',
+        'Assistant',
         'Réglages',
         'Se déconnecter',
       ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
+      // Prière, Chaîne de prière et Mes cotisations sont des
+      // entrées du Menu actuel, chacune une seule fois.
+      for (final present in ['Prière', 'Chaîne de prière', 'Mes cotisations']) {
+        expect(find.text(present), findsOneWidget, reason: present);
+      }
       for (final absent in [
         'À traiter',
-        'Prière',
-        'Mes cotisations',
         'Prendre rendez-vous',
-        'Chaîne de prière',
         'Transparence financière',
         'À propos',
       ]) {
@@ -211,15 +213,15 @@ void main() {
       expect(find.byTooltip('ESC assistant'), findsNothing);
       await _ouvrirMenu(tester);
       await tester.scrollUntilVisible(
-        find.text('Assistant ESC'),
+        find.text('Assistant'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
-      await tester.tap(find.text('Assistant ESC'));
+      await tester.tap(find.text('Assistant'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Assistant ESC'), findsWidgets);
+      expect(find.text('Assistant'), findsWidgets);
       expect(find.text('Réponses automatiques'), findsOneWidget);
       await _demonter(tester);
       expect(tester.takeException(), isNull);

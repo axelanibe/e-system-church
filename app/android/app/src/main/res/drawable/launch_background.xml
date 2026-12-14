@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Écran de lancement : fond violet du logo, logo officiel centré. -->
+<!-- Écran de lancement : fond blanc pur, logo officiel centré. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="#2A0059" />
+    <item android:drawable="#FFFFFF" />
 
     <item>
         <bitmap

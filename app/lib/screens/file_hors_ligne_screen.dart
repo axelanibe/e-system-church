@@ -235,12 +235,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (_actionsServeur.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('Aucune action en attente.', style: TextStyle(fontSize: 13)),
-                      ),
-                    ),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucune action en attente.', style: TextStyle(fontSize: 13))),
                   for (final action in _actionsServeur) _carteAction(action),
                   const SizedBox(height: 16),
                   Text(
@@ -249,14 +244,9 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (_actionsLocales.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text(
                             'Aucune action en attente.',
-                            style: TextStyle(fontSize: 13)),
-                      ),
-                    ),
+                            style: TextStyle(fontSize: 13))),
                   for (final action in _actionsLocales) _carteLocale(action),
                 ],
               ),

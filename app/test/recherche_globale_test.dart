@@ -149,8 +149,7 @@ void main() {
     ) async {
       await _pomper(tester, const RechercheGlobaleScreen());
       // Aucune requête : l'aide et l'assistant s'affichent.
-      expect(find.textContaining('Tapez un mot pour chercher'), findsOneWidget);
-      expect(find.text('Assistant ESC'), findsOneWidget);
+      expect(find.text('Assistant'), findsWidgets);
       // Une requête trouve un écran du catalogue admin.
       await tester.enterText(
         find.widgetWithText(TextField, 'Rechercher dans l’application'),

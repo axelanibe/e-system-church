@@ -30,6 +30,8 @@ import 'cultes_direct_screen.dart';
 import 'cultes_screen.dart';
 import 'departements_screen.dart';
 import 'ecole_biblique_screen.dart';
+import 'finances_complement_screen.dart';
+import 'fonctions_replacees_screen.dart';
 import 'gouvernance_screen.dart';
 import 'journal_screen.dart';
 import 'member_detail_screen.dart';
@@ -60,7 +62,7 @@ class _EcranCherchable {
 }
 
 /// Recherche globale restaurée, lot 5. Une place par rôle,
-/// depuis la pilule d'en-tête et depuis le Menu. Admin mère et
+/// depuis la recherche d'en-tête. Admin mère et
 /// annexe : Membres, Départements, Cultes, Finances, Écrans et
 /// actions, Assistant, sur les données réelles de sa propre
 /// église seulement. L'annexe ne voit ni ses sœurs ni
@@ -134,9 +136,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
     setState(() => _chargement = true);
     final api = context.read<AppState>().api;
     bool correspond(String texte) {
-      final mots = normaliserRecherche(requete)
-          .split(RegExp(r'\s+'))
-          .where((m) => m.isNotEmpty);
+      final mots = normaliserRecherche(
+        requete,
+      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
       final normalise = normaliserRecherche(texte);
       return mots.every(normalise.contains);
     }
@@ -146,18 +148,20 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       var activites = <Activite>[];
       var versets = <ResultatRechercheBible>[];
       try {
-        annonces = (await api.getMesAnnonces())
-            .where((a) => correspond('${a.title} ${a.body}'))
-            .toList();
+        annonces =
+            (await api.getMesAnnonces())
+                .where((a) => correspond('${a.title} ${a.body}'))
+                .toList();
       } catch (_) {}
       try {
-        activites = (await api.getMesActivites())
-            .where(
-              (a) => correspond(
-                '${a.titre} ${a.description ?? ''} ${a.lieu ?? ''}',
-              ),
-            )
-            .toList();
+        activites =
+            (await api.getMesActivites())
+                .where(
+                  (a) => correspond(
+                    '${a.titre} ${a.description ?? ''} ${a.lieu ?? ''}',
+                  ),
+                )
+                .toList();
       } catch (_) {}
       try {
         versets = await api.rechercherBible(requete);
@@ -183,31 +187,34 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       membresTotal = page.total;
     } catch (_) {}
     try {
-      departements = (await api.getDepartements())
-          .where((d) => correspond('${d.nom} ${d.description ?? ''}'))
-          .toList();
+      departements =
+          (await api.getDepartements())
+              .where((d) => correspond('${d.nom} ${d.description ?? ''}'))
+              .toList();
     } catch (_) {}
     try {
-      cultes = (await api.getCultes())
-          .where(
-            (c) => correspond(
-              '${c.titre} ${c.lieu ?? ''} ${c.orateur ?? ''} '
-              '${c.theme ?? ''}',
-            ),
-          )
-          .toList();
+      cultes =
+          (await api.getCultes())
+              .where(
+                (c) => correspond(
+                  '${c.titre} ${c.lieu ?? ''} ${c.orateur ?? ''} '
+                  '${c.theme ?? ''}',
+                ),
+              )
+              .toList();
     } catch (_) {}
     try {
       final page = await api.getContributions();
-      finances = page.contributions
-          .where(
-            (c) => correspond(
-              '${c.typeLabel} ${c.membreNom ?? ''} '
-              '${c.membreMatricule ?? ''} ${c.note ?? ''} '
-              '${c.recuNumero ?? ''}',
-            ),
-          )
-          .toList();
+      finances =
+          page.contributions
+              .where(
+                (c) => correspond(
+                  '${c.typeLabel} ${c.membreNom ?? ''} '
+                  '${c.membreMatricule ?? ''} ${c.note ?? ''} '
+                  '${c.recuNumero ?? ''}',
+                ),
+              )
+              .toList();
     } catch (_) {}
     if (!mounted || generation != _generation) return;
     setState(() {
@@ -298,6 +305,12 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           () => const EcoleBibliqueScreen(),
         ),
         _EcranCherchable(
+          'wallet',
+          'Carte portefeuille',
+          'Ma carte dans le portefeuille',
+          () => const CartePortefeuilleScreen(),
+        ),
+        _EcranCherchable(
           'settings',
           'Réglages',
           'Paramètres de mon compte',
@@ -369,6 +382,12 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         () => const EcoleBibliqueScreen(),
       ),
       _EcranCherchable(
+        'users',
+        'Présences',
+        'Pointage et liste des présences',
+        () => const CultesScreen(segmentInitial: 1, afficheRetour: true),
+      ),
+      _EcranCherchable(
         'video',
         'Cultes en direct',
         'Conducteur chronométré et portes',
@@ -417,6 +436,49 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         () => const SettingsScreen(),
       ),
       _EcranCherchable(
+        'file-text',
+        'Rapport financier',
+        'Rapport financier annuel',
+        () => const RapportFinancierScreen(),
+      ),
+      _EcranCherchable(
+        'heart',
+        'Promesses de don',
+        'Promesses et échéances',
+        () => const PromessesDonScreen(),
+      ),
+      _EcranCherchable(
+        'heart-handshake',
+        'Dons en nature',
+        'Dons en nature reçus',
+        () => const DonsNatureScreen(),
+      ),
+      if (estMere)
+        _EcranCherchable(
+          'bell',
+          'Alertes du réseau',
+          'Alertes des annexes',
+          () => const AlertesMereScreen(),
+        ),
+      _EcranCherchable(
+        'users',
+        'Serviteurs',
+        'Serviteurs et planning',
+        () => const ServiteursScreen(),
+      ),
+      _EcranCherchable(
+        'folder',
+        'Documents',
+        'Documents classés de la gouvernance',
+        () => const DocumentsScreen(),
+      ),
+      _EcranCherchable(
+        'bell',
+        'Messages admin',
+        'Envois et file des notifications',
+        () => const NotificationsScreen(),
+      ),
+      _EcranCherchable(
         'credit-card',
         'Mon abonnement',
         'État et renouvellement de l’abonnement',
@@ -427,9 +489,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
 
   List<_EcranCherchable> get _ecransTrouves {
     if (_requete.isEmpty) return const [];
-    final mots = normaliserRecherche(_requete)
-        .split(RegExp(r'\s+'))
-        .where((m) => m.isNotEmpty);
+    final mots = normaliserRecherche(
+      _requete,
+    ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
     return _catalogue().where((e) {
       final texte = normaliserRecherche('${e.titre} ${e.sousTitre}');
       return mots.every(texte.contains);
@@ -458,44 +520,47 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
   void _voirAnnonce(Announcement annonce) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(annonce.title),
-        content: Text(
-          [
-            if (annonce.createdAt != null) formatDate(annonce.createdAt),
-            annonce.body,
-          ].join('\n\n'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
+      builder:
+          (context) => AlertDialog(
+            title: Text(annonce.title),
+            content: Text(
+              [
+                if (annonce.createdAt != null) formatDate(annonce.createdAt),
+                annonce.body,
+              ].join('\n\n'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _voirActivite(Activite activite) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(activite.titre),
-        content: Text(
-          [
-            afficherDateTimeSansDecalage(activite.dateHeure),
-            if (activite.lieu != null) activite.lieu!,
-            if (activite.responsable != null) 'Avec ${activite.responsable!}',
-            if (activite.description != null) activite.description!,
-          ].join('\n'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
+      builder:
+          (context) => AlertDialog(
+            title: Text(activite.titre),
+            content: Text(
+              [
+                afficherDateTimeSansDecalage(activite.dateHeure),
+                if (activite.lieu != null) activite.lieu!,
+                if (activite.responsable != null)
+                  'Avec ${activite.responsable!}',
+                if (activite.description != null) activite.description!,
+              ].join('\n'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -519,8 +584,8 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       entrees: [
         _entree(
           'message-circle-question',
-          'Assistant ESC',
-          'Aide guidée dans l’application',
+          'Assistant',
+          null,
           () => _ouvrir(const AssistantFideleScreen()),
         ),
       ],
@@ -680,7 +745,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
                 _entree(
                   ecran.icone,
                   ecran.titre,
-                  ecran.sousTitre,
+                  null,
                   () => _ouvrir(ecran.ecran()),
                 ),
             ],
@@ -692,7 +757,6 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final membre = context.watch<AppState>().isMembre;
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(title: Text('Rechercher')),
@@ -733,38 +797,20 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
             ),
           ),
           Expanded(
-            child: _chargement
-                ? const AppLoading()
-                : _requete.isEmpty
-                ? ListView(
-                    padding: const EdgeInsets.only(bottom: 32),
-                    children: [
-                      _groupeAssistant(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                        child: Text(
-                          membre
-                              ? 'Tapez un mot pour chercher dans la '
-                                    'Bible, les activités, les annonces '
-                                    'et les écrans.'
-                              : 'Tapez un mot pour chercher dans les '
-                                    'membres, les départements, les '
-                                    'cultes, les finances et les écrans.',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 16,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : _aucunResultat
-                ? EmptyState(
-                    icon: Icons.search_off_outlined,
-                    message: 'Aucun résultat pour « $_requete ».',
-                  )
-                : _resultats(),
+            child:
+                _chargement
+                    ? const AppLoading()
+                    : _requete.isEmpty
+                    ? ListView(
+                      padding: const EdgeInsets.only(bottom: 32),
+                      children: [_groupeAssistant()],
+                    )
+                    : _aucunResultat
+                    ? EmptyState(
+                      icon: Icons.search_off_outlined,
+                      message: 'Aucun résultat pour « $_requete ».',
+                    )
+                    : _resultats(),
           ),
         ],
       ),

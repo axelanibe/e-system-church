@@ -91,10 +91,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _chargerCompteurs();
   }
 
-  void _allerCultes(int segment) {
+  void _allerCultes(int segment, {bool scanner = false}) {
     _demandeSegmentCultes.value = (
       segment: segment,
       serie: _serieDemandeCultes++,
+      scanner: scanner,
     );
     _aller(2);
   }
@@ -118,6 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
           maintenant: widget.maintenant,
           onAller: _aller,
           onAllerCultes: _allerCultes,
+          onScanner: () => _allerCultes(1, scanner: true),
         );
     }
   }
@@ -159,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        extendBody: false,
+        extendBody: true,
         // Accueil mère sur fond blanc, pilule comprise.
         // Les autres onglets gardent la surface maquette.
         backgroundColor:
@@ -193,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaquetteActionEntete(
                         icone: 'scan-line',
                         libelle: 'Scanner les présences',
-                        onTap: () => _allerCultes(1),
+                        onTap: () => _allerCultes(1, scanner: true),
                       ),
                       MaquetteActionEntete(
                         icone: 'message-circle',
@@ -220,32 +222,23 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar:
             wide
                 ? null
-                : ColoredBox(
-                  color: MaquetteTokens.blanc,
-                  child: MaquettePilule(
-                    onglets: [
-                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                      const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
-                      MaquetteOnglet(
-                        icone: 'calendar',
-                        libelle: 'Cultes',
-                        badge: _presences,
-                      ),
-                      const MaquetteOnglet(
-                        icone: 'wallet',
-                        libelle: 'Finances',
-                      ),
-                      const MaquetteOnglet(
-                        icone: 'book-open',
-                        libelle: 'Bible',
-                      ),
-                    ],
-                    indexActif: courant,
-                    onTap: _aller,
-                    avatarNom:
-                        state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
-                    avatarPhotoUrl: state.user?.photoUrl,
-                  ),
+                : MaquettePilule(
+                  onglets: [
+                    const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                    const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
+                    MaquetteOnglet(
+                      icone: 'calendar',
+                      libelle: 'Cultes',
+                      badge: _presences,
+                    ),
+                    const MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
+                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                  ],
+                  indexActif: courant,
+                  onTap: _aller,
+                  avatarNom:
+                      state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
+                  avatarPhotoUrl: state.user?.photoUrl,
                 ),
       ),
     );

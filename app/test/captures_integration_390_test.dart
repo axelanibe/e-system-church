@@ -2,12 +2,17 @@ import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/bible.dart';
 import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/models/contribution.dart';
+import 'package:esystem_church/models/finances.dart';
+import 'package:esystem_church/models/membres_complement.dart';
+import 'package:esystem_church/models/sycebnl.dart';
 import 'package:esystem_church/maquette/maquette.dart';
 import 'package:esystem_church/models/annexe.dart';
 import 'package:esystem_church/models/member.dart';
 import 'package:esystem_church/models/messagerie.dart';
 import 'package:esystem_church/models/quiz_biblique.dart';
 import 'package:esystem_church/models/rattachement.dart';
+import 'package:esystem_church/screens/abonnement_screen.dart';
 import 'package:esystem_church/screens/annexe_detail_screen.dart';
 import 'package:esystem_church/screens/annexes_screen.dart';
 import 'package:esystem_church/screens/bible_fidele_screen.dart';
@@ -17,8 +22,16 @@ import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/login_plateforme_screen.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
+import 'package:esystem_church/screens/menu_fidele_screen.dart';
+import 'package:esystem_church/screens/mon_eglise_identite_screen.dart';
+import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
+import 'package:esystem_church/screens/plateforme_screen.dart';
+import 'package:esystem_church/screens/cultes_screen.dart';
+import 'package:esystem_church/screens/recherche_globale_screen.dart';
+import 'package:esystem_church/screens/visiteur_public_screen.dart';
 import 'package:esystem_church/screens/quiz_biblique_screen.dart';
+import 'package:esystem_church/screens/rattachements_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -36,10 +49,11 @@ import 'faux_donnees.dart';
 /// Accueil, annexe, membre, menu, membres, finances, bible,
 /// entrée plateforme, messagerie, fiche. Données maquette seulement.
 class _Etat extends AppState {
-  _Etat(this._api, {required this.admin});
+  _Etat(this._api, {required this.admin, this.superAdmin = false});
 
   final ApiService _api;
   final bool admin;
+  final bool superAdmin;
 
   @override
   ApiService get api => _api;
@@ -75,6 +89,16 @@ class _Etat extends AppState {
 
   @override
   bool get canManageFinances => admin;
+
+  @override
+  bool get isSuperAdmin => superAdmin;
+
+  @override
+  bool get isPlateforme => superAdmin;
+
+  @override
+  String? get role =>
+      superAdmin ? 'super_admin' : (admin ? 'admin_eglise' : 'membre');
 }
 
 Future<FauxApiService> _api(WidgetTester tester, String email) async {
@@ -89,8 +113,10 @@ Future<void> _capture(
   WidgetTester tester,
   Widget ecran,
   _Etat etat,
-  String nom,
-) async {
+  String nom, {
+  String? toucher,
+  String? toucherCle,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -117,6 +143,22 @@ Future<void> _capture(
     () => Future<void>.delayed(const Duration(milliseconds: 800)),
   );
   await tester.pump(const Duration(milliseconds: 300));
+  if (toucherCle != null) {
+    await tester.tap(find.byKey(ValueKey(toucherCle)));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1200)),
+    );
+    await tester.pump(const Duration(seconds: 2));
+  }
+  if (toucher != null) {
+    await tester.tap(find.text(toucher).first);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1200)),
+    );
+    await tester.pump(const Duration(seconds: 2));
+  }
   expect(tester.takeException(), isNull, reason: nom);
   await expectLater(
     find.byType(MaterialApp),
@@ -129,6 +171,87 @@ Future<void> _capture(
 /// Bible en mémoire pour capture et test, aucun asset chargé.
 /// Canon court, Genèse 1:1 réel Louis Segond.
 class ApiBibleMemoire extends FauxApiService {
+  ApiBibleMemoire() {
+    eglisesPlateformeTest = [
+      {
+        'id': 'eglise-exemple',
+        'nom': 'Temple Shalom',
+        'nom_complet': 'Ministère Grâce Divine',
+        'ville': 'Cocody',
+        'commune': 'Cocody',
+        'pays': 'CI',
+        'code': 'ESC-0001',
+        'code_fidele': 'ESC-F-0001',
+        'statut': 'active',
+        'annexes': 4,
+        'membres_actifs': 320,
+        'abonnement_statut': 'actif',
+        'jours_restants': 214,
+      },
+    ];
+    supportPlateformeTest = [
+      {
+        'id': 'support-exemple',
+        'eglise_nom': 'Temple Shalom',
+        'eglise_code': 'ESC-0001',
+        'demandeur_nom': 'Awa Koné',
+        'sujet': 'Abonnement',
+        'message': 'Question EXEMPLE',
+        'statut': 'ouverte',
+        'created_at': '2026-12-14T10:00:00Z',
+      },
+    ];
+    facturesAbonnement = [
+      {
+        'numero': 'FAC-EXEMPLE-1',
+        'duree_annees': 1,
+        'statut': 'payee',
+        'montant_fcfa': 200000,
+        'created_at': '2026-12-01T00:00:00Z',
+      },
+    ];
+    visiteurPublicTest = {
+      'eglise': {
+        'nom': 'Temple Shalom',
+        'ville': 'Cocody',
+        'pays': 'CI',
+        'code': 'ESC-0001',
+      },
+      'activites': [
+        {
+          'id': 'activite-exemple',
+          'titre': 'Culte EXEMPLE',
+          'date_heure': '2026-12-20T09:00:00',
+          'lieu': 'Temple Shalom',
+          'responsable': 'Équipe EXEMPLE',
+          'statut': 'publié',
+          'visibilite': 'public',
+        },
+      ],
+      'calendrier': [
+        {
+          'id': 'activite-exemple',
+          'titre': 'Culte EXEMPLE',
+          'date_heure': '2026-12-20T09:00:00',
+          'statut': 'publié',
+          'visibilite': 'public',
+        },
+      ],
+      'enseignements': [
+        {
+          'id': 'enseignement-exemple',
+          'titre': 'Enseignement EXEMPLE',
+          'orateur': 'Orateur EXEMPLE',
+          'date_predication': '2026-12-13',
+          'duree_secondes': 2520,
+          'statut': 'publie',
+          'visibilite': 'public',
+          'a_audio': true,
+        },
+      ],
+    };
+  }
+
   static const _canon = <LivreBible>[
     LivreBible(code: 'GEN', nom: 'Genèse', testament: 'ancien', chapitres: 50),
     LivreBible(
@@ -318,6 +441,271 @@ class ApiBibleMemoire extends FauxApiService {
     int limit = 50,
     int offset = 0,
   }) async => const [];
+  @override
+  Future<SuiviCotisations> getCotisationsSuivi({String? periode}) async =>
+      const SuiviCotisations(
+        config: CotisationConfig(
+          montantFcfa: 1000,
+          periodicite: 'mensuelle',
+          actif: true,
+        ),
+        configAbsente: false,
+        periode: '2026-12',
+        membres: [
+          LigneCotisation(
+            memberId: 'm1',
+            membreNom: 'Awa Exemple',
+            membreMatricule: 'EX-001',
+            montantDuFcfa: 1000,
+            montantPayeFcfa: 1000,
+            resteFcfa: 0,
+            surplusFcfa: 0,
+            statut: 'payee',
+          ),
+          LigneCotisation(
+            memberId: 'm2',
+            membreNom: 'Koffi Exemple',
+            membreMatricule: 'EX-002',
+            montantDuFcfa: 1000,
+            montantPayeFcfa: 0,
+            resteFcfa: 1000,
+            surplusFcfa: 0,
+            statut: 'impayee',
+          ),
+        ],
+        totaux: TotauxCotisations(
+          totalDuFcfa: 2000,
+          totalPayeFcfa: 1000,
+          totalResteFcfa: 1000,
+          membresPayes: 1,
+          membresTotal: 2,
+        ),
+      );
+
+  @override
+  Future<CaisseSolde> getCaisseSolde() async => const CaisseSolde(
+    entrees: 50000,
+    sorties: 20000,
+    solde: 30000,
+    mouvements: 2,
+  );
+
+  @override
+  Future<List<CaisseMouvement>> getCaisseMouvements({String? type}) async {
+    final maintenant = DateTime(2026, 12, 14, 10);
+    return [
+      CaisseMouvement(
+        id: 'mvt-1',
+        type: 'entree',
+        montantFcfa: 5000,
+        motif: 'Entrée Exemple',
+        createdAt: maintenant,
+      ),
+      CaisseMouvement(
+        id: 'mvt-2',
+        type: 'sortie',
+        montantFcfa: 2000,
+        motif: 'Sortie Exemple',
+        createdAt: maintenant,
+      ),
+    ];
+  }
+
+  @override
+  Future<ContributionPage> getContributions({
+    String? type,
+    String? status,
+  }) async => ContributionPage(
+    contributions: [
+      Contribution(
+        id: 'contrib-1',
+        type: 'cotisation',
+        amountFcfa: 1000,
+        paymentMethod: 'especes',
+        status: 'confirme',
+        membreNom: 'Awa Exemple',
+        createdAt: DateTime(2026, 12, 14, 10),
+      ),
+    ],
+    totaux: const {
+      'cotisation': ContributionTotals(totalFcfa: 1000, nombre: 1),
+    },
+  );
+
+  @override
+  Future<List<CompteBancaire>> getComptesBancaires() async => const [
+    CompteBancaire(
+      id: 'compte-1',
+      banque: 'Banque Exemple',
+      type: 'banque',
+      devise: 'FCFA',
+      actif: true,
+    ),
+  ];
+
+  @override
+  Future<Rapprochement> getRapprochement({int? annee, int? mois}) async =>
+      const Rapprochement(
+        annee: 2026,
+        mois: 12,
+        periode: '2026-12',
+        canaux: [],
+        nonVentile: LigneRapprochement(
+          canal: 'especes',
+          entreesConfirmeesFcfa: 0,
+          sortiesPayeesFcfa: 0,
+          attenduFcfa: 0,
+          caisseEntreesFcfa: 0,
+          caisseSortiesFcfa: 0,
+          caisseNetFcfa: 0,
+          ecartFcfa: 0,
+          alerte: false,
+        ),
+        totaux: TotauxRapprochement(
+          entreesConfirmeesFcfa: 0,
+          sortiesPayeesFcfa: 0,
+          attenduFcfa: 0,
+          caisseNetFcfa: 0,
+          ecartFcfa: 0,
+        ),
+      );
+
+  @override
+  Future<List<ClotureCaisse>> getCloturesCaisse() async => const [];
+
+  @override
+  Future<List<Depense>> getDepenses({String? statut}) async => const [
+    Depense(
+      id: 'dep-1',
+      montantFcfa: 3000,
+      motif: 'Dépense Exemple',
+      statut: 'soumise',
+      dateDepense: '2026-12-01',
+      reference: 'DEP-2026-0001',
+    ),
+  ];
+
+  @override
+  Future<List<PosteBudgetaire>> getPostesBudgetaires({
+    String? categorie,
+  }) async => const [
+    PosteBudgetaire(id: 'poste-1', nom: 'Poste Exemple', categorie: 'depense'),
+  ];
+
+  @override
+  Future<List<Budget>> getBudgets({int? annee}) async => const [
+    Budget(
+      id: 'budget-1',
+      posteId: 'poste-1',
+      annee: 2026,
+      montantPrevu: 100000,
+    ),
+  ];
+
+  @override
+  Future<List<CategorieDepense>> getCategoriesDepenses() async => const [];
+
+  @override
+  Future<List<Departement>> getDepartements() async => const [
+    Departement(id: 'dept-1', nom: 'Département Exemple'),
+  ];
+
+  @override
+  Future<SuiviMensuel> getSuiviMensuel({
+    required int annee,
+    required int mois,
+  }) async => SuiviMensuel(
+    annee: annee,
+    mois: mois,
+    parCategories: const [],
+    parPostes: const [
+      SuiviMensuelLigne(
+        posteId: 'poste-1',
+        poste: 'Poste Exemple',
+        prevuFcfa: 10000,
+        reelFcfa: 3000,
+        budgetDefini: true,
+      ),
+    ],
+    totalPrevuFcfa: 10000,
+    totalReelFcfa: 3000,
+  );
+
+  @override
+  Future<List<BudgetMensuel>> getBudgetsMensuels({
+    int? annee,
+    int? mois,
+    String? posteId,
+  }) async => [
+    BudgetMensuel(
+      id: 'bm-1',
+      posteId: 'poste-1',
+      annee: annee ?? 2026,
+      mois: mois ?? 12,
+      montantPrevu: 10000,
+    ),
+  ];
+
+  @override
+  Future<List<BudgetDepartement>> getBudgetsDepartements({
+    int? annee,
+    int? mois,
+    String? departementId,
+  }) async => [
+    BudgetDepartement(
+      id: 'bd-1',
+      departementId: 'dept-1',
+      departementNom: 'Département Exemple',
+      annee: annee ?? 2026,
+      mois: mois ?? 12,
+      montantPrevu: 8000,
+    ),
+  ];
+
+  @override
+  Future<SuiviDepartements> getSuiviDepartements({
+    required int annee,
+    required int mois,
+  }) async => SuiviDepartements(
+    annee: annee,
+    mois: mois,
+    parDepartements: const [
+      LigneSuiviDepartement(
+        departementId: 'dept-1',
+        departement: 'Département Exemple',
+        prevuFcfa: 8000,
+        reelFcfa: 3000,
+        ecartFcfa: 5000,
+        depasse: false,
+        budgetDefini: true,
+      ),
+    ],
+    sansDepartement: const TotalSansDepartement(
+      prevuFcfa: 0,
+      reelFcfa: 0,
+      ecartFcfa: 0,
+    ),
+    totalPrevuFcfa: 8000,
+    totalReelFcfa: 3000,
+  );
+
+  @override
+  Future<EtatsSycebnl> getDonneesSycebnl({required int annee}) async =>
+      EtatsSycebnl(
+        annee: annee,
+        produitsExploitation: 50000,
+        chargesExploitation: 20000,
+        produitsFinanciers: 0,
+        chargesFinancieres: 0,
+        actifImmobilise: 0,
+        actifCirculant: 0,
+        tresorerieActif: 30000,
+        fondsPropres: 30000,
+        dettes: 0,
+        tresoreriePassif: 0,
+        notesRedigees: 0,
+        montantsRattaches: 0,
+      );
 }
 
 Future<void> _chargerPolices() async {
@@ -343,6 +731,14 @@ Future<void> _chargerPolices() async {
       'JetBrainsMono-Bold.ttf',
     ],
   };
+  final fichierIcones = File(
+    '${Platform.environment['HOME']}/workspace/tools/flutter-3.47.9/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  if (await fichierIcones.exists()) {
+    final icones = FontLoader('MaterialIcons');
+    icones.addFont(fichierIcones.readAsBytes().then(ByteData.sublistView));
+    await icones.load();
+  }
   for (final entree in familles.entries) {
     final chargeur = FontLoader(entree.key);
     for (final fichier in entree.value) {
@@ -354,7 +750,28 @@ Future<void> _chargerPolices() async {
 }
 
 void main() {
-  setUpAll(_chargerPolices);
+  setUpAll(() async {
+    await _chargerPolices();
+    final messager =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messager.setMockMethodCallHandler(
+      const MethodChannel('dev.steenbakker.mobile_scanner/scanner/method'),
+      (appel) async => switch (appel.method) {
+        'state' => 0,
+        'request' => true,
+        _ => null,
+      },
+    );
+    for (final canal in [
+      'dev.steenbakker.mobile_scanner/scanner/event',
+      'dev.steenbakker.mobile_scanner/scanner/deviceOrientation',
+    ]) {
+      messager.setMockStreamHandler(
+        EventChannel(canal),
+        MockStreamHandler.inline(onListen: (arguments, events) {}),
+      );
+    }
+  });
 
   testWidgets('capture accueil 390', (tester) async {
     final api = await _api(tester, DemoAccounts.adminEmail);
@@ -426,6 +843,70 @@ void main() {
     );
   });
 
+  testWidgets('capture abonnement 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const AbonnementScreen(),
+      _Etat(api, admin: true),
+      'abonnement_390',
+    );
+  });
+
+  testWidgets('capture abonnement factures 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const AbonnementScreen(),
+      _Etat(api, admin: true),
+      'abonnement_factures_390',
+      toucher: 'Factures',
+    );
+  });
+
+  testWidgets('capture reglages 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const SettingsScreen(),
+      _Etat(api, admin: true),
+      'reglages_390',
+    );
+  });
+
+  testWidgets('capture mon eglise 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const MonEgliseIdentiteScreen(),
+      _Etat(api, admin: true),
+      'mon_eglise_390',
+    );
+  });
+
+  testWidgets('capture tutelle 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const RattachementsScreen(),
+      _Etat(api, admin: true),
+      'tutelle_390',
+    );
+  });
+
+  for (final segment in ['Historique', 'Caisse', 'Dépenses', 'Rapports']) {
+    testWidgets('capture finances $segment 390', (tester) async {
+      final api = await _api(tester, DemoAccounts.adminEmail);
+      await _capture(
+        tester,
+        const Scaffold(body: FinancesScreen()),
+        _Etat(api, admin: true),
+        'finances_${segment == 'Dépenses' ? 'depenses' : segment.toLowerCase()}_390',
+        toucher: segment,
+      );
+    });
+  }
+
   testWidgets('capture bible 390', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);
     await _capture(
@@ -494,4 +975,74 @@ void main() {
       'quiz_390',
     );
   });
+
+  testWidgets('capture menu fidele 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.membreEmail);
+    await _capture(
+      tester,
+      const Scaffold(body: MenuFideleScreen()),
+      _Etat(api, admin: false),
+      'menu_fidele_390',
+    );
+  });
+
+  testWidgets('capture cultes presences 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const Scaffold(body: CultesScreen(segmentInitial: 1)),
+      _Etat(api, admin: true),
+      'cultes_presences_390',
+    );
+  });
+
+  testWidgets('capture cultes enfants 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const Scaffold(body: CultesScreen(segmentInitial: 2)),
+      _Etat(api, admin: true),
+      'cultes_enfants_390',
+    );
+  });
+
+  testWidgets('capture recherche 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const RechercheGlobaleScreen(),
+      _Etat(api, admin: true),
+      'recherche_390',
+    );
+  });
+
+  testWidgets('capture visiteur public 390', (tester) async {
+    final api = ApiBibleMemoire();
+    await _capture(
+      tester,
+      const VisiteurPublicScreen(codeInitial: 'ESC-0001'),
+      _Etat(api, admin: false),
+      'visiteur_public_390',
+    );
+  });
+
+  for (final entree in <(String, String?)>[
+    ('plateforme_accueil_390', null),
+    ('plateforme_eglises_390', 'onglet-Églises'),
+    ('plateforme_codes_promo_390', 'onglet-Codes promo'),
+    ('plateforme_factures_390', 'onglet-Factures'),
+    ('plateforme_support_390', 'onglet-Support'),
+    ('plateforme_menu_390', 'onglet-Menu'),
+  ]) {
+    testWidgets('capture ${entree.$1}', (tester) async {
+      final api = await _api(tester, DemoAccounts.adminEmail);
+      await _capture(
+        tester,
+        const PlateformeScreen(),
+        _Etat(api, admin: true, superAdmin: true),
+        entree.$1,
+        toucherCle: entree.$2,
+      );
+    });
+  }
 }

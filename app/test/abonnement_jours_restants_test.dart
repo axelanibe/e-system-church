@@ -73,9 +73,9 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('Jours restants : 20'), findsOneWidget);
+      expect(find.text('20 jours restants'), findsOneWidget);
       expect(find.text('Essai gratuit'), findsOneWidget);
-      expect(find.text('30 jours'), findsOneWidget);
+      expect(find.text('30 jours gratuits'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -95,7 +95,7 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('Jours restants : 45'), findsOneWidget);
+      expect(find.text('45 jours restants'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -116,7 +116,7 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('Jours restants : 25'), findsOneWidget);
+      expect(find.text('25 jours restants'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -133,9 +133,9 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.textContaining('Jours restants'), findsNothing);
-      expect(find.text('Date d’expiration : À compléter'), findsOneWidget);
-      expect(find.text('30 jours'), findsOneWidget);
+      expect(find.textContaining('jours restants'), findsNothing);
+      expect(find.text('Échéance, À compléter'), findsOneWidget);
+      expect(find.text('Plan annuel'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

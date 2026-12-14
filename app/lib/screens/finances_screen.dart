@@ -16,11 +16,9 @@ import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'contribution_form_screen.dart';
-import 'cotisations_admin_screen.dart';
-import 'dons_nature_screen.dart';
+import 'fonctions_replacees_screen.dart';
 import 'finances_complement_screen.dart';
 import 'nouvelle_depense_screen.dart';
-import 'promesses_screen.dart';
 import 'receipt_screen.dart';
 import 'sycebnl_screen.dart';
 
@@ -39,7 +37,7 @@ class FinancesScreen extends StatefulWidget {
 
   const FinancesScreen({
     super.key,
-    this.sectionInitiale = 0,
+    this.sectionInitiale = 3,
     this.afficheRetour = false,
   });
 
@@ -58,7 +56,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   @override
   void initState() {
     super.initState();
-    _section = widget.sectionInitiale.clamp(0, 4);
+    _section = widget.sectionInitiale.clamp(0, 3);
   }
 
   @override
@@ -101,23 +99,20 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
   void _plus() {
     switch (_section) {
-      case 0:
-        _ouvrirContribution('cotisation');
       case 1:
-        _ouvrirContribution('cotisation');
-      case 2:
         _signalCaisse.value = 0;
         _signalCaisse.value = 1;
-      case 3:
+      case 2:
         _ouvrirNouvelleDepense();
+      default:
+        _ouvrirContribution('dime');
     }
   }
 
   String get _tooltipPlus {
     return switch (_section) {
-      1 => 'Nouvelle cotisation',
-      2 => 'Nouveau mouvement',
-      3 => 'Nouvelle dépense',
+      1 => 'Nouveau mouvement',
+      2 => 'Nouvelle dépense',
       _ => 'Ajouter',
     };
   }
@@ -186,7 +181,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
           ),
         ),
-        if (gestion && _section == 3) ...[
+        if (gestion && _section == 2) ...[
           const SizedBox(width: 8),
           Tooltip(
             message: 'Plus d’actions',
@@ -215,7 +210,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
           ),
         ],
-        if (gestion && _section < 4) ...[
+        if (gestion) ...[
           const SizedBox(width: 8),
           Tooltip(
             message: _tooltipPlus,
@@ -285,13 +280,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 const SizedBox(height: 12),
                 SegmentsMaquette(
                   libelles: const [
-                    'Vue',
-                    'Cotisations',
+                    'Historique',
                     'Caisse',
                     'Dépenses',
-                    'SYCEBNL',
+                    'Rapports',
                   ],
-                  rangees: const [3, 2],
                   index: _section,
                   onChanged: (i) => setState(() => _section = i),
                 ),
@@ -300,16 +293,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
           ),
           Expanded(
             child: switch (_section) {
-              1 => ContenuCotisations(signalRafraichir: _signalRafraichir),
-              2 => SectionCaisseFinances(
+              1 => SectionCaisseFinances(
                 signalAction: _signalCaisse,
                 signalRafraichir: _signalRafraichir,
               ),
-              3 => SectionDepensesFinances(
+              2 => SectionDepensesFinances(
                 signalAction: _signalDepenses,
                 signalRafraichir: _signalRafraichir,
               ),
-              4 => const ContenuSycebnl(),
+              3 => _RapportsFinances(estMere: state.church?.isMere ?? false),
               _ => _VueEnsembleFinances(signalRafraichir: _signalRafraichir),
             },
           ),
@@ -367,7 +359,6 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   final _rechercheController = TextEditingController();
   String _requete = '';
   int _historiqueAffiche = _limiteHistorique;
-  bool _outilsOuverts = false;
   late Future<_DonneesVue> _future;
 
   @override
@@ -450,12 +441,6 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     'Cotisation': 'cotisation',
     'Don en nature': 'don_nature',
   };
-  static const _statuts = <String, String?>{
-    'Tous': null,
-    'En attente': 'en_attente',
-    'Confirmées': 'confirme',
-    'Annulées': 'annule',
-  };
 
   void _refresh() => setState(() => _future = _charger());
 
@@ -508,156 +493,31 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     };
   }
 
-  Widget _stat(String valeur, String libelle) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            valeur,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.38,
-              color: PaletteEsc.texte,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            libelle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              height: 1.25,
-              color: PaletteEsc.texteSecondaire,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chiffres(_ChiffresVue chiffres, String devise) {
-    return Column(
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _stat(
-                  formatMontant(chiffres.cotisationsMoisFcfa, devise),
-                  'Cotisations du mois',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _stat(
-                  formatMontant(chiffres.solde.solde, devise),
-                  'Caisse',
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _stat(
-                  formatMontant(chiffres.entreesJour, devise),
-                  'Entrées du jour',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _stat(
-                  formatMontant(chiffres.sortiesJour, devise),
-                  'Sorties du jour',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _kv(String libelle, String valeur, {bool premier = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: premier
-          ? null
-          : const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: PaletteEsc.ligne),
-              ),
-            ),
+  Widget _resume(String titre, int ecritures, String total) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Text(
-              libelle,
+              '$titre · $ecritures',
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 14.5,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              valeur,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
                 color: PaletteEsc.texte,
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _resume(String titre, int ecritures, String total) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
           Text(
-            titre,
+            total,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.16,
               color: PaletteEsc.texte,
             ),
           ),
-          const SizedBox(height: 10),
-          _kv('Écritures', '$ecritures', premier: true),
-          _kv('Total', total),
         ],
       ),
     );
@@ -725,7 +585,6 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
           );
         }
         final d = snapshot.data!;
-        final chiffres = d.chiffres;
         final requete = normaliserSansAccentsMaquette(_requete.trim());
         final optionsPeriode = optionsPeriodeFinancesMaquette(d.toutes);
         final historique =
@@ -762,15 +621,14 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
-              _chiffres(chiffres, state.devise),
-              const SizedBox(height: 12),
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher dans l’historique',
-                onChanged: (v) => setState(() {
-                  _requete = v.trim();
-                  _historiqueAffiche = _limiteHistorique;
-                }),
+                onChanged:
+                    (v) => setState(() {
+                      _requete = v.trim();
+                      _historiqueAffiche = _limiteHistorique;
+                    }),
               ),
               const SizedBox(height: 12),
               PaireFiltresDeroulantsMaquette<String?, String>(
@@ -786,11 +644,12 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                         libelle: entree.key,
                       ),
                   ],
-                  onChanged: (v) => setState(() {
-                    _typeFilter = v;
-                    _historiqueAffiche = _limiteHistorique;
-                    _future = _charger();
-                  }),
+                  onChanged:
+                      (v) => setState(() {
+                        _typeFilter = v;
+                        _historiqueAffiche = _limiteHistorique;
+                        _future = _charger();
+                      }),
                 ),
                 second: DescripteurFiltreMaquette<String>(
                   libelle: 'Mois / Année',
@@ -798,31 +657,11 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   valeur: _periode,
                   valeurParDefaut: periodeToutesMaquette,
                   options: optionsPeriode,
-                  onChanged: (v) => setState(() {
-                    _periode = v;
-                    _historiqueAffiche = _limiteHistorique;
-                  }),
-                ),
-              ),
-              const SizedBox(height: 8),
-              FiltreDeroulantMaquette<String?>(
-                descripteur: DescripteurFiltreMaquette<String?>(
-                  libelle: 'Statut',
-                  hintRecherche: 'Rechercher un statut',
-                  valeur: _statusFilter,
-                  valeurParDefaut: null,
-                  options: [
-                    for (final entree in _statuts.entries)
-                      OptionFiltreMaquette<String?>(
-                        valeur: entree.value,
-                        libelle: entree.key,
-                      ),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _statusFilter = v;
-                    _historiqueAffiche = _limiteHistorique;
-                    _future = _charger();
-                  }),
+                  onChanged:
+                      (v) => setState(() {
+                        _periode = v;
+                        _historiqueAffiche = _limiteHistorique;
+                      }),
                 ),
               ),
               const SizedBox(height: 12),
@@ -835,61 +674,75 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   formatMontant(totalPeriode, state.devise),
                 ),
               if (historique.isEmpty)
-                EtatVideMaquette(
-                  message: _requete.isNotEmpty
-                      ? 'Aucune contribution ne correspond à '
-                            '« $_requete ».'
-                      : switch (_typeFilter) {
-                          'dime' => 'Aucune dîme trouvée.',
-                          'offrande' => 'Aucune offrande trouvée.',
-                          'don' => 'Aucun don trouvé.',
-                          _ => 'Aucune contribution pour l’instant.',
-                        },
-                )
+                const EtatVideMaquette(message: 'Rien ici')
               else ...[
                 ..._groupes(affichees, state.devise),
                 PaginationEsc(
                   affichees: affichees.length,
                   total: historique.length,
-                  onPlus: () => setState(
-                    () => _historiqueAffiche += _limiteHistorique,
-                  ),
+                  onPlus:
+                      () => setState(
+                        () => _historiqueAffiche += _limiteHistorique,
+                      ),
                 ),
               ],
-              const TitreSectionMaquette(titre: 'Outils et suivis'),
-              ListeMaquette(
-                enfants: [
-                  LigneMaquette(
-                    icone: 'sliders-horizontal',
-                    titre: _outilsOuverts ? 'Voir moins' : 'Voir les outils',
-                    separateur: _outilsOuverts,
-                    onTap: () =>
-                        setState(() => _outilsOuverts = !_outilsOuverts),
-                  ),
-                  if (_outilsOuverts) ...[
-                    LigneMaquette(
-                      icone: 'heart-handshake',
-                      titre: 'Promesses de don',
-                      onTap: () => _ouvrir(const PromessesScreen()),
-                    ),
-                    LigneMaquette(
-                      icone: 'heart',
-                      titre: 'Dons en nature',
-                      onTap: () => _ouvrir(const DonsNatureScreen()),
-                    ),
-                    LigneMaquette(
-                      icone: 'file-text',
-                      titre: 'Rapport financier',
-                      separateur: false,
-                      onTap: () => _ouvrir(const RapportFinancierScreen()),
-                    ),
-                  ],
-                ],
-              ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// Rapports, portes maquette des fonctions uniques replacées.
+/// Rapport financier, promesses, dons en nature, alertes mère,
+/// puis comptabilité SYCEBNL dessous, rien perdu.
+class _RapportsFinances extends StatelessWidget {
+  final bool estMere;
+  const _RapportsFinances({required this.estMere});
+
+  void _ouvrir(BuildContext context, Widget ecran) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          child: ListeMaquette(
+            bas: 0,
+            enfants: [
+              LigneMaquette(
+                icone: 'file-text',
+                titre: 'Rapport financier',
+                onTap: () => _ouvrir(context, const RapportFinancierScreen()),
+              ),
+              LigneMaquette(
+                icone: 'heart',
+                titre: 'Promesses de don',
+                onTap: () => _ouvrir(context, const PromessesDonScreen()),
+              ),
+              LigneMaquette(
+                icone: 'heart-handshake',
+                titre: 'Dons en nature',
+                separateur: estMere,
+                onTap: () => _ouvrir(context, const DonsNatureScreen()),
+              ),
+              if (estMere)
+                LigneMaquette(
+                  icone: 'bell',
+                  titre: 'Alertes du réseau',
+                  separateur: false,
+                  onTap: () => _ouvrir(context, const AlertesMereScreen()),
+                ),
+            ],
+          ),
+        ),
+        const Expanded(child: ContenuSycebnl()),
+      ],
     );
   }
 }

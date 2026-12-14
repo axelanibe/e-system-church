@@ -5,8 +5,9 @@ import '../config/icones_lucide.dart';
 
 /// Petit bouton flottant bas droite de la maquette exacte.
 ///
-/// Rond bleu de 52 px, au dessus de la pilule du bas, toujours
-/// visible pendant le défilement. Créer avec le plus,
+/// Pilule bleue de 52 px de haut, libellé visible, au dessus de
+/// la pilule du bas, toujours visible pendant le défilement.
+/// Largeur bornée à l'écran, libellé sur une ligne. Créer avec le plus,
 /// enregistrer avec la coche. Il remplace les boutons actuels
 /// de création et d'enregistrement des écrans concernés.
 ///
@@ -34,21 +35,41 @@ class BoutonFlottantMaquette extends StatelessWidget {
         label: tooltip,
         child: Material(
           color: PaletteEsc.bleu,
-          shape: const CircleBorder(),
+          borderRadius: BorderRadius.circular(999),
           elevation: 6,
           shadowColor: PaletteEsc.bleu.withValues(alpha: 0.34),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: Center(
-                child: IconeLucide(
-                  nom: icone,
-                  taille: 26,
-                  couleur: PaletteEsc.blanc,
-                ),
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: 52,
+                maxWidth: MediaQuery.sizeOf(context).width - 30,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconeLucide(
+                    nom: icone,
+                    taille: 22,
+                    couleur: PaletteEsc.blanc,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      tooltip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

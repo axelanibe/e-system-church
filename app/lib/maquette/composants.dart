@@ -93,34 +93,37 @@ class MaquetteBoutonEntete extends StatelessWidget {
           action.badge > 0
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
-      child: SizedBox(
-        width: MaquetteTokens.touche,
-        height: MaquetteTokens.touche,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Material(
-              color: MaquetteTokens.surface,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: action.onTap,
-                child: Center(
-                  child: IconeLucide(
-                    nom: action.icone,
-                    taille: MaquetteTokens.iconeEntete,
-                    couleur: MaquetteTokens.encre,
+      child: Tooltip(
+        message: action.libelle,
+        child: SizedBox(
+          width: MaquetteTokens.touche,
+          height: MaquetteTokens.touche,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: MaquetteTokens.surface,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: action.onTap,
+                  child: Center(
+                    child: IconeLucide(
+                      nom: action.icone,
+                      taille: MaquetteTokens.iconeEntete,
+                      couleur: MaquetteTokens.encre,
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (action.badge > 0)
-              Positioned(
-                top: -2,
-                right: -2,
-                child: MaquettePastille(valeur: action.badge),
-              ),
-          ],
+              if (action.badge > 0)
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: MaquettePastille(valeur: action.badge),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -225,12 +228,16 @@ class MaquetteEntete extends StatelessWidget {
     required this.sousTitre,
     required this.actions,
     required this.onRecherche,
+    this.afficherRecherche = true,
+    this.logoUrl,
   }) : assert(actions.length <= 4);
 
   final String nom;
   final String sousTitre;
   final List<MaquetteActionEntete> actions;
   final VoidCallback onRecherche;
+  final bool afficherRecherche;
+  final String? logoUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +256,19 @@ class MaquetteEntete extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const MaquetteLogo(taille: 40),
+                  logoUrl != null && logoUrl!.isNotEmpty
+                      ? ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          logoUrl!,
+                          width: 38,
+                          height: 38,
+                          fit: BoxFit.contain,
+                          errorBuilder:
+                              (_, _, _) => const MaquetteLogo(taille: 38),
+                        ),
+                      )
+                      : const MaquetteLogo(taille: 38),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -283,8 +302,10 @@ class MaquetteEntete extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 10),
-              MaquetteRecherche(onTap: onRecherche),
+              if (afficherRecherche) ...[
+                const SizedBox(height: 10),
+                MaquetteRecherche(onTap: onRecherche),
+              ],
             ],
           ),
         ),
@@ -410,7 +431,7 @@ class MaquettePilule extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
@@ -430,11 +451,11 @@ class MaquettePilule extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                 child: Container(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: MaquetteTokens.blanc.withValues(alpha: 0.55),
+                    color: MaquetteTokens.blanc.withValues(alpha: 0.42),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: MaquetteTokens.blanc.withValues(alpha: 0.65),
@@ -454,7 +475,7 @@ class MaquettePilule extends StatelessWidget {
                           enfant: MaquetteAvatar(
                             nom: avatarNom,
                             photoUrl: avatarPhotoUrl,
-                            taille: 38,
+                            taille: 36,
                             actif: menuActif,
                           ),
                         ),
@@ -487,7 +508,7 @@ class MaquettePilule extends StatelessWidget {
         children: [
           IconeLucide(
             nom: onglet.icone,
-            taille: 24,
+            taille: 23,
             couleur: actif ? MaquetteTokens.bleu : MaquetteTokens.gris,
           ),
           if (onglet.badge > 0)
@@ -522,7 +543,7 @@ class MaquettePilule extends StatelessWidget {
           key: ValueKey(cle),
           borderRadius: BorderRadius.circular(999),
           onTap: onTap,
-          child: SizedBox(height: 52, child: Center(child: enfant)),
+          child: SizedBox(height: 50, child: Center(child: enfant)),
         ),
       ),
     );
@@ -543,7 +564,7 @@ class MaquetteTitreEcran extends StatelessWidget {
         titre,
         maxLines: 1,
         style: MaquetteTokens.texte(
-          taille: 24,
+          taille: 23,
           poids: FontWeight.w800,
           hauteur: 1.15,
         ),
@@ -576,7 +597,7 @@ class MaquetteCarte extends StatelessWidget {
     super.key,
     required this.enfant,
     this.onTap,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.symmetric(vertical: 12),
   });
 
   final Widget enfant;
@@ -586,12 +607,12 @@ class MaquetteCarte extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: MaquetteTokens.ligne)),
+      ),
       child: Material(
         color: MaquetteTokens.blanc,
-        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
         child: InkWell(
-          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
           onTap: onTap,
           child: Padding(padding: padding, child: enfant),
         ),
@@ -674,7 +695,7 @@ class MaquetteGrilleActions extends StatelessWidget {
                       child: Center(
                         child: IconeLucide(
                           nom: action.icone,
-                          taille: 24,
+                          taille: 23,
                           couleur: MaquetteTokens.bleu,
                         ),
                       ),
@@ -1009,8 +1030,9 @@ class _MaquetteActivitesHorizontalesState
     if (widget.activites.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: MaquetteCarte(
-          enfant: Text(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
             'Aucune activité à venir.',
             style: MaquetteTokens.texte(
               taille: 14,

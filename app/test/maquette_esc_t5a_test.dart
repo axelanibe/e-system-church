@@ -128,10 +128,8 @@ void main() {
     });
   });
 
-  group('Finances : outils et suivis en lignes plates', () {
-    testWidgets('les outils sont repliés, Voir les outils les ouvre', (
-      tester,
-    ) async {
+  group('Finances : rapport direct en lignes plates', () {
+    testWidgets('rapport direct, aucun outil replié', (tester) async {
       final api = await _apiConnecte(tester);
       _tailleTelephone(tester);
       await tester.pumpWidget(
@@ -152,14 +150,8 @@ void main() {
         (widget) =>
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       );
-      await tester.scrollUntilVisible(
-        find.text('Outils et suivis'),
-        400,
-        scrollable: scrollVertical.first,
-      );
-      expect(find.text('Outils et suivis'), findsOneWidget);
-      await tester.tap(find.text('Voir les outils'));
-      await tester.pump();
+      expect(find.text('Outils et suivis'), findsNothing);
+      expect(find.text('Voir les outils'), findsNothing);
       // Campagnes débranchées au lot 5.
       expect(find.text('Campagnes de collecte'), findsNothing);
       await tester.scrollUntilVisible(

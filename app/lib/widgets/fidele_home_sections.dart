@@ -133,7 +133,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
 
   Widget _titreSection(String titre) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
+      padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
       child: Text(
         titre,
         style: MaquetteTokens.texte(
@@ -148,19 +148,14 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   @override
   Widget build(BuildContext context) {
     final bas = MediaQuery.of(context).padding.bottom;
-    final prenom =
-        (context.watch<AppState>().user?.fullName ?? '')
-            .trim()
-            .split(RegExp(r'\s+'))
-            .first;
     return ColoredBox(
-      color: MaquetteTokens.blanc,
+      color: MaquetteTokens.surface,
       child: RefreshIndicator(
         color: MaquetteTokens.bleu,
         onRefresh: () async => setState(_charger),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 96 + bas),
           children: [
             Center(
               child: ConstrainedBox(
@@ -171,7 +166,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
                       child: Text(
-                        prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom',
+                        'Bonjour',
                         style: MaquetteTokens.texte(
                           taille: 24,
                           poids: FontWeight.w700,
@@ -206,13 +201,13 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                         return _GrilleActionsMembre(
                           actions: [
                             _ActionMembre(
-                              icone: 'pencil',
+                              icone: 'note',
                               libelle: 'Notes',
                               onTap:
                                   () => _ouvrir(const NotesPredicationScreen()),
                             ),
                             _ActionMembre(
-                              icone: 'circle-play',
+                              icone: 'headphones',
                               libelle: 'Enseignements',
                               onTap:
                                   () =>
@@ -224,7 +219,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                               onTap: () => _ouvrir(const CotisationsScreen()),
                             ),
                             _ActionMembre(
-                              icone: 'calendar-clock',
+                              icone: 'clock',
                               libelle: 'Rendez-vous',
                               badge: snapshot.data ?? 0,
                               onTap: () => _ouvrir(const RendezVousScreen()),
@@ -500,11 +495,13 @@ class _GrilleActionsMembre extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: actions.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 9,
         crossAxisSpacing: 9,
-        mainAxisExtent: 92,
+        mainAxisExtent:
+            84 *
+            (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
       ),
       itemBuilder: (context, index) => _tuile(actions[index]),
     );
@@ -518,7 +515,7 @@ class _GrilleActionsMembre extends StatelessWidget {
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
       child: Material(
-        color: MaquetteTokens.surface,
+        color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -535,7 +532,7 @@ class _GrilleActionsMembre extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: const BoxDecoration(
-                        color: MaquetteTokens.blanc,
+                        color: MaquetteTokens.surface,
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -679,7 +676,7 @@ class _AfficheQuiz extends StatelessWidget {
 }
 
 /// Chaîne de prière, carte bleu profond, proportions maquette.
-/// Thème, but, heures et couverts réels quand ils existent.
+/// Thème, but, heures et couvertes réels quand ils existent.
 class _CarteChainePriere extends StatelessWidget {
   const _CarteChainePriere({required this.future, required this.onTap});
 
@@ -716,8 +713,8 @@ class _CarteChainePriere extends StatelessWidget {
         final jour = snapshot.data;
         final programme = jour?.programme;
         final total = programme?.total ?? jour?.totalCreneaux ?? 0;
-        final couverts = programme?.couverts ?? jour?.heuresCouvertes ?? 0;
-        final libres = total > couverts ? total - couverts : 0;
+        final couvertes = programme?.couverts ?? jour?.heuresCouvertes ?? 0;
+        final libres = total > couvertes ? total - couvertes : 0;
         final monCreneau = jour?.monCreneau;
         return Material(
           color: const Color(0xFF0B3D91),
@@ -772,7 +769,7 @@ class _CarteChainePriere extends StatelessWidget {
                           _pastille(
                             '${programme.heureDebut} h à ${programme.heureFin} h',
                           ),
-                        _pastille('$couverts sur $total couverts'),
+                        _pastille('$couvertes sur $total couvertes'),
                         if (libres > 0)
                           _pastille('$libres libres', claire: true),
                         if (monCreneau != null)
@@ -786,7 +783,7 @@ class _CarteChainePriere extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
-                        value: total == 0 ? 0 : couverts / total,
+                        value: total == 0 ? 0 : couvertes / total,
                         minHeight: 6,
                         backgroundColor: MaquetteTokens.blanc.withValues(
                           alpha: 0.28,
@@ -937,12 +934,8 @@ class _ActivitesState extends State<_Activites> {
             return da.compareTo(db);
           });
         if (activites.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: MaquetteTokens.surface,
-              borderRadius: BorderRadius.circular(16),
-            ),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
               'Aucune activité à venir.',
               style: MaquetteTokens.texte(

@@ -70,15 +70,19 @@ Future<void> _remplir(
   required String contact,
   String motDePasse = 'Test1234!',
 }) async {
-  expect(find.byType(TextFormField), findsNWidgets(4));
+  // Deux étapes, maquette. Étape 1, le code seul. Étape 2, le compte.
   expect(find.text('Code reçu'), findsOneWidget);
+  expect(find.text('Ton nom'), findsNothing);
+  await tester.enterText(find.byType(TextFormField).at(0), code);
+  await tester.tap(find.text('Continuer'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
   expect(find.text('Ton nom'), findsOneWidget);
   expect(find.text('Courriel ou téléphone'), findsOneWidget);
   expect(find.text('Mot de passe'), findsOneWidget);
-  await tester.enterText(find.byType(TextFormField).at(0), code);
-  await tester.enterText(find.byType(TextFormField).at(1), '$prenom $nom');
-  await tester.enterText(find.byType(TextFormField).at(2), contact);
-  await tester.enterText(find.byType(TextFormField).at(3), motDePasse);
+  await tester.enterText(find.byType(TextFormField).at(0), '$prenom $nom');
+  await tester.enterText(find.byType(TextFormField).at(1), contact);
+  await tester.enterText(find.byType(TextFormField).at(2), motDePasse);
   await tester.ensureVisible(find.text('Rejoindre'));
   await tester.pump();
   await tester.tap(find.text('Rejoindre'));

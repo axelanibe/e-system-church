@@ -307,6 +307,10 @@ abstract final class IconesLucide {
 
   static const String moreHorizontal =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="5" cy="12" r="1" /> <circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> </svg>';
+  static const String note =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M5 3h11l3 3v15H5Z" /> <path d="M16 3v3h3" /> <path d="M9 11h6M9 15h6" /> </svg>';
+  static const String tag =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-8 8-9-8Z" /> <circle cx="8" cy="8" r="1.6" fill="currentColor" /> </svg>';
   static const String pencil =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /> </svg>';
 
@@ -439,6 +443,8 @@ abstract final class IconesLucide {
     'chevron-up': chevronUp,
     'more-horizontal': moreHorizontal,
     'pencil': pencil,
+    'note': note,
+    'tag': tag,
     'circle-check': circleCheck,
     'sun': sun,
     'message-square': messageSquare,
@@ -480,9 +486,10 @@ class IconeLucide extends StatelessWidget {
       svg,
       width: taille,
       height: taille,
-      colorFilter: couleurFinale == null
-          ? null
-          : ColorFilter.mode(couleurFinale, BlendMode.srcIn),
+      colorFilter:
+          couleurFinale == null
+              ? null
+              : ColorFilter.mode(couleurFinale, BlendMode.srcIn),
     );
   }
 }
