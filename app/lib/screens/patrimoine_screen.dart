@@ -326,7 +326,7 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
           return EmptyState(
             icon: Icons.domain_outlined,
             // État vide de la maquette, écran 8.
-            message: 'Aucun bien\nLes biens de l’église s’enregistreront ici.',
+            message: 'Aucun bien.',
             actionLabel: 'Ajouter un bien',
             onAction: _createBien,
           );
@@ -391,8 +391,7 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
           return EmptyState(
             icon: Icons.build_outlined,
             // État vide de la maquette, écran 8.
-            message:
-                'Aucune maintenance\nLes maintenances enregistrées s’afficheront ici.',
+            message: 'Aucune maintenance.',
             actionLabel: 'Enregistrer une maintenance',
             onAction: () async {
               try {
@@ -496,23 +495,11 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
           ),
           body: Column(
             children: [
-              // Maquette, écran 8 : sous-titre 12,5 px.
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Biens, salles, réservations et maintenance.',
-                    style: TextStyle(fontSize: 12.5),
-                  ),
-                ),
-              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: LignePlateEsc(
                   icone: 'building-2',
                   titre: 'Équipement',
-                  sousTitre: 'Inventaire par département et état',
                   separateur: true,
                   onTap: () {
                     Navigator.of(context).push(
@@ -528,7 +515,6 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                 child: LignePlateEsc(
                   icone: 'building-2',
                   titre: 'Salles et réservations',
-                  sousTitre: 'Salles, réservations, matériel et maintenance',
                   separateur: false,
                   onTap: () {
                     Navigator.of(context).push(

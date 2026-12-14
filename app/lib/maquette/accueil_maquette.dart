@@ -218,7 +218,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       if (culte != null) _pastilleCulte('users', 'Présences ouvertes'),
     ];
     return Material(
-      color: MaquetteTokens.bleu,
+      color: MaquetteTokens.blanc,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -240,7 +240,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             children: [
               Row(
                 children: [
-                  const MaquetteLogo(taille: 32, surBleu: true),
+                  const MaquetteLogo(taille: 32),
                   const SizedBox(width: 9),
                   Expanded(
                     child: MaquetteNomUneLigne(
@@ -248,7 +248,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       style: MaquetteTokens.texte(
                         taille: 15,
                         poids: FontWeight.w700,
-                        couleur: MaquetteTokens.blanc,
+                        couleur: MaquetteTokens.encre,
                         hauteur: 1.15,
                       ),
                     ),
@@ -262,7 +262,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 style: MaquetteTokens.texte(
                   taille: 13,
                   poids: FontWeight.w700,
-                  couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                  couleur: MaquetteTokens.bleu,
                   hauteur: 1.2,
                 ).copyWith(letterSpacing: 0.78),
               ),
@@ -272,7 +272,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 style: MaquetteTokens.texte(
                   taille: 20,
                   poids: FontWeight.w700,
-                  couleur: MaquetteTokens.blanc,
+                  couleur: MaquetteTokens.encre,
                   hauteur: 1.2,
                 ),
               ),
@@ -284,7 +284,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                     details[i],
                     style: MaquetteTokens.texte(
                       taille: 14,
-                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
+                      couleur: MaquetteTokens.gris,
                       hauteur: 1.45,
                     ),
                   ),
@@ -305,13 +305,13 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: MaquetteTokens.blanc.withValues(alpha: 0.18),
+        color: MaquetteTokens.surface,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.blanc),
+          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.bleu),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -567,7 +567,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
       child: Material(
-        color: MaquetteTokens.surface,
+        color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -584,7 +584,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: const BoxDecoration(
-                        color: MaquetteTokens.blanc,
+                        color: MaquetteTokens.surface,
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -687,7 +687,7 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 12, bottom: 8),
                     child: Material(
-                      color: MaquetteTokens.surface,
+                      color: MaquetteTokens.blanc,
                       borderRadius: BorderRadius.circular(18),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(

@@ -377,12 +377,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
       ),
-      subtitle: Text(
-        sousTitre,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11.5),
-      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -644,7 +638,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         length: 5,
         initialIndex: widget.ongletInitial,
         child: Scaffold(
-          appBar: const AppBarMaquette(title: Text('Réglages et confidentialité')),
+          appBar: const AppBarMaquette(
+            title: Text('Réglages et confidentialité'),
+          ),
           body: Column(
             children: [
               // Onglets style maquette : fond #F3EEFA, onglet
@@ -722,15 +718,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _ongletSecurite(BuildContext context) {
     return _cadreOnglet(
       enfants: [
-        // Maquette, écran 14 : phrase d'intro.
-        Text(
-          'Confiance, clés marchandes et réglages de '
-          'l’application.',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
         const SectionTitle(title: 'Confiance'),
         // Maquette, écran 14 : les 3 entrées Confiance dans
         // une seule carte, pas 3 cartes séparées.
@@ -768,8 +755,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(height: 1),
               Builder(
                 builder: (context) {
-                  final verrouillage =
-                      context.watch<VerrouillageSecurite?>();
+                  final verrouillage = context.watch<VerrouillageSecurite?>();
                   return _ligneConfiance(
                     context: context,
                     icone: Icons.shield_outlined,
@@ -995,7 +981,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               height: 24,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-: null,
+                            : null,
                     onTap: _suppressionEnCours ? null : _supprimerEglise,
                   ),
                 ],

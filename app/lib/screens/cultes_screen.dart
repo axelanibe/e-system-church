@@ -448,7 +448,6 @@ class _CultesScreenState extends State<CultesScreen> {
               );
             },
           ),
-          const TitreSectionEsc(titre: 'Types de cultes'),
           FutureBuilder<List<CulteType>>(
             future: _typesFuture,
             builder: (context, snapshot) {
@@ -463,11 +462,11 @@ class _CultesScreenState extends State<CultesScreen> {
               }
               final types =
                   snapshot.data!.where((t) => _matches(t.nom)).toList();
-              if (types.isEmpty) {
-                return const EtatVideEsc(message: 'Aucun type de culte.');
-              }
+              if (types.isEmpty) return const SizedBox.shrink();
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const TitreSectionEsc(titre: 'Types de cultes'),
                   for (final t in types)
                     LigneValeurEsc(
                       icone: 'calendar-clock',
@@ -483,7 +482,6 @@ class _CultesScreenState extends State<CultesScreen> {
               );
             },
           ),
-          const TitreSectionEsc(titre: 'Événements spéciaux'),
           FutureBuilder<List<EvenementSpecial>>(
             future: _evenementsFuture,
             builder: (context, snapshot) {
@@ -498,11 +496,11 @@ class _CultesScreenState extends State<CultesScreen> {
               }
               final evenements =
                   snapshot.data!.where((e) => _matches(e.titre)).toList();
-              if (evenements.isEmpty) {
-                return const EtatVideEsc(message: 'Aucun événement spécial.');
-              }
+              if (evenements.isEmpty) return const SizedBox.shrink();
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const TitreSectionEsc(titre: 'Événements spéciaux'),
                   for (final e in evenements)
                     LigneValeurEsc(
                       icone: 'calendar-days',

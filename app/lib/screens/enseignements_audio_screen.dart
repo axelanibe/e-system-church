@@ -134,9 +134,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   children: [
                     _retour(context),
                     const SizedBox(height: 24),
-                    const EtatVideEsc(
-                      message: 'Impossible de charger les enseignements audio.',
-                    ),
+                    const EtatVideEsc(message: 'Impossible de charger.'),
                     const SizedBox(height: 16),
                     SizedBox(
                       height: 52,
@@ -162,7 +160,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   _retour(context),
                   const SizedBox(height: 8),
                   const Text(
-                    'Enseignements audio',
+                    'Enseignements',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 20,
@@ -189,8 +187,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                     if (!donnees.stockageDisponible) ...[
                       const SizedBox(height: 8),
                       const Text(
-                        'Stockage audio non encore configuré sur le serveur. '
-                        'La publication est fermée pour le moment.',
+                        'Publication fermée.',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 13,
@@ -222,9 +219,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   ],
                   const TitreSectionEsc(titre: 'Enseignements'),
                   if (publies.isEmpty)
-                    const EtatVideEsc(
-                      message: 'Aucun enseignement audio pour le moment.',
-                    )
+                    const EtatVideEsc(message: 'Aucun enseignement.')
                   else
                     for (final e in publies)
                       _ligne(
@@ -288,11 +283,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     final quota = donnees.quota;
     final couleurJauge = quota.alerte80 ? PaletteEsc.rouge : PaletteEsc.bleu;
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: PaletteEsc.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -303,19 +294,6 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               fontSize: 15,
               fontWeight: FontWeight.bold,
               color: PaletteEsc.texte,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            quota.estMere
-                ? 'Pool partagé, église mère et annexes. '
-                    'Base ${tailleAudioLisible(quota.baseOctets)}'
-                    '${quota.packsOctets > 0 ? ', packs ${tailleAudioLisible(quota.packsOctets)}' : ''}.'
-                : 'Pool partagé de l’église mère et des annexes.',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: PaletteEsc.texteSecondaire,
             ),
           ),
           const SizedBox(height: 12),
@@ -342,8 +320,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
           if (quota.alerte80) ...[
             const SizedBox(height: 8),
             const Text(
-              'Espace presque plein, 80 pour cent atteint. '
-              'Ajoutez un pack ou supprimez des enseignements.',
+              'Espace presque plein.',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
@@ -363,60 +340,6 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                 color: PaletteEsc.texteSecondaire,
               ),
             ),
-          ],
-          if (quota.cataloguePacks.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'Packs d’espace',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: PaletteEsc.texte,
-              ),
-            ),
-            for (final pack in quota.cataloguePacks)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Pack ${pack.tailleGo} Go',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          color: PaletteEsc.texte,
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        pack.prixLisible,
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color:
-                              pack.prixConfigure
-                                  ? PaletteEsc.texte
-                                  : PaletteEsc.texteSecondaire,
-                        ),
-                      ),
-                    ),
-                    if (admin && quota.estMere)
-                      TextButton(
-                        onPressed:
-                            _actionEnCours ? null : () => _commanderPack(pack),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          foregroundColor: PaletteEsc.bleu,
-                        ),
-                        child: const Text('Choisir'),
-                      ),
-                  ],
-                ),
-              ),
           ],
           for (final pack in quota.packsActifs)
             Padding(
@@ -491,55 +414,6 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     );
   }
 
-  /// Choix du pack au moment du paiement. Commande en attente,
-  /// total figé à la confirmation du paiement. Aucun changement
-  /// après sans nouveau paiement.
-  Future<void> _commanderPack(PackCatalogue pack) async {
-    final confirmer = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(
-              'Pack ${pack.tailleGo} Go',
-              style: const TextStyle(fontSize: 17),
-            ),
-            content: Text(
-              '${pack.prixLisible}. Le total se fige au paiement, '
-              'prix, taux et devise de ce moment là. '
-              'Changer de pack ensuite exige un nouveau paiement.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Commander'),
-              ),
-            ],
-          ),
-    );
-    if (confirmer != true || !mounted) return;
-    setState(() => _actionEnCours = true);
-    try {
-      await context.read<AppState>().api.commanderPackAudio(pack.tailleGo);
-      if (mounted) {
-        showSuccess(
-          context,
-          'Pack ${pack.tailleGo} Go commandé, en attente de paiement.',
-        );
-      }
-      _recharger();
-    } catch (erreur) {
-      if (mounted) showApiError(context, erreur);
-    } finally {
-      if (mounted) setState(() => _actionEnCours = false);
-    }
-  }
-
-  /// Limite annexe optionnelle, posée par l'admin de la mère.
-  /// Saisie en Go, vide ou retrait, aucune limite.
   Future<void> _poserLimite(EglisePoolDetail eglise) async {
     final controller = TextEditingController(
       text:

@@ -46,8 +46,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   void _ouvrir(Widget ecran) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            Theme(data: AppTheme.themeMembre(Theme.of(context)), child: ecran),
+        builder:
+            (_) => Theme(
+              data: AppTheme.themeMembre(Theme.of(context)),
+              child: ecran,
+            ),
       ),
     );
   }
@@ -97,19 +100,21 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   avatar: CircleAvatar(
                     radius: 22,
                     backgroundColor: PaletteEsc.boutonSecondaire,
-                    backgroundImage: profil?.user.photoUrl != null
-                        ? NetworkImage(profil!.user.photoUrl!)
-                        : null,
-                    child: profil?.user.photoUrl == null
-                        ? Text(
-                            _initiales(nom),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: PaletteEsc.texte,
-                            ),
-                          )
-                        : null,
+                    backgroundImage:
+                        profil?.user.photoUrl != null
+                            ? NetworkImage(profil!.user.photoUrl!)
+                            : null,
+                    child:
+                        profil?.user.photoUrl == null
+                            ? Text(
+                              _initiales(nom),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: PaletteEsc.texte,
+                              ),
+                            )
+                            : null,
                   ),
                   nom: nom.isEmpty ? 'Mon compte' : nom,
                   sousTitre: sousTitre,
@@ -140,7 +145,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                     ),
                     _entree(
                       'circle-play',
-                      'Enseignements audio',
+                      'Enseignements',
                       'Enseignements de mon église',
                       const EnseignementsAudioScreen(),
                     ),

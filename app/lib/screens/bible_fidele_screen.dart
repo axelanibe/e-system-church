@@ -726,7 +726,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       MediaQuery.of(context).size.width * 0.92,
     );
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       key: _cleEchafaudage,
       endDrawer: Drawer(
         width: largeurTiroir,
@@ -963,10 +963,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Column(
         children: [
           Row(
@@ -1070,11 +1066,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       _ => const SizedBox.shrink(),
     };
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: contenu,
     );
   }
@@ -1346,11 +1338,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
         }
         _versetsChapitre = chapitre.versets;
         return Container(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
-          decoration: BoxDecoration(
-            color: PaletteEsc.blanc,
-            borderRadius: BorderRadius.circular(16),
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1463,8 +1451,8 @@ class _BoutonSelecteur extends StatelessWidget {
   Widget build(BuildContext context) {
     final desactive = onTap == null;
     return Material(
-      color: PaletteEsc.blanc,
-      borderRadius: BorderRadius.circular(14),
+      color: PaletteEsc.surface,
+      borderRadius: BorderRadius.circular(999),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
