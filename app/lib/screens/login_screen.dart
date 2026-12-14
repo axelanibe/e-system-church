@@ -93,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
             _error = 'Saisissez votre code à 6 chiffres.';
           });
         } else {
-          setState(() => _error = messageErreurSimple(e));
+          setState(() => _error = messageErreurConnexion(e));
         }
       }
     } finally {

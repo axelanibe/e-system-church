@@ -72,7 +72,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
           result.reason === "invalid_input"
             ? "Données de connexion invalides."
             : result.reason === "locked"
-              ? "Compte verrouillé 15 minutes après 5 échecs de connexion."
+              ? `Compte verrouillé. Réessayez dans ${Math.max(1, Math.ceil((result.retryAfterSeconds ?? 900) / 60))} minute${Math.ceil((result.retryAfterSeconds ?? 900) / 60) > 1 ? "s" : ""}.`
               : result.reason === "invalid_church"
                 ? "Cette église ne fait pas partie de vos églises."
                 : result.reason === "password_not_set"
@@ -88,7 +88,13 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
                           : result.reason === "code_2fa_invalide"
                             ? "Code de double authentification incorrect."
                             : "Identifiant ou mot de passe incorrect.";
-        return reply.code(status).send({ error: result.reason, message });
+        return reply.code(status).send({
+          error: result.reason,
+          message,
+          ...(result.retryAfterSeconds
+            ? { retry_after_seconds: result.retryAfterSeconds }
+            : {}),
+        });
       }
       return reply.send({
         token: result.token,

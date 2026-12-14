@@ -48,7 +48,7 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _error = messageErreurSimple(e));
+        setState(() => _error = messageErreurConnexion(e));
       }
     } finally {
       if (mounted) setState(() => _loading = false);

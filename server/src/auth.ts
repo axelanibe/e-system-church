@@ -175,6 +175,8 @@ export type LoginResult =
         | "code_2fa_requis"
         | "code_2fa_invalide"
         | "no_church";
+      /** Délai restant avant nouvel essai, compte verrouillé seulement. */
+      retryAfterSeconds?: number;
     };
 
 // ---------------------------------------------------------------------------
@@ -1245,7 +1247,14 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
     return { ok: false, reason: "invalid_credentials" };
   }
   if (user.locked_until && new Date(user.locked_until) > new Date()) {
-    return { ok: false, reason: "locked" };
+    return {
+      ok: false,
+      reason: "locked",
+      retryAfterSeconds: Math.max(
+        1,
+        Math.ceil((new Date(user.locked_until).getTime() - Date.now()) / 1000),
+      ),
+    };
   }
   // Compte créé par invitation, mot de passe pas encore initialisé :
   // la connexion est refusée (sans compter d'échec) et l'utilisateur est
@@ -1285,7 +1294,7 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
         failed_logins: user.failed_logins as number,
       });
       return verrouille
-        ? { ok: false, reason: "locked" }
+        ? { ok: false, reason: "locked", retryAfterSeconds: LOCK_MINUTES * 60 }
         : { ok: false, reason: "code_2fa_invalide" };
     }
   }
@@ -1395,7 +1404,9 @@ async function recordFailure(
   user: { id: string; failed_logins: number },
 ): Promise<LoginResult> {
   const lock = await recordFailedAttempt(db, user);
-  return lock ? { ok: false, reason: "locked" } : { ok: false, reason: "invalid_credentials" };
+  return lock
+    ? { ok: false, reason: "locked", retryAfterSeconds: LOCK_MINUTES * 60 }
+    : { ok: false, reason: "invalid_credentials" };
 }
 
 // ---------------------------------------------------------------------------
