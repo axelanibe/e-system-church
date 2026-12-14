@@ -63,7 +63,16 @@ class ApiException implements Exception {
   final int? statusCode;
   final String? code;
 
-  const ApiException(this.message, [this.statusCode, this.code]);
+  /// Délai avant nouvel essai, en secondes, quand le serveur le donne.
+  /// Connexion verrouillée, réponse 423.
+  final int? retryAfterSeconds;
+
+  const ApiException(
+    this.message, [
+    this.statusCode,
+    this.code,
+    this.retryAfterSeconds,
+  ]);
 
   @override
   String toString() => message;

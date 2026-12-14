@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../services/api_service.dart';
 
 /// Indicateur de chargement centré.
 class AppLoading extends StatelessWidget {
@@ -11,6 +12,73 @@ class AppLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Center(child: CircularProgressIndicator());
   }
+}
+
+/// Message exact d'échec de connexion, décidé par le statut et le
+/// code serveur, jamais par une recherche dans le texte. Le réseau
+/// n'est nommé que sur un vrai échec de transport, code hors_ligne.
+String messageErreurConnexion(Object error) {
+  if (error is ApiException) {
+    if (error.code == 'hors_ligne') {
+      return 'Pas de connexion internet. Vérifiez votre connexion et réessayez.';
+    }
+    if (error.statusCode == 423 || error.code == 'locked') {
+      final secondes = error.retryAfterSeconds;
+      if (secondes != null && secondes > 0) {
+        if (secondes < 60) {
+          return 'Compte verrouillé. Réessayez dans $secondes '
+              '${secondes == 1 ? 'seconde' : 'secondes'}.';
+        }
+        final minutes = (secondes / 60).ceil();
+        return 'Compte verrouillé. Réessayez dans $minutes '
+            '${minutes == 1 ? 'minute' : 'minutes'}.';
+      }
+      if (error.message.trim().isNotEmpty &&
+          !error.message.startsWith('Erreur ')) {
+        return error.message;
+      }
+      return 'Compte verrouillé. Réessayez dans 15 minutes.';
+    }
+    if (error.code == 'invalid_credentials' ||
+        (error.statusCode == 401 && error.code == null)) {
+      return 'Identifiant ou mot de passe incorrect.';
+    }
+    if (error.code == 'code_2fa_invalide') {
+      return 'Code de double authentification incorrect.';
+    }
+    const codesExact = {
+      'invalid_input',
+      'password_not_set',
+      'pas_acces_plateforme',
+      'plateforme_seulement',
+      'no_church',
+      'invalid_church',
+      'code_2fa_requis',
+    };
+    if (codesExact.contains(error.code) &&
+        error.message.trim().isNotEmpty &&
+        !error.message.startsWith('Erreur ')) {
+      return error.message;
+    }
+    if ((error.statusCode ?? 0) >= 500 || error.code == 'reponse_illisible') {
+      return 'Le serveur ne répond pas correctement. Réessayez.';
+    }
+    if (error.message.trim().isNotEmpty &&
+        !error.message.startsWith('Erreur ')) {
+      return error.message;
+    }
+    return 'Quelque chose ne va pas. Réessayez.';
+  }
+  final bas = error.toString().toLowerCase();
+  if (bas.contains('load failed') ||
+      bas.contains('socketexception') ||
+      bas.contains('failed host lookup') ||
+      bas.contains('network is unreachable') ||
+      bas.contains('connection refused') ||
+      bas.contains('clientexception')) {
+    return 'Pas de connexion internet. Vérifiez votre connexion et réessayez.';
+  }
+  return 'Quelque chose ne va pas. Réessayez.';
 }
 
 /// Traduit une erreur technique en phrase simple en français, pour une
@@ -38,7 +106,7 @@ String messageErreurSimple(Object error) {
       bas.contains('unauthorized') ||
       bas.contains('mot de passe incorrect') ||
       bas.contains('e-mail ou mot de passe')) {
-    return 'E-mail ou mot de passe incorrect.';
+    return 'Identifiant ou mot de passe incorrect.';
   }
   if (bas.contains('403') || bas.contains('forbidden')) {
     return 'Vous n’avez pas accès à cette fonction.';
@@ -59,7 +127,7 @@ String messageErreurSimple(Object error) {
       bas.contains('failed') ||
       bas.contains('null check') ||
       bas.contains('typeerror')) {
-    return 'Quelque chose ne va pas. Vérifiez votre connexion et réessayez.';
+    return 'Quelque chose ne va pas. Réessayez.';
   }
   // Dernier recours : on garde le message seulement s'il est court
   // et lisible (le serveur renvoie parfois un message en français) ;

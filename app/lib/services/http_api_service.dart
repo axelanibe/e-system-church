@@ -162,13 +162,21 @@ class HttpApiService implements ApiService {
       }
     } on TimeoutException {
       throw const ApiException(
-        'Le serveur ne répond pas. Vérifiez l’URL de l’API dans Réglages.',
+        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
         null,
         'hors_ligne',
       );
     } on SocketException {
       throw const ApiException(
-        'Impossible de joindre le serveur. Vérifiez l’URL de l’API dans Réglages.',
+        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
+        null,
+        'hors_ligne',
+      );
+    } on http.ClientException {
+      // Échec de transport seulement, aucune réponse serveur reçue.
+      // Une réponse 401 ou 423 ne passe jamais ici.
+      throw const ApiException(
+        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
         null,
         'hors_ligne',
       );
@@ -177,8 +185,17 @@ class HttpApiService implements ApiService {
     // GET /budgets-mensuels) renvoient un JSON qui n'est pas un
     // objet : on enveloppe la liste pour garder le type de retour
     // (la liste se lit ensuite via `data['items']`, comme `_items`).
-    final dynamic brut =
-        res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body);
+    dynamic brut;
+    try {
+      brut = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body);
+    } on FormatException {
+      // Réponse reçue mais illisible. Ce n'est pas un échec réseau.
+      throw ApiException(
+        'Le serveur a renvoyé une réponse illisible. Réessayez.',
+        res.statusCode,
+        'reponse_illisible',
+      );
+    }
     final Map<String, dynamic> data =
         brut is Map<String, dynamic>
             ? brut
@@ -207,6 +224,7 @@ class HttpApiService implements ApiService {
       (data['message'] as String?) ?? 'Erreur ${res.statusCode}.',
       res.statusCode,
       data['error'] as String?,
+      (data['retry_after_seconds'] as num?)?.toInt(),
     );
   }
 
