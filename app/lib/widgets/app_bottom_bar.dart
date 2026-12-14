@@ -37,33 +37,35 @@ class BarreDuBas extends StatelessWidget {
   Widget build(BuildContext context) {
     final basZoneSure = MediaQuery.of(context).padding.bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, basZoneSure + 10),
+      padding: EdgeInsets.fromLTRB(14, 6, 14, basZoneSure + 8),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
-        height: 64,
-        decoration: BoxDecoration(
-          // Verre léger, aucun fond gris derrière, contenu visible.
-          color: PaletteEsc.blanc.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: PaletteEsc.blanc.withValues(alpha: 0.65)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 18,
-              offset: Offset(0, 6),
+            height: 60,
+            decoration: BoxDecoration(
+              // Verre léger, aucun fond gris derrière, contenu visible.
+              color: PaletteEsc.blanc.withValues(alpha: 0.42),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: PaletteEsc.blanc.withValues(alpha: 0.65),
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          children: [
-            for (var i = 0; i < destinations.length; i++)
-              Expanded(child: _onglet(context, i)),
-          ],
-        ),
+            padding: const EdgeInsets.all(5),
+            child: Row(
+              children: [
+                for (var i = 0; i < destinations.length; i++)
+                  Expanded(child: _onglet(context, i)),
+              ],
+            ),
           ),
         ),
       ),
@@ -82,7 +84,7 @@ class BarreDuBas extends StatelessWidget {
         ? avatarMenu!
         : IconTheme(
             data: IconThemeData(
-              color: actif ? PaletteEsc.blanc : PaletteEsc.texte,
+              color: actif ? PaletteEsc.bleu : PaletteEsc.texteSecondaire,
               size: 22,
             ),
             child: icone,
@@ -99,7 +101,9 @@ class BarreDuBas extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             decoration: BoxDecoration(
-              color: actif ? PaletteEsc.bleu : Colors.transparent,
+              color: actif
+                  ? PaletteEsc.bleu.withValues(alpha: 0.16)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Column(
@@ -108,7 +112,7 @@ class BarreDuBas extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    SizedBox(height: 30, child: Center(child: contenu)),
+                    SizedBox(height: 26, child: Center(child: contenu)),
                     if (badge != null && badge > 0)
                       Positioned(
                         right: -12,
@@ -123,41 +127,33 @@ class BarreDuBas extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: actif
-                                ? PaletteEsc.blanc
-                                : PaletteEsc.bleu,
+                            color: PaletteEsc.bleu,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             texteCompteurBadge(badge),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: actif
-                                  ? PaletteEsc.bleu
-                                  : PaletteEsc.blanc,
+                              color: PaletteEsc.blanc,
                             ),
                           ),
                         ),
                       ),
                   ],
                 ),
-                if (actif && destinations.length <= 5)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        destination.label,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: PaletteEsc.blanc,
-                        ),
-                      ),
+                if (actif)
+                  Text(
+                    destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.bleu,
+                      height: 1,
                     ),
                   ),
               ],
@@ -184,20 +180,19 @@ class AvatarMenuBarre extends StatelessWidget {
         ? 'ESC'
         : mots.take(2).map((m) => m[0].toUpperCase()).join();
     return CircleAvatar(
-      radius: 15,
-      backgroundColor: PaletteEsc.bleu,
-      backgroundImage:
-          (photoUrl != null && photoUrl!.isNotEmpty)
-              ? NetworkImage(photoUrl!)
-              : null,
+      radius: 18,
+      backgroundColor: PaletteEsc.bleu.withValues(alpha: 0.14),
+      backgroundImage: (photoUrl != null && photoUrl!.isNotEmpty)
+          ? NetworkImage(photoUrl!)
+          : null,
       child: (photoUrl != null && photoUrl!.isNotEmpty)
           ? null
           : Text(
               initiales,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: PaletteEsc.blanc,
+                color: PaletteEsc.bleu,
               ),
             ),
     );

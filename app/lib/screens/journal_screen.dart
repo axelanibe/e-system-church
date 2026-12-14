@@ -13,6 +13,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mon journal, lot 6 : notes privées du fidèle, sur l'appareil
 /// seulement, jamais envoyées. Liste plate, recherche, plus gris
@@ -152,7 +153,7 @@ class _JournalScreenState extends State<JournalScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon journal')),
+      appBar: const AppBarMaquette(title: Text('Mon journal')),
       body: FutureBuilder<List<NoteJournal>>(
         future: _future,
         builder: (context, snapshot) {
@@ -354,7 +355,7 @@ class _EditeurNoteState extends State<_EditeurNote> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(widget.note == null ? 'Nouvelle note' : 'Modifier la note'),
         actions: [
           if (widget.note != null)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import 'en_tete_esc.dart';
 import 'vitrine_esc.dart';
 
@@ -175,7 +176,7 @@ class LigneValeurEsc extends StatelessWidget {
                         if (sousTitre != null)
                           Text(
                             sousTitre!,
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontFamily: 'Inter',
@@ -186,38 +187,37 @@ class LigneValeurEsc extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (valeur != null) ...[
+                  if (valeur != null || statut != null) ...[
                     const SizedBox(width: 12),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 140),
-                      child: NomUneLigne(
-                        texte: valeur!,
-                        alignment: Alignment.centerRight,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: PaletteEsc.texte,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (statut != null) ...[
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 120),
-                      child: PastilleStatutEsc(
-                        libelle: statut!,
-                        alerte: statutAlerte,
-                      ),
-                    ),
-                  ],
-                  if (onTap != null && valeur == null && statut == null) ...[
-                    const SizedBox(width: 12),
-                    const IconeLucide(
-                      nom: 'chevron-right',
-                      taille: 20,
-                      couleur: PaletteEsc.texteSecondaire,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (valeur != null)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 140),
+                            child: NomUneLigne(
+                              texte: valeur!,
+                              alignment: Alignment.centerRight,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: PaletteEsc.texte,
+                              ),
+                            ),
+                          ),
+                        if (valeur != null && statut != null)
+                          const SizedBox(height: 4),
+                        if (statut != null)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 120),
+                            child: PastilleStatutEsc(
+                              libelle: statut!,
+                              alerte: statutAlerte,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],
@@ -385,12 +385,8 @@ class TitreEcranLot4 extends StatelessWidget {
     return Row(
       children: [
         if (afficheRetour) ...[
-          BoutonRondGris(
-            icone: 'arrow-left',
-            tooltip: 'Retour',
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          const SizedBox(width: 12),
+          const RetourMotMaquette(),
+          const SizedBox(width: 4),
         ],
         Expanded(
           child: NomUneLigne(

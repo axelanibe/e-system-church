@@ -86,6 +86,8 @@ class Abonnement {
         return 'Période de grâce';
       case 'expire':
         return 'Expiré';
+      case 'annule':
+        return 'Annulé, accès jusqu’à la fin de période';
       case 'actif':
       default:
         return 'Actif';

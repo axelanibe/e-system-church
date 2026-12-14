@@ -100,7 +100,7 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
         return Column(
           children: [
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(color: Theme.of(context).dividerColor),
@@ -133,9 +133,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                         Text(
                           'Message privé à son église ; les réponses se '
                           'lisent dans l’application.',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(fontSize: 14),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(fontSize: 14),
                         ),
                       ],
                     ),
@@ -152,113 +151,108 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
               ),
             ),
             Expanded(
-              child:
-                  messages.isEmpty
-                      ? ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                        children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: PaletteEsc.surface,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Text(
-                                'Bonjour, bienvenue dans votre espace. '
-                                'Écrivez ici au secrétariat de votre église : '
-                                'attestations, questions sur les cotisations, '
-                                'sujets de prière. Les réponses se lisent dans '
-                                'l’application.',
-                              ),
+              child: messages.isEmpty
+                  ? ListView(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.of(context).size.width * 0.8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: PaletteEsc.surface,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Text(
+                              'Bonjour, bienvenue dans votre espace. '
+                              'Écrivez ici au secrétariat de votre église : '
+                              'attestations, questions sur les cotisations, '
+                              'sujets de prière. Les réponses se lisent dans '
+                              'l’application.',
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final s in _suggestions)
-                                ActionChip(
-                                  label: Text(s),
-                                  onPressed: () {
-                                    _controller.text = s;
-                                    _controller
-                                        .selection = TextSelection.fromPosition(
-                                      TextPosition(offset: s.length),
-                                    );
-                                  },
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final s in _suggestions)
+                              ActionChip(
+                                label: Text(s),
+                                onPressed: () {
+                                  _controller.text = s;
+                                  _controller.selection =
+                                      TextSelection.fromPosition(
+                                        TextPosition(offset: s.length),
+                                      );
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                      itemCount: messages.length,
+                      itemBuilder: (context, i) {
+                        final m = messages[i];
+                        final moi = m.deMoi;
+                        return Align(
+                          alignment: moi
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  MediaQuery.of(context).size.width * 0.75,
+                            ),
+                            decoration: BoxDecoration(
+                              color: moi ? PaletteEsc.bleu : PaletteEsc.surface,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m.corps,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 16,
+                                    color: moi
+                                        ? PaletteEsc.blanc
+                                        : PaletteEsc.texte,
+                                  ),
                                 ),
-                            ],
-                          ),
-                        ],
-                      )
-                      : ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                        itemCount: messages.length,
-                        itemBuilder: (context, i) {
-                          final m = messages[i];
-                          final moi = m.deMoi;
-                          return Align(
-                            alignment:
-                                moi
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.75,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    moi
-                                        ? PaletteEsc.boutonSecondaire
-                                        : PaletteEsc.surface,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    m.corps,
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                      color: PaletteEsc.texte,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    formatDateTime(m.createdAt),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall?.copyWith(
-                                      color: PaletteEsc.texteSecondaire,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  formatDateTime(m.createdAt),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: PaletteEsc.texteSecondaire,
+                                      ),
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
+                    ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
               child: Row(
                 children: [
                   Expanded(
@@ -285,8 +279,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     child: FilledButton(
                       onPressed: _envoi ? null : _envoyer,
                       style: FilledButton.styleFrom(
@@ -295,17 +289,16 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                         backgroundColor: PaletteEsc.bleu,
                         foregroundColor: PaletteEsc.blanc,
                       ),
-                      child:
-                          _envoi
-                              ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: PaletteEsc.blanc,
-                                ),
-                              )
-                              : const IconeLucide(nom: 'send'),
+                      child: _envoi
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: PaletteEsc.blanc,
+                              ),
+                            )
+                          : const IconeLucide(nom: 'send'),
                     ),
                   ),
                 ],

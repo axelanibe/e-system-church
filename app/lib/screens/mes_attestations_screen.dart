@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/signature_pad.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// US3 + tranche B — Mes attestations (membre) : liste par année, tous
 /// types (dons, mariage, naissance, baptême), téléchargement du PDF.
@@ -74,7 +75,7 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes attestations')),
+      appBar: const AppBarMaquette(title: Text('Mes attestations')),
       body: FutureBuilder<List<Attestation>>(
         future: _future,
         builder: (context, snapshot) {

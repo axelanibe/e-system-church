@@ -170,9 +170,8 @@ List<Member> membresDuDepartement(DonneesMembres donnees, DepartementVue vue) {
       for (final a in donnees.affectationsDepartements)
         if (a.departementId == vue.id && a.statut == 'active') a.memberId,
   };
-  final membres =
-      donnees.membres.where((m) => ids.contains(m.id)).toList()
-        ..sort((a, b) => a.fullName.compareTo(b.fullName));
+  final membres = donnees.membres.where((m) => ids.contains(m.id)).toList()
+    ..sort((a, b) => a.fullName.compareTo(b.fullName));
   return membres;
 }
 
@@ -188,9 +187,8 @@ List<Member> membresDeLaCellule(DonneesMembres donnees, Cellule cellule) {
               m.cellGroup!.trim() == (cellule.quartier ?? '').trim()))
         m.id,
   };
-  final membres =
-      donnees.membres.where((m) => ids.contains(m.id)).toList()
-        ..sort((a, b) => a.fullName.compareTo(b.fullName));
+  final membres = donnees.membres.where((m) => ids.contains(m.id)).toList()
+    ..sort((a, b) => a.fullName.compareTo(b.fullName));
   return membres;
 }
 
@@ -225,9 +223,8 @@ List<({Member membre, String role})> membresDeLaFamille(
       }
     }
   }
-  final membres =
-      parId.values.toList()
-        ..sort((a, b) => a.membre.fullName.compareTo(b.membre.fullName));
+  final membres = parId.values.toList()
+    ..sort((a, b) => a.membre.fullName.compareTo(b.membre.fullName));
   return membres;
 }
 
@@ -268,12 +265,11 @@ String? prochainService(DonneesMembres donnees, DepartementVue vue) {
 
 /// Initiales du membre, deux lettres.
 String initialesMembre(String nomComplet) {
-  final parties =
-      nomComplet
-          .trim()
-          .split(RegExp(r'\s+'))
-          .where((e) => e.isNotEmpty)
-          .toList();
+  final parties = nomComplet
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((e) => e.isNotEmpty)
+      .toList();
   if (parties.isEmpty) return '?';
   if (parties.length == 1) {
     final mot = parties.first;
@@ -295,22 +291,31 @@ class AvatarMembreEsc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = membre.photoUrl?.trim() ?? '';
+    // Avatar centré entier, initiales jamais coupées, fond bleu
+    // pâle léger, photo unique centrée en cover.
     return CircleAvatar(
       radius: rayon,
-      backgroundColor: PaletteEsc.boutonSecondaire,
+      backgroundColor: PaletteEsc.bleuPale,
       backgroundImage: photo.isEmpty ? null : NetworkImage(photo),
-      child:
-          photo.isEmpty
-              ? Text(
-                initialesMembre(membre.fullName),
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: rayon * 0.62,
-                  fontWeight: FontWeight.bold,
-                  color: PaletteEsc.texteSecondaire,
+      child: photo.isEmpty
+          ? Padding(
+              padding: EdgeInsets.all(rayon * 0.30),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  initialesMembre(membre.fullName),
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: rayon * 0.62,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteEsc.bleu,
+                  ),
                 ),
-              )
-              : null,
+              ),
+            )
+          : null,
     );
   }
 }
@@ -329,6 +334,39 @@ class SegmentsEsc extends StatelessWidget {
     required this.onChanged,
   });
 
+  Widget _segment(int i, {required bool elastique}) {
+    final contenu = Material(
+      color: i == index ? PaletteEsc.bleu : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(i),
+        child: Container(
+          constraints: BoxConstraints(minWidth: elastique ? 0 : 88),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          color: Colors.transparent,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+              libelles[i],
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: i == index ? FontWeight.bold : FontWeight.w500,
+                color:
+                    i == index ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+              ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return elastique ? Expanded(child: contenu) : contenu;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -338,39 +376,26 @@ class SegmentsEsc extends StatelessWidget {
         color: PaletteEsc.surface,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < libelles.length; i++)
-            Expanded(
-              child: Material(
-                color: i == index ? PaletteEsc.bleu : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => onChanged(i),
-                  child: Container(
-                    color: Colors.transparent,
-                    child: Center(
-                      child: NomUneLigne(
-                        texte: libelles[i],
-                        alignment: Alignment.center,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight:
-                              i == index ? FontWeight.bold : FontWeight.w500,
-                          color:
-                              i == index
-                                  ? PaletteEsc.blanc
-                                  : PaletteEsc.texteSecondaire,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, contraintes) {
+          final largeurEstimee = libelles.fold<double>(
+            0,
+            (total, libelle) => total + libelle.length * 6.4 + 16,
+          );
+          final elastique =
+              libelles.isEmpty || largeurEstimee <= contraintes.maxWidth;
+          final rangee = Row(
+            children: [
+              for (var i = 0; i < libelles.length; i++)
+                _segment(i, elastique: elastique),
+            ],
+          );
+          if (elastique) return rangee;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(child: rangee),
+          );
+        },
       ),
     );
   }
@@ -414,6 +439,7 @@ class RecherchePiluleEsc extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
               controller: controller,
               onChanged: onChanged,
               style: const TextStyle(
@@ -433,7 +459,7 @@ class RecherchePiluleEsc extends StatelessWidget {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
@@ -652,14 +678,6 @@ class LigneMembreEsc extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (onTap != null) ...[
-                    const SizedBox(width: 12),
-                    const IconeLucide(
-                      nom: 'chevron-right',
-                      taille: 20,
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -781,23 +799,22 @@ Future<Member?> choisirMembreEsc({
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setState) {
-          final filtres =
-              membres
-                  .where(
-                    (m) =>
-                        requete.isEmpty ||
-                        m.fullName.toLowerCase().contains(requete) ||
-                        m.matricule.toLowerCase().contains(requete),
-                  )
-                  .toList();
+          final filtres = membres
+              .where(
+                (m) =>
+                    requete.isEmpty ||
+                    m.fullName.toLowerCase().contains(requete) ||
+                    m.matricule.toLowerCase().contains(requete),
+              )
+              .toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RecherchePiluleEsc(
                 controller: controller,
                 hint: 'Rechercher un membre',
-                onChanged:
-                    (v) => setState(() => requete = v.trim().toLowerCase()),
+                onChanged: (v) =>
+                    setState(() => requete = v.trim().toLowerCase()),
               ),
               const SizedBox(height: 12),
               if (filtres.isEmpty)

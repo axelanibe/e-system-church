@@ -6,6 +6,7 @@ import '../config/app_theme.dart';
 import '../models/confiance.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T11 — Double authentification (TOTP) : activation par QR + code à
 /// 6 chiffres, désactivation avec code. Réservée aux rôles Pasteur,
@@ -142,7 +143,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Double authentification')),
+      appBar: const AppBarMaquette(title: Text('Double authentification')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : ListView(

@@ -23,6 +23,7 @@ import '../widgets/common_widgets.dart';
 import 'cultes_screen.dart';
 import 'presences_screen.dart';
 import 'qr_scan_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 class CultesDirectScreen extends StatefulWidget {
   const CultesDirectScreen({super.key});
@@ -205,7 +206,7 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Cultes en direct')),
+      appBar: const AppBarMaquette(title: Text('Cultes en direct')),
       body: _chargement
           ? const AppLoading()
           : _erreur != null
@@ -540,7 +541,6 @@ class _CultesDirectScreenState extends State<CultesDirectScreen> {
             child: ListTile(
               leading: const IconeLucide(nom: 'user-check'),
               title: const Text('Feuille de présence'),
-              trailing: const IconeLucide(nom: 'chevron-right'),
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(

@@ -9,6 +9,7 @@ import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Listes configurables (US12, US13) et seuils (US14).
 ///
@@ -151,7 +152,7 @@ class _ListesConfigurablesScreenState extends State<ListesConfigurablesScreen> {
     return DefaultTabController(
       length: _types.length + 1,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: Text(t.listesConfigurables),
           bottom: TabBar(
             isScrollable: true,

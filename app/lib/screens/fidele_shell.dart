@@ -6,6 +6,7 @@ import '../config/icones_lucide.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_bottom_bar.dart';
+import '../widgets/church_avatar.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import 'liste_notifications_screen.dart';
@@ -57,9 +58,8 @@ class _FideleShellState extends State<FideleShell> {
       final conversations = await api.getConversationsMessagerie();
       if (!mounted) return;
       setState(
-        () =>
-            _messagesNonLus = MessagerieLectureService.instance
-                .compterConversationsNonLues(conversations),
+        () => _messagesNonLus = MessagerieLectureService.instance
+            .compterConversationsNonLues(conversations),
       );
     } catch (_) {
       // Sans messagerie lisible, pas de pastille.
@@ -74,8 +74,11 @@ class _FideleShellState extends State<FideleShell> {
     try {
       final rdv = await api.getMesRendezVous();
       if (!mounted) return;
-      setState(() => _rendezVousEnAttente =
-          rdv.where((r) => r.statut == 'en_attente').length);
+      setState(
+        () => _rendezVousEnAttente = rdv
+            .where((r) => r.statut == 'en_attente')
+            .length,
+      );
     } catch (_) {
       // Sans rendez-vous lisibles, pas de pastille.
     }
@@ -116,11 +119,11 @@ class _FideleShellState extends State<FideleShell> {
       NavigationDestination(
         icon: IconeLucide(nom: 'id-card', taille: 24),
         selectedIcon: IconeLucide(nom: 'id-card', taille: 24),
-        label: 'Carte',
+        label: 'Membre',
       ),
       NavigationDestination(
-        icon: IconeLucide(nom: 'message-circle', taille: 24),
-        selectedIcon: IconeLucide(nom: 'message-circle', taille: 24),
+        icon: IconeLucide(nom: 'messenger', taille: 22),
+        selectedIcon: IconeLucide(nom: 'messenger', taille: 22),
         label: 'Clavardage',
       ),
       NavigationDestination(
@@ -142,7 +145,13 @@ class _FideleShellState extends State<FideleShell> {
       ),
     };
 
-    final nom = state.user?.fullName ?? state.church?.nomAffiche ?? 'e-System Church';
+    final nom = state.user?.fullName ?? 'Membre';
+    final eglise = state.church;
+    final sousTitre = [
+      if ((eglise?.commune ?? eglise?.city ?? '').isNotEmpty)
+        eglise?.commune ?? eglise?.city,
+      if ((eglise?.code ?? '').isNotEmpty) eglise?.code,
+    ].join(' · ');
 
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
@@ -169,10 +178,12 @@ class _FideleShellState extends State<FideleShell> {
               child: Column(
                 children: [
                   EnTeteEsc(
-                    nom: nom,
+                    nom: eglise?.nomAffiche ?? 'e-System Church',
+                    sousTitre: sousTitre.isEmpty ? null : sousTitre,
+                    logo: LogoEgliseEntete(church: eglise),
                     notificationsNonLues: _notifications,
-                    onNotifications:
-                        () => _ouvrir(const ListeNotificationsScreen()),
+                    onNotifications: () =>
+                        _ouvrir(const ListeNotificationsScreen()),
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                     onRendezVous: () => _ouvrir(const RendezVousScreen()),
                     rendezVousEnAttente: _rendezVousEnAttente,
@@ -184,16 +195,15 @@ class _FideleShellState extends State<FideleShell> {
             ),
           ],
         ),
-        bottomNavigationBar:
-            wide
-                ? null
-                : BarreDuBas(
-                  destinations: destinations,
-                  badges: [null, null, null, _messagesNonLus, null],
-                  selectedIndex: courant,
-                  onDestinationSelected: _aller,
-                  avatarMenu: AvatarMenuBarre(nom: nom),
-                ),
+        bottomNavigationBar: wide
+            ? null
+            : BarreDuBas(
+                destinations: destinations,
+                badges: [null, null, null, _messagesNonLus, null],
+                selectedIndex: courant,
+                onDestinationSelected: _aller,
+                avatarMenu: AvatarMenuBarre(nom: nom),
+              ),
       ),
     );
   }

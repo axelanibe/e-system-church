@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/screens/carte_fidele_screen.dart';
@@ -180,7 +181,7 @@ void main() {
       final api = await _connecter(tester);
       await _pomper(tester, const CarteFideleScreen(), api);
       expect(find.textContaining('Présentez ce QR'), findsOneWidget);
-      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Membre'), findsWidgets);
       expect(find.text('Recto'), findsOneWidget);
       expect(find.text('Verso'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -252,20 +253,18 @@ void main() {
           ],
           child: MaterialApp(
             home: Builder(
-              builder:
-                  (context) => Scaffold(
-                    body: Center(
-                      child: FilledButton(
-                        onPressed:
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RendezVousScreen(),
-                              ),
-                            ),
-                        child: const Text('Ouvrir l’écran'),
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const RendezVousScreen(),
                       ),
                     ),
+                    child: const Text('Ouvrir l’écran'),
                   ),
+                ),
+              ),
             ),
           ),
         ),
@@ -281,7 +280,7 @@ void main() {
         find.text('Le rendez-vous se fait avec le pasteur de votre église.'),
         findsNothing,
       );
-      await tester.pageBack();
+      await tester.tap(find.text('Retour').last);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Ouvrir l’écran'), findsOneWidget);
       expect(tester.takeException(), isNull);

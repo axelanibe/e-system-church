@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import 'identite_institutionnelle_screen.dart';
 import 'mon_eglise_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mon église et identité, écran fusionné du lot 5. Une seule
 /// entrée dans le Menu, deux sections existantes sans perte,
@@ -30,7 +31,7 @@ class _MonEgliseIdentiteScreenState extends State<MonEgliseIdentiteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('Mon église')),
+      appBar: const AppBarMaquette(title: Text('Mon église')),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

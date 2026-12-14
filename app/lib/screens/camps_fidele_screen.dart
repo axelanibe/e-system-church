@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mes camps, lot 6 : activités réelles de mon église dont le
 /// titre ou la description parle d'un camp. Aucune date, aucun
@@ -84,7 +85,7 @@ class _CampsFideleScreenState extends State<CampsFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes camps')),
+      appBar: const AppBarMaquette(title: Text('Mes camps')),
       body: FutureBuilder<List<Activite>>(
         future: _future,
         builder: (context, snapshot) {

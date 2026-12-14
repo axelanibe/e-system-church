@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/bible.dart';
 import 'package:esystem_church/models/church.dart';
@@ -201,16 +202,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
       expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
-      expect(find.text('Rechercher dans la Bible'), findsOneWidget);
-      // Outils rangés en feuille discrète, premier regard sobre.
-      expect(find.byKey(const Key('outils-bible')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('outils-bible')));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Outils d’étude'), findsOneWidget);
-      expect(find.text('Mes favoris'), findsOneWidget);
-      expect(find.text('Concordance Strong'), findsOneWidget);
-      expect(find.text('Dictionnaire'), findsOneWidget);
-      expect(find.text('Personnages'), findsOneWidget);
+      // Outils en icônes, maquette exacte, aucune feuille doublon.
+      expect(find.byKey(const Key('outil-bible-recherche')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-favoris')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-strong')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-dico')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-ecole')), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
       // Verset du jour retiré de l'onglet Bible (refonte web28,
       // point 5) : il reste sur l'accueil seulement.
@@ -227,7 +224,9 @@ void main() {
         const Duration(days: 2, hours: 3, minutes: 25),
       );
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: CompteRebours(date: date))),
+        MaterialApp(
+          home: Scaffold(body: CompteRebours(date: date)),
+        ),
       );
       expect(find.text('2'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);

@@ -232,13 +232,13 @@ void main() {
     final api = await _connecter(tester, DemoAccounts.adminEmail);
     await _pomper(tester, const LoginScreen(), _EtatFaux(api));
 
-    expect(find.text('ESC'), findsOneWidget);
+    expect(find.text('ESC'), findsNothing);
     expect(find.text('e-System Church'), findsOneWidget);
     expect(find.text('L’église sans frontières'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Créer une église'), findsOneWidget);
     expect(find.text('Rejoindre mon église'), findsOneWidget);
-    expect(find.text('Mot de passe oublié'), findsOneWidget);
+    expect(find.text('Mot de passe oublié'), findsNothing);
     _controleEcran(tester, boutonsBleus: 0);
 
     await tester.tap(find.text('Connexion'));
@@ -257,9 +257,9 @@ void main() {
     final api = await _connecter(tester, DemoAccounts.adminEmail);
     await _pomper(tester, const RegisterScreen(), _EtatFaux(api));
 
-    expect(find.text('ESC'), findsOneWidget);
-    expect(find.text('Créer une église mère'), findsOneWidget);
-    expect(find.text('Rejoindre une église mère'), findsOneWidget);
+    expect(find.text('ESC'), findsNothing);
+    expect(find.text('Église autonome, essai 30 jours'), findsOneWidget);
+    expect(find.text('Église sous tutelle d’une mère'), findsOneWidget);
     expect(find.text('Nom de l’église'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Essai de 30 jours, sans carte bancaire.'),
@@ -279,7 +279,7 @@ void main() {
     final api = await _connecter(tester, DemoAccounts.adminEmail);
     await _pomper(tester, const RegisterFideleScreen(), _EtatFaux(api));
 
-    expect(find.text('ESC'), findsOneWidget);
+    expect(find.text('ESC'), findsNothing);
     expect(find.text('Code de l’église'), findsOneWidget);
     final code = tester.widget<TextField>(find.byType(TextField).first);
     expect(code.textAlign, TextAlign.center);

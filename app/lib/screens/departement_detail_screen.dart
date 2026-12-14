@@ -7,6 +7,7 @@ import '../models/membres_complement.dart';
 import '../models/serviteurs.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
@@ -128,7 +129,10 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     final state = context.watch<AppState>();
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
         title: NomUneLigne(
           texte: widget.departement,
           style: const TextStyle(
@@ -157,14 +161,12 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
             ),
         ],
       ),
-      floatingActionButton:
-          state.canManageMembers && _donnees != null
-              ? BoutonFlottantCreation(
-                tooltip: 'Ajouter un membre',
-                onPressed: _ajouterMembre,
-              )
-              : null,
-      body: _corps(),
+      body: ZoneBoutonFlottantMaquette(
+        tooltip: 'Ajouter un membre au département',
+        visible: state.canManageMembers && _donnees != null,
+        onPressed: _ajouterMembre,
+        child: _corps(),
+      ),
     );
   }
 
@@ -214,7 +216,7 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
         children: [
           Text(
             [

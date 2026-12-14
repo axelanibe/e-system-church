@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
+
 import 'package:provider/provider.dart';
 
 import '../config/icones_lucide.dart';
@@ -11,6 +13,7 @@ import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/vitrine_esc.dart';
 
 /// Validation du téléphone facultatif : vide accepté, sinon au moins
@@ -37,6 +40,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _joinMother = false;
+  int? _packCapaciteGo;
 
   final _churchNameController = TextEditingController();
   final _cityController = TextEditingController();
@@ -56,6 +60,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // l’utilisateur peut choisir un autre pays pour chacun.
   String _indicatifEgliseIso = 'CI';
   String _indicatifAdminIso = 'CI';
+  String _paysIso = 'CI';
+  final _deviseController = TextEditingController(text: 'FCFA');
   // Logo choisi à l'inscription (facultatif) : téléversé après la création
   // de l'église, comme dans Mon église. Sans logo, les initiales de
   // l'église s'affichent sur fond gris.
@@ -73,6 +79,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _adminPhoneController.dispose();
     _passwordController.dispose();
     _passwordConfirmController.dispose();
+    _deviseController.dispose();
     super.dispose();
   }
 
@@ -109,44 +116,60 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_cityController.text.trim().length < 2) {
+      setState(() => _error = 'Commune ou ville requise.');
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final result = await context.read<AppState>().register(
+      final etat = context.read<AppState>();
+      final result = await etat.register(
         churchName: _churchNameController.text.trim(),
         city: _cityController.text.trim(),
-        churchPhone:
-            _churchPhoneController.text.trim().isEmpty
-                ? null
-                : composerTelephoneAvecIndicatif(
-                  indicatifParIso(_indicatifEgliseIso).indicatif,
-                  _churchPhoneController.text.trim(),
-                ),
+        churchPhone: _churchPhoneController.text.trim().isEmpty
+            ? null
+            : composerTelephoneAvecIndicatif(
+                indicatifParIso(_indicatifEgliseIso).indicatif,
+                _churchPhoneController.text.trim(),
+              ),
         adminName: _adminNameController.text.trim(),
         adminEmail: _adminEmailController.text.trim(),
-        adminPhone:
-            _adminPhoneController.text.trim().isEmpty
-                ? null
-                : composerTelephoneAvecIndicatif(
-                  indicatifParIso(_indicatifAdminIso).indicatif,
-                  _adminPhoneController.text.trim(),
-                ),
+        adminPhone: _adminPhoneController.text.trim().isEmpty
+            ? null
+            : composerTelephoneAvecIndicatif(
+                indicatifParIso(_indicatifAdminIso).indicatif,
+                _adminPhoneController.text.trim(),
+              ),
         password: _passwordController.text,
-        parentCode:
-            _joinMother
-                ? _parentCodeController.text.trim().toUpperCase()
-                : null,
+        parentCode: _joinMother
+            ? _parentCodeController.text.trim().toUpperCase()
+            : null,
         logoBase64: _logoBytes == null ? null : base64Encode(_logoBytes!),
         logoFilename: _logoName,
+        packCapaciteGo: _joinMother ? null : _packCapaciteGo,
       );
+      try {
+        await etat.api.updateProfil(
+          churchId: result.church.id,
+          commune: _cityController.text.trim(),
+          paysIso: _paysIso,
+          country: indicatifParIso(_paysIso).nom,
+          devise: _deviseController.text.trim().isEmpty
+              ? null
+              : _deviseController.text.trim().toUpperCase(),
+        );
+      } catch (_) {
+        // Compte créé, identité à compléter dans Identité du temple.
+      }
       if (!mounted) return;
       if (result.rattachement != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Église créée. Votre demande de rattachement est en attente de validation par l’église mère.',
+              'Église créée. Demande de tutelle en attente. Votre compte reste isolé jusqu’à acceptation.',
             ),
           ),
         );
@@ -172,16 +195,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       titre: titre,
       separateur: separateur,
       onTap: onTap,
-      fin: Radio<bool>(value: titre.startsWith('Rejoindre')),
+      fin: Radio<bool>(value: titre.contains('tutelle')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Créer une église')),
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Inscription église'),
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -198,12 +226,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const EnTeteMarqueEsc(),
                     const SizedBox(height: 24),
                     _choix(
-                      titre: 'Créer une église mère',
+                      titre: 'Église autonome, essai 30 jours',
                       icone: 'church',
                       onTap: () => setState(() => _joinMother = false),
                     ),
                     _choix(
-                      titre: 'Rejoindre une église mère',
+                      titre: 'Église sous tutelle d’une mère',
                       icone: 'users',
                       separateur: false,
                       onTap: () => setState(() => _joinMother = true),
@@ -213,22 +241,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _churchNameController,
                       libelle: 'Nom de l’église',
                       action: TextInputAction.next,
-                      validateur:
-                          (v) =>
-                              (v == null || v.trim().length < 2)
-                                  ? 'Nom requis (2 caractères minimum).'
-                                  : null,
+                      validateur: (v) => (v == null || v.trim().length < 2)
+                          ? 'Nom requis (2 caractères minimum).'
+                          : null,
                     ),
                     const SizedBox(height: 16),
-                    ChampEsc(
-                      controller: _cityController,
-                      libelle: 'Ville',
-                      action: TextInputAction.next,
-                      validateur:
-                          (v) =>
-                              (v == null || v.trim().length < 2)
-                                  ? 'Ville requise.'
-                                  : null,
+                    ChampsPaysVilleDevise(
+                      paysIso: _paysIso,
+                      villeController: _cityController,
+                      deviseController: _deviseController,
+                      onPaysChanged: (iso) => setState(() {
+                        _paysIso = iso;
+                        _indicatifEgliseIso = iso;
+                        _indicatifAdminIso = iso;
+                      }),
                     ),
                     const SizedBox(height: 16),
                     ChampEsc(
@@ -239,23 +265,76 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       action: TextInputAction.next,
                       prefixe: SelecteurIndicatifPays(
                         iso: _indicatifEgliseIso,
-                        onChanged:
-                            (iso) => setState(() => _indicatifEgliseIso = iso),
+                        onChanged: (iso) =>
+                            setState(() => _indicatifEgliseIso = iso),
                       ),
                     ),
                     if (_joinMother) ...[
                       const SizedBox(height: 16),
                       ChampEsc(
                         controller: _parentCodeController,
-                        libelle: 'Code d’invitation de l’église mère',
+                        libelle: 'Code de tutelle ou code de l’église mère',
+                        aide: 'Ex. ESC-T-AB12CD ou ESC-1234.',
                         capitalisation: TextCapitalization.characters,
                         action: TextInputAction.next,
-                        validateur:
-                            (v) =>
-                                (_joinMother &&
-                                        (v == null || v.trim().length < 4))
-                                    ? 'Code d’invitation requis.'
-                                    : null,
+                        validateur: (v) =>
+                            (_joinMother && (v == null || v.trim().length < 4))
+                            ? 'Code de tutelle requis.'
+                            : null,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Validation de la mère requise.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                    ],
+                    if (!_joinMother) ...[
+                      const TitreSectionEsc(
+                        titre: 'Espace enseignements, optionnel',
+                      ),
+                      const Text(
+                        'Base 2 Go partagée avec vos annexes. '
+                        'Pack capacité en plus, au choix. '
+                        'Total figé au paiement seulement.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final choix in <int?>[null, 5, 10, 25])
+                            ChoiceChip(
+                              label: Text(
+                                choix == null ? 'Aucun pack' : 'Pack $choix Go',
+                              ),
+                              selected: _packCapaciteGo == choix,
+                              onSelected:
+                                  (_) =>
+                                      setState(() => _packCapaciteGo = choix),
+                              labelStyle: TextStyle(
+                                color:
+                                    _packCapaciteGo == choix
+                                        ? PaletteEsc.blanc
+                                        : PaletteEsc.texte,
+                              ),
+                              selectedColor: PaletteEsc.bleu,
+                              backgroundColor: PaletteEsc.surface,
+                              side: const BorderSide(color: PaletteEsc.bordure),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 10,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                     const TitreSectionEsc(titre: 'Logo de l’église, optionnel'),
@@ -264,18 +343,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         CircleAvatar(
                           radius: 28,
                           backgroundColor: PaletteEsc.boutonSecondaire,
-                          backgroundImage:
-                              _logoBytes == null
-                                  ? null
-                                  : MemoryImage(_logoBytes!),
-                          child:
-                              _logoBytes == null
-                                  ? const IconeLucide(
-                                    nom: 'church',
-                                    taille: 28,
-                                    couleur: PaletteEsc.texteSecondaire,
-                                  )
-                                  : null,
+                          backgroundImage: _logoBytes == null
+                              ? null
+                              : MemoryImage(_logoBytes!),
+                          child: _logoBytes == null
+                              ? const IconeLucide(
+                                  nom: 'church',
+                                  taille: 28,
+                                  couleur: PaletteEsc.texteSecondaire,
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -300,18 +377,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ],
                     ),
-                    const TitreSectionEsc(
-                      titre: 'Vous, administrateur de l’église',
-                    ),
                     ChampEsc(
                       controller: _adminNameController,
-                      libelle: 'Nom complet',
+                      libelle: 'Pasteur Principal',
                       action: TextInputAction.next,
-                      validateur:
-                          (v) =>
-                              (v == null || v.trim().length < 2)
-                                  ? 'Nom requis.'
-                                  : null,
+                      validateur: (v) => (v == null || v.trim().length < 2)
+                          ? 'Nom requis.'
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     ChampEsc(
@@ -330,14 +402,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 16),
                     ChampEsc(
                       controller: _adminPhoneController,
-                      libelle: 'Téléphone de l’administrateur',
+                      libelle: 'Ton téléphone',
                       aide: 'Ex. 07 00 00 00',
                       clavier: TextInputType.phone,
                       action: TextInputAction.next,
                       prefixe: SelecteurIndicatifPays(
                         iso: _indicatifAdminIso,
-                        onChanged:
-                            (iso) => setState(() => _indicatifAdminIso = iso),
+                        onChanged: (iso) =>
+                            setState(() => _indicatifAdminIso = iso),
                       ),
                       validateur: validerTelephoneFacultatif,
                     ),
@@ -349,16 +421,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       action: TextInputAction.next,
                       suffixe: OeilMotDePasseEsc(
                         masque: _obscurePassword,
-                        onTap:
-                            () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
+                        onTap: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                       ),
-                      validateur:
-                          (v) =>
-                              (v == null || v.length < 8)
-                                  ? 'Mot de passe trop court (8 caractères minimum).'
-                                  : null,
+                      validateur: (v) => (v == null || v.length < 8)
+                          ? 'Mot de passe trop court (8 caractères minimum).'
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     ChampEsc(
@@ -369,18 +438,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       onSubmitted: (_) => _register(),
                       suffixe: OeilMotDePasseEsc(
                         masque: _obscurePasswordConfirm,
-                        onTap:
-                            () => setState(
-                              () =>
-                                  _obscurePasswordConfirm =
-                                      !_obscurePasswordConfirm,
-                            ),
+                        onTap: () => setState(
+                          () => _obscurePasswordConfirm =
+                              !_obscurePasswordConfirm,
+                        ),
                       ),
-                      validateur:
-                          (v) =>
-                              v != _passwordController.text
-                                  ? 'Les mots de passe ne correspondent pas.'
-                                  : null,
+                      validateur: (v) => v != _passwordController.text
+                          ? 'Les mots de passe ne correspondent pas.'
+                          : null,
                     ),
                     const SizedBox(height: 20),
                     const Text(

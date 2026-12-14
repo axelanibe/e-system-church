@@ -6,6 +6,8 @@ import '../models/contribution.dart';
 import '../models/finances.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/finances_periode_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
@@ -257,8 +259,10 @@ class _ChiffresVue {
 class _DonneesVue {
   final _ChiffresVue chiffres;
   final ContributionPage page;
+  final List<Contribution> toutes;
 
-  const _DonneesVue({required this.chiffres, required this.page});
+  const _DonneesVue(
+      {required this.chiffres, required this.page, required this.toutes});
 }
 
 /// Vue d'ensemble, lot 4. Quatre chiffres réels, cotisations du
@@ -279,6 +283,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
 
   String? _typeFilter;
   String? _statusFilter;
+  String _periode = periodeToutesMaquette;
   final _rechercheController = TextEditingController();
   String _requete = '';
   int _historiqueAffiche = _limiteHistorique;
@@ -351,99 +356,24 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
         sortiesJour: sortiesJour,
       ),
       page: results[3] as ContributionPage,
+      toutes: toutes,
     );
   }
 
   static const _types = <String, String?>{
-    'Tous types': null,
-    'Dîmes': 'dime',
-    'Offrandes': 'offrande',
-    'Dons': 'don',
-    'Dépenses': 'depense',
-    'Cotisations': 'cotisation',
+    'Tous': null,
+    'Dîme': 'dime',
+    'Offrande': 'offrande',
+    'Don': 'don',
+    'Dépense': 'depense',
+    'Cotisation': 'cotisation',
   };
   static const _statuts = <String, String?>{
-    'Tous statuts': null,
+    'Tous': null,
     'En attente': 'en_attente',
     'Confirmées': 'confirme',
     'Annulées': 'annule',
   };
-
-  int get _filtresActifs =>
-      (_typeFilter == null ? 0 : 1) + (_statusFilter == null ? 0 : 1);
-
-  /// Filtres dans la recherche, modèle Membres. Feuille propre,
-  /// Appliquer recharge, Effacer tout remet à zéro.
-  Future<void> _ouvrirFiltres() async {
-    var type = _typeFilter;
-    var statut = _statusFilter;
-    await montrerFeuilleEsc<void>(
-      context: context,
-      titre: 'Filtres',
-      libelleBouton: 'Appliquer',
-      onBouton: () {
-        setState(() {
-          _typeFilter = type;
-          _statusFilter = statut;
-          _historiqueAffiche = _limiteHistorique;
-          _future = _charger();
-        });
-        Navigator.of(context).pop();
-      },
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setStateFeuille) {
-            Widget section(
-              String titre,
-              Map<String, String?> options,
-              String? selection,
-              ValueChanged<String?> onChoix,
-            ) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TitreSectionEsc(titre: titre),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final entree in options.entries)
-                        PastilleEsc(
-                          libelle: entree.key,
-                          choisie: selection == entree.value,
-                          onTap:
-                              () =>
-                                  setStateFeuille(() => onChoix(entree.value)),
-                        ),
-                    ],
-                  ),
-                ],
-              );
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed:
-                        () => setStateFeuille(() {
-                          type = null;
-                          statut = null;
-                        }),
-                    child: const Text('Effacer tout'),
-                  ),
-                ),
-                section('Type', _types, type, (v) => type = v),
-                section('Statut', _statuts, statut, (v) => statut = v),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
 
   void _refresh() => setState(() => _future = _charger());
 
@@ -478,13 +408,19 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
         final d = snapshot.data!;
         final chiffres = d.chiffres;
         final requete = _requete.toLowerCase();
-        final historique =
-            d.page.contributions.where((c) {
-              if (requete.isEmpty) return true;
-              return c.typeLabel.toLowerCase().contains(requete) ||
-                  (c.membreNom ?? '').toLowerCase().contains(requete) ||
-                  c.paymentLabel.toLowerCase().contains(requete);
-            }).toList();
+        final optionsPeriode = optionsPeriodeFinancesMaquette(d.toutes);
+        final historique = d.page.contributions.where((c) {
+          if (!contributionDansPeriodeMaquette(c, _periode)) return false;
+          if (requete.isEmpty) return true;
+          return c.typeLabel.toLowerCase().contains(requete) ||
+              (c.membreNom ?? '').toLowerCase().contains(requete) ||
+              c.paymentLabel.toLowerCase().contains(requete);
+        }).toList();
+        final totalPeriode = totalContributionsMaquette(historique);
+        final libelleType =
+            _types.entries.firstWhere((e) => e.value == _typeFilter).key;
+        final libellePeriode =
+            libellePeriodeFinancesMaquette(_periode, optionsPeriode);
         final affichees = historique.take(_historiqueAffiche).toList();
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
@@ -522,51 +458,116 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
               RecherchePiluleEsc(
                 controller: _rechercheController,
                 hint: 'Rechercher dans l’historique',
-                filtresActifs: _filtresActifs,
-                onFiltre: _ouvrirFiltres,
-                onChanged:
-                    (v) => setState(() {
-                      _requete = v.trim();
-                      _historiqueAffiche = _limiteHistorique;
-                    }),
+                onChanged: (v) => setState(() {
+                  _requete = v.trim();
+                  _historiqueAffiche = _limiteHistorique;
+                }),
               ),
-              if (_filtresActifs > 0) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+              const SizedBox(height: 12),
+              PaireFiltresDeroulantsMaquette<String?, String>(
+                premier: DescripteurFiltreMaquette<String?>(
+                  libelle: 'Type',
+                  hintRecherche: 'Rechercher un type',
+                  valeur: _typeFilter,
+                  valeurParDefaut: null,
+                  options: [
+                    for (final entree in _types.entries)
+                      OptionFiltreMaquette<String?>(
+                          valeur: entree.value, libelle: entree.key),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _typeFilter = v;
+                    _historiqueAffiche = _limiteHistorique;
+                    _future = _charger();
+                  }),
+                ),
+                second: DescripteurFiltreMaquette<String>(
+                  libelle: 'Mois / Année',
+                  hintRecherche: 'Rechercher un mois ou une année',
+                  valeur: _periode,
+                  valeurParDefaut: periodeToutesMaquette,
+                  options: optionsPeriode,
+                  onChanged: (v) => setState(() {
+                    _periode = v;
+                    _historiqueAffiche = _limiteHistorique;
+                  }),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FiltreDeroulantMaquette<String?>(
+                descripteur: DescripteurFiltreMaquette<String?>(
+                  libelle: 'Statut',
+                  hintRecherche: 'Rechercher un statut',
+                  valeur: _statusFilter,
+                  valeurParDefaut: null,
+                  options: [
+                    for (final entree in _statuts.entries)
+                      OptionFiltreMaquette<String?>(
+                          valeur: entree.value, libelle: entree.key),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _statusFilter = v;
+                    _historiqueAffiche = _limiteHistorique;
+                    _future = _charger();
+                  }),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_typeFilter != null)
-                      PastilleEsc(
-                        libelle:
-                            _types.entries
-                                .firstWhere((e) => e.value == _typeFilter)
-                                .key,
-                        choisie: true,
-                        onTap:
-                            () => setState(() {
-                              _typeFilter = null;
-                              _historiqueAffiche = _limiteHistorique;
-                              _future = _charger();
-                            }),
+                    Text(
+                      _typeFilter == null
+                          ? 'Contributions, $libellePeriode'
+                          : '$libelleType, $libellePeriode',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
                       ),
-                    if (_statusFilter != null)
-                      PastilleEsc(
-                        libelle:
-                            _statuts.entries
-                                .firstWhere((e) => e.value == _statusFilter)
-                                .key,
-                        choisie: true,
-                        onTap:
-                            () => setState(() {
-                              _statusFilter = null;
-                              _historiqueAffiche = _limiteHistorique;
-                              _future = _charger();
-                            }),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      const Expanded(
+                        child: Text('Écritures',
+                            style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14.5,
+                                color: PaletteEsc.texteSecondaire)),
                       ),
+                      Text('${historique.length}',
+                          style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: PaletteEsc.texte)),
+                    ]),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      const Expanded(
+                        child: Text('Total',
+                            style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14.5,
+                                color: PaletteEsc.texteSecondaire)),
+                      ),
+                      Text(formatMontant(totalPeriode, state.devise),
+                          style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: PaletteEsc.texte)),
+                    ]),
                   ],
                 ),
-              ],
+              ),
               if (historique.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -614,7 +615,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
               ],
               const TitreSectionEsc(titre: 'Outils et suivis'),
               LigneValeurEsc(
-                icone: _outilsOuverts ? 'chevron-up' : 'chevron-down',
+                icone: 'sliders-horizontal',
                 titre: _outilsOuverts ? 'Voir moins' : 'Voir les outils',
                 separateur: false,
                 onTap: () => setState(() => _outilsOuverts = !_outilsOuverts),

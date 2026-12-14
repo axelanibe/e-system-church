@@ -6,6 +6,7 @@ import '../models/messagerie.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// File de modération de la messagerie (T-Msg-4, administrateur de
 /// l'église seulement).
@@ -87,7 +88,7 @@ class _MessagerieModerationScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: const Text('Modération'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),

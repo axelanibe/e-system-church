@@ -7,6 +7,12 @@ import { decryptSecret } from "./paiements_crypto.js";
 import { seedPostesPrevisibles } from "./postes_previsibles.js";
 import { verifierCodeTOTP } from "./totp.js";
 import { creerEssai } from "./lecture_seule.js";
+import {
+  creerDemandeTutelle,
+  normaliserCodeTutelle,
+  resoudreMereTutelle,
+  type ResolutionTutelle,
+} from "./tutelle.js";
 
 // ---------------------------------------------------------------------------
 // Constantes (mêmes règles que SanteCI Connect)
@@ -34,6 +40,20 @@ export const registerSchema = z.object({
      * inscription libre, rattachement validé par la mère).
      */
     parent_code: z.string().min(4).max(20).optional(),
+    /** Code ESC-T à usage unique, accepté aussi dans parent_code. */
+    code_tutelle: z.string().min(4).max(20).optional(),
+    /** Code unifié, permanent ou ESC-T. */
+    code: z.string().min(4).max(20).optional(),
+    /**
+     * Pack capacité enseignements, optionnel à l'inscription,
+     * 5, 10 ou 25 Go. Crée une commande en attente de paiement
+     * pour la nouvelle église mère. Le total se fige au paiement,
+     * jamais à l'inscription. Ignoré si l'église rejoint une mère,
+     * le pool et les packs appartiennent alors à la mère.
+     */
+    pack_capacite_go: z
+      .union([z.literal(5), z.literal(10), z.literal(25)])
+      .optional(),
   }),
   admin: z.object({
     full_name: z.string().min(2).max(200),
@@ -554,7 +574,7 @@ export async function registerChurch(
   db: Pool,
   rawInput: unknown,
 ): Promise<
-  | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary; rattachement: { id: string; status: string } | null }
+  | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary; rattachement: { id: string; status: string; parent_church_id: string; parent_nom: string; origine: string } | null; pack_capacite: { taille_go: number; statut: string } | null }
   | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" }
 > {
   const parsed = registerSchema.safeParse(rawInput);
@@ -583,19 +603,35 @@ export async function registerChurch(
       }
     }
 
-    // Mère à rejoindre, le cas échéant (par code d'invitation).
-    let parent: { id: string } | null = null;
-    if (eglise.parent_code) {
-      const { rows } = await client.query<{ id: string }>(
-        `SELECT id FROM churches WHERE code = $1 AND status = 'active'`,
-        [eglise.parent_code],
-      );
-      parent = rows[0] ?? null;
-      if (!parent) {
+    // Inscription unique. Sans code, église autonome en essai.
+    // Avec le code d'une autre église, même inscription, puis demande
+    // de tutelle en attente. Isolation avant acceptation.
+    const codeTutelleSaisi =
+      eglise.code_tutelle ?? eglise.code ?? eglise.parent_code;
+    let resolutionTutelle: ResolutionTutelle | null = null;
+    if (codeTutelleSaisi) {
+      const resolution = await resoudreMereTutelle(client, {
+        code: normaliserCodeTutelle(codeTutelleSaisi),
+        origineInscription: true,
+      });
+      if (!resolution.ok) {
         await client.query("ROLLBACK");
         return { ok: false, reason: "invalid_parent_code" };
       }
+      if (resolution.codeTutelleId) {
+        const enAttente = await client.query(
+          `SELECT id FROM rattachements
+            WHERE code_tutelle_id = $1 AND status = 'en_attente'`,
+          [resolution.codeTutelleId],
+        );
+        if ((enAttente.rowCount ?? 0) > 0) {
+          await client.query("ROLLBACK");
+          return { ok: false, reason: "invalid_parent_code" };
+        }
+      }
+      resolutionTutelle = resolution;
     }
+    const parent = resolutionTutelle?.parent ?? null;
 
     // Deux codes uniques (réessai en cas de collision) : le code de
     // tutelle (ESC-…) pour rattacher une annexe, et le code fidèle
@@ -657,14 +693,82 @@ export async function registerChurch(
       [user.id, church.id],
     );
 
-    let rattachement: { id: string; status: string } | null = null;
-    if (parent) {
-      const { rows } = await client.query<{ id: string; status: string }>(
-        `INSERT INTO rattachements (church_id, parent_church_id, status)
-         VALUES ($1, $2, 'en_attente') RETURNING id, status`,
-        [church.id, parent.id],
+    // Fondateur, Pasteur Principal partout. Fiche membre créée dès
+    // l'inscription, fonction Pasteur Principal, département
+    // Conseil de l'église. Aucun responsable générique pour lui.
+    // Fiche, conseil, annuaire et actes lisent cette fonction.
+    const matriculeFondateur = await generateMatricule(
+      client,
+      admin.full_name,
+      null,
+      null,
+    );
+    const { rows: membreFondateur } = await client.query<{ id: string }>(
+      `INSERT INTO members
+         (church_id, user_id, matricule, full_name, phone, email,
+          department, fonction, status)
+       VALUES ($1,$2,$3,$4,$5,$6,'Conseil de l’église',
+               'Pasteur Principal','actif')
+       RETURNING id`,
+      [church.id, user.id, matriculeFondateur, admin.full_name,
+       adminPhone, emailNorm],
+    );
+    await client.query(
+      `UPDATE users SET member_id = $2 WHERE id = $1`,
+      [user.id, membreFondateur[0].id],
+    );
+    await client.query(
+      `INSERT INTO membre_departements (church_id, member_id, departement_id)
+       SELECT $1, $2, id FROM departements
+        WHERE church_id = $1 AND nom = 'Conseil de l’église'
+       ON CONFLICT DO NOTHING`,
+      [church.id, membreFondateur[0].id],
+    );
+
+    let rattachement: {
+      id: string;
+      status: string;
+      parent_church_id: string;
+      parent_nom: string;
+      origine: string;
+    } | null = null;
+    if (resolutionTutelle) {
+      const demande = await creerDemandeTutelle(client, {
+        churchId: church.id,
+        churchName: church.name,
+        demandeurUserId: user.id,
+        resolution: resolutionTutelle,
+      });
+      rattachement = {
+        id: demande.id,
+        status: demande.status,
+        parent_church_id: demande.parent_church_id,
+        parent_nom: demande.parent_nom,
+        origine: demande.origine,
+      };
+    }
+
+    // Pack capacité optionnel choisi à l'inscription. Commande en
+    // attente de paiement, total figé au paiement seulement.
+    // Table absente avant la migration 065, inscription inchangée.
+    let packCapacite: { taille_go: number; statut: string } | null = null;
+    if (eglise.pack_capacite_go && !parent) {
+      const { rows: tableRows } = await client.query<{ existe: boolean }>(
+        `SELECT to_regclass('enseignements_audio_packs') IS NOT NULL AS existe`,
       );
-      rattachement = rows[0];
+      if (tableRows[0]?.existe) {
+        const { rows } = await client.query<{
+          taille_go: number;
+          statut: string;
+        }>(
+          `INSERT INTO enseignements_audio_packs
+             (church_id, taille_go, statut, origine)
+           VALUES ($1, $2, 'en_attente_paiement', 'inscription')
+           RETURNING taille_go, statut`,
+          [church.id, eglise.pack_capacite_go],
+        );
+        packCapacite = rows[0] ?? null;
+      }
     }
 
     await auditLog(client, {
@@ -681,7 +785,7 @@ export async function registerChurch(
       channel,
     );
     const refreshToken = await createRefreshToken(db, user.id, church.id, channel, 0);
-    return { ok: true, token, refreshToken, user, church, rattachement };
+    return { ok: true, token, refreshToken, user, church, rattachement, pack_capacite: packCapacite };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw e;
@@ -718,6 +822,7 @@ export const DEPARTEMENTS_DEFAUT: ReadonlyArray<{ nom: string; pole: string }> =
  * CONNEXION PROPHÉTIQUE). « Aucun » veut dire sans fonction précise.
  */
 export const FONCTIONS_DEFAUT = [
+  "Pasteur Principal",
   "Pasteur",
   "Ancien",
   "Diacre",

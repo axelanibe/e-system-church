@@ -95,8 +95,8 @@ void main() {
   testWidgets('Gouvernance : le Menu ouvre le hub et revient', (tester) async {
     await ouvrirMenu(tester, 'Gouvernance');
     expect(find.text('Gouvernance'), findsWidgets);
-    expect(find.byType(BackButton), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    expect(find.text('Retour'), findsOneWidget);
+    await tester.tap(find.text('Retour'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(_onglet('Menu'), findsOneWidget);
     expect(
@@ -123,8 +123,8 @@ void main() {
   testWidgets('École biblique : le Menu ouvre l’école', (tester) async {
     await ouvrirMenu(tester, 'École biblique');
     expect(find.text('École biblique'), findsWidgets);
-    expect(find.byType(BackButton), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    expect(find.text('Retour'), findsOneWidget);
+    await tester.tap(find.text('Retour'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(_onglet('Menu'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -14,6 +14,7 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Check-in enfants, lot 4. Segment Enfants de l'onglet Cultes,
 /// et écran autonome. Double QR ECODIM gardé, arrivée jumelée,
@@ -26,10 +27,10 @@ class CheckinEnfantsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('Check-in enfants')),
-      body: const ContenuCheckinEnfants(),
+      appBar: AppBarMaquette(title: Text('Check-in enfants')),
+      body: ContenuCheckinEnfants(),
     );
   }
 }

@@ -8,6 +8,7 @@ import '../models/rapport.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Finances des annexes en détail : total consolidé + détail par
 /// branche, par période (mois, trimestre, année) et par type, avec chaque
@@ -131,14 +132,14 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
     final state = context.watch<AppState>();
 
     if (!state.isAdmin) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Finances des annexes')),
-        body: const Center(child: Icon(Icons.lock_outline, size: 48)),
+      return const Scaffold(
+        appBar: AppBarMaquette(title: Text('Finances des annexes')),
+        body: Center(child: Icon(Icons.lock_outline, size: 48)),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Finances des annexes')),
+      appBar: const AppBarMaquette(title: Text('Finances des annexes')),
       body: Column(
         children: [
           Padding(
@@ -146,7 +147,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
             child: Row(
               children: [
                 IconButton(
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Text('Précédent'),
                   tooltip: 'Période précédente',
                   onPressed: () => _decaler(-1),
                 ),
@@ -183,7 +184,7 @@ class _FinancesMereScreenState extends State<FinancesMereScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Text('Suivant'),
                   tooltip: 'Période suivante',
                   onPressed: () => _decaler(1),
                 ),

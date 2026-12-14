@@ -11,6 +11,8 @@ import '../models/fidele.dart';
 import '../screens/activites_screen.dart';
 import '../screens/chaine_priere_screen.dart';
 import '../screens/cotisations_screen.dart';
+import '../screens/notes_predication_screen.dart';
+import '../screens/quiz_biblique_screen.dart';
 import '../screens/culte_detail_fidele_screen.dart';
 import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
@@ -23,7 +25,7 @@ import '../widgets/vitrine_esc.dart';
 
 /// Accueil membre, lot 1. Salutation, « Tu es un don de Dieu »
 /// en haut, prochain culte, verset du jour, actions cotisation
-/// et rendez-vous seulement, Bible et Carte dans les onglets
+/// et quiz biblique, Bible et Carte dans les onglets
 /// seuls, activités en cartes à glissement horizontal, chaîne
 /// de prière en carte bleu profond. Dimanche, message en haut,
 /// carte prête, culte, verset, cotisation. Aucun bouton
@@ -132,7 +134,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
     return RefreshIndicator(
       onRefresh: () async => setState(_charger),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
         children: [
           Center(
             child: ConstrainedBox(
@@ -146,27 +148,43 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                       future: _carteFuture,
                       onAllerOnglet: widget.onAllerOnglet,
                     ),
-                  const TitreSectionEsc(titre: 'Prochain culte'),
-                  _ProchainCulte(
-                    future: _cultesFuture,
-                    rsvpParCulte: _rsvpParCulte,
-                    onBasculerPresence: _basculerPresence,
-                    onDetail:
-                        (culte) =>
-                            _ouvrir(CulteDetailFideleScreen(culte: culte)),
-                  ),
-                  const TitreSectionEsc(titre: 'Verset du jour'),
-                  _VersetDuJour(future: _versetFuture),
+                  // Accès rapides place fixe visible, juste après la
+                  // salutation, jamais noyés en fin de liste.
                   TitreSectionEsc(titre: widget.titreOutils),
                   ActionsRapidesEsc(
                     actions: [
+                      (
+                        icone: 'id-card',
+                        libelle: 'Membre',
+                        onTap: () => widget.onAllerOnglet?.call(2),
+                      ),
+                      (
+                        icone: 'pencil',
+                        libelle: 'Notes',
+                        onTap: () => _ouvrir(const NotesPredicationScreen()),
+                      ),
                       (
                         icone: 'wallet',
                         libelle: 'Cotisation',
                         onTap: () => _ouvrir(const CotisationsScreen()),
                       ),
+                      (
+                        icone: 'message-circle-question',
+                        libelle: 'Quiz biblique',
+                        onTap: () => _ouvrir(const QuizBibliqueScreen()),
+                      ),
                     ],
                   ),
+                  const TitreSectionEsc(titre: 'Prochain culte'),
+                  _ProchainCulte(
+                    future: _cultesFuture,
+                    rsvpParCulte: _rsvpParCulte,
+                    onBasculerPresence: _basculerPresence,
+                    onDetail: (culte) =>
+                        _ouvrir(CulteDetailFideleScreen(culte: culte)),
+                  ),
+                  const TitreSectionEsc(titre: 'Verset du jour'),
+                  _VersetDuJour(future: _versetFuture),
                   const TitreSectionEsc(titre: 'Activités à venir'),
                   _Activites(
                     future: _activitesFuture,
@@ -214,10 +232,9 @@ class _Salutation extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             NomUneLigne(
-              texte:
-                  dimanche
-                      ? 'Bon dimanche${prenom.isEmpty ? '' : ', $prenom'}'
-                      : 'Bonjour${prenom.isEmpty ? '' : ', $prenom'}',
+              texte: dimanche
+                  ? 'Bon dimanche${prenom.isEmpty ? '' : ', $prenom'}'
+                  : 'Bonjour${prenom.isEmpty ? '' : ', $prenom'}',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 22,
@@ -259,7 +276,7 @@ class _CartePrete extends StatelessWidget {
           padding: const EdgeInsets.only(top: 16),
           child: LignePlateEsc(
             icone: 'id-card',
-            titre: 'Ma carte est prête',
+            titre: 'Membre prêt',
             onTap: onAllerOnglet == null ? null : () => onAllerOnglet!(2),
             separateur: false,
           ),
@@ -327,14 +344,15 @@ class _ProchainCulte extends StatelessWidget {
         if (snapshot.hasError) {
           return AppError(message: snapshot.error.toString(), onRetry: null);
         }
-        final cultes = [...(snapshot.data ?? [])]..sort((a, b) {
-          final da = a.date;
-          final db = b.date;
-          if (da == null && db == null) return 0;
-          if (da == null) return 1;
-          if (db == null) return -1;
-          return da.compareTo(db);
-        });
+        final cultes = [...(snapshot.data ?? [])]
+          ..sort((a, b) {
+            final da = a.date;
+            final db = b.date;
+            if (da == null && db == null) return 0;
+            if (da == null) return 1;
+            if (db == null) return -1;
+            return da.compareTo(db);
+          });
         final dates = cultes.where((c) => c.date != null).toList();
         final culte = dates.isEmpty ? null : dates.first;
         if (culte == null) {
@@ -485,58 +503,61 @@ class _Activites extends StatelessWidget {
               final confirme =
                   rsvpParActivite[activite.id] ?? activite.seraiPresent;
               return InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => ActiviteDetailScreen(activite: activite))),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ActiviteDetailScreen(activite: activite),
+                  ),
+                ),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                width: 260,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: PaletteEsc.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    NomUneLigne(
-                      texte: activite.titre,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Expanded(
-                      child: Text(
-                        [
-                          formatDateTimeSansDecalage(activite.date),
-                          if (activite.lieu != null) activite.lieu!,
-                          if (activite.responsable != null)
-                            'Avec ${activite.responsable}',
-                        ].join(' · '),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
+                  width: 260,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.surface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      NomUneLigne(
+                        texte: activite.titre,
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 14,
-                          color: PaletteEsc.texteSecondaire,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: PaletteEsc.texte,
                         ),
                       ),
-                    ),
-                    if (confirme)
-                      _PresenceConfirmee(
-                        onAnnuler: () => onBasculerPresence(activite, false),
-                      )
-                    else
-                      BoutonSecondaireEsc(
-                        label: 'Je serai présent',
-                        onPressed: () => onBasculerPresence(activite, true),
+                      const SizedBox(height: 6),
+                      Expanded(
+                        child: Text(
+                          [
+                            formatDateTimeSansDecalage(activite.date),
+                            if (activite.lieu != null) activite.lieu!,
+                            if (activite.responsable != null)
+                              'Avec ${activite.responsable}',
+                          ].join(' · '),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
                       ),
-                  ],
+                      if (confirme)
+                        _PresenceConfirmee(
+                          onAnnuler: () => onBasculerPresence(activite, false),
+                        )
+                      else
+                        BoutonSecondaireEsc(
+                          label: 'Je serai présent',
+                          onPressed: () => onBasculerPresence(activite, true),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
               );
             },
           ),
@@ -560,10 +581,16 @@ class _CarteChainePriereState extends State<_CarteChainePriere> {
   @override
   void initState() {
     super.initState();
-    context.read<AppState>().api.getChainePriere().then((j) {
-      if (mounted) setState(() => _jour = j);
-    }).catchError((_) {});
+    context
+        .read<AppState>()
+        .api
+        .getChainePriere()
+        .then((j) {
+          if (mounted) setState(() => _jour = j);
+        })
+        .catchError((_) {});
   }
+
   @override
   Widget build(BuildContext context) {
     final programme = _jour?.programme;
@@ -575,22 +602,64 @@ class _CarteChainePriereState extends State<_CarteChainePriere> {
         onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            const IconeLucide(nom: 'flame', taille: 24, couleur: PaletteEsc.blanc),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Chaîne de prière', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold, color: PaletteEsc.blanc)),
-              if (programme != null)
-                Text('${programme.theme} · ${_jour!.heuresCouvertes}/${_jour!.totalCreneaux} couverts',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: PaletteEsc.blanc)),
-            ])),
-            if (_jour != null && _jour!.trous > 0)
-              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: PaletteEsc.blanc, borderRadius: BorderRadius.circular(999)),
-                  child: Text('${_jour!.trous}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: PaletteEsc.bleuProfond))),
-          ]),
+          child: Row(
+            children: [
+              const IconeLucide(
+                nom: 'flame',
+                taille: 24,
+                couleur: PaletteEsc.blanc,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Chaîne de prière',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                    if (programme != null)
+                      Text(
+                        '${programme.theme} · ${_jour!.heuresCouvertes}/${_jour!.totalCreneaux} couverts',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: PaletteEsc.blanc,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_jour != null && _jour!.trous > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${_jour!.trous}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteEsc.bleuProfond,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -648,13 +717,12 @@ class _Parcours extends StatelessWidget {
         final inscriptionFaite = membre != null;
         final baptemeFait =
             membre?.baptemeDate != null && membre!.baptemeDate!.isNotEmpty;
-        final faites =
-            [
-              inscriptionFaite,
-              baptemeFait,
-              false,
-              false,
-            ].where((e) => e).length;
+        final faites = [
+          inscriptionFaite,
+          baptemeFait,
+          false,
+          false,
+        ].where((e) => e).length;
         final pourcentage = (faites * 100 / 4).round();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -731,21 +799,20 @@ class _EtapeParcours extends StatelessWidget {
       fin: CircleAvatar(
         radius: 14,
         backgroundColor: PaletteEsc.boutonSecondaire,
-        child:
-            faite
-                ? const IconeLucide(
-                  nom: 'check',
-                  taille: 16,
-                  couleur: PaletteEsc.texteSecondaire,
-                )
-                : Text(
-                  '$numero',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
+        child: faite
+            ? const IconeLucide(
+                nom: 'check',
+                taille: 16,
+                couleur: PaletteEsc.texteSecondaire,
+              )
+            : Text(
+                '$numero',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: PaletteEsc.texteSecondaire,
                 ),
+              ),
       ),
     );
   }
@@ -787,8 +854,9 @@ class _Annonces extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const AppLoading();
         }
-        final annonces =
-            (snapshot.data ?? const <Announcement>[]).take(3).toList();
+        final annonces = (snapshot.data ?? const <Announcement>[])
+            .take(3)
+            .toList();
         if (annonces.isEmpty) {
           return const EtatVideEsc(message: 'Aucune annonce de mon église.');
         }

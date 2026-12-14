@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../models/corrections.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
 import '../models/presences.dart';
 import '../models/rsvp.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
@@ -26,10 +30,15 @@ class PresencesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('Présences')),
-      body: const ContenuPresences(),
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Présences'),
+      ),
+      body: ContenuPresences(),
     );
   }
 }
@@ -51,6 +60,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   String _requeteMembre = '';
   String _requetePresence = '';
   String? _culteId;
+  String _filtrePresence = 'tous';
   int _affichees = _page;
   bool _pointageEnCours = false;
 
@@ -64,6 +74,9 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   @override
   void initState() {
     super.initState();
+    _matriculeController.addListener(() {
+      if (mounted) setState(() {});
+    });
     final api = context.read<AppState>().api;
     _statsFuture = api.getPresenceStats();
     _cultesFuture = api.getCultes();
@@ -100,11 +113,16 @@ class _ContenuPresencesState extends State<ContenuPresences> {
       _presencesFuture =
           value == null ? null : api.getPresences(culteId: value);
       _rsvpFuture = value == null ? null : api.getRsvpCulte(value);
-      _rapportFuture = value == null ? null : api.getRapportPresencesCulte(value);
+      _rapportFuture =
+          value == null ? null : api.getRapportPresencesCulte(value);
     });
   }
 
-  Future<void> _pointer({String? matricule, String? memberId}) async {
+  Future<void> _pointer({
+    String? matricule,
+    String? memberId,
+    String? nomExact,
+  }) async {
     if (context.read<AppState>().lectureSeule) {
       showApiError(
         context,
@@ -131,7 +149,12 @@ class _ContenuPresencesState extends State<ContenuPresences> {
         mode: 'manuel',
       );
       if (!mounted) return;
-      showSuccess(context, 'Présence pointée.');
+      showSuccess(
+        context,
+        nomExact == null
+            ? 'Présence pointée, $code.'
+            : 'Présence pointée, $nomExact.',
+      );
       _matriculeController.clear();
       _refresh();
     } catch (e) {
@@ -172,7 +195,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
           child: RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
               children: [
                 FutureBuilder<PresenceStats>(
                   future: _statsFuture,
@@ -232,28 +255,26 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                         message: 'Aucun culte planifié.',
                       );
                     }
-                    return DropdownButtonFormField<String>(
-                      initialValue: _culteId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Culte',
-                        hintText: 'Choisir un culte',
+                    return FiltreDeroulantMaquette<String?>(
+                      descripteur: DescripteurFiltreMaquette<String?>(
+                        libelle: 'Culte',
+                        hintRecherche: 'Rechercher un culte',
+                        valeur: _culteId,
+                        valeurParDefaut: null,
+                        options: [
+                          const OptionFiltreMaquette<String?>(
+                            valeur: null,
+                            libelle: 'Choisir un culte',
+                          ),
+                          for (final c in cultes)
+                            OptionFiltreMaquette<String?>(
+                              valeur: c.id,
+                              libelle:
+                                  '${c.titre} · ${afficherDateTimeSansDecalage(c.dateHeure)}',
+                            ),
+                        ],
+                        onChanged: _choisirCulte,
                       ),
-                      items:
-                          cultes
-                              .map(
-                                (c) => DropdownMenuItem<String>(
-                                  value: c.id,
-                                  child: Text(
-                                    '${c.titre} · ${afficherDateTimeSansDecalage(c.dateHeure)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 16),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                      onChanged: _choisirCulte,
                     );
                   },
                 ),
@@ -318,9 +339,13 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                                 membre: membre,
                                 sousTitre: membre.matricule,
                                 onTap:
-                                    _pointageEnCours
+                                    _pointageEnCours || _culteId == null
                                         ? null
-                                        : () => _pointer(memberId: membre.id),
+                                        : () => _pointer(
+                                          memberId: membre.id,
+                                          nomExact:
+                                              '${membre.fullName}, ${membre.matricule}',
+                                        ),
                               ),
                             if (membres.length > _page)
                               const EtatVideEsc(
@@ -409,32 +434,53 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     builder: (context, snap) {
                       final r = snap.data ?? const {};
                       Widget compteur(String libelle, Object? valeur) =>
-                          Expanded(child: Column(children: [
-                            Text('${valeur ?? 0}',
-                                style: const TextStyle(fontSize: 22,
-                                    fontWeight: FontWeight.bold)),
-                            Text(libelle, style: const TextStyle(fontSize: 12)),
-                          ]));
-                      return Column(children: [
-                        Row(children: [
-                          compteur('Adultes', r['adultes']),
-                          compteur('Enfants', r['enfants']),
-                          compteur('Visiteurs', r['visiteurs']),
-                          compteur('Total', r['total']),
-                        ]),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.person_add_outlined, size: 20),
-                          label: const Text('Visiteur'),
-                          onPressed: lectureSeule || _culteId == null
-                              ? null
-                              : () async {
-                                  await context.read<AppState>().api
-                                      .ajouterVisiteurCulte(_culteId!);
-                                  if (mounted) _refresh();
-                                },
-                        ),
-                      ]);
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  '${valeur ?? 0}',
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  libelle,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          );
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              compteur('Adultes', r['adultes']),
+                              compteur('Enfants', r['enfants']),
+                              compteur('Visiteurs', r['visiteurs']),
+                              compteur('Total', r['total']),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            icon: const Icon(
+                              Icons.person_add_outlined,
+                              size: 20,
+                            ),
+                            label: const Text('Visiteur'),
+                            onPressed:
+                                lectureSeule || _culteId == null
+                                    ? null
+                                    : () async {
+                                      await context
+                                          .read<AppState>()
+                                          .api
+                                          .ajouterVisiteurCulte(_culteId!);
+                                      if (mounted) _refresh();
+                                    },
+                          ),
+                        ],
+                      );
                     },
                   ),
                 const TitreSectionEsc(titre: 'Présences du culte'),
@@ -443,6 +489,34 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                     message: 'Choisissez un culte pour voir ses présences.',
                   )
                 else ...[
+                  FiltreDeroulantMaquette<String>(
+                    descripteur: DescripteurFiltreMaquette<String>(
+                      libelle: 'Filtrer',
+                      hintRecherche: 'Rechercher une présence',
+                      valeur: _filtrePresence,
+                      valeurParDefaut: 'tous',
+                      options: const [
+                        OptionFiltreMaquette<String>(
+                          valeur: 'tous',
+                          libelle: 'Tous',
+                        ),
+                        OptionFiltreMaquette<String>(
+                          valeur: 'present',
+                          libelle: 'Présents',
+                        ),
+                        OptionFiltreMaquette<String>(
+                          valeur: 'absent',
+                          libelle: 'Absents',
+                        ),
+                      ],
+                      onChanged:
+                          (v) => setState(() {
+                            _filtrePresence = v;
+                            _affichees = _page;
+                          }),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   RecherchePiluleEsc(
                     controller: _recherchePresenceController,
                     hint: 'Rechercher un présent',
@@ -472,13 +546,15 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                           toutes
                               .where(
                                 (p) =>
-                                    _requetePresence.isEmpty ||
-                                    (p.membreNom ?? '').toLowerCase().contains(
-                                      _requetePresence,
-                                    ) ||
-                                    p.memberId.toLowerCase().contains(
-                                      _requetePresence,
-                                    ),
+                                    (_filtrePresence == 'tous' ||
+                                        p.statut == _filtrePresence) &&
+                                    (_requetePresence.isEmpty ||
+                                        (p.membreNom ?? '')
+                                            .toLowerCase()
+                                            .contains(_requetePresence) ||
+                                        p.memberId.toLowerCase().contains(
+                                          _requetePresence,
+                                        )),
                               )
                               .toList();
                       if (items.isEmpty) {
@@ -499,25 +575,97 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                           for (final p in affichees)
                             ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.how_to_reg_outlined, size: 22),
-                              title: Text(p.membreNom ?? p.memberId,
-                                  maxLines: 1, overflow: TextOverflow.ellipsis),
-                              subtitle: Text(afficherDateTime(p.pointeAt)),
-                              trailing: PopupMenuButton<String>(
-                                icon: const Icon(Icons.more_vert, size: 22),
-                                onSelected: (v) async {
-                                  if (v == 'retirer') {
-                                    await context.read<AppState>().api
-                                        .retirerPresence(p.id);
-                                    if (mounted) _refresh();
-                                  }
-                                },
-                                itemBuilder: (context) => const [
-                                  PopupMenuItem(
-                                      value: 'retirer',
-                                      child: Text('Retirer la présence')),
-                                ],
+                              leading: const Icon(
+                                Icons.how_to_reg_outlined,
+                                size: 22,
                               ),
+                              title: Text(
+                                p.membreNom ?? p.memberId,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(afficherDateTime(p.pointeAt)),
+                              trailing:
+                                  lectureSeule
+                                      ? null
+                                      : PopupMenuButton<String>(
+                                        tooltip: 'Plus d’actions',
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.more_vert,
+                                          size: 22,
+                                        ),
+                                        onSelected: (v) async {
+                                          if (v == choixCorrigerErreur) {
+                                            final fait =
+                                                await ouvrirCorrectionErreur(
+                                                  context,
+                                                  entite:
+                                                      EntiteCorrection.presence,
+                                                  id: p.id,
+                                                  titre: 'Corriger la présence',
+                                                  champs: [
+                                                    ChampCorrection(
+                                                      cle: 'statut',
+                                                      label: 'Statut',
+                                                      valeur: p.statut,
+                                                      choix: const {
+                                                        'present': 'Présent',
+                                                        'absent': 'Absent',
+                                                        'excuse': 'Excusé',
+                                                      },
+                                                    ),
+                                                    ChampCorrection(
+                                                      cle: 'mode',
+                                                      label: 'Mode de pointage',
+                                                      valeur: p.mode,
+                                                      choix: const {
+                                                        'manuel': 'Manuel',
+                                                        'liste': 'Liste',
+                                                        'scan_qr': 'Scan QR',
+                                                      },
+                                                    ),
+                                                  ],
+                                                );
+                                            if (fait && mounted) _refresh();
+                                          } else if (v ==
+                                              choixHistoriqueCorrection) {
+                                            await ouvrirHistoriqueCorrection(
+                                              context,
+                                              entite: EntiteCorrection.presence,
+                                              id: p.id,
+                                              titre:
+                                                  'Historique de la présence',
+                                            );
+                                          } else if (v ==
+                                              choixSupprimerErreur) {
+                                            final fait =
+                                                await ouvrirSuppressionCorrection(
+                                                  context,
+                                                  entite:
+                                                      EntiteCorrection.presence,
+                                                  id: p.id,
+                                                  titre:
+                                                      'Supprimer la présence',
+                                                  message:
+                                                      'Supprimer la présence de '
+                                                      '${p.membreNom ?? 'ce membre'} '
+                                                      'pour ce culte ?',
+                                                );
+                                            if (fait && mounted) _refresh();
+                                          }
+                                        },
+                                        itemBuilder:
+                                            (context) => itemsCorrectionMenu(
+                                              admin:
+                                                  context
+                                                      .read<AppState>()
+                                                      .isAdmin,
+                                            ),
+                                      ),
                             ),
                           PaginationEsc(
                             affichees: affichees.length,
@@ -537,7 +685,9 @@ class _ContenuPresencesState extends State<ContenuPresences> {
           BoutonPrincipalBas(
             label: 'Pointer',
             onPressed:
-                _pointageEnCours
+                _pointageEnCours ||
+                        _culteId == null ||
+                        _matriculeController.text.trim().isEmpty
                     ? null
                     : () => _pointer(matricule: _matriculeController.text),
           ),

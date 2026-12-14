@@ -4,13 +4,17 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../models/contribution.dart';
+import '../models/corrections.dart';
 import '../models/finances.dart';
 import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../utils/plan_comptable_excel.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
@@ -871,6 +875,56 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
     }
   }
 
+  /// Lot 8 : corriger une erreur de dépense, motif obligatoire.
+  /// Payée, la caisse suit dans la même transaction côté serveur.
+  Future<void> _corrigerDepense(Depense d) async {
+    final fait = await ouvrirCorrectionErreur(
+      context,
+      entite: EntiteCorrection.depense,
+      id: d.id,
+      titre: 'Corriger la dépense',
+      champs: [
+        ChampCorrection(
+          cle: 'montant_fcfa',
+          label: 'Montant',
+          valeur: '${d.montantFcfa}',
+          nombre: true,
+        ),
+        ChampCorrection(cle: 'motif', label: 'Motif de la dépense', valeur: d.motif),
+        ChampCorrection(
+          cle: 'date_depense',
+          label: 'Date, AAAA-MM-JJ',
+          valeur: d.dateDepense ?? '',
+        ),
+        ChampCorrection(
+          cle: 'justificatif_ref',
+          label: 'Justificatif',
+          valeur: d.justificatifRef ?? '',
+        ),
+        ChampCorrection(
+          cle: 'fournisseur_beneficiaire',
+          label: 'Fournisseur',
+          valeur: d.fournisseurBeneficiaire ?? '',
+        ),
+      ],
+    );
+    if (fait && mounted) _refresh();
+  }
+
+  Future<void> _supprimerDepense(Depense d) async {
+    final fait = await ouvrirSuppressionCorrection(
+      context,
+      entite: EntiteCorrection.depense,
+      id: d.id,
+      titre: 'Supprimer la dépense',
+      message:
+          'Supprimer définitivement la dépense « ${d.motif} » ? '
+          '${d.statut == 'payee' ? 'La caisse est corrigée. ' : ''}'
+          'L’historique reste visible par l’admin.',
+    );
+    if (fait && mounted) _refresh();
+  }
+
   String _depenseLabel(String statut) {
     return switch (statut) {
       'soumise' => 'Soumise',
@@ -948,10 +1002,22 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   onTap: () => Navigator.of(sheetContext).pop('payee'),
                 ),
               LignePlateEsc(
+                icone: 'pencil',
+                titre: 'Corriger',
+                onTap: () => Navigator.of(sheetContext).pop(choixCorrigerErreur),
+              ),
+              if (state.isAdmin)
+                LignePlateEsc(
+                  icone: 'clock',
+                  titre: 'Historique',
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(choixHistoriqueCorrection),
+                ),
+              LignePlateEsc(
                 icone: 'x',
-                titre: 'Supprimer la dépense',
+                titre: 'Supprimer',
                 separateur: false,
-                onTap: () => Navigator.of(sheetContext).pop('supprimer'),
+                onTap: () => Navigator.of(sheetContext).pop(choixSupprimerErreur),
               ),
             ],
           ],
@@ -959,11 +1025,17 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
       },
     );
     if (!mounted || choix == null) return;
-    if (choix == 'supprimer') {
-      await _supprimer(
-        'Supprimer définitivement la dépense « ${d.motif} » ?',
-        () => context.read<AppState>().api.deleteDepense(d.id),
+    if (choix == choixCorrigerErreur) {
+      await _corrigerDepense(d);
+    } else if (choix == choixHistoriqueCorrection) {
+      await ouvrirHistoriqueCorrection(
+        context,
+        entite: EntiteCorrection.depense,
+        id: d.id,
+        titre: 'Historique de la dépense',
       );
+    } else if (choix == choixSupprimerErreur) {
+      await _supprimerDepense(d);
     } else {
       await _setDepenseStatut(d, choix);
     }
@@ -1099,19 +1171,50 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
               else ...[
                 CompteLignesEsc(texte: pluriel(depenses.length, 'dépense')),
                 for (final dep in affichees)
-                  LigneValeurEsc(
-                    icone: 'receipt',
-                    titre: dep.motif,
-                    sousTitre: [
-                      dep.reference ?? 'Sans référence',
-                      afficherDate(dep.dateDepense),
-                      if (dep.justificatifRef != null)
-                        'Justificatif ${dep.justificatifRef}',
-                    ].join(' · '),
-                    valeur: formatMontant(dep.montantFcfa, state.devise),
-                    statut: _depenseLabel(dep.statut),
-                    statutAlerte: dep.statut == 'refusee',
-                    onTap: () => _ouvrirDepense(dep, d),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: LigneValeurEsc(
+                          icone: 'receipt',
+                          titre: dep.motif,
+                          sousTitre: [
+                            dep.reference ?? 'Sans référence',
+                            afficherDate(dep.dateDepense),
+                            if (dep.justificatifRef != null)
+                              'Justificatif ${dep.justificatifRef}',
+                          ].join(' · '),
+                          valeur: formatMontant(dep.montantFcfa, state.devise),
+                          statut: _depenseLabel(dep.statut),
+                          statutAlerte: dep.statut == 'refusee',
+                          onTap: () => _ouvrirDepense(dep, d),
+                        ),
+                      ),
+                      if (gestion)
+                        PopupMenuButton<String>(
+                          tooltip: 'Plus d’actions',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          icon: const Icon(Icons.more_vert, size: 22),
+                          onSelected: (choix) async {
+                            if (choix == choixCorrigerErreur) {
+                              await _corrigerDepense(dep);
+                            } else if (choix == choixHistoriqueCorrection) {
+                              await ouvrirHistoriqueCorrection(
+                                context,
+                                entite: EntiteCorrection.depense,
+                                id: dep.id,
+                                titre: 'Historique de la dépense',
+                              );
+                            } else if (choix == choixSupprimerErreur) {
+                              await _supprimerDepense(dep);
+                            }
+                          },
+                          itemBuilder: (_) =>
+                              itemsCorrectionMenu(admin: state.isAdmin),
+                        ),
+                    ],
                   ),
                 PaginationEsc(
                   affichees: affichees.length,
@@ -1443,10 +1546,18 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
     final state = context.watch<AppState>();
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('Rapport financier')),
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Rapport financier'),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
+          const TitreSectionEsc(titre: 'Modèle de rapport'),
+          RapportVerrouilleMaquette(paysIso: state.church?.paysIso),
+          const SizedBox(height: 16),
           TextField(
             controller: _anneeController,
             keyboardType: TextInputType.number,

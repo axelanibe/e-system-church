@@ -20,11 +20,13 @@ import '../models/enfants.dart';
 import '../models/ecole_biblique.dart';
 import '../models/fidele.dart';
 import '../models/confiance.dart';
+import '../models/corrections.dart';
 import '../models/depot_sycebnl.dart';
 import '../models/finances.dart';
 import '../models/frequentation.dart';
 import '../models/gouvernance.dart';
 import '../models/identite.dart';
+import '../models/enseignement_audio.dart';
 import '../models/medias.dart';
 import '../models/member.dart';
 import '../models/membres_complement.dart';
@@ -98,6 +100,9 @@ abstract class ApiService {
     // création de l'église, comme dans Mon église.
     String? logoBase64,
     String? logoFilename,
+    // Pack capacité enseignements optionnel, 5, 10 ou 25 Go.
+    // Commande en attente, total figé au paiement seulement.
+    int? packCapaciteGo,
   });
 
   Future<MeResult> me();
@@ -165,7 +170,11 @@ abstract class ApiService {
   });
 
   /// Mon profil fidèle (`GET /moi`) : utilisateur, église, rôle, membre lié.
-  Future<Map<String, dynamic>> creerInvitationGroupe({required String typeGroupe, required String nomGroupe, String? groupeId});
+  Future<Map<String, dynamic>> creerInvitationGroupe({
+    required String typeGroupe,
+    required String nomGroupe,
+    String? groupeId,
+  });
   Future<Map<String, dynamic>> resoudreInvitationGroupe(String code);
 
   Future<FideleProfil> getMoi();
@@ -178,6 +187,8 @@ abstract class ApiService {
     String? fullName,
     String? email,
     String? phone,
+    String? birthDate,
+    bool? anneeNaissanceVisible,
   });
 
   /// Supprime mon compte (`DELETE /moi/compte`, lot 7), confirmation
@@ -293,8 +304,32 @@ abstract class ApiService {
   /// église mère, ou la couverture par la mère si je suis une annexe.
   Future<Abonnement> getMonAbonnement();
   Future<List<Map<String, dynamic>>> getFacturesAbonnement();
+  Future<Map<String, dynamic>> getOffrirAbonnementMere();
+  Future<Map<String, dynamic>> annulerAbonnement({String? motif});
+  Future<Map<String, dynamic>> supportAbonnement({
+    required String sujet,
+    required String message,
+  });
+  Future<Map<String, dynamic>> getCartesPaiement();
+  Future<Map<String, dynamic>> ajouterCartePaiement();
+  Future<Map<String, dynamic>> synchroniserCartesPaiement();
+  Future<void> supprimerCartePaiement(String id);
+  Future<Map<String, dynamic>> offrirAbonnementMere({
+    required int dureeAnnees,
+    double? montantDevise,
+    double? tauxChange,
+    String? tauxDate,
+    String? tauxSource,
+  });
   Future<List<Map<String, dynamic>>> getCodesPromoPlateforme();
-  Future<Map<String, dynamic>> creerCodePromoPlateforme({required String code, required String typeReduction, required int valeur, required String dateFin, int? utilisationsMax});
+  Future<List<Map<String, dynamic>>> getFacturesPlateforme();
+  Future<Map<String, dynamic>> creerCodePromoPlateforme({
+    required String code,
+    required String typeReduction,
+    required int valeur,
+    required String dateFin,
+    int? utilisationsMax,
+  });
   Future<void> setCodePromoActif(String id, bool actif);
 
   /// Valider un code promo pour la durée choisie (tranche P3) : la
@@ -384,9 +419,16 @@ abstract class ApiService {
   Future<Rattachement> requestRattachement({
     required String parentCode,
     String? codeTutelle,
+    String? message,
   });
 
-  Future<void> decideRattachement(String id, {required bool accept});
+  Future<void> decideRattachement(
+    String id, {
+    required bool accept,
+    String? motif,
+  });
+
+  Future<void> annulerRattachement(String id);
 
   // -- Annexes et codes de tutelle (migration 009) -------------------------
   // La mère voit ses annexes sans changer d'église ; les codes de tutelle
@@ -498,8 +540,15 @@ abstract class ApiService {
   });
 
   Future<void> deleteMember(String id);
-  Future<String> televerserPhotoMembre(String id, {required Uint8List bytes, required String filename});
-  Future<String> televerserMaPhoto({required Uint8List bytes, required String filename});
+  Future<String> televerserPhotoMembre(
+    String id, {
+    required Uint8List bytes,
+    required String filename,
+  });
+  Future<String> televerserMaPhoto({
+    required Uint8List bytes,
+    required String filename,
+  });
 
   /// Anniversaires proches (`GET /membres/anniversaires`) : la liste
   /// seulement, aucun message envoyé (tranche T4).
@@ -1072,17 +1121,42 @@ abstract class ApiService {
   // `jour` en AAAA-MM-JJ ; sans jour, le jour courant de l'église.
   Future<ChainePriereJour> getChainePriere({String? jour});
 
-  Future<void> prendreCreneauPriere({required int heure, int minute = 0, String? jour, int? rappelMinutes});
+  Future<void> prendreCreneauPriere({
+    required int heure,
+    int minute = 0,
+    String? jour,
+    int? rappelMinutes,
+  });
 
-  Future<void> libererCreneauPriere({required int heure, int minute = 0, String? jour});
+  Future<void> libererCreneauPriere({
+    required int heure,
+    int minute = 0,
+    String? jour,
+  });
 
-  Future<void> deplacerCreneauPriere({required int nouvelleHeure, int nouvelleMinute = 0, String? jour});
+  Future<void> deplacerCreneauPriere({
+    required int nouvelleHeure,
+    int nouvelleMinute = 0,
+    String? jour,
+  });
 
   Future<void> setRappelChainePriere({String? jour, int? rappelMinutes});
 
-  Future<List<ProgrammeChainePriere>> getProgrammesChainePriere({required String debut, required String fin});
+  Future<List<ProgrammeChainePriere>> getProgrammesChainePriere({
+    required String debut,
+    required String fin,
+  });
 
-  Future<void> creerProgrammeChainePriere({required String theme, String? but, required String dateDebut, required String dateFin, required int heureDebut, required int heureFin, required int dureeMinutes, required bool publie});
+  Future<void> creerProgrammeChainePriere({
+    required String theme,
+    String? but,
+    required String dateDebut,
+    required String dateFin,
+    required int heureDebut,
+    required int heureFin,
+    required int dureeMinutes,
+    required bool publie,
+  });
 
   Future<void> setProgrammeChainePublie(String id, bool publie);
 
@@ -1262,6 +1336,48 @@ abstract class ApiService {
   });
 
   Future<List<CheckinEnfant>> getCheckinsEnfantsJour({String? salle});
+
+  // -- Enseignements audio (lot 9) -------------------------------------------
+  /// Liste des enseignements audio de l'église, avec le quota de
+  /// stockage. Le membre ne reçoit que les publiés. L'admin et le
+  /// responsable voient aussi la file en attente et les retirés.
+  Future<EnseignementsAudioPage> getEnseignementsAudio();
+
+  /// Publie un enseignement audio. Admin et responsable de culte.
+  /// Le fichier part en base64, 50 Mo maximum, MP3, M4A, OGG, WAV.
+  Future<EnseignementAudio> publierEnseignementAudio({
+    required String titre,
+    required String datePredication,
+    String? orateur,
+    int? dureeSecondes,
+    required String audioBase64,
+  });
+
+  /// Modération, admin seul. Statut publie ou retire.
+  Future<EnseignementAudio> modererEnseignementAudio(
+    String id,
+    String statut,
+  );
+
+  /// Suppression définitive, admin seul. Fichier et ligne retirés.
+  Future<void> supprimerEnseignementAudio(String id);
+
+  /// Limite d'espace d'une annexe, admin de la mère seul.
+  /// Limite null, limite retirée. Retourne l'espace du pool.
+  Future<QuotaAudio> poserLimiteAnnexeAudio(
+    String churchId,
+    int? limiteOctets,
+  );
+
+  /// Commande un pack d'espace, admin de la mère, au moment du
+  /// paiement. Retourne la commande en attente de paiement.
+  Future<PackEnAttente> commanderPackAudio(int tailleGo);
+
+  /// Adresse d'écoute relayée par le serveur, jeton joint.
+  String urlAudioEnseignement(EnseignementAudio enseignement);
+
+  /// Adresse de téléchargement du fichier, jeton joint.
+  String urlTelechargementEnseignement(EnseignementAudio enseignement);
 
   // -- Médias et enseignements (module 9) ------------------------------------
   Future<List<Predication>> getPredications();
@@ -1578,7 +1694,12 @@ abstract class ApiService {
   Future<List<BienPatrimoine>> getBiensPatrimoine({String? categorie});
 
   Future<List<Equipement>> getEquipements({String? etat, String? departement});
-  Future<Equipement> createEquipement({required String nom, required String departement, String? partie, int quantite = 1});
+  Future<Equipement> createEquipement({
+    required String nom,
+    required String departement,
+    String? partie,
+    int quantite = 1,
+  });
   Future<void> setEquipementEtat(String id, String etat);
 
   Future<BienPatrimoine> createBienPatrimoine({
@@ -1777,6 +1898,32 @@ abstract class ApiService {
   Future<RoleEglise> setRole(String userId, String role);
 
   Future<List<AuditEntree>> getAudit({String? action, String? userId});
+
+  // -- Lot 8, correction des erreurs par l'église -------------------------
+  /// Corrige une erreur, motif obligatoire. Entités : membre,
+  /// contribution, depense, presence, acte, activite. L'acte passe par
+  /// [corrigerAttestation], déjà en place.
+  Future<void> corrigerEntite(
+    String entite,
+    String id, {
+    required String motif,
+    required Map<String, dynamic> champs,
+  });
+
+  /// Supprime une erreur, motif et confirmation obligatoires.
+  /// Acte et contribution confirmée : annulation, numéro gardé.
+  Future<void> supprimerEntiteCorrigeable(
+    String entite,
+    String id, {
+    required String motif,
+  });
+
+  /// Historique avant après, motif, auteur et date. Admin seulement,
+  /// église de la session seulement.
+  Future<List<HistoriqueCorrection>> getHistoriqueCorrection(
+    String entite,
+    String id,
+  );
 
   // -- Présentation et identité de l'église (module 13) ----------------------
   Future<ProfilEglise> getPresentation(String code);

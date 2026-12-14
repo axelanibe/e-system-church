@@ -11,6 +11,7 @@ import '../config/app_theme.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Tranche A — Import des listes de fidèles (admin de l'église seulement).
 /// 1) Télécharger le modèle CSV (ou choisir son propre fichier CSV / XLSX).
@@ -307,7 +308,7 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Importer des fidèles')),
+      appBar: const AppBarMaquette(title: Text('Importer des fidèles')),
       body:
           _enCours
               ? const AppLoading()

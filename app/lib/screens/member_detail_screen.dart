@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../models/corrections.dart';
 import '../models/frequentation.dart';
 import '../models/member.dart';
 import '../models/membres_complement.dart';
@@ -9,11 +10,13 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'member_form_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Fiche membre, lot 3. Liste plate, marges de 20 px, départements
 /// en pastilles, ajout à un département depuis la fiche, carte du
@@ -90,20 +93,71 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
     }
   }
 
-  Future<void> _deleteMember() async {
-    final confirme = await confirmDelete(
+  /// Lot 8 : corriger une erreur de fiche, motif obligatoire,
+  /// avant après dans l'historique admin.
+  Future<void> _corrigerErreur() async {
+    final fait = await ouvrirCorrectionErreur(
       context,
-      'Supprimer définitivement le membre « ${_member.fullName} » (${_member.matricule}) ?',
+      entite: EntiteCorrection.membre,
+      id: _member.id,
+      titre: 'Corriger le membre',
+      champs: [
+        ChampCorrection(
+          cle: 'full_name',
+          label: 'Nom',
+          valeur: _member.fullName,
+        ),
+        ChampCorrection(
+          cle: 'phone',
+          label: 'Téléphone',
+          valeur: _member.phone ?? '',
+        ),
+        ChampCorrection(
+          cle: 'email',
+          label: 'Courriel',
+          valeur: _member.email ?? '',
+        ),
+        ChampCorrection(
+          cle: 'birth_date',
+          label: 'Date de naissance, AAAA-MM-JJ',
+          valeur: _member.birthDate ?? '',
+        ),
+        ChampCorrection(
+          cle: 'department',
+          label: 'Département',
+          valeur: _member.department ?? '',
+        ),
+        ChampCorrection(
+          cle: 'fonction',
+          label: 'Fonction',
+          valeur: _member.fonction ?? '',
+        ),
+        ChampCorrection(
+          cle: 'cell_group',
+          label: 'Cellule',
+          valeur: _member.cellGroup ?? '',
+        ),
+      ],
     );
-    if (!confirme || !mounted) return;
-    try {
-      await context.read<AppState>().api.deleteMember(_member.id);
-      if (!mounted) return;
-      showSuccess(context, 'Membre supprimé.');
-      Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) showApiError(context, e);
+    if (fait && mounted) {
+      await _reloadMember();
+      _refresh();
     }
+  }
+
+  /// Lot 8 : suppression avec motif et confirmation obligatoires.
+  Future<void> _deleteMember() async {
+    final fait = await ouvrirSuppressionCorrection(
+      context,
+      entite: EntiteCorrection.membre,
+      id: _member.id,
+      titre: 'Supprimer le membre',
+      message:
+          'Supprimer définitivement le membre « ${_member.fullName} » '
+          '(${_member.matricule}) ? Son historique de correction reste '
+          'visible par l’admin.',
+    );
+    if (fait && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _changerStatut() async {
@@ -351,24 +405,27 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
         ),
       );
     }
+    // Fiche modifiable par l'admin de son église seulement.
+    // Le membre modifie son profil personnel dans ses réglages.
+    // Isolation église côté serveur, church_id de session.
+    final etat = context.watch<AppState>();
     final peutModifier =
-        !widget.lectureSeule && !context.watch<AppState>().lectureSeule;
+        !widget.lectureSeule && !etat.lectureSeule && etat.isAdmin;
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(
-        title: NomUneLigne(
-          texte: _member.fullName,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-            color: PaletteEsc.texte,
-          ),
-        ),
+      appBar: AppBarMaquette(
         actions: [
+          if (peutModifier) ...[
+            BoutonRondGris(
+              icone: 'pencil',
+              tooltip: 'Modifier',
+              onPressed: _modifier,
+            ),
+            const SizedBox(width: 6),
+          ],
           if (peutModifier)
             Padding(
-              padding: const EdgeInsets.only(right: 20),
+              padding: const EdgeInsets.only(right: 14),
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
                 icon: const IgnorePointer(
@@ -376,33 +433,44 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                 ),
                 onSelected: (choix) {
                   switch (choix) {
+                    case choixCorrigerErreur:
+                      _corrigerErreur();
+                    case choixHistoriqueCorrection:
+                      ouvrirHistoriqueCorrection(
+                        context,
+                        entite: EntiteCorrection.membre,
+                        id: _member.id,
+                        titre: 'Historique du membre',
+                      );
+                    case choixSupprimerErreur:
+                      _deleteMember();
                     case 'statut':
                       _changerStatut();
                     case 'bapteme':
                       _ajouterBapteme();
                     case 'dates':
                       _modifierDatesParcours();
-                    case 'supprimer':
-                      _deleteMember();
                   }
                 },
                 itemBuilder:
-                    (context) => const [
-                      PopupMenuItem(
+                    (context) => [
+                      ...itemsCorrectionMenu(
+                        admin: context.read<AppState>().isAdmin,
+                      ),
+                      const PopupMenuItem(
                         value: 'statut',
+                        height: 44,
                         child: Text('Changer de statut'),
                       ),
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'bapteme',
+                        height: 44,
                         child: Text('Ajouter un baptême'),
                       ),
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'dates',
+                        height: 44,
                         child: Text('Modifier les dates du parcours'),
-                      ),
-                      PopupMenuItem(
-                        value: 'supprimer',
-                        child: Text('Supprimer le membre'),
                       ),
                     ],
               ),
@@ -410,41 +478,36 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         children: [
-          Row(
+          Column(
             children: [
-              AvatarMembreEsc(membre: _member, rayon: 32),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    NomUneLigne(
-                      texte: _member.fullName,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        _member.fonctionAffichee,
-                        _member.statutAffiche,
-                        _member.matricule,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ],
+              AvatarMembreEsc(membre: _member, rayon: 40),
+              const SizedBox(height: 10),
+              NomUneLigne(
+                texte: _member.fullName,
+                alignment: Alignment.center,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: PaletteEsc.texte,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  _member.fonctionAffichee,
+                  _member.statutAffiche,
+                  _member.matricule,
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
                 ),
               ),
             ],
@@ -452,7 +515,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
           const SizedBox(height: 16),
           LignePlateEsc(
             icone: 'id-card',
-            titre: 'Carte du membre',
+            titre: 'Membre',
             sousTitre: 'Voir la carte et son code QR',
             onTap: () {
               Navigator.of(context).push(
@@ -460,7 +523,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                   builder:
                       (_) => Scaffold(
                         backgroundColor: PaletteEsc.blanc,
-                        appBar: AppBar(title: const Text('Carte du membre')),
+                        appBar: const AppBarMaquette(title: Text('Membre')),
                         body: MemberDetailScreen(
                           member: _member,
                           lectureSeule: true,
@@ -471,17 +534,6 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
               );
             },
           ),
-          if (_member.photoUrl == null || _member.birthDate == null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.person_add_alt_outlined, size: 22),
-              title: const Text('Compléter le profil'),
-              subtitle: Text(_member.photoUrl == null && _member.birthDate == null
-                  ? 'Photo et date de naissance manquantes, facultatif'
-                  : _member.photoUrl == null
-                      ? 'Photo manquante, facultatif'
-                      : 'Date de naissance manquante, facultatif'),
-            ),
           const TitreSectionEsc(titre: 'Informations'),
           _ligneInfo('Matricule', _member.matricule),
           _ligneInfo('Téléphone', _member.phone),
@@ -665,10 +717,6 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar:
-          peutModifier
-              ? BoutonPrincipalBas(label: 'Modifier', onPressed: _modifier)
-              : null,
     );
   }
 

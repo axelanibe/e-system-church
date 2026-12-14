@@ -3,19 +3,28 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/devise_verrouillee_maquette.dart';
 import '../models/abonnement.dart';
 import '../services/api_service.dart';
+import '../services/taux_change.dart';
+import '../utils/devise_abonnement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import 'offrir_abonnement_screen.dart';
 
 /// Mon abonnement (tranche P3) : abonnement annuel de l'église mère,
 /// 200 000 FCFA par an, couvrant l'église mère et toutes ses annexes.
 /// Textes repris mot pour mot de la projection validée par Axel le
 /// 12 novembre 2026. Aucune date d'expiration, aucun code promo ni
 /// moyen de paiement inventé : l'expiration affiche « À compléter »
-/// tant qu'elle n'est pas renseignée, et le moyen de paiement n'est
-/// pas encore décidé.
+/// tant qu'elle n'est pas renseignée. Devise verrouillée par le
+/// pays d'inscription, aucun choix libre. Prix de base en FCFA,
+/// conversion au taux du jour du paiement, total figé sur la
+/// facture dans la devise du pays, montant PayPal en CAD. Sans
+/// taux du jour fourni par le serveur, aucun montant converti
+/// n'est inventé ni affiché.
 class AbonnementScreen extends StatefulWidget {
   /// Vrai pour prévisualiser la vue d'une annexe depuis l'écran mère.
   final bool vueAnnexe;
@@ -33,10 +42,38 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   ValidationCodePromo? _promoValidee;
   bool _envoiPromo = false;
 
+  /// Devise verrouillée au pays d'inscription, taux du jour figé
+  /// à l'ouverture. Le total paiement utilise ce taux figé.
+  String _devise = 'FCFA';
+  TauxChange? _tauxFige;
+  bool _tauxCharge = false;
+
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getMonAbonnement();
+    final church = context.read<AppState>().church;
+    _devise = deviseVerrouillee(
+      paysIso: church?.paysIso,
+      deviseStockee: church?.devise,
+    );
+    if (estFcfa(_devise)) {
+      _tauxCharge = true;
+    } else {
+      TauxChangeService()
+          .tauxDuJour(
+            codeBase: codeIsoDevise('FCFA', paysIso: church?.paysIso),
+            codeCible: codeIsoDevise(_devise, paysIso: church?.paysIso),
+          )
+          .then((taux) {
+            if (mounted) {
+              setState(() {
+                _tauxFige = taux;
+                _tauxCharge = true;
+              });
+            }
+          });
+    }
   }
 
   @override
@@ -94,80 +131,98 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Abonnement'),
-        ),
+        appBar: const AppBarMaquette(title: Text('Abonnement')),
         body: DefaultTabController(
           length: 2,
-          child: Column(children: [
-            const TabBar(tabs: [Tab(text: 'Plan'), Tab(text: 'Factures')]),
-            Expanded(child: TabBarView(children: [
-              FutureBuilder<Abonnement>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError || !snapshot.hasData) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+          child: Column(
+            children: [
+              const TabBar(
+                tabs: [
+                  Tab(text: 'Plan'),
+                  Tab(text: 'Factures'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
                   children: [
-                    const Text('Impossible de charger l’abonnement.'),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _refresh,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: PaletteAdmin.or,
-                        foregroundColor: PaletteAdmin.violet,
-                      ),
-                      child: const Text(
-                        'Réessayer',
-                        style: TextStyle(fontSize: 13.5),
-                      ),
+                    FutureBuilder<Abonnement>(
+                      future: _future,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (snapshot.hasError || !snapshot.hasData) {
+                          return Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Impossible de charger l’abonnement.',
+                                ),
+                                const SizedBox(height: 12),
+                                FilledButton(
+                                  onPressed: _refresh,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: PaletteAdmin.or,
+                                    foregroundColor: PaletteAdmin.violet,
+                                  ),
+                                  child: const Text(
+                                    'Réessayer',
+                                    style: TextStyle(fontSize: 13.5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        final abonnement = snapshot.data!;
+                        final vueAnnexe =
+                            widget.vueAnnexe || abonnement.estAnnexe;
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: vueAnnexe
+                                  ? _VueAnnexe(
+                                      egliseMereNom: abonnement.egliseMereNom,
+                                    )
+                                  : _VueMere(
+                                      abonnement: abonnement,
+                                      dureeAnnees: _dureeAnnees,
+                                      totalAffiche: _totalAffiche,
+                                      promoValidee: _promoValidee,
+                                      codePromo: _codePromo,
+                                      envoiPromo: _envoiPromo,
+                                      onDuree: (duree) => setState(() {
+                                        _dureeAnnees = duree;
+                                        _promoValidee = null;
+                                      }),
+                                      onAppliquer: _appliquerCodePromo,
+                                      onRetirerPromo: () => setState(() {
+                                        _promoValidee = null;
+                                        _codePromo.clear();
+                                      }),
+                                      onRenouveler: _renouveler,
+                                      estMere: estMere,
+                                      devise: _devise,
+                                      tauxFige: _tauxFige,
+                                      tauxCharge: _tauxCharge,
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
+                    const _FacturesAbonnement(),
                   ],
                 ),
-              );
-            }
-            final abonnement = snapshot.data!;
-            final vueAnnexe = widget.vueAnnexe || abonnement.estAnnexe;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child:
-                      vueAnnexe
-                          ? _VueAnnexe(egliseMereNom: abonnement.egliseMereNom)
-                          : _VueMere(
-                            abonnement: abonnement,
-                            dureeAnnees: _dureeAnnees,
-                            totalAffiche: _totalAffiche,
-                            promoValidee: _promoValidee,
-                            codePromo: _codePromo,
-                            envoiPromo: _envoiPromo,
-                            onDuree:
-                                (duree) => setState(() {
-                                  _dureeAnnees = duree;
-                                  _promoValidee = null;
-                                }),
-                            onAppliquer: _appliquerCodePromo,
-                            onRetirerPromo: () => setState(() {
-                              _promoValidee = null;
-                              _codePromo.clear();
-                            }),
-                            onRenouveler: _renouveler,
-                            estMere: estMere,
-                          ),
-                ),
               ),
-            );
-          },
-              ),
-              const _FacturesAbonnement(),
-            ])),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -187,24 +242,54 @@ class _FacturesAbonnement extends StatelessWidget {
         final factures = snap.data ?? const [];
         if (factures.isEmpty) {
           return const EmptyState(
-              icon: Icons.receipt_long_outlined, message: 'Aucune facture.');
+            icon: Icons.receipt_long_outlined,
+            message: 'Aucune facture.',
+          );
         }
+        final paysIso = context.read<AppState>().church?.paysIso;
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: [
-            for (final f in factures)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.receipt_long_outlined, size: 22),
-                title: Text('${f['numero']}'),
-                subtitle: Text('${f['duree_annees']} an(s) · ${f['statut']}'),
-                trailing: Text(formatFcfa((f['montant_fcfa'] as num).toInt())),
-              ),
-          ],
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
+          children: [for (final f in factures) _ligneFacture(f, paysIso)],
         );
       },
     );
   }
+}
+
+/// Facture en devise du pays, total figé au paiement. Le montant
+/// CAD PayPal s'affiche quand il est gravé sur la facture. Une
+/// ancienne facture sans total figé garde son montant FCFA réel,
+/// jamais réétiqueté dans une autre devise.
+Widget _ligneFacture(Map<String, dynamic> f, String? paysIso) {
+  final prix = PrixAbonnementMaquette.depuisFacture(f, paysIsoRepli: paysIso);
+  // Champs serveur lot 3, montant_devise et montant_recu_cad.
+  // Champs maquette lot 2 acceptés en repli, total_devise et
+  // montant_cad_paypal. Un seul affichage, total figé réel.
+  final totalFige = ((f['montant_devise'] ?? f['total_devise']) as num?)
+      ?.toDouble();
+  final cad = ((f['montant_recu_cad'] ?? f['montant_cad_paypal']) as num?)
+      ?.toDouble();
+  final deviseCode =
+      (f['devise'] as String?) ??
+      (f['devise_pays'] as String?) ??
+      prix?.devise.code;
+  final montant = totalFige != null && deviseCode != null
+      ? formatMontantDeviseMaquette(totalFige, deviseCode)
+      : formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt());
+  final details = <String>[
+    '${f['duree_annees']} an(s)',
+    '${f['statut']}',
+    if (totalFige != null)
+      'Base ${formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt())}',
+    if (cad != null) 'Reçu PayPal : ${formatMontantDeviseMaquette(cad, 'CAD')}',
+  ];
+  return ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.receipt_long_outlined, size: 22),
+    title: Text('${f['numero']}'),
+    subtitle: Text(details.join(' · ')),
+    trailing: Text(montant),
+  );
 }
 
 /// Vue église mère : plan, durée, code promo, encadré Important,
@@ -221,6 +306,9 @@ class _VueMere extends StatelessWidget {
   final VoidCallback onRetirerPromo;
   final VoidCallback onRenouveler;
   final bool estMere;
+  final String devise;
+  final TauxChange? tauxFige;
+  final bool tauxCharge;
 
   const _VueMere({
     required this.abonnement,
@@ -234,13 +322,40 @@ class _VueMere extends StatelessWidget {
     required this.onRetirerPromo,
     required this.onRenouveler,
     required this.estMere,
+    required this.devise,
+    required this.tauxFige,
+    required this.tauxCharge,
   });
+
+  /// Prix affiché en devise verrouillée si taux réel figé.
+  /// Sans taux, FCFA seul, aucun montant inventé.
+  String prixAffiche(int montantFcfa) {
+    final taux = tauxFige;
+    if (estFcfa(devise) || taux == null) return formatFcfa(montantFcfa);
+    return formatMontantDevise(convertirFcfa(montantFcfa, taux.taux), devise);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final devisePays = state.deviseVerrouillee;
+    // Prix selon la monnaie du pays, méthode prixAffiche ci-dessus.
+    // Taux du jour réel figé à l'ouverture, aucun taux inventé.
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        DeviseVerrouilleeLigneMaquette(paysIso: state.church?.paysIso),
+        const SizedBox(height: 12),
+        if (devisePays != null && !devisePays.estFcfa) ...[
+          Text(
+            'Prix converti en ${devisePays.code} au taux du jour du paiement. '
+            'Total figé sur la facture en ${devisePays.code}. '
+            'Paiement PayPal en CAD au taux du jour.',
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (abonnement.lectureSeule) ...[
           const SizedBox(height: 12),
           Container(
@@ -268,7 +383,7 @@ class _VueMere extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${formatFcfa(abonnement.montantFcfa)} par an. '
+                  '${prixAffiche(abonnement.montantFcfa)} par an. '
                   'Il couvre l’église mère et toutes ses annexes.',
                   style: const TextStyle(fontSize: 13),
                 ),
@@ -330,94 +445,87 @@ class _VueMere extends StatelessWidget {
                 // écran 13) : la carte choisie est violette, prix
                 // en or, les autres sont blanches à bordure.
                 Column(
-                  children:
-                      [1, 3, 10].map((duree) {
-                        final tarif = tarifsAbonnement[duree]!;
-                        final ancien = ancienTarifAbonnement(duree);
-                        final selectionnee = duree == dureeAnnees;
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: InkWell(
-                            onTap: () => onDuree(duree),
+                  children: [1, 3, 10].map((duree) {
+                    final tarif = tarifsAbonnement[duree]!;
+                    final ancien = ancienTarifAbonnement(duree);
+                    final selectionnee = duree == dureeAnnees;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: InkWell(
+                        onTap: () => onDuree(duree),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            // Carte choisie violette #2D0A5E
+                            // (restes web21), prix en or.
+                            color: selectionnee
+                                ? PaletteAdmin.violet
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 13,
-                                vertical: 12,
+                            border: selectionnee
+                                ? null
+                                : Border.all(color: PaletteAdmin.bordure),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '$duree ${duree == 1 ? 'an' : 'ans'}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: selectionnee
+                                      ? Colors.white
+                                      : PaletteAdmin.violet,
+                                ),
                               ),
-                              decoration: BoxDecoration(
-                                // Carte choisie violette #2D0A5E
-                                // (restes web21), prix en or.
-                                color:
-                                    selectionnee
-                                        ? PaletteAdmin.violet
-                                        : Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border:
-                                    selectionnee
-                                        ? null
-                                        : Border.all(
-                                          color: PaletteAdmin.bordure,
-                                        ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '$duree ${duree == 1 ? 'an' : 'ans'}',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color:
-                                          selectionnee
-                                              ? Colors.white
-                                              : PaletteAdmin.violet,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      prixAffiche(tarif),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: selectionnee
+                                            ? PaletteAdmin.or
+                                            : PaletteAdmin.violet,
+                                      ),
                                     ),
-                                  ),
-                                  Expanded(child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
+                                    if (ancien != null)
                                       Text(
-                                        formatFcfa(tarif),
+                                        'au lieu de ${prixAffiche(ancien)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                          color:
-                                              selectionnee
-                                                  ? PaletteAdmin.or
-                                                  : PaletteAdmin.violet,
+                                          fontSize: 11.5,
+                                          color: selectionnee
+                                              ? PaletteEsc.surface
+                                              : PaletteAdmin.texteAttenue,
+                                          decoration:
+                                              TextDecoration.lineThrough,
                                         ),
                                       ),
-                                      if (ancien != null)
-                                        Text(
-                                          'au lieu de ${formatFcfa(ancien)}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color:
-                                                selectionnee
-                                                    ? PaletteEsc.surface
-                                                    : PaletteAdmin.texteAttenue,
-                                            decoration:
-                                                TextDecoration.lineThrough,
-                                          ),
-                                        ),
-                                    ],
-                                  )),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        );
-                      }).toList(),
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
                 const Divider(),
                 Text(
-                  'Total pour $dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'} : ${formatFcfa(totalAffiche)}',
+                  'Total pour $dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'} : ${prixAffiche(totalAffiche)}',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -427,6 +535,17 @@ class _VueMere extends StatelessWidget {
                 const Text(
                   'La remise de durée est déjà incluse dans le total affiché.',
                   style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  estFcfa(devise)
+                      ? 'Devise verrouillée au pays d’inscription : FCFA.'
+                      : !tauxCharge
+                      ? 'Devise verrouillée au pays d’inscription : $devise. Taux du jour en cours.'
+                      : tauxFige == null
+                      ? 'Devise verrouillée au pays d’inscription : $devise. Taux du jour indisponible, prix en FCFA, aucun taux inventé.'
+                      : 'Devise verrouillée au pays d’inscription : $devise. Taux du jour figé, source ${tauxFige!.source}, ${tauxFige!.dateTaux}. Base ${formatFcfa(totalAffiche)}.',
+                  style: const TextStyle(fontSize: 12),
                 ),
               ],
             ),
@@ -484,12 +603,12 @@ class _VueMere extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     'Code ${promoValidee!.code} appliqué : '
-                    '${formatFcfa(promoValidee!.totalAvant)} → '
-                    '${formatFcfa(promoValidee!.totalApres)}.',
+                    '${prixAffiche(promoValidee!.totalAvant)} → '
+                    '${prixAffiche(promoValidee!.totalApres)}.',
                     style: const TextStyle(fontSize: 16),
                   ),
                   Text(
-                    'Réduction : ${formatFcfa(promoValidee!.totalAvant - promoValidee!.totalApres)}',
+                    'Réduction : ${prixAffiche(promoValidee!.totalAvant - promoValidee!.totalApres)}',
                     style: const TextStyle(fontSize: 14),
                   ),
                   TextButton(
@@ -564,6 +683,8 @@ class _VueMere extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        _AnnulationSupportSection(abonnement: abonnement),
+        const SizedBox(height: 16),
         if (estMere) ...[
           // Lien « Voir la vue d'une annexe » retiré (maquette, écran
           // 13 ; audit : Axel l'a supprimé). L'annexe voit sa propre
@@ -573,6 +694,167 @@ class _VueMere extends StatelessWidget {
             'Une annexe voit un écran différent, sans paiement.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Annulation fin de période et support problème, église mère.
+/// Confirmation avec date fin accès. Données gardées. Lecture
+/// seule après expiration plus grâce 30 jours.
+class _AnnulationSupportSection extends StatefulWidget {
+  final Abonnement abonnement;
+  const _AnnulationSupportSection({required this.abonnement});
+
+  @override
+  State<_AnnulationSupportSection> createState() =>
+      _AnnulationSupportSectionState();
+}
+
+class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
+  final _sujet = TextEditingController();
+  final _message = TextEditingController();
+  bool _enCours = false;
+  String? _resultat;
+
+  @override
+  void dispose() {
+    _sujet.dispose();
+    _message.dispose();
+    super.dispose();
+  }
+
+  String get _finAcces => widget.abonnement.dateExpiration == null
+      ? 'date à compléter'
+      : formatDate(widget.abonnement.dateExpiration);
+
+  Future<void> _annuler() async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Annuler l’abonnement ?'),
+        content: Text(
+          'Accès gardé jusqu’au $_finAcces. '
+          'Ensuite 30 jours de grâce. '
+          'Après la grâce, lecture seule. '
+          'Vos données sont gardées, rien n’est effacé.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Garder'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Confirmer l’annulation'),
+          ),
+        ],
+      ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _enCours = true);
+    try {
+      final resultat = await context.read<AppState>().api.annulerAbonnement();
+      if (!mounted) return;
+      setState(() {
+        _resultat =
+            'Annulation confirmée. Accès jusqu’au ${resultat['acces_jusqu_au'] ?? _finAcces}. '
+            'Grâce 30 jours, puis lecture seule. Données gardées.';
+      });
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _support() async {
+    if (_sujet.text.trim().isEmpty || _message.text.trim().isEmpty) {
+      showApiError(context, 'Sujet et message requis.');
+      return;
+    }
+    setState(() => _enCours = true);
+    try {
+      await context.read<AppState>().api.supportAbonnement(
+        sujet: _sujet.text.trim(),
+        message: _message.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _resultat = 'Demande support envoyée. Statut ouverte.';
+        _sujet.clear();
+        _message.clear();
+      });
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle(title: 'Support et annulation', taille: 15),
+        TextField(
+          controller: _sujet,
+          decoration: const InputDecoration(labelText: 'Sujet du problème'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _message,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            labelText: 'Message support',
+            alignLabelWithHint: true,
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: _enCours ? null : _support,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(44, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text('Envoyer au support'),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Annulation, accès jusqu’au $_finAcces, grâce 30 jours, puis lecture seule. Données gardées.',
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: _enCours ? null : _annuler,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: PaletteEsc.rouge,
+            minimumSize: const Size(44, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Text('Annuler l’abonnement'),
+        ),
+        if (_resultat != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _resultat!,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              color: PaletteEsc.texte,
+            ),
           ),
         ],
       ],
@@ -620,6 +902,23 @@ class _VueAnnexe extends StatelessWidget {
                 style: const TextStyle(fontSize: 16),
               ),
             ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const OffrirAbonnementScreen(),
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteEsc.bleu,
+                foregroundColor: PaletteEsc.blanc,
+                minimumSize: const Size(44, 52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Text('Offrir l’abonnement'),
+            ),
           ],
         ),
       ),

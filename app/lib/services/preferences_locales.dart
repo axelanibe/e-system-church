@@ -71,6 +71,7 @@ class PreferencesLocales extends ChangeNotifier {
   static const _cleEconomique = 'mode_economique';
   static const _cleTailleTexte = 'taille_texte';
   static const _cleLecture = 'lecture_bible';
+  static const _cleSelectionCartes = 'selection_cartes';
 
   final FlutterSecureStorage _stockage;
   String _langue = 'fr';
@@ -79,6 +80,10 @@ class PreferencesLocales extends ChangeNotifier {
   bool _initialise = false;
   PositionLecture? _derniereLecture;
   List<VersetFavori> _favorisBible = const [];
+  Set<String> _selectionCartes = const {};
+
+  /// Sélection de cartes enregistrée sur l'appareil.
+  Set<String> get selectionCartes => _selectionCartes;
 
   /// Versets favoris du fidèle, sur l'appareil seulement.
   List<VersetFavori> get favorisBible => _favorisBible;
@@ -112,6 +117,10 @@ class PreferencesLocales extends ChangeNotifier {
     _favorisBible = _favorisDepuisValeur(
       await _stockage.read(key: _cleFavorisBible),
     );
+    final selection = await _stockage.read(key: _cleSelectionCartes);
+    _selectionCartes = selection == null || selection.isEmpty
+        ? const {}
+        : selection.split(';').where((e) => e.isNotEmpty).toSet();
     _initialise = true;
     notifyListeners();
   }
@@ -187,6 +196,13 @@ class PreferencesLocales extends ChangeNotifier {
     );
     notifyListeners();
     return i < 0;
+  }
+
+  /// Enregistre la sélection de cartes sur l'appareil.
+  Future<void> definirSelectionCartes(Set<String> ids) async {
+    _selectionCartes = {...ids};
+    await _stockage.write(key: _cleSelectionCartes, value: ids.join(';'));
+    notifyListeners();
   }
 
   Future<void> definirLangue(String langue) async {

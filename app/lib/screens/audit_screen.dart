@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../models/confiance.dart';
+import '../models/corrections.dart';
 import '../models/parametres.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T11 — Journal d'audit : lecture seule, et lectures sensibles
 /// journalisées (US17). Aucune route de suppression ou de
@@ -60,6 +62,25 @@ class _AuditScreenState extends State<AuditScreen> {
     }
   }
 
+  /// Lot 8 : résumé motif et avant après d'une correction, vide sinon.
+  String _resumeCorrection(AuditEntree entree) {
+    final d = entree.details;
+    if (d == null) return '';
+    final lignes = <String>[];
+    final motif = d['motif'];
+    if (motif is String && motif.isNotEmpty) lignes.add('Motif : $motif');
+    final avant = (d['avant'] as Map?)?.cast<String, dynamic>();
+    final apres = (d['apres'] as Map?)?.cast<String, dynamic>();
+    final cles = <String>{...?avant?.keys, ...?apres?.keys};
+    for (final cle in cles.take(4)) {
+      lignes.add(
+        '${libelleChampCorrection(cle)} : avant ${avant?[cle] ?? 'vide'}, '
+        'après ${apres?[cle] ?? 'vide'}',
+      );
+    }
+    return lignes.isEmpty ? '' : '\n${lignes.join('\n')}';
+  }
+
   /// Entrées du journal visibles pour la pastille active.
   List<AuditEntree> get _entreesVisibles => switch (_pastille) {
         'auth' => _entrees
@@ -80,7 +101,7 @@ class _AuditScreenState extends State<AuditScreen> {
     final montrerJournal = _pastille != 'consultations';
     final entrees = _entreesVisibles;
     return Scaffold(
-      appBar: AppBar(title: const Text('Journal d’audit')),
+      appBar: const AppBarMaquette(title: Text('Journal d’audit')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -153,10 +174,11 @@ class _AuditScreenState extends State<AuditScreen> {
                           title: Text(libelleActionAudit(entree.action), style: const TextStyle(fontSize: 13.5)),
                           subtitle: Text(
                             '${entree.utilisateur ?? '—'} · ${formatDateTime(entree.createdAt)}'
+                            '${_resumeCorrection(entree)}'
                             '${entree.hash == null ? '' : '\nHash : ${entree.hash!.substring(0, 12)}…'}',
                             style: const TextStyle(fontSize: 11.5),
                           ),
-                          isThreeLine: entree.hash != null,
+                          isThreeLine: true,
                         ),
                       ),
                     const SizedBox(height: 16),

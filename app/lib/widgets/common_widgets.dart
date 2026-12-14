@@ -92,17 +92,15 @@ class AppError extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconeLucide(
-                nom: 'circle-alert',
-                taille: 48,
-                couleur: Theme.of(context).colorScheme.error),
+              nom: 'circle-alert',
+              taille: 48,
+              couleur: Theme.of(context).colorScheme.error,
+            ),
             const SizedBox(height: 12),
             Text(messageErreurSimple(message), textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: onRetry,
-                child: const Text('Réessayer'),
-              ),
+              FilledButton(onPressed: onRetry, child: const Text('Réessayer')),
             ],
           ],
         ),
@@ -137,9 +135,9 @@ class BandeauLectureSeule extends StatelessWidget {
               'Abonnement expiré : l’application est en lecture seule. '
               'Renouvelez-le pour modifier à nouveau.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: PaletteAdmin.violet,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: PaletteAdmin.violet,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -148,18 +146,13 @@ class BandeauLectureSeule extends StatelessWidget {
   }
 }
 
-/// Ligne Retour (maquette Charismatic, mise en service,
-/// 6 déc. 2026) : bouton flèche 36 px, fond blanc, bordure
-/// #E7E1F2, coins 12, flèche violet #2D0A5E, libellé « Retour »
-/// 12 px semi-gras violet. En tête d'un sous-écran d'onglet
-/// (Membres, Finances) ou d'une feuille modale, elle revient à
-/// l'écran principal, jamais à l'accueil de l'onglet.
+/// Ligne Retour en mot seulement, aucune flèche.
+/// Mot bleu gras, cible de 44 px minimum, action à droite
+/// gardée quand elle est donnée.
 class LigneRetour extends StatelessWidget {
   final VoidCallback onPressed;
 
-  /// Action affichée à droite, après un espaceur (maquette :
-  /// bouton + de création dans la barre de retour). Sans action,
-  /// le rendu ne change pas.
+  /// Action affichée à droite, après un espaceur.
   final Widget? action;
 
   const LigneRetour({super.key, required this.onPressed, this.action});
@@ -168,37 +161,38 @@ class LigneRetour extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: PaletteAdmin.bordure),
-              borderRadius: BorderRadius.circular(AppRadii.md),
-            ),
-            child: const IconeLucide(
-              nom: 'arrow-left',
-              taille: 16,
-              couleur: PaletteAdmin.violet,
+        Semantics(
+          button: true,
+          label: 'Retour',
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: const Center(
+                  widthFactor: 1,
+                  child: Text(
+                    'Retour',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.bleu,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        const Text(
-          'Retour',
-          style: TextStyle(
-            fontSize: AppFontSizes.s12,
-            fontWeight: FontWeight.w600,
-            color: PaletteAdmin.violet,
-          ),
-        ),
-        if (action != null) ...[
-          const Spacer(),
-          action!,
-        ],
+        if (action != null) ...[const Spacer(), action!],
       ],
     );
   }
@@ -228,8 +222,10 @@ class EmptyState extends StatelessWidget {
     this.description,
     this.actionLabel,
     this.onAction,
-  }) : assert(icon != null || icone != null,
-            'EmptyState : icon ou icone requis');
+  }) : assert(
+         icon != null || icone != null,
+         'EmptyState : icon ou icone requis',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -245,8 +241,7 @@ class EmptyState extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: PaletteAdmin.surfaceDouce,
-                  borderRadius:
-                      BorderRadius.circular(AppRadii.md),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
                 ),
                 child: Center(
                   child: icone != null
@@ -257,8 +252,7 @@ class EmptyState extends StatelessWidget {
                           ),
                           child: icone!,
                         )
-                      : Icon(icon!,
-                          size: 22, color: PaletteAdmin.violet),
+                      : Icon(icon!, size: 22, color: PaletteAdmin.violet),
                 ),
               ),
               const SizedBox(height: 12),
@@ -308,10 +302,10 @@ class SectionTitle extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontSize: taille,
-              color: Theme.of(context).colorScheme.primary,
-              letterSpacing: 1.2,
-            ),
+          fontSize: taille,
+          color: Theme.of(context).colorScheme.primary,
+          letterSpacing: 1.2,
+        ),
       ),
     );
   }
@@ -327,8 +321,10 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Chip(
-      label: Text(label,
-          style: const TextStyle(fontSize: AppFontSizes.s11_5)), // Maquette : .badge 11,5.
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: AppFontSizes.s11_5),
+      ), // Maquette : .badge 11,5.
       backgroundColor: color.withValues(alpha: 0.15),
       side: BorderSide(color: color.withValues(alpha: 0.4)),
       visualDensity: VisualDensity.compact,
@@ -377,8 +373,10 @@ class StatCard extends StatelessWidget {
     this.onTap,
     this.tailleValeur = 18,
     this.tailleLibelle = AppFontSizes.s10,
-  }) : assert(icon != null || iconeLucide != null,
-            'StatCard : icon ou iconeLucide requis');
+  }) : assert(
+         icon != null || iconeLucide != null,
+         'StatCard : icon ou iconeLucide requis',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -386,8 +384,10 @@ class StatCard extends StatelessWidget {
       child: Padding(
         // Vertical 12 : la pastille d'icône de 32 px tient dans
         // les grilles plates (ratio 1,9) sans débordement.
-        padding:
-            const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -405,10 +405,10 @@ class StatCard extends StatelessWidget {
                       label.toUpperCase(),
                       maxLines: 1,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            fontSize: tailleLibelle,
-                            color: PaletteAdmin.violet.withValues(alpha: 0.7),
-                            fontWeight: FontWeight.bold,
-                          ),
+                        fontSize: tailleLibelle,
+                        color: PaletteAdmin.violet.withValues(alpha: 0.7),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -417,8 +417,9 @@ class StatCard extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: (color ?? PaletteAdmin.violet)
-                        .withValues(alpha: 0.1),
+                    color: (color ?? PaletteAdmin.violet).withValues(
+                      alpha: 0.1,
+                    ),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: iconeLucide != null
@@ -463,8 +464,8 @@ class StatCard extends StatelessWidget {
                   color: variation == '+0'
                       ? PaletteAdmin.violet.withValues(alpha: 0.6)
                       : variation!.startsWith('-')
-                          ? PaletteAdmin.rouge
-                          : PaletteAdmin.vert,
+                      ? PaletteAdmin.rouge
+                      : PaletteAdmin.vert,
                 ),
               ),
             ],
@@ -477,9 +478,7 @@ class StatCard extends StatelessWidget {
                 // 1,25) ; à 1 ligne les aides étaient tronquées.
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
+                style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(fontSize: AppFontSizes.s11_5),
               ),
             ],
@@ -508,7 +507,5 @@ void showApiError(BuildContext context, Object error) {
 
 /// Affiche une confirmation dans un SnackBar.
 void showSuccess(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message)),
-  );
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }

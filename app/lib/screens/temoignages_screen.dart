@@ -12,6 +12,7 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'creation_temoignage_screen.dart';
 import 'lecteur_temoignage_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Page Témoignages (lot 3c) : fil des témoignages approuvés, mes
 /// témoignages avec leur statut, file de modération pour l'admin de
@@ -107,7 +108,7 @@ class _TemoignagesScreenState extends State<TemoignagesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Témoignages')),
+      appBar: const AppBarMaquette(title: Text('Témoignages')),
       body: FutureBuilder<TemoignagesPageData>(
         future: _donneesFuture,
         builder: (context, snapshot) {

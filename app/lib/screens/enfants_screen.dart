@@ -11,6 +11,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Module 8 — Enfants et jeunesse : classes d'enfants, autorisations de
 /// sortie et activités jeunesse.
@@ -712,7 +713,7 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Enfants & jeunesse'),
           actions: [
             checkin,

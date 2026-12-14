@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/messagerie.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mes sanctions (T-Msg-4) : les actions de modération qui me
 /// concernent, avec le délai de recours (15 jours pour contester).
@@ -110,7 +111,7 @@ class _MesSanctionsScreenState extends State<MesSanctionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: const Text('Mes sanctions'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),

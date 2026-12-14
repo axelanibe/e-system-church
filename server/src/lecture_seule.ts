@@ -110,6 +110,9 @@ const PREFIXES_EXEMPTES = [
   "/messagerie/blocages",
   "/messagerie/signalements",
   "/paiements/",
+  // Tutelle : une église autonome en essai expiré doit pouvoir
+  // demander sa mère, puis être couverte par son abonnement.
+  "/rattachements",
 ];
 
 /** Vrai si le chemin de route reste ouvert en écriture en lecture seule. */

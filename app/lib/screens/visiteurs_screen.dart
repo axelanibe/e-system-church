@@ -11,6 +11,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Fiche visiteur (US6) : nom et date de venue seuls obligatoires.
 /// Un visiteur n'apparaît ni dans les membres ni dans les finances tant
@@ -159,7 +160,7 @@ class _VisiteursScreenState extends State<VisiteursScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(t.visiteurs),
         actions: [
           Padding(

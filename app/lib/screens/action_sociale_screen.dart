@@ -10,6 +10,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T10 — Action sociale : bénéficiaires et suivi des aides
 /// (vivres, financière, médicale, autre).
@@ -342,7 +343,7 @@ class _ActionSocialeScreenState extends State<ActionSocialeScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Action sociale'),
           bottom: TabBar(
             onTap: (i) => setState(() => _tab = i),

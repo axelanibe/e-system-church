@@ -11,6 +11,7 @@ import '../widgets/dialog_helpers.dart';
 import 'identite_institutionnelle_screen.dart';
 import 'registres_sycebnl_screen.dart';
 import 'sycebnl_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Écran « Dépôt SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
 /// ressources annuelles de l'exercice civil, seuil de 50 000 000
@@ -110,7 +111,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Dépôt SYCEBNL')),
+      appBar: const AppBarMaquette(title: Text('Dépôt SYCEBNL')),
       body: FutureBuilder<(DepotSycebnl, IdentiteInstitutionnelle)>(
         future: _future,
         builder: (context, snapshot) {

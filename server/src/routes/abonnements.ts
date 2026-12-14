@@ -178,10 +178,259 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
     async (req, reply) => {
       try {
         const { rows } = await db.query(
-          `SELECT id, numero, montant_fcfa, duree_annees, statut, code_promo, created_at
+          `SELECT id, numero, montant_fcfa, devise, montant_devise, taux_change, taux_date, taux_source, moyen_paiement, montant_recu_cad, duree_annees, statut, code_promo, created_at
              FROM factures_abonnement WHERE church_id = $1
             ORDER BY created_at DESC`, [req.session.churchId]);
         return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
+
+  // -- Offrir l'abonnement à son église mère, fidèle annexe.
+  //    Devise verrouillée au pays de l'église donatrice, lue
+  //    serveur, jamais choisie librement par le client.
+  //    Création du reçu donateur en attente seulement.
+  //    Activation et prolongation après paiement vérifié,
+  //    confirmation Plateforme, aucun faux succès.
+  const offreSchema = z.object({
+    duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
+    montant_devise: z.number().positive().optional(),
+    taux_change: z.number().positive().optional(),
+    taux_date: z.string().max(80).optional(),
+    taux_source: z.string().max(80).optional(),
+  });
+
+  async function racineMere(churchId: string) {
+    const { rows } = await db.query(
+      `WITH RECURSIVE ancetres AS (
+         SELECT id, parent_church_id, name, code FROM churches WHERE id = $1
+         UNION ALL
+         SELECT c.id, c.parent_church_id, c.name, c.code
+           FROM churches c JOIN ancetres a ON c.id = a.parent_church_id
+       )
+       SELECT id, name, code FROM ancetres
+        WHERE parent_church_id IS NULL LIMIT 1`,
+      [churchId],
+    );
+    return rows[0] as { id: string; name: string; code: string } | undefined;
+  }
+
+  app.get("/moi/abonnement/offrir-mere",
+    { preHandler: [requireAuth(db), requireRole("membre", "admin_eglise", "tresorier", "responsable_culte")] },
+    async (req, reply) => {
+      try {
+        const mere = await racineMere(req.session.churchId);
+        if (!mere) return reply.code(404).send({ error: "not_found", message: "Église mère introuvable." });
+        const { rows: donatrice } = await db.query(
+          `SELECT name, pays, devise FROM churches WHERE id = $1`,
+          [req.session.churchId],
+        );
+        const { rows: abo } = await db.query(
+          `SELECT statut, date_expiration FROM abonnements WHERE church_id = $1`,
+          [mere.id],
+        );
+        return reply.send({
+          est_annexe: mere.id !== req.session.churchId,
+          eglise_mere_nom: mere.name,
+          eglise_mere_code: mere.code,
+          eglise_donatrice_nom: donatrice[0]?.name ?? null,
+          pays: donatrice[0]?.pays ?? null,
+          devise: donatrice[0]?.devise ?? "FCFA",
+          statut_mere: abo[0]?.statut ?? null,
+          date_expiration_mere: abo[0]?.date_expiration ?? null,
+          tarifs_fcfa: TARIFS,
+        });
+      } catch (e) { return dbError(reply, e); }
+    });
+
+  app.post("/moi/abonnement/offrir-mere",
+    { preHandler: [requireAuth(db), requireRole("membre", "admin_eglise", "tresorier", "responsable_culte")] },
+    async (req, reply) => {
+      const parsed = offreSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", message: "Durée ou taux invalide." });
+      }
+      try {
+        const mere = await racineMere(req.session.churchId);
+        if (!mere) return reply.code(404).send({ error: "not_found", message: "Église mère introuvable." });
+        if (mere.id === req.session.churchId) {
+          return reply.code(400).send({ error: "pas_annexe", message: "Votre église est déjà l'église mère." });
+        }
+        const { rows: donatrice } = await db.query(
+          `SELECT pays, devise FROM churches WHERE id = $1`,
+          [req.session.churchId],
+        );
+        const devise = (donatrice[0]?.devise as string | undefined) ?? "FCFA";
+        const montantFcfa = TARIFS[parsed.data.duree_annees];
+        const estFcfa = devise.toUpperCase() === "FCFA";
+        if (!estFcfa) {
+          const { montant_devise, taux_change, taux_source } = parsed.data;
+          if (!montant_devise || !taux_change || !taux_source) {
+            return reply.code(400).send({ error: "taux_absent", message: "Taux du jour indisponible, aucun taux inventé." });
+          }
+          const attendu = Math.round(montantFcfa * taux_change * 100) / 100;
+          if (Math.abs(attendu - montant_devise) > 0.02) {
+            return reply.code(400).send({ error: "montant_incoherent", message: "Montant converti incohérent avec le taux figé." });
+          }
+        }
+        const { rows: user } = await db.query(
+          `SELECT full_name FROM users WHERE id = $1`,
+          [req.session.userId],
+        );
+        const numero = `DON-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        const { rows } = await db.query(
+          `INSERT INTO factures_abonnement
+             (church_id, numero, montant_fcfa, duree_annees, statut,
+              devise, montant_devise, taux_change, taux_date, taux_source,
+              donateur_user_id, donateur_nom, eglise_donatrice_id)
+           VALUES ($1,$2,$3,$4,'en_attente',$5,$6,$7,$8,$9,$10,$11,$12)
+           RETURNING id, numero, montant_fcfa, devise, montant_devise,
+                     taux_change, taux_date, taux_source, duree_annees,
+                     statut, donateur_nom, created_at`,
+          [mere.id, numero, montantFcfa, parsed.data.duree_annees, devise,
+           estFcfa ? montantFcfa : parsed.data.montant_devise,
+           estFcfa ? 1 : parsed.data.taux_change,
+           parsed.data.taux_date ?? null, parsed.data.taux_source ?? null,
+           req.session.userId, user[0]?.full_name ?? null, req.session.churchId],
+        );
+        return reply.code(201).send({
+          recu_donateur: rows[0],
+          eglise_mere_nom: mere.name,
+          activation: "en_attente_paiement_verifie",
+        });
+      } catch (e) { return dbError(reply, e); }
+    });
+
+  // -- Confirmation paiement vérifié, Plateforme seulement.
+  //    Prolongation une seule fois, idempotente. PayPal, montant
+  //    réellement reçu en CAD stocké, jamais deviné.
+  const confirmationSchema = z.object({
+    moyen_paiement: z.string().min(1).max(40),
+    montant_recu_cad: z.number().positive().optional(),
+  });
+  app.post("/plateforme/factures/:id/confirmer-paiement",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const parsed = confirmationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", message: "Moyen de paiement invalide." });
+      }
+      if (parsed.data.moyen_paiement.toLowerCase().includes("paypal") && !parsed.data.montant_recu_cad) {
+        return reply.code(400).send({ error: "recu_cad_absent", message: "Montant reçu CAD requis pour PayPal." });
+      }
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          `SELECT * FROM factures_abonnement WHERE id = $1 FOR UPDATE`,
+          [(req.params as { id: string }).id],
+        );
+        const facture = rows[0];
+        if (!facture) {
+          await client.query("ROLLBACK");
+          return reply.code(404).send({ error: "not_found", message: "Facture introuvable." });
+        }
+        if (facture.prolongation_appliquee) {
+          await client.query("COMMIT");
+          return reply.send({ deja_appliquee: true, facture });
+        }
+        const { rows: aboRows } = await client.query(
+          `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
+           VALUES ($1,'annuel',$2,$3,'actif',CURRENT_DATE,
+                   CURRENT_DATE + ($2 * INTERVAL '1 year'))
+           ON CONFLICT (church_id) DO UPDATE SET
+             statut = 'actif',
+             duree_annees = EXCLUDED.duree_annees,
+             montant_fcfa = EXCLUDED.montant_fcfa,
+             date_debut = COALESCE(abonnements.date_debut, CURRENT_DATE),
+             date_expiration =
+               GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE)
+               + ($2 * INTERVAL '1 year'),
+             updated_at = now()
+           RETURNING date_expiration`,
+          [facture.church_id, facture.duree_annees, facture.montant_fcfa],
+        );
+        const { rows: maj } = await client.query(
+          `UPDATE factures_abonnement SET statut = 'payee', payee_at = now(),
+                  moyen_paiement = $2, montant_recu_cad = $3,
+                  prolongation_appliquee = true, date_expiration_apres = $4
+            WHERE id = $1
+           RETURNING id, numero, statut, moyen_paiement, montant_recu_cad,
+                     prolongation_appliquee, date_expiration_apres`,
+          [facture.id, parsed.data.moyen_paiement,
+           parsed.data.montant_recu_cad ?? null, aboRows[0].date_expiration],
+        );
+        await client.query("COMMIT");
+        return reply.send({ deja_appliquee: false, facture: maj[0] });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally { client.release(); }
+    });
+
+  // -- Annulation église mère, confirmation fin de période.
+  //    Accès gardé jusqu'à date_expiration. Grâce 30 jours.
+  //    Ensuite lecture seule, données gardées, jamais effacées.
+  const annulationSchema = z.object({
+    confirmation: z.literal(true),
+    motif: z.string().max(500).optional(),
+  });
+  app.post("/moi/abonnement/annuler",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      const parsed = annulationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "confirmation_requise", message: "Confirmation requise." });
+      }
+      try {
+        const mere = await racineMere(req.session.churchId);
+        if (!mere || mere.id !== req.session.churchId) {
+          return reply.code(403).send({ error: "mere_seulement", message: "Seule l'église mère peut annuler son abonnement." });
+        }
+        const { rows } = await db.query(
+          `UPDATE abonnements SET statut = 'annule',
+                  annulation_demandee_at = now(),
+                  annulation_motif = $2, updated_at = now()
+            WHERE church_id = $1
+           RETURNING statut, date_expiration, annulation_demandee_at`,
+          [mere.id, parsed.data.motif ?? null],
+        );
+        if (!rows[0]) {
+          return reply.code(404).send({ error: "not_found", message: "Abonnement introuvable." });
+        }
+        const fin = rows[0].date_expiration as string | null;
+        return reply.send({
+          statut: "annule",
+          acces_jusqu_au: fin,
+          grace_jours: GRACE_JOURS,
+          lecture_seule_apres_grace: true,
+          donnees_gardees: true,
+        });
+      } catch (e) { return dbError(reply, e); }
+    });
+
+  // -- Support problème abonnement, demande stockée, réponse
+  //    Plateforme hors application pour le moment, état honnête.
+  const supportSchema = z.object({
+    sujet: z.string().trim().min(3).max(120),
+    message: z.string().trim().min(5).max(2000),
+  });
+  app.post("/moi/abonnement/support",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise", "membre", "tresorier", "responsable_culte")] },
+    async (req, reply) => {
+      const parsed = supportSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", message: "Sujet et message requis." });
+      }
+      try {
+        const { rows } = await db.query(
+          `INSERT INTO demandes_support_abonnement
+             (church_id, user_id, sujet, message)
+           VALUES ($1,$2,$3,$4)
+           RETURNING id, sujet, statut, created_at`,
+          [req.session.churchId, req.session.userId,
+           parsed.data.sujet, parsed.data.message],
+        );
+        return reply.code(201).send({ demande: rows[0] });
       } catch (e) { return dbError(reply, e); }
     });
 }

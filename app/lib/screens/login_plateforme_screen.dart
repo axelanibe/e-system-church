@@ -43,10 +43,10 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
     });
     try {
       await context.read<AppState>().login(
-            identifiant: _identifiantController.text.trim(),
-            password: _passwordController.text,
-            plateforme: true,
-          );
+        identifiant: _identifiantController.text.trim(),
+        password: _passwordController.text,
+        plateforme: true,
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _error = messageErreurSimple(e));
@@ -81,27 +81,22 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: LogoApp(taille: 104)),
+                    const Center(child: LogoApp(taille: 88)),
                     const SizedBox(height: 16),
                     Text(
                       'Plateforme',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: scheme.primary,
                           ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Connexion séparée, pour l’admin de la plateforme et ses aides. Les églises et les membres se connectent par l’autre écran.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 24),
                     TextFormField(
                       controller: _identifiantController,
                       decoration: const InputDecoration(
-                        labelText: 'Identifiant Plateforme *',
+                        labelText: 'Identifiant',
                         hintText: 'Identifiant',
                         prefixIcon: Icon(Icons.mail_outline),
                         border: OutlineInputBorder(),
@@ -119,15 +114,18 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                     TextFormField(
                       controller: _passwordController,
                       decoration: InputDecoration(
-                        labelText: 'Mot de passe *',
+                        labelText: 'Mot de passe',
                         prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
-                          icon: Icon(_obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
                           onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
                       ),
                       obscureText: _obscurePassword,
@@ -156,17 +154,12 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text('Se connecter'),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Connexion distincte de celle des églises. '
-                      'L’accès d’aide à une église est révocable à tout moment.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5),
                     ),
                     const SizedBox(height: 12),
                     TextButton(

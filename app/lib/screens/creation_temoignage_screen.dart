@@ -11,6 +11,7 @@ import '../config/app_theme.dart';
 import '../models/temoignage.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Page de publication (lot 3c) : un seul compositeur, zone de texte
 /// et un seul média au choix, photo ou vidéo dans la galerie, audio
@@ -283,7 +284,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
   Widget build(BuildContext context) {
     final media = _media;
     return Scaffold(
-      appBar: AppBar(title: const Text('Publier un témoignage')),
+      appBar: const AppBarMaquette(title: Text('Publier un témoignage')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [

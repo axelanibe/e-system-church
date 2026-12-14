@@ -9,6 +9,7 @@ import '../utils/format.dart';
 import 'liste_notifications_screen.dart';
 import 'cotisations_screen.dart';
 import 'finances_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Assistant ESC, règles locales honnêtes, lot 5. Assistant automatisé : réponses prédéfinies,
 /// calculées uniquement à partir des vraies données de
@@ -253,7 +254,7 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Assistant ESC')),
+      appBar: const AppBarMaquette(title: Text('Assistant ESC')),
       body: Column(
         children: [
           Container(

@@ -5,7 +5,9 @@ import '../config/app_theme.dart';
 import '../services/journal_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
 import 'journal_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Notes de prédication liées au culte du jour, thème, orateur et
 /// date préremplis. Journal personnel privé, même écran, deux
@@ -33,7 +35,9 @@ class _State extends State<NotesPredicationScreen> {
       final jour = DateTime.now();
       for (final c in cultes) {
         final d = DateTime.tryParse(c.dateHeure);
-        if (d != null && d.year == jour.year && d.month == jour.month &&
+        if (d != null &&
+            d.year == jour.year &&
+            d.month == jour.month &&
             d.day == jour.day) {
           if (!mounted) return;
           setState(() {
@@ -62,10 +66,12 @@ class _State extends State<NotesPredicationScreen> {
   Future<void> _enregistrer() async {
     final userId = context.read<AppState>().user?.id;
     if (userId == null || _texte.text.trim().isEmpty) return;
-    await JournalService().ajouter(userId,
-        titre: _titre.text.trim(),
-        texte: _texte.text.trim(),
-        categorie: 'predication');
+    await JournalService().ajouter(
+      userId,
+      titre: _titre.text.trim(),
+      texte: _texte.text.trim(),
+      categorie: 'predication',
+    );
     if (!mounted) return;
     _texte.clear();
     showSuccess(context, 'Note enregistrée.');
@@ -76,42 +82,45 @@ class _State extends State<NotesPredicationScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
+        backgroundColor: PaletteEsc.blanc,
+        appBar: AppBarMaquette(
           title: const Text('Notes'),
-          bottom: const TabBar(tabs: [
-            Tab(text: 'Prédication'),
-            Tab(text: 'Journal'),
-          ]),
-        ),
-        body: TabBarView(children: [
-          ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            children: [
-              TextField(
-                controller: _titre,
-                decoration: const InputDecoration(labelText: 'Thème'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _texte,
-                minLines: 8,
-                maxLines: 16,
-                decoration: const InputDecoration(
-                    labelText: 'Note', alignLabelWithHint: true),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _enregistrer,
-                style: FilledButton.styleFrom(
-                    backgroundColor: PaletteEsc.bleu,
-                    minimumSize: const Size.fromHeight(52)),
-                child: const Text('Enregistrer'),
-              ),
-              if (_prefait) const SizedBox.shrink(),
+          actions: [
+            BoutonEnregistrerPetit(onPressed: _enregistrer),
+            const SizedBox(width: 14),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Prédication'),
+              Tab(text: 'Journal'),
             ],
           ),
-          const JournalScreen(),
-        ]),
+        ),
+        body: TabBarView(
+          children: [
+            ListView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+              children: [
+                TextField(
+                  controller: _titre,
+                  decoration: const InputDecoration(labelText: 'Thème'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _texte,
+                  minLines: 8,
+                  maxLines: 16,
+                  decoration: const InputDecoration(
+                    labelText: 'Note',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                if (_prefait) const SizedBox.shrink(),
+              ],
+            ),
+            const JournalScreen(),
+          ],
+        ),
       ),
     );
   }

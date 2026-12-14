@@ -7,6 +7,7 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
 import 'comptes_bancaires_screen.dart';
 import 'etat_comptes_marchands_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Comptes fusionnés. Segments Bancaires et Marchands, corps
 /// existants réutilisés sans Scaffold. Bancaires garde création,
@@ -30,7 +31,7 @@ class _ComptesScreenState extends State<ComptesScreen> {
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Comptes'),
           actions: [
             if (_segment == 0 &&

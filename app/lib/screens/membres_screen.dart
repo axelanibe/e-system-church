@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
@@ -97,7 +98,8 @@ const Map<String, String> _libellesStatuts = {
 /// Cellules. Même structure mère et annexe, isolation par
 /// l'église de la session, lecture seule préservée. Check-in
 /// Enfants, Anniversaires, Cartes et Importer ne sont plus des
-/// sous onglets.
+/// sous onglets. Entrée Membres séparée côté église pour les
+/// cartes et l'impression, aucune fusion ici.
 class MembresScreen extends StatefulWidget {
   final ValueNotifier<DemandeOngletMembres?>? demandeOnglet;
 
@@ -197,93 +199,6 @@ class _MembresScreenState extends State<MembresScreen> {
     return [...noms, 'Sans fonction'];
   }
 
-  Future<void> _ouvrirFiltres() async {
-    var brouillon = _filtres;
-    final fonctions = _fonctionsProposees;
-    await montrerFeuilleEsc<void>(
-      context: context,
-      titre: 'Filtres',
-      libelleBouton: 'Appliquer',
-      onBouton: () {
-        setState(() => _filtres = brouillon);
-        Navigator.of(context).pop();
-      },
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setStateFeuille) {
-            Widget section(String titre, List<Widget> puces) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TitreSectionEsc(titre: titre),
-                  Wrap(spacing: 8, runSpacing: 8, children: puces),
-                ],
-              );
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {
-                      setStateFeuille(() => brouillon = const FiltresMembres());
-                    },
-                    child: const Text('Effacer tout'),
-                  ),
-                ),
-                section('Fonction', [
-                  for (final fonction in fonctions)
-                    PastilleEsc(
-                      libelle: fonction,
-                      choisie: brouillon.fonction == fonction,
-                      onTap: () {
-                        setStateFeuille(() {
-                          brouillon =
-                              brouillon.fonction == fonction
-                                  ? brouillon.copie(effacerFonction: true)
-                                  : brouillon.copie(fonction: fonction);
-                        });
-                      },
-                    ),
-                ]),
-                section('Statut', [
-                  for (final entree in _libellesStatuts.entries)
-                    PastilleEsc(
-                      libelle: entree.value,
-                      choisie: brouillon.statut == entree.key,
-                      onTap: () {
-                        setStateFeuille(() {
-                          brouillon =
-                              brouillon.statut == entree.key
-                                  ? brouillon.copie(effacerStatut: true)
-                                  : brouillon.copie(statut: entree.key);
-                        });
-                      },
-                    ),
-                ]),
-                section('Anniversaire du mois', [
-                  PastilleEsc(
-                    libelle: 'Anniversaires du mois',
-                    choisie: brouillon.anniversaireDuMois,
-                    onTap: () {
-                      setStateFeuille(() {
-                        brouillon = brouillon.copie(
-                          anniversaireDuMois: !brouillon.anniversaireDuMois,
-                        );
-                      });
-                    },
-                  ),
-                ]),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
   Future<void> _ouvrirPlus(AppState state) async {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
@@ -353,16 +268,7 @@ class _MembresScreenState extends State<MembresScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TitreEcranMembres(
-                  titre: 'Membres',
-                  tooltipPlus: 'Créer ou importer',
-                  onPlus:
-                      _segment == 0 &&
-                              (state.canManageMembers ||
-                                  (state.isAdmin && !state.lectureSeule))
-                          ? () => _ouvrirPlus(state)
-                          : null,
-                ),
+                const TitreEcranMembres(titre: 'Membres'),
                 const SizedBox(height: 16),
                 SegmentsEsc(
                   libelles: const [
@@ -397,91 +303,112 @@ class _MembresScreenState extends State<MembresScreen> {
 
   Widget _tous(AppState state, DonneesMembres donnees) {
     final membres = _membresFiltres;
+    final peutCreer =
+        state.canManageMembers || (state.isAdmin && !state.lectureSeule);
+    // Aucun bouton flottant ici. Le flottant reste réservé aux
+    // contextes clairs département, famille, tribu et cellule.
+    // Créer ou importer garde une entrée écrite dans la liste.
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
         children: [
-          RecherchePiluleEsc(
-            controller: _recherche,
-            hint: 'Rechercher un membre',
-            filtresActifs: _filtres.compte,
-            onFiltre: _ouvrirFiltres,
-            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
-          ),
-          if (!_filtres.aucun) ...[
+          if (peutCreer) ...[
+            LignePlateEsc(
+              icone: 'user-check',
+              titre: 'Créer ou importer un membre',
+              onTap: () => _ouvrirPlus(state),
+            ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (_filtres.fonction != null)
-                  PastilleEsc(
-                    libelle: _filtres.fonction!,
-                    choisie: true,
-                    onRetirer: () {
-                      setState(
-                        () => _filtres = _filtres.copie(effacerFonction: true),
-                      );
-                    },
-                  ),
-                if (_filtres.statut != null)
-                  PastilleEsc(
-                    libelle: _libellesStatuts[_filtres.statut!]!,
-                    choisie: true,
-                    onRetirer: () {
-                      setState(
-                        () => _filtres = _filtres.copie(effacerStatut: true),
-                      );
-                    },
-                  ),
-                if (_filtres.anniversaireDuMois)
-                  PastilleEsc(
-                    libelle: 'Anniversaires du mois',
-                    choisie: true,
-                    onRetirer: () {
-                      setState(
-                        () =>
-                            _filtres = _filtres.copie(
-                              anniversaireDuMois: false,
-                            ),
-                      );
-                    },
-                  ),
-              ],
-            ),
           ],
-          const SizedBox(height: 16),
-          Text(
-            pluriel(membres.length, 'membre'),
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              color: PaletteEsc.texteSecondaire,
+            RecherchePiluleEsc(
+              controller: _recherche,
+              hint: 'Rechercher un membre',
+              onChanged: (v) =>
+                  setState(() => _requete = v.trim().toLowerCase()),
             ),
-          ),
-          const SizedBox(height: 8),
-          if (membres.isEmpty)
-            EtatVideEsc(
-              message:
-                  donnees.membres.isEmpty
-                      ? 'Aucun membre enregistré.'
-                      : 'Aucun membre ne correspond à la recherche.',
-            )
-          else
-            for (var i = 0; i < membres.length; i++)
-              LigneMembreEsc(
-                membre: membres[i],
-                separateur: i < membres.length - 1,
-                onTap: () async {
-                  final change = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => MemberDetailScreen(member: membres[i]),
-                    ),
-                  );
-                  if (change == true && mounted) await _charger();
-                },
+            const SizedBox(height: 12),
+            PaireFiltresDeroulantsMaquette<String?, String?>(
+              premier: DescripteurFiltreMaquette<String?>(
+                libelle: 'Fonction',
+                hintRecherche: 'Rechercher une fonction',
+                valeur: _filtres.fonction,
+                valeurParDefaut: null,
+                options: [
+                  const OptionFiltreMaquette<String?>(
+                      valeur: null, libelle: 'Toutes'),
+                  for (final fonction in _fonctionsProposees)
+                    OptionFiltreMaquette<String?>(
+                        valeur: fonction, libelle: fonction),
+                ],
+                onChanged: (v) => setState(() => _filtres = v == null
+                    ? _filtres.copie(effacerFonction: true)
+                    : _filtres.copie(fonction: v)),
               ),
+              second: DescripteurFiltreMaquette<String?>(
+                libelle: 'Statut',
+                hintRecherche: 'Rechercher un statut',
+                valeur: _filtres.statut,
+                valeurParDefaut: null,
+                options: [
+                  const OptionFiltreMaquette<String?>(
+                      valeur: null, libelle: 'Tous'),
+                  for (final entree in _libellesStatuts.entries)
+                    OptionFiltreMaquette<String?>(
+                        valeur: entree.key, libelle: entree.value),
+                ],
+                onChanged: (v) => setState(() => _filtres = v == null
+                    ? _filtres.copie(effacerStatut: true)
+                    : _filtres.copie(statut: v)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FiltreDeroulantMaquette<bool>(
+              descripteur: DescripteurFiltreMaquette<bool>(
+                libelle: 'Anniversaire',
+                hintRecherche: 'Rechercher un anniversaire',
+                valeur: _filtres.anniversaireDuMois,
+                valeurParDefaut: false,
+                options: const [
+                  OptionFiltreMaquette<bool>(valeur: false, libelle: 'Tous'),
+                  OptionFiltreMaquette<bool>(
+                      valeur: true, libelle: 'Anniversaires du mois'),
+                ],
+                onChanged: (v) => setState(
+                    () => _filtres = _filtres.copie(anniversaireDuMois: v)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              pluriel(membres.length, 'membre'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (membres.isEmpty)
+              EtatVideEsc(
+                message: donnees.membres.isEmpty
+                    ? 'Aucun membre enregistré.'
+                    : 'Aucun membre ne correspond à la recherche.',
+              )
+            else
+              for (var i = 0; i < membres.length; i++)
+                LigneMembreEsc(
+                  membre: membres[i],
+                  separateur: i < membres.length - 1,
+                  onTap: () async {
+                    final change = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            MemberDetailScreen(member: membres[i]),
+                      ),
+                    );
+                    if (change == true && mounted) await _charger();
+                  },
+                ),
         ],
       ),
     );

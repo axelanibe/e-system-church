@@ -9,6 +9,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Module 10 — Biens de l'église : salles et réservations, matériel et
 /// maintenance.
@@ -551,7 +552,7 @@ class _BiensScreenState extends State<BiensScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Biens de l’église'),
           bottom: TabBar(
             isScrollable: true,

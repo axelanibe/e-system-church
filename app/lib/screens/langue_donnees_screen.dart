@@ -5,6 +5,7 @@ import '../services/preferences_locales.dart';
 import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Langue et données (US15, US16).
 ///
@@ -25,7 +26,7 @@ class LangueDonneesScreen extends StatelessWidget {
     final t = T12Strings(prefs.estAnglais);
     final estMembre = context.watch<AppState>().isMembre;
     return Scaffold(
-      appBar: AppBar(title: Text(t.langueEtDonnees)),
+      appBar: AppBarMaquette(title: Text(t.langueEtDonnees)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [

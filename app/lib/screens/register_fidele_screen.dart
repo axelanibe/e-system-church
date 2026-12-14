@@ -12,6 +12,7 @@ import '../widgets/selecteur_indicatif_pays.dart';
 import '../utils/organes_eglise.dart';
 import '../widgets/vitrine_esc.dart';
 import 'register_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Inscription membre par code fidèle : « Rejoindre mon église »
 /// (maquette, écran 27). Le code fait foi : aucune validation par
@@ -77,19 +78,27 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     super.initState();
     final code = widget.invitationCode;
     if (code != null && code.isNotEmpty) {
-      context.read<AppState>().api.resoudreInvitationGroupe(code).then((inv) {
-        if (mounted) setState(() => _invitation = inv);
-      }).catchError((e) {
-        if (mounted) setState(() => _erreur = messageErreurSimple(e));
-      });
+      context
+          .read<AppState>()
+          .api
+          .resoudreInvitationGroupe(code)
+          .then((inv) {
+            if (mounted) setState(() => _invitation = inv);
+          })
+          .catchError((e) {
+            if (mounted) setState(() => _erreur = messageErreurSimple(e));
+          });
     }
   }
 
   Future<void> _submit() async {
-    final type = widget.invitationCode != null ? TypeCodeEntree.fidele : typeCodeEntree(_codeController.text);
+    final type = widget.invitationCode != null
+        ? TypeCodeEntree.fidele
+        : typeCodeEntree(_codeController.text);
     if (type == TypeCodeEntree.annexe) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const RegisterScreen()));
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
       return;
     }
     if (type == TypeCodeEntree.eglise) {
@@ -112,15 +121,16 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         nomPrenom:
             '${_prenomController.text.trim()} ${_nomController.text.trim()}',
         email: estEmail ? contact : null,
-        telephone:
-            estEmail
-                ? null
-                : composerTelephoneAvecIndicatif(
-                  indicatifParIso(_indicatifIso).indicatif,
-                  contact,
-                ),
+        telephone: estEmail
+            ? null
+            : composerTelephoneAvecIndicatif(
+                indicatifParIso(_indicatifIso).indicatif,
+                contact,
+              ),
         password: _passwordController.text,
-        codeEglise: widget.invitationCode == null ? _codeController.text.trim().toUpperCase() : null,
+        codeEglise: widget.invitationCode == null
+            ? _codeController.text.trim().toUpperCase()
+            : null,
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
         anneeNaissanceVisible: _anneeVisible,
@@ -128,7 +138,9 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       if (_photoBytes != null && mounted) {
         try {
           await context.read<AppState>().api.televerserMaPhoto(
-              bytes: _photoBytes!, filename: _photoName ?? 'photo.jpg');
+            bytes: _photoBytes!,
+            filename: _photoName ?? 'photo.jpg',
+          );
         } catch (_) {
           // Inscription réussie, photo à compléter plus tard.
         }
@@ -143,7 +155,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Rejoindre mon église')),
+      appBar: const AppBarMaquette(title: Text('Rejoindre mon église')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: Center(
@@ -171,33 +183,36 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     Text(
                       '${_invitation!['eglise_nom'] ?? ''} · ${_invitation!['nom_groupe'] ?? ''}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 16),
                   ],
                   if (widget.invitationCode == null)
-                  ChampEsc(
-                    controller: _codeController,
-                    libelle: 'Code de l’église',
-                    aide: 'ESC-F-1234 ou ESC-T-1234',
-                    capitalisation: TextCapitalization.characters,
-                    formateurs: const [],
-                    action: TextInputAction.next,
-                    alignement: TextAlign.center,
-                    styleSaisie: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 4,
-                      color: PaletteEsc.texte,
+                    ChampEsc(
+                      controller: _codeController,
+                      libelle: 'Code de l’église',
+                      aide: 'ESC-F-1234 ou ESC-T-1234',
+                      capitalisation: TextCapitalization.characters,
+                      formateurs: const [],
+                      action: TextInputAction.next,
+                      alignement: TextAlign.center,
+                      styleSaisie: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 4,
+                        color: PaletteEsc.texte,
+                      ),
+                      validateur: (v) {
+                        if (v == null || v.trim().length < 4) {
+                          return 'Saisissez le code de votre église.';
+                        }
+                        return null;
+                      },
                     ),
-                    validateur: (v) {
-                      if (v == null || v.trim().length < 4) {
-                        return 'Saisissez le code de votre église.';
-                      }
-                      return null;
-                    },
-                  ),
                   const SizedBox(height: 16),
                   ChampEsc(
                     controller: _nomController,
@@ -259,10 +274,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     onSubmitted: (_) => _submit(),
                     suffixe: OeilMotDePasseEsc(
                       masque: _obscurePassword,
-                      onTap:
-                          () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
+                      onTap: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                     validateur: (v) {
                       if (v == null || v.length < 8) {
@@ -276,14 +289,21 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.cake_outlined, size: 22),
                     title: const Text('Date de naissance, facultatif'),
-                    subtitle: Text(_naissance == null
-                        ? 'Pour les rappels d’anniversaire, âge jamais affiché'
-                        : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}'),
-                    trailing: const Icon(Icons.calendar_month_outlined, size: 22),
+                    subtitle: Text(
+                      _naissance == null
+                          ? 'Pour les rappels d’anniversaire, âge jamais affiché'
+                          : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}',
+                    ),
+                    trailing: const Icon(
+                      Icons.calendar_month_outlined,
+                      size: 22,
+                    ),
                     onTap: () async {
                       final d = await showDatePicker(
                         context: context,
-                        initialDate: DateTime.now().subtract(const Duration(days: 365 * 25)),
+                        initialDate: DateTime.now().subtract(
+                          const Duration(days: 365 * 25),
+                        ),
                         firstDate: DateTime(1900),
                         lastDate: DateTime.now(),
                       );
@@ -301,34 +321,35 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(
                       radius: 22,
-                      backgroundImage: _photoBytes == null ? null : MemoryImage(_photoBytes!),
-                      child: _photoBytes == null ? const Icon(Icons.person_outline, size: 22) : null,
+                      backgroundImage: _photoBytes == null
+                          ? null
+                          : MemoryImage(_photoBytes!),
+                      child: _photoBytes == null
+                          ? const Icon(Icons.person_outline, size: 22)
+                          : null,
                     ),
                     title: const Text('Photo de profil, facultatif'),
                     subtitle: Text(_photoName ?? 'PNG ou JPG, 2 Mo maximum'),
                     trailing: const Icon(Icons.photo_camera_outlined, size: 22),
                     onTap: () async {
-                      final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.image,
+                        withData: true,
+                      );
                       final file = result?.files.single;
                       if (file == null || file.bytes == null) return;
                       if (file.size > 2 * 1024 * 1024) {
-                        setState(() => _erreur = 'La photo doit peser 2 Mo au maximum.');
+                        setState(
+                          () =>
+                              _erreur = 'La photo doit peser 2 Mo au maximum.',
+                        );
                         return;
                       }
-                      setState(() { _photoBytes = file.bytes; _photoName = file.name; });
+                      setState(() {
+                        _photoBytes = file.bytes;
+                        _photoName = file.name;
+                      });
                     },
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Le code est vérifié avant la création. '
-                    'Le matricule et la carte de membre sont '
-                    'délivrés immédiatement.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      color: PaletteEsc.texteSecondaire,
-                    ),
                   ),
                   if (_erreur != null) ...[
                     const SizedBox(height: 12),

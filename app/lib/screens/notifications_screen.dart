@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import 'settings_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T11 — Notifications : boîte d'envoi (push et SMS), création, envoi,
 /// et paramètres du fournisseur. Aucun fournisseur n'est branché :
@@ -126,7 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: const AppBarMaquette(title: Text('Notifications')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -181,7 +182,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             : 'Aucun fournisseur configuré — clé API dans Réglages',
                         style: const TextStyle(fontSize: 11.5),
                       ),
-                      trailing: const IconeLucide(nom: 'chevron-right'),
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(

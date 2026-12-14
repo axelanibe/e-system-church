@@ -8,6 +8,7 @@ import '../models/confiance.dart';
 import '../models/paiements.dart';
 import '../models/parametres.dart';
 import '../models/suppression_eglise.dart';
+import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
@@ -21,6 +22,8 @@ import 'langue_donnees_screen.dart';
 import 'listes_configurables_screen.dart';
 import 'paiements_screen.dart';
 import 'sauvegarde_screen.dart';
+import 'verrouillage_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Réglages et confidentialité (fusion E-CF4 + E-RG1, modèle projection,
 /// écran « Réglages et confidentialité ») : un seul parcours, en 5 onglets
@@ -384,7 +387,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (pastille != null) ...[pastille, const SizedBox(width: 8)],
-          const IconeLucide(nom: 'chevron-right'),
         ],
       ),
       onTap: onTap ?? (ecran == null ? null : () => _ouvrir(context, ecran)),
@@ -642,7 +644,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         length: 5,
         initialIndex: widget.ongletInitial,
         child: Scaffold(
-          appBar: AppBar(title: const Text('Réglages et confidentialité')),
+          appBar: const AppBarMaquette(title: Text('Réglages et confidentialité')),
           body: Column(
             children: [
               // Onglets style maquette : fond #F3EEFA, onglet
@@ -763,6 +765,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Vérifie l’ancien mot de passe. Les autres sessions sont déconnectées.',
                 onTap: () => showChangePasswordDialog(context),
               ),
+              const Divider(height: 1),
+              Builder(
+                builder: (context) {
+                  final verrouillage =
+                      context.watch<VerrouillageSecurite?>();
+                  return _ligneConfiance(
+                    context: context,
+                    icone: Icons.shield_outlined,
+                    titre: 'Verrouillage de sécurité',
+                    sousTitre: '${sousTitreVerrouillage(verrouillage)}.',
+                    ecran: ecranReglagesVerrouillage(verrouillage),
+                    pastille: _pastilleEtat(verrouillage?.actif ?? false),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -817,7 +834,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Listes configurables',
                     style: TextStyle(fontSize: 13.5),
                   ),
-                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -845,7 +861,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Consultations sensibles et sauvegardes.',
                 style: TextStyle(fontSize: 11.5),
               ),
-              trailing: const IconeLucide(nom: 'chevron-right'),
               onTap: _choisirAccesSensible,
             ),
           ),
@@ -980,7 +995,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               height: 24,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                            : const IconeLucide(nom: 'chevron-right'),
+: null,
                     onTap: _suppressionEnCours ? null : _supprimerEglise,
                   ),
                 ],
@@ -1051,7 +1066,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Langue et données',
                     style: TextStyle(fontSize: 13.5),
                   ),
-                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(

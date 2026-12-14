@@ -8,13 +8,16 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../config/icones_admin.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../models/activites.dart';
+import '../models/corrections.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/carte_programme.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/dialog_helpers.dart';
 
 /// Photo d'un programme : choisie (octets, pas encore envoyée) ou déjà
@@ -50,8 +53,7 @@ class SectionPhotosProgramme extends StatefulWidget {
   final ValueChanged<List<PhotoProgramme>> onChanged;
 
   @override
-  State<SectionPhotosProgramme> createState() =>
-      _SectionPhotosProgrammeState();
+  State<SectionPhotosProgramme> createState() => _SectionPhotosProgrammeState();
 }
 
 class _SectionPhotosProgrammeState extends State<SectionPhotosProgramme> {
@@ -98,9 +100,10 @@ class _SectionPhotosProgrammeState extends State<SectionPhotosProgramme> {
             const SizedBox(height: 8),
             _ApercuPhotoProgramme(
               photo: _photos[i],
-              libelle: _photos.length == 1
-                  ? _photos[i].nom
-                  : 'Photo ${i + 1} sur ${_photos.length}',
+              libelle:
+                  _photos.length == 1
+                      ? _photos[i].nom
+                      : 'Photo ${i + 1} sur ${_photos.length}',
               onRetirer: () => _retirer(i),
             ),
           ],
@@ -138,24 +141,23 @@ class _ApercuPhotoProgramme extends StatelessWidget {
             child: SizedBox(
               width: 32,
               height: 32,
-              child: bytes != null
-                  ? Image.memory(
-                      bytes,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const IconeAdmin(
-                        nom: 'image',
-                        taille: 18,
-                      ),
-                    )
-                  : photo.url != null
+              child:
+                  bytes != null
+                      ? Image.memory(
+                        bytes,
+                        fit: BoxFit.cover,
+                        errorBuilder:
+                            (_, __, ___) =>
+                                const IconeAdmin(nom: 'image', taille: 18),
+                      )
+                      : photo.url != null
                       ? Image.network(
-                          photo.url!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const IconeAdmin(
-                            nom: 'image',
-                            taille: 18,
-                          ),
-                        )
+                        photo.url!,
+                        fit: BoxFit.cover,
+                        errorBuilder:
+                            (_, __, ___) =>
+                                const IconeAdmin(nom: 'image', taille: 18),
+                      )
                       : const IconeAdmin(nom: 'image', taille: 18),
             ),
           ),
@@ -228,26 +230,31 @@ Future<void> ouvrirActivite(
 }) async {
   final api = context.read<AppState>().api;
   final titreController = TextEditingController(text: activite?.titre ?? '');
-  final descriptionController =
-      TextEditingController(text: activite?.description ?? '');
+  final descriptionController = TextEditingController(
+    text: activite?.description ?? '',
+  );
   final dateController = TextEditingController(
-    text: activite?.date != null
-        ? '${activite!.date!.year}-${activite.date!.month.toString().padLeft(2, '0')}-${activite.date!.day.toString().padLeft(2, '0')}'
-        : '',
+    text:
+        activite?.date != null
+            ? '${activite!.date!.year}-${activite.date!.month.toString().padLeft(2, '0')}-${activite.date!.day.toString().padLeft(2, '0')}'
+            : '',
   );
   final heureController = TextEditingController(
-    text: activite?.date != null
-        ? '${activite!.date!.hour.toString().padLeft(2, '0')}:${activite.date!.minute.toString().padLeft(2, '0')}'
-        : '',
+    text:
+        activite?.date != null
+            ? '${activite!.date!.hour.toString().padLeft(2, '0')}:${activite.date!.minute.toString().padLeft(2, '0')}'
+            : '',
   );
   final lieuController = TextEditingController(text: activite?.lieu ?? '');
-  final responsableController =
-      TextEditingController(text: activite?.responsable ?? '');
+  final responsableController = TextEditingController(
+    text: activite?.responsable ?? '',
+  );
   String statut = activite?.statut ?? 'brouillon';
   String? opt(TextEditingController c) {
     final v = c.text.trim();
     return v.isEmpty ? null : v;
   }
+
   // Membres de la base, pour « choisir ou créer » le responsable
   // (Tranche Formulaires P0). Sans eux, le nom reste un texte libre.
   List<Member> membres = [];
@@ -260,9 +267,10 @@ Future<void> ouvrirActivite(
   String? responsableNom = opt(responsableController);
   // Photos : celles du serveur au départ, la section tient la liste
   // courante à jour.
-  var photosChoisies = (activite?.photos ?? const <String>[])
-      .map((u) => PhotoProgramme(url: u, nom: u.split('/').last))
-      .toList();
+  var photosChoisies =
+      (activite?.photos ?? const <String>[])
+          .map((u) => PhotoProgramme(url: u, nom: u.split('/').last))
+          .toList();
 
   await showCreateDialog(
     context: context,
@@ -304,7 +312,8 @@ Future<void> ouvrirActivite(
         onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => membres.add(m),
         label: 'Responsable',
-        aide: 'Choisissez un membre de la base, créez-le s’il n’y est '
+        aide:
+            'Choisissez un membre de la base, créez-le s’il n’y est '
             'pas, ou tapez un nom.',
       ),
       dialogDropdown<String>(
@@ -314,18 +323,18 @@ Future<void> ouvrirActivite(
         onChanged: (v) => statut = v ?? 'brouillon',
       ),
     ],
-    isValid: () =>
-        titreController.text.trim().length >= 2 &&
-        dateController.text.trim().isNotEmpty &&
-        heureController.text.trim().isNotEmpty,
+    isValid:
+        () =>
+            titreController.text.trim().length >= 2 &&
+            dateController.text.trim().isNotEmpty &&
+            heureController.text.trim().isNotEmpty,
     messageInvalide:
         'Entrez un titre (2 lettres au minimum), une date et une heure.',
     onSave: () async {
       try {
         final dateHeure =
             '${dateController.text.trim()} ${heureController.text.trim()}';
-        final nouvelles =
-            photosChoisies.where((p) => p.bytes != null).toList();
+        final nouvelles = photosChoisies.where((p) => p.bytes != null).toList();
         Future<void> envoyerPhotos(String activiteId) async {
           for (final photo in nouvelles) {
             await api.uploadPhotoActivite(
@@ -350,13 +359,13 @@ Future<void> ouvrirActivite(
             showSuccess(context, 'Activité créée.');
           }
         } else {
-          final gardees = photosChoisies
-              .where((p) => p.url != null)
-              .map((p) => p.url!)
-              .toList();
-          final retirees = (activite.photos)
-              .where((u) => !gardees.contains(u))
-              .toList();
+          final gardees =
+              photosChoisies
+                  .where((p) => p.url != null)
+                  .map((p) => p.url!)
+                  .toList();
+          final retirees =
+              (activite.photos).where((u) => !gardees.contains(u)).toList();
           await api.updateActivite(
             activite.id,
             titre: titreController.text.trim(),
@@ -420,16 +429,14 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(
-          // Retour Lucide (maquette, barre de retour) quand l'écran a
-          // été poussé ; rien à la racine.
-          leading: ModalRoute.of(context)?.canPop == true
-              ? IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Retour',
-                  icon: const IconeLucide(nom: 'arrow-left', taille: 22),
-                )
-              : null,
+        appBar: AppBarMaquette(
+          // Retour en mot quand l'écran a été poussé, rien à la racine.
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading:
+              ModalRoute.of(context)?.canPop == true
+                  ? const RetourMotMaquette()
+                  : null,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -437,8 +444,8 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
               Text(
                 'Programmes publiés par l’église',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -451,8 +458,8 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                 width: 36,
                 height: 36,
                 child: IconButton(
-                  onPressed: () =>
-                      ouvrirActivite(context, onEnregistre: _refresh),
+                  onPressed:
+                      () => ouvrirActivite(context, onEnregistre: _refresh),
                   tooltip: 'Nouveau programme',
                   style: IconButton.styleFrom(
                     backgroundColor: PaletteAdmin.violet,
@@ -486,21 +493,19 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                 onRetry: _refresh,
               );
             }
-            final activites = [...(snapshot.data ?? [])]
-              ..sort((a, b) {
-                final da = a.date;
-                final db = b.date;
-                if (da == null && db == null) return 0;
-                if (da == null) return 1;
-                if (db == null) return -1;
-                return da.compareTo(db);
-              });
+            final activites = [...(snapshot.data ?? [])]..sort((a, b) {
+              final da = a.date;
+              final db = b.date;
+              if (da == null && db == null) return 0;
+              if (da == null) return 1;
+              if (db == null) return -1;
+              return da.compareTo(db);
+            });
             if (activites.isEmpty) {
               return const EmptyState(
                 icone: IconeLucide(nom: 'calendar-days'),
                 message: 'Aucune activité.',
-                description:
-                    'Créez une sortie, une réunion ou une formation.',
+                description: 'Créez une sortie, une réunion ou une formation.',
               );
             }
             // Le prochain programme est le premier dont la date n'est
@@ -529,39 +534,56 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => ActiviteDetailScreen(activite: activite, onChange: _refresh))),
-                          child: CarteProgramme(
-                            activite: activite,
-                            avecCompteARebours: identical(activite, prochaine),
-                            urlPhoto: activite.photos.isNotEmpty
-                                ? api.urlPhotoActivite(activite.photos.first)
-                                : null,
-                          ),
+                            onTap:
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder:
+                                        (_) => ActiviteDetailScreen(
+                                          activite: activite,
+                                          onChange: _refresh,
+                                        ),
+                                  ),
+                                ),
+                            child: CarteProgramme(
+                              activite: activite,
+                              avecCompteARebours: identical(
+                                activite,
+                                prochaine,
+                              ),
+                              urlPhoto:
+                                  activite.photos.isNotEmpty
+                                      ? api.urlPhotoActivite(
+                                        activite.photos.first,
+                                      )
+                                      : null,
+                            ),
                           ),
                         ),
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Row(                            children: [
+                          child: Row(
+                            children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: activite.publiee
-                                      ? PaletteAdmin.or
-                                      : PaletteAdmin.bordure,
+                                  color:
+                                      activite.publiee
+                                          ? PaletteAdmin.or
+                                          : PaletteAdmin.bordure,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   activite.publiee ? 'Publié' : 'Brouillon',
                                   style: TextStyle(
-                                    color: activite.publiee
-                                        ? PaletteAdmin.violet
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
+                                    color:
+                                        activite.publiee
+                                            ? PaletteAdmin.violet
+                                            : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                   ),
@@ -583,22 +605,26 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
   }
 }
 
-
 /// Détail activité, lecture seule. Modifier et supprimer vivent
 /// ici, trois points, admin seulement. Accueil et liste ouvrent
 /// seulement ce détail, aucun bouton direct.
 class ActiviteDetailScreen extends StatelessWidget {
   final Activite activite;
   final VoidCallback? onChange;
-  const ActiviteDetailScreen({super.key, required this.activite, this.onChange});
+  const ActiviteDetailScreen({
+    super.key,
+    required this.activite,
+    this.onChange,
+  });
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final admin = state.role == 'admin_eglise' || state.role == 'responsable_culte';
+    final admin =
+        state.role == 'admin_eglise' || state.role == 'responsable_culte';
     final api = state.api;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: const Text('Activité'),
         actions: [
           if (admin)
@@ -608,44 +634,110 @@ class ActiviteDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.more_vert, size: 22),
               onSelected: (choix) async {
                 if (choix == 'modifier') {
-                  await ouvrirActivite(context, activite: activite, onEnregistre: () {
+                  await ouvrirActivite(
+                    context,
+                    activite: activite,
+                    onEnregistre: () {
+                      onChange?.call();
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                  );
+                } else if (choix == choixCorrigerErreur) {
+                  final fait = await ouvrirCorrectionErreur(
+                    context,
+                    entite: EntiteCorrection.activite,
+                    id: activite.id,
+                    titre: 'Corriger l’activité',
+                    champs: [
+                      ChampCorrection(
+                        cle: 'titre',
+                        label: 'Titre',
+                        valeur: activite.titre,
+                      ),
+                      ChampCorrection(
+                        cle: 'description',
+                        label: 'Description',
+                        valeur: activite.description ?? '',
+                      ),
+                      ChampCorrection(
+                        cle: 'lieu',
+                        label: 'Lieu',
+                        valeur: activite.lieu ?? '',
+                      ),
+                      ChampCorrection(
+                        cle: 'responsable',
+                        label: 'Responsable',
+                        valeur: activite.responsable ?? '',
+                      ),
+                    ],
+                  );
+                  if (fait && context.mounted) {
                     onChange?.call();
-                    if (context.mounted) Navigator.of(context).pop();
-                  });
-                } else if (choix == 'supprimer') {
-                  final ok = await confirmDelete(context,
-                      'Supprimer définitivement l’activité « ${activite.titre} » ?');
-                  if (!ok || !context.mounted) return;
-                  try {
-                    await api.deleteActivite(activite.id);
+                    Navigator.of(context).pop();
+                  }
+                } else if (choix == choixHistoriqueCorrection) {
+                  await ouvrirHistoriqueCorrection(
+                    context,
+                    entite: EntiteCorrection.activite,
+                    id: activite.id,
+                    titre: 'Historique de l’activité',
+                  );
+                } else if (choix == choixSupprimerErreur) {
+                  final fait = await ouvrirSuppressionCorrection(
+                    context,
+                    entite: EntiteCorrection.activite,
+                    id: activite.id,
+                    titre: 'Supprimer l’activité',
+                    message:
+                        'Supprimer définitivement l’activité '
+                        '« ${activite.titre} » ?',
+                  );
+                  if (fait && context.mounted) {
                     onChange?.call();
-                    if (context.mounted) {
-                      showSuccess(context, 'Activité supprimée.');
-                      Navigator.of(context).pop();
-                    }
-                  } catch (e) {
-                    if (context.mounted) showApiError(context, e);
+                    Navigator.of(context).pop();
                   }
                 } else if (choix == 'confirmations') {
                   final rsvp = await api.getRsvpActivite(activite.id);
                   if (!context.mounted) return;
-                  await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-                    title: Text('Confirmations — ${activite.titre}'),
-                    content: rsvp.confirmes.isEmpty
-                        ? const Text('Aucune confirmation pour le moment.')
-                        : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${rsvp.confirmes.length} membres confirmés :'),
-                            for (final c in rsvp.confirmes) ...[
-                              Text(c.membreNom),
-                              if (c.membreMatricule != null) Text(c.membreMatricule!),
-                            ],
-                          ]),
-                    actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer'))],
-                  ));
+                  await showDialog<void>(
+                    context: context,
+                    builder:
+                        (ctx) => AlertDialog(
+                          title: Text('Confirmations — ${activite.titre}'),
+                          content:
+                              rsvp.confirmes.isEmpty
+                                  ? const Text(
+                                    'Aucune confirmation pour le moment.',
+                                  )
+                                  : Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${rsvp.confirmes.length} membres confirmés :',
+                                      ),
+                                      for (final c in rsvp.confirmes) ...[
+                                        Text(c.membreNom),
+                                        if (c.membreMatricule != null)
+                                          Text(c.membreMatricule!),
+                                      ],
+                                    ],
+                                  ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Fermer'),
+                            ),
+                          ],
+                        ),
+                  );
                 } else if (choix == 'statut') {
                   try {
-                    await api.updateActivite(activite.id,
-                        statut: activite.publiee ? 'brouillon' : 'publié');
+                    await api.updateActivite(
+                      activite.id,
+                      statut: activite.publiee ? 'brouillon' : 'publié',
+                    );
                     onChange?.call();
                     if (context.mounted) Navigator.of(context).pop();
                   } catch (e) {
@@ -653,12 +745,25 @@ class ActiviteDetailScreen extends StatelessWidget {
                   }
                 }
               },
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'modifier', child: Text('Modifier')),
-                const PopupMenuItem(value: 'confirmations', child: Text('Confirmations')),
-                PopupMenuItem(value: 'statut', child: Text(activite.publiee ? 'Dépublier' : 'Publier')),
-                const PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
-              ],
+              itemBuilder:
+                  (_) => [
+                    const PopupMenuItem(
+                      value: 'modifier',
+                      height: 44,
+                      child: Text('Modifier'),
+                    ),
+                    if (state.isAdmin) ...itemsCorrectionMenu(admin: true),
+                    const PopupMenuItem(
+                      value: 'confirmations',
+                      height: 44,
+                      child: Text('Confirmations'),
+                    ),
+                    PopupMenuItem(
+                      value: 'statut',
+                      height: 44,
+                      child: Text(activite.publiee ? 'Dépublier' : 'Publier'),
+                    ),
+                  ],
             ),
         ],
       ),
@@ -667,16 +772,26 @@ class ActiviteDetailScreen extends StatelessWidget {
         children: [
           CarteProgramme(
             activite: activite,
-            urlPhoto: activite.photos.isNotEmpty ? api.urlPhotoActivite(activite.photos.first) : null,
+            urlPhoto:
+                activite.photos.isNotEmpty
+                    ? api.urlPhotoActivite(activite.photos.first)
+                    : null,
           ),
           const SizedBox(height: 16),
           if (activite.description != null && activite.description!.isNotEmpty)
             Text(activite.description!, style: const TextStyle(fontSize: 15)),
           const SizedBox(height: 12),
-          Text([formatDateTimeSansDecalage(activite.date),
-                if (activite.lieu != null) activite.lieu!,
-                if (activite.responsable != null) 'Avec ${activite.responsable}'].join(' · '),
-              style: const TextStyle(fontSize: 14, color: PaletteEsc.texteSecondaire)),
+          Text(
+            [
+              formatDateTimeSansDecalage(activite.date),
+              if (activite.lieu != null) activite.lieu!,
+              if (activite.responsable != null) 'Avec ${activite.responsable}',
+            ].join(' · '),
+            style: const TextStyle(
+              fontSize: 14,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
         ],
       ),
     );

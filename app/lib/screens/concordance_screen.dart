@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+
 import '../config/icones_lucide.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/bible.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Concordance Strong (tranche T9) : lexiques hébreu et grec de James
 /// Strong (domaine public, données Open Scriptures, CC-BY-SA).
@@ -101,7 +104,7 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
     );
     if (!widget.avecBarre) return contenu;
     return Scaffold(
-      appBar: AppBar(title: const Text('Concordance Strong')),
+      appBar: const AppBarMaquette(title: Text('Concordance Strong')),
       body: contenu,
     );
   }
@@ -140,7 +143,6 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () => _choisirEntree(e),
                 ),
               ),
@@ -157,10 +159,9 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
       children: [
         Row(
           children: [
-            TextButton.icon(
+            TextButton(
               onPressed: () => setState(() => _entreeChoisie = null),
-              icon: const IconeLucide(nom: 'arrow-left'),
-              label: const Text('Retour aux résultats'),
+              child: const Text('Retour aux résultats'),
             ),
           ],
         ),

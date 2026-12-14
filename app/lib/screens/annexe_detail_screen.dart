@@ -14,13 +14,13 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/en_tete_esc.dart';
-import 'annexes_screen.dart';
+import '../maquette/maquette.dart';
 
-/// Détail d'une annexe, vu par sa mère : chiffres, compteurs, état
-/// des modules, membres en nominatif et finances en détail.
-/// Membres et finances sont en lecture seule : la mère voit, elle
-/// n'écrit jamais dans l'annexe.
+/// Détail d'une annexe, vu par sa mère, maquette exacte.
+/// Trois colonnes fixes, Tableau de bord, Finances, Membres.
+/// Chaque entrée porte son contenu complet, zéro doublon.
+/// Bouton Modifier fixe, aligné à droite des trois colonnes, admin seul.
+/// Aucun bouton flottant. Membres et finances en lecture seule.
 class AnnexeDetailScreen extends StatefulWidget {
   final String annexeId;
 
@@ -37,6 +37,9 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
   /// d'église expéditrice dans la section Rapports reçus.
   late Future<List<RapportAnnexe>> _rapportsFuture;
   bool _actionEnCours = false;
+
+  /// Entrée affichée. 0 Tableau de bord, 1 Finances, 2 Membres.
+  int _entree = 0;
 
   // Membres de l'annexe (lecture seule), recherche et pagination
   // côté serveur : la liste s'allonge par « Afficher plus ».
@@ -171,10 +174,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         Expanded(
           child: Text(
             libelle,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: PaletteAdmin.texteAttenue,
-            ),
+            style: const TextStyle(fontSize: 13.5, color: MaquetteTokens.gris),
           ),
         ),
         const SizedBox(width: 12),
@@ -197,6 +197,12 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
   /// nom de l'église expéditrice : c'est cette annexe.
   Widget _carteRapport(RapportAnnexe r) {
     return Card(
+      color: MaquetteTokens.blanc,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -215,7 +221,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                 formatDate(r.creeLe),
                 style: const TextStyle(
                   fontSize: 11.5,
-                  color: PaletteAdmin.texteAttenue,
+                  color: MaquetteTokens.gris,
                 ),
               ),
             ],
@@ -231,29 +237,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               const SizedBox(height: 8),
               Text(r.message!, style: const TextStyle(fontSize: 13.5)),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Bandeau lecture seule des sections Membres et Finances.
-  Widget _bandeauLectureSeule() {
-    return const Card(
-      color: PaletteAdmin.surfaceDouce,
-      child: Padding(
-        padding: EdgeInsets.all(12),
-        child: Row(
-          children: [
-            IconeLucide(nom: 'lock', taille: 18, couleur: PaletteAdmin.violet),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Lecture seule. Vous voyez les membres et les finances '
-                'de cette annexe, sans pouvoir y écrire.',
-                style: TextStyle(fontSize: 12.5),
-              ),
-            ),
           ],
         ),
       ),
@@ -280,11 +263,17 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
       if (m.department != null && m.department!.isNotEmpty) m.department!,
     ].join(' · ');
     return Card(
+      color: MaquetteTokens.blanc,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+      ),
       child: ListTile(
         leading: const IconeLucide(
           nom: 'users',
           taille: 20,
-          couleur: PaletteAdmin.violet,
+          couleur: MaquetteTokens.bleu,
         ),
         // Nom entier sur une ligne, la police se réduit au besoin.
         title: FittedBox(
@@ -315,11 +304,16 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle(title: 'Membres'),
         TextField(
           controller: _rechercheMembres,
           onChanged: _rechercheMembresChangee,
           decoration: InputDecoration(
+            filled: true,
+            fillColor: MaquetteTokens.blanc,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
             hintText: 'Rechercher un membre',
             prefixIcon: const Padding(
               padding: EdgeInsets.all(12),
@@ -357,26 +351,15 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         else ...[
           Text(
             pluriel(_membresTotal, 'membre'),
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: PaletteAdmin.texteAttenue,
-            ),
+            style: const TextStyle(fontSize: 12.5, color: MaquetteTokens.gris),
           ),
           const SizedBox(height: 4),
           ..._membres.map(_carteMembre),
           if (_membresNextOffset != null)
-            Center(
-              child: TextButton(
-                onPressed:
-                    _membresChargement
-                        ? null
-                        : () => _chargerMembres(suite: true),
-                child: Text(
-                  _membresChargement
-                      ? 'Chargement…'
-                      : 'Afficher plus de membres',
-                ),
-              ),
+            _boutonPlus(
+              libelle: 'Afficher plus de membres',
+              chargement: _membresChargement,
+              onTap: () => _chargerMembres(suite: true),
             ),
         ],
       ],
@@ -426,7 +409,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         style: const TextStyle(
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
-          color: PaletteAdmin.vert,
+          color: MaquetteTokens.bleu,
         ),
       ),
     );
@@ -449,7 +432,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         style: const TextStyle(
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
-          color: PaletteAdmin.rouge,
+          color: MaquetteTokens.encre,
         ),
       ),
     );
@@ -462,7 +445,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle(title: 'Finances'),
         if (_financesErreur != null)
           AppError(message: _financesErreur!, onRetry: () => _chargerFinances())
         else if (f == null)
@@ -472,31 +454,37 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
           )
         else ...[
           Card(
+            color: MaquetteTokens.blanc,
+            elevation: 0,
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
                   _ligneInfo('Solde de caisse', formatFcfa(f.soldeCaisseFcfa)),
-                  const Divider(color: PaletteAdmin.bordure),
+                  const Divider(color: MaquetteTokens.ligne),
                   _ligneInfo(
                     'Entrées de caisse',
                     formatFcfa(f.entreesCaisseFcfa),
                   ),
-                  const Divider(color: PaletteAdmin.bordure),
+                  const Divider(color: MaquetteTokens.ligne),
                   _ligneInfo(
                     'Sorties de caisse',
                     formatFcfa(f.sortiesCaisseFcfa),
                   ),
-                  const Divider(color: PaletteAdmin.bordure),
+                  const Divider(color: MaquetteTokens.ligne),
                   _ligneInfo(
                     'Contributions confirmées '
                     '(${f.nombreContributionsConfirmees})',
                     formatFcfa(f.totalContributionsConfirmeesFcfa),
                   ),
-                  const Divider(color: PaletteAdmin.bordure),
+                  const Divider(color: MaquetteTokens.ligne),
                   _ligneInfo('Dépenses', formatFcfa(f.totalDepensesFcfa)),
                   if (f.depensesContributionsConfirmeesFcfa > 0) ...[
-                    const Divider(color: PaletteAdmin.bordure),
+                    const Divider(color: MaquetteTokens.ligne),
                     _ligneInfo(
                       'Dépenses payées (${f.nombreDepensesPayees})',
                       formatFcfa(f.depensesPayeesFcfa),
@@ -517,7 +505,18 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               message: 'Aucune contribution dans cette annexe.',
             )
           else
-            ..._contributions.map(_ligneContribution),
+            MaquetteCarte(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              enfant: Column(
+                children: [
+                  for (var i = 0; i < _contributions.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, color: MaquetteTokens.ligne),
+                    _ligneContribution(_contributions[i]),
+                  ],
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           const Text(
             'Dépenses récentes',
@@ -529,20 +528,23 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               message: 'Aucune dépense dans cette annexe.',
             )
           else
-            ..._depenses.map(_ligneDepense),
-          if (_contributionsNextOffset != null || _depensesNextOffset != null)
-            Center(
-              child: TextButton(
-                onPressed:
-                    _financesChargement
-                        ? null
-                        : () => _chargerFinances(suite: true),
-                child: Text(
-                  _financesChargement
-                      ? 'Chargement…'
-                      : 'Afficher plus de mouvements',
-                ),
+            MaquetteCarte(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              enfant: Column(
+                children: [
+                  for (var i = 0; i < _depenses.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, color: MaquetteTokens.ligne),
+                    _ligneDepense(_depenses[i]),
+                  ],
+                ],
               ),
+            ),
+          if (_contributionsNextOffset != null || _depensesNextOffset != null)
+            _boutonPlus(
+              libelle: 'Afficher plus de mouvements',
+              chargement: _financesChargement,
+              onTap: () => _chargerFinances(suite: true),
             ),
         ],
       ],
@@ -719,9 +721,8 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     Navigator.of(context).pop(true);
   }
 
-  /// Trois points secondaire, admin de la mère seulement (lot 7) :
-  /// Modifier et Supprimer cette annexe, logique existante gardée,
-  /// jamais en évidence dans l'écran lecture seule.
+  /// Feuille Modifier et Supprimer, admin de la mère seulement.
+  /// Ouverte par le bouton Modifier fixe, aligné sur les colonnes.
   Future<void> _menuAnnexe() async {
     final d = await context.read<AppState>().api.getAnnexeDetail(
       widget.annexeId,
@@ -735,12 +736,20 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined),
+                  leading: const IconeLucide(
+                    nom: 'pencil',
+                    taille: 20,
+                    couleur: MaquetteTokens.bleu,
+                  ),
                   title: const Text('Modifier l’annexe'),
                   onTap: () => Navigator.of(ctx).pop('modifier'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.delete_forever_outlined),
+                  leading: const IconeLucide(
+                    nom: 'trash-2',
+                    taille: 20,
+                    couleur: MaquetteTokens.encre,
+                  ),
                   title: const Text('Supprimer cette annexe'),
                   onTap: () => Navigator.of(ctx).pop('supprimer'),
                 ),
@@ -756,32 +765,110 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
-    return Theme(
-      data: AppTheme.themeAdmin(Theme.of(context)),
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Détail de l’annexe'),
-          actions: [
-            if (context.watch<AppState>().isAdmin)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: BoutonPointsSecondaire(
-                  tooltip: 'Plus d’actions',
-                  onPressed: _actionEnCours ? null : _menuAnnexe,
-                ),
+  /// Bouton de suite, pleine largeur, hauteur 48, contraste clair.
+  /// Dans son entrée, jamais flottant, jamais derrière la pilule.
+  Widget _boutonPlus({
+    required String libelle,
+    required bool chargement,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SizedBox(
+        height: 48,
+        width: double.infinity,
+        child: OutlinedButton(
+          onPressed: chargement ? null : onTap,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: MaquetteTokens.blanc,
+            foregroundColor: MaquetteTokens.bleu,
+            side: const BorderSide(color: MaquetteTokens.ligne),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            chargement ? 'Chargement…' : libelle,
+            style: MaquetteTokens.texte(
+              taille: 14.5,
+              poids: FontWeight.w700,
+              couleur: MaquetteTokens.bleu,
+              hauteur: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Chiffre du tableau de bord, carte blanche, valeur puis libellé.
+  Widget _chiffreTableau(String valeur, String libelle) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        decoration: BoxDecoration(
+          color: MaquetteTokens.blanc,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          children: [
+            Text(
+              valeur,
+              style: MaquetteTokens.texte(
+                taille: 19,
+                poids: FontWeight.w800,
+                hauteur: 1.1,
               ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              libelle,
+              textAlign: TextAlign.center,
+              style: MaquetteTokens.texte(
+                taille: 11,
+                couleur: MaquetteTokens.gris,
+                hauteur: 1.25,
+              ),
+            ),
           ],
         ),
-        body: FutureBuilder(
-          future: _future,
+      ),
+    );
+  }
+
+  /// Colonne Tableau de bord. Informations, rapports, chiffres de
+  /// vie, modules. Aucun chiffre membres ou finances ici.
+  Widget _sectionTableau(AnnexeDetail d) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MaquetteCarte(
+          enfant: Column(
+            children: [_ligneInfo('Statut', _libelleStatut(d.status))],
+          ),
+        ),
+        const MaquetteTitreSection(titre: 'Rapports reçus'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+          child: Text(
+            'Les rapports envoyés par cette annexe arrivent ici, '
+            'et aussi par e-mail.',
+            style: MaquetteTokens.texte(
+              taille: 13,
+              couleur: MaquetteTokens.gris,
+            ),
+          ),
+        ),
+        FutureBuilder<List<RapportAnnexe>>(
+          future: _rapportsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: CircularProgressIndicator(color: MaquetteTokens.bleu),
+                ),
+              );
             }
             if (snapshot.hasError) {
               return AppError(
@@ -789,224 +876,268 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                 onRetry:
                     () => setState(
                       () =>
-                          _future = context
-                              .read<AppState>()
-                              .api
-                              .getAnnexeDetail(widget.annexeId),
+                          _rapportsFuture =
+                              context.read<AppState>().api.getRapportsRecus(),
                     ),
               );
             }
-            final d = snapshot.data!;
-            return RefreshIndicator(
-              onRefresh: () async {
-                setState(
-                  () =>
-                      _future = context.read<AppState>().api.getAnnexeDetail(
-                        widget.annexeId,
-                      ),
-                );
-                _chargerMembres();
-                _chargerFinances();
-                await _future;
-              },
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Nom d'église entier sur une ligne.
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              d.name,
-                              maxLines: 1,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text('${d.code} · ${d.city ?? ''}'),
-                          const SizedBox(height: 4),
-                          Text('Modules : ${d.modules.length}'),
-                        ],
-                      ),
+            final rapports =
+                (snapshot.data ?? [])
+                    .where((r) => r.egliseNom == d.name)
+                    .toList();
+            if (rapports.isEmpty) {
+              return const EmptyState(
+                icon: Icons.inbox_outlined,
+                message:
+                    'Aucun rapport reçu.\n'
+                    'Les bilans envoyés par cette annexe '
+                    'apparaîtront ici.',
+              );
+            }
+            return Column(
+              children: rapports.map((r) => _carteRapport(r)).toList(),
+            );
+          },
+        ),
+        const MaquetteTitreSection(titre: 'Chiffres'),
+        Row(
+          children: [
+            _chiffreTableau('${d.cultes}', 'Cultes'),
+            const SizedBox(width: 8),
+            _chiffreTableau('${d.presences}', 'Présences'),
+            const SizedBox(width: 8),
+            _chiffreTableau('${d.annonces}', 'Annonces'),
+          ],
+        ),
+        const MaquetteTitreSection(titre: 'Modules de l’annexe'),
+        if (d.modules.isEmpty)
+          const EmptyState(
+            icon: Icons.extension_outlined,
+            message: 'Aucun module.',
+          )
+        else
+          MaquetteCarte(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            enfant: Column(
+              children: [
+                for (var i = 0; i < d.modules.length; i++) ...[
+                  if (i > 0)
+                    const Divider(height: 1, color: MaquetteTokens.ligne),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const IconeLucide(
+                      nom: 'check',
+                      taille: 20,
+                      couleur: MaquetteTokens.bleu,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  _bandeauLectureSeule(),
-                  // Maquette Charismatic, 6 déc. 2026 : les rapports
-                  // vivent dans la fiche de l'annexe. Informations
-                  // (code, membres, statut) puis Rapports reçus.
-                  const SectionTitle(title: 'Informations'),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          _ligneInfo('Code', d.code, mono: true),
-                          const Divider(color: PaletteAdmin.bordure),
-                          _ligneInfo(
-                            'Membres',
-                            pluriel(d.membresActifs, 'membre'),
-                          ),
-                          const Divider(color: PaletteAdmin.bordure),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Statut',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  color: PaletteAdmin.texteAttenue,
-                                ),
-                              ),
-                              Text(
-                                _libelleStatut(d.status),
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color:
-                                      d.status == 'active'
-                                          ? PaletteAdmin.vert
-                                          : PaletteAdmin.ambre,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                    title: Text(
+                      d.modules[i].label,
+                      style: MaquetteTokens.texte(
+                        taille: 15,
+                        poids: FontWeight.w600,
                       ),
                     ),
-                  ),
-                  _sectionMembres(),
-                  _sectionFinances(),
-                  const SectionTitle(title: 'Rapports reçus'),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Text(
-                      'Les rapports envoyés par cette annexe arrivent ici, '
-                      'et aussi par e-mail.',
-                      style: TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                  FutureBuilder<List<RapportAnnexe>>(
-                    future: _rapportsFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Center(child: CircularProgressIndicator()),
-                        );
-                      }
-                      if (snapshot.hasError) {
-                        return AppError(
-                          message: snapshot.error.toString(),
-                          onRetry:
-                              () => setState(
-                                () =>
-                                    _rapportsFuture =
-                                        context
-                                            .read<AppState>()
-                                            .api
-                                            .getRapportsRecus(),
+                    subtitle:
+                        d.modules[i].noyau
+                            ? Text(
+                              'Noyau',
+                              style: MaquetteTokens.texte(
+                                taille: 12.5,
+                                couleur: MaquetteTokens.gris,
                               ),
-                        );
-                      }
-                      // Le serveur ne renvoie que le nom de l'église
-                      // expéditrice, pas son identifiant : le filtre
-                      // se fait sur le nom exact.
-                      final rapports =
-                          (snapshot.data ?? [])
-                              .where((r) => r.egliseNom == d.name)
-                              .toList();
-                      if (rapports.isEmpty) {
-                        return const EmptyState(
-                          icon: Icons.inbox_outlined,
-                          message:
-                              'Aucun rapport reçu.\n'
-                              'Les bilans envoyés par cette annexe '
-                              'apparaîtront ici.',
-                        );
-                      }
-                      return Column(
-                        children:
-                            rapports.map((r) => _carteRapport(r)).toList(),
-                      );
-                    },
+                            )
+                            : null,
                   ),
-                  const SectionTitle(title: 'Chiffres'),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.45,
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Zone fixe en haut de l'annexe. Identité, bouton Modifier
+  /// aligné à droite, puis trois colonnes pleine largeur, 48.
+  /// Toujours visible. Jamais en fin de liste. Jamais noyé.
+  Widget _zoneFixe(AnnexeDetail d, bool admin) {
+    final sousTitre = [
+      if ((d.city ?? '').trim().isNotEmpty) d.city!.trim(),
+      d.code,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+            ),
+            child: Row(
+              children: [
+                const MaquetteLogo(taille: 40),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      StatMini(
-                        label: 'Membres actifs',
-                        value: '${d.membresActifs}',
-                        icon: Icons.people_outline,
+                      MaquetteNomUneLigne(
+                        texte: d.name,
+                        style: MaquetteTokens.texte(
+                          taille: 15.5,
+                          poids: FontWeight.w700,
+                          hauteur: 1.15,
+                        ),
                       ),
-                      StatMini(
-                        label: 'Entrées confirmées',
-                        value: formatFcfa(d.totalFcfa),
-                        icon: Icons.trending_up,
-                        color: PaletteAdmin.violet,
-                      ),
-                      StatMini(
-                        label: 'Dépenses confirmées',
-                        value: formatFcfa(d.depensesFcfa),
-                        icon: Icons.trending_down,
-                        color: PaletteAdmin.rouge,
-                      ),
-                      StatMini(
-                        label: 'Contributions',
-                        value: '${d.nombreContributions}',
-                        icon: Icons.volunteer_activism_outlined,
-                      ),
-                      StatMini(
-                        label: 'Cultes',
-                        value: '${d.cultes}',
-                        icon: Icons.event_outlined,
-                      ),
-                      StatMini(
-                        label: 'Présences',
-                        value: '${d.presences}',
-                        icon: Icons.how_to_reg_outlined,
-                      ),
-                      StatMini(
-                        label: 'Annonces',
-                        value: '${d.annonces}',
-                        icon: Icons.campaign_outlined,
+                      const SizedBox(height: 1),
+                      Text(
+                        sousTitre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MaquetteTokens.texte(
+                          taille: 12.5,
+                          couleur: MaquetteTokens.gris,
+                          hauteur: 1.2,
+                        ),
                       ),
                     ],
                   ),
-                  const SectionTitle(title: 'Modules de l’annexe'),
-                  if (d.modules.isEmpty)
-                    const EmptyState(
-                      icon: Icons.extension_outlined,
-                      message: 'Aucun module.',
-                    )
-                  else
-                    ...d.modules.map(
-                      (m) => ListTile(
-                        leading: const Icon(
-                          Icons.check_circle_outlined,
-                          color: PaletteAdmin.violet,
-                        ),
-                        title: Text(m.label),
-                        subtitle: m.noyau ? const Text('Noyau') : null,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: MaquetteTokens.blanc,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const IconeLucide(
+                      nom: 'lock',
+                      taille: 14,
+                      couleur: MaquetteTokens.gris,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Lecture seule',
+                      style: MaquetteTokens.texte(
+                        taille: 11.5,
+                        poids: FontWeight.w700,
+                        couleur: MaquetteTokens.gris,
+                        hauteur: 1,
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-            );
-          },
+              const Spacer(),
+              if (admin)
+                MaquetteBoutonAction(
+                  icone: 'pencil',
+                  libelle: 'Modifier',
+                  onTap: _actionEnCours ? null : _menuAnnexe,
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          MaquetteBarreEntrees(
+            entrees: const [
+              MaquetteEntree(
+                icone: 'layout-dashboard',
+                libelle: 'Tableau de bord',
+              ),
+              MaquetteEntree(icone: 'wallet', libelle: 'Finances'),
+              MaquetteEntree(icone: 'users', libelle: 'Membres'),
+            ],
+            indexActif: _entree,
+            onTap: (index) => setState(() => _entree = index),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = context.watch<AppState>().isAdmin;
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: MaquetteTokens.surface,
+        body: Column(
+          children: [
+            MaquetteBarreRetour(
+              titre: 'Annexe',
+              onRetour: () => Navigator.of(context).pop(),
+            ),
+            Expanded(
+              child: FutureBuilder(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: MaquetteTokens.bleu,
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: AppError(
+                        message: snapshot.error.toString(),
+                        onRetry:
+                            () => setState(
+                              () =>
+                                  _future = context
+                                      .read<AppState>()
+                                      .api
+                                      .getAnnexeDetail(widget.annexeId),
+                            ),
+                      ),
+                    );
+                  }
+                  final d = snapshot.data! as AnnexeDetail;
+                  return Column(
+                    children: [
+                      _zoneFixe(d, admin),
+                      Expanded(
+                        child: RefreshIndicator(
+                          color: MaquetteTokens.bleu,
+                          onRefresh: () async {
+                            _refresh();
+                            await _future;
+                          },
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 102),
+                            children: [
+                              if (_entree == 0)
+                                _sectionTableau(d)
+                              else if (_entree == 1)
+                                _sectionFinances()
+                              else
+                                _sectionMembres(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

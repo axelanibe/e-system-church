@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Rapprochement bancaire par canal (tranche T7) : pour chaque canal
 /// (Wave, Orange Money, MTN, espèces, virement, chèque), ce qui aurait
@@ -73,9 +74,9 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
     if (!state.canReadFinances) {
       return Theme(
         data: themeAdmin,
-        child: Scaffold(
-        appBar: AppBar(title: const Text('Rapprochement')),
-        body: const EmptyState(
+        child: const Scaffold(
+        appBar: AppBarMaquette(title: Text('Rapprochement')),
+        body: EmptyState(
           icon: Icons.lock_outline,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
@@ -85,7 +86,7 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
     return Theme(
       data: themeAdmin,
       child: Scaffold(
-      appBar: AppBar(title: const Text('Rapprochement')),
+      appBar: const AppBarMaquette(title: Text('Rapprochement')),
       body: FutureBuilder<Rapprochement>(
         future: _future,
         builder: (context, snapshot) {
@@ -109,7 +110,7 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.chevron_left),
+                      icon: const Text('Précédent'),
                       onPressed: _moisPrecedent,
                       tooltip: 'Mois précédent',
                     ),
@@ -118,7 +119,7 @@ class _RapprochementScreenState extends State<RapprochementScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.chevron_right),
+                      icon: const Text('Suivant'),
                       onPressed: _moisSuivant,
                       tooltip: 'Mois suivant',
                     ),

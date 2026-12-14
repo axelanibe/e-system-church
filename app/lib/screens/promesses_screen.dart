@@ -12,6 +12,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Promesses de don avec échéancier (US4).
 ///
@@ -193,7 +194,7 @@ class _PromessesScreenState extends State<PromessesScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(t.promesses),
         actions: [
           if (!_listeVide)

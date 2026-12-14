@@ -9,6 +9,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T10 — Réunions du conseil et décisions. Les procès-verbaux ont
 /// déménagé dans le hub Mandats et nominations (maquette, écran 7) :
@@ -329,7 +330,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
       length: 2,
       initialIndex: _tab,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Conseil et décisions'),
           bottom: TabBar(
             isScrollable: true,

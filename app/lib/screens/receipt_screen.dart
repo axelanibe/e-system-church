@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/contribution.dart';
+import '../models/corrections.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Reçu d'une contribution (`GET /contributions/:id`) : détail complet,
 /// avec confirmation par le pasteur seul et annulation (admin ou
@@ -107,29 +110,136 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     );
   }
 
+  /// Lot 8 : corriger une erreur de contribution, motif obligatoire.
+  /// Confirmée, la caisse suit dans la même transaction côté serveur.
+  Future<void> _corriger(Contribution c) async {
+    final fait = await ouvrirCorrectionErreur(
+      context,
+      entite: EntiteCorrection.contribution,
+      id: c.id,
+      titre: 'Corriger la contribution',
+      champs: [
+        ChampCorrection(
+          cle: 'amount_fcfa',
+          label: 'Montant',
+          valeur: '${c.amountFcfa}',
+          nombre: true,
+        ),
+        ChampCorrection(
+          cle: 'type',
+          label: 'Type',
+          valeur: c.type,
+          choix: const {
+            'dime': 'Dîme',
+            'offrande': 'Offrande',
+            'don': 'Don',
+            'cotisation': 'Cotisation',
+            'depense': 'Dépense',
+            'engagement': 'Engagement',
+            'appel_fonds': 'Appel de fonds',
+            'don_nature': 'Don en nature',
+          },
+        ),
+        ChampCorrection(
+          cle: 'payment_method',
+          label: 'Moyen de paiement',
+          valeur: c.paymentMethod,
+          choix: const {
+            'wave': 'Wave',
+            'orange_money': 'Orange Money',
+            'mtn_momo': 'MTN Mobile Money',
+            'especes': 'Espèces',
+            'virement': 'Virement',
+          },
+        ),
+        ChampCorrection(
+          cle: 'payment_ref',
+          label: 'Référence',
+          valeur: c.paymentRef ?? '',
+        ),
+        ChampCorrection(cle: 'note', label: 'Note', valeur: c.note ?? ''),
+      ],
+    );
+    if (fait && mounted) {
+      setState(
+        () => _future = context.read<AppState>().api.getReceipt(c.id),
+      );
+    }
+  }
+
+  Future<void> _supprimer(Contribution c) async {
+    final fait = await ouvrirSuppressionCorrection(
+      context,
+      entite: EntiteCorrection.contribution,
+      id: c.id,
+      titre: 'Supprimer la contribution',
+      message: c.status == 'confirme'
+          ? 'Annuler cette contribution confirmée ? Le reçu '
+              '${c.recuNumero ?? ''} reste dans l’historique et la '
+              'caisse est corrigée.'
+          : 'Supprimer définitivement cette contribution ?',
+    );
+    if (fait && mounted) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reçu')),
-      body: FutureBuilder<Contribution>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: () => setState(() => _future = context
-                  .read<AppState>()
-                  .api
-                  .getReceipt(widget.contributionId)),
-            );
-          }
-          final c = snapshot.data!;
-          return SingleChildScrollView(
+    return FutureBuilder<Contribution>(
+      future: _future,
+      builder: (context, snapshot) {
+        final c = snapshot.data;
+        return Scaffold(
+          appBar: AppBarMaquette(
+            title: const Text('Reçu'),
+            actions: [
+              if (c != null && state.canManageFinances)
+                PopupMenuButton<String>(
+                  tooltip: 'Plus d’actions',
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  icon: const Icon(Icons.more_vert, size: 22),
+                  onSelected: (choix) async {
+                    if (choix == choixCorrigerErreur) await _corriger(c);
+                    if (choix == choixHistoriqueCorrection &&
+                        context.mounted) {
+                      await ouvrirHistoriqueCorrection(
+                        context,
+                        entite: EntiteCorrection.contribution,
+                        id: c.id,
+                        titre: 'Historique de la contribution',
+                      );
+                    }
+                    if (choix == choixSupprimerErreur) {
+                      await _supprimer(c);
+                    }
+                  },
+                  itemBuilder: (_) =>
+                      itemsCorrectionMenu(admin: state.isAdmin),
+                ),
+            ],
+          ),
+          body: Builder(
+            builder: (context) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const AppLoading();
+              }
+              if (snapshot.hasError) {
+                return AppError(
+                  message: snapshot.error.toString(),
+                  onRetry: () => setState(
+                    () => _future = context
+                        .read<AppState>()
+                        .api
+                        .getReceipt(widget.contributionId),
+                  ),
+                );
+              }
+              final c = snapshot.data!;
+              return SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Center(
               child: ConstrainedBox(
@@ -247,8 +357,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               ),
             ),
           );
-        },
-      ),
+            },
+          ),
+        );
+      },
     );
   }
 }

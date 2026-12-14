@@ -8,6 +8,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T10 — Documents classés : statuts, règlements, modèles et courriers
 /// entrants / sortants, avec recherche et filtres. Un modèle est un
@@ -29,7 +30,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: const Text('Documents'),
         actions: [
           if (!(_listeVide))

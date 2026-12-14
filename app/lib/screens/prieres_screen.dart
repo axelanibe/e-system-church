@@ -13,6 +13,7 @@ import '../widgets/liste_avec_fab.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import 'chaine_priere_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Module 5 — Demandes de prière et messages internes.
 class PrieresScreen extends StatefulWidget {
@@ -527,7 +528,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
       child: DefaultTabController(
         length: 3,
         child: Scaffold(
-          appBar: AppBar(
+          appBar: AppBarMaquette(
             title: const Text('Prière'),
             bottom: TabBar(
               isScrollable: true,

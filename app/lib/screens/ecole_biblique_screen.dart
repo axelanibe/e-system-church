@@ -10,6 +10,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/progression_ecole.dart';
 import '../widgets/dialog_helpers.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Champ vide -> null (comme dans les autres écrans de modules).
 String? _opt(TextEditingController c) {
@@ -162,7 +163,7 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
   Widget build(BuildContext context) {
     final peutGerer = context.watch<AppState>().canManageMembers;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: const Text('École biblique'),
         actions: [
           if (peutGerer)
@@ -476,7 +477,7 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
     final peutGerer = context.watch<AppState>().canManageMembers;
     final estMembre = context.watch<AppState>().isMembre;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(_cours.titre),
         actions: [
           if (peutGerer)

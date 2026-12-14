@@ -8,6 +8,7 @@ import '../services/file_hors_ligne_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T11 — File hors ligne : la file du serveur (actions soumises,
 /// rejouées dans l'ordre) et la file locale de l'appareil (pointages
@@ -148,7 +149,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('File hors ligne')),
+      appBar: const AppBarMaquette(title: Text('File hors ligne')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(

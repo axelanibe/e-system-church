@@ -13,10 +13,11 @@ import 'annexes_screen.dart';
 import 'assistant_fidele_screen.dart';
 import 'attestations_screen.dart';
 import 'calendrier_annuel_screen.dart';
-import 'enfants_screen.dart';
 import 'cartes_membres_screen.dart';
+import 'enfants_screen.dart';
 import 'cultes_direct_screen.dart';
 import 'ecole_biblique_screen.dart';
+import 'enseignements_audio_screen.dart';
 import 'gouvernance_screen.dart';
 import 'mon_eglise_identite_screen.dart';
 import 'notifications_screen.dart';
@@ -25,6 +26,7 @@ import 'patrimoine_screen.dart';
 import 'prieres_screen.dart';
 import 'settings_screen.dart';
 import 'temoignages_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Menu admin, lot 1. Liste plate, titre seul, aucune carte
 /// raccourci, aucun sous-titre. Groupes Gouvernance, Vie de
@@ -37,11 +39,8 @@ class MenuAdminScreen extends StatelessWidget {
   void _ouvrir(BuildContext context, Widget ecran) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder:
-            (_) => Theme(
-              data: AppTheme.themeAdmin(Theme.of(context)),
-              child: ecran,
-            ),
+        builder: (_) =>
+            Theme(data: AppTheme.themeAdmin(Theme.of(context)), child: ecran),
       ),
     );
   }
@@ -136,8 +135,8 @@ class MenuAdminScreen extends StatelessWidget {
             _entree(
               context,
               'id-card',
-              'Cartes des membres',
-              'Cartes et codes QR',
+              'Membres',
+              'Cartes, codes QR et impression',
               const CartesMembresScreen(),
             ),
             _entree(
@@ -195,6 +194,13 @@ class MenuAdminScreen extends StatelessWidget {
               'Prière',
               'Demandes, messages internes et chaîne',
               const PrieresScreen(),
+            ),
+            _entree(
+              context,
+              'circle-play',
+              'Enseignements audio',
+              'Publier et modérer les enseignements',
+              const EnseignementsAudioScreen(),
             ),
             _entree(
               context,
@@ -283,7 +289,7 @@ class _EgliseMereLectureSeuleScreenState
       }
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon église mère')),
+      appBar: const AppBarMaquette(title: Text('Mon église mère')),
       body: FutureBuilder<EgliseMereContact>(
         future: _future,
         builder: (context, snapshot) {

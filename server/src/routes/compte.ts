@@ -33,10 +33,12 @@ const profilSchema = z
     // Chaîne vide : retirer le contact, si l'autre reste présent.
     email: z.string().trim().max(254).optional(),
     phone: z.string().trim().max(30).optional(),
+    birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    annee_naissance_visible: z.boolean().optional(),
   })
   .refine(
     (d) =>
-      d.full_name !== undefined || d.email !== undefined || d.phone !== undefined,
+      d.full_name !== undefined || d.email !== undefined || d.phone !== undefined || d.birth_date !== undefined || d.annee_naissance_visible !== undefined,
     { message: "Rien à modifier." },
   );
 
@@ -150,9 +152,14 @@ export function registerCompteRoutes(app: FastifyInstance, db: Pool) {
       if (actuel.member_id) {
         await client.query(
           `UPDATE members SET full_name = $2, email = $3, phone = $4,
+                  birth_date = COALESCE($5, birth_date),
+                  annee_naissance_visible = COALESCE($6, annee_naissance_visible),
                   updated_at = now()
-            WHERE id = $1`,
-          [actuel.member_id, fullName, email, phone],
+            WHERE id = $1 AND church_id = $7`,
+          [actuel.member_id, fullName, email, phone,
+           parsed.data.birth_date ?? null,
+           parsed.data.annee_naissance_visible ?? null,
+           req.session.churchId],
         );
       }
       await auditLog(client, {

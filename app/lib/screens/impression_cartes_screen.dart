@@ -7,6 +7,7 @@ import '../utils/impression.dart';
 import '../config/app_theme.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Vue d'impression des cartes (web) : les cartes seules, sur fond
 /// clair, sans navigation. Le bouton « Imprimer » ouvre la fenêtre
@@ -55,7 +56,7 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
       return ColoredBox(color: PaletteEsc.blanc, child: _listeCartes());
     }
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(
           widget.membres.length == 1
               ? 'Imprimer une carte'

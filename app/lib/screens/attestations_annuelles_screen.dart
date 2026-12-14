@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/signature_pad.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Attestations annuelles (maquette, écran 44) : le document qui
 /// totalise, pour un membre, ses cotisations et ses dons d'une année.
@@ -157,7 +158,7 @@ class _AttestationsAnnuellesScreenState
     final annees = [for (var i = 0; i < 3; i++) DateTime.now().year - i];
     final peutSigner = context.watch<AppState>().canManageFinances;
     return Scaffold(
-      appBar: AppBar(title: const Text('Attestations annuelles')),
+      appBar: const AppBarMaquette(title: Text('Attestations annuelles')),
       body: Column(
         children: [
           Padding(

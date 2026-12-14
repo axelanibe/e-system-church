@@ -7,6 +7,7 @@ import '../services/preferences_locales.dart';
 import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Alertes pour l'église mère (US11) : antenne inactive, contributions
 /// en baisse, rapport non soumis. Une alerte par antenne et par type
@@ -77,7 +78,7 @@ class _AlertesMereScreenState extends State<AlertesMereScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(t.alertesMere),
         actions: [
           IconButton(

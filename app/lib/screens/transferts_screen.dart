@@ -8,6 +8,7 @@ import '../models/transfert.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Transferts de membre entre branches : demande par matricule, validation
 /// par les deux pasteurs (départ puis arrivée), historique gardé. À la
@@ -312,7 +313,7 @@ class _TransfertsScreenState extends State<TransfertsScreen> {
     final state = context.watch<AppState>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Transferts de membres')),
+      appBar: const AppBarMaquette(title: Text('Transferts de membres')),
       body: FutureBuilder<TransfertsResult>(
         future: _future,
         builder: (context, snapshot) {

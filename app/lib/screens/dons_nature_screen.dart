@@ -11,6 +11,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/liste_avec_fab.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Dons en nature (US5) : matériel, nourriture ou temps. Un don en nature
 /// n'entre jamais dans les totaux financiers ni dans le solde : il vit
@@ -155,7 +156,7 @@ class _DonsNatureScreenState extends State<DonsNatureScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(t.donsNature),
         actions: [
           if (!_listeVide)

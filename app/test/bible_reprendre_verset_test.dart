@@ -350,7 +350,7 @@ void main() {
       expect(find.text('Genèse — Chapitre 3 sur 50'), findsOneWidget);
       await tester.tap(find.text('Reprendre'));
       await _attendre(tester);
-      expect(find.text('Genèse — chapitre 3'), findsOneWidget);
+      expect(find.text('Genèse 3, Louis Segond 1910'), findsOneWidget);
       expect(_verset('Verset EXEMPLE GEN 3:1.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -362,7 +362,7 @@ void main() {
       await _pomperBible(tester);
       final ref = referenceVersetDuJour();
       final attendu =
-          '${_ApiBibleT3.nomLivre(ref.code)} — chapitre ${ref.chapitre}';
+          '${_ApiBibleT3.nomLivre(ref.code)} ${ref.chapitre}, Louis Segond 1910';
       expect(find.text('Verset du jour'), findsNothing);
       expect(find.text(attendu), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -378,7 +378,7 @@ void main() {
       await _attendre(tester);
       await tester.tap(find.text('Chapitre 3'));
       await _attendre(tester);
-      expect(find.text('Genèse — chapitre 3'), findsOneWidget);
+      expect(find.text('Genèse 3, Louis Segond 1910'), findsOneWidget);
       expect(_verset('Verset EXEMPLE GEN 3:1.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

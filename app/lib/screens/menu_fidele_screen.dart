@@ -9,8 +9,9 @@ import 'assistant_fidele_screen.dart';
 import 'calendrier_annuel_screen.dart';
 import 'camps_fidele_screen.dart';
 import 'ecole_biblique_screen.dart';
-import 'notes_predication_screen.dart';
+import 'enseignements_audio_screen.dart';
 import 'mes_attestations_screen.dart';
+import 'offrir_abonnement_screen.dart';
 import 'parametres_fidele_screen.dart';
 import 'temoignages_screen.dart';
 
@@ -45,11 +46,8 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   void _ouvrir(Widget ecran) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder:
-            (_) => Theme(
-              data: AppTheme.themeMembre(Theme.of(context)),
-              child: ecran,
-            ),
+        builder: (_) =>
+            Theme(data: AppTheme.themeMembre(Theme.of(context)), child: ecran),
       ),
     );
   }
@@ -99,21 +97,19 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   avatar: CircleAvatar(
                     radius: 22,
                     backgroundColor: PaletteEsc.boutonSecondaire,
-                    backgroundImage:
-                        profil?.user.photoUrl != null
-                            ? NetworkImage(profil!.user.photoUrl!)
-                            : null,
-                    child:
-                        profil?.user.photoUrl == null
-                            ? Text(
-                              _initiales(nom),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: PaletteEsc.texte,
-                              ),
-                            )
-                            : null,
+                    backgroundImage: profil?.user.photoUrl != null
+                        ? NetworkImage(profil!.user.photoUrl!)
+                        : null,
+                    child: profil?.user.photoUrl == null
+                        ? Text(
+                            _initiales(nom),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: PaletteEsc.texte,
+                            ),
+                          )
+                        : null,
                   ),
                   nom: nom.isEmpty ? 'Mon compte' : nom,
                   sousTitre: sousTitre,
@@ -143,6 +139,12 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       const CalendrierAnnuelScreen(),
                     ),
                     _entree(
+                      'circle-play',
+                      'Enseignements audio',
+                      'Enseignements de mon église',
+                      const EnseignementsAudioScreen(),
+                    ),
+                    _entree(
                       'mic',
                       'Témoignages',
                       'Témoignages de mon église',
@@ -156,10 +158,10 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   titre: 'Mon espace',
                   entrees: [
                     _entree(
-                      'pencil',
-                      'Notes',
-                      'Notes et rêves',
-                      const NotesPredicationScreen(),
+                      'heart',
+                      'Offrir l’abonnement',
+                      'Pour mon église mère',
+                      const OffrirAbonnementScreen(),
                     ),
                     _entree(
                       'award',

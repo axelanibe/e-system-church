@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+
 import '../config/icones_lucide.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/bible.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Dictionnaire biblique (tranche T9) : articles encyclopédiques
 /// (personnes, lieux, termes) — « Aquifer Open Bible Dictionary »
@@ -73,21 +76,20 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
                 Text(
                   enFrancais
                       ? 'Dictionnaire biblique en français (Aquifer Open '
-                          'Bible Dictionary). Cherchez une personne, un '
-                          'lieu ou un terme.'
+                            'Bible Dictionary). Cherchez une personne, un '
+                            'lieu ou un terme.'
                       : 'Bible dictionary in English (Aquifer Open Bible '
-                          'Dictionary). Search for a person, a place or a '
-                          'term.',
+                            'Dictionary). Search for a person, a place or a '
+                            'term.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _rechercheController,
                   decoration: InputDecoration(
-                    labelText:
-                        enFrancais
-                            ? 'Rechercher un mot (ex. Moïse)'
-                            : 'Search for a word (e.g. Moses)',
+                    labelText: enFrancais
+                        ? 'Rechercher un mot (ex. Moïse)'
+                        : 'Search for a word (e.g. Moses)',
                     prefixIcon: const IconeLucide(nom: 'search'),
                   ),
                   textInputAction: TextInputAction.search,
@@ -115,7 +117,7 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
     );
     if (!widget.avecBarre) return contenu;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(
           'Dictionnaire biblique (${enFrancais ? 'français' : 'anglais'})',
         ),
@@ -160,7 +162,6 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: const IconeLucide(nom: 'chevron-right'),
                   onTap: () => _ouvrirArticle(a),
                 ),
               ),
@@ -177,10 +178,9 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
       children: [
         Row(
           children: [
-            TextButton.icon(
+            TextButton(
               onPressed: () => setState(() => _articleChoisi = null),
-              icon: const IconeLucide(nom: 'arrow-left'),
-              label: const Text('Retour aux résultats'),
+              child: const Text('Retour aux résultats'),
             ),
           ],
         ),

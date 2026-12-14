@@ -43,26 +43,25 @@ class _ApiLot5 extends FauxApiService {
 
   @override
   Future<TransfertsResult> getTransferts() async => TransfertsResult(
-    aTraiter:
-        vide
-            ? const []
-            : const [
-              TransfertMembre(
-                id: 't1',
-                membreId: 'm1',
-                membreNom: 'Awa Exemple',
-                ancienMatricule: 'EX-001',
-                egliseDepartId: 'annexe-exemple',
-                egliseDepartCode: 'ESC-0002',
-                egliseDepartNom: 'Annexe Exemple',
-                egliseArriveeId: 'mere-exemple',
-                egliseArriveeCode: 'ESC-0001',
-                egliseArriveeNom: 'Église Exemple Mère',
-                status: 'en_attente',
-                decisionDepart: 'en_attente',
-                decisionArrivee: 'en_attente',
-              ),
-            ],
+    aTraiter: vide
+        ? const []
+        : const [
+            TransfertMembre(
+              id: 't1',
+              membreId: 'm1',
+              membreNom: 'Awa Exemple',
+              ancienMatricule: 'EX-001',
+              egliseDepartId: 'annexe-exemple',
+              egliseDepartCode: 'ESC-0002',
+              egliseDepartNom: 'Annexe Exemple',
+              egliseArriveeId: 'mere-exemple',
+              egliseArriveeCode: 'ESC-0001',
+              egliseArriveeNom: 'Église Exemple Mère',
+              status: 'en_attente',
+              decisionDepart: 'en_attente',
+              decisionArrivee: 'en_attente',
+            ),
+          ],
     emises: const [],
     recues: const [],
     historique: const [],
@@ -73,38 +72,36 @@ class _ApiLot5 extends FauxApiService {
       const RattachementsResult(recues: [], emises: []);
 
   @override
-  Future<List<DemandeLiaison>> getDemandesLiaison() async =>
-      vide
-          ? const []
-          : const [
-            DemandeLiaison(
-              id: 'l1',
-              status: 'en_attente',
-              memberId: 'm2',
-              matricule: 'EX-002',
-              membreNom: 'Koffi Exemple',
-              userId: 'u2',
-              userEmail: 'koffi@example.ci',
-              userNom: 'Koffi Exemple',
-            ),
-          ];
+  Future<List<DemandeLiaison>> getDemandesLiaison() async => vide
+      ? const []
+      : const [
+          DemandeLiaison(
+            id: 'l1',
+            status: 'en_attente',
+            memberId: 'm2',
+            matricule: 'EX-002',
+            membreNom: 'Koffi Exemple',
+            userId: 'u2',
+            userEmail: 'koffi@example.ci',
+            userNom: 'Koffi Exemple',
+          ),
+        ];
 
   @override
   Future<List<RendezVous>> getRendezVousAdmin({String? statut}) async =>
       const [];
 
   @override
-  Future<List<DemandePriere>> getDemandesPriere({String? statut}) async =>
-      vide
-          ? const []
-          : const [
-            DemandePriere(
-              id: 'p1',
-              demandeurNom: 'Awa Exemple',
-              sujet: 'Sujet Exemple',
-              statut: 'nouvelle',
-            ),
-          ];
+  Future<List<DemandePriere>> getDemandesPriere({String? statut}) async => vide
+      ? const []
+      : const [
+          DemandePriere(
+            id: 'p1',
+            demandeurNom: 'Awa Exemple',
+            sujet: 'Sujet Exemple',
+            statut: 'nouvelle',
+          ),
+        ];
 
   @override
   Future<Abonnement> getMonAbonnement() async => Abonnement(
@@ -136,18 +133,17 @@ class _ApiLot5 extends FauxApiService {
     String? culteId,
     String? eventId,
     String? memberId,
-  }) async =>
-      vide
-          ? const [
-            Presence(
-              id: 'pr1',
-              culteId: 'culte-exemple',
-              memberId: 'm1',
-              statut: 'present',
-              mode: 'manuel',
-            ),
-          ]
-          : const [];
+  }) async => vide
+      ? const [
+          Presence(
+            id: 'pr1',
+            culteId: 'culte-exemple',
+            memberId: 'm1',
+            statut: 'present',
+            mode: 'manuel',
+          ),
+        ]
+      : const [];
 
   @override
   Future<List<CaisseMouvement>> getCaisseMouvements({String? type}) async =>
@@ -198,8 +194,9 @@ class _ApiLot5 extends FauxApiService {
         ),
     ];
     final debut = (offset ?? 0).clamp(0, tous.length);
-    final fin =
-        limit == null ? tous.length : (debut + limit).clamp(0, tous.length);
+    final fin = limit == null
+        ? tous.length
+        : (debut + limit).clamp(0, tous.length);
     return MemberPage(total: tous.length, membres: tous.sublist(debut, fin));
   }
 
@@ -373,7 +370,7 @@ void main() {
       for (final attendu in [
         'Mon église',
         'Mes annexes',
-        'Cartes des membres',
+        'Membres',
         'Prière',
         'Gouvernance',
         'Assistant ESC',
@@ -391,7 +388,6 @@ void main() {
         'Médias et bibliothèque',
         'Accueil',
         'Bible',
-        'Membres',
         'Cultes',
         'Finances',
         'Mon église mère',
@@ -486,7 +482,7 @@ void main() {
         'Prendre rendez-vous',
         'Gouvernance',
         'Mes annexes',
-        'Cartes des membres',
+        'Membres',
         'Bible',
         'Carte',
         'Clavardage',

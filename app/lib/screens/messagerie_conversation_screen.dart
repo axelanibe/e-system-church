@@ -10,7 +10,7 @@ import '../services/messagerie_temps_reel.dart';
 import '../state/app_state.dart';
 import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_esc.dart';
+import '../widgets/messagerie_esc.dart';
 import 'compte_lot7_screens.dart';
 import 'messagerie_signalement.dart';
 
@@ -112,45 +112,42 @@ class _MessagerieConversationScreenState
       context: context,
       builder:
           (ctx) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ListTile(
-                  leading: const IconeLucide(
-                    nom: 'circle-alert',
-                    couleur: PaletteEsc.texteSecondaire,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TitreFeuilleMessagerie(
+                    titre: 'Conversation',
+                    onFermer: () => Navigator.of(ctx).pop(),
                   ),
-                  title: const Text('Signaler'),
-                  onTap: () => Navigator.of(ctx).pop('signaler'),
-                ),
-                if (autre != null)
-                  ListTile(
-                    leading: const IconeLucide(
-                      nom: 'circle-alert',
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
-                    title: Text(
-                      bloque
-                          ? 'Débloquer ${autre.fullName}'
-                          : 'Bloquer ${autre.fullName}',
-                    ),
-                    subtitle: Text(
-                      bloque
-                          ? 'Cette personne pourra de nouveau vous écrire.'
-                          : 'Cette personne ne pourra plus vous écrire en direct. Elle ne sera pas avertie.',
-                    ),
-                    onTap: () => Navigator.of(ctx).pop('blocage'),
+                  const SizedBox(height: 8),
+                  LigneActionMessagerie(
+                    icone: 'circle-alert',
+                    titre: 'Signaler',
+                    onTap: () => Navigator.of(ctx).pop('signaler'),
                   ),
-                ListTile(
-                  leading: const IconeLucide(
-                    nom: 'users',
-                    couleur: PaletteEsc.texteSecondaire,
+                  if (autre != null)
+                    LigneActionMessagerie(
+                      icone: 'lock',
+                      titre:
+                          bloque
+                              ? 'Débloquer ${autre.fullName}'
+                              : 'Bloquer ${autre.fullName}',
+                      sousTitre:
+                          bloque
+                              ? 'Cette personne pourra de nouveau vous écrire.'
+                              : 'Cette personne ne pourra plus vous écrire en direct. Elle ne sera pas avertie.',
+                      onTap: () => Navigator.of(ctx).pop('blocage'),
+                    ),
+                  LigneActionMessagerie(
+                    icone: 'users',
+                    titre: 'Utilisateurs bloqués',
+                    onTap: () => Navigator.of(ctx).pop('bloques'),
                   ),
-                  title: const Text('Utilisateurs bloqués'),
-                  onTap: () => Navigator.of(ctx).pop('bloques'),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
     );
@@ -334,39 +331,36 @@ class _MessagerieConversationScreenState
       context: context,
       builder:
           (ctx) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LigneRetour(onPressed: () => Navigator.of(ctx).pop()),
-                const SizedBox(height: 8),
-                if (mien && !message.supprime)
-                  ListTile(
-                    leading: const IconeLucide(
-                      nom: 'pencil',
-                      couleur: PaletteEsc.texteSecondaire,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TitreFeuilleMessagerie(
+                    titre: 'Message',
+                    onFermer: () => Navigator.of(ctx).pop(),
+                  ),
+                  const SizedBox(height: 8),
+                  if (mien && !message.supprime)
+                    LigneActionMessagerie(
+                      icone: 'pencil',
+                      titre: 'Modifier',
+                      onTap: () => Navigator.of(ctx).pop('modifier'),
                     ),
-                    title: const Text('Modifier'),
-                    onTap: () => Navigator.of(ctx).pop('modifier'),
-                  ),
-                if (mien && !message.supprime)
-                  ListTile(
-                    leading: const IconeLucide(
-                      nom: 'trash-2',
-                      couleur: PaletteEsc.texteSecondaire,
+                  if (mien && !message.supprime)
+                    LigneActionMessagerie(
+                      icone: 'trash-2',
+                      titre: 'Supprimer',
+                      onTap: () => Navigator.of(ctx).pop('supprimer'),
                     ),
-                    title: const Text('Supprimer'),
-                    onTap: () => Navigator.of(ctx).pop('supprimer'),
+                  LigneActionMessagerie(
+                    icone: 'circle-alert',
+                    titre: 'Signaler',
+                    onTap: () => Navigator.of(ctx).pop('signaler'),
                   ),
-                ListTile(
-                  leading: const IconeLucide(
-                    nom: 'circle-alert',
-                    couleur: PaletteEsc.texteSecondaire,
-                  ),
-                  title: const Text('Signaler'),
-                  onTap: () => Navigator.of(ctx).pop('signaler'),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
     );
@@ -473,186 +467,183 @@ class _MessagerieConversationScreenState
   Widget build(BuildContext context) {
     final reponsesDesactivees = widget.conversation.reponsesDesactivees;
     return Scaffold(
-      appBar: AppBar(
-        title: NomUneLigne(
-          texte: widget.titre,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-            color: PaletteEsc.texte,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: BoutonPointsSecondaire(
-              tooltip: 'Plus d’actions',
-              onPressed: _menuConversation,
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Bandeau de transparence (modèle CP, dernière version) :
-          // échanges modérés par la structure.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            color: PaletteEsc.blanc,
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.shield_outlined,
-                  size: 14,
-                  color: PaletteEsc.texteSecondaire,
+      backgroundColor: PaletteEsc.blanc,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            BandeMessagerie(
+              titre: widget.titre,
+              avatarNom: widget.titre,
+              sousTitre: libelleTypeConversation(widget.conversation.type),
+              onRetour: () => Navigator.of(context).maybePop(),
+              actions: [
+                BoutonMessagerie44(
+                  icone: 'circle-alert',
+                  tooltip: 'Signaler',
+                  onPressed: _signaler,
                 ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Échanges modérés par la structure',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: PaletteEsc.texteSecondaire,
-                    ),
-                  ),
+                BoutonMessagerie44(
+                  iconeMaterial: Icons.more_horiz,
+                  tooltip: 'Plus d’actions',
+                  onPressed: _menuConversation,
                 ),
               ],
             ),
-          ),
-          if (!_connecte && !_chargement)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              color: PaletteEsc.surface,
+              color: PaletteEsc.blanc,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconeLucide(
-                    nom: 'wifi-off',
-                    taille: 14,
-                    couleur: PaletteEsc.texteSecondaire,
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 14,
+                    color: PaletteEsc.texteSecondaire,
                   ),
-                  SizedBox(width: 8),
-                  Text('Reconnexion…', style: TextStyle(fontSize: 12)),
+                  SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Échanges modérés par la structure',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-          Expanded(
-            child:
-                _chargement
-                    ? const AppLoading()
-                    : _erreur != null
-                    ? AppError(message: _erreur!, onRetry: _charger)
-                    : _messages.isEmpty
-                    ? const EmptyState(
-                      icon: Icons.chat_bubble_outline,
-                      message:
-                          'Aucun message pour l’instant.\nÉcrivez le premier.',
-                    )
-                    : ListView.builder(
-                      controller: _defilementController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 8,
-                      ),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) {
-                        final message = _messages[index];
-                        final mien =
-                            _monMembreId != null &&
-                            message.senderId == _monMembreId;
-                        final nom = widget.nomsMembres[message.senderId];
-                        return _Bulle(
-                          message: message,
-                          mien: mien,
-                          nomExpediteur:
-                              widget.conversation.estGroupe && !mien
-                                  ? nom
-                                  : null,
-                          onLongPress: () => _menuMessage(message, mien),
-                        );
-                      },
+            if (!_connecte && !_chargement)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                color: PaletteEsc.surface,
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconeLucide(
+                      nom: 'wifi-off',
+                      taille: 14,
+                      couleur: PaletteEsc.texteSecondaire,
                     ),
-          ),
-          if (reponsesDesactivees)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              color: PaletteEsc.blanc,
-              child: const Text(
-                'Les réponses sont désactivées sur ce canal.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13),
+                    SizedBox(width: 8),
+                    Text('Reconnexion…', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
               ),
-            )
-          else
-            Container(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 8,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 8,
-              ),
-              color: PaletteEsc.blanc,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _saisieController,
-                      // 16 px minimum : Safari iPhone ne zoome pas. Le
-                      // plancher est dans AppTheme (bodyLarge compensé),
-                      // pas de taille en dur ici.
-                      decoration: InputDecoration(
-                        hintText: 'Écrire un message…',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(
-                            color: PaletteEsc.bordure,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(
-                            color: PaletteEsc.bordure,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: PaletteEsc.bleu),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
+            Expanded(
+              child:
+                  _chargement
+                      ? const AppLoading()
+                      : _erreur != null
+                      ? AppError(message: _erreur!, onRetry: _charger)
+                      : _messages.isEmpty
+                      ? const EmptyState(
+                        icon: Icons.chat_bubble_outline,
+                        message:
+                            'Aucun message pour l’instant.\nÉcrivez le premier.',
+                      )
+                      : ListView.builder(
+                        controller: _defilementController,
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final message = _messages[index];
+                          final mien =
+                              _monMembreId != null &&
+                              message.senderId == _monMembreId;
+                          final nom = widget.nomsMembres[message.senderId];
+                          return _Bulle(
+                            message: message,
+                            mien: mien,
+                            nomExpediteur:
+                                widget.conversation.estGroupe && !mien
+                                    ? nom
+                                    : null,
+                            onLongPress: () => _menuMessage(message, mien),
+                          );
+                        },
                       ),
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _envoyer(),
-                    ),
+            ),
+            if (reponsesDesactivees)
+              Container(
+                width: double.infinity,
+                color: PaletteEsc.blanc,
+                padding: const EdgeInsets.all(12),
+                child: const Text(
+                  'Les réponses sont désactivées sur ce canal.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: PaletteEsc.texteSecondaire,
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: IconButton(
-                      icon: const IconeLucide(
-                        nom: 'send',
-                        couleur: PaletteEsc.blanc,
+                ),
+              )
+            else
+              Container(
+                color: PaletteEsc.blanc,
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  8,
+                  12,
+                  12 + MediaQuery.of(context).viewInsets.bottom,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _saisieController,
+                        decoration: InputDecoration(
+                          hintText: 'Écrire un message…',
+                          filled: true,
+                          fillColor: PaletteEsc.blanc,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: PaletteEsc.bordure,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: PaletteEsc.bordure,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: PaletteEsc.bleu,
+                            ),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                        ),
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _envoyer(),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    BoutonMessagerie44(
+                      icone: 'send',
                       tooltip: 'Envoyer',
-                      color: PaletteEsc.blanc,
-                      style: IconButton.styleFrom(
-                        backgroundColor: PaletteEsc.bleu,
-                      ),
+                      fondBleu: true,
                       onPressed: _envoiEnCours ? null : _envoyer,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -694,7 +685,7 @@ class _Bulle extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Column(
             crossAxisAlignment:
                 mien ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -707,9 +698,9 @@ class _Bulle extends StatelessWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color:
-                        mien ? PaletteEsc.boutonSecondaire : PaletteEsc.surface,
+                    color: mien ? PaletteEsc.bleu : PaletteEsc.blanc,
                     borderRadius: BorderRadius.circular(16),
+                    border: mien ? null : Border.all(color: PaletteEsc.bordure),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -720,7 +711,7 @@ class _Bulle extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: PaletteEsc.texteSecondaire,
+                            color: PaletteEsc.bleu,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -735,8 +726,12 @@ class _Bulle extends StatelessWidget {
                                   : FontStyle.normal,
                           color:
                               message.supprime
-                                  ? PaletteEsc.texteSecondaire
-                                  : PaletteEsc.texte,
+                                  ? (mien
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texteSecondaire)
+                                  : (mien
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texte),
                         ),
                       ),
                     ],

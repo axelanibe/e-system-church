@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Rendez-vous côté admin (extrait du Suivi pastoral, tranche T6) :
 /// les demandes des membres et les créneaux pastoraux, avec
@@ -420,7 +421,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Rendez-vous')),
+        appBar: const AppBarMaquette(title: Text('Rendez-vous')),
         body: Column(
           children: [
             Padding(

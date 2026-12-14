@@ -12,6 +12,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/membres_esc.dart';
 import 'rendez_vous_admin_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Radar pastoral, entrée unique du Menu. Trois onglets.
 /// Parcours, parcours des nouveaux convertis et étapes.
@@ -1021,7 +1022,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Radar pastoral'),
           actions: [
             IconButton(
@@ -1098,10 +1099,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
                                       Text(
                                         'Ouvrir les rendez-vous',
                                         style: TextStyle(fontSize: 14),
-                                      ),
-                                      IconeLucide(
-                                        nom: 'chevron-right',
-                                        taille: 16,
                                       ),
                                     ],
                                   ),

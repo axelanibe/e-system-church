@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import 'en_tete_esc.dart';
+import 'logo_app.dart';
 
 /// Composants vitrine du lot 2. Accueils mère, annexe et fidèle,
 /// connexion et inscriptions. Même grille partout, marges de 20 px,
@@ -94,7 +95,7 @@ class LignePlateEsc extends StatelessWidget {
                   if (icone != null) ...[
                     IconeLucide(
                       nom: icone!,
-                      taille: 24,
+                      taille: 22,
                       couleur: PaletteEsc.texteSecondaire,
                     ),
                     const SizedBox(width: 16),
@@ -129,13 +130,6 @@ class LignePlateEsc extends StatelessWidget {
                   if (fin != null) ...[
                     const SizedBox(width: 12),
                     fin!,
-                  ] else if (onTap != null) ...[
-                    const SizedBox(width: 12),
-                    const IconeLucide(
-                      nom: 'chevron-right',
-                      taille: 20,
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
                   ],
                 ],
               ),
@@ -159,61 +153,84 @@ class ChiffresEsc extends StatelessWidget {
 
   const ChiffresEsc({super.key, required this.chiffres});
 
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < chiffres.length; i++) ...[
-            if (i > 0)
-              const VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: PaletteEsc.surface,
-              ),
-            Expanded(
-              child: Material(
-                color: PaletteEsc.blanc,
-                child: InkWell(
-                  onTap: chiffres[i].onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        NomUneLigne(
-                          texte: chiffres[i].valeur,
-                          alignment: Alignment.center,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: PaletteEsc.texte,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        NomUneLigne(
-                          texte: chiffres[i].libelle,
-                          alignment: Alignment.center,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+  Widget _cellule(ChiffreEsc chiffre) {
+    return Material(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: chiffre.onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border.all(color: PaletteEsc.ligne),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              NomUneLigne(
+                texte: chiffre.valeur,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: PaletteEsc.texte,
                 ),
               ),
-            ),
-          ],
-        ],
+              const SizedBox(height: 3),
+              Text(
+                chiffre.libelle,
+                maxLines: 2,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  height: 1.2,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final colonnes =
+            chiffres.length > 3 && contraintes.maxWidth < 560
+                ? 2
+                : chiffres.length;
+        if (colonnes <= 0) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (var debut = 0; debut < chiffres.length; debut += colonnes) ...[
+              if (debut > 0) const SizedBox(height: 8),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = debut; i < debut + colonnes; i++) ...[
+                      if (i > debut) const SizedBox(width: 8),
+                      Expanded(
+                        child:
+                            i < chiffres.length
+                                ? _cellule(chiffres[i])
+                                : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -231,26 +248,29 @@ class ActionsRapidesEsc extends StatelessWidget {
   Widget _action(ActionRapideEsc action) {
     return Material(
       color: PaletteEsc.blanc,
-      borderRadius: BorderRadius.circular(12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: PaletteEsc.ligne),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: action.onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Column(
             children: [
               Container(
                 width: 48,
                 height: 48,
                 decoration: const BoxDecoration(
-                  color: PaletteEsc.boutonSecondaire,
+                  color: PaletteEsc.bleuPale,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: IconeLucide(
                     nom: action.icone,
                     taille: 22,
-                    couleur: PaletteEsc.texte,
+                    couleur: PaletteEsc.bleu,
                   ),
                 ),
               ),
@@ -290,10 +310,9 @@ class ActionsRapidesEsc extends StatelessWidget {
               for (var i = 0; i < 4; i++) ...[
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
-                  child:
-                      i < rangees[r].length
-                          ? _action(rangees[r][i])
-                          : const SizedBox.shrink(),
+                  child: i < rangees[r].length
+                      ? _action(rangees[r][i])
+                      : const SizedBox.shrink(),
                 ),
               ],
             ],
@@ -348,50 +367,155 @@ class EtatVideEsc extends StatelessWidget {
   }
 }
 
-/// Monogramme ESC bleu centré, nom et slogan existant. En tête de
-/// la connexion et des inscriptions.
+/// Entrée vitrine, maquette exacte. Logo pro transparent intact
+/// en 88 px, nom 27, slogan bleu foncé, badge essai sur l'entrée
+/// seulement. Aucune pastille, aucune écriture superflue.
 class EnTeteMarqueEsc extends StatelessWidget {
-  const EnTeteMarqueEsc({super.key});
+  final bool avecBadgeEssai;
+
+  const EnTeteMarqueEsc({super.key, this.avecBadgeEssai = false});
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       children: [
-        CircleAvatar(
-          radius: 36,
-          backgroundColor: PaletteEsc.bleu,
-          child: Text(
-            'ESC',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: PaletteEsc.blanc,
-            ),
-          ),
-        ),
-        SizedBox(height: 16),
-        Text(
+        const LogoApp(taille: 88, anime: true),
+        const SizedBox(height: 14),
+        const Text(
           'e-System Church',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 24,
+            fontSize: 27,
             fontWeight: FontWeight.bold,
+            letterSpacing: -0.7,
             color: PaletteEsc.texte,
           ),
         ),
-        SizedBox(height: 4),
-        Text(
+        const SizedBox(height: 6),
+        const Text(
           'L’église sans frontières',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 15,
-            color: PaletteEsc.texteSecondaire,
+            fontSize: 16.5,
+            fontWeight: FontWeight.w600,
+            color: PaletteEsc.bleuFonce,
           ),
         ),
+        if (avecBadgeEssai) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            decoration: BoxDecoration(
+              color: PaletteEsc.bleuPale,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Text(
+              'Essai gratuit 30 jours, sans carte',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.bleuFonce,
+              ),
+            ),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// Bouton d'entrée plat, maquette exacte. Hauteur 64, rayon 16,
+/// icône 22 dans un rond 42, titre 16 gras, sous titre 13.
+/// Connexion en bleu plein, les autres en blanc bordé fin.
+class BoutonEntreeEsc extends StatelessWidget {
+  final String icone;
+  final String titre;
+  final String sousTitre;
+  final bool principal;
+  final VoidCallback onTap;
+
+  const BoutonEntreeEsc({
+    super.key,
+    required this.icone,
+    required this.titre,
+    required this.sousTitre,
+    this.principal = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final avant = principal ? PaletteEsc.blanc : PaletteEsc.texte;
+    return Material(
+      color: principal ? PaletteEsc.bleu : PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: principal ? null : Border.all(color: PaletteEsc.ligne),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: principal
+                      ? PaletteEsc.blanc.withValues(alpha: 0.18)
+                      : PaletteEsc.bleuPale,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: IconeLucide(
+                    nom: icone,
+                    taille: 22,
+                    couleur: principal ? PaletteEsc.blanc : PaletteEsc.bleu,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      titre,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: avant,
+                      ),
+                    ),
+                    Text(
+                      sousTitre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: principal
+                            ? PaletteEsc.blanc.withValues(alpha: 0.86)
+                            : PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../models/activites.dart';
 import '../models/cultes.dart';
 import '../models/rapports_culte_activite.dart';
@@ -12,6 +11,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Rapports de culte / d’activité (tranche T3, maquette admin ESC) :
 /// section SÉPARÉE de la programmation. Un rapport lie un compte
@@ -82,7 +82,7 @@ class _RapportsCulteActiviteScreenState
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Rapports de culte'),
           actions: [
             if (!(_listeVide))
@@ -178,7 +178,6 @@ class _RapportsCulteActiviteScreenState
                                 ].join(' · '),
                                 style: const TextStyle(fontSize: 11.5),
                               ),
-                              trailing: const IconeLucide(nom: 'chevron-right'),
                               onTap: () async {
                                 await Navigator.of(context).push(
                                   MaterialPageRoute(
@@ -327,7 +326,7 @@ class _NouveauRapportCulteActiviteScreenState
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Nouveau rapport')),
+        appBar: const AppBarMaquette(title: Text('Nouveau rapport')),
         body:
             _chargement
                 ? const AppLoading()
@@ -537,7 +536,7 @@ class _RapportCulteActiviteDetailScreenState
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Rapport')),
+        appBar: const AppBarMaquette(title: Text('Rapport')),
         body: FutureBuilder<RapportCulteActivite>(
           future: _future,
           builder: (context, snapshot) {

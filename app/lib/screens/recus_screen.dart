@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import 'receipt_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Reçus numérotés (tranche T7) : contributions confirmées, chacune
 /// avec son numéro REC-AAAA-NNNN et son reçu en PDF. Le reçu est émis
@@ -59,16 +60,16 @@ class _RecusScreenState extends State<RecusScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     if (!state.canReadFinances) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Reçus numérotés')),
-        body: const EmptyState(
+      return const Scaffold(
+        appBar: AppBarMaquette(title: Text('Reçus numérotés')),
+        body: EmptyState(
           icon: Icons.lock_outline,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Reçus numérotés')),
+      appBar: const AppBarMaquette(title: Text('Reçus numérotés')),
       body: Column(
         children: [
           Padding(
