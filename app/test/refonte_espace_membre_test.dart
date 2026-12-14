@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/bible.dart';
 import 'package:esystem_church/models/church.dart';
@@ -201,16 +202,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
       expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
-      expect(find.text('Rechercher dans la Bible'), findsOneWidget);
-      // Outils rangés en feuille discrète, premier regard sobre.
-      expect(find.byKey(const Key('outils-bible')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('outils-bible')));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Outils d’étude'), findsOneWidget);
-      expect(find.text('Mes favoris'), findsOneWidget);
-      expect(find.text('Concordance Strong'), findsOneWidget);
-      expect(find.text('Dictionnaire'), findsOneWidget);
-      expect(find.text('Personnages'), findsOneWidget);
+      // Outils en icônes, maquette exacte, aucune feuille doublon.
+      expect(find.byKey(const Key('outil-bible-recherche')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-favoris')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-strong')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-dico')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-ecole')), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
       // Verset du jour retiré de l'onglet Bible (refonte web28,
       // point 5) : il reste sur l'accueil seulement.
@@ -334,7 +331,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Prière du jour : phrase d’Axel, mention à confirmer, '
+    testWidgets('Verset du jour réel, aucun texte inventé, '
         'jamais l’emplacement vide', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
@@ -348,11 +345,11 @@ void main() {
       expect(find.text('Verset du jour'), findsOneWidget);
       expect(
         find.textContaining('Un moment calme pour commencer la journée.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.textContaining('Texte à confirmer par la structure.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Le texte s’affichera ici.'), findsNothing);
       await _demonter(tester);
@@ -371,11 +368,15 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      for (final libelle in ['Cotisation']) {
+      for (final libelle in [
+        'Notes',
+        'Enseignements',
+        'Cotisation',
+        'Rendez-vous',
+      ]) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
         expect(tester.widget<Text>(find.text(libelle)).maxLines, 1);
       }
-      expect(find.text('Rendez-vous'), findsNothing);
       expect(find.text('Mon journal'), findsNothing);
       expect(find.text('Témoignages'), findsNothing);
       expect(find.text('Chaîne de prière'), findsOneWidget);
@@ -387,7 +388,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Prochain culte en bloc gris, présence en gris', (
+    testWidgets('PROCHAIN CULTE en carte bleue, présence discrète', (
       tester,
     ) async {
       final api = await _connecter(tester);
@@ -398,16 +399,14 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Je serai présent'), findsOneWidget);
       expect(find.text('Voir le détail'), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Mon parcours, Mon église une ligne, annonces plates', (
-      tester,
-    ) async {
+    testWidgets('retraits accueil, Quiz et Activités présents', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
@@ -419,9 +418,11 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      expect(find.text('Mon parcours'), findsOneWidget);
-      expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('Annonces'), findsOneWidget);
+      expect(find.text('Mon parcours'), findsNothing);
+      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Annonces'), findsNothing);
+      expect(find.text('Quiz biblique'), findsOneWidget);
+      expect(find.text('Activités'), findsOneWidget);
       expect(find.byType(ExpansionTile), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);

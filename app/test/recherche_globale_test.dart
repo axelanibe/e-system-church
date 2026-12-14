@@ -207,14 +207,14 @@ void main() {
       expect(find.text('Chorale'), findsOneWidget);
       // La recherche ne garde que le groupe Chorale.
       await tester.enterText(
-        find.widgetWithText(TextField, 'Rechercher une conversation…'),
+        find.widgetWithText(TextField, 'Rechercher'),
         'chorale',
       );
       await tester.pump();
       expect(find.text('Chorale'), findsOneWidget);
       // Sans correspondance : le message le dit.
       await tester.enterText(
-        find.widgetWithText(TextField, 'Rechercher une conversation…'),
+        find.widgetWithText(TextField, 'Rechercher'),
         'zzzz',
       );
       await tester.pump();

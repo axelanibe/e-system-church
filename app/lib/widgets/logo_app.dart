@@ -7,28 +7,63 @@ import 'package:provider/provider.dart';
 
 import 'church_avatar.dart';
 
-/// Icône ESC simplifiée d'e-System Church (carré arrondi violet,
-/// ruban or, lettres ESC blanches). C'est elle qui va dans
-/// l'application, pas le logo complet (croix, globe, livre, texte),
-/// qui reste hors de l'application (correction d'Axel, 14 novembre
-/// 2026). L'image a déjà des coins transparents : on l'affiche dans
-/// un cadre arrondi à 22 % (projection couleurs du logo, validée
-/// par Axel le 14 novembre 2026 pour le web et l'APK).
-class LogoApp extends StatelessWidget {
+/// Logo pro e-System Church, colombe et globe, fond transparent,
+/// modèle intact, traits bas gauche gardés. Affiché en contain,
+/// aucun recadrage, aucune pastille derrière. Validé par Axel le
+/// 13 décembre 2026, remplace l'ancienne icône ESC sur l'entrée
+/// vitrine et la plateforme.
+class LogoApp extends StatefulWidget {
   final double taille;
 
-  const LogoApp({super.key, this.taille = 54});
+  /// Animation douce d'entrée, fondu et échelle légère.
+  /// Respecte le réglage système animations réduites.
+  final bool anime;
+
+  const LogoApp({super.key, this.taille = 54, this.anime = false});
+
+  @override
+  State<LogoApp> createState() => _LogoAppState();
+}
+
+class _LogoAppState extends State<LogoApp> with SingleTickerProviderStateMixin {
+  late final AnimationController _controleur = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.anime) _controleur.forward();
+  }
+
+  @override
+  void dispose() {
+    _controleur.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(taille * 0.22),
-      child: Image.asset(
-        'assets/icone-esc.png',
-        width: taille,
-        height: taille,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    final image = Image.asset(
+      'assets/logo-e-system-pro-transparent.png',
+      width: widget.taille,
+      height: widget.taille,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    if (!widget.anime || MediaQuery.of(context).disableAnimations) {
+      return image;
+    }
+    final courbe = CurvedAnimation(
+      parent: _controleur,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: courbe,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.92, end: 1).animate(courbe),
+        child: image,
       ),
     );
   }
@@ -66,9 +101,10 @@ class EnteteEspace extends StatelessWidget {
   Widget build(BuildContext context) {
     final eglise = this.eglise;
     if (eglise == null) return const EnteteMarque();
-    final codeVille = [eglise.code, eglise.city]
-        .where((v) => (v ?? '').isNotEmpty)
-        .join(' · ');
+    final codeVille = [
+      eglise.code,
+      eglise.city,
+    ].where((v) => (v ?? '').isNotEmpty).join(' · ');
     // Église mère, depuis les églises de l'état (annexe, admin
     // seulement : l'en-tête fidèle ne change pas).
     final state = context.watch<AppState>();
@@ -85,9 +121,10 @@ class EnteteEspace extends StatelessWidget {
     return Row(
       children: [
         ChurchAvatar(
-            church: eglise,
-            radius: 27,
-            couleurRepli: couleurAvatarRepli),
+          church: eglise,
+          radius: 27,
+          couleurRepli: couleurAvatarRepli,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -103,10 +140,8 @@ class EnteteEspace extends StatelessWidget {
                   eglise.nomAffiche,
                   maxLines: 1,
                   // Maquette, écran 36 : nom d'église 15 px EXPL.
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
               if (codeVille.isNotEmpty)
@@ -115,9 +150,7 @@ class EnteteEspace extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   // Maquette, écran 36 : code 11,5 px EXPL.
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
+                  style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(fontSize: 11.5),
                 ),
               if (mere != null) ...[
@@ -147,9 +180,7 @@ class EnteteEspace extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         // Maquette, écran 36 : rôle 11,5 px EXPL.
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
+                        style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(fontSize: 11.5),
                       ),
                     ),
@@ -161,9 +192,7 @@ class EnteteEspace extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   // Maquette, écran 36 : ligne mère 12 px EXPL.
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
+                  style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(fontSize: 12),
                 ),
               ],
@@ -174,6 +203,7 @@ class EnteteEspace extends StatelessWidget {
     );
   }
 }
+
 /// En-tête de marque : logo + nom + devise, comme sur les écrans
 /// d'accueil de la projection couleurs du logo. Ne sert plus que
 /// de repli quand aucune église n'est connectée (EnteteEspace),
@@ -193,9 +223,8 @@ class EnteteMarque extends StatelessWidget {
             children: [
               Text(
                 AppConfig.appName,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(
                 AppConfig.appSlogan,

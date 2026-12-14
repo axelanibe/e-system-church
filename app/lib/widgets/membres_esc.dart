@@ -295,19 +295,29 @@ class AvatarMembreEsc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = membre.photoUrl?.trim() ?? '';
+    // Avatar centré entier, initiales jamais coupées, fond bleu
+    // pâle léger, photo unique centrée en cover.
     return CircleAvatar(
       radius: rayon,
-      backgroundColor: PaletteEsc.boutonSecondaire,
+      backgroundColor: PaletteEsc.bleuPale,
       backgroundImage: photo.isEmpty ? null : NetworkImage(photo),
       child:
           photo.isEmpty
-              ? Text(
-                initialesMembre(membre.fullName),
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: rayon * 0.62,
-                  fontWeight: FontWeight.bold,
-                  color: PaletteEsc.texteSecondaire,
+              ? Padding(
+                padding: EdgeInsets.all(rayon * 0.30),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    initialesMembre(membre.fullName),
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: rayon * 0.62,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteEsc.bleu,
+                    ),
+                  ),
                 ),
               )
               : null,
@@ -329,6 +339,41 @@ class SegmentsEsc extends StatelessWidget {
     required this.onChanged,
   });
 
+  Widget _segment(int i, {required bool elastique}) {
+    final contenu = Material(
+      color: i == index ? PaletteEsc.bleu : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(i),
+        child: Container(
+          constraints: BoxConstraints(minWidth: elastique ? 0 : 88),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          color: Colors.transparent,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                libelles[i],
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: i == index ? FontWeight.bold : FontWeight.w500,
+                  color:
+                      i == index
+                          ? PaletteEsc.blanc
+                          : PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return elastique ? Expanded(child: contenu) : contenu;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -338,39 +383,26 @@ class SegmentsEsc extends StatelessWidget {
         color: PaletteEsc.surface,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < libelles.length; i++)
-            Expanded(
-              child: Material(
-                color: i == index ? PaletteEsc.bleu : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => onChanged(i),
-                  child: Container(
-                    color: Colors.transparent,
-                    child: Center(
-                      child: NomUneLigne(
-                        texte: libelles[i],
-                        alignment: Alignment.center,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight:
-                              i == index ? FontWeight.bold : FontWeight.w500,
-                          color:
-                              i == index
-                                  ? PaletteEsc.blanc
-                                  : PaletteEsc.texteSecondaire,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, contraintes) {
+          final largeurEstimee = libelles.fold<double>(
+            0,
+            (total, libelle) => total + libelle.length * 6.4 + 16,
+          );
+          final elastique =
+              libelles.isEmpty || largeurEstimee <= contraintes.maxWidth;
+          final rangee = Row(
+            children: [
+              for (var i = 0; i < libelles.length; i++)
+                _segment(i, elastique: elastique),
+            ],
+          );
+          if (elastique) return rangee;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(child: rangee),
+          );
+        },
       ),
     );
   }
@@ -414,6 +446,7 @@ class RecherchePiluleEsc extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
               controller: controller,
               onChanged: onChanged,
               style: const TextStyle(
@@ -433,7 +466,7 @@ class RecherchePiluleEsc extends StatelessWidget {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
@@ -496,87 +529,6 @@ class RecherchePiluleEsc extends StatelessWidget {
           else
             const SizedBox(width: 16),
         ],
-      ),
-    );
-  }
-}
-
-/// Pastille de filtre ou de département. Choisie en bleu, sinon
-/// grise. Retirable avec une croix quand onRetirer est fourni.
-/// Cible de 48 px de haut.
-class PastilleEsc extends StatelessWidget {
-  final String libelle;
-  final bool choisie;
-  final VoidCallback? onTap;
-  final VoidCallback? onRetirer;
-
-  const PastilleEsc({
-    super.key,
-    required this.libelle,
-    this.choisie = false,
-    this.onTap,
-    this.onRetirer,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fond = choisie ? PaletteEsc.bleu : PaletteEsc.boutonSecondaire;
-    final texte = choisie ? PaletteEsc.blanc : PaletteEsc.texte;
-    return Material(
-      color: fond,
-      borderRadius: BorderRadius.circular(999),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          color: Colors.transparent,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: EdgeInsets.fromLTRB(16, 8, onRetirer == null ? 16 : 8, 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  libelle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    fontWeight: choisie ? FontWeight.bold : FontWeight.w500,
-                    color: texte,
-                  ),
-                ),
-              ),
-              if (onRetirer != null) ...[
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: 'Retirer le filtre $libelle',
-                  child: Material(
-                    color: Colors.transparent,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onRetirer,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        color: Colors.transparent,
-                        child: Center(
-                          child: IconeLucide(
-                            nom: 'x',
-                            taille: 16,
-                            couleur: texte,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -652,14 +604,6 @@ class LigneMembreEsc extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (onTap != null) ...[
-                    const SizedBox(width: 12),
-                    const IconeLucide(
-                      nom: 'chevron-right',
-                      taille: 20,
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
-                  ],
                 ],
               ),
             ),

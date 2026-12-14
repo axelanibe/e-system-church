@@ -6,6 +6,8 @@ import '../models/member.dart';
 import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/creation_maquette.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
@@ -31,11 +33,11 @@ Future<void> _creerFamille(
   final telephoneController = TextEditingController();
   String? chefId;
   final copieMembres = [...membres];
-  await showCreateDialog(
+  await ouvrirCreationMaquette(
     context: context,
-    title: 'Nouvelle famille',
-    saveLabel: 'Créer la famille',
-    fields: [
+    titre: 'Nouvelle famille',
+    libelleEnregistrer: 'Créer la famille',
+    champs: [
       mentionChampsObligatoires,
       dialogTextField(
         controller: nomController,
@@ -65,9 +67,9 @@ Future<void> _creerFamille(
         aide: '10 chiffres, ex. 07 07 07 07 07',
       ),
     ],
-    isValid: () => nomController.text.trim().length >= 2,
+    estValide: () => nomController.text.trim().length >= 2,
     messageInvalide: 'Entrez un nom de famille (2 lettres au minimum).',
-    onSave: () async {
+    onEnregistrer: () async {
       try {
         await api.createFamille(
           nom: nomController.text.trim(),
@@ -102,11 +104,11 @@ Future<void> _creerCellule(
   final heureController = TextEditingController();
   String? responsableId;
   final copieMembres = [...membres];
-  await showCreateDialog(
+  await ouvrirCreationMaquette(
     context: context,
-    title: 'Nouvelle cellule',
-    saveLabel: 'Créer la cellule',
-    fields: [
+    titre: 'Nouvelle cellule',
+    libelleEnregistrer: 'Créer la cellule',
+    champs: [
       mentionChampsObligatoires,
       dialogTextField(
         controller: nomController,
@@ -140,9 +142,9 @@ Future<void> _creerCellule(
         aide: 'Ex. 18:30',
       ),
     ],
-    isValid: () => nomController.text.trim().length >= 2,
+    estValide: () => nomController.text.trim().length >= 2,
     messageInvalide: 'Entrez un nom de cellule (2 lettres au minimum).',
-    onSave: () async {
+    onEnregistrer: () async {
       try {
         await api.createCellule(
           nom: nomController.text.trim(),
@@ -201,38 +203,25 @@ Future<void> _creerFamilleOuTribu(
     return;
   }
   final nom = TextEditingController();
-  final ok = await showDialog<bool>(
+  await ouvrirCreationMaquette(
     context: context,
-    builder:
-        (context) => AlertDialog(
-          title: const Text('Invitation tribu'),
-          content: TextField(
-            controller: nom,
-            decoration: const InputDecoration(labelText: 'Nom de la tribu'),
+    titre: 'Invitation tribu',
+    libelleEnregistrer: 'Continuer',
+    champs: [dialogTextField(controller: nom, label: 'Nom de la tribu *')],
+    estValide: () => nom.text.trim().isNotEmpty,
+    messageInvalide: 'Entrez un nom de tribu.',
+    fermerApresEnregistrement: false,
+    onEnregistrer: () async {
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => InvitationGroupeScreen(
+            typeGroupe: 'tribu',
+            nomGroupe: nom.text.trim(),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Continuer'),
-            ),
-          ],
         ),
+      );
+    },
   );
-  if (ok == true && nom.text.trim().isNotEmpty && context.mounted) {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder:
-            (_) => InvitationGroupeScreen(
-              typeGroupe: 'tribu',
-              nomGroupe: nom.text.trim(),
-            ),
-      ),
-    );
-  }
 }
 
 /// Segment Familles, liste plate et détail.
@@ -273,7 +262,7 @@ class _FamillesSegmentState extends State<FamillesSegment> {
             )
             .toList()
           ..sort((a, b) => a.nom.compareTo(b.nom));
-    return ZoneBoutonFlottantCreation(
+    return ZoneBoutonFlottantMaquette(
       tooltip: 'Créer une famille ou une tribu',
       visible: widget.creationVisible && !state.lectureSeule,
       onPressed:
@@ -375,7 +364,7 @@ class _CellulesSegmentState extends State<CellulesSegment> {
             )
             .toList()
           ..sort((a, b) => a.nom.compareTo(b.nom));
-    return ZoneBoutonFlottantCreation(
+    return ZoneBoutonFlottantMaquette(
       tooltip: 'Créer une cellule',
       visible: widget.creationVisible && !state.lectureSeule,
       onPressed:
@@ -479,7 +468,10 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
     final membres = membresDeLaFamille(widget.donnees, famille);
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
         title: NomUneLigne(
           texte: famille.nom,
           style: const TextStyle(
@@ -654,7 +646,10 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
     final responsable = donnees.nomMembre(cellule.responsableMemberId);
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
         title: NomUneLigne(
           texte: cellule.nom,
           style: const TextStyle(
@@ -703,15 +698,12 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
           ],
         ],
       ),
-      floatingActionButton:
-          state.lectureSeule
-              ? null
-              : BoutonFlottantCreation(
-                tooltip: 'Ajouter un membre',
-                onPressed: _ajouterMembre,
-              ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+      body: ZoneBoutonFlottantMaquette(
+        tooltip: 'Ajouter un membre à la cellule',
+        visible: !state.lectureSeule,
+        onPressed: _ajouterMembre,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
         children: [
           if ((cellule.quartier ?? '').trim().isNotEmpty)
             LignePlateEsc(
@@ -754,7 +746,8 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
                   );
                 },
               ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -802,7 +795,12 @@ class _FamillesScreenState extends State<FamillesScreen> {
         appBar:
             widget.masquerCreation
                 ? null
-                : AppBar(title: Text(cellules ? 'Cellules' : 'Familles')),
+                : AppBarMaquette(
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 84,
+                  leading: const RetourMotMaquette(),
+                  title: Text(cellules ? 'Cellules' : 'Familles'),
+                ),
         body: FutureBuilder<DonneesMembres>(
           future: _future,
           builder: (context, snapshot) {

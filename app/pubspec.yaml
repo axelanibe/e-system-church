@@ -15,6 +15,9 @@ dependencies:
   http: ^1.2.0
   provider: ^6.1.0
   flutter_secure_storage: ^9.2.0
+  # Hachage salé du code du verrouillage de sécurité (lot 5).
+  # Déjà présent en dépendance transitive, déclaré en direct ici.
+  crypto: ^3.0.6
   # file_picker épinglé en 10.3.10 : la 11.x ne compile plus son Kotlin
   # sous AGP 9, elle compte sur le Kotlin intégré d'AGP, désactivé ici
   # par android.builtInKotlin=false. La 10.3.10 applique elle-même le
@@ -36,6 +39,7 @@ dependencies:
   crop_your_image: ^2.0.1
   image: ^4.3.0
   flutter_tts: ^4.2.5
+  local_auth: ^2.3.0
 
 dev_dependencies:
   flutter_test:
@@ -56,10 +60,13 @@ flutter:
   # server/src/data/bible/).
   assets:
     - assets/icone-esc.png
+    - assets/logo-e-system-pro-transparent.png
+    - assets/logo-e-system-pro.png
     - assets/bible/lsg1910/
     - assets/bible/kjv/
     - assets/bible/strong/
     - assets/bible/dictionnaire/
+    - assets/quiz/
   # Polices de l'artefact, embarquées dans le build (aucun
   # téléchargement à l'exécution, site statique et APK autonomes).
   # Fichiers TTF officiels Google Fonts, poids utilisés par le thème.

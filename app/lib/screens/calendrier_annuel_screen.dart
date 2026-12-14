@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../state/app_state.dart';
-import '../utils/organes_eglise.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 
 /// Calendrier annuel : événements de l'année par mois, thème,
@@ -29,7 +30,7 @@ class _Evenement {
 
 class _State extends State<CalendrierAnnuelScreen> {
   late Future<List<_Evenement>> _future;
-  FiltreIntelligent _filtre = const FiltreIntelligent();
+  String _filtre = 'tous';
 
   @override
   void initState() {
@@ -63,7 +64,12 @@ class _State extends State<CalendrierAnnuelScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Calendrier')),
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Calendrier'),
+      ),
       body: FutureBuilder<List<_Evenement>>(
         future: _future,
         builder: (context, snap) {
@@ -71,42 +77,55 @@ class _State extends State<CalendrierAnnuelScreen> {
             return const AppLoading();
           }
           final tous = snap.data ?? const <_Evenement>[];
-          final visibles = _filtre.actif
-              ? tous.where((e) =>
-                  e.type == _filtre.choix ||
-                  _mois[e.date.month - 1] == _filtre.choix).toList()
-              : tous;
+          final visibles = tous.where((e) {
+            if (_filtre == 'tous') return true;
+            if (_filtre.startsWith('m')) {
+              return e.date.month == int.tryParse(_filtre.substring(1));
+            }
+            return e.type == _filtre.substring(1);
+          }).toList();
+          final moisPresents = <int>[];
+          final types = <String>[];
+          for (final e in tous) {
+            if (!moisPresents.contains(e.date.month)) {
+              moisPresents.add(e.date.month);
+            }
+            if (!types.contains(e.type)) types.add(e.type);
+          }
+          moisPresents.sort();
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
-              if (_filtre.actif)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Chip(
-                    label: Text(_filtre.choix!),
-                    onDeleted: () =>
-                        setState(() => _filtre = _filtre.retirer()),
-                  ),
-                )
-              else
-                Wrap(spacing: 8, children: [
-                  for (final o in _filtre.optionsVisibles(
-                      const ['Culte', 'Activité']))
-                    ChoiceChip(
-                      label: Text(o),
-                      selected: false,
-                      onSelected: (_) =>
-                          setState(() => _filtre = _filtre.choisir(o)),
-                    ),
-                  for (final m in _mois)
-                    if (tous.any((e) => _mois[e.date.month - 1] == m))
-                      ChoiceChip(
-                        label: Text(m),
-                        selected: false,
-                        onSelected: (_) =>
-                            setState(() => _filtre = _filtre.choisir(m)),
-                      ),
-                ]),
+              PaireFiltresDeroulantsMaquette<String, String>(
+                premier: DescripteurFiltreMaquette<String>(
+                  libelle: 'Mois',
+                  hintRecherche: 'Rechercher un mois',
+                  valeur: _filtre.startsWith('m') ? _filtre : 'tous',
+                  valeurParDefaut: 'tous',
+                  options: [
+                    const OptionFiltreMaquette<String>(
+                        valeur: 'tous', libelle: 'Tous'),
+                    for (final mois in moisPresents)
+                      OptionFiltreMaquette<String>(
+                          valeur: 'm$mois', libelle: _mois[mois - 1]),
+                  ],
+                  onChanged: (v) => setState(() => _filtre = v),
+                ),
+                second: DescripteurFiltreMaquette<String>(
+                  libelle: 'Type',
+                  hintRecherche: 'Rechercher un type',
+                  valeur: _filtre.startsWith('t') ? _filtre : 'tous',
+                  valeurParDefaut: 'tous',
+                  options: [
+                    const OptionFiltreMaquette<String>(
+                        valeur: 'tous', libelle: 'Tous'),
+                    for (final type in types)
+                      OptionFiltreMaquette<String>(
+                          valeur: 't$type', libelle: type),
+                  ],
+                  onChanged: (v) => setState(() => _filtre = v),
+                ),
+              ),
               const SizedBox(height: 12),
               if (visibles.isEmpty)
                 const EmptyState(

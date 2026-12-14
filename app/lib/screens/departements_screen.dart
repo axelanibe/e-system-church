@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/creation_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'departement_detail_screen.dart';
@@ -32,6 +34,7 @@ class DepartementsSegment extends StatefulWidget {
 class _DepartementsSegmentState extends State<DepartementsSegment> {
   final _recherche = TextEditingController();
   String _requete = '';
+  String? _categorie;
 
   @override
   void dispose() {
@@ -43,11 +46,11 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
     final api = context.read<AppState>().api;
     final nomController = TextEditingController();
     final poleController = TextEditingController();
-    await showCreateDialog(
+    await ouvrirCreationMaquette(
       context: context,
-      title: 'Nouveau département',
-      saveLabel: 'Créer le département',
-      fields: [
+      titre: 'Nouveau département',
+      libelleEnregistrer: 'Créer le département',
+      champs: [
         mentionChampsObligatoires,
         dialogTextField(
           controller: nomController,
@@ -55,9 +58,9 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
         ),
         dialogTextField(controller: poleController, label: 'Pôle'),
       ],
-      isValid: () => nomController.text.trim().length >= 2,
+      estValide: () => nomController.text.trim().length >= 2,
       messageInvalide: 'Entrez un nom de département.',
-      onSave: () async {
+      onEnregistrer: () async {
         try {
           final pole = poleController.text.trim();
           await api.createDepartement(
@@ -77,20 +80,23 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final donnees = widget.donnees;
-    final vues =
-        departementsFusionnes(donnees.departements)
-            .where(
-              (vue) =>
-                  _requete.isEmpty ||
-                  vue.nom.toLowerCase().contains(_requete) ||
-                  vue.pole.toLowerCase().contains(_requete),
-            )
-            .toList();
+    final toutes = departementsFusionnes(donnees.departements);
+    final categories = <String>[];
+    for (final vue in toutes) {
+      if (!categories.contains(vue.pole)) categories.add(vue.pole);
+    }
+    final vues = toutes
+        .where((vue) =>
+            (_categorie == null || vue.pole == _categorie) &&
+            (_requete.isEmpty ||
+                vue.nom.toLowerCase().contains(_requete) ||
+                vue.pole.toLowerCase().contains(_requete)))
+        .toList();
     final poles = <String>[];
     for (final vue in vues) {
       if (!poles.contains(vue.pole)) poles.add(vue.pole);
     }
-    return ZoneBoutonFlottantCreation(
+    return ZoneBoutonFlottantMaquette(
       tooltip: 'Créer un département',
       visible: state.canManageMembers,
       onPressed: _creerDepartement,
@@ -101,6 +107,23 @@ class _DepartementsSegmentState extends State<DepartementsSegment> {
             controller: _recherche,
             hint: 'Rechercher un département',
             onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 12),
+          FiltreDeroulantMaquette<String?>(
+            descripteur: DescripteurFiltreMaquette<String?>(
+              libelle: 'Catégorie',
+              hintRecherche: 'Rechercher une catégorie',
+              valeur: _categorie,
+              valeurParDefaut: null,
+              options: [
+                const OptionFiltreMaquette<String?>(
+                    valeur: null, libelle: 'Tous'),
+                for (final categorie in categories)
+                  OptionFiltreMaquette<String?>(
+                      valeur: categorie, libelle: categorie),
+              ],
+              onChanged: (v) => setState(() => _categorie = v),
+            ),
           ),
           if (vues.isEmpty) ...[
             const SizedBox(height: 24),
@@ -189,7 +212,12 @@ class _DepartementsScreenState extends State<DepartementsScreen> {
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        appBar: AppBar(title: const Text('Départements')),
+        appBar: const AppBarMaquette(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: RetourMotMaquette(),
+          title: Text('Départements'),
+        ),
         body: FutureBuilder<DonneesMembres>(
           future: _future,
           builder: (context, snapshot) {

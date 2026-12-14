@@ -4,6 +4,7 @@ import '../config/app_config.dart';
 import '../models/abonnement.dart';
 import '../models/auth.dart';
 import '../models/church.dart';
+import '../maquette/devise_verrouillee_maquette.dart';
 import '../models/fidele.dart';
 import '../services/api_service.dart';
 import '../services/http_api_service.dart';
@@ -54,8 +55,18 @@ class AppState extends ChangeNotifier {
   String? get role => _role;
   List<Membership> get eglises => List.unmodifiable(_eglises);
 
-  /// Devise de l'église active (« FCFA » par défaut).
-  String get devise => _church?.devise ?? 'FCFA';
+  /// Devise verrouillée par le pays d'inscription, aucun choix
+  /// libre. Finances, rapport, abonnement et factures partagent
+  /// cette monnaie. Repli sur la devise stockée seulement si le
+  /// pays est inconnu de la table des devises.
+  String get devise => DeviseVerrouilleeMaquette.codeAffiche(
+    _church?.paysIso,
+    _church?.devise,
+  );
+
+  /// Devise verrouillée complète, null si pays inconnu.
+  DeviseVerrouilleeMaquette? get deviseVerrouillee =>
+      DeviseVerrouilleeMaquette.pourPays(_church?.paysIso);
 
   /// L'utilisateur peut gérer les membres (création comprise).
   /// Jamais en lecture seule (abonnement expiré) : les FAB « Ajouter »
@@ -235,6 +246,7 @@ class AppState extends ChangeNotifier {
     String? parentCode,
     String? logoBase64,
     String? logoFilename,
+    int? packCapaciteGo,
   }) async {
     final result = await _api.register(
       churchName: churchName,
@@ -248,6 +260,7 @@ class AppState extends ChangeNotifier {
       parentCode: parentCode,
       logoBase64: logoBase64,
       logoFilename: logoFilename,
+      packCapaciteGo: packCapaciteGo,
     );
     _applyAuth(result);
     await _chargerAbonnement();
@@ -341,6 +354,37 @@ class AppState extends ChangeNotifier {
   Future<void> switchChurch(String churchId) async {
     await _api.switchChurch(churchId);
     await refreshMe();
+  }
+
+  /// Secours du verrouillage de sécurité (lot 5) : vérifie le mot
+  /// de passe du compte par la connexion API existante, avec
+  /// l'identifiant du compte courant (e-mail ou téléphone) et le
+  /// périmètre courant (plateforme ou église). La session fraîche
+  /// remplace l'ancienne. Lève [ApiException] si le mot de passe
+  /// est refusé, ou si le compte n'a ni e-mail ni téléphone connus,
+  /// auquel cas le secours est indisponible et le code reste requis.
+  /// Un compte plateforme avec double authentification peut se voir
+  /// demander son code 2FA par le serveur : l'erreur est montrée
+  /// telle quelle, le code PIN reste alors la voie.
+  Future<void> verifierMotDePasseCompte(String motDePasse) async {
+    final identifiant = _user?.email ?? _user?.phone;
+    if (identifiant == null || identifiant.isEmpty) {
+      throw const ApiException(
+        'Aucun e-mail ni téléphone connu pour ce compte. '
+        'Entrez votre code.',
+      );
+    }
+    final result = await api.login(
+      identifiant: identifiant,
+      password: motDePasse,
+      plateforme: isPlateforme,
+    );
+    _applyAuth(result);
+    await _store.saveToken(result.token);
+    if (result.refreshToken != null) {
+      await _store.saveRefreshToken(result.refreshToken!);
+    }
+    notifyListeners();
   }
 
   Future<void> logout() async {

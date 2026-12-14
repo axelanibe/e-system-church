@@ -41,8 +41,8 @@ class CarteMembreVedette extends StatelessWidget {
     // fournisseur de préférences, le mode économique vaut alors faux.
     final photoAffichee =
         (context.watch<PreferencesLocales?>()?.modeEconomique ?? false)
-            ? null
-            : photoUrl;
+        ? null
+        : photoUrl;
     return Container(
       decoration: BoxDecoration(
         color: PaletteEsc.blanc,
@@ -65,26 +65,24 @@ class CarteMembreVedette extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(color: PaletteEsc.bordure),
                         color: PaletteEsc.boutonSecondaire,
-                        image:
-                            photoAffichee != null
-                                ? DecorationImage(
-                                  image: NetworkImage(photoAffichee),
-                                  fit: BoxFit.cover,
-                                )
-                                : null,
+                        image: photoAffichee != null
+                            ? DecorationImage(
+                                image: NetworkImage(photoAffichee),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
                       ),
                       alignment: Alignment.center,
-                      child:
-                          photoAffichee == null
-                              ? Text(
-                                _initiales(profil.user.fullName),
-                                style: const TextStyle(
-                                  color: PaletteEsc.texte,
-                                  fontSize: AppFontSizes.s18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                              : null,
+                      child: photoAffichee == null
+                          ? Text(
+                              _initiales(profil.user.fullName),
+                              style: const TextStyle(
+                                color: PaletteEsc.texte,
+                                fontSize: AppFontSizes.s18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            )
+                          : null,
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
@@ -115,13 +113,14 @@ class CarteMembreVedette extends StatelessWidget {
                                   const SizedBox(width: 5),
                                   Text(
                                     'Église mère',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.labelSmall?.copyWith(
-                                      color: PaletteEsc.bleu,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: AppFontSizes.s11,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: PaletteEsc.bleu,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: AppFontSizes.s11,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -194,25 +193,23 @@ class CarteMembreVedette extends StatelessWidget {
                               church.nomAffiche,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodyMedium?.copyWith(
-                                color: PaletteEsc.texte,
-                                fontWeight: FontWeight.bold,
-                                fontSize: AppFontSizes.s13,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: PaletteEsc.texte,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: AppFontSizes.s13,
+                                  ),
                             ),
                             const SizedBox(height: 1),
                             Text(
                               'Code église · ${church.code}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.copyWith(
-                                color: PaletteEsc.texteSecondaire,
-                                fontSize: AppFontSizes.s11_5,
-                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: PaletteEsc.texteSecondaire,
+                                    fontSize: AppFontSizes.s11_5,
+                                  ),
                             ),
                           ],
                         ),
@@ -231,20 +228,13 @@ class CarteMembreVedette extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Ma carte',
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodyMedium?.copyWith(
-                                color: PaletteEsc.bleu,
-                                fontWeight: FontWeight.bold,
-                                fontSize: AppFontSizes.s13_5,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            const IconeLucide(
-                              nom: 'chevron-right',
-                              taille: 15,
-                              couleur: PaletteEsc.bleu,
+                              'Membre',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: PaletteEsc.bleu,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: AppFontSizes.s13_5,
+                                  ),
                             ),
                           ],
                         ),

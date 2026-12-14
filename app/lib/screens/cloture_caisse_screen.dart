@@ -8,6 +8,7 @@ import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../widgets/common_widgets.dart';
 import 'finances_complement_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Clôture de caisse (tranche T7) : solde de caisse, clôture d'un mois
 /// terminé, et historique des clôtures. Une clôture ne se rouvre ni ne
@@ -99,9 +100,9 @@ class _ClotureCaisseScreenState extends State<ClotureCaisseScreen> {
     if (!state.canReadFinances) {
       return Theme(
         data: themeAdmin,
-        child: Scaffold(
-        appBar: AppBar(title: const Text('Clôture de caisse')),
-        body: const EmptyState(
+        child: const Scaffold(
+        appBar: AppBarMaquette(title: Text('Clôture de caisse')),
+        body: EmptyState(
           icon: Icons.block_outlined,
           message: 'Votre rôle ne donne pas accès aux finances de l’église.',
         ),
@@ -111,7 +112,7 @@ class _ClotureCaisseScreenState extends State<ClotureCaisseScreen> {
     return Theme(
       data: themeAdmin,
       child: Scaffold(
-      appBar: AppBar(title: const Text('Clôture de caisse')),
+      appBar: const AppBarMaquette(title: Text('Clôture de caisse')),
       body: FutureBuilder<_DonneesCloture>(
         future: _future,
         builder: (context, snapshot) {

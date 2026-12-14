@@ -15,6 +15,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
 import 'concordance_screen.dart';
 import 'dictionnaire_screen.dart';
+import 'ecole_biblique_screen.dart';
 
 /// Ma Bible (tranches P1 + T9, refonte design écran 40) : la carte
 /// Lecture porte seule la lecture, le chapitre du jour est chargé
@@ -63,6 +64,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   LivreBible? _livreChoisi;
   int _chapitreChoisi = 1;
   bool _modeRecherche = false;
+  String? _outilActif;
+  List<VersetBible> _versetsChapitre = const [];
 
   /// Tiroir Outils d'étude (Concordance Strong, Dictionnaire) : il
   /// s'ouvre par-dessus le chapitre, sans quitter la lecture.
@@ -723,6 +726,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       MediaQuery.of(context).size.width * 0.92,
     );
     return Scaffold(
+      backgroundColor: PaletteEsc.surface,
       key: _cleEchafaudage,
       endDrawer: Drawer(
         width: largeurTiroir,
@@ -772,7 +776,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
             controller: _defilement,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
             children: [_carteReprendre(), _carteLecture()],
           ),
         ),
@@ -821,125 +825,257 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     );
   }
 
-  /// Carte Lecture (maquette, écran 40) : un seul état de chargement
-  /// pour le canon, recherche de passages à un seul métier, Livre et
-  /// Chapitre côte à côte, texte dans la même carte.
+  /// Bible, maquette exacte. Livre à gauche, Chapitre à droite,
+  /// proportions 1,35 contre 1. Sept outils en icônes, Recherche,
+  /// Favoris, Écouter, Plan, Strong, Dictionnaire, École biblique,
+  /// libellés entiers jamais tronqués. Aucun titre,
+  /// aucune recherche permanente, aucune écriture superflue.
+  /// La référence du chapitre porte la version, toucher change.
   Widget _carteLecture() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    return FutureBuilder<List<LivreBible>>(
+      future: _livresFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return EmptyState(
+            icone: const IconeLucide(nom: 'book-open', taille: 26),
+            message: 'Impossible de charger la Bible : ${snapshot.error}',
+          );
+        }
+        final livres = snapshot.data ?? const <LivreBible>[];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Expanded(child: TitreListeEsc(titre: 'Bible')),
-            FutureBuilder<List<VersionBible>>(
-              future: _versionsFuture,
-              builder: (context, snapshot) {
-                final versions = snapshot.data ?? const <VersionBible>[];
-                if (versions.isEmpty) return const SizedBox.shrink();
-                return TextButton(
-                  key: const Key('selecteur-version'),
-                  onPressed: () => _ouvrirSelecteurVersion(versions),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _version == 'kjv' ? 'King James' : 'Louis Segond',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: PaletteEsc.texteSecondaire,
-                        ),
-                      ),
-                      const IconeLucide(
-                        nom: 'chevron-down',
-                        taille: 16,
-                        couleur: PaletteEsc.texteSecondaire,
-                      ),
-                    ],
+            Row(
+              children: [
+                Expanded(
+                  flex: 135,
+                  child: _BoutonSelecteur(
+                    key: const Key('selecteur-livre'),
+                    libelle: 'Livre',
+                    valeur: _livreChoisi?.nom ?? 'Choisir',
+                    onTap: () => _ouvrirSelecteurLivre(livres),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 100,
+                  child: _BoutonSelecteur(
+                    key: const Key('selecteur-chapitre'),
+                    libelle: 'Chapitre',
+                    valeur:
+                        _livreChoisi == null ? 'Choisir' : '$_chapitreChoisi',
+                    onTap:
+                        _livreChoisi == null ? null : _ouvrirSelecteurChapitre,
+                  ),
+                ),
+              ],
             ),
-            IconButton(
-              key: const Key('outils-bible'),
-              tooltip: 'Outils d’étude',
-              onPressed: _ouvrirFeuilleOutils,
-              icon: const IconeLucide(
-                nom: 'sliders-horizontal',
-                taille: 22,
-                couleur: PaletteEsc.texte,
-              ),
+            const SizedBox(height: 12),
+            _outils(),
+            if (_outilActif != null) ...[
+              const SizedBox(height: 12),
+              _panneauOutil(),
+            ],
+            const SizedBox(height: 12),
+            Container(
+              key: _cleTexte,
+              child:
+                  _livreChoisi == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : _lectureChapitre(),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        ChampRechercheEsc(
-          key: const Key('recherche-passages'),
-          controller: _rechercheTexteController,
-          aide: 'Rechercher dans la Bible',
-          onChanged: (v) => _rechercheTexte = v,
-          onSubmitted: (_) => _lancerRechercheTexte(),
-        ),
-        const SizedBox(height: 12),
-        if (_modeRecherche) _resultatsRecherche(),
-        if (!_modeRecherche)
-          FutureBuilder<List<LivreBible>>(
-            future: _livresFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'book-open', taille: 26),
-                  message: 'Impossible de charger la Bible : ${snapshot.error}',
-                );
-              }
-              final livres = snapshot.data ?? const <LivreBible>[];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        );
+      },
+    );
+  }
+
+  Widget _outils() {
+    Widget outil(
+      String cle,
+      String icone,
+      String libelle,
+      VoidCallback onTap, {
+      bool actif = false,
+    }) {
+      return Expanded(
+        child: Semantics(
+          button: true,
+          label: libelle,
+          child: InkWell(
+            key: Key('outil-bible-$cle'),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 62),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _BoutonSelecteur(
-                          key: const Key('selecteur-livre'),
-                          libelle: 'Livre',
-                          valeur: _livreChoisi?.nom ?? 'Choisir',
-                          onTap: () => _ouvrirSelecteurLivre(livres),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: _BoutonSelecteur(
-                          key: const Key('selecteur-chapitre'),
-                          libelle: 'Chapitre',
-                          valeur:
-                              _livreChoisi == null
-                                  ? 'Choisir'
-                                  : '$_chapitreChoisi / ${_livreChoisi!.chapitres}',
-                          onTap:
-                              _livreChoisi == null
-                                  ? null
-                                  : _ouvrirSelecteurChapitre,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   Container(
-                    key: _cleTexte,
-                    child:
-                        _livreChoisi == null
-                            ? const Center(child: CircularProgressIndicator())
-                            : _lectureChapitre(),
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: actif ? PaletteEsc.bleu : PaletteEsc.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: IconeLucide(
+                        nom: icone,
+                        taille: 22,
+                        couleur: actif ? PaletteEsc.blanc : PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  // Libellé entier, réduit à la largeur de la
+                  // colonne, jamais tronqué ni coupé.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      libelle,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color:
+                            actif
+                                ? PaletteEsc.bleu
+                                : PaletteEsc.texteSecondaire,
+                      ),
+                    ),
                   ),
                 ],
-              );
-            },
+              ),
+            ),
           ),
-      ],
+        ),
+      );
+    }
+
+    void basculer(String cle) =>
+        setState(() => _outilActif = _outilActif == cle ? null : cle);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              outil(
+                'recherche',
+                'search',
+                'Recherche',
+                () => basculer('recherche'),
+                actif: _outilActif == 'recherche',
+              ),
+              outil(
+                'favoris',
+                'star',
+                'Favoris',
+                () => basculer('favoris'),
+                actif: _outilActif == 'favoris',
+              ),
+              outil(
+                'ecouter',
+                _lectureAudio ? 'pause' : 'play',
+                _lectureAudio ? 'Arrêter' : 'Écouter',
+                () => _basculerAudio(_versetsChapitre),
+                actif: _lectureAudio,
+              ),
+              outil(
+                'plan',
+                'calendar',
+                'Plan',
+                () => basculer('plan'),
+                actif: _outilActif == 'plan',
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              outil('strong', 'languages', 'Strong', () => _ouvrirOutil(0)),
+              outil('dico', 'book', 'Dictionnaire', () => _ouvrirOutil(1)),
+              outil(
+                'ecole',
+                'graduation-cap',
+                'École biblique',
+                () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const EcoleBibliqueScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _panneauOutil() {
+    final Widget contenu = switch (_outilActif) {
+      'recherche' => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ChampRechercheEsc(
+            key: const Key('recherche-passages'),
+            controller: _rechercheTexteController,
+            aide: 'Rechercher',
+            onChanged: (v) => _rechercheTexte = v,
+            onSubmitted: (_) => _lancerRechercheTexte(),
+          ),
+          if (_modeRecherche) _resultatsRecherche(),
+        ],
+      ),
+      'favoris' => _favoris(),
+      'plan' => FutureBuilder(
+        future: _api.getPlansLecture(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final plans = snapshot.data ?? const [];
+          if (plans.isEmpty) {
+            return const EtatVideEsc(
+              message: 'Aucun plan de lecture publié par votre église.',
+            );
+          }
+          return Column(
+            children: [
+              for (var i = 0; i < plans.length; i++)
+                LignePlateEsc(
+                  icone: 'calendar',
+                  titre: plans[i].nom,
+                  sousTitre:
+                      plans[i].dureeJours == null
+                          ? plans[i].description
+                          : '${plans[i].dureeJours} jours',
+                  separateur: i < plans.length - 1,
+                ),
+            ],
+          );
+        },
+      ),
+      _ => const SizedBox.shrink(),
+    };
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: contenu,
     );
   }
 
@@ -985,74 +1121,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                   ),
                 const SizedBox(height: 12),
               ],
-            ),
-          ),
-    );
-  }
-
-  /// Outils rangés en feuille discrète, jamais de rangée nouée.
-  /// Favoris, Concordance Strong, Dictionnaire, Personnages.
-  /// École biblique reste une entrée séparée du Menu.
-  void _ouvrirFeuilleOutils() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: PaletteEsc.blanc,
-      isScrollControlled: true,
-      builder:
-          (feuilleContext) => SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(feuilleContext).size.height * 0.8,
-              ),
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.only(bottom: 20),
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
-                    child: Text(
-                      'Outils d’étude',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                  ),
-                  const TitreSectionEsc(titre: 'Mes favoris'),
-                  _favoris(),
-                  const TitreSectionEsc(titre: 'Étudier'),
-                  LignePlateEsc(
-                    icone: 'languages',
-                    titre: 'Concordance Strong',
-                    sousTitre: 'Lexique hébreu et grec',
-                    onTap: () {
-                      Navigator.of(feuilleContext).pop();
-                      _ouvrirOutil(0);
-                    },
-                  ),
-                  LignePlateEsc(
-                    icone: 'book',
-                    titre: 'Dictionnaire',
-                    sousTitre: 'Articles du dictionnaire biblique',
-                    onTap: () {
-                      Navigator.of(feuilleContext).pop();
-                      _ouvrirOutil(1);
-                    },
-                  ),
-                  LignePlateEsc(
-                    icone: 'users',
-                    titre: 'Personnages',
-                    sousTitre: 'Personnages de la Bible',
-                    separateur: false,
-                    onTap: () {
-                      Navigator.of(feuilleContext).pop();
-                      _ouvrirPersonnages();
-                    },
-                  ),
-                ],
-              ),
             ),
           ),
     );
@@ -1137,73 +1205,55 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     _defilerVersVerset();
   }
 
-  /// Personnages : aucune liste fournie dans les données de
-  /// l'application. État honnête, dictionnaire réel en secours.
-  void _ouvrirPersonnages() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder:
-            (_) => Scaffold(
-              appBar: AppBar(title: const Text('Personnages')),
-              body: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
-                children: [
-                  const EtatVideEsc(
-                    message:
-                        'Aucune liste de personnages n’est fournie '
-                        'dans l’application pour le moment.',
-                  ),
-                  const TitreSectionEsc(titre: 'Chercher un personnage'),
-                  LignePlateEsc(
-                    icone: 'book',
-                    titre: 'Dictionnaire biblique',
-                    sousTitre: 'Articles réels du dictionnaire',
-                    separateur: false,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder:
-                              (_) => DictionnaireScreen(
-                                langue: _langueDictionnaire,
-                              ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-      ),
-    );
-  }
-
-  /// Titre du chapitre, précédent et suivant, grille des chapitres,
-  /// puis texte. La grille garde Précédent et Suivant, elle ajoute
-  /// le saut direct par numéro.
+  /// Texte, puis Précédent et Suivant en mots seuls, aucune
+  /// flèche, pilules blanches aux deux bouts, touche 44.
   Widget _lectureChapitre() {
     final livre = _livreChoisi!;
+    Widget nav(String mot, VoidCallback? onTap, Key cle) {
+      return Material(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(999),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: cle,
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Text(
+              mot,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color:
+                    onTap == null
+                        ? PaletteEsc.texteSecondaire.withValues(alpha: 0.45)
+                        : PaletteEsc.bleu,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _chapitre(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _chapitreChoisi > 1 ? _chapitrePrecedent : null,
-                icon: const IconeLucide(nom: 'chevron-left'),
-                label: const Text('Précédent'),
-              ),
+            nav(
+              'Précédent',
+              _chapitreChoisi > 1 ? _chapitrePrecedent : null,
+              const Key('chapitre-precedent'),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed:
-                    _chapitreChoisi < livre.chapitres ? _chapitreSuivant : null,
-                icon: const IconeLucide(nom: 'chevron-right'),
-                label: const Text('Suivant'),
-              ),
+            nav(
+              'Suivant',
+              _chapitreChoisi < livre.chapitres ? _chapitreSuivant : null,
+              const Key('chapitre-suivant'),
             ),
           ],
         ),
@@ -1249,18 +1299,20 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             ),
             const SizedBox(height: 8),
             ...resultats.map(
-              (r) => ListTile(
-                title: Text(
-                  r.texte,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
+              (r) => Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  title: Text(
+                    r.texte,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    r.reference,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  onTap: () => _ouvrirResultat(r),
                 ),
-                subtitle: Text(
-                  r.reference,
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                trailing: const IconeLucide(nom: 'chevron-right'),
-                onTap: () => _ouvrirResultat(r),
               ),
             ),
           ],
@@ -1292,96 +1344,109 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             message: 'Chapitre introuvable.',
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '${livre.nom} — chapitre $_chapitreChoisi',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              _version == 'kjv' ? 'King James Version' : 'Louis Segond 1910',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child:
-                  _lectureAudio
-                      ? OutlinedButton.icon(
-                        onPressed: () => _basculerAudio(chapitre.versets),
-                        icon: const IconeLucide(nom: 'x'),
-                        label: const Text('Arrêter'),
-                      )
-                      : FilledButton.icon(
-                        onPressed: () => _basculerAudio(chapitre.versets),
-                        icon: const IconeLucide(nom: 'circle-play'),
-                        label: const Text('Écouter'),
-                      ),
-            ),
-            if (_lectureAudio && _versetLu != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Verset $_versetLu sur $_totalVersetsLus',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            ...chapitre.versets.map((v) {
-              final surligne =
-                  v.numero == _versetLu || v.numero == _versetSurligne;
-              return InkWell(
-                key: _cleVerset(v.numero),
-                onTap: () => _menuVerset(v, chapitre.versets),
+        _versetsChapitre = chapitre.versets;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
+          decoration: BoxDecoration(
+            color: PaletteEsc.blanc,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                key: const Key('selecteur-version'),
+                onTap: () async {
+                  final versions = await _versionsFuture;
+                  if (mounted && versions.isNotEmpty) {
+                    _ouvrirSelecteurVersion(versions);
+                  }
+                },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: surligne ? PaletteEsc.surface : PaletteEsc.blanc,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 17,
-                        height: 1.5,
-                        color: PaletteEsc.texte,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: '${v.numero} ',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                        TextSpan(text: v.texte),
-                      ],
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${livre.nom} $_chapitreChoisi, '
+                    '${_version == 'kjv' ? 'King James Version' : 'Louis Segond 1910'}',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteEsc.bleu,
                     ),
                   ),
                 ),
-              );
-            }),
-          ],
+              ),
+              if (_lectureAudio && _versetLu != null) ...[
+                Text(
+                  'Verset $_versetLu sur $_totalVersetsLus',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              ...chapitre.versets.map((v) {
+                final surligne =
+                    v.numero == _versetLu || v.numero == _versetSurligne;
+                return InkWell(
+                  key: _cleVerset(v.numero),
+                  onTap: () => _menuVerset(v, chapitre.versets),
+                  child: Container(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: surligne ? PaletteEsc.surface : PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text(
+                              '${v.numero}',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: PaletteEsc.bleu,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            v.texte,
+                            style: const TextStyle(
+                              fontFamily: 'Georgia',
+                              fontSize: 17.5,
+                              height: 1.65,
+                              color: PaletteEsc.texte,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
         );
       },
     );
   }
 }
 
-/// Sélecteur compact, comme la maquette : libellé et valeur, bordure,
-/// chevron. Hauteur et structure identiques pour Livre et Chapitre.
+/// Sélecteur Bible, maquette exacte. Blanc, rayon 14,
+/// hauteur 58, libellé majuscules 11, valeur 16,5 gras,
+/// aucun chevron. Livre à gauche, Chapitre à droite.
 class _BoutonSelecteur extends StatelessWidget {
   final String libelle;
   final String valeur;
@@ -1397,41 +1462,43 @@ class _BoutonSelecteur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final desactive = onTap == null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: PaletteEsc.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(libelle, style: Theme.of(context).textTheme.bodySmall),
-                  Text(
-                    valeur,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          desactive
-                              ? Theme.of(context).colorScheme.onSurfaceVariant
-                              : null,
-                    ),
-                  ),
-                ],
+    return Material(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                libelle.toUpperCase(),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.7,
+                  color: PaletteEsc.texteSecondaire,
+                ),
               ),
-            ),
-            const IconeLucide(nom: 'chevron-down', taille: 16),
-          ],
+              Text(
+                valeur,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.bold,
+                  color:
+                      desactive ? PaletteEsc.texteSecondaire : PaletteEsc.texte,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

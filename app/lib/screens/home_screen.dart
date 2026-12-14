@@ -3,29 +3,24 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/maquette.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
-import '../widgets/app_bottom_bar.dart';
-import '../widgets/church_avatar.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_esc.dart';
 import 'bible_fidele_screen.dart';
 import 'cultes_screen.dart';
-import 'dashboard_screen.dart';
 import 'finances_screen.dart';
-import 'membres_screen.dart';
-import 'menu_admin_screen.dart';
-import 'messagerie_liste_screen.dart';
 import 'liste_notifications_screen.dart';
+import 'membres_screen.dart';
+import 'messagerie_liste_screen.dart';
 import 'recherche_globale_screen.dart';
-import 'rendez_vous_admin_screen.dart';
 
-/// Coquille mère et annexe, lot 1. Six onglets, Accueil, Membres,
-/// Cultes, Finances, Bible, Menu. Aucun hamburger, aucun bouton
-/// flottant. En-tête blanc, nom entier sur une ligne, scan,
-/// messagerie et cloche avec compteurs réels, recherche pilule.
-/// L'assistant vit dans le Menu et dans la recherche. Écrans
-/// larges, rail latéral, mêmes destinations, libellé actif seul.
+/// Coquille mère et annexe, lot 1 maquette exacte.
+/// En-tête fixe neuf, nom entier une ligne, trois actions,
+/// recherche basse. Accueil et Menu neufs, composants maquette.
+/// Pilule basse en verre transparent, avatar Menu en dernier.
+/// Onglets Accueil, Membres, Cultes, Finances, Bible, Menu avatar.
+/// Compteurs réels de l'API. Écrans larges, rail latéral gardé.
 class HomeScreen extends StatefulWidget {
   /// Jour de référence, réel par défaut, injecté en test.
   final DateTime? maintenant;
@@ -40,11 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
   int _messagesNonLus = 0;
   int _notifications = 0;
-  int _rendezVousEnAttente = 0;
+  int _presences = 0;
 
   final ValueNotifier<DemandeOngletMembres?> _demandeOngletMembres =
       ValueNotifier(null);
-  int _serieDemandeMembres = 0;
   final ValueNotifier<DemandeSegmentCultes?> _demandeSegmentCultes =
       ValueNotifier(null);
   int _serieDemandeCultes = 0;
@@ -84,25 +78,17 @@ class _HomeScreenState extends State<HomeScreen> {
       // Sans éléments lisibles, pas de pastille.
     }
     try {
-      final rdv = await api.getRendezVousAdmin(statut: 'en_attente');
+      final stats = await api.getStatsGlobales();
       if (!mounted) return;
-      setState(() => _rendezVousEnAttente = rdv.length);
+      setState(() => _presences = stats.presencesMois);
     } catch (_) {
-      // Sans rendez-vous lisibles, pas de pastille.
+      // Sans statistiques lisibles, pas de pastille Cultes.
     }
   }
 
   void _aller(int index) {
     setState(() => _index = index);
     _chargerCompteurs();
-  }
-
-  void _allerMembres(int onglet) {
-    _demandeOngletMembres.value = (
-      onglet: onglet,
-      serie: _serieDemandeMembres++,
-    );
-    _aller(1);
   }
 
   void _allerCultes(int segment) {
@@ -125,13 +111,12 @@ class _HomeScreenState extends State<HomeScreen> {
       case 4:
         return BibleFideleScreen(key: cle);
       case 5:
-        return MenuAdminScreen(key: cle);
+        return MaquetteMenu(key: cle);
       default:
-        return DashboardScreen(
+        return MaquetteAccueil(
           key: cle,
           maintenant: widget.maintenant,
           onAller: _aller,
-          onAllerMembres: _allerMembres,
           onAllerCultes: _allerCultes,
         );
     }
@@ -142,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
-            builder: (_) => Theme(data: theme, child: ecran),
+            builder: (context) => Theme(data: theme, child: ecran),
           ),
         )
         .then((_) => _chargerCompteurs());
@@ -152,47 +137,33 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final wide = MediaQuery.of(context).size.width >= 900;
+    final church = state.church;
+    final courant = _index.clamp(0, 5);
+    final sousTitre = [
+      if ((church?.commune ?? '').trim().isNotEmpty) church!.commune!.trim(),
+      if ((church?.commune ?? '').trim().isEmpty &&
+          (church?.city ?? '').trim().isNotEmpty)
+        church!.city!.trim(),
+      if ((church?.code ?? '').isNotEmpty) church!.code,
+    ].join(' · ');
 
-    const destinations = [
-      NavigationDestination(
-        icon: IconeLucide(nom: 'home', taille: 24),
-        selectedIcon: IconeLucide(nom: 'home', taille: 24),
-        label: 'Accueil',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'users', taille: 24),
-        selectedIcon: IconeLucide(nom: 'users', taille: 24),
-        label: 'Membres',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'church', taille: 24),
-        selectedIcon: IconeLucide(nom: 'church', taille: 24),
-        label: 'Cultes',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'wallet', taille: 24),
-        selectedIcon: IconeLucide(nom: 'wallet', taille: 24),
-        label: 'Finances',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'book-open', taille: 24),
-        selectedIcon: IconeLucide(nom: 'book-open', taille: 24),
-        label: 'Bible',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'layout-dashboard', taille: 24),
-        selectedIcon: IconeLucide(nom: 'layout-dashboard', taille: 24),
-        label: 'Menu',
-      ),
+    const destinationsRail = [
+      ('home', 'Accueil'),
+      ('users', 'Membres'),
+      ('calendar', 'Cultes'),
+      ('wallet', 'Finances'),
+      ('book-open', 'Bible'),
+      ('layout-dashboard', 'Menu'),
     ];
-
-    final courant = _index.clamp(0, destinations.length - 1);
 
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        extendBody: true,
-        backgroundColor: PaletteEsc.blanc,
+        extendBody: false,
+        // Accueil mère sur fond blanc, pilule comprise.
+        // Les autres onglets gardent la surface maquette.
+        backgroundColor:
+            courant == 0 ? MaquetteTokens.blanc : MaquetteTokens.surface,
         body: Row(
           children: [
             if (wide)
@@ -201,31 +172,46 @@ class _HomeScreenState extends State<HomeScreen> {
                 onDestinationSelected: _aller,
                 labelType: NavigationRailLabelType.selected,
                 destinations: [
-                  for (final d in destinations)
+                  for (final destination in destinationsRail)
                     NavigationRailDestination(
-                      icon: d.icon,
-                      selectedIcon: d.selectedIcon,
-                      label: Text(d.label),
+                      icon: IconeLucide(nom: destination.$1, taille: 24),
+                      selectedIcon: IconeLucide(
+                        nom: destination.$1,
+                        taille: 24,
+                      ),
+                      label: Text(destination.$2),
                     ),
                 ],
               ),
             Expanded(
               child: Column(
                 children: [
-                  EnTeteEsc(
-                    nom: state.church?.nomAffiche ?? 'e-System Church',
-                    messagesNonLus: _messagesNonLus,
-                    notificationsNonLues: _notifications,
-                    onScan: () => _allerCultes(1),
-                    onMessagerie: () => _ouvrir(const MessagerieListeScreen()),
-                    onRendezVous: () => _ouvrir(const RendezVousAdminScreen()),
-                    rendezVousEnAttente: _rendezVousEnAttente,
-                    onNotifications:
-                        () => _ouvrir(const ListeNotificationsScreen()),
+                  MaquetteEntete(
+                    nom: church?.nomAffiche ?? 'e-System Church',
+                    sousTitre: sousTitre,
+                    actions: [
+                      MaquetteActionEntete(
+                        icone: 'scan-line',
+                        libelle: 'Scanner les présences',
+                        onTap: () => _allerCultes(1),
+                      ),
+                      MaquetteActionEntete(
+                        icone: 'message-circle',
+                        libelle: 'Messagerie',
+                        badge: _messagesNonLus,
+                        onTap: () => _ouvrir(const MessagerieListeScreen()),
+                      ),
+                      MaquetteActionEntete(
+                        icone: 'bell',
+                        libelle: 'Notifications',
+                        badge: _notifications,
+                        onTap: () => _ouvrir(const ListeNotificationsScreen()),
+                      ),
+                    ],
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
-                  Expanded(child: _screenFor(courant, state.church?.id)),
+                  Expanded(child: _screenFor(courant, church?.id)),
                 ],
               ),
             ),
@@ -234,14 +220,31 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar:
             wide
                 ? null
-                : BarreDuBas(
-                  destinations: destinations,
-                  selectedIndex: courant,
-                  onDestinationSelected: _aller,
-                  avatarMenu: ChurchAvatar(
-                    church: state.church,
-                    radius: 15,
-                    couleurRepli: PaletteEsc.bleu,
+                : ColoredBox(
+                  color: MaquetteTokens.blanc,
+                  child: MaquettePilule(
+                    onglets: [
+                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                      const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
+                      MaquetteOnglet(
+                        icone: 'calendar',
+                        libelle: 'Cultes',
+                        badge: _presences,
+                      ),
+                      const MaquetteOnglet(
+                        icone: 'wallet',
+                        libelle: 'Finances',
+                      ),
+                      const MaquetteOnglet(
+                        icone: 'book-open',
+                        libelle: 'Bible',
+                      ),
+                    ],
+                    indexActif: courant,
+                    onTap: _aller,
+                    avatarNom:
+                        state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
+                    avatarPhotoUrl: state.user?.photoUrl,
                   ),
                 ),
       ),

@@ -5,15 +5,18 @@ import 'package:share_plus/share_plus.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/attestation.dart';
+import '../models/corrections.dart';
 import '../models/member.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/signature_pad.dart';
 import '../widgets/vitrine_esc.dart';
 import 'attestations_annuelles_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Actes et certificats, entrée unique du Menu, trois onglets
 /// Baptêmes, Mariages, Attestations. Attestations montre tous
@@ -407,9 +410,11 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       TextField(
+                        key: const Key('acte-correction-motif'),
                         controller: motifCtrl,
+                        onChanged: (_) => setDialogState(() {}),
                         decoration: const InputDecoration(
-                          labelText: 'Motif de la correction',
+                          labelText: 'Motif obligatoire',
                         ),
                         maxLength: 500,
                         autofocus: true,
@@ -504,8 +509,9 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                     child: const Text('Annuler'),
                   ),
                   FilledButton(
-                    onPressed:
-                        () => Navigator.of(ctx).pop(motifCtrl.text.trim()),
+                    onPressed: motifCtrl.text.trim().length < 2
+                        ? null
+                        : () => Navigator.of(ctx).pop(motifCtrl.text.trim()),
                     child: const Text(
                       'Corriger',
                       style: TextStyle(fontSize: 13.5),
@@ -558,7 +564,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Actes et certificats'),
           actions: [
             IconButton(
@@ -704,43 +710,77 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                               color: PaletteEsc.texteSecondaire,
                             ),
                           ),
-                          trailing:
-                              a.estEmise
-                                  ? PopupMenuButton<String>(
-                                    tooltip: 'Actions',
-                                    icon: const Icon(
-                                      Icons.more_vert,
-                                      size: 20,
-                                      color: PaletteEsc.texteSecondaire,
-                                    ),
-                                    onSelected: (choix) {
-                                      if (choix == 'signer') _signer(a);
-                                      if (choix == 'pdf') _telecharger(a);
-                                      if (choix == 'corriger') _corriger(a);
-                                    },
-                                    itemBuilder:
-                                        (_) => [
-                                          if (peutSigner &&
-                                              !_signees.contains(a.id))
-                                            const PopupMenuItem(
-                                              value: 'signer',
-                                              child: Text('Signer'),
-                                            ),
-                                          const PopupMenuItem(
-                                            value: 'pdf',
-                                            child: Text('Voir le PDF'),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'corriger',
-                                            child: Text('Corriger'),
-                                          ),
-                                        ],
-                                  )
-                                  : const IconeLucide(
-                                    nom: 'x',
-                                    taille: 20,
-                                    couleur: PaletteEsc.rouge,
-                                  ),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: 'Actions',
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                            icon: const Icon(
+                              Icons.more_vert,
+                              size: 20,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                            onSelected: (choix) async {
+                              if (choix == 'signer') _signer(a);
+                              if (choix == 'pdf') _telecharger(a);
+                              if (choix == 'corriger') _corriger(a);
+                              if (choix == choixHistoriqueCorrection) {
+                                await ouvrirHistoriqueCorrection(
+                                  context,
+                                  entite: EntiteCorrection.acte,
+                                  id: a.id,
+                                  titre: 'Historique de l’acte',
+                                );
+                              }
+                              if (choix == choixSupprimerErreur &&
+                                  context.mounted) {
+                                final fait = await ouvrirSuppressionCorrection(
+                                  context,
+                                  entite: EntiteCorrection.acte,
+                                  id: a.id,
+                                  titre: 'Supprimer l’acte',
+                                  message:
+                                      'Annuler l’acte ${a.numero} ? '
+                                      'Le numéro reste dans l’historique, '
+                                      'l’acte ne sera plus valable.',
+                                );
+                                if (fait && mounted) _refresh();
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (a.estEmise && peutSigner && !_signees.contains(a.id))
+                                const PopupMenuItem(
+                                  value: 'signer',
+                                  height: 44,
+                                  child: Text('Signer'),
+                                ),
+                              if (a.estEmise)
+                                const PopupMenuItem(
+                                  value: 'pdf',
+                                  height: 44,
+                                  child: Text('Voir le PDF'),
+                                ),
+                              if (a.estEmise)
+                                const PopupMenuItem(
+                                  value: 'corriger',
+                                  height: 44,
+                                  child: Text('Corriger'),
+                                ),
+                              if (context.read<AppState>().isAdmin)
+                                const PopupMenuItem(
+                                  value: choixHistoriqueCorrection,
+                                  height: 44,
+                                  child: Text('Historique'),
+                                ),
+                              if (a.estEmise)
+                                const PopupMenuItem(
+                                  value: choixSupprimerErreur,
+                                  height: 44,
+                                  child: Text('Supprimer'),
+                                ),
+                            ],
+                          ),
                         );
                       },
                     ),

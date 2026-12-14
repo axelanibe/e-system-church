@@ -4,11 +4,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../models/membres_complement.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/validation.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Formulaire d'ajout d'un membre (le matricule est généré par le serveur).
 /// Si [member] est fourni, le formulaire pré-remplit ses champs et
@@ -35,13 +37,16 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   String _status = 'actif';
   DateTime? _birthDate;
   bool _anneeVisible = true;
+
   /// Dates d'événements de vie (US7, migration 019) : NULL tant que non
   /// renseignées, jamais inventées.
   DateTime? _dateConversion;
   DateTime? _dateMariage;
+
   /// Sexe du membre ('M', 'F' ou null = non précisé) : il entre dans le
   /// matricule québécois (règle +50 au mois pour les femmes).
   String? _sexe;
+
   /// Photo choisie, envoyée après enregistrement vers
   /// POST /membres/:id/photo, PNG ou JPG, 2 Mo maximum.
   Uint8List? _photoBytes;
@@ -55,6 +60,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   String? _poste;
   bool _loading = false;
   String? _error;
+
   /// Création guidée : 1 Identité, 2 Contacts, 3 Rattachement
   /// (maquette écran 25).
   int _etape = 0;
@@ -68,11 +74,12 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     if (member != null) {
       // Prénom = premier mot, nom = le reste (« Prénom Nom »).
       // Un seul mot va dans le nom, le prénom reste à compléter.
-      final parties = member.fullName
-          .trim()
-          .split(RegExp(r'\s+'))
-          .where((e) => e.isNotEmpty)
-          .toList();
+      final parties =
+          member.fullName
+              .trim()
+              .split(RegExp(r'\s+'))
+              .where((e) => e.isNotEmpty)
+              .toList();
       if (parties.length >= 2) {
         _prenomController.text = parties.first;
         _nomController.text = parties.sublist(1).join(' ');
@@ -84,30 +91,46 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
       _departmentController.text = member.department ?? '';
       _cellController.text = member.cellGroup ?? '';
       _status = member.status;
-      _birthDate = member.birthDate == null
-          ? null
-          : DateTime.tryParse(member.birthDate!);
+      _birthDate =
+          member.birthDate == null
+              ? null
+              : DateTime.tryParse(member.birthDate!);
       _anneeVisible = member.anneeNaissanceVisible;
-      _dateConversion = member.dateConversion == null
-          ? null
-          : DateTime.tryParse(member.dateConversion!);
-      _dateMariage = member.dateMariage == null
-          ? null
-          : DateTime.tryParse(member.dateMariage!);
+      _dateConversion =
+          member.dateConversion == null
+              ? null
+              : DateTime.tryParse(member.dateConversion!);
+      _dateMariage =
+          member.dateMariage == null
+              ? null
+              : DateTime.tryParse(member.dateMariage!);
       _sexe = member.sexe;
       _fonction = member.fonction ?? 'Aucun';
       _poste = member.poste;
     }
     final api = context.read<AppState>().api;
-    api.getDepartements().then((ds) {
-      if (mounted) setState(() => _departements = ds.map((d) => d.nom).toList());
-    }).catchError((_) {});
-    api.getFonctions().then((fs) {
-      if (mounted) setState(() => _fonctions = fs.map((f) => f.nom).toList());
-    }).catchError((_) {});
-    api.getPostes().then((ps) {
-      if (mounted) setState(() => _postes = ps.map((p) => p.nom).toList());
-    }).catchError((_) {});
+    api
+        .getDepartements()
+        .then((ds) {
+          if (mounted) {
+            setState(() => _departements = ds.map((d) => d.nom).toList());
+          }
+        })
+        .catchError((_) {});
+    api
+        .getFonctions()
+        .then((fs) {
+          if (mounted) {
+            setState(() => _fonctions = fs.map((f) => f.nom).toList());
+          }
+        })
+        .catchError((_) {});
+    api
+        .getPostes()
+        .then((ps) {
+          if (mounted) setState(() => _postes = ps.map((p) => p.nom).toList());
+        })
+        .catchError((_) {});
   }
 
   Future<void> _choisirDateNaissance() async {
@@ -168,10 +191,11 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
 
   /// Choix d'une date d'événement de vie (conversion ou mariage) : dans
   /// le passé seulement, effaçable.
-  Future<void> _choisirDateEvenement(
-      {required String aide,
-      required DateTime? actuelle,
-      required void Function(DateTime?) choisir}) async {
+  Future<void> _choisirDateEvenement({
+    required String aide,
+    required DateTime? actuelle,
+    required void Function(DateTime?) choisir,
+  }) async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
@@ -200,17 +224,18 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
       contentPadding: EdgeInsets.zero,
       leading: Icon(icone),
       title: Text(
-        valeur == null ? '$libelle (optionnel)' : '$libelle : ${formatDate(valeur)}',
+        valeur == null
+            ? '$libelle (optionnel)'
+            : '$libelle : ${formatDate(valeur)}',
       ),
-      subtitle: aide == null
-          ? null
-          : Text(aide, style: const TextStyle(fontSize: 12.5)),
-      trailing: valeur == null
-          ? const Icon(Icons.calendar_today_outlined)
-          : TextButton(
-              onPressed: onEffacer,
-              child: const Text('Effacer'),
-            ),
+      subtitle:
+          aide == null
+              ? null
+              : Text(aide, style: const TextStyle(fontSize: 12.5)),
+      trailing:
+          valeur == null
+              ? const Icon(Icons.calendar_today_outlined)
+              : TextButton(onPressed: onEffacer, child: const Text('Effacer')),
       onTap: onTap,
     );
   }
@@ -221,56 +246,50 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   /// naissance, d'où l'importance de les vérifier ici.
   Widget _recapitulatif() {
     final nomComplet =
-        '${_prenomController.text.trim()} ${_nomController.text.trim()}'
-            .trim();
+        '${_prenomController.text.trim()} ${_nomController.text.trim()}'.trim();
     final lignes = <(String, String)>[
       ('Nom complet', nomComplet.isEmpty ? '—' : nomComplet),
       (
         'Téléphone',
         _phoneController.text.trim().isEmpty
             ? '—'
-            : _phoneController.text.trim()
+            : _phoneController.text.trim(),
       ),
       (
         'E-mail',
         _emailController.text.trim().isEmpty
             ? '—'
-            : _emailController.text.trim()
+            : _emailController.text.trim(),
       ),
-      (
-        'Date de naissance',
-        _birthDate == null ? '—' : formatDate(_birthDate!)
-      ),
+      ('Date de naissance', _birthDate == null ? '—' : formatDate(_birthDate!)),
       (
         'Sexe',
         _sexe == 'F'
             ? 'Femme'
             : _sexe == 'M'
-                ? 'Homme'
-                : 'Non précisé'
+            ? 'Homme'
+            : 'Non précisé',
       ),
       (
         'Département',
         _departmentController.text.trim().isEmpty
             ? '—'
-            : _departmentController.text.trim()
+            : _departmentController.text.trim(),
       ),
       ('Fonction', _fonction),
       ('Poste', _poste ?? 'Aucun poste'),
       (
         'Cellule / groupe',
-        _cellController.text.trim().isEmpty
-            ? '—'
-            : _cellController.text.trim()
+        _cellController.text.trim().isEmpty ? '—' : _cellController.text.trim(),
       ),
       ('Statut', Member.labelForStatus(_status)),
       (
         'Date de conversion',
-        _dateConversion == null ? '—' : formatDate(_dateConversion!)
+        _dateConversion == null ? '—' : formatDate(_dateConversion!),
       ),
       (
         'Date de mariage',
-        _dateMariage == null ? '—' : formatDate(_dateMariage!)
+        _dateMariage == null ? '—' : formatDate(_dateMariage!),
       ),
     ];
     return Column(
@@ -298,10 +317,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                   ),
                 ),
                 Expanded(
-                  child: Text(
-                    valeur,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
+                  child: Text(valeur, style: const TextStyle(fontSize: 13.5)),
                 ),
               ],
             ),
@@ -352,65 +368,78 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     });
     // Nom complet recomposé « Prénom Nom » pour le serveur.
     final fullName =
-        '${_prenomController.text.trim()} ${_nomController.text.trim()}'
-            .trim();
+        '${_prenomController.text.trim()} ${_nomController.text.trim()}'.trim();
     try {
       if (_isEditing) {
         final membreMaj = await context.read<AppState>().api.updateMember(
-              widget.member!.id,
-              fullName: fullName,
-              phone: _phoneController.text.trim().isEmpty
+          widget.member!.id,
+          fullName: fullName,
+          phone:
+              _phoneController.text.trim().isEmpty
                   ? null
                   : _phoneController.text.trim(),
-              email: _emailController.text.trim().isEmpty
+          email:
+              _emailController.text.trim().isEmpty
                   ? null
                   : _emailController.text.trim(),
-              birthDate: _iso(_birthDate),
-              anneeNaissanceVisible: _anneeVisible,
-              sexe: _sexe,
-              department: _departmentController.text.trim().isEmpty
+          birthDate: _iso(_birthDate),
+          anneeNaissanceVisible: _anneeVisible,
+          sexe: _sexe,
+          department:
+              _departmentController.text.trim().isEmpty
                   ? null
                   : _departmentController.text.trim(),
-              fonction: _fonction == 'Aucun' ? null : _fonction,
-              poste: _poste,
-              cellGroup: _cellController.text.trim().isEmpty
+          fonction: _fonction == 'Aucun' ? null : _fonction,
+          poste: _poste,
+          cellGroup:
+              _cellController.text.trim().isEmpty
                   ? null
                   : _cellController.text.trim(),
-              status: _status,
-              dateMariage: _iso(_dateMariage),
-              dateConversion: _iso(_dateConversion),
-            );
+          status: _status,
+          dateMariage: _iso(_dateMariage),
+          dateConversion: _iso(_dateConversion),
+        );
         if (_photoBytes != null && mounted) {
           await context.read<AppState>().api.televerserPhotoMembre(
-              membreMaj.id, bytes: _photoBytes!, filename: _photoName ?? 'photo.jpg');
+            membreMaj.id,
+            bytes: _photoBytes!,
+            filename: _photoName ?? 'photo.jpg',
+          );
         }
       } else {
         final membreMaj = await context.read<AppState>().api.createMember(
-              fullName: fullName,
-              phone: _phoneController.text.trim().isEmpty
+          fullName: fullName,
+          phone:
+              _phoneController.text.trim().isEmpty
                   ? null
                   : _phoneController.text.trim(),
-              email: _emailController.text.trim().isEmpty
+          email:
+              _emailController.text.trim().isEmpty
                   ? null
                   : _emailController.text.trim(),
-              birthDate: _iso(_birthDate),
-              anneeNaissanceVisible: _anneeVisible,
-              sexe: _sexe,
-              department: _departmentController.text.trim().isEmpty
+          birthDate: _iso(_birthDate),
+          anneeNaissanceVisible: _anneeVisible,
+          sexe: _sexe,
+          department:
+              _departmentController.text.trim().isEmpty
                   ? null
                   : _departmentController.text.trim(),
-              fonction: _fonction == 'Aucun' ? null : _fonction,
-              poste: _poste,
-              cellGroup: _cellController.text.trim().isEmpty
+          fonction: _fonction == 'Aucun' ? null : _fonction,
+          poste: _poste,
+          cellGroup:
+              _cellController.text.trim().isEmpty
                   ? null
                   : _cellController.text.trim(),
-              status: _status,
-              dateMariage: _iso(_dateMariage),
-              dateConversion: _iso(_dateConversion),
-            );
+          status: _status,
+          dateMariage: _iso(_dateMariage),
+          dateConversion: _iso(_dateConversion),
+        );
         if (_photoBytes != null && mounted) {
           await context.read<AppState>().api.televerserPhotoMembre(
-              membreMaj.id, bytes: _photoBytes!, filename: _photoName ?? 'photo.jpg');
+            membreMaj.id,
+            bytes: _photoBytes!,
+            filename: _photoName ?? 'photo.jpg',
+          );
         }
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -424,10 +453,12 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-          title: Text(_isEditing ? 'Modifier le membre' : 'Nouveau membre')),
+      backgroundColor: PaletteEsc.blanc,
+      appBar: AppBarMaquette(
+        title: Text(_isEditing ? 'Modifier le membre' : 'Nouveau membre'),
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -436,24 +467,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Tranche Formulaires P0 : mention des champs
-                  // obligatoires + aides sous les libellés + messages
-                  // d'erreur précis. Création guidée en quatre étapes
-                  // (maquette écran 25, + récapitulatif).
-                  const Text(
-                    '(*) Champs obligatoires',
-                    style: TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 4),
-                  if (!_isEditing) ...[
-                    const Text(
-                      'Création guidée en quatre étapes : identité, contacts, rattachement, récapitulatif.',
-                      style: TextStyle(fontSize: 12.5),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   Stepper(
+                    elevation: 0,
                     currentStep: _etape,
                     onStepTapped: (i) => setState(() => _etape = i),
                     onStepContinue: () {
@@ -461,8 +476,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                         // Étape Identité : nom et prénom requis.
                         if (_nomController.text.trim().length < 2 ||
                             _prenomController.text.trim().length < 2) {
-                          setState(
-                              () => _error = 'Nom et prénom requis.');
+                          setState(() => _error = 'Nom et prénom requis.');
                           return;
                         }
                         setState(() {
@@ -472,7 +486,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                       } else if (_etape == 1) {
                         // Étape Contacts : téléphone obligatoire, 10 chiffres.
                         final erreurTelephone = validerTelephoneCI(
-                            _phoneController.text.trim());
+                          _phoneController.text.trim(),
+                        );
                         if (erreurTelephone != null) {
                           setState(() => _error = erreurTelephone);
                           return;
@@ -500,26 +515,36 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                         child: Row(
                           children: [
                             FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(44, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                              ),
                               onPressed:
                                   _loading ? null : details.onStepContinue,
                               child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: _loading
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2),
-                                      )
-                                      : Text(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                child:
+                                    _loading
+                                        ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                        : Text(
                                           _etape == 3
                                               ? (_isEditing
-                                                  ? 'Enregistrer les modifications'
+                                                  ? 'Enregistrer'
                                                   : 'Créer le membre')
                                               : 'Suivant',
                                           style: const TextStyle(
-                                              fontSize: 13.5),
+                                            fontSize: 13.5,
+                                          ),
                                         ),
                               ),
                             ),
@@ -545,9 +570,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                           style: TextStyle(fontSize: 12.5),
                         ),
                         isActive: _etape >= 0,
-                        state: _etape > 0
-                            ? StepState.complete
-                            : StepState.indexed,
+                        state:
+                            _etape > 0 ? StepState.complete : StepState.indexed,
                         content: Column(
                           children: [
                             TextFormField(
@@ -556,14 +580,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'Nom *',
                                 hintText: 'Nom de famille',
-                                helperText:
-                                    'Tel que sur la pièce d’identité.',
+                                helperText: 'Tel que sur la pièce d’identité.',
                                 border: OutlineInputBorder(),
                               ),
-                              validator: (v) =>
-                                  (v == null || v.trim().length < 2)
-                                      ? 'Entrez un nom de 2 lettres au minimum.'
-                                      : null,
+                              validator:
+                                  (v) =>
+                                      (v == null || v.trim().length < 2)
+                                          ? 'Entrez un nom de 2 lettres au minimum.'
+                                          : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
@@ -572,14 +596,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'Prénom *',
                                 hintText: 'Prénom',
-                                helperText:
-                                    'Tel que sur la pièce d’identité.',
+                                helperText: 'Tel que sur la pièce d’identité.',
                                 border: OutlineInputBorder(),
                               ),
-                              validator: (v) =>
-                                  (v == null || v.trim().length < 2)
-                                      ? 'Entrez un prénom de 2 lettres au minimum.'
-                                      : null,
+                              validator:
+                                  (v) =>
+                                      (v == null || v.trim().length < 2)
+                                          ? 'Entrez un prénom de 2 lettres au minimum.'
+                                          : null,
                             ),
                             const SizedBox(height: 12),
                             // Ajouter une photo (maquette écran 25) :
@@ -590,12 +614,13 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                                 CircleAvatar(
                                   radius: 28,
                                   backgroundImage: _photoAffichee,
-                                  child: _photoAffichee == null
-                                      ? const Icon(
-                                          Icons.person_outline,
-                                          size: 28,
-                                        )
-                                      : null,
+                                  child:
+                                      _photoAffichee == null
+                                          ? const Icon(
+                                            Icons.person_outline,
+                                            size: 28,
+                                          )
+                                          : null,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -606,7 +631,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                                       OutlinedButton.icon(
                                         onPressed: _choisirPhoto,
                                         icon: const Icon(
-                                            Icons.photo_camera_outlined),
+                                          Icons.photo_camera_outlined,
+                                        ),
                                         label: const Text(
                                           'Ajouter une photo',
                                           style: TextStyle(fontSize: 13),
@@ -614,23 +640,12 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                                       ),
                                       if (_photoBytes != null) ...[
                                         const SizedBox(height: 4),
-                                        Text(
-                                          _photoName ??
-                                              'Photo sélectionnée',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              fontSize: 16),
-                                        ),
-                                        const Text(
-                                          'Photo sélectionnée : l’envoi au serveur n’est pas encore branché.',
-                                          style: TextStyle(fontSize: 14),
-                                        ),
                                         TextButton(
-                                          onPressed: () => setState(() {
-                                            _photoBytes = null;
-                                            _photoName = null;
-                                          }),
+                                          onPressed:
+                                              () => setState(() {
+                                                _photoBytes = null;
+                                                _photoName = null;
+                                              }),
                                           child: const Text('Retirer'),
                                         ),
                                       ] else
@@ -649,18 +664,22 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               libelle: 'Date de naissance',
                               valeur: _birthDate,
                               onTap: _choisirDateNaissance,
-                              onEffacer: () =>
-                                  setState(() => _birthDate = null),
-                              aide: 'Telle que sur la pièce d’identité — '
+                              onEffacer:
+                                  () => setState(() => _birthDate = null),
+                              aide:
+                                  'Telle que sur la pièce d’identité — '
                                   'elle entre dans le matricule.',
                             ),
                             if (_birthDate != null)
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Afficher l’année de naissance'),
+                                title: const Text(
+                                  'Afficher l’année de naissance',
+                                ),
                                 subtitle: const Text('Âge jamais affiché'),
                                 value: _anneeVisible,
-                                onChanged: (v) => setState(() => _anneeVisible = v),
+                                onChanged:
+                                    (v) => setState(() => _anneeVisible = v),
                               ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
@@ -672,12 +691,17 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: null,
-                                    child: Text('Non précisé')),
+                                  value: null,
+                                  child: Text('Non précisé'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'F', child: Text('Femme')),
+                                  value: 'F',
+                                  child: Text('Femme'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'M', child: Text('Homme')),
+                                  value: 'M',
+                                  child: Text('Homme'),
+                                ),
                               ],
                               onChanged: (v) => setState(() => _sexe = v),
                             ),
@@ -690,9 +714,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                           style: TextStyle(fontSize: 12.5),
                         ),
                         isActive: _etape >= 1,
-                        state: _etape > 1
-                            ? StepState.complete
-                            : StepState.indexed,
+                        state:
+                            _etape > 1 ? StepState.complete : StepState.indexed,
                         content: Column(
                           children: [
                             TextFormField(
@@ -727,19 +750,16 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                           style: TextStyle(fontSize: 12.5),
                         ),
                         isActive: _etape >= 2,
-                        state: _etape > 2
-                            ? StepState.complete
-                            : StepState.indexed,
+                        state:
+                            _etape > 2 ? StepState.complete : StepState.indexed,
                         content: Column(
                           children: [
-                            if (_departements == null ||
-                                    _departements!.isEmpty)
+                            if (_departements == null || _departements!.isEmpty)
                               TextFormField(
                                 controller: _departmentController,
                                 decoration: const InputDecoration(
                                   labelText: 'Département',
-                                  hintText:
-                                      'Ex. Louange, Jeunesse, Protocole…',
+                                  hintText: 'Ex. Louange, Jeunesse, Protocole…',
                                   border: OutlineInputBorder(),
                                 ),
                               )
@@ -750,12 +770,20 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                                   labelText: 'Département',
                                   border: OutlineInputBorder(),
                                 ),
-                                items: _departementChoix
-                                    .map((d) => DropdownMenuItem(
-                                        value: d, child: Text(d)))
-                                    .toList(),
-                                onChanged: (v) => setState(() =>
-                                    _departmentController.text = v ?? ''),
+                                items:
+                                    _departementChoix
+                                        .map(
+                                          (d) => DropdownMenuItem(
+                                            value: d,
+                                            child: Text(d),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged:
+                                    (v) => setState(
+                                      () =>
+                                          _departmentController.text = v ?? '',
+                                    ),
                               ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
@@ -764,12 +792,18 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                                 labelText: 'Fonction',
                                 border: OutlineInputBorder(),
                               ),
-                              items: (_fonctions ?? fonctionsParDefaut)
-                                  .map((f) => DropdownMenuItem(
-                                      value: f, child: Text(f)))
-                                  .toList(),
-                              onChanged: (v) =>
-                                  setState(() => _fonction = v ?? 'Aucun'),
+                              items:
+                                  (_fonctions ?? fonctionsParDefaut)
+                                      .map(
+                                        (f) => DropdownMenuItem(
+                                          value: f,
+                                          child: Text(f),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged:
+                                  (v) =>
+                                      setState(() => _fonction = v ?? 'Aucun'),
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String?>(
@@ -780,11 +814,15 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               ),
                               items: [
                                 const DropdownMenuItem(
-                                    value: null,
-                                    child: Text('Aucun poste')),
-                                ...(_postes ?? postesParDefaut).map((p) =>
-                                    DropdownMenuItem(
-                                        value: p, child: Text(p))),
+                                  value: null,
+                                  child: Text('Aucun poste'),
+                                ),
+                                ...(_postes ?? postesParDefaut).map(
+                                  (p) => DropdownMenuItem(
+                                    value: p,
+                                    child: Text(p),
+                                  ),
+                                ),
                               ],
                               onChanged: (v) => setState(() => _poste = v),
                             ),
@@ -806,42 +844,49 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: 'actif', child: Text('Actif')),
+                                  value: 'actif',
+                                  child: Text('Actif'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'nouveau_converti',
-                                    child: Text('Nouveau converti')),
+                                  value: 'nouveau_converti',
+                                  child: Text('Nouveau converti'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'inactif',
-                                    child: Text('Inactif')),
+                                  value: 'inactif',
+                                  child: Text('Inactif'),
+                                ),
                               ],
-                              onChanged: (v) =>
-                                  setState(() => _status = v ?? 'actif'),
+                              onChanged:
+                                  (v) => setState(() => _status = v ?? 'actif'),
                             ),
                             const SizedBox(height: 12),
                             _ligneDate(
                               icone: Icons.favorite_outline,
                               libelle: 'Date de conversion',
                               valeur: _dateConversion,
-                              onTap: () => _choisirDateEvenement(
-                                aide: 'Date de conversion',
-                                actuelle: _dateConversion,
-                                choisir: (d) => _dateConversion = d,
-                              ),
-                              onEffacer: () =>
-                                  setState(() => _dateConversion = null),
-                              aide: 'Date de la conversion, si elle est connue.',
+                              onTap:
+                                  () => _choisirDateEvenement(
+                                    aide: 'Date de conversion',
+                                    actuelle: _dateConversion,
+                                    choisir: (d) => _dateConversion = d,
+                                  ),
+                              onEffacer:
+                                  () => setState(() => _dateConversion = null),
+                              aide:
+                                  'Date de la conversion, si elle est connue.',
                             ),
                             _ligneDate(
                               icone: Icons.people_outline,
                               libelle: 'Date de mariage',
                               valeur: _dateMariage,
-                              onTap: () => _choisirDateEvenement(
-                                aide: 'Date de mariage',
-                                actuelle: _dateMariage,
-                                choisir: (d) => _dateMariage = d,
-                              ),
-                              onEffacer: () =>
-                                  setState(() => _dateMariage = null),
+                              onTap:
+                                  () => _choisirDateEvenement(
+                                    aide: 'Date de mariage',
+                                    actuelle: _dateMariage,
+                                    choisir: (d) => _dateMariage = d,
+                                  ),
+                              onEffacer:
+                                  () => setState(() => _dateMariage = null),
                               aide: 'Date du mariage, si elle est connue.',
                             ),
                           ],
@@ -863,7 +908,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                     Text(
                       _error!,
                       style: TextStyle(
-                          color: Theme.of(context).colorScheme.error),
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ],

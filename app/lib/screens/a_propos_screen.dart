@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// À propos : ce qu'est e-System Church, son objectif, son utilité,
 /// son créateur et son contact. Textes repris mot pour mot de la
@@ -18,7 +19,7 @@ class AProposScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('À propos')),
+      appBar: const AppBarMaquette(title: Text('À propos')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(

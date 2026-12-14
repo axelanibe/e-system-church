@@ -10,6 +10,7 @@ import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/flux_logo.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Identité institutionnelle (phase 2, `GET` / `PATCH /identite`) :
 /// l'église mère définit son identité, ses branches en héritent.
@@ -303,7 +304,7 @@ class _IdentiteInstitutionnelleScreenState
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: widget.sansAppBar ? null : AppBar(title: const Text('Identité institutionnelle')),
+      appBar: widget.sansAppBar ? null : const AppBarMaquette(title: Text('Identité institutionnelle')),
       body: FutureBuilder<IdentiteInstitutionnelle>(
         future: _future,
         builder: (context, snapshot) {

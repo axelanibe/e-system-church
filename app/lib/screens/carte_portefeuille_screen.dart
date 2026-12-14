@@ -12,6 +12,7 @@ import '../services/preferences_locales.dart';
 import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Carte dans le portefeuille du téléphone (US9) : la carte (nom,
 /// matricule, code QR) en données exportables, avec le QR affiché.
@@ -72,7 +73,7 @@ class _CartePortefeuilleScreenState extends State<CartePortefeuilleScreen> {
   Widget build(BuildContext context) {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     return Scaffold(
-      appBar: AppBar(title: Text(t.cartePortefeuille)),
+      appBar: AppBarMaquette(title: Text(t.cartePortefeuille)),
       body: FutureBuilder<CartePortefeuille>(
         future: _future,
         builder: (context, snapshot) {

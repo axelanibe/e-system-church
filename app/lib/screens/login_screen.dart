@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -129,24 +130,22 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        appBar:
-            _formulaire
-                ? AppBar(
-                  leading: IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    tooltip: 'Retour',
-                    onPressed:
-                        _loading
-                            ? null
-                            : () => setState(() => _formulaire = false),
-                  ),
-                  title: const Text('Connexion'),
-                )
-                : null,
+        appBar: _formulaire
+            ? AppBarMaquette(
+                automaticallyImplyLeading: false,
+                leadingWidth: 84,
+                leading: RetourMotMaquette(
+                  onPressed: _loading
+                      ? null
+                      : () => setState(() => _formulaire = false),
+                ),
+                title: const Text('Connexion'),
+              )
+            : null,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: _formulaire ? _vueFormulaire() : _vueEntrees(),
@@ -154,73 +153,63 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        bottomNavigationBar:
-            _formulaire
-                ? BoutonPrincipalBas(
-                  label: _loading ? 'Connexion…' : 'Se connecter',
-                  onPressed: _loading ? null : _login,
-                )
-                : null,
+        bottomNavigationBar: _formulaire
+            ? BoutonPrincipalBas(
+                label: _loading ? 'Connexion…' : 'Se connecter',
+                onPressed: _loading ? null : _login,
+              )
+            : null,
       ),
     );
   }
 
-  /// Les trois entrées plates, mot de passe oublié en dessous.
+  /// Entrée vitrine, maquette exacte. Logo pro transparent,
+  /// badge essai, trois entrées plates, Connexion en bleu plein.
+  /// Mot de passe oublié vit dans le formulaire seulement,
+  /// aucun doublon ici. Accès plateforme discret en pied.
   Widget _vueEntrees() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const EnTeteMarqueEsc(),
-        const SizedBox(height: 32),
-        LignePlateEsc(
-          icone: 'user',
+        const EnTeteMarqueEsc(avecBadgeEssai: true),
+        const SizedBox(height: 24),
+        BoutonEntreeEsc(
+          icone: 'lock',
           titre: 'Connexion',
-          sousTitre: 'Retrouver mon église',
+          sousTitre: 'Courriel ou téléphone',
+          principal: true,
           onTap: () => setState(() => _formulaire = true),
         ),
-        LignePlateEsc(
+        const SizedBox(height: 10),
+        BoutonEntreeEsc(
           icone: 'church',
           titre: 'Créer une église',
-          sousTitre: 'Inscrire mon église',
-          onTap:
-              () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+          sousTitre: 'Essai gratuit, sans carte',
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
         ),
-        LignePlateEsc(
-          icone: 'users',
-          titre: 'Rejoindre mon église',
-          sousTitre: 'Avec le code reçu de mon église',
-          separateur: false,
-          onTap:
-              () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const RegisterFideleScreen()),
-              ),
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: TextButton(
-            onPressed:
-                () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const ForgotPasswordScreen(),
-                  ),
-                ),
-            child: const Text('Mot de passe oublié'),
+        const SizedBox(height: 10),
+        BoutonEntreeEsc(
+          icone: 'qr-code',
+          titre: 'Rejoindre avec un code',
+          sousTitre: 'Fidèle ou annexe, selon le code',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const RegisterFideleScreen()),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
         Center(
           child: TextButton(
-            onPressed:
-                () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const LoginPlateformeScreen(),
-                  ),
-                ),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              foregroundColor: PaletteEsc.texteSecondaire,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LoginPlateformeScreen()),
+            ),
             child: const Text(
-              'Accès administrateur de la plateforme',
-              style: TextStyle(fontSize: 13),
+              'Plateforme',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -235,19 +224,16 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const EnTeteMarqueEsc(),
-          const SizedBox(height: 32),
           ChampEsc(
             controller: _identifiantController,
-            libelle: 'E-mail ou téléphone',
-            aide: 'E-mail ou numéro de téléphone',
-            prefixe:
-                _estTelephone
-                    ? SelecteurIndicatifPays(
-                      iso: _indicatifIso,
-                      onChanged: (iso) => setState(() => _indicatifIso = iso),
-                    )
-                    : null,
+            libelle: 'Courriel ou téléphone',
+            aide: 'Courriel ou +225 07 00 00 00 00',
+            prefixe: _estTelephone
+                ? SelecteurIndicatifPays(
+                    iso: _indicatifIso,
+                    onChanged: (iso) => setState(() => _indicatifIso = iso),
+                  )
+                : null,
             clavier: TextInputType.text,
             action: TextInputAction.next,
             validateur: validerIdentifiant,
@@ -256,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ChampEsc(
             controller: _passwordController,
             libelle: 'Mot de passe',
-            aide: '••••••••',
+            aide: 'Mot de passe',
             masque: _obscurePassword,
             action: TextInputAction.done,
             onSubmitted: (_) => _login(),
@@ -290,14 +276,13 @@ class _LoginScreenState extends State<LoginScreen> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed:
-                  _loading
-                      ? null
-                      : () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordScreen(),
-                        ),
+              onPressed: _loading
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ForgotPasswordScreen(),
                       ),
+                    ),
               child: const Text('Mot de passe oublié'),
             ),
           ),
@@ -313,16 +298,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          const Text(
-            'Après 5 mots de passe incorrects, la connexion se '
-            'verrouille pendant 15 minutes.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: PaletteEsc.texteSecondaire,
-            ),
-          ),
         ],
       ),
     );

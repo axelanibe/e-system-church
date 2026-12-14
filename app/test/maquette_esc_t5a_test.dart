@@ -1,4 +1,4 @@
-import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
@@ -66,8 +66,9 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: DashboardScreen(
+              body: MaquetteAccueil(
                 onAller: (_) {},
+                onAllerCultes: (_) {},
                 maintenant: DateTime(2026, 12, 14),
               ),
             ),
@@ -78,9 +79,8 @@ void main() {
 
       // Culte du jour : données de démo datées, aucun culte
       // aujourd’hui, donc l’état vide honnête en bloc gris.
-      expect(find.text('Culte du jour'), findsOneWidget);
-      expect(find.text('Aucun culte programmé aujourd’hui'), findsOneWidget);
-      expect(find.text('Prochain culte'), findsNothing);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Aucun culte programmé'), findsOneWidget);
 
       // Lot 1 : aucune cellule chiffres, actions concrètes,
       // aucun gros bouton scanner, Radar, Actes et Cartes
@@ -88,12 +88,13 @@ void main() {
       expect(find.text('Chiffres de mon église'), findsNothing);
       expect(find.text('Synthèse financière'), findsNothing);
       expect(find.text('Actions'), findsOneWidget);
-      expect(find.text('Nouveau culte'), findsOneWidget);
+      expect(find.text('Nouveau membre'), findsOneWidget);
       expect(find.text('Scanner les présences'), findsNothing);
       expect(find.text('À traiter'), findsNothing);
-      for (final libelle in ['Radar', 'Actes', 'Cartes']) {
-        expect(find.text(libelle), findsNothing, reason: libelle);
+      for (final libelle in ['Radar', 'Actes', 'Membres']) {
+        expect(find.text(libelle), findsOneWidget, reason: libelle);
       }
+      expect(find.text('Cartes'), findsNothing);
       expect(find.text('Tout à jour'), findsNothing);
     });
   });
@@ -114,14 +115,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Tous'), findsOneWidget);
-      expect(find.text('Départements'), findsOneWidget);
-      expect(find.text('Familles'), findsOneWidget);
-      expect(find.text('Cellules'), findsOneWidget);
+      expect(find.text('Tous'), findsWidgets);
+      expect(find.text('Départements'), findsWidgets);
+      expect(find.text('Familles'), findsWidgets);
+      expect(find.text('Cellules'), findsWidgets);
       expect(find.text('Anniversaires'), findsNothing);
       expect(find.text('Check-in Enfants'), findsNothing);
 
-      await tester.tap(find.text('Cellules'));
+      await tester.tap(find.text('Cellules').first);
       await tester.pumpAndSettle();
       expect(find.text('Cellule Cocody'), findsOneWidget);
     });

@@ -13,6 +13,7 @@ import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/signature_pad.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mandats et nominations : hub unique à 3 onglets (Mandats en
 /// cours, Nominations, Procès-verbaux). Documents générique retiré,
@@ -504,7 +505,7 @@ class _MandatsScreenState extends State<MandatsScreen> {
       length: 3,
       initialIndex: _tab,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Mandats et nominations'),
           bottom: TabBar(
             isScrollable: true,

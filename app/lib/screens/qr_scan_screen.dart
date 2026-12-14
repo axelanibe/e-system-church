@@ -8,6 +8,7 @@ import '../services/file_hors_ligne_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/qr_carte.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Scan réel de la carte de membre par la caméra.
 ///
@@ -132,7 +133,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: const Text('Scanner une carte'),
         actions: [
           IconButton(

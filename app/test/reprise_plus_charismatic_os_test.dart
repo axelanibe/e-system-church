@@ -1,6 +1,6 @@
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/depot_sycebnl.dart';
-import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
 import 'package:esystem_church/screens/depot_sycebnl_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -125,8 +125,9 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: DashboardScreen(
+              body: MaquetteAccueil(
                 onAller: (_) {},
+                onAllerCultes: (_) {},
                 maintenant: DateTime(2026, 12, 14),
               ),
             ),
@@ -135,22 +136,27 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Culte du jour'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Chiffres de mon église'), findsNothing);
       expect(find.text('Synthèse financière'), findsNothing);
-      for (final action in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
+      for (final action in [
+        'Nouveau membre',
+        'Publier',
+        'Radar',
+        'Rendez-vous',
+        'Actes',
+        'Membres',
+      ]) {
         expect(find.text(action), findsOneWidget, reason: action);
       }
+      expect(find.text('Nouveau culte'), findsNothing);
+      expect(find.text('Annonce'), findsNothing);
       expect(find.text('Dîme / Don'), findsNothing);
       expect(find.text('Check-in'), findsNothing);
       expect(find.text('Scanner les présences'), findsNothing);
-      // Notifications sur la cloche seulement, Radar, Actes
-      // et Cartes dans le Menu seulement.
       expect(find.text('À TRAITER'), findsNothing);
       expect(find.text('À traiter'), findsNothing);
-      for (final libelle in ['Radar', 'Actes', 'Cartes']) {
-        expect(find.text(libelle), findsNothing, reason: libelle);
-      }
+      expect(find.text('Cartes'), findsNothing);
       expect(find.text('ANNONCES RÉCENTES'), findsNothing);
     });
   });

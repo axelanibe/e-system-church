@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
 import '../models/messagerie.dart';
 import '../services/api_service.dart';
-import '../widgets/common_widgets.dart';
+import '../widgets/messagerie_esc.dart';
 
 /// Feuille de signalement (T-Msg-4).
 ///
@@ -22,11 +23,12 @@ Future<void> ouvrirFeuilleSignalement(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => _FeuilleSignalement(
-      api: api,
-      targetType: targetType,
-      targetId: targetId,
-    ),
+    builder:
+        (context) => _FeuilleSignalement(
+          api: api,
+          targetType: targetType,
+          targetId: targetId,
+        ),
   );
 }
 
@@ -69,9 +71,10 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
         targetType: widget.targetType,
         targetId: widget.targetId,
         motif: _motif,
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
+        description:
+            _descriptionController.text.trim().isEmpty
+                ? null
+                : _descriptionController.text.trim(),
         destinataire: _destinataire,
       );
       if (!mounted) return;
@@ -102,11 +105,9 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LigneRetour(onPressed: () => Navigator.of(context).pop()),
-          const SizedBox(height: 12),
-          const Text(
-            'Signaler',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          TitreFeuilleMessagerie(
+            titre: 'Signaler',
+            onFermer: () => Navigator.of(context).pop(),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -126,8 +127,7 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
                   ),
                 ),
             ],
-            onChanged: (valeur) =>
-                setState(() => _motif = valeur ?? 'other'),
+            onChanged: (valeur) => setState(() => _motif = valeur ?? 'other'),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -147,8 +147,8 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
                   ),
                 ),
             ],
-            onChanged: (valeur) =>
-                setState(() => _destinataire = valeur ?? 'local'),
+            onChanged:
+                (valeur) => setState(() => _destinataire = valeur ?? 'local'),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -176,15 +176,21 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteEsc.bleu,
+                foregroundColor: PaletteEsc.blanc,
+              ),
               onPressed: _enCours ? null : _envoyer,
-              child: _enCours
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Envoyer le signalement'),
+              child:
+                  _enCours
+                      ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Text('Envoyer le signalement'),
             ),
           ),
         ],

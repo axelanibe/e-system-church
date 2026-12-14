@@ -386,8 +386,12 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     async (_req, reply) => {
       try {
         const { rows } = await db.query(
-          `SELECT f.id, f.numero, f.montant_fcfa, f.duree_annees, f.statut,
-                  f.created_at, c.name AS eglise_nom, c.code AS eglise_code
+          `SELECT f.id, f.numero, f.montant_fcfa, f.devise, f.montant_devise,
+                  f.taux_change, f.taux_date, f.taux_source,
+                  f.moyen_paiement, f.montant_recu_cad,
+                  f.duree_annees, f.statut,
+                  f.created_at, c.name AS eglise_nom, c.code AS eglise_code,
+                  c.devise AS eglise_devise, c.pays AS eglise_pays
              FROM factures_abonnement f JOIN churches c ON c.id = f.church_id
             ORDER BY f.created_at DESC LIMIT 200`);
         return reply.send({ items: rows });

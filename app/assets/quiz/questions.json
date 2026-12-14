@@ -1,0 +1,965 @@
+{
+  "source": "Questionnaire biblique existant, structure personnage question choix référence. Données e-System séparées. Verset lu dans Louis Segond 1910 embarquée.",
+  "questions": [
+    {
+      "personnage": "Adam et Ève",
+      "question": "Dans quel jardin Dieu plaça-t-il Adam ?",
+      "choix": [
+        "Le jardin d'Éden",
+        "Le jardin de Gethsémané",
+        "Le jardin de Béthel",
+        "Le jardin d'Hébron"
+      ],
+      "bonneReponse": 0,
+      "reference": "Genèse 2:8"
+    },
+    {
+      "personnage": "Adam et Ève",
+      "question": "Comment Dieu forma-t-il la femme ?",
+      "choix": [
+        "De la poussière du sol",
+        "D'une côte d'Adam",
+        "D'une pierre du jardin",
+        "Du souffle du vent"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 2:22"
+    },
+    {
+      "personnage": "Adam et Ève",
+      "question": "Quel animal parla à Ève pour la tenter ?",
+      "choix": [
+        "Le lion",
+        "Le corbeau",
+        "Le serpent",
+        "L'agneau"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 3:1"
+    },
+    {
+      "personnage": "Adam et Ève",
+      "question": "De quel arbre Adam et Ève ne devaient-ils pas manger ?",
+      "choix": [
+        "L'arbre de vie",
+        "L'arbre de la connaissance du bien et du mal",
+        "Le figuier",
+        "L'olivier"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 2:17"
+    },
+    {
+      "personnage": "Noé",
+      "question": "Que Dieu ordonna-t-il à Noé de construire ?",
+      "choix": [
+        "Une tour",
+        "Un autel",
+        "Une arche",
+        "Un navire de guerre"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 6:14"
+    },
+    {
+      "personnage": "Noé",
+      "question": "Combien de fils Noé avait-il ?",
+      "choix": [
+        "Deux",
+        "Trois",
+        "Quatre",
+        "Sept"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 6:10"
+    },
+    {
+      "personnage": "Noé",
+      "question": "Quel oiseau Noé lâcha-t-il en premier après le déluge ?",
+      "choix": [
+        "La colombe",
+        "Le corbeau",
+        "L'aigle",
+        "Le moineau"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 8:7"
+    },
+    {
+      "personnage": "Noé",
+      "question": "Quel signe Dieu plaça-t-il dans la nue comme signe de son alliance ?",
+      "choix": [
+        "Une étoile",
+        "Un arc-en-ciel",
+        "Une colonne de feu",
+        "Une trompette"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 9:13"
+    },
+    {
+      "personnage": "Abraham",
+      "question": "Quel était le nom d'Abraham avant que Dieu le change ?",
+      "choix": [
+        "Abram",
+        "Lot",
+        "Nahor",
+        "Térach"
+      ],
+      "bonneReponse": 0,
+      "reference": "Genèse 17:5"
+    },
+    {
+      "personnage": "Abraham",
+      "question": "De quelle ville Abraham partit-il avec sa famille ?",
+      "choix": [
+        "Ur en Chaldée",
+        "Babylone",
+        "Ninive",
+        "Memphis"
+      ],
+      "bonneReponse": 0,
+      "reference": "Genèse 11:31"
+    },
+    {
+      "personnage": "Abraham",
+      "question": "Qui était la femme d'Abraham ?",
+      "choix": [
+        "Rébecca",
+        "Léa",
+        "Sara",
+        "Rachel"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 11:29"
+    },
+    {
+      "personnage": "Abraham",
+      "question": "Sur quelle montagne Abraham offrit-il Isaac ?",
+      "choix": [
+        "Le mont Sinaï",
+        "Le mont Carmel",
+        "Le mont Morija",
+        "Le mont des Oliviers"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 22:2"
+    },
+    {
+      "personnage": "Isaac",
+      "question": "Qui étaient les parents d'Isaac ?",
+      "choix": [
+        "Jacob et Léa",
+        "Abraham et Sara",
+        "Boaz et Ruth",
+        "Zacharie et Élisabeth"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 21:3"
+    },
+    {
+      "personnage": "Isaac",
+      "question": "Quel âge avait Abraham quand Isaac naquit ?",
+      "choix": [
+        "Soixante-quinze ans",
+        "Quatre-vingt-six ans",
+        "Cent ans",
+        "Cent vingt ans"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 21:5"
+    },
+    {
+      "personnage": "Isaac",
+      "question": "Qui Isaac épousa-t-il ?",
+      "choix": [
+        "Rachel",
+        "Rébecca",
+        "Dina",
+        "Tamar"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 24:67"
+    },
+    {
+      "personnage": "Isaac",
+      "question": "Quels jumeaux Isaac et Rébecca eurent-ils ?",
+      "choix": [
+        "Éphraïm et Manassé",
+        "Ésaü et Jacob",
+        "Pérets et Zérach",
+        "Moab et Ben-Ammi"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 25:24"
+    },
+    {
+      "personnage": "Jacob",
+      "question": "Quel nouveau nom Jacob reçut-il après son combat de nuit ?",
+      "choix": [
+        "Israël",
+        "Juda",
+        "Édom",
+        "Peniel"
+      ],
+      "bonneReponse": 0,
+      "reference": "Genèse 32:28"
+    },
+    {
+      "personnage": "Jacob",
+      "question": "Que vit Jacob dans son songe à Béthel ?",
+      "choix": [
+        "Un buisson ardent",
+        "Une échelle dressée jusqu'au ciel",
+        "Un char de feu",
+        "Une mer ouverte"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 28:12"
+    },
+    {
+      "personnage": "Jacob",
+      "question": "Combien de fils Jacob eut-il ?",
+      "choix": [
+        "Sept",
+        "Dix",
+        "Douze",
+        "Quatorze"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 35:22"
+    },
+    {
+      "personnage": "Jacob",
+      "question": "Pour épouser quelle femme Jacob travailla-t-il sept ans chez Laban ?",
+      "choix": [
+        "Léa",
+        "Rachel",
+        "Bilha",
+        "Zilpa"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 29:20"
+    },
+    {
+      "personnage": "Joseph",
+      "question": "Que fit Jacob pour son fils Joseph ?",
+      "choix": [
+        "Une tunique de plusieurs couleurs",
+        "Un anneau d'or",
+        "Une fronde",
+        "Un manteau de prêtre"
+      ],
+      "bonneReponse": 0,
+      "reference": "Genèse 37:3"
+    },
+    {
+      "personnage": "Joseph",
+      "question": "Qui acheta Joseph comme esclave en Égypte ?",
+      "choix": [
+        "Pharaon",
+        "Potiphar",
+        "Le chef des échansons",
+        "Un marchand de passage"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 39:1"
+    },
+    {
+      "personnage": "Joseph",
+      "question": "Quel don Joseph reçut-il de Dieu en Égypte ?",
+      "choix": [
+        "La force",
+        "L'interprétation des songes",
+        "La prophétie par l'Urim",
+        "Le don des langues"
+      ],
+      "bonneReponse": 1,
+      "reference": "Genèse 41:16"
+    },
+    {
+      "personnage": "Joseph",
+      "question": "Combien d'étoiles Joseph vit-il se prosterner dans son songe, en plus du soleil et de la lune ?",
+      "choix": [
+        "Sept",
+        "Dix",
+        "Onze",
+        "Douze"
+      ],
+      "bonneReponse": 2,
+      "reference": "Genèse 37:9"
+    },
+    {
+      "personnage": "Moïse",
+      "question": "Où la mère de Moïse cacha-t-elle son bébé ?",
+      "choix": [
+        "Dans une grotte",
+        "Dans une caisse de jonc sur le fleuve",
+        "Dans le désert",
+        "Dans le palais"
+      ],
+      "bonneReponse": 1,
+      "reference": "Exode 2:3"
+    },
+    {
+      "personnage": "Moïse",
+      "question": "Qui adopta Moïse bébé ?",
+      "choix": [
+        "La femme de Pharaon",
+        "La fille de Pharaon",
+        "Une sage-femme",
+        "La sœur de Pharaon"
+      ],
+      "bonneReponse": 1,
+      "reference": "Exode 2:10"
+    },
+    {
+      "personnage": "Moïse",
+      "question": "Comment Dieu parla-t-il à Moïse pour la première fois ?",
+      "choix": [
+        "Dans un songe",
+        "Du milieu d'un buisson ardent",
+        "Sur la montagne dans le tonnerre",
+        "Par un ange au désert"
+      ],
+      "bonneReponse": 1,
+      "reference": "Exode 3:2"
+    },
+    {
+      "personnage": "Moïse",
+      "question": "Quelle mer s'ouvrit devant les Israélites poursuivis par Pharaon ?",
+      "choix": [
+        "La mer Morte",
+        "La mer de Galilée",
+        "La mer Rouge",
+        "La Méditerranée"
+      ],
+      "bonneReponse": 2,
+      "reference": "Exode 14:21"
+    },
+    {
+      "personnage": "Josué",
+      "question": "À qui Josué succéda-t-il pour conduire Israël ?",
+      "choix": [
+        "À Aaron",
+        "À Moïse",
+        "À Caleb",
+        "À Samuel"
+      ],
+      "bonneReponse": 1,
+      "reference": "Josué 1:1"
+    },
+    {
+      "personnage": "Josué",
+      "question": "Quelle ville tomba après que le peuple eut marché autour de ses murailles ?",
+      "choix": [
+        "Aï",
+        "Jéricho",
+        "Hébron",
+        "Gabaon"
+      ],
+      "bonneReponse": 1,
+      "reference": "Josué 6:20"
+    },
+    {
+      "personnage": "Josué",
+      "question": "Combien d'espions Josué envoya-t-il secrètement à Jéricho ?",
+      "choix": [
+        "Deux",
+        "Dix",
+        "Douze",
+        "Quarante"
+      ],
+      "bonneReponse": 0,
+      "reference": "Josué 2:1"
+    },
+    {
+      "personnage": "Josué",
+      "question": "Qui a dit : « Moi et ma maison, nous servirons l'Éternel » ?",
+      "choix": [
+        "Moïse",
+        "Caleb",
+        "Josué",
+        "Gédéon"
+      ],
+      "bonneReponse": 2,
+      "reference": "Josué 24:15"
+    },
+    {
+      "personnage": "David",
+      "question": "Qui oint David comme roi ?",
+      "choix": [
+        "Le prophète Nathan",
+        "Le prophète Samuel",
+        "Le sacrificateur Abiathar",
+        "Son père Isaï"
+      ],
+      "bonneReponse": 1,
+      "reference": "1 Samuel 16:13"
+    },
+    {
+      "personnage": "David",
+      "question": "De quel instrument David jouait-il devant Saül ?",
+      "choix": [
+        "De la trompette",
+        "De la harpe",
+        "Du tambourin",
+        "De la flûte"
+      ],
+      "bonneReponse": 1,
+      "reference": "1 Samuel 16:23"
+    },
+    {
+      "personnage": "David",
+      "question": "Dans quelle ville vivait la famille de David ?",
+      "choix": [
+        "Hébron",
+        "Bethléhem",
+        "Guilgal",
+        "Silo"
+      ],
+      "bonneReponse": 1,
+      "reference": "1 Samuel 17:12"
+    },
+    {
+      "personnage": "David",
+      "question": "Avec quoi David vainquit-il Goliath ?",
+      "choix": [
+        "Une épée",
+        "Une lance",
+        "Une fronde et une pierre",
+        "Un arc"
+      ],
+      "bonneReponse": 2,
+      "reference": "1 Samuel 17:50"
+    },
+    {
+      "personnage": "Salomon",
+      "question": "Que demanda Salomon à Dieu à Gabaon ?",
+      "choix": [
+        "Une longue vie",
+        "Des richesses",
+        "La sagesse pour gouverner",
+        "La victoire sur ses ennemis"
+      ],
+      "bonneReponse": 2,
+      "reference": "1 Rois 3:9"
+    },
+    {
+      "personnage": "Salomon",
+      "question": "Que construisit Salomon à Jérusalem ?",
+      "choix": [
+        "Le palais royal seulement",
+        "Le temple de l'Éternel",
+        "Une muraille",
+        "Un observatoire"
+      ],
+      "bonneReponse": 1,
+      "reference": "1 Rois 6:1"
+    },
+    {
+      "personnage": "Salomon",
+      "question": "Qui vint de loin pour éprouver la sagesse de Salomon ?",
+      "choix": [
+        "La reine de Séba",
+        "Le roi de Tyr",
+        "La reine d'Égypte",
+        "Le roi d'Éthiopie"
+      ],
+      "bonneReponse": 0,
+      "reference": "1 Rois 10:1"
+    },
+    {
+      "personnage": "Salomon",
+      "question": "Quel livre commence par « Proverbes de Salomon, fils de David » ?",
+      "choix": [
+        "L'Ecclésiaste",
+        "Les Psaumes",
+        "Les Proverbes",
+        "Le Cantique des cantiques"
+      ],
+      "bonneReponse": 2,
+      "reference": "Proverbes 1:1"
+    },
+    {
+      "personnage": "Élie",
+      "question": "Qui nourrissait Élie au torrent de Kerith ?",
+      "choix": [
+        "Une veuve",
+        "Les corbeaux",
+        "Les anges",
+        "Les bergers"
+      ],
+      "bonneReponse": 1,
+      "reference": "1 Rois 17:6"
+    },
+    {
+      "personnage": "Élie",
+      "question": "Sur quelle montagne Élie affronta-t-il les prophètes de Baal ?",
+      "choix": [
+        "Le mont Sinaï",
+        "Le mont Thabor",
+        "Le mont Carmel",
+        "Le mont Hébron"
+      ],
+      "bonneReponse": 2,
+      "reference": "1 Rois 18:20"
+    },
+    {
+      "personnage": "Élie",
+      "question": "Comment Élie fut-il enlevé au ciel ?",
+      "choix": [
+        "Dans un songe",
+        "Dans un tourbillon, avec un char de feu",
+        "Sur les ailes d'un aigle",
+        "Dans une colonne de nuée"
+      ],
+      "bonneReponse": 1,
+      "reference": "2 Rois 2:11"
+    },
+    {
+      "personnage": "Élie",
+      "question": "Qui Dieu désigna-t-il comme prophète à la place d'Élie ?",
+      "choix": [
+        "Michée",
+        "Élisée",
+        "Ésaïe",
+        "Jérémie"
+      ],
+      "bonneReponse": 1,
+      "reference": "1 Rois 19:16"
+    },
+    {
+      "personnage": "Daniel",
+      "question": "Quel roi emmena Daniel captif à Babylone ?",
+      "choix": [
+        "Cyrus",
+        "Darius",
+        "Nebucadnetsar",
+        "Assuérus"
+      ],
+      "bonneReponse": 2,
+      "reference": "Daniel 1:1"
+    },
+    {
+      "personnage": "Daniel",
+      "question": "Où Daniel fut-il jeté parce qu'il continuait de prier Dieu ?",
+      "choix": [
+        "Dans une fournaise",
+        "Dans la fosse aux lions",
+        "Dans un puits",
+        "Dans une prison d'Égypte"
+      ],
+      "bonneReponse": 1,
+      "reference": "Daniel 6:16"
+    },
+    {
+      "personnage": "Daniel",
+      "question": "Comment Daniel fut-il protégé dans la fosse ?",
+      "choix": [
+        "Les lions dormaient",
+        "Un ange ferma la gueule des lions",
+        "Daniel fut retiré avant la nuit",
+        "Les lions furent nourris"
+      ],
+      "bonneReponse": 1,
+      "reference": "Daniel 6:22"
+    },
+    {
+      "personnage": "Daniel",
+      "question": "Que Daniel lut-il sur la muraille du palais de Belschatsar ?",
+      "choix": [
+        "Une prophétie",
+        "Une écriture : Mene, Mene, Tekel, Upharsin",
+        "Le nom du roi",
+        "Une liste de trésors"
+      ],
+      "bonneReponse": 1,
+      "reference": "Daniel 5:25"
+    },
+    {
+      "personnage": "Samson",
+      "question": "Quel animal Samson tua-t-il à mains nues ?",
+      "choix": [
+        "Un ours",
+        "Un lion",
+        "Un loup",
+        "Un taureau"
+      ],
+      "bonneReponse": 1,
+      "reference": "Juges 14:6"
+    },
+    {
+      "personnage": "Samson",
+      "question": "D'où venait la force extraordinaire de Samson ?",
+      "choix": [
+        "De son épée",
+        "De ses cheveux jamais coupés",
+        "De sa ceinture",
+        "D'une source d'eau"
+      ],
+      "bonneReponse": 1,
+      "reference": "Juges 16:17"
+    },
+    {
+      "personnage": "Samson",
+      "question": "À qui Samson confia-t-il le secret de sa force ?",
+      "choix": [
+        "À sa mère",
+        "À Delila",
+        "À un compagnon",
+        "À un prêtre"
+      ],
+      "bonneReponse": 1,
+      "reference": "Juges 16:17"
+    },
+    {
+      "personnage": "Ruth",
+      "question": "À qui Ruth dit-elle : « Ton peuple sera mon peuple, et ton Dieu sera mon Dieu » ?",
+      "choix": [
+        "À Boaz",
+        "À Naomi, sa belle-mère",
+        "À Orpa",
+        "Au roi David"
+      ],
+      "bonneReponse": 1,
+      "reference": "Ruth 1:16"
+    },
+    {
+      "personnage": "Ruth",
+      "question": "Dans le champ de qui Ruth glanait-elle les épis ?",
+      "choix": [
+        "Dans le champ d'Élimélec",
+        "Dans le champ de Boaz",
+        "Dans le champ du roi",
+        "Dans le champ d'un Moabite"
+      ],
+      "bonneReponse": 1,
+      "reference": "Ruth 2:3"
+    },
+    {
+      "personnage": "Ruth",
+      "question": "Qui Ruth épousa-t-elle à Bethléhem ?",
+      "choix": [
+        "Boaz",
+        "Mahlon seulement",
+        "Chiljon",
+        "Jessé"
+      ],
+      "bonneReponse": 0,
+      "reference": "Ruth 4:13"
+    },
+    {
+      "personnage": "Esther",
+      "question": "De quel roi Esther devint-elle la reine ?",
+      "choix": [
+        "De Cyrus",
+        "D'Assuérus",
+        "De Darius",
+        "D'Artaxerxès"
+      ],
+      "bonneReponse": 1,
+      "reference": "Esther 2:17"
+    },
+    {
+      "personnage": "Esther",
+      "question": "Qui éleva Esther comme sa propre fille ?",
+      "choix": [
+        "Haman",
+        "Mardochée, son cousin",
+        "Le roi Assuérus",
+        "Hégaï"
+      ],
+      "bonneReponse": 1,
+      "reference": "Esther 2:7"
+    },
+    {
+      "personnage": "Esther",
+      "question": "Qui chercha à détruire tous les Juifs du royaume ?",
+      "choix": [
+        "Mardochée",
+        "Haman",
+        "Bigtan",
+        "Zéresch"
+      ],
+      "bonneReponse": 1,
+      "reference": "Esther 3:6"
+    },
+    {
+      "personnage": "Jonas",
+      "question": "Dans quelle ville Dieu envoya-t-il Jonas prêcher ?",
+      "choix": [
+        "Tarsis",
+        "Ninive",
+        "Joppé",
+        "Sidon"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jonas 1:2"
+    },
+    {
+      "personnage": "Jonas",
+      "question": "Vers quelle ville Jonas s'enfuit-il pour échapper à sa mission ?",
+      "choix": [
+        "Ninive",
+        "Tarsis",
+        "Tyr",
+        "Gaza"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jonas 1:3"
+    },
+    {
+      "personnage": "Jonas",
+      "question": "Combien de temps Jonas resta-t-il dans le ventre du grand poisson ?",
+      "choix": [
+        "Un jour et une nuit",
+        "Trois jours et trois nuits",
+        "Sept jours",
+        "Quarante jours"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jonas 2:1"
+    },
+    {
+      "personnage": "Marie",
+      "question": "Quel ange annonça à Marie la naissance de Jésus ?",
+      "choix": [
+        "Michel",
+        "Gabriel",
+        "Raphaël",
+        "Un chérubin"
+      ],
+      "bonneReponse": 1,
+      "reference": "Luc 1:26"
+    },
+    {
+      "personnage": "Marie",
+      "question": "Qui était le mari de Marie ?",
+      "choix": [
+        "Zacharie",
+        "Joseph",
+        "Siméon",
+        "Joachim"
+      ],
+      "bonneReponse": 1,
+      "reference": "Matthieu 1:16"
+    },
+    {
+      "personnage": "Marie",
+      "question": "Où Marie coucha-t-elle Jésus après sa naissance ?",
+      "choix": [
+        "Dans un berceau d'or",
+        "Dans une crèche",
+        "Dans le temple",
+        "Dans une auberge"
+      ],
+      "bonneReponse": 1,
+      "reference": "Luc 2:7"
+    },
+    {
+      "personnage": "Marie",
+      "question": "Quelle parente Marie alla-t-elle visiter après l'annonce de l'ange ?",
+      "choix": [
+        "Anne",
+        "Élisabeth",
+        "Marthe",
+        "Salomé"
+      ],
+      "bonneReponse": 1,
+      "reference": "Luc 1:40"
+    },
+    {
+      "personnage": "Jean-Baptiste",
+      "question": "Qui étaient les parents de Jean-Baptiste ?",
+      "choix": [
+        "Joseph et Marie",
+        "Zacharie et Élisabeth",
+        "Joachim et Anne",
+        "Siméon et Anne"
+      ],
+      "bonneReponse": 1,
+      "reference": "Luc 1:13"
+    },
+    {
+      "personnage": "Jean-Baptiste",
+      "question": "De quoi Jean-Baptiste se nourrissait-il dans le désert ?",
+      "choix": [
+        "De pain et de poisson",
+        "De sauterelles et de miel sauvage",
+        "De manne",
+        "De fruits seulement"
+      ],
+      "bonneReponse": 1,
+      "reference": "Matthieu 3:4"
+    },
+    {
+      "personnage": "Jean-Baptiste",
+      "question": "Dans quel fleuve Jean baptisait-il ?",
+      "choix": [
+        "Le Nil",
+        "L'Euphrate",
+        "Le Jourdain",
+        "Le Tigre"
+      ],
+      "bonneReponse": 2,
+      "reference": "Matthieu 3:6"
+    },
+    {
+      "personnage": "Jean-Baptiste",
+      "question": "Comment Jean désigna-t-il Jésus en le voyant venir ?",
+      "choix": [
+        "Le Fils de David",
+        "L'Agneau de Dieu",
+        "Le Prophète",
+        "Le Roi des Juifs"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jean 1:29"
+    },
+    {
+      "personnage": "Jésus",
+      "question": "Où Jésus fut-il baptisé par Jean ?",
+      "choix": [
+        "Dans la mer de Galilée",
+        "Dans le Jourdain",
+        "À la piscine de Béthesda",
+        "Dans le fleuve Euphrate"
+      ],
+      "bonneReponse": 1,
+      "reference": "Marc 1:9"
+    },
+    {
+      "personnage": "Jésus",
+      "question": "Quel fut le premier signe de Jésus selon l'évangile de Jean ?",
+      "choix": [
+        "Guérir un aveugle",
+        "Changer l'eau en vin à Cana",
+        "Marcher sur l'eau",
+        "Nourrir cinq mille hommes"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jean 2:11"
+    },
+    {
+      "personnage": "Jésus",
+      "question": "Combien de pains un garçon avait-il avant que Jésus nourrisse les cinq mille ?",
+      "choix": [
+        "Deux",
+        "Cinq",
+        "Sept",
+        "Douze"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jean 6:9"
+    },
+    {
+      "personnage": "Jésus",
+      "question": "Qui Jésus ressuscita-t-il à Béthanie, quatre jours après sa mort ?",
+      "choix": [
+        "La fille de Jaïrus",
+        "Lazare",
+        "Le fils de la veuve de Naïn",
+        "Tabitha"
+      ],
+      "bonneReponse": 1,
+      "reference": "Jean 11:43"
+    },
+    {
+      "personnage": "Pierre",
+      "question": "Quel était le métier de Pierre avant de suivre Jésus ?",
+      "choix": [
+        "Charpentier",
+        "Percepteur",
+        "Pêcheur",
+        "Berger"
+      ],
+      "bonneReponse": 2,
+      "reference": "Matthieu 4:18"
+    },
+    {
+      "personnage": "Pierre",
+      "question": "Combien de fois Pierre renia-t-il Jésus avant que le coq chante ?",
+      "choix": [
+        "Une fois",
+        "Deux fois",
+        "Trois fois",
+        "Sept fois"
+      ],
+      "bonneReponse": 2,
+      "reference": "Matthieu 26:34"
+    },
+    {
+      "personnage": "Pierre",
+      "question": "Que fit Pierre quand Jésus l'appela hors de la barque ?",
+      "choix": [
+        "Il nagea",
+        "Il marcha sur l'eau vers Jésus",
+        "Il lança les filets",
+        "Il resta assis"
+      ],
+      "bonneReponse": 1,
+      "reference": "Matthieu 14:29"
+    },
+    {
+      "personnage": "Pierre",
+      "question": "Lors de quelle fête Pierre prêcha-t-il, et environ trois mille âmes furent-elles baptisées ?",
+      "choix": [
+        "La Pâque",
+        "La Pentecôte",
+        "La fête des Tabernacles",
+        "La Dédicace"
+      ],
+      "bonneReponse": 1,
+      "reference": "Actes 2:41"
+    },
+    {
+      "personnage": "Paul",
+      "question": "Quel était le nom de Paul avant sa conversion ?",
+      "choix": [
+        "Saul",
+        "Silas",
+        "Barnabas",
+        "Timothée"
+      ],
+      "bonneReponse": 0,
+      "reference": "Actes 13:9"
+    },
+    {
+      "personnage": "Paul",
+      "question": "Sur la route de quelle ville Jésus apparut-il à Saul ?",
+      "choix": [
+        "Jérusalem",
+        "Damas",
+        "Antioche",
+        "Tarse"
+      ],
+      "bonneReponse": 1,
+      "reference": "Actes 9:3"
+    },
+    {
+      "personnage": "Paul",
+      "question": "Avec qui Paul partit-il pour son premier voyage missionnaire ?",
+      "choix": [
+        "Pierre",
+        "Barnabas",
+        "Jean",
+        "Jacques"
+      ],
+      "bonneReponse": 1,
+      "reference": "Actes 13:2"
+    },
+    {
+      "personnage": "Paul",
+      "question": "De quelle ville Paul dit-il être citoyen ?",
+      "choix": [
+        "D'Athènes",
+        "De Tarse en Cilicie",
+        "De Corinthe",
+        "D'Éphèse"
+      ],
+      "bonneReponse": 1,
+      "reference": "Actes 21:39"
+    }
+  ]
+}

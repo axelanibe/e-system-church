@@ -97,13 +97,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Modifier mon profil'));
       await tester.pumpAndSettle();
-      expect(find.text('Enregistrer'), findsOneWidget);
+      expect(find.byTooltip('Enregistrer'), findsOneWidget);
+      expect(find.text('Photo'), findsOneWidget);
       expect(
         find.textContaining('photo de profil n’est pas modifiable'),
-        findsOneWidget,
+        findsNothing,
       );
       await tester.enterText(find.byType(TextField).first, 'Awa Nouveau');
-      await tester.tap(find.text('Enregistrer'));
+      await tester.tap(find.byTooltip('Enregistrer'));
       await tester.pumpAndSettle();
       expect(find.text('Awa Nouveau'), findsOneWidget);
       _sansFlottant(tester);
@@ -158,6 +159,9 @@ void main() {
       expect(find.text('Bloquer Koffi Yao'), findsOneWidget);
       expect(find.text('Utilisateurs bloqués'), findsOneWidget);
       await tester.tap(find.text('Bloquer Koffi Yao'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bloquer la conversation'), findsOneWidget);
+      await tester.tap(find.text('Bloquer la conversation'));
       await tester.pumpAndSettle();
       final bloques = await tester.runAsync(() => api.getUtilisateursBloques());
       expect(bloques!.map((b) => b.memberId), ['demo-m-002']);

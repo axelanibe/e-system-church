@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Comptes bancaires de l'église (tranche T7) : banque ou Mobile Money,
 /// avec titulaire et numéro de compte. Les numéros Wave, Orange et MTN
@@ -291,7 +292,7 @@ class ComptesBancairesScreenState extends State<ComptesBancairesScreen> {
     return Theme(
       data: themeAdmin,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AppBarMaquette(
           title: const Text('Comptes bancaires'),
           actions: [
             if (state.canReadFinances && state.canManageFinances)

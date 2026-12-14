@@ -17,6 +17,7 @@ import '../widgets/flux_logo.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/mere_badge.dart';
 import 'identite_temple_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Module 13 — « Mon église » : identité publique de l'église active
 /// (logo, nom, code, description, horaires, contacts, pasteur principal,
@@ -609,7 +610,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: widget.sansAppBar ? null : AppBar(title: const Text('Mon église')),
+      appBar: widget.sansAppBar ? null : const AppBarMaquette(title: Text('Mon église')),
       body: FutureBuilder<ProfilEglise>(
         future: _future,
         builder: (context, snapshot) {

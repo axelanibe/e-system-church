@@ -10,6 +10,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Prendre rendez-vous (tranche P4) : demande auprès du pasteur de
 /// son église. Date souhaitée, créneau à compléter, motif. Nom du
@@ -42,10 +43,9 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
     // Nom du pasteur : présentation publique de mon église
     // (pasteur_principal). Sans église, le libellé seul s'affiche.
     final code = context.read<AppState>().church?.code;
-    _presentationFuture =
-        code == null
-            ? null
-            : context.read<AppState>().api.getPresentation(code);
+    _presentationFuture = code == null
+        ? null
+        : context.read<AppState>().api.getPresentation(code);
   }
 
   @override
@@ -141,20 +141,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
         }
         final creneaux = snapshot.data ?? const <CreneauPasteur>[];
         if (creneaux.isEmpty) {
-          return const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('À compléter', style: TextStyle(fontSize: 15)),
-              SizedBox(height: 4),
-              Text(
-                'Les créneaux de votre pasteur s’afficheront ici.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-            ],
-          );
+          return const EtatVideEsc(message: 'Aucun créneau défini.');
         }
         const periodes = {
           'matin': 'Matin',
@@ -183,11 +170,10 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                     selectedColor: PaletteEsc.boutonSecondaire,
                     backgroundColor: PaletteEsc.surface,
                     side: BorderSide.none,
-                    onSelected:
-                        (_) => setState(() {
-                          _periodeChoisie = p;
-                          _creneauChoisi = null;
-                        }),
+                    onSelected: (_) => setState(() {
+                      _periodeChoisie = p;
+                      _creneauChoisi = null;
+                    }),
                   ),
               ],
             ),
@@ -202,11 +188,11 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                     selectedColor: PaletteEsc.boutonSecondaire,
                     backgroundColor: PaletteEsc.surface,
                     side: BorderSide.none,
-                    onSelected:
-                        (_) => setState(() {
-                          _creneauChoisi =
-                              _creneauChoisi == libelle ? null : libelle;
-                        }),
+                    onSelected: (_) => setState(() {
+                      _creneauChoisi = _creneauChoisi == libelle
+                          ? null
+                          : libelle;
+                    }),
                   ),
               ],
             ),
@@ -246,10 +232,9 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
             for (var i = 0; i < rendezVous.length; i++)
               LignePlateEsc(
                 icone: 'calendar-check',
-                titre:
-                    rendezVous[i].motif.isEmpty
-                        ? 'Rendez-vous'
-                        : rendezVous[i].motif,
+                titre: rendezVous[i].motif.isEmpty
+                    ? 'Rendez-vous'
+                    : rendezVous[i].motif,
                 sousTitre: [
                   formatDateSeule(rendezVous[i].date),
                   if ((rendezVous[i].creneau ?? '').isNotEmpty)
@@ -267,9 +252,9 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Prendre rendez-vous')),
+      appBar: const AppBarMaquette(title: Text('Prendre rendez-vous')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -277,14 +262,6 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
             const SizedBox(height: 8),
             _mesRendezVous(),
             const TitreSectionEsc(titre: 'Nouvelle demande'),
-            const Text(
-              'Demandez un rendez-vous auprès de votre pasteur local.',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
             if (_envoye) ...[
               const SizedBox(height: 16),
               BlocGrisEsc(
@@ -312,11 +289,6 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Votre pasteur recevra votre demande dans '
-                      'son espace.',
-                      style: TextStyle(fontSize: 15),
-                    ),
                     TextButton(
                       onPressed: _nouvelleDemande,
                       child: const Text('Faire une autre demande'),
@@ -380,13 +352,12 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
           ],
         ),
       ),
-      bottomNavigationBar:
-          _envoye
-              ? null
-              : BoutonPrincipalBas(
-                label: _envoi ? 'Envoi…' : 'Demander ce rendez-vous',
-                onPressed: _envoi ? null : _demander,
-              ),
+      bottomNavigationBar: _envoye
+          ? null
+          : BoutonPrincipalBas(
+              label: _envoi ? 'Envoi…' : 'Demander ce rendez-vous',
+              onPressed: _envoi ? null : _demander,
+            ),
     );
   }
 }

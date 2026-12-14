@@ -3,14 +3,17 @@ import 'package:provider/provider.dart';
 
 import '../models/fidele.dart';
 import '../services/preferences_locales.dart';
+import '../services/verrouillage_securite.dart';
 import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
+import 'verrouillage_screen.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'langue_donnees_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Paramètres du fidèle : profil modifiable réel (nom, e-mail,
 /// téléphone, lot 7), langue, taille du texte, mot de passe,
@@ -65,7 +68,7 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Paramètres')),
+      appBar: const AppBarMaquette(title: Text('Paramètres')),
       body: FutureBuilder<FideleProfil>(
         future: _future,
         builder: (context, snapshot) {
@@ -85,7 +88,7 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
           final eglise = profil.church;
           final preferences = context.watch<PreferencesLocales>();
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
             children: [
               const TitreListeEsc(titre: 'Paramètres'),
               const TitreSectionEsc(titre: 'Mon profil'),
@@ -129,6 +132,26 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
                       _future = context.read<AppState>().api.getMoi();
                     });
                   }
+                },
+              ),
+              const TitreSectionEsc(titre: 'Sécurité'),
+              Builder(
+                builder: (context) {
+                  final verrouillage = context.watch<VerrouillageSecurite?>();
+                  return LignePlateEsc(
+                    icone: 'lock',
+                    titre: 'Verrouillage de sécurité',
+                    sousTitre: sousTitreVerrouillage(verrouillage),
+                    separateur: false,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => ecranReglagesVerrouillage(verrouillage),
+                        ),
+                      );
+                    },
+                  );
                 },
               ),
               const TitreSectionEsc(titre: 'Compte'),

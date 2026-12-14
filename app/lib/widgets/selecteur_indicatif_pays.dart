@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
+import '../utils/organes_eglise.dart';
 import '../utils/villes_pays.dart';
 
 /// Un pays et son indicatif téléphonique international.
@@ -297,12 +298,172 @@ class SelecteurIndicatifPays extends StatelessWidget {
             )
             .toList(),
         selectedItemBuilder: (context) => indicatifsPays
-            .map((pays) => Text('${drapeauPays(pays.iso)} ${pays.indicatif}', style: styleIndicatif))
+            .map(
+              (pays) => Text(
+                '${drapeauPays(pays.iso)} ${pays.indicatif}',
+                style: styleIndicatif,
+              ),
+            )
             .toList(),
         onChanged: (nouvelIso) {
           if (nouvelIso != null) onChanged(nouvelIso);
         },
       ),
+    );
+  }
+}
+
+/// Pays, ville et devise, maquette exacte, un seul sélecteur
+/// partagé par l'inscription église, l'annexe et l'Identité.
+/// Pays recherchable avec drapeau, nom et indicatif. Ville
+/// chargée selon le pays, saisie libre gardée si absente,
+/// jamais bloqué. Devise verrouillée au pays d'inscription,
+/// aucun choix libre. À l'inscription elle suit le pays choisi.
+/// Ensuite elle ne change plus, même si le pays affiché change.
+class ChampsPaysVilleDevise extends StatelessWidget {
+  final String paysIso;
+  final ValueChanged<String> onPaysChanged;
+  final TextEditingController villeController;
+  final TextEditingController deviseController;
+  final String libelleVille;
+
+  /// Vrai après inscription, devise figée, pays sans effet dessus.
+  final bool deviseFigee;
+
+  const ChampsPaysVilleDevise({
+    super.key,
+    required this.paysIso,
+    required this.onPaysChanged,
+    required this.villeController,
+    required this.deviseController,
+    this.libelleVille = 'Commune ou ville',
+    this.deviseFigee = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pays = indicatifParIso(paysIso);
+    const styleLibelle = TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      color: PaletteEsc.texte,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Pays', style: styleLibelle),
+        const SizedBox(height: 8),
+        Autocomplete<IndicatifPays>(
+          key: ValueKey('pays-$paysIso'),
+          initialValue: TextEditingValue(text: pays.nom),
+          displayStringForOption: (p) => p.nom,
+          optionsBuilder: (v) {
+            final q = v.text.trim().toLowerCase();
+            if (q.isEmpty || q == pays.nom.toLowerCase()) {
+              return indicatifsPays;
+            }
+            return indicatifsPays.where(
+              (p) =>
+                  p.nom.toLowerCase().contains(q) || p.iso.toLowerCase() == q,
+            );
+          },
+          optionsViewBuilder: (context, onSelected, options) {
+            return Align(
+              alignment: Alignment.topLeft,
+              child: Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(14),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    itemBuilder: (context, i) {
+                      final p = options.elementAt(i);
+                      return ListTile(
+                        minTileHeight: 44,
+                        leading: Text(
+                          drapeauPays(p.iso),
+                          style: const TextStyle(fontSize: 20),
+                        ),
+                        title: Text(
+                          p.nom,
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        trailing: Text(
+                          p.indicatif,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                        onTap: () => onSelected(p),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            );
+          },
+          onSelected: (p) {
+            onPaysChanged(p.iso);
+            final devise = deviseParPays[p.iso];
+            if (!deviseFigee && devise != null) deviseController.text = devise;
+          },
+          fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
+            controller: controller,
+            focusNode: focus,
+            style: const TextStyle(fontSize: 16),
+            decoration: InputDecoration(
+              hintText: 'Rechercher un pays',
+              prefixIcon: SizedBox(
+                width: 52,
+                child: Center(
+                  child: Text(
+                    drapeauPays(paysIso),
+                    style: const TextStyle(fontSize: 20),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(libelleVille, style: styleLibelle),
+        const SizedBox(height: 8),
+        Autocomplete<String>(
+          key: ValueKey('ville-$paysIso'),
+          initialValue: TextEditingValue(text: villeController.text),
+          optionsBuilder: (v) {
+            final q = v.text.trim().toLowerCase();
+            return villesPourPays(paysIso)
+                .where((ville) => q.isEmpty || ville.toLowerCase().contains(q));
+          },
+          onSelected: (ville) => villeController.text = ville,
+          fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
+            controller: controller,
+            focusNode: focus,
+            style: const TextStyle(fontSize: 16),
+            onChanged: (v) => villeController.text = v,
+            decoration: const InputDecoration(
+              hintText: 'Rechercher ou saisir librement',
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('Devise', style: styleLibelle),
+        const SizedBox(height: 8),
+        TextField(
+          controller: deviseController,
+          readOnly: true,
+          style: const TextStyle(fontSize: 16),
+          decoration: const InputDecoration(
+            hintText: 'FCFA',
+            suffixIcon: Icon(Icons.lock_outline, size: 22),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -45,6 +45,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
         user: result.user,
         church: result.church,
         rattachement: result.rattachement,
+        pack_capacite: result.pack_capacite,
       });
     } catch (e) {
       return dbError(reply, e);

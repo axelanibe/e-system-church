@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import 'action_sociale_screen.dart';
 import 'mandats_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Gouvernance : Mandats, Nominations, Procès-verbaux et Action
 /// sociale. Chaque cellule ouvre son écran, avec retour partout.
@@ -78,7 +79,7 @@ class GouvernanceScreen extends StatelessWidget {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Gouvernance')),
+        appBar: const AppBarMaquette(title: Text('Gouvernance')),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [

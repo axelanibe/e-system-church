@@ -13,6 +13,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/liste_avec_fab.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Module 7 — Serviteurs par département et planning des services.
 class ServiteursScreen extends StatefulWidget {
@@ -485,7 +486,7 @@ class _ServiteursScreenState extends State<ServiteursScreen> {
       child: DefaultTabController(
         length: 2,
         child: Scaffold(
-          appBar: AppBar(
+          appBar: AppBarMaquette(
             title: const Text('Serviteurs'),
             bottom: TabBar(
               isScrollable: true,

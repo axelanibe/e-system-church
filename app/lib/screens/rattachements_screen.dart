@@ -6,6 +6,7 @@ import '../models/rattachement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/code_input_formatter.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/common_widgets.dart';
 
 /// Demandes de rattachement : reçues (je suis la mère sollicitée) et
@@ -47,8 +48,8 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       showSuccess(
         context,
         accept
-            ? 'Demande acceptée. Tous les modules de l’église sont activés.'
-            : 'Demande refusée.',
+            ? 'Tutelle acceptée. Le même compte église est gardé.'
+            : 'Demande refusée. L’église reste autonome.',
       );
       await _refresh();
     } catch (e) {
@@ -59,7 +60,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
   Future<void> _request() async {
     final code = _codeController.text.trim().toUpperCase();
     if (code.length < 4) {
-      showApiError(context, 'Saisissez le code d’invitation de l’église mère.');
+      showApiError(context, 'Saisissez le code de tutelle.');
       return;
     }
     setState(() => _sending = true);
@@ -75,7 +76,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       _codeController.clear();
       showSuccess(
         context,
-        'Demande envoyée. Elle sera visible par l’église mère.',
+        'Demande envoyée. Votre église reste isolée jusqu’à acceptation.',
       );
       await _refresh();
     } catch (e) {
@@ -85,34 +86,80 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     }
   }
 
+  Future<void> _annuler(String id) async {
+    try {
+      await context.read<AppState>().api.annulerRattachement(id);
+      if (!mounted) return;
+      showSuccess(context, 'Demande annulée. Votre église reste autonome.');
+      await _refresh();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
   Widget _rattachementTile(Rattachement r, {required bool isRecue}) {
     final color = switch (r.status) {
-      'acceptee' => PaletteAdmin.violet,
+      'acceptee' => PaletteEsc.bleu,
       'refusee' => PaletteAdmin.rouge,
       _ => PaletteEsc.texteSecondaire,
     };
     return Card(
-      child: ListTile(
-        leading: const Icon(Icons.group_add_outlined),
-        title: Text(r.egliseNom, style: const TextStyle(fontSize: 13.5)),
-        subtitle: Text(
-          '${r.egliseCode} · ${r.egliseVille ?? ''} · ${formatDate(r.createdAt)}',
-          style: const TextStyle(fontSize: 11.5),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            StatusChip(label: r.statusLabel, color: color),
-            if (isRecue && r.status == 'en_attente') ...[
-              IconButton(
-                icon: const Icon(Icons.check, color: PaletteAdmin.violet),
-                tooltip: 'Accepter',
-                onPressed: () => _decide(r.id, true),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    r.egliseNom,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                StatusChip(label: r.statusLabel, color: color),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${r.egliseCode} · ${r.egliseVille ?? ''} · '
+              '${formatDate(r.createdAt)} · ${r.origineLabel}',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            const SizedBox(height: 6),
+            Text(r.transfertResume, style: const TextStyle(fontSize: 12.5)),
+            if (r.message != null && r.message!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(r.message!, style: const TextStyle(fontSize: 12.5)),
+            ],
+            if (r.status == 'en_attente' && isRecue) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _decide(r.id, false),
+                      child: const Text('Refuser'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => _decide(r.id, true),
+                      child: const Text('Accepter'),
+                    ),
+                  ),
+                ],
               ),
-              IconButton(
-                icon: const Icon(Icons.close, color: PaletteAdmin.rouge),
-                tooltip: 'Refuser',
-                onPressed: () => _decide(r.id, false),
+            ],
+            if (r.status == 'en_attente' && !isRecue) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _annuler(r.id),
+                child: const Text('Annuler la demande'),
               ),
             ],
           ],
@@ -126,7 +173,12 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     final state = context.watch<AppState>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Demandes de rattachement')),
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Demandes de tutelle'),
+      ),
       body: FutureBuilder<RattachementsResult>(
         future: _future,
         builder: (context, snapshot) {
@@ -147,15 +199,17 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
               children: [
                 // Maquette, écran 11 : phrase d'intro.
                 Text(
-                  'Rejoindre une église mère et suivre les demandes, '
-                  'reçues comme émises.',
+                  'Un seul compte église. Isolation avant acceptation. '
+                  'Membres, finances et historique gardés après acceptation.',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (state.isAdmin) ...[
+                if (state.isAdmin &&
+                    (state.church?.parentChurchId == null) &&
+                    !result.emises.any((r) => r.status == 'en_attente')) ...[
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -163,7 +217,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Rejoindre une église mère',
+                            'Demander la tutelle',
                             style: Theme.of(
                               context,
                             ).textTheme.titleMedium?.copyWith(fontSize: 15),
@@ -179,7 +233,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                               CodeInputFormatter(expectedPrefix: 'ESC-'),
                             ],
                             decoration: const InputDecoration(
-                              labelText: 'Code de l’église mère *',
+                              labelText: 'Code de tutelle ou code de l’église mère *',
                               hintText: 'Saisir le code',
                               helperText:
                                   'Ex. ESC-T-AB12CD (code de tutelle) ou '
@@ -192,7 +246,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                           FilledButton(
                             onPressed: _sending ? null : _request,
                             child: const Text(
-                              'Envoyer la demande',
+                              'Demander la tutelle',
                               style: TextStyle(fontSize: 13.5),
                             ),
                           ),

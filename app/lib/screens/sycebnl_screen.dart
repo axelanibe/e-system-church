@@ -9,6 +9,7 @@ import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/modeles_financiers.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/lot4_esc.dart';
@@ -228,7 +229,8 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               Builder(builder: (context) {
                 final eglise = context.watch<AppState>().church;
                 final modele = modeleFinancierParCode(
-                    eglise?.modeleFinancier ?? modeleFinancierPropose(eglise?.paysIso));
+                    RapportVerrouilleMaquette.codeModelePourPays(
+                        eglise?.paysIso));
                 return BlocGrisEsc(
                   enfant: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(modele.titre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

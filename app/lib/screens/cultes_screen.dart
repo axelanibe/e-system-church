@@ -19,6 +19,7 @@ import '../widgets/vitrine_esc.dart';
 import 'checkin_enfants_screen.dart';
 import 'presences_screen.dart';
 import 'rapports_culte_activite_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Demande de segment pour CultesScreen, segment cible et numéro
 /// de série. 0 Cultes, 1 Présences, 2 Enfants.
@@ -801,7 +802,7 @@ class _CulteDetailScreenState extends State<CulteDetailScreen> {
     final lectureSeule = context.watch<AppState>().lectureSeule;
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: NomUneLigne(
           texte: culte.titre,
           style: const TextStyle(

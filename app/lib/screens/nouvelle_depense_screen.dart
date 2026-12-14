@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/finances.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Nouvelle dépense (maquette, écran 24) : seule voie de saisie d'une
 /// dépense, depuis la ligne « Dépenses » de Finances.
@@ -86,7 +87,7 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
   Widget build(BuildContext context) {
     final devise = context.watch<AppState>().devise;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nouvelle dépense')),
+      appBar: const AppBarMaquette(title: Text('Nouvelle dépense')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(

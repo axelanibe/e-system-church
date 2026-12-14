@@ -136,8 +136,8 @@ Future<void> _testerEcran(
   for (final contenu in contenus) {
     await _defilerJusqua(tester, find.textContaining(contenu));
   }
-  expect(find.byType(BackButton), findsOneWidget);
-  await tester.tap(find.byType(BackButton));
+  expect(find.text('Retour'), findsOneWidget);
+  await tester.tap(find.text('Retour'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
   expect(find.text('Ouvrir l’écran'), findsOneWidget);

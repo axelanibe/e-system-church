@@ -5,7 +5,10 @@ import '../config/app_theme.dart';
 import '../models/gouvernance.dart';
 import '../state/app_state.dart';
 import '../utils/organes_eglise.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/membres_esc.dart';
 
 /// Inventaire équipement par département et état. Compteurs en
 /// tête, filtre intelligent, état changé en un toucher et
@@ -18,7 +21,10 @@ class InventaireEquipementScreen extends StatefulWidget {
 
 class _State extends State<InventaireEquipementScreen> {
   late Future<List<Equipement>> _future;
-  FiltreIntelligent _filtre = const FiltreIntelligent();
+  String? _etat;
+  String? _departement;
+  final _recherche = TextEditingController();
+  String _requete = '';
   static const _etats = {
     'bon_etat': 'Bon état',
     'en_reparation': 'En réparation',
@@ -33,6 +39,12 @@ class _State extends State<InventaireEquipementScreen> {
 
   void _refresh() => setState(
       () => _future = context.read<AppState>().api.getEquipements());
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
 
   Future<void> _ajouter() async {
     final nom = TextEditingController();
@@ -89,7 +101,10 @@ class _State extends State<InventaireEquipementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
         title: const Text('Équipement'),
         actions: [
           IconButton(icon: const Icon(Icons.add, size: 22),
@@ -103,11 +118,26 @@ class _State extends State<InventaireEquipementScreen> {
             return const AppLoading();
           }
           final tous = snap.data ?? const <Equipement>[];
-          final visibles = _filtre.actif
-              ? tous.where((e) =>
-                  _etats[e.etat] == _filtre.choix ||
-                  e.departement == _filtre.choix).toList()
-              : tous;
+          final departements = <String>[];
+          for (final e in tous) {
+            if (!departements.contains(e.departement)) {
+              departements.add(e.departement);
+            }
+          }
+          final visibles = tous.where((e) {
+            if (_etat != null && e.etat != _etat) return false;
+            if (_departement != null && e.departement != _departement) {
+              return false;
+            }
+            if (_requete.isNotEmpty &&
+                !normaliserSansAccentsMaquette(
+                        '${e.nom} ${e.departement} ${e.partie ?? ''} '
+                        '${e.responsable ?? ''} ${e.etatLibelle}')
+                    .contains(normaliserSansAccentsMaquette(_requete))) {
+              return false;
+            }
+            return true;
+          }).toList();
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
@@ -115,8 +145,7 @@ class _State extends State<InventaireEquipementScreen> {
                 for (final e in _etats.entries)
                   Expanded(
                     child: InkWell(
-                      onTap: () => setState(
-                          () => _filtre = _filtre.choisir(e.value)),
+                      onTap: () => setState(() => _etat = e.key),
                       child: Column(children: [
                         Text('${tous.where((x) => x.etat == e.key).length}',
                             style: const TextStyle(
@@ -128,11 +157,43 @@ class _State extends State<InventaireEquipementScreen> {
                   ),
               ]),
               const SizedBox(height: 12),
-              if (_filtre.actif)
-                Align(alignment: Alignment.centerLeft,
-                    child: Chip(label: Text(_filtre.choix!),
-                        onDeleted: () =>
-                            setState(() => _filtre = _filtre.retirer()))),
+              RecherchePiluleEsc(
+                controller: _recherche,
+                hint: 'Rechercher un équipement',
+                onChanged: (v) => setState(() => _requete = v.trim()),
+              ),
+              const SizedBox(height: 12),
+              PaireFiltresDeroulantsMaquette<String?, String?>(
+                premier: DescripteurFiltreMaquette<String?>(
+                  libelle: 'État',
+                  hintRecherche: 'Rechercher un état',
+                  valeur: _etat,
+                  valeurParDefaut: null,
+                  options: [
+                    const OptionFiltreMaquette<String?>(
+                        valeur: null, libelle: 'Tous'),
+                    for (final entree in _etats.entries)
+                      OptionFiltreMaquette<String?>(
+                          valeur: entree.key, libelle: entree.value),
+                  ],
+                  onChanged: (v) => setState(() => _etat = v),
+                ),
+                second: DescripteurFiltreMaquette<String?>(
+                  libelle: 'Département',
+                  hintRecherche: 'Rechercher un département',
+                  valeur: _departement,
+                  valeurParDefaut: null,
+                  options: [
+                    const OptionFiltreMaquette<String?>(
+                        valeur: null, libelle: 'Tous'),
+                    for (final departement in departements)
+                      OptionFiltreMaquette<String?>(
+                          valeur: departement, libelle: departement),
+                  ],
+                  onChanged: (v) => setState(() => _departement = v),
+                ),
+              ),
+              const SizedBox(height: 12),
               if (visibles.isEmpty)
                 const EmptyState(icon: Icons.inventory_2_outlined,
                     message: 'Aucun équipement.')

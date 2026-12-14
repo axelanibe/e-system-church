@@ -8,6 +8,7 @@ import '../models/church.dart';
 import '../state/app_state.dart';
 import '../widgets/church_avatar.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Écran dédié « Mes églises » : le sélecteur d'église active.
 ///
@@ -168,8 +169,8 @@ class _MesEglisesScreenState extends State<MesEglisesScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes églises'),
+      appBar: const AppBarMaquette(
+        title: Text('Mes églises'),
       ),
       body: Column(
         children: [

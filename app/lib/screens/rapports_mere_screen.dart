@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import 'annexes_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 class _DonneesRapport {
   final EgliseMereContact mere;
@@ -152,7 +153,7 @@ class _RapportsMereScreenState extends State<RapportsMereScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Rapports à mon église mère')),
+      appBar: const AppBarMaquette(title: Text('Rapports à mon église mère')),
       body: estMere
           ? EmptyState(
               icon: Icons.mail_outline,

@@ -3,6 +3,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/temoignage.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Lecteur plein écran d'un témoignage (lot 3c), comme le lecteur de
 /// story de Connexion Prophétique : vidéo en lecture automatique,
@@ -87,7 +88,7 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
     final t = widget.temoignage;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(t.auteurNom.isEmpty ? 'Témoignage' : t.auteurNom),

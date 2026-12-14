@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'en_tete_esc.dart';
 
-/// Bouton Messagerie des en-têtes. Rond gris, icône Lucide grise,
-/// pastille bleue avec le vrai nombre de conversations non lues.
+/// Bouton Messagerie des en-têtes. Vraie bulle de conversation
+/// pleine, comme la messagerie de référence, jamais une icône
+/// générique en contour. Rond gris, bulle 22, pastille bleue avec
+/// le vrai nombre de non lus, masquée à zéro, 99+ au-delà.
 class BoutonMessagerieEnTete extends StatelessWidget {
   final int nonLus;
   final VoidCallback onPressed;

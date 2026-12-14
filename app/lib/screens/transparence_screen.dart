@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Transparence financière agrégée côté membre (US8) : totaux par type
 /// et dépenses par poste, sans aucune ligne nominative. Une annexe voit
@@ -89,7 +90,7 @@ class _TransparenceScreenState extends State<TransparenceScreen> {
     final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
     final devise = context.watch<AppState>().devise;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
         title: Text(t.transparence),
         actions: [
           IconButton(

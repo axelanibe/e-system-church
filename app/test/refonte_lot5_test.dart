@@ -20,7 +20,8 @@ import 'package:esystem_church/models/transfert.dart';
 import 'package:esystem_church/screens/liste_notifications_screen.dart';
 import 'package:esystem_church/screens/assistant_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/composants.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/screens/recherche_globale_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
@@ -340,6 +341,12 @@ Future<void> _pomper(
 }
 
 List<String> _titresMenu(WidgetTester tester) {
+  final maquette =
+      tester
+          .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
+          .map((e) => e.titre)
+          .toList();
+  if (maquette.isNotEmpty) return maquette;
   return tester
       .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
       .expand((g) => g.entrees)
@@ -357,29 +364,28 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const Scaffold(body: MenuAdminScreen()),
+        const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _mere),
         hauteur: 4200,
       );
       expect(find.text('Rechercher'), findsNothing);
-      expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('Code église'), findsOneWidget);
-      expect(find.text('Gouvernance'), findsNWidgets(2));
-      for (final groupe in ['Vie de l’église', 'Mon espace']) {
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Gouvernance'), findsOneWidget);
+      for (final groupe in ['Vie de l’église', 'Compte']) {
         expect(find.text(groupe), findsOneWidget);
       }
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'Mon église',
+        'Conseil',
         'Mes annexes',
-        'Cartes des membres',
+        'Passer sous tutelle',
+        'Patrimoine',
         'Prière',
-        'Gouvernance',
-        'Assistant ESC',
+        'Assistant',
         'Réglages',
         'Mon abonnement',
-        'Se déconnecter',
       ]) {
         expect(titres, contains(attendu));
       }
@@ -391,10 +397,11 @@ void main() {
         'Médias et bibliothèque',
         'Accueil',
         'Bible',
-        'Membres',
         'Cultes',
         'Finances',
         'Mon église mère',
+        'Membres',
+        'Se déconnecter',
         'À traiter',
         'À propos',
         'Messages admin',
@@ -414,7 +421,7 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const Scaffold(body: MenuAdminScreen()),
+        const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _mere),
       );
       expect(find.byType(RecherchePiluleMenu), findsNothing);
@@ -433,14 +440,15 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const Scaffold(body: MenuAdminScreen()),
+        const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _annexe),
         hauteur: 4200,
       );
       final titres = _titresMenu(tester);
       expect(titres, contains('Mon église mère'));
       expect(titres, isNot(contains('Mes annexes')));
-      expect(find.text('Annexe'), findsWidgets);
+      expect(find.text('Annexe'), findsNothing);
+      expect(find.text('Lecture seule'), findsOneWidget);
       // Titre seul au Menu, aucun sous-titre.
       expect(find.text('Lecture seule, aucune bascule possible'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -473,11 +481,17 @@ void main() {
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'Notes',
+        'École biblique',
         'Assistant ESC',
         'Réglages',
         'Se déconnecter',
       ]) {
+        expect(titres, contains(attendu));
+      }
+      for (final attendu in ['Notes']) {
+        expect(titres, isNot(contains(attendu)));
+      }
+      for (final attendu in <String>[]) {
         expect(titres, contains(attendu));
       }
       for (final absent in [
@@ -486,7 +500,7 @@ void main() {
         'Prendre rendez-vous',
         'Gouvernance',
         'Mes annexes',
-        'Cartes des membres',
+        'Membres',
         'Bible',
         'Carte',
         'Clavardage',
@@ -642,7 +656,7 @@ void main() {
   group('Retraits de navigation', () {
     test('écrans retirés débranchés, impression revenue au lot 6', () {
       final fichiers = {
-        'lib/screens/menu_admin_screen.dart': [
+        'lib/maquette/menu_maquette.dart': [
           'RapportsCulteActiviteScreen',
           'DepartementsScreen',
         ],

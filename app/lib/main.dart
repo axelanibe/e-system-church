@@ -17,7 +17,10 @@ import 'screens/reset_password_screen.dart';
 import 'services/api_service.dart';
 import 'services/notifications_push_service.dart';
 import 'services/preferences_locales.dart';
+import 'services/verrouillage_securite.dart';
 import 'state/app_state.dart';
+import 'widgets/ecran_chargement_logo.dart';
+import 'widgets/verrouillage_app.dart';
 
 /// Navigateur global : les notifications push ouvrent la messagerie
 /// depuis le service, hors de tout `BuildContext` d'écran.
@@ -43,9 +46,10 @@ void main() async {
 /// fusionnée) n'est pas dans cette base : quand elle atterrira, cet
 /// endroit poussera l'écran de conversation avec
 /// `message.conversationId` au lieu de l'écran des messages.
-Widget ecranMessagesPourRole(String? role) => role == 'membre'
-    ? const FideleShell(ongletInitial: 3)
-    : const MessagesAdminScreen();
+Widget ecranMessagesPourRole(String? role) =>
+    role == 'membre'
+        ? const FideleShell(ongletInitial: 3)
+        : const MessagesAdminScreen();
 
 /// Racine de l'application : charge l'état (session + réglages), puis
 /// affiche l'écran de connexion ou l'accueil selon la session.
@@ -58,16 +62,21 @@ class EsystemApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AppState()..init()),
         // T12 (US15, US16) : langue des nouveaux écrans et mode économique.
-        ChangeNotifierProvider(
-            create: (_) => PreferencesLocales()..init()),
+        ChangeNotifierProvider(create: (_) => PreferencesLocales()..init()),
+        // Lot 5 : verrouillage de sécurité par compte (code, Face ID
+        // ou Empreinte selon l'appareil), chargé par VerrouillageApp
+        // selon le compte connecté.
+        ChangeNotifierProvider(create: (_) => VerrouillageSecurite()),
       ],
       child: Consumer2<AppState, PreferencesLocales>(
         builder: (context, state, prefs, _) {
           if (!state.initialized) {
+            // Entrée : animation du logo pro pendant le chargement
+            // de l'état (lot 6), statique si les animations sont
+            // réduites sur le téléphone.
             return const MaterialApp(
-              home: Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              ),
+              debugShowCheckedModeBanner: false,
+              home: EcranChargementLogo(),
             );
           }
           // Écran d'accueil selon la session : fidèle (rôle `membre`) ou
@@ -75,15 +84,17 @@ class EsystemApp extends StatelessWidget {
           // ou invitation) ouvre directement l'écran de mot de passe.
           Widget home;
           if (!state.isLoggedIn) {
-            final token =
-                kIsWeb ? Uri.base.queryParameters['token'] : null;
+            final token = kIsWeb ? Uri.base.queryParameters['token'] : null;
             final segments = kIsWeb ? Uri.base.pathSegments : const <String>[];
             if (segments.length >= 2 && segments.first == 'i') {
-              home = RegisterFideleScreen(invitationCode: segments[1].toUpperCase());
+              home = RegisterFideleScreen(
+                invitationCode: segments[1].toUpperCase(),
+              );
             } else if (token != null && token.isNotEmpty) {
-              final mode = Uri.base.path.contains('initialiser')
-                  ? ResetMode.initialisation
-                  : ResetMode.reinitialisation;
+              final mode =
+                  Uri.base.path.contains('initialiser')
+                      ? ResetMode.initialisation
+                      : ResetMode.reinitialisation;
               home = ResetPasswordScreen(initialToken: token, mode: mode);
             } else {
               home = const LoginScreen();
@@ -94,9 +105,10 @@ class EsystemApp extends StatelessWidget {
             // P1) : le fidèle a sa propre navigation, sans passer par
             // l'espace admin. Les périmètres sont étanches : l'espace
             // fidèle ne s'ouvre pas depuis l'admin.
-            home = state.isPlateforme
-                ? const PlateformeScreen()
-                : state.isMembre
+            home =
+                state.isPlateforme
+                    ? const PlateformeScreen()
+                    : state.isMembre
                     ? const FideleShell()
                     : const HomeScreen();
           }
@@ -118,9 +130,12 @@ class EsystemApp extends StatelessWidget {
                 return MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                     textScaler: TextScaler.linear(
-                        echelleSysteme * prefs.facteurTailleTexte),
+                      echelleSysteme * prefs.facteurTailleTexte,
+                    ),
                   ),
-                  child: child!,
+                  // Lot 5 : couverture de verrouillage et masque
+                  // d'aperçu au-dessus de toutes les routes.
+                  child: VerrouillageApp(child: child!),
                 );
               },
               // T12 (US15) : la langue choisie s'applique aux nouveaux
@@ -163,8 +178,7 @@ class PontNotificationsPush extends StatefulWidget {
   });
 
   final Widget child;
-  final Future<NotificationsPushService> Function(ApiService api)
-      creerService;
+  final Future<NotificationsPushService> Function(ApiService api) creerService;
   final GlobalKey<NavigatorState>? cleNavigateur;
 
   @override
@@ -179,8 +193,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
   String? _derniereConversationOuverte;
   DateTime? _derniereOuverture;
 
-  GlobalKey<NavigatorState> get _cle =>
-      widget.cleNavigateur ?? _cleNavigateur;
+  GlobalKey<NavigatorState> get _cle => widget.cleNavigateur ?? _cleNavigateur;
 
   @override
   void initState() {
@@ -202,9 +215,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
   }
 
   void _sync() {
-    if (!_etat.initialized ||
-        !_etat.isLoggedIn ||
-        _etat.isPlateforme) {
+    if (!_etat.initialized || !_etat.isLoggedIn || _etat.isPlateforme) {
       if (_service != null) {
         final service = _service;
         _service = null;
@@ -227,8 +238,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
       return;
     }
     _service = service;
-    _abonnementAvantPlan =
-        service.enAvantPlan.listen(_afficherBanniere);
+    _abonnementAvantPlan = service.enAvantPlan.listen(_afficherBanniere);
     _abonnementAOuvrir = service.aOuvrir.listen(_ouvrirMessage);
     final initial = service.prendreMessageInitial();
     if (initial != null) _ouvrirMessage(initial);
@@ -274,9 +284,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
     _derniereConversationOuverte = id;
     _derniereOuverture = maintenant;
     navigateur.push(
-      MaterialPageRoute(
-        builder: (_) => ecranMessagesPourRole(_etat.role),
-      ),
+      MaterialPageRoute(builder: (_) => ecranMessagesPourRole(_etat.role)),
     );
   }
 

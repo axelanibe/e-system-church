@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/paiements.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// État des comptes marchands (maquette, écran 29) : état seulement.
 /// Les 3 comptes (Wave, Orange Money, MTN) sont toujours listés, avec
@@ -94,7 +95,7 @@ class _EtatComptesMarchandsScreenState
     );
     if (widget.sansScaffold) return corps;
     return Scaffold(
-      appBar: AppBar(title: const Text('État des comptes marchands')),
+      appBar: const AppBarMaquette(title: Text('État des comptes marchands')),
       body: corps,
     );
   }

@@ -5,11 +5,13 @@ import 'package:esystem_church/models/membres_complement.dart';
 import 'package:esystem_church/models/serviteurs.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/maquette/bouton_flottant_maquette.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
+import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/widgets/membres_esc.dart';
 import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
@@ -366,13 +368,13 @@ void _controle(WidgetTester tester) {
 }
 
 void _controleFlottant(WidgetTester tester, String tooltip) {
-  final bouton = find.byType(BoutonFlottantCreation);
+  final bouton = find.byType(BoutonFlottantMaquette);
   expect(bouton, findsOneWidget);
   expect(find.byTooltip(tooltip), findsOneWidget);
-  expect(tester.getSize(bouton), const Size(48, 48));
+  expect(tester.getSize(bouton), const Size(52, 52));
   final rect = tester.getRect(bouton);
-  expect(rect.right, closeTo(370, 0.1));
-  expect(rect.bottom, lessThanOrEqualTo(844 - 90));
+  expect(rect.right, closeTo(375, 0.1));
+  expect(rect.bottom, closeTo(844 - 92, 0.1));
   expect(find.byType(BoutonCreationPlus), findsNothing);
 }
 
@@ -421,7 +423,8 @@ void main() {
     final api = await _connecter(tester);
     await _pomper(tester, const MembresScreen(), api);
 
-    for (final libelle in ['Tous', 'Départements', 'Familles', 'Cellules']) {
+    expect(find.text('Tous'), findsWidgets);
+    for (final libelle in ['Départements', 'Familles', 'Cellules']) {
       expect(find.text(libelle), findsOneWidget);
     }
     for (final absent in [
@@ -435,9 +438,12 @@ void main() {
     }
     expect(find.text('5 membres'), findsOneWidget);
     expect(find.text('Awa Exemple'), findsOneWidget);
-    expect(find.text('Chantre · Musical et choral'), findsOneWidget);
-    expect(find.byTooltip('Créer ou importer'), findsOneWidget);
-    expect(find.byTooltip('Filtres'), findsOneWidget);
+    expect(find.text('Chantre, Musical et choral, Actif'), findsOneWidget);
+    expect(find.text('Créer ou importer un membre'), findsOneWidget);
+    expect(find.byType(BoutonFlottantMaquette), findsNothing);
+    expect(find.text('Fonction'), findsOneWidget);
+    expect(find.text('Statut'), findsOneWidget);
+    expect(find.text('Anniversaire'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     _controle(tester);
 
@@ -448,47 +454,31 @@ void main() {
     _controle(tester);
   });
 
-  testWidgets('feuille filtres, appliquer, retirer, effacer, compte exact', (
+  testWidgets('filtres déroulants, choisir, retirer, compte exact', (
     tester,
   ) async {
     final api = await _connecter(tester);
     await _pomper(tester, const MembresScreen(), api);
 
-    await tester.tap(find.byTooltip('Filtres'));
+    await tester.tap(find.text('Fonction'));
     await tester.pumpAndSettle();
-    for (final section in ['Fonction', 'Statut', 'Anniversaire du mois']) {
-      expect(find.text(section), findsOneWidget);
-    }
-    expect(find.text('Effacer tout'), findsOneWidget);
-    expect(find.byType(BoutonPrincipalBas), findsOneWidget);
-    expect(find.text('Appliquer'), findsOneWidget);
+    expect(find.text('Rechercher une fonction'), findsOneWidget);
+    await tester.tap(find.text('Chantre'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(PastilleEsc),
-        matching: find.text('Chantre'),
-      ),
-    );
-    await tester.pump();
+    await tester.tap(find.text('Anniversaire'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Anniversaires du mois'));
-    await tester.pump();
-    await tester.tap(find.text('Appliquer'));
     await tester.pumpAndSettle();
-
     expect(find.text('1 membre'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Retirer le filtre Anniversaires du mois'));
     await tester.pump();
     expect(find.text('2 membres'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Filtres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Effacer tout'));
+    await tester.tap(find.byTooltip('Retirer le filtre Chantre'));
     await tester.pump();
-    await tester.tap(find.text('Appliquer'));
-    await tester.pumpAndSettle();
     expect(find.text('5 membres'), findsOneWidget);
-    expect(find.byType(PastilleEsc), findsNothing);
     _controle(tester);
   });
 
@@ -506,10 +496,7 @@ void main() {
     expect(find.textContaining('Prochain service le'), findsOneWidget);
     expect(find.textContaining('Sans responsable désigné'), findsWidgets);
     _controleFlottant(tester, 'Créer un département');
-    for (final pole in [
-      'Gouvernance',
-      'Service',
-    ]) {
+    for (final pole in ['Gouvernance', 'Service']) {
       await tester.scrollUntilVisible(
         find.text(pole),
         300,
@@ -547,7 +534,7 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     _controle(tester);
 
-    await tester.tap(find.byTooltip('Ajouter un membre'));
+    await tester.tap(find.byTooltip('Ajouter un membre au département'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jean Exemple'));
     for (var i = 0; i < 6; i++) {
@@ -575,7 +562,7 @@ void main() {
     await tester.tap(find.text('Famille'));
     await tester.pumpAndSettle();
     expect(find.text('Nouvelle famille'), findsOneWidget);
-    await tester.tap(find.text('Annuler'));
+    await tester.tap(find.text('Retour'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.ancestor(
@@ -588,7 +575,7 @@ void main() {
     expect(find.text('Chef de famille'), findsOneWidget);
     expect(find.text('Enfant'), findsOneWidget);
     _controle(tester);
-    await tester.pageBack();
+    await tester.tap(find.text('Retour'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Cellules'));
@@ -605,7 +592,7 @@ void main() {
     expect(find.text('Responsable'), findsOneWidget);
     expect(find.text('Mariam Exemple'), findsOneWidget);
     expect(find.text('Membres (1)'), findsOneWidget);
-    await tester.tap(find.byTooltip('Ajouter un membre'));
+    await tester.tap(find.byTooltip('Ajouter un membre à la cellule'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fatou Exemple'));
     for (var i = 0; i < 6; i++) {
@@ -621,9 +608,13 @@ void main() {
     final api = await _connecter(tester);
     await _pomper(tester, MemberDetailScreen(member: api.membres.first), api);
 
-    expect(find.text('Carte du membre'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Départements'), 200,
-        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Membre'), findsOneWidget);
+    expect(find.text('Modifier'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Départements'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Départements'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Musical et choral'),
@@ -631,10 +622,9 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    expect(find.byType(PastilleEsc), findsWidgets);
-    expect(find.byType(BoutonPrincipalBas), findsOneWidget);
-    expect(find.byType(FilledButton), findsOneWidget);
-    expect(find.text('Modifier'), findsOneWidget);
+    expect(find.text('Musical et choral'), findsOneWidget);
+    expect(find.byType(BoutonPrincipalBas), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
     _controle(tester);
 
     await tester.tap(find.text('Ajouter à un département'));
@@ -647,22 +637,22 @@ void main() {
     _controle(tester);
 
     await tester.scrollUntilVisible(
-      find.text('Carte du membre'),
+      find.text('Membre'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    await tester.ensureVisible(find.text('Carte du membre'));
+    await tester.ensureVisible(find.text('Membre'));
     await tester.pump();
     await tester.tap(
       find.ancestor(
-        of: find.text('Carte du membre'),
-        matching: find.byType(LignePlateEsc),
+        of: find.text('Membre'),
+        matching: find.byType(LigneMaquette),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Carte du membre'), findsOneWidget);
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.text('Retour'), findsOneWidget);
     _controle(tester);
   });
 
@@ -671,7 +661,8 @@ void main() {
   ) async {
     final api = await _connecter(tester);
     await _pomper(tester, const MembresScreen(), api, eglise: _annexe);
-    for (final libelle in ['Tous', 'Départements', 'Familles', 'Cellules']) {
+    expect(find.text('Tous'), findsWidgets);
+    for (final libelle in ['Départements', 'Familles', 'Cellules']) {
       expect(find.text(libelle), findsOneWidget);
     }
     expect(find.text('5 membres'), findsOneWidget);
@@ -679,17 +670,13 @@ void main() {
 
     await _pomper(
       tester,
-      const Scaffold(body: MenuAdminScreen()),
+      const Scaffold(body: MaquetteMenu()),
       api,
       eglise: _annexe,
     );
-    await tester.scrollUntilVisible(
-      find.text('Cartes des membres'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('Cartes des membres'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Mon église mère'), findsOneWidget);
+    expect(find.text('Membres'), findsNothing);
     expect(find.text('Départements'), findsNothing);
     _controle(tester);
   });

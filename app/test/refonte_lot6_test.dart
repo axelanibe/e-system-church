@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/models/activites.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/bible.dart';
@@ -340,10 +341,11 @@ void main() {
         _EtatLot6(api),
         hauteur: 2400,
       );
-      expect(find.text('Bible'), findsOneWidget);
+      expect(find.text('Bible'), findsNothing);
+      expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
       expect(find.text('Arrêter'), findsNothing);
-      expect(find.byKey(const Key('outils-bible')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-ecouter')), findsOneWidget);
       await tester.tap(find.text('Écouter'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Arrêter'), findsOneWidget);
@@ -383,7 +385,7 @@ void main() {
         _EtatLot6(api),
         hauteur: 1600,
       );
-      expect(find.text('Psaumes — chapitre 2'), findsOneWidget);
+      expect(find.text('Psaumes 2, Louis Segond 1910'), findsOneWidget);
       _sansFlottant(tester);
     });
   });
@@ -397,7 +399,7 @@ void main() {
         _EtatLot6(api),
         hauteur: 1600,
       );
-      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Membre'), findsWidgets);
       expect(find.text('ESC'), findsOneWidget);
       expect(find.textContaining('Aucun blocage'), findsOneWidget);
       await tester.tap(find.text('Verso'));
@@ -406,11 +408,11 @@ void main() {
       expect(find.text('Aucune date d’expiration fournie'), findsOneWidget);
       await tester.tap(find.text('Plein écran'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Ma carte'), findsWidgets);
+      expect(find.text('Membre'), findsWidgets);
       _sansFlottant(tester);
     });
 
-    testWidgets('impression revenue dans Cartes des membres seulement', (
+    testWidgets('impression dans entrée séparée Membres, cartes', (
       tester,
     ) async {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
@@ -420,7 +422,7 @@ void main() {
         _EtatLot6(api, admin: true),
         hauteur: 1600,
       );
-      expect(find.byIcon(Icons.print_outlined), findsOneWidget);
+      expect(find.byType(BoutonImprimer), findsOneWidget);
       _sansFlottant(tester);
       final sources = Directory('lib').listSync(recursive: true);
       var endroits = 0;
@@ -570,8 +572,8 @@ void main() {
 
   group('Onglets fidèle à 390 px', () {
     for (final (onglet, titre) in [
-      (1, 'Bible'),
-      (2, 'Ma carte'),
+      (1, 'Recherche'),
+      (2, 'Membre'),
       (3, 'Clavardage'),
       (4, 'Mon espace'),
     ]) {
@@ -586,7 +588,7 @@ void main() {
           hauteur: 1600,
         );
         expect(find.text(titre), findsWidgets);
-        expect(find.text('Cartes des membres'), findsNothing);
+        expect(find.text('Membres'), findsNothing);
         expect(find.text('Finances'), findsNothing);
         _sansFlottant(tester);
       });
@@ -603,7 +605,7 @@ void main() {
       expect(find.text('Mes camps'), findsOneWidget);
       expect(find.text('Transparence financière'), findsNothing);
       expect(find.text('Prière'), findsNothing);
-      expect(find.text('Cartes des membres'), findsNothing);
+      expect(find.text('Membres'), findsNothing);
       _sansFlottant(tester);
     });
   });

@@ -1,33 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/composants.dart';
+import '../maquette/tokens.dart';
 import '../models/activites.dart';
-import '../models/announcement.dart';
 import '../models/chaine_priere.dart';
 import '../models/cultes.dart';
-import '../models/fidele.dart';
 import '../screens/activites_screen.dart';
 import '../screens/chaine_priere_screen.dart';
 import '../screens/cotisations_screen.dart';
 import '../screens/culte_detail_fidele_screen.dart';
+import '../screens/enseignements_audio_screen.dart';
+import '../screens/notes_predication_screen.dart';
+import '../screens/quiz_biblique_screen.dart';
+import '../screens/rendez_vous_screen.dart';
 import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/mode_dimanche.dart';
-import '../widgets/common_widgets.dart';
-import '../widgets/compte_rebours.dart';
-import '../widgets/en_tete_esc.dart';
-import '../widgets/vitrine_esc.dart';
+import 'common_widgets.dart';
 
-/// Accueil membre, lot 1. Salutation, « Tu es un don de Dieu »
-/// en haut, prochain culte, verset du jour, actions cotisation
-/// et rendez-vous seulement, Bible et Carte dans les onglets
-/// seuls, activités en cartes à glissement horizontal, chaîne
-/// de prière en carte bleu profond. Dimanche, message en haut,
-/// carte prête, culte, verset, cotisation. Aucun bouton
-/// flottant, aucune écriture superflue.
+/// Accueil membre, maquette exacte, fond blanc.
+/// Bonjour, Tu es un don de Dieu, carte culte bleue.
+/// Actions en deux colonnes, Notes, Enseignements,
+/// Cotisation, Rendez-vous. Affiche Quiz biblique pleine
+/// largeur avec Commencer, aucune tuile Quiz. Chaîne de
+/// prière, verset du jour, activités horizontales.
+/// Données réelles de l'API seulement. Bas de liste au
+/// dessus de la pilule, zone sûre comprise.
 class FideleHomeContenu extends StatefulWidget {
   final String titreOutils;
   final ValueChanged<int>? onAllerOnglet;
@@ -47,15 +48,14 @@ class FideleHomeContenu extends StatefulWidget {
 }
 
 class _FideleHomeContenuState extends State<FideleHomeContenu> {
-  late Future<FideleProfil> _profilFuture;
-  late Future<MaCarte?> _carteFuture;
   late Future<List<Culte>> _cultesFuture;
   late Future<List<Activite>> _activitesFuture;
   late Future<VersetDuJour> _versetFuture;
-  late Future<List<Announcement>> _annoncesFuture;
+  late Future<int> _rendezVousFuture;
+  late Future<ChainePriereJour?> _chaineFuture;
 
-  final Map<String, bool> _rsvpParCulte = {};
   final Map<String, bool> _rsvpParActivite = {};
+  final Map<String, bool> _rsvpParCulte = {};
 
   DateTime get _maintenant => widget.maintenant ?? DateTime.now();
   bool get _dimanche => estDimanche(_maintenant);
@@ -68,11 +68,6 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
 
   void _charger() {
     final api = context.read<AppState>().api;
-    _profilFuture = api.getMoi();
-    _carteFuture = api
-        .getMaCarte()
-        .then<MaCarte?>((carte) => carte)
-        .catchError((_) => null);
     _cultesFuture = api.getMesCultes().then((cultes) {
       final jour = DateTime(
         _maintenant.year,
@@ -87,24 +82,18 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
     });
     _activitesFuture = api.getMesActivites();
     _versetFuture = chargerVersetDuJour(api);
-    _annoncesFuture = api.getMesAnnonces();
+    _rendezVousFuture = api
+        .getMesRendezVous()
+        .then((liste) => liste.where((r) => r.statut == 'en_attente').length)
+        .catchError((_) => 0);
+    _chaineFuture = api
+        .getChainePriere()
+        .then<ChainePriereJour?>((jour) => jour)
+        .catchError((_) => null);
   }
 
   void _ouvrir(Widget ecran) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
-  }
-
-  Future<void> _basculerPresence(Culte culte, bool confirme) async {
-    try {
-      if (confirme) {
-        await context.read<AppState>().api.confirmerPresenceCulte(culte.id);
-      } else {
-        await context.read<AppState>().api.annulerPresenceCulte(culte.id);
-      }
-      if (mounted) setState(() => _rsvpParCulte[culte.id] = confirme);
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
   }
 
   Future<void> _basculerPresenceActivite(
@@ -127,64 +116,558 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
     }
   }
 
+  Future<void> _basculerPresenceCulte(Culte culte, bool confirme) async {
+    try {
+      if (confirme) {
+        await context.read<AppState>().api.confirmerPresenceCulte(culte.id);
+      } else {
+        await context.read<AppState>().api.annulerPresenceCulte(culte.id);
+      }
+      if (mounted) {
+        setState(() => _rsvpParCulte[culte.id] = confirme);
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Widget _titreSection(String titre) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
+      child: Text(
+        titre,
+        style: MaquetteTokens.texte(
+          taille: 16.5,
+          poids: FontWeight.w700,
+          hauteur: 1.2,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: () async => setState(_charger),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Salutation(profilFuture: _profilFuture, dimanche: _dimanche),
-                  if (_dimanche)
-                    _CartePrete(
-                      future: _carteFuture,
-                      onAllerOnglet: widget.onAllerOnglet,
+    final bas = MediaQuery.of(context).padding.bottom;
+    final prenom =
+        (context.watch<AppState>().user?.fullName ?? '')
+            .trim()
+            .split(RegExp(r'\s+'))
+            .first;
+    return ColoredBox(
+      color: MaquetteTokens.blanc,
+      child: RefreshIndicator(
+        color: MaquetteTokens.bleu,
+        onRefresh: () async => setState(_charger),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+                      child: Text(
+                        prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom',
+                        style: MaquetteTokens.texte(
+                          taille: 24,
+                          poids: FontWeight.w700,
+                          hauteur: 1.15,
+                        ),
+                      ),
                     ),
-                  const TitreSectionEsc(titre: 'Prochain culte'),
-                  _ProchainCulte(
-                    future: _cultesFuture,
-                    rsvpParCulte: _rsvpParCulte,
-                    onBasculerPresence: _basculerPresence,
-                    onDetail:
-                        (culte) =>
-                            _ouvrir(CulteDetailFideleScreen(culte: culte)),
-                  ),
-                  const TitreSectionEsc(titre: 'Verset du jour'),
-                  _VersetDuJour(future: _versetFuture),
-                  TitreSectionEsc(titre: widget.titreOutils),
-                  ActionsRapidesEsc(
-                    actions: [
-                      (
-                        icone: 'wallet',
-                        libelle: 'Cotisation',
-                        onTap: () => _ouvrir(const CotisationsScreen()),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 2, 2, 14),
+                      child: Text(
+                        'Tu es un don de Dieu',
+                        style: MaquetteTokens.texte(
+                          taille: 15,
+                          couleur: MaquetteTokens.gris,
+                          hauteur: 1.3,
+                        ),
+                      ),
+                    ),
+                    _CarteCulteMembre(
+                      future: _cultesFuture,
+                      dimanche: _dimanche,
+                      rsvpParCulte: _rsvpParCulte,
+                      onBasculerPresence: _basculerPresenceCulte,
+                      onDetail:
+                          (culte) =>
+                              _ouvrir(CulteDetailFideleScreen(culte: culte)),
+                    ),
+                    _titreSection(widget.titreOutils),
+                    FutureBuilder<int>(
+                      future: _rendezVousFuture,
+                      builder: (context, snapshot) {
+                        return _GrilleActionsMembre(
+                          actions: [
+                            _ActionMembre(
+                              icone: 'pencil',
+                              libelle: 'Notes',
+                              onTap:
+                                  () => _ouvrir(const NotesPredicationScreen()),
+                            ),
+                            _ActionMembre(
+                              icone: 'circle-play',
+                              libelle: 'Enseignements',
+                              onTap:
+                                  () =>
+                                      _ouvrir(const EnseignementsAudioScreen()),
+                            ),
+                            _ActionMembre(
+                              icone: 'wallet',
+                              libelle: 'Cotisation',
+                              onTap: () => _ouvrir(const CotisationsScreen()),
+                            ),
+                            _ActionMembre(
+                              icone: 'calendar-clock',
+                              libelle: 'Rendez-vous',
+                              badge: snapshot.data ?? 0,
+                              onTap: () => _ouvrir(const RendezVousScreen()),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    _AfficheQuiz(
+                      onCommencer: () => _ouvrir(const QuizBibliqueScreen()),
+                    ),
+                    const SizedBox(height: 12),
+                    _CarteChainePriere(
+                      future: _chaineFuture,
+                      onTap: () => _ouvrir(const ChainePriereScreen()),
+                    ),
+                    _VersetDuJour(future: _versetFuture),
+                    _titreSection('Activités'),
+                    _Activites(
+                      future: _activitesFuture,
+                      rsvpParActivite: _rsvpParActivite,
+                      onBasculerPresence: _basculerPresenceActivite,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte culte bleue membre, proportions maquette.
+/// Rayon 18, marge interne 16, titre 20, pastilles dessous.
+/// Détails thème, orateur et dirigeant le dimanche seul.
+class _CarteCulteMembre extends StatelessWidget {
+  const _CarteCulteMembre({
+    required this.future,
+    required this.dimanche,
+    required this.onDetail,
+    required this.rsvpParCulte,
+    required this.onBasculerPresence,
+  });
+
+  final Future<List<Culte>> future;
+  final bool dimanche;
+  final ValueChanged<Culte> onDetail;
+  final Map<String, bool> rsvpParCulte;
+  final Future<void> Function(Culte culte, bool confirme) onBasculerPresence;
+
+  String _heure(Culte culte) {
+    final d = culte.date;
+    if (d == null) return '';
+    return '${d.hour} h ${d.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _pastille(String icone, String texte) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.blanc),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              texte,
+              style: MaquetteTokens.texte(
+                taille: 13,
+                poids: FontWeight.w600,
+                couleur: MaquetteTokens.blanc,
+                hauteur: 1.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nomEglise =
+        context.watch<AppState>().church?.nomAffiche ?? 'e-System Church';
+    return FutureBuilder<List<Culte>>(
+      future: future,
+      builder: (context, snapshot) {
+        final cultes = [...(snapshot.data ?? const <Culte>[])]..sort((a, b) {
+          final da = a.date;
+          final db = b.date;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da.compareTo(db);
+        });
+        final dates = cultes.where((c) => c.date != null).toList();
+        final culte = dates.isEmpty ? null : dates.first;
+        final details = <String>[
+          if (dimanche && (culte?.theme ?? '').trim().isNotEmpty)
+            'Thème, ${culte!.theme!.trim()}',
+          if (dimanche && (culte?.orateur ?? '').trim().isNotEmpty)
+            'Orateur, ${culte!.orateur!.trim()}',
+          if (dimanche && (culte?.moderateur ?? '').trim().isNotEmpty)
+            'Dirigeant, ${culte!.moderateur!.trim()}',
+        ];
+        final pastilles = <Widget>[
+          if (culte != null && _heure(culte).isNotEmpty)
+            _pastille('clock', _heure(culte)),
+          if ((culte?.lieu ?? '').trim().isNotEmpty)
+            _pastille('map-pin', culte!.lieu!.trim()),
+          if (culte != null) _pastille('users', 'Présences ouvertes'),
+        ];
+        return Material(
+          color: MaquetteTokens.bleu,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: culte == null ? null : () => onDetail(culte),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const MaquetteLogo(taille: 32, surBleu: true),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: MaquetteNomUneLigne(
+                          texte: nomEglise,
+                          style: MaquetteTokens.texte(
+                            taille: 15,
+                            poids: FontWeight.w700,
+                            couleur: MaquetteTokens.blanc,
+                            hauteur: 1.15,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const TitreSectionEsc(titre: 'Activités à venir'),
-                  _Activites(
-                    future: _activitesFuture,
-                    rsvpParActivite: _rsvpParActivite,
-                    onBasculerPresence: _basculerPresenceActivite,
+                  const SizedBox(height: 12),
+                  Text(
+                    'PROCHAIN CULTE',
+                    style: MaquetteTokens.texte(
+                      taille: 13,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                      hauteur: 1.2,
+                    ).copyWith(letterSpacing: 0.78),
                   ),
-                  const SizedBox(height: 20),
-                  _CarteChainePriere(
-                    onTap: () => _ouvrir(const ChainePriereScreen()),
+                  const SizedBox(height: 6),
+                  Text(
+                    snapshot.connectionState == ConnectionState.waiting
+                        ? 'Chargement'
+                        : culte?.titre ?? 'Aucun culte à venir',
+                    style: MaquetteTokens.texte(
+                      taille: 20,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.blanc,
+                      hauteur: 1.2,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  const _PriereDuJour(),
-                  const TitreSectionEsc(titre: 'Mon parcours'),
-                  _Parcours(future: _carteFuture),
-                  const SizedBox(height: 16),
-                  _MonEglise(profilFuture: _profilFuture),
-                  const TitreSectionEsc(titre: 'Annonces'),
-                  _Annonces(future: _annoncesFuture),
+                  if (details.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < details.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 3),
+                      Text(
+                        details[i],
+                        style: MaquetteTokens.texte(
+                          taille: 14,
+                          couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
+                          hauteur: 1.45,
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (pastilles.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Wrap(spacing: 8, runSpacing: 8, children: pastilles),
+                  ],
+                  if (culte != null) ...[
+                    const SizedBox(height: 12),
+                    if (rsvpParCulte[culte.id] ?? culte.seraiPresent)
+                      Row(
+                        children: [
+                          const IconeLucide(
+                            nom: 'circle-check',
+                            taille: 20,
+                            couleur: MaquetteTokens.blanc,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Présence confirmée',
+                              maxLines: 1,
+                              style: MaquetteTokens.texte(
+                                taille: 14.5,
+                                poids: FontWeight.w600,
+                                couleur: MaquetteTokens.blanc,
+                                hauteur: 1.2,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => onBasculerPresence(culte, false),
+                            style: TextButton.styleFrom(
+                              foregroundColor: MaquetteTokens.blanc,
+                            ),
+                            child: const Text('Annuler'),
+                          ),
+                        ],
+                      )
+                    else
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          onPressed: () => onBasculerPresence(culte, true),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: MaquetteTokens.blanc,
+                            side: BorderSide(
+                              color: MaquetteTokens.blanc.withValues(
+                                alpha: 0.85,
+                              ),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          child: const Text('Je serai présent'),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Action membre verticale, fond surface sur fond blanc.
+/// Cercle blanc 42, icône 22, libellé entier 13.
+class _ActionMembre {
+  const _ActionMembre({
+    required this.icone,
+    required this.libelle,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final String icone;
+  final String libelle;
+  final VoidCallback onTap;
+  final int badge;
+}
+
+class _GrilleActionsMembre extends StatelessWidget {
+  const _GrilleActionsMembre({required this.actions});
+
+  final List<_ActionMembre> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: actions.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 9,
+        crossAxisSpacing: 9,
+        mainAxisExtent: 92,
+      ),
+      itemBuilder: (context, index) => _tuile(actions[index]),
+    );
+  }
+
+  Widget _tuile(_ActionMembre action) {
+    return Semantics(
+      button: true,
+      label:
+          action.badge > 0
+              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+              : action.libelle,
+      child: Material(
+        color: MaquetteTokens.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: action.onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: const BoxDecoration(
+                        color: MaquetteTokens.blanc,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: IconeLucide(
+                          nom: action.icone,
+                          taille: 22,
+                          couleur: MaquetteTokens.bleu,
+                        ),
+                      ),
+                    ),
+                    if (action.badge > 0)
+                      Positioned(
+                        top: -5,
+                        right: -9,
+                        child: MaquettePastille(valeur: action.badge),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                MaquetteNomUneLigne(
+                  texte: action.libelle,
+                  alignement: Alignment.center,
+                  style: MaquetteTokens.texte(
+                    taille: 13,
+                    poids: FontWeight.w600,
+                    hauteur: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Affiche Quiz biblique pleine largeur, proportions maquette.
+/// Carte blanche bordée de bleu, rayon 20, marge interne 16.
+/// Icône 52, titre 19, pastille Solo, Commencer pleine largeur.
+class _AfficheQuiz extends StatelessWidget {
+  const _AfficheQuiz({required this.onCommencer});
+
+  final VoidCallback onCommencer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        border: Border.all(color: MaquetteTokens.bleu, width: 1.5),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: MaquetteTokens.bleu,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Center(
+                  child: IconeLucide(
+                    nom: 'message-circle-question',
+                    taille: 26,
+                    couleur: MaquetteTokens.blanc,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Quiz biblique',
+                  maxLines: 1,
+                  style: MaquetteTokens.texte(
+                    taille: 19,
+                    poids: FontWeight.w700,
+                    hauteur: 1.2,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FE),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  'Solo',
+                  style: MaquetteTokens.texte(
+                    taille: 13,
+                    poids: FontWeight.w700,
+                    couleur: MaquetteTokens.bleuFonce,
+                    hauteur: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              onPressed: onCommencer,
+              style: FilledButton.styleFrom(
+                backgroundColor: MaquetteTokens.bleu,
+                foregroundColor: MaquetteTokens.blanc,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Commencer',
+                    style: MaquetteTokens.texte(
+                      taille: 16,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.blanc,
+                      hauteur: 1.2,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -195,243 +678,203 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   }
 }
 
-class _Salutation extends StatelessWidget {
-  final Future<FideleProfil> profilFuture;
-  final bool dimanche;
+/// Chaîne de prière, carte bleu profond, proportions maquette.
+/// Thème, but, heures et couverts réels quand ils existent.
+class _CarteChainePriere extends StatelessWidget {
+  const _CarteChainePriere({required this.future, required this.onTap});
 
-  const _Salutation({required this.profilFuture, required this.dimanche});
+  final Future<ChainePriereJour?> future;
+  final VoidCallback onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<FideleProfil>(
-      future: profilFuture,
-      builder: (context, snapshot) {
-        final prenom = (snapshot.data?.user.fullName ?? '')
-            .trim()
-            .split(' ')
-            .firstWhere((e) => e.isNotEmpty, orElse: () => '');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            NomUneLigne(
-              texte:
-                  dimanche
-                      ? 'Bon dimanche${prenom.isEmpty ? '' : ', $prenom'}'
-                      : 'Bonjour${prenom.isEmpty ? '' : ', $prenom'}',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: PaletteEsc.texte,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Tu es un don de Dieu',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ],
-        );
-      },
+  Widget _pastille(String texte, {bool claire = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color:
+            claire
+                ? MaquetteTokens.blanc
+                : MaquetteTokens.blanc.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        texte,
+        style: MaquetteTokens.texte(
+          taille: 13,
+          poids: FontWeight.w600,
+          couleur: claire ? const Color(0xFF0B3D91) : MaquetteTokens.blanc,
+          hauteur: 1.2,
+        ),
+      ),
     );
   }
-}
-
-/// Dimanche, carte membre prête pour le scan à l'entrée.
-/// Ouvre l'onglet Carte, aucune seconde copie de la carte.
-class _CartePrete extends StatelessWidget {
-  final Future<MaCarte?> future;
-  final ValueChanged<int>? onAllerOnglet;
-
-  const _CartePrete({required this.future, required this.onAllerOnglet});
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<MaCarte?>(
+    return FutureBuilder<ChainePriereJour?>(
       future: future,
       builder: (context, snapshot) {
-        if (snapshot.data == null) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: LignePlateEsc(
-            icone: 'id-card',
-            titre: 'Ma carte est prête',
-            onTap: onAllerOnglet == null ? null : () => onAllerOnglet!(2),
-            separateur: false,
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PresenceConfirmee extends StatelessWidget {
-  final VoidCallback onAnnuler;
-
-  const _PresenceConfirmee({required this.onAnnuler});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const IconeLucide(
-          nom: 'circle-check',
-          taille: 20,
-          couleur: PaletteEsc.texteSecondaire,
-        ),
-        const SizedBox(width: 8),
-        const Expanded(
-          child: Text(
-            'Présence confirmée',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: PaletteEsc.texte,
+        final jour = snapshot.data;
+        final programme = jour?.programme;
+        final total = programme?.total ?? jour?.totalCreneaux ?? 0;
+        final couverts = programme?.couverts ?? jour?.heuresCouvertes ?? 0;
+        final libres = total > couverts ? total - couverts : 0;
+        final monCreneau = jour?.monCreneau;
+        return Material(
+          color: const Color(0xFF0B3D91),
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'CHAÎNE DE PRIÈRE',
+                    style: MaquetteTokens.texte(
+                      taille: 13,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                      hauteur: 1.2,
+                    ).copyWith(letterSpacing: 0.78),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    (programme?.theme ?? '').trim().isNotEmpty
+                        ? programme!.theme.trim()
+                        : 'Chaîne de prière',
+                    style: MaquetteTokens.texte(
+                      taille: 21,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.blanc,
+                      hauteur: 1.2,
+                    ),
+                  ),
+                  if ((programme?.but ?? '').trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      programme!.but!.trim(),
+                      style: MaquetteTokens.texte(
+                        taille: 14.5,
+                        couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
+                        hauteur: 1.45,
+                      ),
+                    ),
+                  ],
+                  if (jour != null && total > 0) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (programme != null)
+                          _pastille(
+                            '${programme.heureDebut} h à ${programme.heureFin} h',
+                          ),
+                        _pastille('$couverts sur $total couverts'),
+                        if (libres > 0)
+                          _pastille('$libres libres', claire: true),
+                        if (monCreneau != null)
+                          _pastille(
+                            'Mon heure, ${monCreneau.heure} h '
+                            '${monCreneau.minute.toString().padLeft(2, '0')}',
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: total == 0 ? 0 : couverts / total,
+                        minHeight: 6,
+                        backgroundColor: MaquetteTokens.blanc.withValues(
+                          alpha: 0.28,
+                        ),
+                        color: MaquetteTokens.blanc,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-        ),
-        TextButton(onPressed: onAnnuler, child: const Text('Annuler')),
-      ],
-    );
-  }
-}
-
-class _ProchainCulte extends StatelessWidget {
-  final Future<List<Culte>> future;
-  final Map<String, bool> rsvpParCulte;
-  final Future<void> Function(Culte culte, bool confirme) onBasculerPresence;
-  final void Function(Culte culte) onDetail;
-
-  const _ProchainCulte({
-    required this.future,
-    required this.rsvpParCulte,
-    required this.onBasculerPresence,
-    required this.onDetail,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Culte>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(message: snapshot.error.toString(), onRetry: null);
-        }
-        final cultes = [...(snapshot.data ?? [])]..sort((a, b) {
-          final da = a.date;
-          final db = b.date;
-          if (da == null && db == null) return 0;
-          if (da == null) return 1;
-          if (db == null) return -1;
-          return da.compareTo(db);
-        });
-        final dates = cultes.where((c) => c.date != null).toList();
-        final culte = dates.isEmpty ? null : dates.first;
-        if (culte == null) {
-          return const EtatVideEsc(message: 'Aucun culte à venir.');
-        }
-        final confirme = rsvpParCulte[culte.id] ?? culte.seraiPresent;
-        return BlocGrisEsc(
-          onTap: () => onDetail(culte),
-          enfant: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              NomUneLigne(
-                texte: culte.titre,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: PaletteEsc.texte,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  formatDateTimeSansDecalage(culte.date),
-                  if (culte.lieu != null && culte.lieu!.isNotEmpty) culte.lieu!,
-                  if (culte.orateur != null && culte.orateur!.isNotEmpty)
-                    culte.orateur!,
-                ].join(' · '),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-              const SizedBox(height: 12),
-              CompteRebours(date: culte.date),
-              const SizedBox(height: 12),
-              if (confirme)
-                _PresenceConfirmee(
-                  onAnnuler: () => onBasculerPresence(culte, false),
-                )
-              else
-                BoutonSecondaireEsc(
-                  label: 'Je serai présent',
-                  onPressed: () => onBasculerPresence(culte, true),
-                ),
-            ],
-          ),
         );
       },
     );
   }
 }
 
-/// Verset du jour, source réelle existante, texte jamais
-/// inventé. Lecture dans l'onglet Bible seul.
+/// Verset du jour, carte surface sur fond blanc.
+/// Texte réel seulement, jamais inventé.
 class _VersetDuJour extends StatelessWidget {
-  final Future<VersetDuJour> future;
-
   const _VersetDuJour({required this.future});
 
+  final Future<VersetDuJour> future;
+
   @override
   Widget build(BuildContext context) {
-    return BlocGrisEsc(
-      enfant: FutureBuilder<VersetDuJour>(
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: FutureBuilder<VersetDuJour>(
         future: future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
           final verset = snapshot.data;
-          if (verset == null) {
-            return const EtatVideEsc(
-              message: 'Verset du jour indisponible pour le moment.',
-            );
-          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '« ${verset.texte} »',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 16,
-                  color: PaletteEsc.texte,
+                'Verset du jour',
+                style: MaquetteTokens.texte(
+                  taille: 16.5,
+                  poids: FontWeight.w700,
+                  hauteur: 1.2,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${verset.reference} · Louis Segond 1910',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: PaletteEsc.texteSecondaire,
+              const SizedBox(height: 10),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: MaquetteTokens.bleu,
+                    ),
+                  ),
+                )
+              else if (verset == null)
+                Text(
+                  'Verset du jour indisponible pour le moment.',
+                  style: MaquetteTokens.texte(
+                    taille: 14,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                )
+              else ...[
+                Text(
+                  verset.texte,
+                  style: const TextStyle(
+                    fontFamily: 'Georgia',
+                    fontSize: 18,
+                    height: 1.55,
+                    color: MaquetteTokens.encre,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 10),
+                Text(
+                  '${verset.reference}, Louis Segond 1910',
+                  style: MaquetteTokens.texte(
+                    taille: 13.5,
+                    poids: FontWeight.w700,
+                    couleur: MaquetteTokens.bleu,
+                    hauteur: 1.3,
+                  ),
+                ),
+              ],
             ],
           );
         },
@@ -440,27 +883,49 @@ class _VersetDuJour extends StatelessWidget {
   }
 }
 
-/// Activités en cartes à glissement horizontal, présence
-/// confirmable sur chaque carte.
-class _Activites extends StatelessWidget {
-  final Future<List<Activite>> future;
-  final Map<String, bool> rsvpParActivite;
-  final Future<void> Function(Activite activite, bool confirme)
-  onBasculerPresence;
-
+/// Activités horizontales, carte 82 pour cent, points dessous.
+/// Bouton de présence dans la carte, hauteur 48.
+/// La liste de l'accueil laisse 96 plus zone sûre en bas.
+/// Le bouton ne passe jamais derrière la pilule.
+class _Activites extends StatefulWidget {
   const _Activites({
     required this.future,
     required this.rsvpParActivite,
     required this.onBasculerPresence,
   });
 
+  final Future<List<Activite>> future;
+  final Map<String, bool> rsvpParActivite;
+  final Future<void> Function(Activite activite, bool confirme)
+  onBasculerPresence;
+
+  @override
+  State<_Activites> createState() => _ActivitesState();
+}
+
+class _ActivitesState extends State<_Activites> {
+  int _page = 0;
+  PageController? _controleur;
+  double _fraction = 0;
+
+  @override
+  void dispose() {
+    _controleur?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Activite>>(
-      future: future,
+      future: widget.future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: CircularProgressIndicator(color: MaquetteTokens.bleu),
+            ),
+          );
         }
         final activites = [...(snapshot.data ?? const <Activite>[])]
           ..sort((a, b) {
@@ -472,335 +937,206 @@ class _Activites extends StatelessWidget {
             return da.compareTo(db);
           });
         if (activites.isEmpty) {
-          return const EtatVideEsc(message: 'Aucune activité à venir.');
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              'Aucune activité à venir.',
+              style: MaquetteTokens.texte(
+                taille: 14,
+                couleur: MaquetteTokens.gris,
+              ),
+            ),
+          );
         }
-        return SizedBox(
-          height: 176,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: activites.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) {
-              final activite = activites[i];
-              final confirme =
-                  rsvpParActivite[activite.id] ?? activite.seraiPresent;
-              return InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => ActiviteDetailScreen(activite: activite))),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                width: 260,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: PaletteEsc.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    NomUneLigne(
-                      texte: activite.titre,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Expanded(
-                      child: Text(
-                        [
-                          formatDateTimeSansDecalage(activite.date),
-                          if (activite.lieu != null) activite.lieu!,
-                          if (activite.responsable != null)
-                            'Avec ${activite.responsable}',
-                        ].join(' · '),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          color: PaletteEsc.texteSecondaire,
+        return Column(
+          children: [
+            SizedBox(
+              height: 232,
+              child: LayoutBuilder(
+                builder: (context, contraintes) {
+                  final largeur = contraintes.maxWidth;
+                  final fraction =
+                      largeur > 0
+                          ? ((largeur * 0.82 + 12) / largeur).clamp(0.5, 1.0)
+                          : 0.82;
+                  if (_controleur == null ||
+                      (_fraction - fraction).abs() > 0.001) {
+                    _controleur?.dispose();
+                    _fraction = fraction;
+                    _controleur = PageController(
+                      viewportFraction: fraction,
+                      initialPage: _page,
+                    );
+                  }
+                  return PageView.builder(
+                    controller: _controleur,
+                    padEnds: false,
+                    itemCount: activites.length,
+                    onPageChanged: (page) => setState(() => _page = page),
+                    itemBuilder: (context, index) {
+                      final activite = activites[index];
+                      final confirme =
+                          widget.rsvpParActivite[activite.id] ??
+                          activite.seraiPresent;
+                      final lieu = (activite.lieu ?? '').trim();
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 12, bottom: 8),
+                        child: Material(
+                          color: MaquetteTokens.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap:
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder:
+                                        (_) => ActiviteDetailScreen(
+                                          activite: activite,
+                                        ),
+                                  ),
+                                ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: const BoxDecoration(
+                                      color: MaquetteTokens.blanc,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Center(
+                                      child: IconeLucide(
+                                        nom: 'calendar',
+                                        taille: 22,
+                                        couleur: MaquetteTokens.bleu,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    activite.titre,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: MaquetteTokens.texte(
+                                      taille: 16.5,
+                                      poids: FontWeight.w700,
+                                      hauteur: 1.25,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    [
+                                      formatDateTimeSansDecalage(activite.date),
+                                      if (lieu.isNotEmpty) lieu,
+                                    ].join(', '),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: MaquetteTokens.texte(
+                                      taille: 13.5,
+                                      couleur: MaquetteTokens.gris,
+                                      hauteur: 1.4,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (confirme)
+                                    Row(
+                                      children: [
+                                        const IconeLucide(
+                                          nom: 'circle-check',
+                                          taille: 20,
+                                          couleur: MaquetteTokens.bleu,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Présence confirmée',
+                                            maxLines: 1,
+                                            style: MaquetteTokens.texte(
+                                              taille: 14.5,
+                                              poids: FontWeight.w600,
+                                              hauteur: 1.2,
+                                            ),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed:
+                                              () => widget.onBasculerPresence(
+                                                activite,
+                                                false,
+                                              ),
+                                          child: const Text('Annuler'),
+                                        ),
+                                      ],
+                                    )
+                                  else
+                                    SizedBox(
+                                      height: 48,
+                                      width: double.infinity,
+                                      child: FilledButton(
+                                        onPressed:
+                                            () => widget.onBasculerPresence(
+                                              activite,
+                                              true,
+                                            ),
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: MaquetteTokens.blanc,
+                                          foregroundColor: MaquetteTokens.bleu,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Je serai présent',
+                                          style: MaquetteTokens.texte(
+                                            taille: 15,
+                                            poids: FontWeight.w700,
+                                            couleur: MaquetteTokens.bleu,
+                                            hauteur: 1.2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    if (confirme)
-                      _PresenceConfirmee(
-                        onAnnuler: () => onBasculerPresence(activite, false),
-                      )
-                    else
-                      BoutonSecondaireEsc(
-                        label: 'Je serai présent',
-                        onPressed: () => onBasculerPresence(activite, true),
-                      ),
-                  ],
-                ),
-              ),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Chaîne de prière, carte bleu profond #0B3D91. Thème du jour
-/// et couverts quand un programme est publié, sinon titre seul.
-class _CarteChainePriere extends StatefulWidget {
-  final VoidCallback onTap;
-  const _CarteChainePriere({required this.onTap});
-  @override
-  State<_CarteChainePriere> createState() => _CarteChainePriereState();
-}
-
-class _CarteChainePriereState extends State<_CarteChainePriere> {
-  ChainePriereJour? _jour;
-  @override
-  void initState() {
-    super.initState();
-    context.read<AppState>().api.getChainePriere().then((j) {
-      if (mounted) setState(() => _jour = j);
-    }).catchError((_) {});
-  }
-  @override
-  Widget build(BuildContext context) {
-    final programme = _jour?.programme;
-    return Material(
-      color: PaletteEsc.bleuProfond,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            const IconeLucide(nom: 'flame', taille: 24, couleur: PaletteEsc.blanc),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Chaîne de prière', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.bold, color: PaletteEsc.blanc)),
-              if (programme != null)
-                Text('${programme.theme} · ${_jour!.heuresCouvertes}/${_jour!.totalCreneaux} couverts',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: PaletteEsc.blanc)),
-            ])),
-            if (_jour != null && _jour!.trous > 0)
-              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: PaletteEsc.blanc, borderRadius: BorderRadius.circular(999)),
-                  child: Text('${_jour!.trous}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: PaletteEsc.bleuProfond))),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _PriereDuJour extends StatelessWidget {
-  const _PriereDuJour();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Prière du jour',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: PaletteEsc.texte,
-          ),
-        ),
-        SizedBox(height: 4),
-        Text(
-          'Un moment calme pour commencer la journée. '
-          'Texte à confirmer par la structure.',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 14,
-            color: PaletteEsc.texteSecondaire,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Activités à venir en lignes plates, présence en gris.
-
-class _Parcours extends StatelessWidget {
-  final Future<MaCarte?> future;
-
-  const _Parcours({required this.future});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<MaCarte?>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        final membre = snapshot.data?.member;
-        final inscriptionFaite = membre != null;
-        final baptemeFait =
-            membre?.baptemeDate != null && membre!.baptemeDate!.isNotEmpty;
-        final faites =
-            [
-              inscriptionFaite,
-              baptemeFait,
-              false,
-              false,
-            ].where((e) => e).length;
-        final pourcentage = (faites * 100 / 4).round();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '$pourcentage %',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: PaletteEsc.texteSecondaire,
+                      );
+                    },
+                  );
+                },
               ),
             ),
-            const SizedBox(height: 8),
-            Container(
-              height: 8,
-              decoration: BoxDecoration(
-                color: PaletteEsc.surface,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: faites / 4,
-                  child: Container(
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < activites.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: i == _page ? 20 : 7,
+                    height: 7,
                     decoration: BoxDecoration(
-                      color: PaletteEsc.texteSecondaire,
-                      borderRadius: BorderRadius.circular(4),
+                      color:
+                          i == _page
+                              ? MaquetteTokens.bleu
+                              : MaquetteTokens.ligne,
+                      borderRadius: BorderRadius.circular(99),
                     ),
                   ),
-                ),
-              ),
+              ],
             ),
-            const SizedBox(height: 8),
-            _EtapeParcours(
-              numero: 1,
-              titre: 'Inscription',
-              faite: inscriptionFaite,
-            ),
-            _EtapeParcours(numero: 2, titre: 'Baptême', faite: baptemeFait),
-            const _EtapeParcours(numero: 3, titre: 'Intégration', faite: false),
-            const _EtapeParcours(
-              numero: 4,
-              titre: 'Service',
-              faite: false,
-              separateur: false,
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _EtapeParcours extends StatelessWidget {
-  final int numero;
-  final String titre;
-  final bool faite;
-  final bool separateur;
-
-  const _EtapeParcours({
-    required this.numero,
-    required this.titre,
-    required this.faite,
-    this.separateur = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LignePlateEsc(
-      titre: titre,
-      sousTitre: faite ? 'Fait' : 'Étape à venir',
-      separateur: separateur,
-      fin: CircleAvatar(
-        radius: 14,
-        backgroundColor: PaletteEsc.boutonSecondaire,
-        child:
-            faite
-                ? const IconeLucide(
-                  nom: 'check',
-                  taille: 16,
-                  couleur: PaletteEsc.texteSecondaire,
-                )
-                : Text(
-                  '$numero',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
-                ),
-      ),
-    );
-  }
-}
-
-/// Mon église sur une ligne, lecture seule, nom entier.
-class _MonEglise extends StatelessWidget {
-  final Future<FideleProfil> profilFuture;
-
-  const _MonEglise({required this.profilFuture});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<FideleProfil>(
-      future: profilFuture,
-      builder: (context, snapshot) {
-        final nom = snapshot.data?.church.name;
-        return LignePlateEsc(
-          icone: 'church',
-          titre: 'Mon église',
-          sousTitre: nom ?? 'Chargement',
-        );
-      },
-    );
-  }
-}
-
-/// Annonces de mon église, trois dernières, lignes plates.
-class _Annonces extends StatelessWidget {
-  final Future<List<Announcement>> future;
-
-  const _Annonces({required this.future});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<Announcement>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        final annonces =
-            (snapshot.data ?? const <Announcement>[]).take(3).toList();
-        if (annonces.isEmpty) {
-          return const EtatVideEsc(message: 'Aucune annonce de mon église.');
-        }
-        return Column(
-          children: [
-            for (var i = 0; i < annonces.length; i++)
-              LignePlateEsc(
-                icone: 'megaphone',
-                titre: annonces[i].title,
-                sousTitre: annonces[i].body,
-                separateur: i < annonces.length - 1,
-              ),
+            const SizedBox(height: 4),
           ],
         );
       },

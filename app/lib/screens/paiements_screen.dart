@@ -6,6 +6,7 @@ import '../models/paiements.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import 'settings_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Module 14 — « Paiements automatiques » (maquette, écran 35) :
 /// prélèvements programmés (aucun pour l'instant, aucune date ni
@@ -77,7 +78,7 @@ class _PaiementsScreenState extends State<PaiementsScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: AppBar(title: const Text('Paiements automatiques')),
+      appBar: const AppBarMaquette(title: Text('Paiements automatiques')),
       body: _loading
           ? const AppLoading()
           : _error != null

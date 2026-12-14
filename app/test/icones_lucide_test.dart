@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 96 noms Lucide sont définis, filtres du lot 3 compris',
+    testWidgets('les 107 noms Lucide sont définis, filtres du lot 3 compris',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -65,6 +65,8 @@ void main() {
           'message-circle-question',
           'x',
           'network',
+          'key',
+          'headphones',
           'tent',
           'chevron-right',
           'settings',
@@ -86,6 +88,7 @@ void main() {
           'mail',
           'id-card',
           'eye',
+          'eye-off',
           'trash-2',
           'type',
           'circle',
@@ -151,6 +154,14 @@ void main() {
           'flashlight',
           'baby',
           'bell-ring',
+          'pause',
+          'play',
+          'printer',
+          'save',
+          'star',
+          'minus',
+          'shield',
+          'more-horizontal',
         },
       );
     });

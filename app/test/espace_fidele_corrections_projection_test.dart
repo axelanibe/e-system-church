@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/screens/carte_fidele_screen.dart';
@@ -118,9 +119,9 @@ void main() {
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
       // Titre de section toujours présent, état vide honnête.
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Je serai présent'), findsNothing);
-      expect(find.text('Aucun culte à venir.'), findsOneWidget);
+      expect(find.text('Aucun culte à venir'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -137,9 +138,9 @@ void main() {
         ),
       ]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Culte sans date EXEMPLE'), findsNothing);
-      expect(find.text('Aucun culte à venir.'), findsOneWidget);
+      expect(find.text('Aucun culte à venir'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -180,7 +181,7 @@ void main() {
       final api = await _connecter(tester);
       await _pomper(tester, const CarteFideleScreen(), api);
       expect(find.textContaining('Présentez ce QR'), findsOneWidget);
-      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Membre'), findsWidgets);
       expect(find.text('Recto'), findsOneWidget);
       expect(find.text('Verso'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -229,7 +230,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(EnTeteEsc), findsOneWidget);
-      expect(find.text('Accueil'), findsWidgets);
+      expect(find.bySemanticsLabel('Accueil'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -281,7 +282,7 @@ void main() {
         find.text('Le rendez-vous se fait avec le pasteur de votre église.'),
         findsNothing,
       );
-      await tester.pageBack();
+      await tester.tap(find.text('Retour').last);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Ouvrir l’écran'), findsOneWidget);
       expect(tester.takeException(), isNull);

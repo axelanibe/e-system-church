@@ -13,6 +13,7 @@ import '../widgets/champ_membre_choisir_creer.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/organes_eglise.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Formulaire d'enregistrement d'une contribution (dîme, offrande, don
 /// ou cotisation). Les dépenses passent uniquement par l'écran
@@ -339,7 +340,7 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   Widget build(BuildContext context) {
     final devise = context.watch<AppState>().devise;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBarMaquette(
           title: Text(_type == 'depense'
               ? 'Nouvelle dépense'
               : 'Nouvelle contribution')),

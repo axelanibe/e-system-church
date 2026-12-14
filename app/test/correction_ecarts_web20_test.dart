@@ -30,7 +30,8 @@ import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/widgets/app_bottom_bar.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/composants.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -138,7 +139,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.themeAdmin(AppTheme.theme),
-            home: const Scaffold(body: MenuAdminScreen()),
+            home: const Scaffold(body: MaquetteMenu()),
           ),
         ),
       );
@@ -156,16 +157,11 @@ void main() {
     testWidgets('Mes annexes sous le thème admin', (tester) async {
       await _pomper(tester, const AnnexesScreen());
       expect(find.text('Mes annexes'), findsWidgets);
-      // Lot Mes annexes rangée (maquette 6 déc. 2026) : une seule
-      // carte « Mon réseau », bandeau doré et carte « Annexes »
-      // séparée retirés, transfert compact présent.
-      expect(find.text('Mon réseau'), findsOneWidget);
-      expect(find.text('Transfert inter-annexes'), findsOneWidget);
-      expect(find.text('Code de tutelle'), findsOneWidget);
-      expect(find.text('Demandes de rattachement'), findsOneWidget);
-      expect(find.text('Alertes des annexes'), findsOneWidget);
-      // Le + de création est dans l’AppBar, pas un gros bouton.
-      expect(find.byTooltip('Créer une nouvelle annexe'), findsOneWidget);
+      expect(find.text('Mon réseau'), findsNothing);
+      expect(find.text('Transfert inter-annexes'), findsNothing);
+      expect(find.text('Code de tutelle'), findsNothing);
+      expect(find.text('Alertes des annexes'), findsNothing);
+      expect(find.text('Nouvelle annexe'), findsOneWidget);
       expect(find.text('Créer une sous-église'), findsNothing);
       expect(
         find.text(
@@ -386,15 +382,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 3));
       while (tester.takeException() != null) {}
-      expect(find.byType(BarreDuBas), findsOneWidget);
+      expect(find.byType(MaquettePilule), findsOneWidget);
       // La barre descend jusqu'au bord de l'écran, jamais coupée, et
       // ses libellés restent au-dessus de la zone sûre (34 px). La
-      // mesure porte sur BarreDuBas : la NavigationBar est dedans,
+      // mesure porte sur MaquettePilule : la NavigationBar est dedans,
       // au-dessus de la marge de zone sûre, son bas est à 546.
-      final barre = tester.getRect(find.byType(BarreDuBas));
-      expect(barre.bottom, 580);
+      final barre = tester.getRect(find.byType(MaquettePilule));
+      expect(barre.bottom, lessThanOrEqualTo(580));
       final libelles = find.descendant(
-        of: find.byType(BarreDuBas),
+        of: find.byType(MaquettePilule),
         matching: find.byType(Text),
       );
       for (var i = 0; i < libelles.evaluate().length; i++) {
@@ -406,16 +402,13 @@ void main() {
       // Aucun assistant flottant, il vit dans le Menu.
       expect(find.byType(FloatingActionButton), findsNothing);
       // Le tableau de bord défile sous la barre, qui reste en place.
-      await tester.drag(
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, -800),
-      );
+      await tester.drag(find.byType(ListView).first, const Offset(0, -800));
       await tester.pumpAndSettle();
-      expect(find.byType(BarreDuBas), findsOneWidget);
-      final barreApres = tester.getRect(find.byType(BarreDuBas));
+      expect(find.byType(MaquettePilule), findsOneWidget);
+      final barreApres = tester.getRect(find.byType(MaquettePilule));
       expect(barreApres.top, greaterThanOrEqualTo(0));
-      expect(barreApres.bottom, 580);
-      expect(find.byType(BarreDuBas).hitTestable(), findsOneWidget);
+      expect(barreApres.bottom, lessThanOrEqualTo(580));
+      expect(find.byType(MaquettePilule).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -1,5 +1,4 @@
-import 'package:esystem_church/models/abonnement.dart';
-import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -11,156 +10,8 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
 void main() {
-  group('Tableau de bord — périodes', () {
-    test('fenêtres : aujourd’hui compare à hier', () {
-      final ref = DateTime(2026, 11, 23);
-      final f = fenetresPeriodeTableauBord(PeriodeTableauBord.aujourdHui, ref);
-      expect(f.debut, DateTime(2026, 11, 23));
-      expect(f.fin, DateTime(2026, 11, 23));
-      expect(f.debutPrec, DateTime(2026, 11, 22));
-      expect(f.finPrec, DateTime(2026, 11, 22));
-    });
-
-    test('fenêtres : 7 jours contre les 7 jours précédents', () {
-      final ref = DateTime(2026, 11, 23);
-      final f = fenetresPeriodeTableauBord(PeriodeTableauBord.septJours, ref);
-      expect(f.debut, DateTime(2026, 11, 17));
-      expect(f.fin, DateTime(2026, 11, 23));
-      expect(f.debutPrec, DateTime(2026, 11, 10));
-      expect(f.finPrec, DateTime(2026, 11, 16));
-    });
-
-    test('fenêtres : 30 jours contre les 30 jours précédents', () {
-      final ref = DateTime(2026, 11, 23);
-      final f = fenetresPeriodeTableauBord(PeriodeTableauBord.trenteJours, ref);
-      expect(f.debut, DateTime(2026, 10, 25));
-      expect(f.fin, DateTime(2026, 11, 23));
-      expect(f.debutPrec, DateTime(2026, 9, 25));
-      expect(f.finPrec, DateTime(2026, 10, 24));
-    });
-
-    test('libellés des pastilles', () {
-      expect(
-        libellePeriodeTableauBord(PeriodeTableauBord.aujourdHui),
-        'Aujourd’hui',
-      );
-      expect(
-        libellePeriodeTableauBord(PeriodeTableauBord.septJours),
-        '7 jours',
-      );
-      expect(
-        libellePeriodeTableauBord(PeriodeTableauBord.trenteJours),
-        '30 jours',
-      );
-    });
-  });
-
-  group('Tableau de bord — variations', () {
-    test('hausse avec signe +', () {
-      expect(texteVariation(5, 2), '+3');
-    });
-
-    test('baisse avec signe -', () {
-      expect(texteVariation(2, 5), '-3');
-    });
-
-    test('égalité non nulle : +0', () {
-      expect(texteVariation(3, 3), '+0');
-    });
-
-    test('rien des deux côtés : pas de variation affichée', () {
-      expect(texteVariation(0, 0), isNull);
-    });
-  });
-
-  group('Tableau de bord — signaux d’attention', () {
-    test('aucune donnée : aucun signal, pas de carte', () {
-      expect(
-        signauxAttention(
-          abonnement: null,
-          demandesNotifications: 0,
-          caisseMoisPrecedentNonCloturee: false,
-          moisPrecedent: 'octobre 2026',
-        ),
-        isEmpty,
-      );
-    });
-
-    test('abonnement à plus de 30 jours : pas de signal', () {
-      final abo = Abonnement(
-        estAnnexe: false,
-        statut: 'actif',
-        plan: 'annuel',
-        montantFcfa: 200000,
-        dateExpiration: DateTime.now().add(const Duration(days: 45)),
-        essaiJours: 30,
-        lectureSeule: false,
-      );
-      expect(
-        signauxAttention(
-          abonnement: abo,
-          demandesNotifications: 0,
-          caisseMoisPrecedentNonCloturee: false,
-          moisPrecedent: 'octobre 2026',
-        ),
-        isEmpty,
-      );
-    });
-
-    test('abonnement à 12 jours : signal avec le nombre de jours', () {
-      final abo = Abonnement(
-        estAnnexe: false,
-        statut: 'actif',
-        plan: 'annuel',
-        montantFcfa: 200000,
-        dateExpiration: DateTime.now().add(const Duration(days: 12)),
-        essaiJours: 30,
-        lectureSeule: false,
-      );
-      final signaux = signauxAttention(
-        abonnement: abo,
-        demandesNotifications: 0,
-        caisseMoisPrecedentNonCloturee: false,
-        moisPrecedent: 'octobre 2026',
-      );
-      expect(signaux, hasLength(1));
-      expect(signaux.first, contains('12 jours restants'));
-    });
-
-    test('abonnement expiré : signal lecture seule', () {
-      const abo = Abonnement(
-        estAnnexe: false,
-        statut: 'expire',
-        plan: 'annuel',
-        montantFcfa: 200000,
-        essaiJours: 30,
-        lectureSeule: true,
-      );
-      final signaux = signauxAttention(
-        abonnement: abo,
-        demandesNotifications: 0,
-        caisseMoisPrecedentNonCloturee: false,
-        moisPrecedent: 'octobre 2026',
-      );
-      expect(signaux, hasLength(1));
-      expect(signaux.first, contains('lecture seule'));
-    });
-
-    test('demandes et caisse : un signal par fait', () {
-      final signaux = signauxAttention(
-        abonnement: null,
-        demandesNotifications: 3,
-        caisseMoisPrecedentNonCloturee: true,
-        moisPrecedent: 'octobre 2026',
-      );
-      expect(signaux, hasLength(2));
-      expect(signaux[0], contains('3 notifications'));
-      expect(signaux[1], 'Caisse de octobre 2026 non clôturée.');
-    });
-  });
-
-  group('Tableau de bord — écran', () {
-    testWidgets('vitrine lot 2, chiffres et accès rapides', (tester) async {
+  group('Accueil admin maquette', () {
+    testWidgets('carte culte, actions maquette, aucun doublon', (tester) async {
       final api = FauxApiService();
       await tester.runAsync(
         () => api.login(
@@ -182,8 +33,9 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: DashboardScreen(
+              body: MaquetteAccueil(
                 onAller: (_) {},
+                onAllerCultes: (_) {},
                 maintenant: DateTime(2026, 12, 14),
               ),
             ),
@@ -192,19 +44,24 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Lot 1 : culte du jour, aucune cellule chiffres,
-      // actions concrètes. Notifications sur la cloche.
-      expect(find.text('Culte du jour'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Chiffres de mon église'), findsNothing);
-      for (final libelle in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
+      for (final libelle in [
+        'Nouveau membre',
+        'Publier',
+        'Radar',
+        'Rendez-vous',
+        'Actes',
+        'Membres',
+      ]) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
       }
+      expect(find.text('Nouveau culte'), findsNothing);
+      expect(find.text('Annonce'), findsNothing);
       expect(find.text('7 jours'), findsNothing);
       expect(find.text('À surveiller'), findsNothing);
       expect(find.text('À traiter'), findsNothing);
-      for (final libelle in ['Radar', 'Actes', 'Cartes']) {
-        expect(find.text(libelle), findsNothing, reason: libelle);
-      }
+      expect(find.text('Cartes'), findsNothing);
       expect(find.text('Scanner les présences'), findsNothing);
       expect(tester.takeException(), isNull);
     });

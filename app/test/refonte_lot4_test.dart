@@ -14,6 +14,7 @@ import 'package:esystem_church/screens/finances_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -651,11 +652,11 @@ void main() {
     _controle(tester);
 
     await tester.scrollUntilVisible(
-      find.byType(DropdownButtonFormField<String>),
+      find.byType(FiltreDeroulantMaquette<String?>).first,
       -300,
       scrollable: _scrollVertical.first,
     );
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Culte du dimanche').last);
     for (var i = 0; i < 6; i++) {
@@ -717,7 +718,8 @@ void main() {
     }
     expect(find.text('Cotisations du mois'), findsOneWidget);
     expect(find.text('Contributions'), findsOneWidget);
-    expect(find.text('1 contribution'), findsOneWidget);
+    expect(find.text('Écritures'), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
     expect(find.byTooltip('Ajouter'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     await tester.scrollUntilVisible(
@@ -777,7 +779,7 @@ void main() {
     }
     expect(find.text('Dépense Exemple'), findsOneWidget);
     expect(find.byTooltip('Nouvelle dépense'), findsOneWidget);
-    expect(find.byType(BoutonPointsSecondaire), findsOneWidget);
+    expect(find.byTooltip('Plus d’actions'), findsNWidgets(2));
     await tester.scrollUntilVisible(
       find.text('Suivi mensuel du budget'),
       300,
@@ -796,8 +798,11 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    await tester.scrollUntilVisible(find.text('Cadre de l’export'), 300,
-        scrollable: _scrollVertical.first);
+    await tester.scrollUntilVisible(
+      find.text('Cadre de l’export'),
+      300,
+      scrollable: _scrollVertical.first,
+    );
     expect(find.text('Cadre de l’export'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Dépôt SYCEBNL'),
@@ -879,7 +884,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.byTooltip('Nouvelle dépense'), findsNothing);
-    expect(find.byType(BoutonPointsSecondaire), findsNothing);
+    expect(find.byTooltip('Plus d’actions'), findsNothing);
     _controle(tester);
   });
 }

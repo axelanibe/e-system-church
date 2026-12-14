@@ -1,6 +1,6 @@
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/church.dart';
-import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -24,8 +24,8 @@ import 'faux_donnees.dart';
 /// 5. initiales de l'église peintes par-dessus son logo
 ///    (couvert par logo_eglise_test.dart, premier plan).
 void main() {
-  group('Culte du jour — bloc gris lot 2', () {
-    testWidgets('bloc gris, titre noir, état vide honnête', (tester) async {
+  group('Accueil maquette, carte culte', () {
+    testWidgets('carte bleue, état vide honnête', (tester) async {
       final api = FauxApiService();
       await tester.runAsync(
         () => api.login(
@@ -47,8 +47,9 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: DashboardScreen(
+              body: MaquetteAccueil(
                 onAller: (_) {},
+                onAllerCultes: (_) {},
                 maintenant: DateTime(2026, 12, 14),
               ),
             ),
@@ -57,18 +58,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Les cultes factices sont tous en novembre : aucun culte
-      // aujourd'hui, l'état vide honnête s'affiche en bloc gris.
-      expect(find.text('Aucun culte programmé aujourd’hui'), findsOneWidget);
-      expect(find.byType(BlocGrisEsc), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Aucun culte programmé'), findsOneWidget);
+      expect(find.byType(BlocGrisEsc), findsNothing);
       final degrade = find.byWidgetPredicate((w) {
         if (w is! Container) return false;
         final decoration = w.decoration;
         return decoration is BoxDecoration && decoration.gradient != null;
       });
       expect(degrade, findsNothing);
-      final titre = tester.widget<Text>(find.text('Culte du jour'));
-      expect(titre.style?.color, PaletteEsc.texte);
+      final titre = tester.widget<Text>(find.text('PROCHAIN CULTE'));
+      expect(titre.style?.color, isNot(PaletteEsc.texte));
+      expect(titre.style?.fontWeight, FontWeight.w700);
     });
   });
 
@@ -115,8 +116,9 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: DashboardScreen(
+              body: MaquetteAccueil(
                 onAller: (_) {},
+                onAllerCultes: (_) {},
                 maintenant: DateTime(2026, 12, 14),
               ),
             ),
@@ -129,7 +131,17 @@ void main() {
       // icônes, aucune cellule sur l'accueil.
       expect(find.byType(ChiffresEsc), findsNothing);
       expect(find.text('Chiffres de mon église'), findsNothing);
-      expect(find.text('Nouveau culte'), findsOneWidget);
+      for (final action in [
+        'Nouveau membre',
+        'Publier',
+        'Radar',
+        'Actes',
+        'Membres',
+      ]) {
+        expect(find.text(action), findsOneWidget, reason: action);
+      }
+      expect(find.text('Nouveau culte'), findsNothing);
+      expect(find.text('Cartes'), findsNothing);
     });
   });
 

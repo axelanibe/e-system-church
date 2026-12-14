@@ -9,7 +9,8 @@ import '../utils/periodes.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/menu_esc.dart';
 import 'abonnement_screen.dart';
-import 'annexes_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import 'rattachements_screen.dart';
 import 'cultes_screen.dart';
 import 'finances_screen.dart';
 import 'mon_eglise_screen.dart';
@@ -26,6 +27,7 @@ class ElementNotification {
   final String sousTitre;
   final int poids;
   final Widget Function() ecran;
+  final String? rattachementId;
 
   const ElementNotification({
     required this.icone,
@@ -33,6 +35,7 @@ class ElementNotification {
     required this.sousTitre,
     this.poids = 1,
     required this.ecran,
+    this.rattachementId,
   });
 }
 
@@ -106,9 +109,12 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
               if (r.status == 'en_attente')
                 ElementNotification(
                   icone: 'network',
-                  titre: 'Rattachement de ${r.egliseNom}',
-                  sousTitre: '${r.egliseCode}, demande en attente de décision.',
-                  ecran: () => const AnnexesScreen(),
+                  titre: 'Demande de tutelle de ${r.egliseNom}',
+                  sousTitre:
+                      '${r.egliseCode}, ${r.origineLabel}. '
+                      '${r.transfertResume}',
+                  ecran: () => const RattachementsScreen(),
+                  rattachementId: r.id,
                 ),
           ];
         }),
@@ -293,11 +299,47 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
     setState(() => _future = chargerNotifications(context.read<AppState>()));
   }
 
+  final Set<String> _decisionsEnCours = {};
+
+  Future<void> _deciderTutelle(
+    ElementNotification element,
+    bool accepter,
+  ) async {
+    final id = element.rattachementId;
+    if (id == null || _decisionsEnCours.contains(id)) return;
+    setState(() => _decisionsEnCours.add(id));
+    try {
+      await context.read<AppState>().api.decideRattachement(
+            id,
+            accept: accepter,
+          );
+      if (!mounted) return;
+      showSuccess(
+        context,
+        accepter
+            ? 'Tutelle acceptée. Le même compte église est gardé.'
+            : 'Demande refusée. L’église reste autonome.',
+      );
+      _rafraichir();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) {
+        setState(() => _decisionsEnCours.remove(id));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Notifications'),
+      ),
       body: FutureBuilder<List<ElementNotification>>(
         future: _future,
         builder: (context, snapshot) {
@@ -328,25 +370,101 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: [
-                GroupeMenuEsc(
-                  entrees: [
-                    for (final element in elements)
-                      EntreeMenuEsc(
-                        icone: element.icone,
-                        titre: element.titre,
-                        sousTitre: element.sousTitre,
-                        compteur: element.poids > 1 ? element.poids : null,
-                        onTap:
-                            () => Navigator.of(context)
-                                .push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => element.ecran(),
+                for (final element in elements)
+                  if (element.rattachementId != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              InkWell(
+                                onTap: () => Navigator.of(context)
+                                    .push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => element.ecran(),
+                                      ),
+                                    )
+                                    .then((_) => _rafraichir()),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      element.titre,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      element.sousTitre,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 14,
+                                        height: 1.35,
+                                        color: PaletteEsc.texteSecondaire,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: _decisionsEnCours.contains(
+                                            element.rattachementId,
+                                          )
+                                          ? null
+                                          : () =>
+                                              _deciderTutelle(element, false),
+                                      child: const Text('Refuser'),
+                                    ),
                                   ),
-                                )
-                                .then((_) => _rafraichir()),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: FilledButton(
+                                      onPressed: _decisionsEnCours.contains(
+                                            element.rattachementId,
+                                          )
+                                          ? null
+                                          : () =>
+                                              _deciderTutelle(element, true),
+                                      child: const Text('Accepter'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                  ],
-                ),
+                    )
+                  else
+                    GroupeMenuEsc(
+                      entrees: [
+                        EntreeMenuEsc(
+                          icone: element.icone,
+                          titre: element.titre,
+                          sousTitre: element.sousTitre,
+                          compteur: element.poids > 1 ? element.poids : null,
+                          onTap: () => Navigator.of(context)
+                              .push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => element.ecran(),
+                                ),
+                              )
+                              .then((_) => _rafraichir()),
+                        ),
+                      ],
+                    ),
               ],
             ),
           );
@@ -406,7 +524,7 @@ class _AnnoncesFideleScreenState extends State<_AnnoncesFideleScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(title: const Text('Annonces')),
+      appBar: const AppBarMaquette(title: Text('Annonces')),
       body: FutureBuilder<List<Announcement>>(
         future: _future,
         builder: (context, snapshot) {

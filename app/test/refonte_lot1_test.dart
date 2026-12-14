@@ -261,6 +261,7 @@ void main() {
         'Membres',
         'Cultes',
         'Finances',
+        'Bible',
         'Menu',
       ]) {
         expect(_onglet(libelle), findsOneWidget);
@@ -281,16 +282,18 @@ void main() {
       await tester.tap(_onglet('Menu'));
       await tester.pump(const Duration(milliseconds: 500));
       _sansHamburgerNiFlottant();
-      expect(find.text('Église mère'), findsWidgets);
+      expect(find.text('Église mère'), findsNothing);
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Gouvernance'), findsOneWidget);
       expect(find.text('À traiter'), findsNothing);
       expect(find.text('Messages admin'), findsNothing);
       expect(find.text('Serviteurs'), findsNothing);
       await tester.scrollUntilVisible(
-        find.text('Assistant ESC'),
+        find.text('Assistant'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Assistant ESC'), findsOneWidget);
+      expect(find.text('Assistant'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Mes annexes'),
         -300,
@@ -298,15 +301,10 @@ void main() {
       );
       expect(find.text('Mes annexes'), findsOneWidget);
       expect(find.text('Mon église mère'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Se déconnecter'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
       expect(find.text('Réglages'), findsOneWidget);
       expect(find.text('Mon abonnement'), findsOneWidget);
       expect(find.text('À propos'), findsNothing);
-      expect(find.text('Se déconnecter'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsNothing);
       await tester.pump(const Duration(seconds: 2));
       await _demonter(tester);
     });
@@ -323,13 +321,15 @@ void main() {
       await tester.tap(_onglet('Menu'));
       await tester.pump(const Duration(milliseconds: 500));
       _sansHamburgerNiFlottant();
-      expect(find.text('Annexe'), findsWidgets);
+      expect(find.text('Annexe'), findsNothing);
+      expect(find.text('Menu'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Mon église mère'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Mon église mère'), findsOneWidget);
+      expect(find.text('Lecture seule'), findsOneWidget);
       expect(find.text('Mes annexes'), findsNothing);
       expect(find.text('Changer d’église'), findsNothing);
       await tester.pump(const Duration(seconds: 2));
@@ -357,7 +357,7 @@ void main() {
       for (final libelle in [
         'Accueil',
         'Bible',
-        'Carte',
+        'Membre',
         'Clavardage',
         'Menu',
       ]) {
@@ -370,12 +370,7 @@ void main() {
       _sansHamburgerNiFlottant();
       expect(find.text('Assistant ESC'), findsOneWidget);
       expect(find.text('Prendre rendez-vous'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Notes'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Notes'), findsOneWidget);
+      expect(find.text('Notes'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('Se déconnecter'),
         300,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../screens/mes_eglises_screen.dart';
 import '../state/app_state.dart';
 import 'church_avatar.dart';
@@ -77,11 +76,6 @@ class SelecteurEgliseEnTete extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              const IconeLucide(
-                nom: 'chevron-down',
-                taille: 18,
-                couleur: PaletteAdmin.violet,
               ),
             ],
           ),

@@ -5,6 +5,7 @@ import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/models/rsvp.dart';
 import 'package:esystem_church/screens/activites_screen.dart';
 import 'package:esystem_church/screens/presences_screen.dart';
+import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -84,9 +85,7 @@ Future<void> _pomper(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-        ),
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -102,30 +101,23 @@ void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
   group('Écran Présences : section Confirmations par culte', () {
-    testWidgets('culte choisi : compteur et noms des confirmés',
-        (tester) async {
+    testWidgets('culte choisi : compteur et noms des confirmés', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteRsvp]);
       api.definirRsvpCulte(_culteRsvp.id, _confirmes);
       await _pomper(tester, const PresencesScreen(), api);
       expect(find.text('Présences'), findsOneWidget);
       // Sans culte choisi, pas de section Confirmations.
-      expect(
-        find.text('Confirmations « Je serai présent »'),
-        findsNothing,
-      );
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      expect(find.text('Confirmations « Je serai présent »'), findsNothing);
+      await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.textContaining('Culte RSVP EXEMPLE'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        find.text('Confirmations « Je serai présent »'),
-        findsOneWidget,
-      );
+      expect(find.text('Confirmations « Je serai présent »'), findsOneWidget);
       expect(find.text('2 membres confirmés'), findsOneWidget);
-      await tester.tap(find.text('Confirmations « Je serai présent »'));
-      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Membre RSVP A'), findsOneWidget);
       expect(find.text('M-RSVP-A01'), findsOneWidget);
       expect(find.text('Membre RSVP B'), findsOneWidget);
@@ -133,27 +125,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('culte sans confirmation : état vide explicite',
-        (tester) async {
+    testWidgets('culte sans confirmation : état vide explicite', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteRsvp]);
       await _pomper(tester, const PresencesScreen(), api);
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.textContaining('Culte RSVP EXEMPLE'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        find.text('Aucune confirmation pour ce culte.'),
-        findsOneWidget,
-      );
+      expect(find.text('Aucune confirmation pour ce culte.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('Écran Activités : dialogue Confirmations', () {
-    testWidgets('bouton Confirmations : compteur et noms des confirmés',
-        (tester) async {
+    testWidgets('bouton Confirmations : compteur et noms des confirmés', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirActivites([_activiteRsvp]);
       api.definirRsvpActivite(_activiteRsvp.id, _confirmes);
@@ -165,14 +156,13 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byKey(const Key('activite-trois-points')));
-      for (var i = 0; i < 10; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.text('Confirmations').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        find.text('Confirmations — Sortie RSVP EXEMPLE'),
-        findsOneWidget,
-      );
+      expect(find.text('Confirmations — Sortie RSVP EXEMPLE'), findsOneWidget);
       expect(find.text('2 membres confirmés :'), findsOneWidget);
       expect(find.text('Membre RSVP A'), findsOneWidget);
       expect(find.text('M-RSVP-A01'), findsOneWidget);
@@ -181,15 +171,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       // La sortie du dialogue prend plus de 500 ms en temps simulé.
       await tester.pump(const Duration(seconds: 1));
-      expect(
-        find.text('Confirmations — Sortie RSVP EXEMPLE'),
-        findsNothing,
-      );
+      expect(find.text('Confirmations — Sortie RSVP EXEMPLE'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('activité sans confirmation : état vide explicite',
-        (tester) async {
+    testWidgets('activité sans confirmation : état vide explicite', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirActivites([_activiteRsvp]);
       await _pomper(tester, const ActivitesScreen(), api);
@@ -199,14 +187,13 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byKey(const Key('activite-trois-points')));
-      for (var i = 0; i < 10; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.text('Confirmations').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        find.text('Aucune confirmation pour le moment.'),
-        findsOneWidget,
-      );
+      expect(find.text('Aucune confirmation pour le moment.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

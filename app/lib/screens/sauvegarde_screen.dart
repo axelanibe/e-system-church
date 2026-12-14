@@ -7,6 +7,7 @@ import '../models/confiance.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// T11 — Sauvegardes : paramètres (fréquence, heure), création manuelle,
 /// liste des sauvegardes chiffrées et restauration avec confirmation.
@@ -205,7 +206,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sauvegardes')),
+      appBar: const AppBarMaquette(title: Text('Sauvegardes')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(

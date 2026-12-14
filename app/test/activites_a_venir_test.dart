@@ -188,7 +188,7 @@ void main() {
       final api = await _connecter(tester);
       api.definirActivites([_activitePubliee, _activiteBrouillon]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Activités à venir'), findsOneWidget);
+      expect(find.text('Activités'), findsOneWidget);
       expect(find.text('Sortie jeunesse EXEMPLE'), findsOneWidget);
       // Le lieu s'affiche dans la même ligne que la date : on cherche
       // la ligne complète plutôt que le lieu seul.
@@ -202,7 +202,7 @@ void main() {
       final api = await _connecter(tester);
       api.definirActivites([_activiteBrouillon]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Activités à venir'), findsOneWidget);
+      expect(find.text('Activités'), findsOneWidget);
       expect(find.text('Aucune activité à venir.'), findsOneWidget);
       expect(find.text('Sortie jeunesse EXEMPLE'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -263,7 +263,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byKey(const Key('activite-trois-points')));
-      for (var i = 0; i < 10; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.text('Publier').last);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
@@ -463,17 +465,24 @@ void main() {
         api.definirActivites([_activitePubliee]);
         await _pomper(tester, const FideleHomeScreen(), api);
         expect(find.text('Sortie jeunesse EXEMPLE'), findsOneWidget);
-        final bouton = tester.widget<OutlinedButton>(
-          find.widgetWithText(OutlinedButton, 'Je serai présent'),
+        final bouton = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Je serai présent'),
         );
         expect(bouton.onPressed, isNotNull);
-        await tester.ensureVisible(find.text('Je serai présent'));
+        await tester.scrollUntilVisible(
+          find.text('Je serai présent'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('Je serai présent'));
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Présence confirmée'), findsOneWidget);
         expect(find.text('Annuler'), findsOneWidget);
         expect(find.text('Je serai présent'), findsNothing);
+        await tester.ensureVisible(find.text('Annuler'));
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('Annuler'));
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pump(const Duration(milliseconds: 500));

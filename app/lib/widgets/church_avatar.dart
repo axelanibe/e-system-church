@@ -49,8 +49,8 @@ class ChurchAvatar extends StatelessWidget {
   /// 9,1:1, c'est le meilleur des deux.
   static Color texteSur(Color fond) =>
       _contraste(fond, Colors.white) >= _contraste(fond, PaletteAdmin.violet)
-          ? Colors.white
-          : PaletteAdmin.violet;
+      ? Colors.white
+      : PaletteAdmin.violet;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +99,61 @@ class ChurchAvatar extends StatelessWidget {
           color: texteSur(fond),
           fontWeight: FontWeight.bold,
           fontSize: radius * 0.8,
+        ),
+      ),
+    );
+  }
+}
+
+/// Logo église d'en-tête, maquette exacte. Carré arrondi 38,
+/// rayon 10, image en contain sur fond transparent, aucun
+/// recadrage. Sans logo, initiales blanches sur bleu.
+class LogoEgliseEntete extends StatelessWidget {
+  final Church? church;
+  final double taille;
+
+  const LogoEgliseEntete({super.key, required this.church, this.taille = 38});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = church;
+    final economique =
+        context.watch<PreferencesLocales?>()?.modeEconomique ?? false;
+    final logoUrl = c?.logoUrl;
+    if (c != null && logoUrl != null && logoUrl.isNotEmpty && !economique) {
+      final baseUrl = context.read<AppState>().apiBaseUrl;
+      final fullUrl = logoUrl.startsWith('http') ? logoUrl : '$baseUrl$logoUrl';
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.network(
+          fullUrl,
+          width: taille,
+          height: taille,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => _initiales(c),
+        ),
+      );
+    }
+    return _initiales(c);
+  }
+
+  Widget _initiales(Church? c) {
+    return Container(
+      width: taille,
+      height: taille,
+      decoration: BoxDecoration(
+        color: c?.couleur ?? PaletteEsc.bleu,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(
+        child: Text(
+          c?.initiales ?? 'ESC',
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: PaletteEsc.blanc,
+          ),
         ),
       ),
     );

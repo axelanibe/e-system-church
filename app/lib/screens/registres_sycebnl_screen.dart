@@ -8,6 +8,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Écran « Registres SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
 /// quatre onglets pour saisir et gérer les registres qui rendent les
@@ -21,12 +22,12 @@ class RegistresSycebnlScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
-      child: DefaultTabController(
+      child: const DefaultTabController(
         length: 4,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Registres SYCEBNL'),
-            bottom: const TabBar(
+          appBar: AppBarMaquette(
+            title: Text('Registres SYCEBNL'),
+            bottom: TabBar(
               isScrollable: true,
               tabs: [
                 Tab(text: 'Immobilisations'),
@@ -36,7 +37,7 @@ class RegistresSycebnlScreen extends StatelessWidget {
               ],
             ),
           ),
-          body: const TabBarView(
+          body: TabBarView(
             children: [
               _OngletImmobilisations(),
               _OngletDettes(),

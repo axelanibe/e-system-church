@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../models/cultes.dart';
 import '../utils/format.dart';
 import '../widgets/compte_rebours.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Détail du culte (refonte validée le 24 novembre 2026) : date,
 /// heure, lieu, orateur, compte à rebours calculé en direct depuis
@@ -18,7 +19,7 @@ class CulteDetailFideleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = culte.date;
     return Scaffold(
-      appBar: AppBar(title: const Text('Détail du culte')),
+      appBar: const AppBarMaquette(title: Text('Détail du culte')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),

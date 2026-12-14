@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mode de l'écran : réinitialisation (lien « mot de passe oublié ») ou
 /// initialisation (lien d'invitation de l'admin).
@@ -88,7 +89,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         ? 'Initialiser mon mot de passe'
         : 'Réinitialiser mon mot de passe';
     return Scaffold(
-      appBar: AppBar(title: Text(titre)),
+      appBar: AppBarMaquette(title: Text(titre)),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

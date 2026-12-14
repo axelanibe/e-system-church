@@ -122,7 +122,7 @@ class _GroupeMenuEscState extends State<GroupeMenuEsc> {
                   children: [
                     const SizedBox(width: 20),
                     IconeLucide(
-                      nom: _tout ? 'chevron-up' : 'chevron-down',
+                      nom: _tout ? 'minus' : 'plus',
                       taille: 20,
                       couleur: PaletteEsc.texteSecondaire,
                     ),
@@ -449,14 +449,6 @@ class CarteEnteteMenu extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 8),
-                  const IconeLucide(
-                    nom: 'chevron-right',
-                    taille: 20,
-                    couleur: PaletteEsc.texteSecondaire,
-                  ),
-                ],
               ],
             ),
           ),

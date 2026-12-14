@@ -19,7 +19,7 @@ class _EtatFaux extends AppState {
 }
 
 void main() {
-  testWidgets('Finances aérées, segments courts, filtres en feuille', (
+  testWidgets('Finances aérées, segments courts, filtres déroulants', (
     tester,
   ) async {
     final api = FauxApiService();
@@ -48,14 +48,15 @@ void main() {
       final rect = tester.getRect(find.text(libelle).first);
       expect(rect.right, lessThanOrEqualTo(390), reason: libelle);
     }
-    expect(find.text('Tous types'), findsNothing);
+    expect(find.text('Type'), findsOneWidget);
+    expect(find.text('Mois / Année'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
     expect(find.byTooltip('Ajouter'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
-    await tester.tap(find.byTooltip('Filtres'));
+    await tester.tap(find.text('Type'));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Tous types'), findsOneWidget);
-    expect(find.text('Tous statuts'), findsOneWidget);
-    expect(find.text('Appliquer'), findsOneWidget);
+    expect(find.text('Rechercher un type'), findsOneWidget);
+    expect(find.text('Dîme'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -5,9 +5,11 @@ import 'package:esystem_church/models/fidele.dart';
 import 'package:esystem_church/screens/annexes_screen.dart';
 import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/widgets/app_bottom_bar.dart';
 import 'package:esystem_church/widgets/common_widgets.dart';
@@ -233,7 +235,7 @@ void main() {
       expect(find.text('Église Test'), findsOneWidget);
       expect(find.text('Code église · ESC-TEST'), findsOneWidget);
       expect(find.text('Église mère'), findsOneWidget);
-      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Membre'), findsWidgets);
       expect(find.text('QR'), findsOneWidget);
     });
 
@@ -283,7 +285,7 @@ void main() {
           value: _EtatFaux(FauxApiService()),
           child: MaterialApp(
             theme: AppTheme.theme,
-            home: const Scaffold(body: MenuAdminScreen()),
+            home: const Scaffold(body: MaquetteMenu()),
           ),
         ),
       );
@@ -298,17 +300,20 @@ void main() {
       // la cloche de l'en-tête suffit.
       // Lot 1 : groupes Gouvernance, Vie de l’église,
       // Mon espace, Bible dans les onglets.
-      expect(find.text('Mon église'), findsOneWidget);
-      // Groupe et entrée Gouvernance portent le même nom.
-      expect(find.text('Gouvernance'), findsNWidgets(2));
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Gouvernance'), findsOneWidget);
       expect(find.text('Bible'), findsNothing);
+      expect(find.text('Se déconnecter'), findsNothing);
       for (final label in [
+        'Conseil',
         'Mes annexes',
+        'Patrimoine',
         'Vie de l’église',
-        'Mon espace',
+        'Compte',
+        'Assistant',
         'Réglages',
         'Mon abonnement',
-        'Se déconnecter',
       ]) {
         expect(find.text(label), findsOneWidget);
       }
@@ -354,7 +359,7 @@ void main() {
           value: _EtatFaux(api),
           child: MaterialApp(
             theme: AppTheme.theme,
-            home: const Scaffold(body: MenuAdminScreen()),
+            home: const Scaffold(body: MaquetteMenu()),
           ),
         ),
       );
@@ -366,7 +371,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byType(typeEcran), findsOneWidget);
         // Retour à l’accueil pour rouvrir le tiroir.
-        await tester.pageBack();
+        await tester.tap(find.text('Retour').last);
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
       }

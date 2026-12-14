@@ -38,6 +38,7 @@ class BoutonRondGris extends StatelessWidget {
   final VoidCallback? onPressed;
   final int compteur;
   final double tailleIcone;
+  final String? libelle;
 
   const BoutonRondGris({
     super.key,
@@ -46,6 +47,7 @@ class BoutonRondGris extends StatelessWidget {
     required this.onPressed,
     this.compteur = 0,
     this.tailleIcone = 22,
+    this.libelle,
   });
 
   @override
@@ -57,20 +59,42 @@ class BoutonRondGris extends StatelessWidget {
           message: tooltip,
           child: Material(
             color: PaletteEsc.boutonSecondaire,
-            shape: const CircleBorder(),
+            shape: libelle == null
+                ? const CircleBorder()
+                : RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onPressed,
               child: Container(
-                width: 48,
-                height: 48,
+                constraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 44,
+                  maxHeight: 44,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: libelle == null ? 0 : 14,
+                ),
                 color: Colors.transparent,
                 child: Center(
-                  child: IconeLucide(
-                    nom: icone,
-                    taille: tailleIcone,
-                    couleur: PaletteEsc.texte,
-                  ),
+                  widthFactor: 1,
+                  child: libelle == null
+                      ? IconeLucide(
+                          nom: icone,
+                          taille: tailleIcone,
+                          couleur: PaletteEsc.texte,
+                        )
+                      : Text(
+                          libelle!,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -86,6 +110,7 @@ class BoutonRondGris extends StatelessWidget {
               decoration: BoxDecoration(
                 color: PaletteEsc.bleu,
                 borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: PaletteEsc.blanc, width: 2),
               ),
               child: Text(
                 texteCompteurBadge(compteur),
@@ -238,6 +263,62 @@ class BoutonPointsSecondaire extends StatelessWidget {
   }
 }
 
+/// Une seule icône Imprimer par écran, bleue pleine, en en-tête
+/// à droite. Touche 44, icône 22, maquette exacte.
+class BoutonImprimer extends StatelessWidget {
+  final VoidCallback? onPressed;
+
+  const BoutonImprimer({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Imprimer',
+      child: Semantics(
+        button: true,
+        label: 'Imprimer',
+        child: Material(
+          color: PaletteEsc.bleu,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: const SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: IconeLucide(
+                  nom: 'printer',
+                  taille: 22,
+                  couleur: PaletteEsc.blanc,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Petit Enregistrer aligné à côté d'Imprimer, même contenant
+/// d'en-tête, gris. Touche 44, icône 22. Aucun gros bouton
+/// enregistrer séparé sur les listes et détails.
+class BoutonEnregistrerPetit extends StatelessWidget {
+  final VoidCallback? onPressed;
+
+  const BoutonEnregistrerPetit({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return BoutonRondGris(
+      icone: 'save',
+      tooltip: 'Enregistrer',
+      onPressed: onPressed,
+    );
+  }
+}
+
 /// Une seule action principale bleue, en bas, pour terminer.
 class BoutonPrincipalBas extends StatelessWidget {
   final String label;
@@ -265,11 +346,15 @@ class BoutonPrincipalBas extends StatelessWidget {
   }
 }
 
-/// En-tête des coquilles, lot 1. Fond blanc, nom entier sur une ligne
-/// à gauche, scan et messagerie admin, cloche, recherche pilule grise
-/// pleine largeur, marges de 20 px. Aucun hamburger.
+/// En-tête des coquilles, maquette exacte, fixe au dessus du
+/// contenu défilant. Logo église 38, nom entier 15 gras, sous
+/// ligne commune et code 12, boutons ronds touche 44 icône 22,
+/// rendez-vous et cloche, recherche 44 rayon 14. Marges 14,
+/// bordure fine en bas. Aucun hamburger.
 class EnTeteEsc extends StatelessWidget {
   final String nom;
+  final String? sousTitre;
+  final Widget? logo;
 
   /// Messagerie en en-tête, admin seulement. Le membre a
   /// l'onglet Clavardage, aucune seconde porte ici.
@@ -289,6 +374,8 @@ class EnTeteEsc extends StatelessWidget {
   const EnTeteEsc({
     super.key,
     required this.nom,
+    this.sousTitre,
+    this.logo,
     this.onMessagerie,
     this.onScan,
     this.onRendezVous,
@@ -303,35 +390,58 @@ class EnTeteEsc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: PaletteEsc.blanc,
+      decoration: const BoxDecoration(
+        color: PaletteEsc.blanc,
+        border: Border(bottom: BorderSide(color: PaletteEsc.ligne)),
+      ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
+                  if (logo != null) ...[logo!, const SizedBox(width: 9)],
                   Expanded(
-                    child: NomUneLigne(
-                      texte: nom,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        NomUneLigne(
+                          texte: nom,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            height: 1.12,
+                            fontWeight: FontWeight.bold,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        if (sousTitre != null && sousTitre!.isNotEmpty)
+                          Text(
+                            sousTitre!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              height: 1.18,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 7),
                   if (onScan != null) ...[
                     BoutonRondGris(
                       icone: 'scan-line',
                       tooltip: 'Scanner',
                       onPressed: onScan,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                   ],
                   if (onMessagerie != null) ...[
                     BoutonRondGris(
@@ -340,7 +450,7 @@ class EnTeteEsc extends StatelessWidget {
                       compteur: messagesNonLus,
                       onPressed: onMessagerie,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                   ],
                   if (onRendezVous != null) ...[
                     BoutonRondGris(
@@ -349,7 +459,7 @@ class EnTeteEsc extends StatelessWidget {
                       compteur: rendezVousEnAttente,
                       onPressed: onRendezVous,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                   ],
                   BoutonRondGris(
                     icone: 'bell',
@@ -359,24 +469,24 @@ class EnTeteEsc extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Material(
                 color: PaletteEsc.surface,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(14),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onRecherche,
                   child: SizedBox(
-                    height: 48,
+                    height: 44,
                     child: Row(
                       children: [
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 13),
                         const IconeLucide(
                           nom: 'search',
-                          taille: 20,
+                          taille: 22,
                           couleur: PaletteEsc.texteSecondaire,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             hintRecherche,
@@ -384,12 +494,12 @@ class EnTeteEsc extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 16,
+                              fontSize: 15,
                               color: PaletteEsc.texteSecondaire,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 13),
                       ],
                     ),
                   ),

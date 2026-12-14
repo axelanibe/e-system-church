@@ -247,7 +247,7 @@ void main() {
     ) async {
       await _pomperAccueil(tester);
       expect(_onglet('Messagerie'), findsNothing);
-      await tester.tap(find.byTooltip('Messagerie'));
+      await tester.tap(find.bySemanticsLabel(RegExp(r'^Messagerie')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
@@ -287,10 +287,14 @@ void main() {
       expect(find.byTooltip('Nouveau message'), findsOneWidget);
       expect(find.text('Non lues'), findsOneWidget);
       expect(find.text('Nouvelle conversation'), findsWidgets);
-      final chip = tester.widget<ChoiceChip>(find.byType(ChoiceChip).first);
-      expect(chip.selected, isTrue);
-      // Lot 6 : filtre actif gris, aucun liseré coloré.
-      expect(chip.selectedColor, PaletteEsc.boutonSecondaire);
+      // Lot 4 maquette exacte : filtre actif bleu, texte blanc,
+      // disposition messagerie de référence.
+      final puce = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('Toutes'), matching: find.byType(Material))
+            .first,
+      );
+      expect(puce.color, PaletteEsc.bleu);
       expect(_lisereOr(PaletteAdmin.or), findsNothing);
       expect(tester.takeException(), isNull);
     });

@@ -5,7 +5,8 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
-import '../widgets/app_bottom_bar.dart';
+import '../maquette/composants.dart';
+import '../maquette/tokens.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import 'liste_notifications_screen.dart';
@@ -74,8 +75,11 @@ class _FideleShellState extends State<FideleShell> {
     try {
       final rdv = await api.getMesRendezVous();
       if (!mounted) return;
-      setState(() => _rendezVousEnAttente =
-          rdv.where((r) => r.statut == 'en_attente').length);
+      setState(
+        () =>
+            _rendezVousEnAttente =
+                rdv.where((r) => r.statut == 'en_attente').length,
+      );
     } catch (_) {
       // Sans rendez-vous lisibles, pas de pastille.
     }
@@ -116,11 +120,11 @@ class _FideleShellState extends State<FideleShell> {
       NavigationDestination(
         icon: IconeLucide(nom: 'id-card', taille: 24),
         selectedIcon: IconeLucide(nom: 'id-card', taille: 24),
-        label: 'Carte',
+        label: 'Membre',
       ),
       NavigationDestination(
-        icon: IconeLucide(nom: 'message-circle', taille: 24),
-        selectedIcon: IconeLucide(nom: 'message-circle', taille: 24),
+        icon: IconeLucide(nom: 'messenger', taille: 22),
+        selectedIcon: IconeLucide(nom: 'messenger', taille: 22),
         label: 'Clavardage',
       ),
       NavigationDestination(
@@ -142,12 +146,18 @@ class _FideleShellState extends State<FideleShell> {
       ),
     };
 
-    final nom = state.user?.fullName ?? state.church?.nomAffiche ?? 'e-System Church';
+    final nom = state.user?.fullName ?? 'Membre';
+    final eglise = state.church;
+    final sousTitre = [
+      if ((eglise?.commune ?? eglise?.city ?? '').isNotEmpty)
+        eglise?.commune ?? eglise?.city,
+      if ((eglise?.code ?? '').isNotEmpty) eglise?.code,
+    ].join(' · ');
 
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
-        extendBody: true,
+        extendBody: false,
         backgroundColor: PaletteEsc.blanc,
         body: Row(
           children: [
@@ -169,7 +179,9 @@ class _FideleShellState extends State<FideleShell> {
               child: Column(
                 children: [
                   EnTeteEsc(
-                    nom: nom,
+                    nom: eglise?.nomAffiche ?? 'e-System Church',
+                    sousTitre: sousTitre.isEmpty ? null : sousTitre,
+                    logo: const MaquetteLogo(taille: 40),
                     notificationsNonLues: _notifications,
                     onNotifications:
                         () => _ouvrir(const ListeNotificationsScreen()),
@@ -187,12 +199,27 @@ class _FideleShellState extends State<FideleShell> {
         bottomNavigationBar:
             wide
                 ? null
-                : BarreDuBas(
-                  destinations: destinations,
-                  badges: [null, null, null, _messagesNonLus, null],
-                  selectedIndex: courant,
-                  onDestinationSelected: _aller,
-                  avatarMenu: AvatarMenuBarre(nom: nom),
+                : ColoredBox(
+                  color: MaquetteTokens.blanc,
+                  child: MaquettePilule(
+                    onglets: [
+                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                      const MaquetteOnglet(
+                        icone: 'book-open',
+                        libelle: 'Bible',
+                      ),
+                      const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
+                      MaquetteOnglet(
+                        icone: 'messenger',
+                        libelle: 'Clavardage',
+                        badge: _messagesNonLus,
+                      ),
+                    ],
+                    indexActif: courant,
+                    onTap: _aller,
+                    avatarNom: nom,
+                    avatarPhotoUrl: state.user?.photoUrl,
+                  ),
                 ),
       ),
     );

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
+import '../models/corrections.dart';
 import '../models/frequentation.dart';
 import '../models/member.dart';
 import '../models/membres_complement.dart';
@@ -9,11 +11,12 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
 import 'member_form_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Fiche membre, lot 3. Liste plate, marges de 20 px, départements
 /// en pastilles, ajout à un département depuis la fiche, carte du
@@ -90,20 +93,71 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
     }
   }
 
-  Future<void> _deleteMember() async {
-    final confirme = await confirmDelete(
+  /// Lot 8 : corriger une erreur de fiche, motif obligatoire,
+  /// avant après dans l'historique admin.
+  Future<void> _corrigerErreur() async {
+    final fait = await ouvrirCorrectionErreur(
       context,
-      'Supprimer définitivement le membre « ${_member.fullName} » (${_member.matricule}) ?',
+      entite: EntiteCorrection.membre,
+      id: _member.id,
+      titre: 'Corriger le membre',
+      champs: [
+        ChampCorrection(
+          cle: 'full_name',
+          label: 'Nom',
+          valeur: _member.fullName,
+        ),
+        ChampCorrection(
+          cle: 'phone',
+          label: 'Téléphone',
+          valeur: _member.phone ?? '',
+        ),
+        ChampCorrection(
+          cle: 'email',
+          label: 'Courriel',
+          valeur: _member.email ?? '',
+        ),
+        ChampCorrection(
+          cle: 'birth_date',
+          label: 'Date de naissance, AAAA-MM-JJ',
+          valeur: _member.birthDate ?? '',
+        ),
+        ChampCorrection(
+          cle: 'department',
+          label: 'Département',
+          valeur: _member.department ?? '',
+        ),
+        ChampCorrection(
+          cle: 'fonction',
+          label: 'Fonction',
+          valeur: _member.fonction ?? '',
+        ),
+        ChampCorrection(
+          cle: 'cell_group',
+          label: 'Cellule',
+          valeur: _member.cellGroup ?? '',
+        ),
+      ],
     );
-    if (!confirme || !mounted) return;
-    try {
-      await context.read<AppState>().api.deleteMember(_member.id);
-      if (!mounted) return;
-      showSuccess(context, 'Membre supprimé.');
-      Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) showApiError(context, e);
+    if (fait && mounted) {
+      await _reloadMember();
+      _refresh();
     }
+  }
+
+  /// Lot 8 : suppression avec motif et confirmation obligatoires.
+  Future<void> _deleteMember() async {
+    final fait = await ouvrirSuppressionCorrection(
+      context,
+      entite: EntiteCorrection.membre,
+      id: _member.id,
+      titre: 'Supprimer le membre',
+      message:
+          'Supprimer définitivement le membre « ${_member.fullName} » '
+          '(${_member.matricule}) ? Son historique de correction reste '
+          'visible par l’admin.',
+    );
+    if (fait && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _changerStatut() async {
@@ -280,19 +334,20 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
       titre: 'Ajouter à un département',
       builder: (sheetContext) {
         if (vues.isEmpty) {
-          return const EtatVideEsc(
+          return const EtatVideMaquette(
             message: 'Ce membre est déjà dans tous les départements.',
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final vue in vues)
-              LignePlateEsc(
+        return ListeMaquette(
+          bas: 0,
+          enfants: [
+            for (var i = 0; i < vues.length; i++)
+              LigneMaquette(
                 icone: 'users-round',
-                titre: vue.nom,
-                sousTitre: vue.pole,
-                onTap: () => Navigator.of(sheetContext).pop(vue),
+                titre: vues[i].nom,
+                sousTitre: vues[i].pole,
+                separateur: i < vues.length - 1,
+                onTap: () => Navigator.of(sheetContext).pop(vues[i]),
               ),
           ],
         );
@@ -325,11 +380,245 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
     return formatDate(DateTime.tryParse(iso));
   }
 
-  Widget _ligneInfo(String libelle, String? valeur) {
+  Widget _kv(String libelle, String? valeur, {bool premier = false}) {
     final texte = (valeur ?? '').trim();
-    return LignePlateEsc(
-      titre: libelle,
-      sousTitre: texte.isEmpty ? 'Non renseigné' : texte,
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: premier
+          ? null
+          : const BoxDecoration(
+              border: Border(top: BorderSide(color: PaletteEsc.ligne)),
+            ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              libelle,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14.5,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              texte,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: PaletteEsc.texte,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _carteInfos(List<({String libelle, String? valeur})> lignes) {
+    final visibles = lignes
+        .where((l) => (l.valeur ?? '').trim().isNotEmpty && l.valeur != '—')
+        .toList();
+    if (visibles.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < visibles.length; i++)
+            _kv(visibles[i].libelle, visibles[i].valeur, premier: i == 0),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatarFiche() {
+    final photo = _member.photoUrl?.trim() ?? '';
+    Widget initiales() => Center(
+      child: Text(
+        initialesMembre(_member.fullName),
+        maxLines: 1,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 23,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.bleu,
+        ),
+      ),
+    );
+    return Semantics(
+      image: photo.isNotEmpty,
+      label: photo.isNotEmpty ? 'Photo de ${_member.fullName}' : null,
+      child: Container(
+        width: 72,
+        height: 72,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: photo.isEmpty
+            ? initiales()
+            : Image.network(
+                photo,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => initiales(),
+              ),
+      ),
+    );
+  }
+
+  Widget _teteFiche() {
+    final fonction = _member.fonction?.trim() ?? '';
+    final montrerFonction = fonction.isNotEmpty && fonction != 'Aucun';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          _avatarFiche(),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  _member.fullName,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.18,
+                    height: 1.25,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                if (montrerFonction)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      fonction,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        height: 1.3,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _boutonModifier() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: PaletteEsc.bleu,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _modifier,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconeLucide(
+                  nom: 'pencil',
+                  taille: 22,
+                  couleur: PaletteEsc.blanc,
+                ),
+                SizedBox(width: 10),
+                Text(
+                  'Modifier',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.blanc,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pastille(String libelle, {VoidCallback? onTap, bool action = false}) {
+    final contenu = Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (action) ...[
+            const IconeLucide(
+              nom: 'plus',
+              taille: 18,
+              couleur: PaletteEsc.bleu,
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              libelle,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: action ? PaletteEsc.bleu : PaletteEsc.texte,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Material(
+      color: PaletteEsc.surface,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? contenu : InkWell(onTap: onTap, child: contenu),
+    );
+  }
+
+  Widget _cartePastilles(List<String> noms, {Widget? action}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final nom in noms) _pastille(nom),
+          if (action != null) action,
+        ],
+      ),
     );
   }
 
@@ -341,68 +630,109 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             ? '$codeEglise:${_member.matricule}'
             : _member.matricule;
     if (widget.carteSeule) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: _carteVisuelle(qrData),
+      return ColoredBox(
+        color: PaletteEsc.surface,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: _carteVisuelle(qrData),
+            ),
           ),
         ),
       );
     }
+    // Fiche modifiable par l'admin de son église seulement.
+    // Le membre modifie son profil personnel dans ses réglages.
+    // Isolation église côté serveur, church_id de session.
+    final etat = context.watch<AppState>();
     final peutModifier =
-        !widget.lectureSeule && !context.watch<AppState>().lectureSeule;
+        !widget.lectureSeule && !etat.lectureSeule && etat.isAdmin;
+    final eglise = etat.church;
+    final lieuEglise = (eglise?.commune ?? eglise?.city ?? '').trim();
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
-      appBar: AppBar(
-        title: NomUneLigne(
-          texte: _member.fullName,
-          style: const TextStyle(
+      backgroundColor: PaletteEsc.surface,
+      appBar: AppBarMaquette(
+        backgroundColor: PaletteEsc.blanc,
+        foregroundColor: PaletteEsc.texte,
+        title: const Text(
+          'Fiche membre',
+          maxLines: 1,
+          style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.18,
             color: PaletteEsc.texte,
           ),
         ),
         actions: [
           if (peutModifier)
             Padding(
-              padding: const EdgeInsets.only(right: 20),
+              padding: const EdgeInsets.only(right: 12),
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
-                icon: const IgnorePointer(
-                  child: BoutonPointsSecondaire(onPressed: null),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 44,
+                ),
+                icon: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: PaletteEsc.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: IconeLucide(
+                      nom: 'more-horizontal',
+                      taille: 22,
+                      couleur: PaletteEsc.texte,
+                    ),
+                  ),
                 ),
                 onSelected: (choix) {
                   switch (choix) {
+                    case choixCorrigerErreur:
+                      _corrigerErreur();
+                    case choixHistoriqueCorrection:
+                      ouvrirHistoriqueCorrection(
+                        context,
+                        entite: EntiteCorrection.membre,
+                        id: _member.id,
+                        titre: 'Historique du membre',
+                      );
+                    case choixSupprimerErreur:
+                      _deleteMember();
                     case 'statut':
                       _changerStatut();
                     case 'bapteme':
                       _ajouterBapteme();
                     case 'dates':
                       _modifierDatesParcours();
-                    case 'supprimer':
-                      _deleteMember();
                   }
                 },
                 itemBuilder:
-                    (context) => const [
-                      PopupMenuItem(
+                    (context) => [
+                      ...itemsCorrectionMenu(
+                        admin: context.read<AppState>().isAdmin,
+                      ),
+                      const PopupMenuItem(
                         value: 'statut',
+                        height: 44,
                         child: Text('Changer de statut'),
                       ),
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'bapteme',
+                        height: 44,
                         child: Text('Ajouter un baptême'),
                       ),
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'dates',
+                        height: 44,
                         child: Text('Modifier les dates du parcours'),
-                      ),
-                      PopupMenuItem(
-                        value: 'supprimer',
-                        child: Text('Supprimer le membre'),
                       ),
                     ],
               ),
@@ -410,87 +740,74 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
-          Row(
-            children: [
-              AvatarMembreEsc(membre: _member, rayon: 32),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    NomUneLigne(
-                      texte: _member.fullName,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
+          _teteFiche(),
+          if (peutModifier) _boutonModifier(),
+          ListeMaquette(
+            enfants: [
+              LigneMaquette(
+                icone: 'id-card',
+                titre: 'Membre',
+                separateur: false,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder:
+                          (_) => Scaffold(
+                            backgroundColor: PaletteEsc.surface,
+                            appBar: const AppBarMaquette(
+                              backgroundColor: PaletteEsc.blanc,
+                              foregroundColor: PaletteEsc.texte,
+                              title: Text(
+                                'Carte du membre',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: PaletteEsc.texte,
+                                ),
+                              ),
+                            ),
+                            body: MemberDetailScreen(
+                              member: _member,
+                              lectureSeule: true,
+                              carteSeule: true,
+                            ),
+                          ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        _member.fonctionAffichee,
-                        _member.statutAffiche,
-                        _member.matricule,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          LignePlateEsc(
-            icone: 'id-card',
-            titre: 'Carte du membre',
-            sousTitre: 'Voir la carte et son code QR',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder:
-                      (_) => Scaffold(
-                        backgroundColor: PaletteEsc.blanc,
-                        appBar: AppBar(title: const Text('Carte du membre')),
-                        body: MemberDetailScreen(
-                          member: _member,
-                          lectureSeule: true,
-                          carteSeule: true,
-                        ),
-                      ),
-                ),
-              );
-            },
-          ),
-          if (_member.photoUrl == null || _member.birthDate == null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.person_add_alt_outlined, size: 22),
-              title: const Text('Compléter le profil'),
-              subtitle: Text(_member.photoUrl == null && _member.birthDate == null
-                  ? 'Photo et date de naissance manquantes, facultatif'
-                  : _member.photoUrl == null
-                      ? 'Photo manquante, facultatif'
-                      : 'Date de naissance manquante, facultatif'),
+          _carteInfos([
+            (libelle: 'Poste', valeur: _member.poste),
+            (libelle: 'Statut', valeur: _member.statutAffiche),
+            (
+              libelle: 'Anniversaire',
+              valeur: _member.birthDate == null
+                  ? null
+                  : _member.anniversaireAffiche,
             ),
-          const TitreSectionEsc(titre: 'Informations'),
-          _ligneInfo('Matricule', _member.matricule),
-          _ligneInfo('Téléphone', _member.phone),
-          _ligneInfo('E-mail', _member.email),
-          _ligneInfo('Anniversaire', _member.anniversaireAffiche),
-          _ligneInfo('Fonction', _member.fonctionAffichee),
-          _ligneInfo('Poste', _member.poste),
-          _ligneInfo('Cellule', _member.cellGroup),
-          _ligneInfo('Membre depuis', formatDate(_member.createdAt)),
+            (libelle: 'Téléphone', valeur: _member.phone),
+            (libelle: 'Courriel', valeur: _member.email),
+            (libelle: 'Matricule', valeur: _member.matricule),
+            (
+              libelle: 'Église',
+              valeur: eglise == null
+                  ? null
+                  : lieuEglise.isEmpty
+                  ? eglise.nomAffiche
+                  : '${eglise.nomAffiche}, $lieuEglise',
+            ),
+            (
+              libelle: 'Membre depuis',
+              valeur: _member.createdAt == null
+                  ? null
+                  : formatDate(_member.createdAt),
+            ),
+          ]),
           FutureBuilder<Map<String, dynamic>>(
             future: _completFuture,
             builder: (context, snapshot) {
@@ -552,111 +869,127 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                       for (final d in departements) d.nom,
                     }.toList()
                     ..sort();
+              final parcours = <({String libelle, String? valeur})>[
+                (
+                  libelle: 'Conversion',
+                  valeur: _dateAffichee(_member.dateConversion),
+                ),
+                (
+                  libelle: 'Baptême',
+                  valeur: bapteme == null
+                      ? null
+                      : afficherDate(bapteme.dateBapteme),
+                ),
+                if (bapteme != null)
+                  (
+                    libelle: 'Lieu du baptême',
+                    valeur: [
+                      if ((bapteme.lieu ?? '').trim().isNotEmpty)
+                        bapteme.lieu!.trim(),
+                      if ((bapteme.pasteur ?? '').trim().isNotEmpty)
+                        bapteme.pasteur!.trim(),
+                      if (bapteme.certificatNumero != null)
+                        'Certificat ${bapteme.certificatNumero}',
+                    ].join(', '),
+                  ),
+                (
+                  libelle: 'Mariage',
+                  valeur: _dateAffichee(_member.dateMariage),
+                ),
+              ];
+              final parcoursVisible = parcours.any(
+                (l) => (l.valeur ?? '').trim().isNotEmpty && l.valeur != '—',
+              );
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const TitreSectionEsc(titre: 'Départements'),
-                  if (nomsDepartements.isEmpty)
-                    const EtatVideEsc(
+                  const TitreSectionMaquette(titre: 'Départements', haut: 8),
+                  if (nomsDepartements.isEmpty && !peutModifier)
+                    const EtatVideMaquette(
                       message: 'Ce membre n’appartient à aucun département.',
                     )
                   else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final nom in nomsDepartements)
-                          PastilleEsc(libelle: nom),
-                      ],
+                    _cartePastilles(
+                      nomsDepartements,
+                      action: peutModifier
+                          ? _pastille(
+                              'Ajouter à un département',
+                              action: true,
+                              onTap: () =>
+                                  _ajouterDepartement(nomsDepartements),
+                            )
+                          : null,
                     ),
-                  if (peutModifier) ...[
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: PastilleEsc(
-                        libelle: 'Ajouter à un département',
-                        onTap: () => _ajouterDepartement(nomsDepartements),
-                      ),
-                    ),
-                  ],
-                  const TitreSectionEsc(titre: 'Cellules'),
+                  const TitreSectionMaquette(titre: 'Cellules', haut: 8),
                   if (cellules.isEmpty)
-                    const EtatVideEsc(
+                    const EtatVideMaquette(
                       message: 'Ce membre n’appartient à aucune cellule.',
                     )
                   else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final cellule in cellules)
-                          PastilleEsc(libelle: cellule.nom),
+                    _cartePastilles([
+                      for (final cellule in cellules) cellule.nom,
+                    ]),
+                  if (parcoursVisible) ...[
+                    const TitreSectionMaquette(titre: 'Parcours', haut: 8),
+                    _carteInfos(parcours),
+                  ],
+                  if (statuts.isNotEmpty) ...[
+                    const TitreSectionMaquette(
+                      titre: 'Historique des statuts',
+                      haut: 8,
+                    ),
+                    ListeMaquette(
+                      enfants: [
+                        for (var i = 0; i < statuts.length; i++)
+                          LigneMaquette(
+                            icone: 'refresh-cw',
+                            titre: statuts[i].statutLabel,
+                            sousTitre: [
+                              if (statuts[i].ancienStatut != null)
+                                'Depuis ${MembreStatut.labelForStatut(statuts[i].ancienStatut!)}',
+                              if ((statuts[i].motif ?? '').trim().isNotEmpty)
+                                statuts[i].motif!.trim(),
+                              afficherDate(statuts[i].createdAt),
+                            ].join(', '),
+                            separateur: i < statuts.length - 1,
+                          ),
                       ],
                     ),
-                  const TitreSectionEsc(titre: 'Parcours'),
-                  _ligneInfo(
-                    'Conversion',
-                    _dateAffichee(_member.dateConversion),
-                  ),
-                  _ligneInfo(
-                    'Baptême',
-                    bapteme == null ? null : afficherDate(bapteme.dateBapteme),
-                  ),
-                  if (bapteme != null)
-                    _ligneInfo(
-                      'Lieu du baptême',
-                      '${bapteme.lieu ?? '—'} · ${bapteme.pasteur ?? '—'}'
-                          '${bapteme.certificatNumero != null ? ' · Certificat ${bapteme.certificatNumero}' : ''}',
+                  ],
+                  if (enfants.isNotEmpty || parents.isNotEmpty) ...[
+                    const TitreSectionMaquette(
+                      titre: 'Liens parent enfant',
+                      haut: 8,
                     ),
-                  _ligneInfo('Mariage', _dateAffichee(_member.dateMariage)),
-                  const TitreSectionEsc(titre: 'Historique des statuts'),
-                  if (statuts.isEmpty)
-                    const EtatVideEsc(
-                      message: 'Aucun changement de statut enregistré.',
-                    )
-                  else
-                    for (final statut in statuts)
-                      LignePlateEsc(
-                        icone: 'refresh-cw',
-                        titre: statut.statutLabel,
-                        sousTitre: [
-                          if (statut.ancienStatut != null)
-                            'Depuis ${MembreStatut.labelForStatut(statut.ancienStatut!)}',
-                          if ((statut.motif ?? '').trim().isNotEmpty)
-                            statut.motif!.trim(),
-                          afficherDate(statut.createdAt),
-                        ].join(' · '),
-                      ),
-                  const TitreSectionEsc(titre: 'Liens parent enfant'),
-                  if (enfants.isEmpty && parents.isEmpty)
-                    const EtatVideEsc(
-                      message: 'Aucun lien parent enfant enregistré.',
-                    )
-                  else ...[
-                    for (final lien in enfants)
-                      LignePlateEsc(
-                        icone: 'baby',
-                        titre: 'Enfant : ${lien.enfantMemberId}',
-                        sousTitre:
-                            'Lien : ${lien.lienLabel} · '
-                            '${lien.statut == 'valide'
-                                ? 'Validé'
-                                : lien.statut == 'refuse'
-                                ? 'Refusé'
-                                : 'En attente'}',
-                      ),
-                    for (final lien in parents)
-                      LignePlateEsc(
-                        icone: 'user',
-                        titre: 'Parent : ${lien.parentMemberId}',
-                        sousTitre:
-                            'Lien : ${lien.lienLabel} · '
-                            '${lien.statut == 'valide'
-                                ? 'Validé'
-                                : lien.statut == 'refuse'
-                                ? 'Refusé'
-                                : 'En attente'}',
-                      ),
+                    ListeMaquette(
+                      enfants: [
+                        for (final lien in enfants)
+                          LigneMaquette(
+                            icone: 'baby',
+                            titre: 'Enfant : ${lien.enfantMemberId}',
+                            sousTitre:
+                                'Lien : ${lien.lienLabel}, '
+                                '${lien.statut == 'valide'
+                                    ? 'Validé'
+                                    : lien.statut == 'refuse'
+                                    ? 'Refusé'
+                                    : 'En attente'}',
+                          ),
+                        for (var i = 0; i < parents.length; i++)
+                          LigneMaquette(
+                            icone: 'user',
+                            titre: 'Parent : ${parents[i].parentMemberId}',
+                            sousTitre:
+                                'Lien : ${parents[i].lienLabel}, '
+                                '${parents[i].statut == 'valide'
+                                    ? 'Validé'
+                                    : parents[i].statut == 'refuse'
+                                    ? 'Refusé'
+                                    : 'En attente'}',
+                            separateur: i < parents.length - 1,
+                          ),
+                      ],
+                    ),
                   ],
                   if (peutModifier) _frequentation(),
                 ],
@@ -665,10 +998,6 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar:
-          peutModifier
-              ? BoutonPrincipalBas(label: 'Modifier', onPressed: _modifier)
-              : null,
     );
   }
 
@@ -685,7 +1014,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TitreSectionEsc(titre: 'Fréquentation'),
+        const TitreSectionMaquette(titre: 'Fréquentation', haut: 8),
         FutureBuilder<Frequentation>(
           future: _frequentationFuture,
           builder: (context, snapshot) {
@@ -700,33 +1029,45 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             }
             final frequentation = snapshot.data!;
             if (frequentation.items.isEmpty) {
-              return const EtatVideEsc(message: 'Aucune présence enregistrée.');
+              return const EtatVideMaquette(
+                message: 'Aucune présence enregistrée.',
+              );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  '${frequentation.presents} présents sur '
-                  '${frequentation.total} pointages.',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    color: PaletteEsc.texteSecondaire,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+                  child: Text(
+                    '${frequentation.presents} présents sur '
+                    '${frequentation.total} pointages.',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                for (final presence in frequentation.items)
-                  LignePlateEsc(
-                    icone: 'calendar-check',
-                    titre: presence.titre ?? 'Sans titre',
-                    sousTitre: [
-                      presence.dateEvenement == null
-                          ? '—'
-                          : afficherDate(presence.dateEvenement),
-                      presence.type == 'culte' ? 'Culte' : 'Événement',
-                      presence.statutLabel,
-                    ].join(' · '),
-                  ),
+                ListeMaquette(
+                  enfants: [
+                    for (var i = 0; i < frequentation.items.length; i++)
+                      LigneMaquette(
+                        icone: 'calendar-check',
+                        titre: frequentation.items[i].titre ?? 'Sans titre',
+                        sousTitre: [
+                          if (frequentation.items[i].dateEvenement != null)
+                            afficherDate(
+                              frequentation.items[i].dateEvenement,
+                            ),
+                          frequentation.items[i].type == 'culte'
+                              ? 'Culte'
+                              : 'Événement',
+                          frequentation.items[i].statutLabel,
+                        ].join(', '),
+                        separateur: i < frequentation.items.length - 1,
+                      ),
+                  ],
+                ),
               ],
             );
           },

@@ -46,7 +46,9 @@
 					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 					<key>UISceneStoryboardFile</key>
 					<string>Main</string>
-				</dict>
+					<key>NSFaceIDUsageDescription</key>
+	<string>Déverrouiller e-System Church avec Face ID.</string>
+</dict>
 			</array>
 		</dict>
 	</dict>

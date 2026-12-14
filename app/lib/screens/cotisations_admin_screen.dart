@@ -286,7 +286,8 @@ class _ContenuCotisationsState extends State<ContenuCotisations> {
               Row(
                 children: [
                   BoutonRondGris(
-                    icone: 'chevron-left',
+                    icone: 'minus',
+                    libelle: 'Précédent',
                     tooltip: 'Période précédente',
                     onPressed: () => _periodePrecedente(periode, annuelle),
                   ),
@@ -303,7 +304,8 @@ class _ContenuCotisationsState extends State<ContenuCotisations> {
                     ),
                   ),
                   BoutonRondGris(
-                    icone: 'chevron-right',
+                    icone: 'plus',
+                    libelle: 'Suivant',
                     tooltip: 'Période suivante',
                     onPressed: () => _periodeSuivante(periode, annuelle),
                   ),

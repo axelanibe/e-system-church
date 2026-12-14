@@ -13,6 +13,7 @@ import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Page Carte seule (tranche P1, refonte 24 novembre 2026) : seul le
 /// visuel de la carte, sans titre, sans paiement ni modification.
@@ -91,8 +92,8 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   /// matricule seul.
   String _qrData(String? codeEglise, String matricule) =>
       codeEglise != null && codeEglise.isNotEmpty
-          ? '$codeEglise:$matricule'
-          : matricule;
+      ? '$codeEglise:$matricule'
+      : matricule;
 
   Future<void> _telecharger() async {
     if (_telechargementEnCours) return;
@@ -115,7 +116,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
               mimeType: 'image/png',
             ),
           ],
-          subject: 'Ma carte — e-System Church',
+          subject: 'Membre — e-System Church',
         ),
       );
     } catch (e) {
@@ -141,10 +142,9 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         if (snapshot.hasError) {
           return AppError(
             message: snapshot.error.toString(),
-            onRetry:
-                () => setState(
-                  () => _future = context.read<AppState>().api.getMaCarte(),
-                ),
+            onRetry: () => setState(
+              () => _future = context.read<AppState>().api.getMaCarte(),
+            ),
           );
         }
         final carte = snapshot.data!;
@@ -172,7 +172,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const TitreListeEsc(titre: 'Ma carte'),
+                  const TitreListeEsc(titre: 'Membre'),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -239,27 +239,25 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   void _pleinEcran(MaCarte carte, String qrData) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder:
-            (_) => Scaffold(
-              backgroundColor: PaletteEsc.blanc,
-              appBar: AppBar(title: const Text('Ma carte')),
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child:
-                        _verso
-                            ? _VersoCarte(carte: carte, qrData: qrData)
-                            : CarteMembreVisuelle(
-                              member: carte.member,
-                              qrData: qrData,
-                              vertical: true,
-                            ),
-                  ),
-                ),
+        builder: (_) => Scaffold(
+          backgroundColor: PaletteEsc.blanc,
+          appBar: const AppBarMaquette(title: Text('Membre')),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: _verso
+                    ? _VersoCarte(carte: carte, qrData: qrData)
+                    : CarteMembreVisuelle(
+                        member: carte.member,
+                        qrData: qrData,
+                        vertical: true,
+                      ),
               ),
             ),
+          ),
+        ),
       ),
     );
   }
@@ -284,8 +282,9 @@ class _BoutonFace extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          backgroundColor:
-              actif ? PaletteEsc.boutonSecondaire : PaletteEsc.surface,
+          backgroundColor: actif
+              ? PaletteEsc.boutonSecondaire
+              : PaletteEsc.surface,
           foregroundColor: PaletteEsc.texte,
           side: BorderSide(
             color: actif ? PaletteEsc.texte : PaletteEsc.bordure,

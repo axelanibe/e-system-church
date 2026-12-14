@@ -10,6 +10,7 @@ import '../models/finances.dart';
 import '../models/gouvernance.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
@@ -446,7 +447,10 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
       child: DefaultTabController(
         length: 2,
         child: Scaffold(
-          appBar: AppBar(
+          appBar: AppBarMaquette(
+            automaticallyImplyLeading: false,
+            leadingWidth: 84,
+            leading: const RetourMotMaquette(),
             title: const Text('Patrimoine'),
             bottom: TabBar(
               labelStyle: const TextStyle(

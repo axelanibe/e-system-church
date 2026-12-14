@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_config.dart';
+import '../config/app_theme.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/logo_app.dart';
+import '../widgets/vitrine_esc.dart';
 
-/// Rembourrage de l'écran de connexion Plateforme, partagé par le
-/// défilement et le calcul de la hauteur minimale de la boîte.
-const _rembourrage = EdgeInsets.all(24);
-
-/// Connexion séparée de la Plateforme, dans la même application :
-/// pour l'admin de la plateforme et ses aides seulement. Les églises
-/// et les membres se connectent par l'écran de connexion habituel.
+/// Connexion Plateforme, maquette exacte. Logo pro transparent
+/// intact en 88 px, Plateforme, champs
+/// entiers alignés, bouton bleu en bas. Aucune écriture superflue.
 class LoginPlateformeScreen extends StatefulWidget {
   const LoginPlateformeScreen({super.key});
 
@@ -43,10 +42,10 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
     });
     try {
       await context.read<AppState>().login(
-            identifiant: _identifiantController.text.trim(),
-            password: _passwordController.text,
-            plateforme: true,
-          );
+        identifiant: _identifiantController.text.trim(),
+        password: _passwordController.text,
+        plateforme: true,
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _error = messageErreurSimple(e));
@@ -58,81 +57,68 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Scaffold(
-      body: Center(
-        // La boîte garde la hauteur disponible : quand le clavier
-        // s'ouvre, le contenu reste centré dans l'espace restant
-        // au lieu de basculer brutalement en haut de l'écran.
-        // Le Center est gardé : sans lui, la boîte de 420 px
-        // serait collée à gauche sur écran large.
-        child: LayoutBuilder(
-          builder: (context, contraintes) => SingleChildScrollView(
-            padding: _rembourrage,
+      backgroundColor: PaletteEsc.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Plateforme'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+          child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: contraintes.maxHeight - _rembourrage.vertical,
-                maxWidth: 420,
-              ),
+              constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: LogoApp(taille: 104)),
+                    const Center(child: LogoApp(taille: 88, anime: true)),
                     const SizedBox(height: 16),
-                    Text(
+                    const Text(
                       'Plateforme',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: scheme.primary,
-                          ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Connexion séparée, pour l’admin de la plateforme et ses aides. Les églises et les membres se connectent par l’autre écran.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 27,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.7,
+                        color: PaletteEsc.texte,
+                      ),
                     ),
                     const SizedBox(height: 24),
-                    TextFormField(
+                    ChampEsc(
                       controller: _identifiantController,
-                      decoration: const InputDecoration(
-                        labelText: 'Identifiant Plateforme *',
-                        hintText: 'Identifiant',
-                        prefixIcon: Icon(Icons.mail_outline),
-                        border: OutlineInputBorder(),
-                      ),
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      validator: (v) {
+                      libelle: 'Courriel ou téléphone',
+                      aide: 'Courriel ou +225 07 00 00 00 00',
+                      clavier: TextInputType.text,
+                      action: TextInputAction.next,
+                      validateur: (v) {
                         if (v == null || v.trim().isEmpty) {
-                          return 'Saisissez votre identifiant.';
+                          return 'Écris ton courriel ou ton téléphone.';
                         }
                         return null;
                       },
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
+                    const SizedBox(height: 16),
+                    ChampEsc(
                       controller: _passwordController,
-                      decoration: InputDecoration(
-                        labelText: 'Mot de passe *',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: Icon(_obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined),
-                          onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
-                        ),
+                      libelle: 'Mot de passe',
+                      aide: 'Mot de passe',
+                      masque: _obscurePassword,
+                      action: TextInputAction.done,
+                      onSubmitted: (_) => _login(),
+                      suffixe: OeilMotDePasseEsc(
+                        masque: _obscurePassword,
+                        onTap:
+                            () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                       ),
-                      obscureText: _obscurePassword,
-                      onFieldSubmitted: (_) => _login(),
-                      validator: (v) {
+                      validateur: (v) {
                         if (v == null || v.isEmpty) {
                           return 'Saisissez votre mot de passe.';
                         }
@@ -143,50 +129,24 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                       const SizedBox(height: 12),
                       Text(
                         _error!,
-                        style: TextStyle(color: scheme.error),
                         textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          color: PaletteEsc.rouge,
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _loading ? null : _login,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: _loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Se connecter'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Connexion distincte de celle des églises. '
-                      'L’accès d’aide à une église est révocable à tout moment.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: const Text('Retour à la connexion'),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      AppConfig.appName,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                   ],
                 ),
               ),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: BoutonPrincipalBas(
+        label: _loading ? 'Connexion…' : 'Se connecter',
+        onPressed: _loading ? null : _login,
       ),
     );
   }

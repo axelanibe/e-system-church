@@ -11,6 +11,7 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'receipt_screen.dart';
 import 'transparence_screen.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mes cotisations (tranche P1) : total cotisé réel du serveur,
 /// historique avec reçus, et paiement par les moyens configurés de
@@ -107,7 +108,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes cotisations')),
+      appBar: const AppBarMaquette(title: Text('Mes cotisations')),
       body: FutureBuilder<List<Contribution>>(
         future: _future,
         builder: (context, snapshot) {
