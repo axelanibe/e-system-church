@@ -178,10 +178,18 @@ try {
     ville: "Bouaké",
     telephone: "+2250700000000",
     email: "creee@test.ci",
+    pasteur_nom: "Pasteur Créé Plateforme",
   });
   check(
     "plateforme crée église avec essai",
     creee.status === 201 && creee.j.eglise?.code,
+    JSON.stringify(creee.j),
+  );
+  check(
+    "plateforme crée admin et invitation",
+    Boolean(creee.j.admin?.id) &&
+      creee.j.admin?.email === "creee@test.ci" &&
+      Boolean(creee.j.lien_invitation),
     JSON.stringify(creee.j),
   );
   const essai = await q(
