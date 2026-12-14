@@ -411,7 +411,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             color: MaquetteTokens.blanc,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(14, 14, 14, 96 + bas),
+              padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),

@@ -108,11 +108,14 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
           enrichies.add(
             conversation.copyWith(
               dernierMessage: messages.isEmpty ? null : messages.last.content,
-              nonLus: compterMessagesNonLus(
-                messages,
-                monMembreId,
-                lecture.luLe(conversation.id),
-              ),
+              nonLus:
+                  messages.isEmpty
+                      ? conversation.nonLus
+                      : compterMessagesNonLus(
+                        messages,
+                        monMembreId,
+                        lecture.luLe(conversation.id),
+                      ),
             ),
           );
         } catch (_) {
@@ -547,13 +550,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Affichage ${_affichees.length} sur ${_filtrees.length}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: PaletteEsc.texteSecondaire,
-                                    ),
-                                  ),
+                                  const Spacer(),
                                   if (_affichees.length < _filtrees.length)
                                     OutlinedButton(
                                       onPressed:

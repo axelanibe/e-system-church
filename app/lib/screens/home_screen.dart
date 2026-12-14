@@ -159,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        extendBody: true,
+        extendBody: false,
         // Accueil mère sur fond blanc, pilule comprise.
         // Les autres onglets gardent la surface maquette.
         backgroundColor:
@@ -220,23 +220,32 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar:
             wide
                 ? null
-                : MaquettePilule(
-                  onglets: [
-                    const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                    const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
-                    MaquetteOnglet(
-                      icone: 'calendar',
-                      libelle: 'Cultes',
-                      badge: _presences,
-                    ),
-                    const MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
-                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
-                  ],
-                  indexActif: courant,
-                  onTap: _aller,
-                  avatarNom:
-                      state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
-                  avatarPhotoUrl: state.user?.photoUrl,
+                : ColoredBox(
+                  color: MaquetteTokens.blanc,
+                  child: MaquettePilule(
+                    onglets: [
+                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                      const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
+                      MaquetteOnglet(
+                        icone: 'calendar',
+                        libelle: 'Cultes',
+                        badge: _presences,
+                      ),
+                      const MaquetteOnglet(
+                        icone: 'wallet',
+                        libelle: 'Finances',
+                      ),
+                      const MaquetteOnglet(
+                        icone: 'book-open',
+                        libelle: 'Bible',
+                      ),
+                    ],
+                    indexActif: courant,
+                    onTap: _aller,
+                    avatarNom:
+                        state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
+                    avatarPhotoUrl: state.user?.photoUrl,
+                  ),
                 ),
       ),
     );

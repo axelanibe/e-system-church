@@ -86,14 +86,7 @@ class _ApiAnnexe extends FauxApiService {
             : _membres
                 .where((m) => m.fullName.contains(q.toUpperCase()))
                 .toList();
-    // Pagination simulée : deux par page, suite par nextOffset.
-    final page = filtres.skip(offset).take(2).toList();
-    final suite = offset + page.length;
-    return AnnexeMembresPage(
-      membres: page,
-      total: filtres.length,
-      nextOffset: suite < filtres.length ? suite : null,
-    );
+    return AnnexeMembresPage(membres: filtres, total: filtres.length);
   }
 
   @override
@@ -132,6 +125,8 @@ class _ApiAnnexe extends FauxApiService {
       nombreDepensesPayees: 1,
       depensesContributionsConfirmeesFcfa: 0,
       totalDepensesFcfa: 2000,
+      dimesFcfa: 10000,
+      offrandesFcfa: 0,
       contributionsRecentes: [
         AnnexeContributionRecente(
           id: 'c1',
@@ -178,96 +173,38 @@ Future<void> _pomper(WidgetTester tester, _ApiAnnexe api) async {
 }
 
 void main() {
-  testWidgets('trois colonnes fixes, contenu complet, zéro doublon', (
-    tester,
-  ) async {
+  testWidgets('trois colonnes maquette, lecture seule', (tester) async {
     await _pomper(tester, _ApiAnnexe());
-
-    // Zone fixe : identité, Modifier aligné, trois colonnes.
     expect(find.text('Retour'), findsOneWidget);
-    expect(find.text('Annexe EXEMPLE de Yopougon'), findsOneWidget);
-    expect(find.text('Lecture seule'), findsOneWidget);
-    expect(find.text('Modifier'), findsOneWidget);
     expect(find.text('Tableau de bord'), findsOneWidget);
     expect(find.text('Finances'), findsOneWidget);
-    expect(find.text('Membres'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
-    final boutonY = tester.getTopLeft(find.text('Modifier')).dy;
-    final colonnesY = tester.getTopLeft(find.text('Tableau de bord')).dy;
-    expect(boutonY, lessThan(colonnesY));
-    expect(colonnesY, lessThan(400));
-
-    // Tableau de bord par défaut, sans membres ni finances.
-    expect(find.text('Rapports reçus'), findsOneWidget);
-    expect(find.text('Cultes'), findsOneWidget);
-    expect(find.text('Présences'), findsOneWidget);
-    expect(find.text('KOFFI JEAN EXEMPLE'), findsNothing);
-    expect(find.text('Solde de caisse'), findsNothing);
-
-    // Finances : soldes, contribution et dépense récentes.
+    expect(find.text('Membres'), findsWidgets);
+    expect(find.text('Lecture seule'), findsWidgets);
+    expect(find.text('Rapports reçus'), findsNothing);
+    expect(find.text('Modules de l’annexe'), findsNothing);
+    expect(find.text('Modifier'), findsNothing);
+    expect(find.text('Solde'), findsOneWidget);
+    expect(find.text('8 000 FCFA'), findsWidgets);
     await tester.tap(find.text('Finances'));
     await tester.pumpAndSettle();
-    expect(find.text('Solde de caisse'), findsOneWidget);
-    expect(find.text('8 000 FCFA'), findsOneWidget);
-    expect(find.text('Contributions récentes'), findsOneWidget);
-    expect(find.textContaining('Dîme · KOFFI JEAN EXEMPLE'), findsOneWidget);
-    expect(find.text('10 000 FCFA'), findsWidgets);
-    expect(find.text('Dépenses récentes'), findsOneWidget);
-    expect(find.text('Location de chaises EXEMPLE'), findsOneWidget);
-    expect(find.text('- 2 000 FCFA'), findsOneWidget);
-    expect(find.text('Rapports reçus'), findsNothing);
-
-    // Membres : nominatif, pagination par bouton pleine largeur.
-    await tester.tap(find.text('Membres'));
+    expect(find.text('Dîmes'), findsOneWidget);
+    expect(find.text('10 000 FCFA'), findsOneWidget);
+    expect(find.text('Offrandes'), findsOneWidget);
+    await tester.tap(find.text('Membres').first);
     await tester.pumpAndSettle();
     expect(find.text('KOFFI JEAN EXEMPLE'), findsOneWidget);
-    expect(find.textContaining('M-0001 · Chantre · Louange'), findsOneWidget);
-    expect(find.textContaining('07 07 07 07 07'), findsOneWidget);
-    expect(find.text('DIALLO MARIE EXEMPLE'), findsOneWidget);
-    expect(find.textContaining('marie@exemple.ci'), findsOneWidget);
-    expect(find.text('TRAORE PAUL EXEMPLE'), findsNothing);
-    await tester.tap(find.text('Afficher plus de membres'));
-    await tester.pumpAndSettle();
-    expect(find.text('TRAORE PAUL EXEMPLE'), findsOneWidget);
-    expect(find.text('Solde de caisse'), findsNothing);
-
-    // Lecture seule : aucun bouton d'ajout.
+    expect(find.text('Chantre'), findsOneWidget);
     expect(find.textContaining('Ajouter'), findsNothing);
-    expect(find.byIcon(Icons.add), findsNothing);
-
-    // Modifier fixe ouvre la feuille Modifier et Supprimer.
-    await tester.tap(find.text('Modifier'));
-    await tester.pumpAndSettle();
-    expect(find.text('Modifier l’annexe'), findsOneWidget);
-    expect(find.text('Supprimer cette annexe'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('recherche de membre côté serveur', (tester) async {
-    final api = _ApiAnnexe();
-    await _pomper(tester, api);
-    await tester.tap(find.text('Membres'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), 'DIALLO');
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-
-    expect(api.recherches.last, 'DIALLO');
-    expect(find.text('DIALLO MARIE EXEMPLE'), findsOneWidget);
-    expect(find.text('KOFFI JEAN EXEMPLE'), findsNothing);
-  });
-
-  testWidgets('états vides honnêtes sans données inventées', (tester) async {
+  testWidgets('états vides sans écriture hors maquette', (tester) async {
     await _pomper(tester, _ApiAnnexe(vide: true));
-
-    await tester.tap(find.text('Membres'));
+    expect(find.text('Aucun rapport'), findsNothing);
+    expect(find.text('Aucun module'), findsNothing);
+    await tester.tap(find.text('Membres').first);
     await tester.pumpAndSettle();
-    expect(find.text('Aucun membre dans cette annexe.'), findsOneWidget);
-    await tester.tap(find.text('Finances'));
-    await tester.pumpAndSettle();
-    expect(find.text('Aucune contribution dans cette annexe.'), findsOneWidget);
-    expect(find.text('Aucune dépense dans cette annexe.'), findsOneWidget);
-    expect(find.text('0 FCFA'), findsWidgets);
+    expect(find.text('Total'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

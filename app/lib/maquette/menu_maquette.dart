@@ -4,20 +4,16 @@ import 'package:provider/provider.dart';
 import '../models/church.dart';
 import '../models/rapport_annexe.dart';
 import '../screens/abonnement_screen.dart';
-import '../screens/activites_screen.dart';
 import '../screens/annexes_screen.dart';
 import '../screens/assistant_fidele_screen.dart';
 import '../screens/calendrier_annuel_screen.dart';
-import '../screens/cartes_membres_screen.dart';
-import '../screens/cultes_direct_screen.dart';
-import '../screens/ecole_biblique_screen.dart';
-import '../screens/enfants_screen.dart';
 import '../screens/mon_eglise_identite_screen.dart';
-import '../screens/notifications_screen.dart';
 import '../screens/patrimoine_screen.dart';
 import '../screens/prieres_screen.dart';
 import '../screens/reunions_conseil_screen.dart';
 import '../screens/settings_screen.dart';
+import '../screens/enseignements_audio_screen.dart';
+import '../screens/rattachements_screen.dart';
 import '../screens/temoignages_screen.dart';
 import '../state/app_state.dart';
 import 'composants.dart';
@@ -143,9 +139,20 @@ class MaquetteMenu extends StatelessWidget {
               'Conseil',
               const ReunionsConseilScreen(),
             ),
-            if (estMere)
-              _ligne(context, 'network', 'Mes annexes', const AnnexesScreen())
-            else
+            if (estMere) ...[
+              _ligne(
+                context,
+                'building-2',
+                'Mes annexes',
+                const AnnexesScreen(),
+              ),
+              _ligne(
+                context,
+                'church',
+                'Passer sous tutelle',
+                const RattachementsScreen(),
+              ),
+            ] else
               _ligne(
                 context,
                 'church',
@@ -153,25 +160,7 @@ class MaquetteMenu extends StatelessWidget {
                 const MaquetteEgliseMere(),
                 etiquette: 'Lecture seule',
               ),
-            _ligne(
-              context,
-              'church',
-              'Mon église',
-              const MonEgliseIdentiteScreen(),
-            ),
-            _ligne(
-              context,
-              'building-2',
-              'Patrimoine',
-              const PatrimoineScreen(),
-            ),
-            _ligne(context, 'id-card', 'Membres', const CartesMembresScreen()),
-            _ligne(
-              context,
-              'bell',
-              'Notifications',
-              const NotificationsScreen(),
-            ),
+            _ligne(context, 'key', 'Patrimoine', const PatrimoineScreen()),
           ],
         ),
         MaquetteGroupeMenu(
@@ -191,20 +180,12 @@ class MaquetteMenu extends StatelessWidget {
               'Calendrier',
               const CalendrierAnnuelScreen(),
             ),
-            _ligne(context, 'calendar', 'Activités', const ActivitesScreen()),
             _ligne(
               context,
-              'graduation-cap',
-              'École biblique',
-              const EcoleBibliqueScreen(),
+              'headphones',
+              'Enseignements',
+              const EnseignementsAudioScreen(),
             ),
-            _ligne(
-              context,
-              'video',
-              'Cultes en direct',
-              const CultesDirectScreen(),
-            ),
-            _ligne(context, 'baby', 'Écodim', const EnfantsScreen()),
           ],
         ),
         MaquetteGroupeMenu(
@@ -225,11 +206,6 @@ class MaquetteMenu extends StatelessWidget {
               const AssistantFideleScreen(),
             ),
             _ligne(context, 'settings', 'Réglages', const SettingsScreen()),
-            MaquetteLigneMenu(
-              icone: 'log-out',
-              titre: 'Se déconnecter',
-              onTap: () => context.read<AppState>().logout(),
-            ),
           ],
         ),
       ],

@@ -5,8 +5,8 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
-import '../widgets/app_bottom_bar.dart';
-import '../widgets/church_avatar.dart';
+import '../maquette/composants.dart';
+import '../maquette/tokens.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import 'liste_notifications_screen.dart';
@@ -58,8 +58,9 @@ class _FideleShellState extends State<FideleShell> {
       final conversations = await api.getConversationsMessagerie();
       if (!mounted) return;
       setState(
-        () => _messagesNonLus = MessagerieLectureService.instance
-            .compterConversationsNonLues(conversations),
+        () =>
+            _messagesNonLus = MessagerieLectureService.instance
+                .compterConversationsNonLues(conversations),
       );
     } catch (_) {
       // Sans messagerie lisible, pas de pastille.
@@ -75,9 +76,9 @@ class _FideleShellState extends State<FideleShell> {
       final rdv = await api.getMesRendezVous();
       if (!mounted) return;
       setState(
-        () => _rendezVousEnAttente = rdv
-            .where((r) => r.statut == 'en_attente')
-            .length,
+        () =>
+            _rendezVousEnAttente =
+                rdv.where((r) => r.statut == 'en_attente').length,
       );
     } catch (_) {
       // Sans rendez-vous lisibles, pas de pastille.
@@ -156,7 +157,7 @@ class _FideleShellState extends State<FideleShell> {
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
-        extendBody: true,
+        extendBody: false,
         backgroundColor: PaletteEsc.blanc,
         body: Row(
           children: [
@@ -180,10 +181,10 @@ class _FideleShellState extends State<FideleShell> {
                   EnTeteEsc(
                     nom: eglise?.nomAffiche ?? 'e-System Church',
                     sousTitre: sousTitre.isEmpty ? null : sousTitre,
-                    logo: LogoEgliseEntete(church: eglise),
+                    logo: const MaquetteLogo(taille: 40),
                     notificationsNonLues: _notifications,
-                    onNotifications: () =>
-                        _ouvrir(const ListeNotificationsScreen()),
+                    onNotifications:
+                        () => _ouvrir(const ListeNotificationsScreen()),
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                     onRendezVous: () => _ouvrir(const RendezVousScreen()),
                     rendezVousEnAttente: _rendezVousEnAttente,
@@ -195,15 +196,31 @@ class _FideleShellState extends State<FideleShell> {
             ),
           ],
         ),
-        bottomNavigationBar: wide
-            ? null
-            : BarreDuBas(
-                destinations: destinations,
-                badges: [null, null, null, _messagesNonLus, null],
-                selectedIndex: courant,
-                onDestinationSelected: _aller,
-                avatarMenu: AvatarMenuBarre(nom: nom),
-              ),
+        bottomNavigationBar:
+            wide
+                ? null
+                : ColoredBox(
+                  color: MaquetteTokens.blanc,
+                  child: MaquettePilule(
+                    onglets: [
+                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                      const MaquetteOnglet(
+                        icone: 'book-open',
+                        libelle: 'Bible',
+                      ),
+                      const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
+                      MaquetteOnglet(
+                        icone: 'messenger',
+                        libelle: 'Clavardage',
+                        badge: _messagesNonLus,
+                      ),
+                    ],
+                    indexActif: courant,
+                    onTap: _aller,
+                    avatarNom: nom,
+                    avatarPhotoUrl: state.user?.photoUrl,
+                  ),
+                ),
       ),
     );
   }

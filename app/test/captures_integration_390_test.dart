@@ -7,7 +7,9 @@ import 'package:esystem_church/models/annexe.dart';
 import 'package:esystem_church/models/member.dart';
 import 'package:esystem_church/models/messagerie.dart';
 import 'package:esystem_church/models/quiz_biblique.dart';
+import 'package:esystem_church/models/rattachement.dart';
 import 'package:esystem_church/screens/annexe_detail_screen.dart';
+import 'package:esystem_church/screens/annexes_screen.dart';
 import 'package:esystem_church/screens/bible_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
@@ -125,7 +127,7 @@ Future<void> _capture(
 }
 
 /// Bible en mémoire pour capture et test, aucun asset chargé.
-/// Canon court, versets EXEMPLE, Genèse 1:1 réel Louis Segond.
+/// Canon court, Genèse 1:1 réel Louis Segond.
 class ApiBibleMemoire extends FauxApiService {
   static const _canon = <LivreBible>[
     LivreBible(code: 'GEN', nom: 'Genèse', testament: 'ancien', chapitres: 50),
@@ -184,15 +186,11 @@ class ApiBibleMemoire extends FauxApiService {
       code: code,
       chapitre: chapitre,
       chapitres: livre.chapitres,
-      versets: [
-        for (var n = 1; n <= 12; n++)
-          VersetBible(
-            numero: n,
-            texte:
-                code == 'GEN' && chapitre == 1 && n == 1
-                    ? 'Au commencement, Dieu créa les cieux et la terre.'
-                    : 'Verset EXEMPLE $code $chapitre:$n.',
-          ),
+      versets: const [
+        VersetBible(
+          numero: 1,
+          texte: 'Au commencement, Dieu créa les cieux et la terre.',
+        ),
       ],
     );
   }
@@ -200,19 +198,100 @@ class ApiBibleMemoire extends FauxApiService {
   @override
   Future<AnnexeDetail> getAnnexeDetail(String id) async => const AnnexeDetail(
     id: 'annexe-nord',
-    code: 'ESC-AN01',
+    code: 'ESC-3M8R',
     name: 'Annexe Nord',
-    city: 'Cocody',
+    city: 'Abobo',
     status: 'active',
-    membresActifs: 128,
+    membresActifs: 118,
     nombreContributions: 42,
-    totalFcfa: 1250000,
-    depensesFcfa: 310000,
+    totalFcfa: 336000,
+    depensesFcfa: 0,
     cultes: 18,
     presences: 96,
     annonces: 3,
     modules: [],
   );
+
+  @override
+  Future<AnnexeFinances> getAnnexeFinances(
+    String id, {
+    int limit = 20,
+    int contributionsOffset = 0,
+    int depensesOffset = 0,
+  }) async => const AnnexeFinances(
+    soldeCaisseFcfa: 412000,
+    entreesCaisseFcfa: 336000,
+    sortiesCaisseFcfa: 0,
+    nombreMouvementsCaisse: 42,
+    totalContributionsConfirmeesFcfa: 336000,
+    nombreContributionsConfirmees: 42,
+    depensesPayeesFcfa: 0,
+    nombreDepensesPayees: 0,
+    depensesContributionsConfirmeesFcfa: 0,
+    totalDepensesFcfa: 0,
+    dimesFcfa: 240000,
+    offrandesFcfa: 96000,
+    contributionsRecentes: [],
+    contributionsTotal: 0,
+    depensesRecentes: [],
+    depensesTotal: 0,
+  );
+
+  @override
+  Future<AnnexeMembresPage> getAnnexeMembres(
+    String id, {
+    String? q,
+    int limit = 50,
+    int offset = 0,
+  }) async => const AnnexeMembresPage(membres: [], total: 118);
+
+  @override
+  Future<List<Annexe>> getAnnexes({String? q}) async => const [
+    Annexe(
+      egliseId: 'annexe-nord',
+      egliseNom: 'Annexe Nord',
+      egliseCode: 'ESC-3M8R',
+      egliseVille: 'Abobo',
+      egliseStatut: 'active',
+      membresActifs: 118,
+      nombreContributions: 42,
+      totalFcfa: 336000,
+    ),
+    Annexe(
+      egliseId: 'annexe-sud',
+      egliseNom: 'Annexe Sud',
+      egliseCode: 'ESC-5T1N',
+      egliseVille: 'Port-Bouët',
+      egliseStatut: 'active',
+      membresActifs: 86,
+      nombreContributions: 30,
+      totalFcfa: 240000,
+    ),
+    Annexe(
+      egliseId: 'annexe-est',
+      egliseNom: 'Annexe Est',
+      egliseCode: 'ESC-9B4K',
+      egliseVille: 'Bingerville',
+      egliseStatut: 'active',
+      membresActifs: 64,
+      nombreContributions: 22,
+      totalFcfa: 179000,
+    ),
+    Annexe(
+      egliseId: 'annexe-ouest',
+      egliseNom: 'Annexe Ouest',
+      egliseCode: 'ESC-2R7D',
+      egliseVille: 'Yopougon',
+      egliseStatut: 'active',
+      membresActifs: 52,
+      nombreContributions: 18,
+      totalFcfa: 135000,
+    ),
+  ];
+
+  @override
+  Future<RattachementsResult> getRattachements() async =>
+      const RattachementsResult(recues: [], emises: []);
 
   @override
   Future<List<ConversationMessagerie>> getConversationsMessagerie() async => [
@@ -297,6 +376,16 @@ void main() {
     );
   });
 
+  testWidgets('capture mes annexes 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const AnnexesScreen(),
+      _Etat(api, admin: true),
+      'mes_annexes_390',
+    );
+  });
+
   testWidgets('capture membre 390', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);
     await _capture(
@@ -341,7 +430,9 @@ void main() {
     final api = await _api(tester, DemoAccounts.membreEmail);
     await _capture(
       tester,
-      const Scaffold(body: BibleFideleScreen()),
+      const Scaffold(
+        body: BibleFideleScreen(codeInitial: 'GEN', chapitreInitial: 1),
+      ),
       _Etat(api, admin: false),
       'bible_390',
     );
@@ -393,7 +484,7 @@ void main() {
             QuestionQuiz(
               reference: const ReferenceQuiz('GEN', 1, 1),
               livre: 'Genèse',
-              texteVerset: 'Verset EXEMPLE $i.',
+              texteVerset: 'Au commencement, Dieu créa les cieux et la terre.',
               choix: const ['Genèse', 'Exode', 'Lévitique', 'Nombres'],
               indexBonneReponse: 0,
             ),

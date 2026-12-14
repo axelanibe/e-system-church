@@ -53,7 +53,10 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     if (!state.isPlateforme) {
       return const Scaffold(
         appBar: AppBarMaquette(title: Text('Plateforme')),
-        body: EmptyState(icon: Icons.lock_outline, message: 'Accès Plateforme seulement.'),
+        body: EmptyState(
+          icon: Icons.lock_outline,
+          message: 'Accès Plateforme seulement.',
+        ),
       );
     }
 
@@ -117,10 +120,10 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                               children: [
                                 ListTile(
                                   leading: const IconeLucide(
-                                  nom: 'shield',
-                                  taille: 22,
-                                  couleur: PaletteEsc.bleu,
-                                ),
+                                    nom: 'shield',
+                                    taille: 22,
+                                    couleur: PaletteEsc.bleu,
+                                  ),
                                   title: const Text('Verrouillage de sécurité'),
                                   onTap: () {
                                     final service =
@@ -139,10 +142,10 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                 ),
                                 ListTile(
                                   leading: const IconeLucide(
-                                  nom: 'log-out',
-                                  taille: 22,
-                                  couleur: PaletteEsc.bleu,
-                                ),
+                                    nom: 'log-out',
+                                    taille: 22,
+                                    couleur: PaletteEsc.bleu,
+                                  ),
                                   title: const Text('Se déconnecter'),
                                   onTap:
                                       () =>
@@ -516,10 +519,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                         taille: 22,
                         couleur: PaletteEsc.bleu,
                       ),
-                      title: Text(
-                        a.nom,
-                        style: const TextStyle(fontSize: 16),
-                      ),
+                      title: Text(a.nom, style: const TextStyle(fontSize: 16)),
                       subtitle: Text(
                         '${a.email} · ${a.roleLabel} · ${a.droits.map((d) => libellesDroitsPlateforme[d] ?? d).join(', ')}',
                         style: const TextStyle(fontSize: 13),
@@ -623,10 +623,10 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                       }
                     },
                     icon: const IconeLucide(
-                            nom: 'copy',
-                            taille: 22,
-                            couleur: PaletteEsc.bleu,
-                          ),
+                      nom: 'copy',
+                      taille: 22,
+                      couleur: PaletteEsc.bleu,
+                    ),
                     label: const Text(
                       'Copier le lien',
                       style: TextStyle(fontSize: 16),
@@ -840,7 +840,7 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
           ChampEsc(
             controller: _code,
             libelle: 'Code',
-            aide: 'EXEMPLE',
+            aide: 'Code promo',
             capitalisation: TextCapitalization.characters,
             action: TextInputAction.next,
           ),
@@ -1003,10 +1003,10 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
                             IconButton(
                               tooltip: 'Copier',
                               icon: const IconeLucide(
-                                  nom: 'copy',
-                                  taille: 22,
-                                  couleur: PaletteEsc.bleu,
-                                ),
+                                nom: 'copy',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
+                              ),
                               onPressed: () async {
                                 await Clipboard.setData(
                                   ClipboardData(text: '${promo['code']}'),
@@ -1232,10 +1232,10 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
                   Card(
                     child: ListTile(
                       leading: const IconeLucide(
-                    nom: 'trash-2',
-                    taille: 22,
-                    couleur: PaletteEsc.rouge,
-                  ),
+                        nom: 'trash-2',
+                        taille: 22,
+                        couleur: PaletteEsc.rouge,
+                      ),
                       title: Text(
                         e.label,
                         style: const TextStyle(fontSize: 16),

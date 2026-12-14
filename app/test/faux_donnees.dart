@@ -684,19 +684,19 @@ List<EvenementSpecial> _buildEvenements() => [
 List<Activite> _buildActivites() => [
       const Activite(
         id: 'demo-act-1',
-        titre: 'Sortie jeunesse EXEMPLE',
+        titre: 'Sortie jeunesse',
         description: 'Une sortie pour les jeunes de l’église.',
         dateHeure: '2027-01-16T09:00',
-        lieu: 'Parc EXEMPLE',
-        responsable: 'Responsable EXEMPLE',
+        lieu: 'Parc du Plateau',
+        responsable: 'Awa Koné',
         statut: 'publié',
       ),
       const Activite(
         id: 'demo-act-2',
-        titre: 'Formation EXEMPLE',
+        titre: 'Formation des chantres',
         dateHeure: '2027-01-23T18:30',
-        lieu: 'Salle EXEMPLE',
-        responsable: 'Formatrice EXEMPLE',
+        lieu: 'Salle annexe',
+        responsable: 'Fatou Diabaté',
         statut: 'brouillon',
       ),
     ];

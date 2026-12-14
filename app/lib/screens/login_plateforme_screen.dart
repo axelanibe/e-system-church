@@ -10,7 +10,7 @@ import '../widgets/logo_app.dart';
 import '../widgets/vitrine_esc.dart';
 
 /// Connexion Plateforme, maquette exacte. Logo pro transparent
-/// intact en 88 px, Plateforme, Super admin seulement, champs
+/// intact en 88 px, Plateforme, champs
 /// entiers alignés, bouton bleu en bas. Aucune écriture superflue.
 class LoginPlateformeScreen extends StatefulWidget {
   const LoginPlateformeScreen({super.key});
@@ -42,10 +42,10 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
     });
     try {
       await context.read<AppState>().login(
-            identifiant: _identifiantController.text.trim(),
-            password: _passwordController.text,
-            plateforme: true,
-          );
+        identifiant: _identifiantController.text.trim(),
+        password: _passwordController.text,
+        plateforme: true,
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _error = messageErreurSimple(e));
@@ -89,17 +89,6 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                         color: PaletteEsc.texte,
                       ),
                     ),
-                    const SizedBox(height: 7),
-                    const Text(
-                      'Super admin seulement',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.bleuFonce,
-                      ),
-                    ),
                     const SizedBox(height: 24),
                     ChampEsc(
                       controller: _identifiantController,
@@ -124,9 +113,10 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                       onSubmitted: (_) => _login(),
                       suffixe: OeilMotDePasseEsc(
                         masque: _obscurePassword,
-                        onTap: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
+                        onTap:
+                            () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                       ),
                       validateur: (v) {
                         if (v == null || v.isEmpty) {

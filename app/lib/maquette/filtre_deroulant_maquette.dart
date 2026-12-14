@@ -166,7 +166,7 @@ class RechercheMaquette extends StatelessWidget {
 
 /// Segments de la maquette. Contenant blanc, rayon 12, intérieur
 /// 4, écart 2, bouton 44, rayon 9, texte 12,5 jamais réduit.
-/// Les rangées évitent tout serrage à 390 px.
+/// Une seule ligne lisible à 390 px.
 class SegmentsMaquette extends StatelessWidget {
   final List<String> libelles;
   final int index;
@@ -183,38 +183,17 @@ class SegmentsMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tailles =
-        rangees.isEmpty ||
-                rangees.fold<int>(0, (a, b) => a + b) != libelles.length
-            ? [libelles.length]
-            : rangees;
-    var debut = 0;
-    final lignes = <Widget>[];
-    for (final taille in tailles) {
-      final fin = debut + taille;
-      lignes.add(
-        Row(
-          children: [
-            for (var i = debut; i < fin; i++) ...[
-              if (i > debut) const SizedBox(width: 2),
-              Expanded(child: _bouton(i)),
-            ],
-          ],
-        ),
-      );
-      debut = fin;
-    }
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
+      child: Row(
         children: [
-          for (var i = 0; i < lignes.length; i++) ...[
-            if (i > 0) const SizedBox(height: 2),
-            lignes[i],
+          for (var i = 0; i < libelles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 2),
+            Expanded(child: _bouton(i)),
           ],
         ],
       ),
@@ -244,7 +223,7 @@ class SegmentsMaquette extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12.5,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 height: 1.2,
                 color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,

@@ -941,7 +941,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                       softWrap: false,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 10.5,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color:
                             actif
@@ -967,47 +967,56 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
         color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
         children: [
-          outil(
-            'recherche',
-            'search',
-            'Recherche',
-            () => basculer('recherche'),
-            actif: _outilActif == 'recherche',
-          ),
-          outil(
-            'favoris',
-            'star',
-            'Favoris',
-            () => basculer('favoris'),
-            actif: _outilActif == 'favoris',
-          ),
-          outil(
-            'ecouter',
-            _lectureAudio ? 'pause' : 'play',
-            _lectureAudio ? 'Arrêter' : 'Écouter',
-            () => _basculerAudio(_versetsChapitre),
-            actif: _lectureAudio,
-          ),
-          outil(
-            'plan',
-            'calendar',
-            'Plan',
-            () => basculer('plan'),
-            actif: _outilActif == 'plan',
-          ),
-          outil('strong', 'languages', 'Strong', () => _ouvrirOutil(0)),
-          outil('dico', 'book', 'Dictionnaire', () => _ouvrirOutil(1)),
-          outil(
-            'ecole',
-            'graduation-cap',
-            'École biblique',
-            () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const EcoleBibliqueScreen(),
+          Row(
+            children: [
+              outil(
+                'recherche',
+                'search',
+                'Recherche',
+                () => basculer('recherche'),
+                actif: _outilActif == 'recherche',
               ),
-            ),
+              outil(
+                'favoris',
+                'star',
+                'Favoris',
+                () => basculer('favoris'),
+                actif: _outilActif == 'favoris',
+              ),
+              outil(
+                'ecouter',
+                _lectureAudio ? 'pause' : 'play',
+                _lectureAudio ? 'Arrêter' : 'Écouter',
+                () => _basculerAudio(_versetsChapitre),
+                actif: _lectureAudio,
+              ),
+              outil(
+                'plan',
+                'calendar',
+                'Plan',
+                () => basculer('plan'),
+                actif: _outilActif == 'plan',
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              outil('strong', 'languages', 'Strong', () => _ouvrirOutil(0)),
+              outil('dico', 'book', 'Dictionnaire', () => _ouvrirOutil(1)),
+              outil(
+                'ecole',
+                'graduation-cap',
+                'École biblique',
+                () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const EcoleBibliqueScreen(),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

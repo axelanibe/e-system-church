@@ -263,6 +263,8 @@ class AnnexeFinances {
   final int nombreDepensesPayees;
   final int depensesContributionsConfirmeesFcfa;
   final int totalDepensesFcfa;
+  final int dimesFcfa;
+  final int offrandesFcfa;
   final List<AnnexeContributionRecente> contributionsRecentes;
   final int contributionsTotal;
   final int? contributionsNextOffset;
@@ -281,6 +283,8 @@ class AnnexeFinances {
     required this.nombreDepensesPayees,
     required this.depensesContributionsConfirmeesFcfa,
     required this.totalDepensesFcfa,
+    this.dimesFcfa = 0,
+    this.offrandesFcfa = 0,
     required this.contributionsRecentes,
     required this.contributionsTotal,
     this.contributionsNextOffset,
@@ -308,6 +312,12 @@ class AnnexeFinances {
         soldes['depenses_contributions_confirmees_fcfa'],
       ),
       totalDepensesFcfa: _asInt(soldes['total_depenses_fcfa']),
+      dimesFcfa: _asInt(
+        ((json['totaux_par_type'] as Map?)?['dime'] as Map?)?['total_fcfa'],
+      ),
+      offrandesFcfa: _asInt(
+        ((json['totaux_par_type'] as Map?)?['offrande'] as Map?)?['total_fcfa'],
+      ),
       contributionsRecentes:
           (json['contributions_recentes'] as List<dynamic>? ?? [])
               .map(

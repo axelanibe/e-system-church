@@ -132,6 +132,11 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   @override
   Widget build(BuildContext context) {
     final bas = MediaQuery.of(context).padding.bottom;
+    final prenom =
+        (context.watch<AppState>().user?.fullName ?? '')
+            .trim()
+            .split(RegExp(r'\s+'))
+            .first;
     return ColoredBox(
       color: MaquetteTokens.blanc,
       child: RefreshIndicator(
@@ -139,7 +144,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
         onRefresh: () async => setState(_charger),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(14, 14, 14, 96 + bas),
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
           children: [
             Center(
               child: ConstrainedBox(
@@ -150,7 +155,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
                       child: Text(
-                        'Bonjour',
+                        prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom',
                         style: MaquetteTokens.texte(
                           taille: 24,
                           poids: FontWeight.w700,
@@ -589,12 +594,6 @@ class _AfficheQuiz extends StatelessWidget {
                       couleur: MaquetteTokens.blanc,
                       hauteur: 1.2,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  const IconeLucide(
-                    nom: 'arrow-right',
-                    taille: 18,
-                    couleur: MaquetteTokens.blanc,
                   ),
                 ],
               ),
