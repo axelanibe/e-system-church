@@ -706,17 +706,19 @@ void main() {
     _controle(tester);
   });
 
-  testWidgets('mère 390 px, finances cinq sections', (tester) async {
+  testWidgets('mère 390 px, finances quatre sections', (tester) async {
     final api = await _connecter(tester);
     await _pomper(tester, const FinancesScreen(), api);
 
-    for (final libelle in ['Vue', 'SYCEBNL']) {
+    for (final libelle in ['Historique', 'Caisse', 'Dépenses', 'Rapports']) {
       expect(find.text(libelle), findsOneWidget);
     }
-    for (final libelle in ['Cotisations', 'Caisse', 'Dépenses']) {
-      expect(find.text(libelle), findsWidgets);
+    expect(find.text('Vue'), findsNothing);
+    expect(find.text('Cotisations'), findsNothing);
+    await tester.tap(find.text('Historique'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Cotisations du mois'), findsOneWidget);
     expect(find.textContaining('Contributions ·'), findsOneWidget);
     expect(find.text('Écritures'), findsNothing);
     expect(find.text('1'), findsWidgets);
@@ -726,32 +728,12 @@ void main() {
     expect(find.text('Voir les outils'), findsNothing);
     // Campagnes débranchées au lot 5.
     expect(find.text('Campagnes de collecte'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Rapport financier').first,
-      300,
-      scrollable: _scrollVertical.first,
-    );
     expect(find.text('Finances des annexes'), findsNothing);
     expect(find.text('Transparence financière'), findsNothing);
     expect(find.text('Attestations annuelles'), findsNothing);
-    expect(find.text('Promesses de don'), findsOneWidget);
-    expect(find.text('Dons en nature'), findsOneWidget);
+    expect(find.text('Promesses de don'), findsNothing);
+    expect(find.text('Dons en nature'), findsNothing);
     expect(find.text('Budget & caisse'), findsNothing);
-    _controle(tester);
-
-    await tester.scrollUntilVisible(
-      find.text('Cotisations').first,
-      -300,
-      scrollable: _scrollVertical.first,
-    );
-    await tester.tap(find.text('Cotisations').first);
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    expect(find.text('Montant fixé par l’église'), findsOneWidget);
-    expect(find.text('Par membre'), findsOneWidget);
-    expect(find.text('Awa Exemple'), findsOneWidget);
-    expect(find.byTooltip('Nouvelle cotisation'), findsOneWidget);
     _controle(tester);
 
     await tester.tap(find.text('Caisse').first);
@@ -789,7 +771,7 @@ void main() {
     expect(find.text('Département Exemple'), findsWidgets);
     _controle(tester);
 
-    await tester.tap(find.text('SYCEBNL'));
+    await tester.tap(find.text('Rapports'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -828,12 +810,7 @@ void main() {
   testWidgets('annexe 390 px, finances propres, sans annexes', (tester) async {
     final api = await _connecter(tester);
     await _pomper(tester, const FinancesScreen(), api, eglise: _annexe);
-    expect(find.text('Vue'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Rapport financier').first,
-      300,
-      scrollable: _scrollVertical.first,
-    );
+    expect(find.text('Rapports'), findsOneWidget);
     expect(find.text('Outils et suivis'), findsNothing);
     expect(find.text('Finances des annexes'), findsNothing);
     _controle(tester);

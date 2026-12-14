@@ -341,6 +341,25 @@ class _VueMere extends StatelessWidget {
     return formatMontantDevise(convertirFcfa(montantFcfa, taux.taux), devise);
   }
 
+  Widget _pastilleHero(String texte, {bool plein = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: plein ? PaletteEsc.blanc : Colors.white24,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        texte,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: plein ? PaletteEsc.bleuProfond : PaletteEsc.blanc,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -349,114 +368,175 @@ class _VueMere extends StatelessWidget {
 
     final avantages = <(String, String)>[
       ('headphones', 'Enseignements'),
-      ('users', 'Membres'),
+      ('network', 'Annexes incluses'),
+      ('users', 'Membres illimités'),
       ('wallet', 'Finances'),
+      ('file-text', 'SYCEBNL'),
+      ('id-card', 'Cartes et QR'),
       ('calendar', 'Calendrier'),
-      ('network', 'Annexes'),
+      ('flame', 'Chaîne de prière'),
+      ('message-circle', 'Assistance'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: PaletteEsc.bleuProfond,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  _pastilleHero(abonnement.statutLibelle, plein: true),
+                  _pastilleHero(
+                    abonnement.statut == 'essai'
+                        ? 'Sans carte'
+                        : 'Annexes couvertes',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          abonnement.statut == 'essai'
+                              ? '${abonnement.essaiJours} jours gratuits'
+                              : abonnement.statutLibelle,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 27,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                        const Text(
+                          'Tout inclus, annexes comprises',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13.5,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (abonnement.joursRestants != null)
+                    Column(
+                      children: [
+                        Text(
+                          '${abonnement.joursRestants}',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                        const Text(
+                          'jours',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(color: Colors.white24, height: 1),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                children: [
+                  if (abonnement.joursRestants != null)
+                    _pastilleHero(
+                      '${abonnement.joursRestants} jours restants',
+                      plein: true,
+                    ),
+                  Text(
+                    abonnement.dateExpiration == null
+                        ? 'Échéance, À compléter'
+                        : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: PaletteEsc.blanc,
+                    ),
+                  ),
+                ],
+              ),
+              if (abonnement.lectureSeule) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Lecture seule',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.blanc,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
         DeviseVerrouilleeLigneMaquette(paysIso: state.church?.paysIso),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                abonnement.statutLibelle,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteEsc.texte,
-                ),
-              ),
-            ),
-            if (abonnement.statut == 'essai' ||
-                abonnement.dateExpiration == null)
-              Text(
-                '${abonnement.essaiJours} jours',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteEsc.bleu,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        if (abonnement.joursRestants != null)
-          Text(
-            'Jours restants : ${abonnement.joursRestants}',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              color: PaletteEsc.texteSecondaire,
-            ),
-          ),
-        Text(
-          abonnement.dateExpiration == null
-              ? 'Date d’expiration : À compléter'
-              : 'Date d’expiration : ${formatDate(abonnement.dateExpiration)}',
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 14,
-            color: PaletteEsc.texteSecondaire,
-          ),
-        ),
-        if (abonnement.lectureSeule) ...[
-          const SizedBox(height: 10),
-          const Text(
-            'Lecture seule',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: PaletteEsc.rouge,
-            ),
-          ),
-        ],
         const SizedBox(height: 22),
-        Row(
-          children: [
-            for (final avantage in avantages)
-              Expanded(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: const BoxDecoration(
-                        color: PaletteEsc.surface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: IconeLucide(
-                          nom: avantage.$1,
-                          taille: 21,
-                          couleur: PaletteEsc.bleu,
-                        ),
-                      ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: avantages.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisExtent: 48,
+            crossAxisSpacing: 10,
+          ),
+          itemBuilder: (context, i) {
+            final avantage = avantages[i];
+            return Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    color: PaletteEsc.bleuPale,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: IconeLucide(
+                      nom: avantage.$1,
+                      taille: 19,
+                      couleur: PaletteEsc.bleu,
                     ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        avantage.$2,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11.5,
-                          color: PaletteEsc.texte,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-          ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    avantage.$2,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 24),
         for (final duree in [1, 3, 10]) ...[

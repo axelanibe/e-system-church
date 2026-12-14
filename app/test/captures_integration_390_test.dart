@@ -745,7 +745,7 @@ void main() {
     );
   });
 
-  for (final segment in ['Cotisations', 'Caisse', 'Dépenses', 'SYCEBNL']) {
+  for (final segment in ['Historique', 'Caisse', 'Dépenses', 'Rapports']) {
     testWidgets('capture finances $segment 390', (tester) async {
       final api = await _api(tester, DemoAccounts.adminEmail);
       await _capture(

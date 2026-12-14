@@ -26,7 +26,7 @@ class SycebnlScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FinancesScreen(sectionInitiale: 4, afficheRetour: true);
+    return const FinancesScreen(sectionInitiale: 3, afficheRetour: true);
   }
 }
 

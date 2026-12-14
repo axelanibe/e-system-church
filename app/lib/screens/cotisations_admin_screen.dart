@@ -19,7 +19,7 @@ class CotisationsAdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FinancesScreen(sectionInitiale: 1, afficheRetour: true);
+    return const FinancesScreen(sectionInitiale: 0, afficheRetour: true);
   }
 }
 
