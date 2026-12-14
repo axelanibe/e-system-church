@@ -14,7 +14,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  * supprime ces données TEST dans l'ordre qui lève les blocages, sans
  * jamais toucher autre chose.
  *
- * POST /admin/nettoyage-test — admin_eglise seulement.
+ * POST /admin/nettoyage-test — admin_eglise ou super_admin.
  *   Corps : { confirmer?: boolean }.
  *   Sans `confirmer: true` : aperçu seulement, rien n'est supprimé.
  *   Avec `confirmer: true` : suppression, dans une seule transaction.
@@ -151,7 +151,7 @@ async function collecterTest(
 export function registerNettoyageTestRoutes(app: FastifyInstance, db: Pool) {
   app.post(
     "/admin/nettoyage-test",
-    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    { preHandler: [requireAuth(db), requireRole("admin_eglise", "super_admin")] },
     async (req, reply) => {
       const body = (req.body ?? {}) as { confirmer?: boolean };
       const confirmer = body.confirmer === true;

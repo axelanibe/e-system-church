@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_theme.dart';
 import '../models/corrections.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
@@ -9,7 +8,6 @@ import '../models/presences.dart';
 import '../models/rsvp.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
@@ -19,33 +17,19 @@ import '../widgets/membres_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import 'qr_scan_screen.dart';
 
-/// Présences, lot 4. Segment Présences de l'onglet Cultes, et
-/// écran autonome depuis l'accueil. Choix du culte, recherche de
+/// Présences, lot 4. Segment Présences de l'onglet Cultes.
+/// Choix du culte, recherche de
 /// membre, pointage par matricule, scanner existant gardé,
 /// confirmations « Je serai présent », liste des présences avec
 /// compte exact et pagination honnête par pages de 100, l'API ne
 /// pagine pas les présences. Lecture seule, aucun pointage.
-class PresencesScreen extends StatelessWidget {
-  const PresencesScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: PaletteEsc.blanc,
-      appBar: AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Présences'),
-      ),
-      body: ContenuPresences(),
-    );
-  }
-}
-
 /// Contenu des présences, sans barre de titre, pour le segment.
 class ContenuPresences extends StatefulWidget {
-  const ContenuPresences({super.key});
+  const ContenuPresences({super.key, this.demandeScanner});
+
+  /// Série scanner demandée depuis Accueil ou en-tête.
+  /// Culte du jour choisi, caméra ouverte ensuite.
+  final ValueNotifier<int>? demandeScanner;
 
   @override
   State<ContenuPresences> createState() => _ContenuPresencesState();
@@ -63,6 +47,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   String _filtrePresence = 'tous';
   int _affichees = _page;
   bool _pointageEnCours = false;
+  int _scannerTraite = 0;
 
   late Future<PresenceStats> _statsFuture;
   late Future<List<Culte>> _cultesFuture;
@@ -81,14 +66,47 @@ class _ContenuPresencesState extends State<ContenuPresences> {
     _statsFuture = api.getPresenceStats();
     _cultesFuture = api.getCultes();
     _membresFuture = chargerTousMembres(api);
+    widget.demandeScanner?.addListener(_appliquerScanner);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _appliquerScanner());
   }
 
   @override
   void dispose() {
+    widget.demandeScanner?.removeListener(_appliquerScanner);
     _matriculeController.dispose();
     _rechercheMembreController.dispose();
     _recherchePresenceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _appliquerScanner() async {
+    final serie = widget.demandeScanner?.value ?? 0;
+    if (serie == 0 || serie == _scannerTraite || !mounted) return;
+    _scannerTraite = serie;
+    try {
+      final cultes = await _cultesFuture;
+      if (!mounted) return;
+      final maintenant = DateTime.now();
+      Culte? culteDuJour;
+      for (final culte in cultes) {
+        final date = culte.date;
+        if (date != null &&
+            date.year == maintenant.year &&
+            date.month == maintenant.month &&
+            date.day == maintenant.day) {
+          culteDuJour = culte;
+          break;
+        }
+      }
+      if (culteDuJour == null) {
+        showApiError(context, 'Aucun culte aujourd’hui.');
+        return;
+      }
+      _choisirCulte(culteDuJour.id);
+      await _scanner();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   void _refresh() {
@@ -485,9 +503,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                   ),
                 const TitreSectionEsc(titre: 'Présences du culte'),
                 if (_presencesFuture == null)
-                  const EtatVideEsc(
-                    message: 'Choisissez un culte pour voir ses présences.',
-                  )
+                  const EtatVideEsc(message: 'Aucun culte choisi.')
                 else ...[
                   FiltreDeroulantMaquette<String>(
                     descripteur: DescripteurFiltreMaquette<String>(

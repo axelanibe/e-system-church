@@ -259,8 +259,7 @@ class _LigneMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleur =
-        entree.destructif ? PaletteEsc.rouge : PaletteEsc.texte;
+    final couleur = entree.destructif ? PaletteEsc.rouge : PaletteEsc.texte;
     return InkWell(
       onTap: entree.onTap,
       child: ConstrainedBox(
@@ -449,56 +448,6 @@ class CarteEnteteMenu extends StatelessWidget {
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Recherche pilule du Menu, pleine largeur, marges de 20 px.
-/// Mène à la recherche globale du rôle.
-class RecherchePiluleMenu extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const RecherchePiluleMenu({super.key, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-      child: Material(
-        color: PaletteEsc.surface,
-        borderRadius: BorderRadius.circular(999),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: const SizedBox(
-            height: 44,
-            child: Row(
-              children: [
-                SizedBox(width: 16),
-                IconeLucide(
-                  nom: 'search',
-                  taille: 20,
-                  couleur: PaletteEsc.texteSecondaire,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Rechercher',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      color: PaletteEsc.texteSecondaire,
-                    ),
-                  ),
-                ),
-                SizedBox(width: 16),
               ],
             ),
           ),

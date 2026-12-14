@@ -760,6 +760,22 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
   bool _enCours = false;
   bool _supportOuvert = false;
   String? _resultat;
+  late Future<List<Map<String, dynamic>>> _demandesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _demandesFuture =
+        context.read<AppState>().api.getDemandesSupportAbonnement();
+  }
+
+  void _rechargerDemandes() {
+    setState(
+      () =>
+          _demandesFuture =
+              context.read<AppState>().api.getDemandesSupportAbonnement(),
+    );
+  }
 
   @override
   void dispose() {
@@ -831,6 +847,7 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
         _sujet.clear();
         _message.clear();
       });
+      _rechargerDemandes();
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -874,6 +891,49 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
             child: const Text('Envoyer'),
           ),
           const SizedBox(height: 8),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _demandesFuture,
+            builder: (context, snapshot) {
+              final demandes = snapshot.data ?? const [];
+              if (demandes.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 16),
+                  for (final demande in demandes) ...[
+                    Text(
+                      '${demande['sujet'] ?? ''} · '
+                      '${demande['statut'] == 'repondue' ? 'Répondu' : 'Ouverte'}',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    Text(
+                      '${demande['message'] ?? ''}',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                    if ('${demande['reponse'] ?? ''}'.trim().isNotEmpty)
+                      Text(
+                        'Plateforme : ${demande['reponse']}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          color: PaletteEsc.bleu,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              );
+            },
+          ),
         ],
         TextButton(
           onPressed: _enCours ? null : _annuler,

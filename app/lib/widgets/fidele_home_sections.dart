@@ -133,7 +133,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
 
   Widget _titreSection(String titre) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
+      padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
       child: Text(
         titre,
         style: MaquetteTokens.texte(
@@ -160,7 +160,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
         onRefresh: () async => setState(_charger),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 104 + bas),
           children: [
             Center(
               child: ConstrainedBox(
@@ -500,11 +500,13 @@ class _GrilleActionsMembre extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: actions.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 9,
         crossAxisSpacing: 9,
-        mainAxisExtent: 92,
+        mainAxisExtent:
+            84 *
+            (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
       ),
       itemBuilder: (context, index) => _tuile(actions[index]),
     );

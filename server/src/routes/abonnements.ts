@@ -408,12 +408,26 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
       } catch (e) { return dbError(reply, e); }
     });
 
-  // -- Support problème abonnement, demande stockée, réponse
-  //    Plateforme hors application pour le moment, état honnête.
+  // -- Support problème abonnement, fil gardé dans l'application.
+  //    La réponse Plateforme revient dans le même fil.
   const supportSchema = z.object({
     sujet: z.string().trim().min(3).max(120),
     message: z.string().trim().min(5).max(2000),
   });
+
+  app.get("/moi/abonnement/support",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise", "membre", "tresorier", "responsable_culte")] },
+    async (req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT id, sujet, message, statut, reponse, repondu_at, created_at
+             FROM demandes_support_abonnement
+            WHERE church_id = $1
+            ORDER BY created_at DESC LIMIT 100`,
+          [req.session.churchId]);
+        return reply.send({ items: rows });
+      } catch (e) { return dbError(reply, e); }
+    });
   app.post("/moi/abonnement/support",
     { preHandler: [requireAuth(db), requireRole("admin_eglise", "membre", "tresorier", "responsable_culte")] },
     async (req, reply) => {

@@ -14,7 +14,6 @@ import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/identite_institutionnelle_screen.dart';
 import 'package:esystem_church/screens/mes_eglises_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
-import 'package:esystem_church/screens/messages_admin_screen.dart';
 import 'package:esystem_church/screens/mon_eglise_screen.dart';
 import 'package:esystem_church/screens/notifications_screen.dart';
 import 'package:esystem_church/screens/paiements_screen.dart';
@@ -22,10 +21,8 @@ import 'package:esystem_church/screens/pastoral_screen.dart';
 import 'package:esystem_church/screens/patrimoine_screen.dart';
 import 'package:esystem_church/screens/prieres_screen.dart';
 import 'package:esystem_church/screens/rapports_culte_activite_screen.dart';
-import 'package:esystem_church/screens/rapports_mere_screen.dart';
 import 'package:esystem_church/screens/annexe_detail_screen.dart';
 import 'package:esystem_church/screens/rendez_vous_admin_screen.dart';
-import 'package:esystem_church/screens/serviteurs_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -219,15 +216,12 @@ void main() {
       'Prières': const PrieresScreen(),
       'Mon église': const MonEgliseScreen(),
       'Suivi pastoral': const PastoralScreen(),
-      'Rapports de la mère': const RapportsMereScreen(),
       'Détail de l’annexe': const AnnexeDetailScreen(annexeId: 'demo'),
       'Départements': const DepartementsScreen(),
       'Cultes en direct': const CultesDirectScreen(),
       'Activités': const ActivitesScreen(),
-      'Serviteurs': const ServiteursScreen(),
       'Gouvernance': const GouvernanceScreen(),
       'Patrimoine': const PatrimoineScreen(),
-      'Messages admin': const MessagesAdminScreen(),
       'Rapports de culte': const RapportsCulteActiviteScreen(),
       'Rendez-vous': const RendezVousAdminScreen(),
       'Actes et certificats': const AttestationsScreen(),

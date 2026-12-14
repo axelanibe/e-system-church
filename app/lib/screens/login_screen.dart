@@ -14,6 +14,7 @@ import 'forgot_password_screen.dart';
 import 'login_plateforme_screen.dart';
 import 'register_fidele_screen.dart';
 import 'register_screen.dart';
+import 'visiteur_public_screen.dart';
 
 /// Validation de l'identifiant de connexion : e-mail (contient @) ou
 /// numéro de téléphone (au moins 8 chiffres). Le serveur normalise le
@@ -35,7 +36,7 @@ String? validerIdentifiant(String? v) {
 /// Connexion et entrées, lot 2. Monogramme ESC bleu centré, nom
 /// e-System Church, slogan existant, trois entrées plates,
 /// Connexion, Créer une église, Rejoindre mon église, mot de
-/// passe oublié. Formulaire aligné, saisie de 16 px minimum,
+/// passe oublié, Découvrir visiteur public. Formulaire aligné, saisie de 16 px minimum,
 /// mot de passe masqué, lien oublié à droite, bouton bleu bas
 /// Se connecter. Logique réelle préservée, e-mail ou téléphone
 /// avec indicatif, code à 6 chiffres quand le serveur le demande,
@@ -130,18 +131,20 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        appBar: _formulaire
-            ? AppBarMaquette(
-                automaticallyImplyLeading: false,
-                leadingWidth: 84,
-                leading: RetourMotMaquette(
-                  onPressed: _loading
-                      ? null
-                      : () => setState(() => _formulaire = false),
-                ),
-                title: const Text('Connexion'),
-              )
-            : null,
+        appBar:
+            _formulaire
+                ? AppBarMaquette(
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 84,
+                  leading: RetourMotMaquette(
+                    onPressed:
+                        _loading
+                            ? null
+                            : () => setState(() => _formulaire = false),
+                  ),
+                  title: const Text('Connexion'),
+                )
+                : null,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -153,18 +156,19 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        bottomNavigationBar: _formulaire
-            ? BoutonPrincipalBas(
-                label: _loading ? 'Connexion…' : 'Se connecter',
-                onPressed: _loading ? null : _login,
-              )
-            : null,
+        bottomNavigationBar:
+            _formulaire
+                ? BoutonPrincipalBas(
+                  label: _loading ? 'Connexion…' : 'Se connecter',
+                  onPressed: _loading ? null : _login,
+                )
+                : null,
       ),
     );
   }
 
   /// Entrée vitrine, maquette exacte. Logo pro transparent,
-  /// badge essai, trois entrées plates, Connexion en bleu plein.
+  /// badge essai, entrées plates, Connexion en bleu plein.
   /// Mot de passe oublié vit dans le formulaire seulement,
   /// aucun doublon ici. Accès plateforme discret en pied.
   Widget _vueEntrees() {
@@ -185,17 +189,30 @@ class _LoginScreenState extends State<LoginScreen> {
           icone: 'church',
           titre: 'Créer une église',
           sousTitre: 'Essai gratuit, sans carte',
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+          onTap:
+              () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
         ),
         const SizedBox(height: 10),
         BoutonEntreeEsc(
           icone: 'qr-code',
           titre: 'Rejoindre avec un code',
           sousTitre: 'Fidèle ou annexe, selon le code',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const RegisterFideleScreen()),
-          ),
+          onTap:
+              () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RegisterFideleScreen()),
+              ),
+        ),
+        const SizedBox(height: 10),
+        BoutonEntreeEsc(
+          icone: 'eye',
+          titre: 'Découvrir',
+          sousTitre: 'Activités et enseignements publics',
+          onTap:
+              () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const VisiteurPublicScreen()),
+              ),
         ),
         const SizedBox(height: 18),
         Center(
@@ -204,9 +221,12 @@ class _LoginScreenState extends State<LoginScreen> {
               minimumSize: const Size(44, 44),
               foregroundColor: PaletteEsc.texteSecondaire,
             ),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LoginPlateformeScreen()),
-            ),
+            onPressed:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const LoginPlateformeScreen(),
+                  ),
+                ),
             child: const Text(
               'Plateforme',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -228,12 +248,13 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _identifiantController,
             libelle: 'Courriel ou téléphone',
             aide: 'Courriel ou +225 07 00 00 00 00',
-            prefixe: _estTelephone
-                ? SelecteurIndicatifPays(
-                    iso: _indicatifIso,
-                    onChanged: (iso) => setState(() => _indicatifIso = iso),
-                  )
-                : null,
+            prefixe:
+                _estTelephone
+                    ? SelecteurIndicatifPays(
+                      iso: _indicatifIso,
+                      onChanged: (iso) => setState(() => _indicatifIso = iso),
+                    )
+                    : null,
             clavier: TextInputType.text,
             action: TextInputAction.next,
             validateur: validerIdentifiant,
@@ -276,13 +297,14 @@ class _LoginScreenState extends State<LoginScreen> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: _loading
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ForgotPasswordScreen(),
+              onPressed:
+                  _loading
+                      ? null
+                      : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ForgotPasswordScreen(),
+                        ),
                       ),
-                    ),
               child: const Text('Mot de passe oublié'),
             ),
           ),

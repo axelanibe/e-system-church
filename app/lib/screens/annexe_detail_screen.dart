@@ -103,10 +103,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
-        decoration: BoxDecoration(
-          color: MaquetteTokens.blanc,
-          borderRadius: BorderRadius.circular(16),
-        ),
         child: Column(
           children: [
             FittedBox(
@@ -251,7 +247,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         selected: actif,
         label: '$libelle, $chiffre',
         child: Material(
-          color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
+          color: actif ? MaquetteTokens.bleu : MaquetteTokens.surface,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -325,7 +321,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: MaquetteTokens.surface,
+        backgroundColor: MaquetteTokens.blanc,
         body: Column(
           children: [
             MaquetteBarreRetour(
@@ -365,10 +361,6 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                color: MaquetteTokens.blanc,
-                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Row(
                                 children: [

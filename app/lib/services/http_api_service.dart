@@ -124,8 +124,9 @@ class HttpApiService implements ApiService {
     bool rafraichir = true,
     Duration delai = const Duration(seconds: 20),
   }) async {
-    final uri = Uri.parse('$baseUrl$path')
-        .replace(queryParameters: query?.isEmpty ?? true ? null : query);
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: query?.isEmpty ?? true ? null : query);
     final headers = _headers(withBody: body != null);
     http.Response res;
     try {
@@ -176,14 +177,14 @@ class HttpApiService implements ApiService {
     // GET /budgets-mensuels) renvoient un JSON qui n'est pas un
     // objet : on enveloppe la liste pour garder le type de retour
     // (la liste se lit ensuite via `data['items']`, comme `_items`).
-    final dynamic brut = res.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(res.body);
-    final Map<String, dynamic> data = brut is Map<String, dynamic>
-        ? brut
-        : brut is List<dynamic>
-        ? <String, dynamic>{'items': brut}
-        : <String, dynamic>{};
+    final dynamic brut =
+        res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body);
+    final Map<String, dynamic> data =
+        brut is Map<String, dynamic>
+            ? brut
+            : brut is List<dynamic>
+            ? <String, dynamic>{'items': brut}
+            : <String, dynamic>{};
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     if (res.statusCode == 401 &&
         rafraichir &&
@@ -279,9 +280,10 @@ class HttpApiService implements ApiService {
   List<T> _items<T>(
     Map<String, dynamic> data,
     T Function(Map<String, dynamic>) fromJson,
-  ) => (data['items'] as List<dynamic>? ?? [])
-      .map((e) => fromJson(e as Map<String, dynamic>))
-      .toList();
+  ) =>
+      (data['items'] as List<dynamic>? ?? [])
+          .map((e) => fromJson(e as Map<String, dynamic>))
+          .toList();
 
   /// Toutes les pages d'une liste CRUD, 100 par page au maximum,
   /// plafond serveur. Le total renvoyé par le serveur arrête la
@@ -1010,9 +1012,9 @@ class HttpApiService implements ApiService {
     if (chemin == null || chemin.isEmpty) return '';
     final jeton = _token;
     if (jeton == null || jeton.isEmpty) return '$baseUrl$chemin';
-    return Uri.parse('$baseUrl$chemin')
-        .replace(queryParameters: {'token': jeton})
-        .toString();
+    return Uri.parse(
+      '$baseUrl$chemin',
+    ).replace(queryParameters: {'token': jeton}).toString();
   }
 
   @override
@@ -1103,6 +1105,85 @@ class HttpApiService implements ApiService {
       body: {'sujet': sujet, 'message': message},
     ),
   );
+
+  List<Map<String, dynamic>> _cartesItems(Map<String, dynamic> data) =>
+      (data['items'] as List<dynamic>? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+
+  @override
+  Future<List<Map<String, dynamic>>> getDemandesSupportAbonnement() async =>
+      _cartesItems(await _call('GET', '/moi/abonnement/support'));
+
+  @override
+  Future<List<Map<String, dynamic>>> getEglisesPlateforme() async =>
+      _cartesItems(await _call('GET', '/plateforme/eglises'));
+
+  @override
+  Future<Map<String, dynamic>> creerEglisePlateforme({
+    required String nom,
+    required String ville,
+    required String telephone,
+    String? email,
+  }) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/plateforme/eglises',
+      body: {
+        'nom': nom,
+        'ville': ville,
+        'telephone': telephone,
+        if (email != null && email.isNotEmpty) 'email': email,
+      },
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> modifierEglisePlateforme(
+    String id, {
+    String? statut,
+    int? prolongerJours,
+  }) async => Map<String, dynamic>.from(
+    await _call(
+      'PATCH',
+      '/plateforme/eglises/$id',
+      body: {
+        if (statut != null) 'statut': statut,
+        if (prolongerJours != null) 'prolonger_jours': prolongerJours,
+      },
+    ),
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> getSupportPlateforme() async =>
+      _cartesItems(await _call('GET', '/plateforme/support'));
+
+  @override
+  Future<Map<String, dynamic>> repondreSupportPlateforme(
+    String id,
+    String reponse,
+  ) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/plateforme/support/$id/reponse',
+      body: {'reponse': reponse},
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> getVisiteurPublic(String code) async =>
+      Map<String, dynamic>.from(
+        await _call(
+          'GET',
+          '/public/eglises/${Uri.encodeComponent(code.trim().toUpperCase())}',
+          rafraichir: false,
+        ),
+      );
+
+  @override
+  String urlAudioPublic(String code, String enseignementId) =>
+      '$baseUrl/public/eglises/${Uri.encodeComponent(code.trim().toUpperCase())}'
+      '/enseignements/$enseignementId/audio';
 
   @override
   Future<Map<String, dynamic>> getCartesPaiement() async =>
@@ -1311,9 +1392,10 @@ class HttpApiService implements ApiService {
     final data = await _call('GET', '/eglises/arbre');
     return TreeResult(
       arbre: ChurchNode.fromJson(data['arbre'] as Map<String, dynamic>),
-      demandesRattachement: (data['demandes_rattachement'] as List<dynamic>)
-          .map((e) => Rattachement.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      demandesRattachement:
+          (data['demandes_rattachement'] as List<dynamic>)
+              .map((e) => Rattachement.fromJson(e as Map<String, dynamic>))
+              .toList(),
     );
   }
 
@@ -1341,12 +1423,14 @@ class HttpApiService implements ApiService {
   Future<RattachementsResult> getRattachements() async {
     final data = await _call('GET', '/rattachements');
     return RattachementsResult(
-      recues: (data['recues'] as List<dynamic>)
-          .map((e) => Rattachement.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      emises: (data['emises'] as List<dynamic>)
-          .map((e) => Rattachement.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      recues:
+          (data['recues'] as List<dynamic>)
+              .map((e) => Rattachement.fromJson(e as Map<String, dynamic>))
+              .toList(),
+      emises:
+          (data['emises'] as List<dynamic>)
+              .map((e) => Rattachement.fromJson(e as Map<String, dynamic>))
+              .toList(),
     );
   }
 
@@ -1495,9 +1579,10 @@ class HttpApiService implements ApiService {
   @override
   Future<TransfertsResult> getTransferts() async {
     final data = await _call('GET', '/transferts');
-    List<TransfertMembre> list(String key) => (data[key] as List<dynamic>)
-        .map((e) => TransfertMembre.fromJson(e as Map<String, dynamic>))
-        .toList();
+    List<TransfertMembre> list(String key) =>
+        (data[key] as List<dynamic>)
+            .map((e) => TransfertMembre.fromJson(e as Map<String, dynamic>))
+            .toList();
     return TransfertsResult(
       aTraiter: list('a_traiter'),
       emises: list('emises'),
@@ -1524,10 +1609,11 @@ class HttpApiService implements ApiService {
     // La réponse ne contient pas les noms des églises : on relit la demande.
     final id = data['id'] as String;
     final result = await getTransferts();
-    final found = [
-      ...result.emises,
-      ...result.aTraiter,
-    ].where((t) => t.id == id).firstOrNull;
+    final found =
+        [
+          ...result.emises,
+          ...result.aTraiter,
+        ].where((t) => t.id == id).firstOrNull;
     if (found != null) return found;
     throw const ApiException('Transfert créé, mais relecture impossible.');
   }
@@ -1567,9 +1653,10 @@ class HttpApiService implements ApiService {
     );
     return MemberPage(
       total: (data['total'] as num).toInt(),
-      membres: (data['membres'] as List<dynamic>)
-          .map((e) => Member.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      membres:
+          (data['membres'] as List<dynamic>)
+              .map((e) => Member.fromJson(e as Map<String, dynamic>))
+              .toList(),
     );
   }
 
@@ -2128,6 +2215,7 @@ class HttpApiService implements ApiService {
     String? lieu,
     String? responsable,
     String statut = 'brouillon',
+    String visibilite = 'membres',
   }) async => Activite.fromJson(
     await _call(
       'POST',
@@ -2139,6 +2227,7 @@ class HttpApiService implements ApiService {
         if (lieu != null) 'lieu': lieu,
         if (responsable != null) 'responsable': responsable,
         'statut': statut,
+        'visibilite': visibilite,
       },
     ),
   );
@@ -2152,6 +2241,7 @@ class HttpApiService implements ApiService {
     String? lieu,
     String? responsable,
     String? statut,
+    String? visibilite,
   }) async => Activite.fromJson(
     await _call(
       'PATCH',
@@ -2163,6 +2253,7 @@ class HttpApiService implements ApiService {
         if (lieu != null) 'lieu': lieu,
         if (responsable != null) 'responsable': responsable,
         if (statut != null) 'statut': statut,
+        if (visibilite != null) 'visibilite': visibilite,
       },
     ),
   );
@@ -2712,9 +2803,10 @@ class HttpApiService implements ApiService {
       totaux[key] = ContributionTotals.fromJson(value as Map<String, dynamic>);
     });
     return ContributionPage(
-      contributions: (data['contributions'] as List<dynamic>)
-          .map((e) => Contribution.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      contributions:
+          (data['contributions'] as List<dynamic>)
+              .map((e) => Contribution.fromJson(e as Map<String, dynamic>))
+              .toList(),
       totaux: totaux,
     );
   }
@@ -2890,10 +2982,11 @@ class HttpApiService implements ApiService {
   }
 
   @override
-  Future<List<ClotureCaisse>> getCloturesCaisse() async => (await _getListe(
-    '/finances/caisse/clotures',
-    {},
-  )).map(ClotureCaisse.fromJson).toList();
+  Future<List<ClotureCaisse>> getCloturesCaisse() async =>
+      (await _getListe(
+        '/finances/caisse/clotures',
+        {},
+      )).map(ClotureCaisse.fromJson).toList();
 
   @override
   Future<ClotureCaisse> cloturerCaisse({
@@ -3775,6 +3868,7 @@ class HttpApiService implements ApiService {
     String? orateur,
     int? dureeSecondes,
     required String audioBase64,
+    String visibilite = 'membres',
   }) async => EnseignementAudio.fromJson(
     await _call(
       'POST',
@@ -3785,6 +3879,7 @@ class HttpApiService implements ApiService {
         if (orateur != null && orateur.isNotEmpty) 'orateur': orateur,
         if (dureeSecondes != null) 'duree_secondes': dureeSecondes,
         'audio_base64': audioBase64,
+        'visibilite': visibilite,
       },
       // Un fichier de 50 Mo en base64 met plus de 20 secondes à
       // partir sur une connexion lente.
@@ -3801,6 +3896,18 @@ class HttpApiService implements ApiService {
       'PATCH',
       '/enseignements-audio/$id/moderation',
       body: {'statut': statut},
+    ),
+  );
+
+  @override
+  Future<EnseignementAudio> setVisibiliteEnseignementAudio(
+    String id,
+    String visibilite,
+  ) async => EnseignementAudio.fromJson(
+    await _call(
+      'PATCH',
+      '/enseignements-audio/$id/moderation',
+      body: {'visibilite': visibilite},
     ),
   );
 
@@ -4825,8 +4932,9 @@ class HttpApiService implements ApiService {
   @override
   Future<String> exportCsv(String type) async {
     // Le CSV est du texte brut : on n'utilise pas _call (qui attend du JSON).
-    final uri = Uri.parse('$baseUrl/stats/export')
-        .replace(queryParameters: {'type': type});
+    final uri = Uri.parse(
+      '$baseUrl/stats/export',
+    ).replace(queryParameters: {'type': type});
     http.Response res;
     try {
       res = await http
@@ -4863,8 +4971,9 @@ class HttpApiService implements ApiService {
     String path,
     Map<String, String> query,
   ) async {
-    final uri = Uri.parse('$baseUrl$path')
-        .replace(queryParameters: query.isEmpty ? null : query);
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: query.isEmpty ? null : query);
     http.Response res;
     try {
       res = await http
@@ -5043,10 +5152,11 @@ class HttpApiService implements ApiService {
     int? annee,
     int? mois,
     String? departementId,
-  }) async => (await _getListe(
-    '/budgets-departements',
-    _q({'annee': annee, 'mois': mois, 'departement_id': departementId}),
-  )).map(BudgetDepartement.fromJson).toList();
+  }) async =>
+      (await _getListe(
+        '/budgets-departements',
+        _q({'annee': annee, 'mois': mois, 'departement_id': departementId}),
+      )).map(BudgetDepartement.fromJson).toList();
 
   @override
   Future<BudgetDepartement> creerBudgetDepartement({
@@ -5422,9 +5532,12 @@ class HttpApiService implements ApiService {
         'pays': pays,
         if (libelle != null) 'libelle': libelle,
         if (actif != null) 'actif': actif,
-        'secrets': secrets
-            .map((s) => {'nom_champ': s['nom_champ'], 'valeur': s['valeur']})
-            .toList(),
+        'secrets':
+            secrets
+                .map(
+                  (s) => {'nom_champ': s['nom_champ'], 'valeur': s['valeur']},
+                )
+                .toList(),
       },
     ),
   );

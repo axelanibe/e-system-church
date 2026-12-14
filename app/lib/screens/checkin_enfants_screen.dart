@@ -456,8 +456,7 @@ class _ContenuCheckinEnfantsState extends State<ContenuCheckinEnfants> {
                         errorBuilder:
                             (context, error) => const Center(
                               child: Text(
-                                'Caméra indisponible, saisissez les codes '
-                                'à la main.',
+                                'Caméra indisponible.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 15),
                               ),

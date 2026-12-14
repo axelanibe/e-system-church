@@ -424,7 +424,7 @@ void main() {
         const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _mere),
       );
-      expect(find.byType(RecherchePiluleMenu), findsNothing);
+      expect(find.text('Rechercher'), findsNothing);
       expect(find.text('Raccourcis'), findsNothing);
       expect(find.text('Gouvernance'), findsWidgets);
       expect(find.text('Voir tout (4)'), findsNothing);
@@ -482,7 +482,7 @@ void main() {
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
         'École biblique',
-        'Assistant ESC',
+        'Assistant',
         'Réglages',
         'Se déconnecter',
       ]) {
@@ -621,10 +621,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'assistant');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Assistant'), findsOneWidget);
-      await tester.ensureVisible(find.text('Assistant ESC'));
+      expect(find.text('Assistant'), findsWidgets);
+      await tester.ensureVisible(find.text('Assistant').last);
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Assistant ESC'));
+      await tester.tap(find.text('Assistant').last);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(AssistantFideleScreen), findsOneWidget);
@@ -641,7 +641,7 @@ void main() {
         _EtatLot5(api, eglise: _mere),
       );
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Assistant ESC'), findsOneWidget);
+      expect(find.text('Assistant'), findsOneWidget);
       expect(find.text('Réponses automatiques'), findsOneWidget);
       expect(find.text('Quelles sont mes notifications ?'), findsOneWidget);
       expect(find.text('Comment avoir ma carte de membre ?'), findsNothing);

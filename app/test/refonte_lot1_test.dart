@@ -368,7 +368,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       _sansHamburgerNiFlottant();
-      expect(find.text('Assistant ESC'), findsOneWidget);
+      expect(find.text('Assistant'), findsOneWidget);
       expect(find.text('Prendre rendez-vous'), findsNothing);
       expect(find.text('Notes'), findsNothing);
       await tester.scrollUntilVisible(

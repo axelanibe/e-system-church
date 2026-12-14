@@ -93,34 +93,37 @@ class MaquetteBoutonEntete extends StatelessWidget {
           action.badge > 0
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
-      child: SizedBox(
-        width: MaquetteTokens.touche,
-        height: MaquetteTokens.touche,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Material(
-              color: MaquetteTokens.surface,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: action.onTap,
-                child: Center(
-                  child: IconeLucide(
-                    nom: action.icone,
-                    taille: MaquetteTokens.iconeEntete,
-                    couleur: MaquetteTokens.encre,
+      child: Tooltip(
+        message: action.libelle,
+        child: SizedBox(
+          width: MaquetteTokens.touche,
+          height: MaquetteTokens.touche,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: MaquetteTokens.surface,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: action.onTap,
+                  child: Center(
+                    child: IconeLucide(
+                      nom: action.icone,
+                      taille: MaquetteTokens.iconeEntete,
+                      couleur: MaquetteTokens.encre,
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (action.badge > 0)
-              Positioned(
-                top: -2,
-                right: -2,
-                child: MaquettePastille(valeur: action.badge),
-              ),
-          ],
+              if (action.badge > 0)
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: MaquettePastille(valeur: action.badge),
+                ),
+            ],
+          ),
         ),
       ),
     );

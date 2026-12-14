@@ -53,6 +53,7 @@ class MaquetteAccueil extends StatefulWidget {
     super.key,
     required this.onAller,
     required this.onAllerCultes,
+    this.onScanner,
     this.maintenant,
   });
 
@@ -61,6 +62,9 @@ class MaquetteAccueil extends StatefulWidget {
 
   /// Ouverture de l'onglet Cultes sur un segment donné.
   final ValueChanged<int> onAllerCultes;
+
+  /// Scanner dimanche, culte du jour puis caméra.
+  final VoidCallback? onScanner;
 
   /// Jour de référence, réel par défaut, injecté en test.
   final DateTime? maintenant;
@@ -411,7 +415,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             color: MaquetteTokens.blanc,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + bas),
+              padding: EdgeInsets.fromLTRB(14, 14, 14, 104 + bas),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
@@ -436,7 +440,8 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       _ActionAccueil(
                         icone: 'scan-line',
                         libelle: 'Scanner',
-                        onTap: () => widget.onAllerCultes(1),
+                        onTap:
+                            widget.onScanner ?? () => widget.onAllerCultes(1),
                       ),
                       _ActionAccueil(
                         icone: 'users',
@@ -460,7 +465,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 _titreSection('Actions'),
                 _GrilleActionsAccueil(
                   colonnes: 3,
-                  hauteur: 106,
+                  hauteur: 94,
                   tailleLibelle: 13,
                   actions: [
                     _ActionAccueil(
@@ -553,7 +558,9 @@ class _GrilleActionsAccueil extends StatelessWidget {
         crossAxisCount: colonnes,
         mainAxisSpacing: 9,
         crossAxisSpacing: 9,
-        mainAxisExtent: hauteur,
+        mainAxisExtent:
+            hauteur *
+            (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
       ),
       itemBuilder: (context, index) => _tuile(actions[index]),
     );
@@ -573,7 +580,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
         child: InkWell(
           onTap: action.onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -603,7 +610,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   action.libelle,
                   textAlign: TextAlign.center,
@@ -660,7 +667,9 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
     return Column(
       children: [
         SizedBox(
-          height: 172,
+          height:
+              172 *
+              (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6),
           child: LayoutBuilder(
             builder: (context, contraintes) {
               final largeur = contraintes.maxWidth;

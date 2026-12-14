@@ -13,7 +13,8 @@ import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/devise_abonnement.dart';
-import '../widgets/app_bottom_bar.dart';
+import '../maquette/composants.dart';
+import '../maquette/tokens.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
@@ -39,11 +40,27 @@ class PlateformeScreen extends StatefulWidget {
 class _PlateformeScreenState extends State<PlateformeScreen> {
   late Future<ChiffresPlateforme> _future;
   int _index = 0;
+  int _supportOuvert = 0;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getPlateforme();
+    _chargerSupport();
+  }
+
+  Future<void> _chargerSupport() async {
+    if (!context.read<AppState>().isSuperAdmin) return;
+    try {
+      final demandes =
+          await context.read<AppState>().api.getSupportPlateforme();
+      if (!mounted) return;
+      setState(
+        () =>
+            _supportOuvert =
+                demandes.where((d) => d['statut'] == 'ouverte').length,
+      );
+    } catch (_) {}
   }
 
   @override
@@ -61,239 +78,172 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     }
 
     final superAdmin = state.isSuperAdmin;
-    return DefaultTabController(
-      length: superAdmin ? 5 : 1,
-      child: Scaffold(
-        extendBody: true,
-        appBar: const AppBarMaquette(
-          title: Row(
-            children: [
-              LogoApp(taille: 38),
-              SizedBox(width: 9),
-              Text('Plateforme'),
-            ],
-          ),
+    final onglets = <MaquetteOnglet>[
+      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+      if (superAdmin) ...[
+        const MaquetteOnglet(icone: 'church', libelle: 'Églises'),
+        const MaquetteOnglet(icone: 'ticket', libelle: 'Codes promo'),
+        const MaquetteOnglet(icone: 'receipt', libelle: 'Factures'),
+        MaquetteOnglet(
+          icone: 'message-circle',
+          libelle: 'Support',
+          badge: _supportOuvert,
         ),
-        bottomNavigationBar: Builder(
-          builder:
-              (context) => BarreDuBas(
-                destinations: [
-                  const NavigationDestination(
-                    icon: IconeLucide(nom: 'home', taille: 23),
-                    label: 'Accueil',
-                  ),
-                  if (superAdmin) ...[
-                    const NavigationDestination(
-                      icon: IconeLucide(nom: 'church', taille: 23),
-                      label: 'Églises',
-                    ),
-                    const NavigationDestination(
-                      icon: IconeLucide(nom: 'ticket', taille: 23),
-                      label: 'Codes promo',
-                    ),
-                    const NavigationDestination(
-                      icon: IconeLucide(nom: 'receipt', taille: 23),
-                      label: 'Factures',
-                    ),
-                    const NavigationDestination(
-                      icon: IconeLucide(nom: 'trash-2', taille: 23),
-                      label: 'Nettoyage',
-                    ),
-                  ],
-                  const NavigationDestination(
-                    icon: IconeLucide(nom: 'user', taille: 23),
-                    label: 'Menu',
-                  ),
-                ],
-                selectedIndex: _index,
-                avatarMenu: AvatarMenuBarre(
-                  nom: state.user?.fullName ?? 'Plateforme',
-                ),
-                onDestinationSelected: (i) {
-                  if (i < (superAdmin ? 5 : 1)) {
-                    setState(() => _index = i);
-                    DefaultTabController.of(context).animateTo(i);
-                  } else {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      builder:
-                          (context) => SafeArea(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ListTile(
-                                  leading: const IconeLucide(
-                                    nom: 'shield',
-                                    taille: 22,
-                                    couleur: PaletteEsc.bleu,
-                                  ),
-                                  title: const Text('Verrouillage de sécurité'),
-                                  onTap: () {
-                                    final service =
-                                        this.context
-                                            .read<VerrouillageSecurite?>();
-                                    Navigator.of(context).pop();
-                                    Navigator.of(this.context).push(
-                                      MaterialPageRoute<void>(
-                                        builder:
-                                            (_) => ecranReglagesVerrouillage(
-                                              service,
-                                            ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                                ListTile(
-                                  leading: const IconeLucide(
-                                    nom: 'log-out',
-                                    taille: 22,
-                                    couleur: PaletteEsc.bleu,
-                                  ),
-                                  title: const Text('Se déconnecter'),
-                                  onTap:
-                                      () =>
-                                          this.context
-                                              .read<AppState>()
-                                              .logout(),
-                                ),
-                              ],
-                            ),
-                          ),
-                    );
-                  }
-                },
-              ),
-        ),
-        body: TabBarView(
+      ],
+    ];
+    final indexMenu = onglets.length;
+    final courant = _index.clamp(0, indexMenu);
+    return Scaffold(
+      extendBody: true,
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        title: Row(
           children: [
-            FutureBuilder<ChiffresPlateforme>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const AppLoading();
-                }
-                if (snapshot.hasError) {
-                  return AppError(
-                    message: snapshot.error.toString(),
-                    onRetry:
-                        () => setState(
-                          () =>
-                              _future =
-                                  context.read<AppState>().api.getPlateforme(),
-                        ),
-                  );
-                }
-                final chiffres = snapshot.data!;
-                return RefreshIndicator(
-                  onRefresh:
-                      () async => setState(
+            LogoApp(taille: 38),
+            SizedBox(width: 9),
+            Text('Plateforme'),
+          ],
+        ),
+      ),
+      bottomNavigationBar: MaquettePilule(
+        onglets: onglets,
+        indexActif: courant,
+        onTap: (i) {
+          setState(() => _index = i);
+          if (i == 4) _chargerSupport();
+        },
+        avatarNom: state.user?.fullName ?? 'Plateforme',
+        avatarPhotoUrl: state.user?.photoUrl,
+      ),
+      body: IndexedStack(
+        index: courant,
+        children: [
+          FutureBuilder<ChiffresPlateforme>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const AppLoading();
+              }
+              if (snapshot.hasError) {
+                return AppError(
+                  message: snapshot.error.toString(),
+                  onRetry:
+                      () => setState(
                         () =>
                             _future =
                                 context.read<AppState>().api.getPlateforme(),
                       ),
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SectionTitle(title: 'Églises'),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final crossAxisCount =
-                                    constraints.maxWidth > 600 ? 3 : 2;
-                                return GridView.count(
-                                  crossAxisCount: crossAxisCount,
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  mainAxisSpacing: 12,
-                                  crossAxisSpacing: 12,
-                                  childAspectRatio: 1.25,
-                                  children: [
-                                    _PlatStat(
-                                      label: 'Églises mères',
-                                      value: '${chiffres.eglisesMeres}',
-                                      icone: 'church',
+                );
+              }
+              final chiffres = snapshot.data!;
+              return RefreshIndicator(
+                onRefresh:
+                    () async => setState(
+                      () =>
+                          _future =
+                              context.read<AppState>().api.getPlateforme(),
+                    ),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SectionTitle(title: 'Églises'),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final crossAxisCount =
+                                  constraints.maxWidth > 600 ? 3 : 2;
+                              return GridView.count(
+                                crossAxisCount: crossAxisCount,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                childAspectRatio: 1.45,
+                                children: [
+                                  _PlatStat(
+                                    label: 'Églises mères',
+                                    value: '${chiffres.eglisesMeres}',
+                                    icone: 'church',
+                                  ),
+                                  _PlatStat(
+                                    label: 'Branches',
+                                    value: '${chiffres.branches}',
+                                    icone: 'network',
+                                  ),
+                                  _PlatStat(
+                                    label: 'Églises',
+                                    value: '${chiffres.eglisesTotal}',
+                                    icone: 'building-2',
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          const SectionTitle(title: 'Membres et contributions'),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final crossAxisCount =
+                                  constraints.maxWidth > 600 ? 3 : 2;
+                              return GridView.count(
+                                crossAxisCount: crossAxisCount,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                childAspectRatio: 1.45,
+                                children: [
+                                  _PlatStat(
+                                    label: 'Membres actifs',
+                                    value: '${chiffres.membresActifs}',
+                                    icone: 'users',
+                                  ),
+                                  _PlatStat(
+                                    label: 'Contributions confirmées',
+                                    value: '${chiffres.nombreContributions}',
+                                    icone: 'receipt',
+                                  ),
+                                  _PlatStat(
+                                    label: 'Total des contributions',
+                                    value: formatFcfa(
+                                      chiffres.totalContributionsFcfa,
                                     ),
-                                    _PlatStat(
-                                      label: 'Branches',
-                                      value: '${chiffres.branches}',
-                                      icone: 'network',
-                                    ),
-                                    _PlatStat(
-                                      label: 'Églises',
-                                      value: '${chiffres.eglisesTotal}',
-                                      icone: 'building-2',
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
+                                    icone: 'trending-up',
+                                  ),
+                                  _PlatStat(
+                                    label: 'Dépenses confirmées',
+                                    value: formatFcfa(chiffres.depensesFcfa),
+                                    icone: 'trending-down',
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          if (state.isSuperAdmin) ...[
                             const SizedBox(height: 16),
-                            const SectionTitle(
-                              title: 'Membres et contributions',
-                            ),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final crossAxisCount =
-                                    constraints.maxWidth > 600 ? 3 : 2;
-                                return GridView.count(
-                                  crossAxisCount: crossAxisCount,
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  mainAxisSpacing: 12,
-                                  crossAxisSpacing: 12,
-                                  childAspectRatio: 1.25,
-                                  children: [
-                                    _PlatStat(
-                                      label: 'Membres actifs',
-                                      value: '${chiffres.membresActifs}',
-                                      icone: 'users',
-                                    ),
-                                    _PlatStat(
-                                      label: 'Contributions confirmées',
-                                      value: '${chiffres.nombreContributions}',
-                                      icone: 'receipt',
-                                    ),
-                                    _PlatStat(
-                                      label: 'Total des contributions',
-                                      value: formatFcfa(
-                                        chiffres.totalContributionsFcfa,
-                                      ),
-                                      icone: 'trending-up',
-                                    ),
-                                    _PlatStat(
-                                      label: 'Dépenses confirmées',
-                                      value: formatFcfa(chiffres.depensesFcfa),
-                                      icone: 'trending-down',
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                            if (state.isSuperAdmin) ...[
-                              const SizedBox(height: 16),
-                              const _AccesPlateformeSection(),
-                            ],
+                            const _AccesPlateformeSection(),
                           ],
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-            if (superAdmin) ...[
-              const _CreationEgliseMereSection(),
-              const _CodesPromoSection(),
-              const _FacturesPlateformeSection(),
-              const _NettoyageTestSection(),
-            ],
+                ),
+              );
+            },
+          ),
+          if (superAdmin) ...[
+            const _EglisesPlateformeSection(),
+            const _CodesPromoSection(),
+            const _FacturesPlateformeSection(),
+            _SupportPlateformeSection(onChangement: _chargerSupport),
           ],
-        ),
+          _MenuPlateformeSection(superAdmin: superAdmin),
+        ],
       ),
     );
   }
@@ -315,12 +265,7 @@ class _PlatStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        border: Border.all(color: PaletteEsc.ligne),
-        borderRadius: BorderRadius.circular(16),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -340,7 +285,7 @@ class _PlatStat extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
           Text(
             value,
             maxLines: 1,
@@ -647,17 +592,11 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
   }
 }
 
-/// Création d'une église mère (maquette, écran 33) : Nom, Ville,
-/// Téléphone, E-mail facultatif, code généré à la création.
-/// Non branchée sur l'inscription existante : `POST /auth/register`
-/// crée l'église avec son compte admin et renvoie des jetons qui
-/// remplaceraient la session Plateforme, et exige nom, e-mail et mot
-/// de passe d'un admin que le formulaire maquette ne demande pas.
-/// La création par la Plateforme attend une route serveur dédiée
-/// (super_admin) ; le bouton l'explique au lieu d'envoyer une
-/// inscription incomplète.
+/// Création d'une église mère, route Plateforme dédiée.
+/// Nom, ville, téléphone, courriel facultatif, codes générés.
 class _CreationEgliseMereSection extends StatefulWidget {
-  const _CreationEgliseMereSection();
+  const _CreationEgliseMereSection({this.onCreee});
+  final VoidCallback? onCreee;
 
   @override
   State<_CreationEgliseMereSection> createState() =>
@@ -680,28 +619,45 @@ class _CreationEgliseMereSectionState
     super.dispose();
   }
 
-  void _creer() {
+  bool _envoi = false;
+
+  Future<void> _creer() async {
     if (_nomController.text.trim().length < 2 ||
         _villeController.text.trim().length < 2 ||
         _telephoneController.text.trim().length < 8) {
       showApiError(context, 'Nom, ville et téléphone sont obligatoires.');
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Création impossible pour l’instant : la création d’une '
-          'église mère par la Plateforme nécessite une route serveur '
-          'dédiée. Aucune église n’a été créée.',
-        ),
-      ),
-    );
+    setState(() => _envoi = true);
+    try {
+      final resultat = await context.read<AppState>().api.creerEglisePlateforme(
+        nom: _nomController.text.trim(),
+        ville: _villeController.text.trim(),
+        telephone: _telephoneController.text.trim(),
+        email:
+            _emailController.text.trim().isEmpty
+                ? null
+                : _emailController.text.trim(),
+      );
+      if (!mounted) return;
+      final eglise = resultat['eglise'] as Map?;
+      showSuccess(context, 'Église créée. Code ${eglise?['code'] ?? ''}.');
+      _nomController.clear();
+      _villeController.clear();
+      _telephoneController.clear();
+      _emailController.clear();
+      widget.onCreee?.call();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -737,7 +693,7 @@ class _CreationEgliseMereSectionState
               const SizedBox(height: 16),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: _creer,
+                onPressed: _envoi ? null : _creer,
                 child: const Text(
                   'Créer l’église mère',
                   style: TextStyle(fontSize: 16),
@@ -1113,11 +1069,8 @@ class _FacturesPlateformeSection extends StatelessWidget {
 
 /// Nettoyage des comptes TEST (maquette, écran 33) : aperçu puis
 /// suppression en une seule transaction, après confirmation.
-/// Branché sur l'API NettoyageTest existante
-/// (`POST /admin/nettoyage-test`). Attention : la route serveur
-/// exige aujourd'hui le rôle admin_eglise, une session Plateforme
-/// (super_admin) y reçoit un 403 tant que le serveur ne l'ouvre pas
-/// à ce rôle.
+/// Branché sur l'API NettoyageTest existante.
+/// Admin église et super admin, périmètre session seulement.
 class _NettoyageTestSection extends StatefulWidget {
   const _NettoyageTestSection();
 
@@ -1266,6 +1219,408 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Églises clientes, liste réelle, recherche, statut, prolongation.
+/// Création mère dans le même onglet, aucun doublon.
+class _EglisesPlateformeSection extends StatefulWidget {
+  const _EglisesPlateformeSection();
+  @override
+  State<_EglisesPlateformeSection> createState() =>
+      _EglisesPlateformeSectionState();
+}
+
+class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
+  late Future<List<Map<String, dynamic>>> _future;
+  String _requete = '';
+  bool _creationOuverte = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getEglisesPlateforme();
+  }
+
+  void _refresh() => setState(
+    () => _future = context.read<AppState>().api.getEglisesPlateforme(),
+  );
+
+  Future<void> _modifier(
+    Map<String, dynamic> eglise, {
+    String? statut,
+    int? prolongerJours,
+  }) async {
+    try {
+      await context.read<AppState>().api.modifierEglisePlateforme(
+        '${eglise['id']}',
+        statut: statut,
+        prolongerJours: prolongerJours,
+      );
+      if (mounted) showSuccess(context, 'Église mise à jour.');
+      _refresh();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  void _detail(Map<String, dynamic> eglise) {
+    final nom = '${eglise['nom_temple'] ?? eglise['nom'] ?? ''}';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MaquetteNomUneLigne(
+                    texte: nom,
+                    style: MaquetteTokens.texte(
+                      taille: 19,
+                      poids: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${eglise['code'] ?? ''} · ${eglise['code_fidele'] ?? ''}',
+                  ),
+                  Text(
+                    [
+                          eglise['commune'] ?? eglise['ville'],
+                          eglise['pays'] ?? eglise['country'],
+                        ]
+                        .where((v) => '$v'.trim().isNotEmpty && v != null)
+                        .join(' · '),
+                  ),
+                  Text(
+                    'Statut ${eglise['statut'] ?? ''} · '
+                    '${eglise['abonnement_statut'] ?? ''} · '
+                    '${eglise['jours_restants'] ?? '—'} jours',
+                  ),
+                  Text(
+                    '${eglise['annexes'] ?? 0} annexes · '
+                    '${eglise['membres_actifs'] ?? 0} membres actifs',
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _modifier(eglise, prolongerJours: 365);
+                        },
+                        child: const Text('Prolonger 1 an'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _modifier(
+                            eglise,
+                            statut:
+                                eglise['statut'] == 'suspendue'
+                                    ? 'active'
+                                    : 'suspendue',
+                          );
+                        },
+                        child: Text(
+                          eglise['statut'] == 'suspendue'
+                              ? 'Activer'
+                              : 'Suspendre',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(message: '${snapshot.error}', onRetry: _refresh);
+        }
+        final toutes = snapshot.data ?? const [];
+        final q = _requete.trim().toLowerCase();
+        final eglises =
+            toutes.where((e) {
+              if (q.isEmpty) return true;
+              return '${e['nom']} ${e['nom_temple']} ${e['code']} '
+                      '${e['ville']} ${e['commune']} ${e['pays']}'
+                  .toLowerCase()
+                  .contains(q);
+            }).toList();
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+          children: [
+            Row(
+              children: [
+                const Expanded(child: MaquetteTitreEcran(titre: 'Églises')),
+                IconButton(
+                  tooltip: 'Créer une église mère',
+                  onPressed:
+                      () =>
+                          setState(() => _creationOuverte = !_creationOuverte),
+                  icon: const IconeLucide(nom: 'plus', taille: 24),
+                ),
+              ],
+            ),
+            if (_creationOuverte)
+              _CreationEgliseMereSection(
+                onCreee: () {
+                  setState(() => _creationOuverte = false);
+                  _refresh();
+                },
+              ),
+            TextField(
+              onChanged: (v) => setState(() => _requete = v),
+              style: const TextStyle(fontSize: 16),
+              decoration: const InputDecoration(
+                hintText: 'Rechercher',
+                prefixIcon: Icon(Icons.search),
+                filled: true,
+                fillColor: MaquetteTokens.surface,
+                border: OutlineInputBorder(
+                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (eglises.isEmpty)
+              const EmptyState(
+                icon: Icons.church_outlined,
+                message: 'Aucune église.',
+              )
+            else
+              for (final eglise in eglises)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const IconeLucide(
+                    nom: 'church',
+                    taille: 22,
+                    couleur: PaletteEsc.bleu,
+                  ),
+                  title: MaquetteNomUneLigne(
+                    texte: '${eglise['nom_temple'] ?? eglise['nom'] ?? ''}',
+                    style: MaquetteTokens.texte(
+                      taille: 15.5,
+                      poids: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${eglise['code'] ?? ''} · ${eglise['statut'] ?? ''} · '
+                    '${eglise['jours_restants'] ?? '—'} jours',
+                  ),
+                  trailing: Text('${eglise['membres_actifs'] ?? 0}'),
+                  onTap: () => _detail(eglise),
+                ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Support plateforme, demandes réelles, réponse écrite.
+/// La réponse revient dans le fil abonnement de l'église.
+class _SupportPlateformeSection extends StatefulWidget {
+  const _SupportPlateformeSection({required this.onChangement});
+  final VoidCallback onChangement;
+  @override
+  State<_SupportPlateformeSection> createState() =>
+      _SupportPlateformeSectionState();
+}
+
+class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getSupportPlateforme();
+  }
+
+  void _refresh() {
+    setState(
+      () => _future = context.read<AppState>().api.getSupportPlateforme(),
+    );
+    widget.onChangement();
+  }
+
+  Future<void> _repondre(Map<String, dynamic> demande) async {
+    final controller = TextEditingController(
+      text: '${demande['reponse'] ?? ''}',
+    );
+    final reponse = await showDialog<String>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text('${demande['sujet'] ?? 'Support'}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${demande['message'] ?? ''}'),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: controller,
+                  minLines: 3,
+                  maxLines: 6,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(
+                    labelText: 'Réponse',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed:
+                    () =>
+                        Navigator.of(dialogContext).pop(controller.text.trim()),
+                child: const Text('Répondre'),
+              ),
+            ],
+          ),
+    );
+    controller.dispose();
+    if (reponse == null || reponse.length < 2 || !mounted) return;
+    try {
+      await context.read<AppState>().api.repondreSupportPlateforme(
+        '${demande['id']}',
+        reponse,
+      );
+      if (mounted) showSuccess(context, 'Réponse envoyée.');
+      _refresh();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(message: '${snapshot.error}', onRetry: _refresh);
+        }
+        final demandes = snapshot.data ?? const [];
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+          children: [
+            const MaquetteTitreEcran(titre: 'Support'),
+            if (demandes.isEmpty)
+              const EmptyState(
+                icon: Icons.support_agent_outlined,
+                message: 'Aucune demande.',
+              )
+            else
+              for (final demande in demandes)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const IconeLucide(
+                    nom: 'message-circle',
+                    taille: 22,
+                    couleur: PaletteEsc.bleu,
+                  ),
+                  title: Text('${demande['sujet'] ?? ''}'),
+                  subtitle: Text(
+                    '${demande['eglise_nom'] ?? ''} · '
+                    '${demande['statut'] == 'repondue' ? 'Répondu' : 'Ouverte'}\n'
+                    '${demande['message'] ?? ''}',
+                  ),
+                  isThreeLine: true,
+                  onTap: () => _repondre(demande),
+                ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Menu avatar plateforme, titre seul.
+/// Nettoyage gardé ici, Support garde la pilule maquette.
+class _MenuPlateformeSection extends StatelessWidget {
+  const _MenuPlateformeSection({required this.superAdmin});
+  final bool superAdmin;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      children: [
+        const MaquetteTitreEcran(titre: 'Menu'),
+        MaquetteGroupeMenu(
+          icone: 'settings',
+          titre: 'Plateforme',
+          lignes: [
+            if (superAdmin)
+              MaquetteLigneMenu(
+                icone: 'trash-2',
+                titre: 'Nettoyage',
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder:
+                            (_) => const Scaffold(
+                              appBar: AppBarMaquette(
+                                automaticallyImplyLeading: false,
+                                leadingWidth: 84,
+                                leading: RetourMotMaquette(),
+                                title: Text('Nettoyage'),
+                              ),
+                              body: _NettoyageTestSection(),
+                            ),
+                      ),
+                    ),
+              ),
+            MaquetteLigneMenu(
+              icone: 'shield',
+              titre: 'Verrouillage de sécurité',
+              onTap: () {
+                final service = context.read<VerrouillageSecurite?>();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ecranReglagesVerrouillage(service),
+                  ),
+                );
+              },
+            ),
+            MaquetteLigneMenu(
+              icone: 'log-out',
+              titre: 'Se déconnecter',
+              onTap: () => state.logout(),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

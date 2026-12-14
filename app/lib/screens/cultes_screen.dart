@@ -23,7 +23,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 
 /// Demande de segment pour CultesScreen, segment cible et numéro
 /// de série. 0 Cultes, 1 Présences, 2 Enfants.
-typedef DemandeSegmentCultes = ({int segment, int serie});
+typedef DemandeSegmentCultes = ({int segment, int serie, bool scanner});
 
 /// Nom du jour de la semaine, 0 dimanche, 6 samedi.
 String _nomJour(int jour) {
@@ -64,6 +64,7 @@ class CultesScreen extends StatefulWidget {
 
 class _CultesScreenState extends State<CultesScreen> {
   late int _segment;
+  final ValueNotifier<int> _demandeScanner = ValueNotifier(0);
   final _rechercheController = TextEditingController();
   String _requete = '';
 
@@ -83,6 +84,7 @@ class _CultesScreenState extends State<CultesScreen> {
   @override
   void dispose() {
     widget.demandeSegment?.removeListener(_appliquerDemande);
+    _demandeScanner.dispose();
     _rechercheController.dispose();
     super.dispose();
   }
@@ -95,6 +97,11 @@ class _CultesScreenState extends State<CultesScreen> {
       setState(() => _segment = segment);
     } else {
       _segment = segment;
+    }
+    if (demande.scanner) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _demandeScanner.value = demande.serie + 1;
+      });
     }
   }
 
@@ -361,7 +368,7 @@ class _CultesScreenState extends State<CultesScreen> {
           ),
           Expanded(
             child: switch (_segment) {
-              1 => const ContenuPresences(),
+              1 => ContenuPresences(demandeScanner: _demandeScanner),
               2 => const ContenuCheckinEnfants(),
               _ => _segmentCultes(lectureSeule),
             },

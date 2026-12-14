@@ -133,7 +133,7 @@ void main() {
                 cartes: true,
                 entrees: [
                   entree('À traiter', compteur: 4),
-                  entree('Assistant ESC'),
+                  entree('Assistant'),
                 ],
               ),
               GroupeMenuEsc(

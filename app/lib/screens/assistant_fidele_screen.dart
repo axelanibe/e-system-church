@@ -254,7 +254,7 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Assistant ESC')),
+      appBar: const AppBarMaquette(title: Text('Assistant')),
       body: Column(
         children: [
           Container(

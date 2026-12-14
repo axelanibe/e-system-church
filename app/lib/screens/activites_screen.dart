@@ -250,6 +250,7 @@ Future<void> ouvrirActivite(
     text: activite?.responsable ?? '',
   );
   String statut = activite?.statut ?? 'brouillon';
+  String visibilite = activite?.visibilite ?? 'membres';
   String? opt(TextEditingController c) {
     final v = c.text.trim();
     return v.isEmpty ? null : v;
@@ -322,6 +323,12 @@ Future<void> ouvrirActivite(
         options: const {'brouillon': 'Brouillon', 'publié': 'Publié'},
         onChanged: (v) => statut = v ?? 'brouillon',
       ),
+      dialogDropdown<String>(
+        value: visibilite,
+        label: 'Visibilité',
+        options: const {'membres': 'Membres', 'public': 'Public'},
+        onChanged: (v) => visibilite = v ?? 'membres',
+      ),
     ],
     isValid:
         () =>
@@ -353,6 +360,7 @@ Future<void> ouvrirActivite(
             lieu: opt(lieuController),
             responsable: responsableNom,
             statut: statut,
+            visibilite: visibilite,
           );
           await envoyerPhotos(creee.id);
           if (context.mounted) {
@@ -374,6 +382,7 @@ Future<void> ouvrirActivite(
             lieu: opt(lieuController),
             responsable: responsableNom,
             statut: statut,
+            visibilite: visibilite,
           );
           await envoyerPhotos(activite.id);
           for (final url in retirees) {

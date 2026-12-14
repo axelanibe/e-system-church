@@ -6,9 +6,7 @@ import '../config/icones_lucide.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../maquette/composants.dart';
-import '../maquette/tokens.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_esc.dart';
 import 'liste_notifications_screen.dart';
 import 'bible_fidele_screen.dart';
 import 'carte_fidele_screen.dart';
@@ -157,7 +155,7 @@ class _FideleShellState extends State<FideleShell> {
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
-        extendBody: false,
+        extendBody: true,
         backgroundColor: PaletteEsc.blanc,
         body: Row(
           children: [
@@ -178,16 +176,24 @@ class _FideleShellState extends State<FideleShell> {
             Expanded(
               child: Column(
                 children: [
-                  EnTeteEsc(
+                  MaquetteEntete(
                     nom: eglise?.nomAffiche ?? 'e-System Church',
-                    sousTitre: sousTitre.isEmpty ? null : sousTitre,
-                    logo: const MaquetteLogo(taille: 40),
-                    notificationsNonLues: _notifications,
-                    onNotifications:
-                        () => _ouvrir(const ListeNotificationsScreen()),
+                    sousTitre: sousTitre,
+                    actions: [
+                      MaquetteActionEntete(
+                        icone: 'calendar-clock',
+                        libelle: 'Rendez-vous',
+                        badge: _rendezVousEnAttente,
+                        onTap: () => _ouvrir(const RendezVousScreen()),
+                      ),
+                      MaquetteActionEntete(
+                        icone: 'bell',
+                        libelle: 'Notifications',
+                        badge: _notifications,
+                        onTap: () => _ouvrir(const ListeNotificationsScreen()),
+                      ),
+                    ],
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
-                    onRendezVous: () => _ouvrir(const RendezVousScreen()),
-                    rendezVousEnAttente: _rendezVousEnAttente,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
                   Expanded(child: ecran),
@@ -199,27 +205,21 @@ class _FideleShellState extends State<FideleShell> {
         bottomNavigationBar:
             wide
                 ? null
-                : ColoredBox(
-                  color: MaquetteTokens.blanc,
-                  child: MaquettePilule(
-                    onglets: [
-                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                      const MaquetteOnglet(
-                        icone: 'book-open',
-                        libelle: 'Bible',
-                      ),
-                      const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
-                      MaquetteOnglet(
-                        icone: 'messenger',
-                        libelle: 'Clavardage',
-                        badge: _messagesNonLus,
-                      ),
-                    ],
-                    indexActif: courant,
-                    onTap: _aller,
-                    avatarNom: nom,
-                    avatarPhotoUrl: state.user?.photoUrl,
-                  ),
+                : MaquettePilule(
+                  onglets: [
+                    const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                    const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
+                    MaquetteOnglet(
+                      icone: 'messenger',
+                      libelle: 'Clavardage',
+                      badge: _messagesNonLus,
+                    ),
+                  ],
+                  indexActif: courant,
+                  onTap: _aller,
+                  avatarNom: nom,
+                  avatarPhotoUrl: state.user?.photoUrl,
                 ),
       ),
     );

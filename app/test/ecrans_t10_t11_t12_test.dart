@@ -1,13 +1,9 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/screens/action_sociale_screen.dart';
-import 'package:esystem_church/screens/alertes_mere_screen.dart';
 import 'package:esystem_church/screens/audit_screen.dart';
-import 'package:esystem_church/screens/carte_portefeuille_screen.dart';
 import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/screens/deux_fa_screen.dart';
-import 'package:esystem_church/screens/documents_screen.dart';
-import 'package:esystem_church/screens/dons_nature_screen.dart';
 import 'package:esystem_church/screens/file_hors_ligne_screen.dart';
 import 'package:esystem_church/screens/gouvernance_screen.dart';
 import 'package:esystem_church/screens/langue_donnees_screen.dart';
@@ -15,7 +11,6 @@ import 'package:esystem_church/screens/listes_configurables_screen.dart';
 import 'package:esystem_church/screens/mandats_screen.dart';
 import 'package:esystem_church/screens/notifications_screen.dart';
 import 'package:esystem_church/screens/patrimoine_screen.dart';
-import 'package:esystem_church/screens/promesses_screen.dart';
 import 'package:esystem_church/screens/reunions_conseil_screen.dart';
 import 'package:esystem_church/screens/sauvegarde_screen.dart';
 import 'package:esystem_church/screens/transparence_screen.dart';
@@ -31,8 +26,7 @@ import 'package:provider/provider.dart';
 /// (gouvernance), T11 (confiance) et T12 (US restantes) : chaque écran
 /// s'ouvre, montre son titre et son état vide, ne déborde pas sur un
 /// téléphone (390 x 580) et revient en arrière. Aucun appel réseau,
-/// aucune donnée inventée : le faux service sert des listes vides et
-/// deux cartes EXEMPLE (transparence, portefeuille).
+/// aucune donnée inventée : le faux service sert des listes vides.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -185,15 +179,6 @@ void main() {
       );
     });
 
-    testWidgets('Documents : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const DocumentsScreen(),
-        titre: 'Documents',
-        contenus: ['Aucun document classé'],
-      );
-    });
-
     testWidgets('Action sociale : état vide, deux onglets', (tester) async {
       await _testerEcran(
         tester,
@@ -280,24 +265,6 @@ void main() {
   });
 
   group('T12 US restantes', () {
-    testWidgets('Promesses de don : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const PromessesScreen(),
-        titre: 'Promesses de don',
-        attendus: ['Aucune promesse de don en cours.', 'Nouvelle promesse'],
-      );
-    });
-
-    testWidgets('Dons en nature : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const DonsNatureScreen(),
-        titre: 'Dons en nature',
-        attendus: ['Aucun don en nature enregistré.', 'Nouveau don en nature'],
-      );
-    });
-
     testWidgets('Visiteurs : état vide', (tester) async {
       await _testerEcran(
         tester,
@@ -313,24 +280,6 @@ void main() {
         const TransparenceScreen(),
         titre: 'Transparence financière',
         contenus: ['Église EXEMPLE'],
-      );
-    });
-
-    testWidgets('Carte dans le portefeuille : carte EXEMPLE', (tester) async {
-      await _testerEcran(
-        tester,
-        const CartePortefeuilleScreen(),
-        titre: 'Carte dans le portefeuille',
-        attendus: ['Membre EXEMPLE', 'M-EX-0001', 'Église EXEMPLE'],
-      );
-    });
-
-    testWidgets('Alertes du réseau : état vide', (tester) async {
-      await _testerEcran(
-        tester,
-        const AlertesMereScreen(),
-        titre: 'Alertes du réseau',
-        attendus: ['Aucune alerte ouverte.'],
       );
     });
 

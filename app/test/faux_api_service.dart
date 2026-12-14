@@ -1990,6 +1990,14 @@ class FauxApiService implements ApiService {
       facturesAbonnement;
   List<Map<String, dynamic>> facturesAbonnement = [];
   List<Map<String, dynamic>> facturesPlateforme = [];
+  List<Map<String, dynamic>> eglisesPlateformeTest = [];
+  List<Map<String, dynamic>> supportPlateformeTest = [];
+  Map<String, dynamic> visiteurPublicTest = {
+    'eglise': {'nom': 'Église test', 'code': 'ESC-0001'},
+    'activites': <Map<String, dynamic>>[],
+    'calendrier': <Map<String, dynamic>>[],
+    'enseignements': <Map<String, dynamic>>[],
+  };
   Map<String, dynamic> offrirMere = {
     'est_annexe': true,
     'eglise_mere_nom': 'Église Mère Shalom',
@@ -2043,9 +2051,92 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> supportAbonnement({
     required String sujet,
     required String message,
-  }) async => {
-    'demande': {'id': 'support-1', 'sujet': sujet, 'statut': 'ouverte'},
-  };
+  }) async {
+    final demande = {
+      'id': _nextId('support'),
+      'sujet': sujet,
+      'message': message,
+      'statut': 'ouverte',
+      'created_at': DateTime.now().toIso8601String(),
+    };
+    supportPlateformeTest.insert(0, demande);
+    return {'demande': demande};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getDemandesSupportAbonnement() async =>
+      List.of(supportPlateformeTest);
+  @override
+  Future<List<Map<String, dynamic>>> getEglisesPlateforme() async =>
+      List.of(eglisesPlateformeTest);
+  @override
+  Future<Map<String, dynamic>> creerEglisePlateforme({
+    required String nom,
+    required String ville,
+    required String telephone,
+    String? email,
+  }) async {
+    final eglise = {
+      'id': _nextId('eglise-plateforme'),
+      'nom': nom,
+      'ville': ville,
+      'telephone': telephone,
+      'email': email,
+      'code': 'ESC-0002',
+      'code_fidele': 'ESC-F-0002',
+      'statut': 'active',
+      'abonnement_statut': 'essai',
+      'jours_restants': 30,
+    };
+    eglisesPlateformeTest.insert(0, eglise);
+    return {'eglise': eglise};
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierEglisePlateforme(
+    String id, {
+    String? statut,
+    int? prolongerJours,
+  }) async {
+    for (final eglise in eglisesPlateformeTest) {
+      if (eglise['id'] == id) {
+        if (statut != null) eglise['statut'] = statut;
+        if (prolongerJours != null) {
+          eglise['jours_restants'] =
+              ((eglise['jours_restants'] as num?)?.toInt() ?? 0) +
+              prolongerJours;
+        }
+        return {'eglise': eglise};
+      }
+    }
+    throw const ApiException('Église introuvable.');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getSupportPlateforme() async =>
+      List.of(supportPlateformeTest);
+  @override
+  Future<Map<String, dynamic>> repondreSupportPlateforme(
+    String id,
+    String reponse,
+  ) async {
+    for (final demande in supportPlateformeTest) {
+      if (demande['id'] == id) {
+        demande['reponse'] = reponse;
+        demande['statut'] = 'repondue';
+        demande['repondu_at'] = DateTime.now().toIso8601String();
+        return {'demande': demande};
+      }
+    }
+    throw const ApiException('Demande introuvable.');
+  }
+
+  @override
+  Future<Map<String, dynamic>> getVisiteurPublic(String code) async =>
+      Map<String, dynamic>.from(visiteurPublicTest);
+  @override
+  String urlAudioPublic(String code, String enseignementId) =>
+      'https://exemple.test/public/eglises/$code/enseignements/$enseignementId/audio';
   @override
   Future<Map<String, dynamic>> getCartesPaiement() async => {
     'prestataire_configure': true,
@@ -2543,9 +2634,7 @@ class FauxApiService implements ApiService {
         'Cette église est déjà sous tutelle. Aucun second compte ne sera créé.',
       );
     }
-    if (_data.rattachementsEmis.any(
-      (r) => r.status == 'en_attente',
-    )) {
+    if (_data.rattachementsEmis.any((r) => r.status == 'en_attente')) {
       throw const ApiException(
         'Une demande de tutelle est déjà en attente. Aucun doublon ne sera créé.',
       );
@@ -3920,6 +4009,7 @@ class FauxApiService implements ApiService {
     String? lieu,
     String? responsable,
     String statut = 'brouillon',
+    String visibilite = 'membres',
   }) async {
     await _latence();
     _requireAuth();
@@ -3931,6 +4021,7 @@ class FauxApiService implements ApiService {
       lieu: lieu,
       responsable: responsable,
       statut: statut,
+      visibilite: visibilite,
       createdAt: DateTime.now(),
     );
     _data.activites.add(activite);
@@ -3947,6 +4038,7 @@ class FauxApiService implements ApiService {
     String? lieu,
     String? responsable,
     String? statut,
+    String? visibilite,
   }) async {
     await _latence();
     _requireAuth();
@@ -3961,6 +4053,7 @@ class FauxApiService implements ApiService {
       lieu: lieu ?? ancienne.lieu,
       responsable: responsable ?? ancienne.responsable,
       statut: statut ?? ancienne.statut,
+      visibilite: visibilite ?? ancienne.visibilite,
       photos: ancienne.photos,
       createdAt: ancienne.createdAt,
     );
@@ -3992,6 +4085,7 @@ class FauxApiService implements ApiService {
       lieu: ancienne.lieu,
       responsable: ancienne.responsable,
       statut: ancienne.statut,
+      visibilite: ancienne.visibilite,
       photos: [...ancienne.photos, url],
       createdAt: ancienne.createdAt,
       seraiPresent: ancienne.seraiPresent,
@@ -4021,6 +4115,7 @@ class FauxApiService implements ApiService {
       lieu: ancienne.lieu,
       responsable: ancienne.responsable,
       statut: ancienne.statut,
+      visibilite: ancienne.visibilite,
       photos: ancienne.photos.where((p) => p != url).toList(),
       createdAt: ancienne.createdAt,
       seraiPresent: ancienne.seraiPresent,
@@ -6096,6 +6191,7 @@ class FauxApiService implements ApiService {
     String? orateur,
     int? dureeSecondes,
     required String audioBase64,
+    String visibilite = 'membres',
   }) async {
     await _latence();
     _requireAuth();
@@ -6108,6 +6204,7 @@ class FauxApiService implements ApiService {
       audioMime: 'audio/mpeg',
       audioTailleOctets: (audioBase64.length * 3) ~/ 4,
       statut: 'publie',
+      visibilite: visibilite,
       createdAt: DateTime.now(),
     );
     enseignementsAudioTest.insert(0, enseignement);
@@ -6133,6 +6230,34 @@ class FauxApiService implements ApiService {
       audioMime: ancien.audioMime,
       audioTailleOctets: ancien.audioTailleOctets,
       statut: statut,
+      visibilite: ancien.visibilite,
+      aAudio: ancien.aAudio,
+      createdAt: ancien.createdAt,
+    );
+    enseignementsAudioTest[index] = modifie;
+    return modifie;
+  }
+
+  @override
+  Future<EnseignementAudio> setVisibiliteEnseignementAudio(
+    String id,
+    String visibilite,
+  ) async {
+    await _latence();
+    _requireAuth();
+    final index = enseignementsAudioTest.indexWhere((e) => e.id == id);
+    if (index < 0) throw const ApiException('Enseignement introuvable.');
+    final ancien = enseignementsAudioTest[index];
+    final modifie = EnseignementAudio(
+      id: ancien.id,
+      titre: ancien.titre,
+      orateur: ancien.orateur,
+      datePredication: ancien.datePredication,
+      dureeSecondes: ancien.dureeSecondes,
+      audioMime: ancien.audioMime,
+      audioTailleOctets: ancien.audioTailleOctets,
+      statut: ancien.statut,
+      visibilite: visibilite,
       aAudio: ancien.aAudio,
       createdAt: ancien.createdAt,
     );

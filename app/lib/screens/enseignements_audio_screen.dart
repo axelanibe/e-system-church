@@ -91,6 +91,29 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     }
   }
 
+  Future<void> _visibilite(EnseignementAudio e) async {
+    if (_actionEnCours) return;
+    setState(() => _actionEnCours = true);
+    try {
+      final cible = e.public ? 'membres' : 'public';
+      await context.read<AppState>().api.setVisibiliteEnseignementAudio(
+        e.id,
+        cible,
+      );
+      if (mounted) {
+        showSuccess(
+          context,
+          cible == 'public' ? 'Enseignement public.' : 'Enseignement membres.',
+        );
+      }
+      _recharger();
+    } catch (erreur) {
+      if (mounted) showApiError(context, erreur);
+    } finally {
+      if (mounted) setState(() => _actionEnCours = false);
+    }
+  }
+
   Future<void> _supprimer(EnseignementAudio e) async {
     final confirmer = await confirmDelete(
       context,
@@ -227,6 +250,10 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                         actions:
                             admin
                                 ? [
+                                  _actionTexte(
+                                    e.public ? 'Membres' : 'Public',
+                                    () => _visibilite(e),
+                                  ),
                                   _actionTexte(
                                     'Retirer',
                                     () => _moderer(e, 'retire'),
@@ -616,6 +643,7 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
   Uint8List? _octets;
   int? _dureeSecondes;
   bool _envoiEnCours = false;
+  String _visibilite = 'membres';
 
   @override
   void dispose() {
@@ -721,6 +749,7 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
             orateur: _orateurController.text.trim(),
             dureeSecondes: _dureeSecondes,
             audioBase64: base64Encode(octets),
+            visibilite: _visibilite,
           );
       if (!mounted) return;
       showSuccess(
@@ -841,6 +870,18 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'membres', label: Text('Membres')),
+                ButtonSegment(value: 'public', label: Text('Public')),
+              ],
+              selected: {_visibilite},
+              onSelectionChanged:
+                  _envoiEnCours
+                      ? null
+                      : (v) => setState(() => _visibilite = v.first),
+            ),
+            const SizedBox(height: 16),
             SizedBox(
               height: 52,
               child: FilledButton(
