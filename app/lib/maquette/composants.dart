@@ -187,9 +187,9 @@ class LogoAccueilMaquette extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Accueil',
+      label: 'Retour à l’accueil',
       child: Tooltip(
-        message: 'Accueil',
+        message: 'Retour à l’accueil',
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(12),
