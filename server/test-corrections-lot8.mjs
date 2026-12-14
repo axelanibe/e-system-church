@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 
-const commun = await import("./src/corrections_commun.ts");
+const commun = await import("./dist/corrections_commun.js");
 const { ENTITES_CORRECTION, motifCorrectionValide, diffCorrection, normaliserHistorique } =
   commun;
 
