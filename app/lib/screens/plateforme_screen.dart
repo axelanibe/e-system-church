@@ -60,8 +60,9 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       );
     }
 
+    final superAdmin = state.isSuperAdmin;
     return DefaultTabController(
-      length: 5,
+      length: superAdmin ? 5 : 1,
       child: Scaffold(
         extendBody: true,
         appBar: const AppBarMaquette(
@@ -76,28 +77,30 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
         bottomNavigationBar: Builder(
           builder:
               (context) => BarreDuBas(
-                destinations: const [
-                  NavigationDestination(
+                destinations: [
+                  const NavigationDestination(
                     icon: IconeLucide(nom: 'home', taille: 23),
                     label: 'Accueil',
                   ),
-                  NavigationDestination(
-                    icon: IconeLucide(nom: 'church', taille: 23),
-                    label: 'Églises',
-                  ),
-                  NavigationDestination(
-                    icon: IconeLucide(nom: 'ticket', taille: 23),
-                    label: 'Codes promo',
-                  ),
-                  NavigationDestination(
-                    icon: IconeLucide(nom: 'receipt', taille: 23),
-                    label: 'Factures',
-                  ),
-                  NavigationDestination(
-                    icon: IconeLucide(nom: 'trash-2', taille: 23),
-                    label: 'Nettoyage',
-                  ),
-                  NavigationDestination(
+                  if (superAdmin) ...[
+                    const NavigationDestination(
+                      icon: IconeLucide(nom: 'church', taille: 23),
+                      label: 'Églises',
+                    ),
+                    const NavigationDestination(
+                      icon: IconeLucide(nom: 'ticket', taille: 23),
+                      label: 'Codes promo',
+                    ),
+                    const NavigationDestination(
+                      icon: IconeLucide(nom: 'receipt', taille: 23),
+                      label: 'Factures',
+                    ),
+                    const NavigationDestination(
+                      icon: IconeLucide(nom: 'trash-2', taille: 23),
+                      label: 'Nettoyage',
+                    ),
+                  ],
+                  const NavigationDestination(
                     icon: IconeLucide(nom: 'user', taille: 23),
                     label: 'Menu',
                   ),
@@ -107,7 +110,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                   nom: state.user?.fullName ?? 'Plateforme',
                 ),
                 onDestinationSelected: (i) {
-                  if (i < 5) {
+                  if (i < (superAdmin ? 5 : 1)) {
                     setState(() => _index = i);
                     DefaultTabController.of(context).animateTo(i);
                   } else {
@@ -283,10 +286,12 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                 );
               },
             ),
-            const _CreationEgliseMereSection(),
-            const _CodesPromoSection(),
-            const _FacturesPlateformeSection(),
-            const _NettoyageTestSection(),
+            if (superAdmin) ...[
+              const _CreationEgliseMereSection(),
+              const _CodesPromoSection(),
+              const _FacturesPlateformeSection(),
+              const _NettoyageTestSection(),
+            ],
           ],
         ),
       ),

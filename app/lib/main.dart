@@ -11,7 +11,7 @@ import 'screens/fidele_shell.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_fidele_screen.dart';
-import 'screens/messages_admin_screen.dart';
+import 'screens/messagerie_liste_screen.dart';
 import 'screens/plateforme_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'services/api_service.dart';
@@ -49,7 +49,7 @@ void main() async {
 Widget ecranMessagesPourRole(String? role) =>
     role == 'membre'
         ? const FideleShell(ongletInitial: 3)
-        : const MessagesAdminScreen();
+        : const MessagerieListeScreen();
 
 /// Racine de l'application : charge l'état (session + réglages), puis
 /// affiche l'écran de connexion ou l'accueil selon la session.
