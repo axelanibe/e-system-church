@@ -56,9 +56,7 @@ Future<void> _pomper(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-        ),
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -79,15 +77,14 @@ Future<void> _demonter(WidgetTester tester) async {
 }
 
 void main() {
-  group('Cultes en direct : rafraîchissement au retour de l’écran Cultes',
-      () {
-    testWidgets('culte créé pendant l’absence : visible au retour',
-        (tester) async {
+  group('Cultes en direct : rafraîchissement au retour de l’écran Cultes', () {
+    testWidgets('culte créé pendant l’absence : visible au retour', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([]);
       await _pomper(tester, const CultesDirectScreen(), api);
-      expect(find.text('Aucun culte planifié pour l’instant.'),
-          findsOneWidget);
+      expect(find.text('Aucun culte planifié pour l’instant.'), findsOneWidget);
       expect(find.text('Planifier un culte'), findsOneWidget);
 
       // Ouverture de l'écran Cultes, puis création du culte pendant
@@ -101,24 +98,23 @@ void main() {
       expect(find.byType(CultesScreen), findsOneWidget);
       api.definirCultes([_culteCree]);
 
-      await tester.tap(find.byTooltip('Retour'));
+      await tester.tap(find.text('Retour').first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Aucun culte planifié pour l’instant.'),
-          findsNothing);
+      expect(find.text('Aucun culte planifié pour l’instant.'), findsNothing);
       expect(find.text('Culte du dimanche EXEMPLE'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
 
-    testWidgets('culte créé puis supprimé avant le retour : état vide',
-        (tester) async {
+    testWidgets('culte créé puis supprimé avant le retour : état vide', (
+      tester,
+    ) async {
       final api = await _connecter(tester);
       api.definirCultes([]);
       await _pomper(tester, const CultesDirectScreen(), api);
-      expect(find.text('Aucun culte planifié pour l’instant.'),
-          findsOneWidget);
+      expect(find.text('Aucun culte planifié pour l’instant.'), findsOneWidget);
 
       await tester.tap(find.text('Planifier un culte'));
       await tester.pump(const Duration(milliseconds: 500));
@@ -127,12 +123,11 @@ void main() {
       api.definirCultes([_culteCree]);
       api.definirCultes([]);
 
-      await tester.tap(find.byTooltip('Retour'));
+      await tester.tap(find.text('Retour').first);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Aucun culte planifié pour l’instant.'),
-          findsOneWidget);
+      expect(find.text('Aucun culte planifié pour l’instant.'), findsOneWidget);
       expect(find.text('Culte du dimanche EXEMPLE'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);

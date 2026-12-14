@@ -157,10 +157,10 @@ void main() {
       final api = await _connecter(tester);
       await _pomper(tester, const ChainePriereScreen(), api);
       expect(find.text('0 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Aucun créneau couvert pour ce jour.'), findsOneWidget);
+      expect(find.text('24 libres'), findsOneWidget);
       expect(find.text('Aujourd’hui'), findsOneWidget);
       expect(find.text('Libre'), findsNWidgets(24));
-      expect(find.text('Prendre'), findsNWidgets(24));
+      expect(find.text('Prendre'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -175,16 +175,16 @@ void main() {
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
       expect(find.text('3 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Aucun créneau couvert pour ce jour.'), findsNothing);
-      expect(find.text('Couvert par Kofi'), findsOneWidget);
-      expect(find.text('Couvert par Yao'), findsOneWidget);
-      expect(find.text('Votre créneau'), findsOneWidget);
-      expect(find.text('Couvert'), findsNWidgets(2));
+      expect(find.text('21 libres'), findsOneWidget);
+      expect(find.text('Kofi'), findsOneWidget);
+      expect(find.text('Yao'), findsOneWidget);
+      expect(find.text('Mon heure'), findsOneWidget);
+      expect(find.text('Couvert'), findsNothing);
       expect(find.text('Libérer'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('filtre Matin : seuls les créneaux du matin', (tester) async {
+    testWidgets('grille des heures : aucun filtre Matin', (tester) async {
       final api = await _connecter(tester);
       api.definirChainePriere([
         CreneauPriere(heure: 2, memberId: 'demo-m-007', prenom: 'Kofi'),
@@ -192,11 +192,10 @@ void main() {
         CreneauPriere(heure: 20, memberId: 'demo-m-012', prenom: 'Yao'),
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
-      await tester.tap(find.text('Matin'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('8 h – 9 h'), findsOneWidget);
-      expect(find.text('2 h – 3 h'), findsNothing);
-      expect(find.text('20 h – 21 h'), findsNothing);
+      expect(find.text('Matin'), findsNothing);
+      expect(find.text('2 h'), findsOneWidget);
+      expect(find.text('8 h'), findsOneWidget);
+      expect(find.text('20 h'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -209,7 +208,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('1 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Votre créneau'), findsOneWidget);
+      expect(find.text('Mon heure'), findsOneWidget);
       expect(find.text('Créneau pris. Merci !'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -228,7 +227,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('2 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Votre créneau'), findsNothing);
+      expect(find.text('Mon heure'), findsNothing);
       expect(find.text('Créneau libéré.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -243,8 +242,8 @@ void main() {
         aujourdHui: _jourIso(aujourdHui),
       );
       await _pomper(tester, ChainePriereScreen(jourInitial: hier), api);
-      expect(find.text('Jour passé — lecture seule.'), findsOneWidget);
-      expect(find.text('Couvert par Kofi'), findsOneWidget);
+      expect(find.text('Jour passé, lecture seule'), findsOneWidget);
+      expect(find.text('Kofi'), findsOneWidget);
       expect(find.text('Prendre'), findsNothing);
       expect(find.text('Libérer'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -269,7 +268,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('0 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Aucun créneau couvert pour ce jour.'), findsOneWidget);
+      expect(find.text('24 libres'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

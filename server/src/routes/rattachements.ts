@@ -375,6 +375,15 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             });
             return;
           }
+          await auditLog(client, {
+            churchId: session.churchId,
+            userId: session.userId,
+            action: "codes_tutelle.utilise",
+            details: {
+              code_tutelle_id: r.code_tutelle_id,
+              eglise_id: r.church_id,
+            },
+          });
         }
         // Transfert sans copie. Même compte, mêmes données.
         await client.query(

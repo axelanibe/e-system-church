@@ -70,12 +70,10 @@ void main() {
   });
 
   group('Formulaire fidèle (report espace membres)', () {
-    testWidgets('Rejoindre mon église : code grand centré et aide', (
-      tester,
-    ) async {
+    testWidgets('Rejoindre avec un code : code reçu et aide', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: RegisterFideleScreen()));
-      expect(find.text('Code de l’église'), findsOneWidget);
-      expect(find.text('ESC-F-1234 ou ESC-T-1234'), findsOneWidget);
+      expect(find.text('Rejoindre avec un code'), findsWidgets);
+      expect(find.text('Code reçu'), findsOneWidget);
       expect(find.text('Rejoindre'), findsOneWidget);
     });
   });

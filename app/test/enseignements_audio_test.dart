@@ -301,21 +301,17 @@ void main() {
     await tester.tap(find.text('Choisir').first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('total se fige au paiement'), findsOneWidget);
-    expect(
-      find.textContaining('exige un nouveau paiement'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('exige un nouveau paiement'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Commander'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(api.packsEnAttenteTest.single.tailleGo, 5);
-    expect(
-      find.textContaining('en attente de paiement'),
-      findsWidgets,
-    );
+    expect(find.textContaining('en attente de paiement'), findsWidgets);
   });
 
-  testWidgets('inscription, pack capacité optionnel', (tester) async {
+  testWidgets('inscription sans pack, packs au paiement seulement', (
+    tester,
+  ) async {
     await _connecter(tester);
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
@@ -324,14 +320,11 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Espace enseignements, optionnel'), findsOneWidget);
-    expect(find.text('Aucun pack'), findsOneWidget);
-    expect(find.text('Pack 5 Go'), findsOneWidget);
-    expect(find.text('Pack 10 Go'), findsOneWidget);
-    expect(find.text('Pack 25 Go'), findsOneWidget);
-    expect(
-      find.textContaining('Total figé au paiement seulement'),
-      findsOneWidget,
-    );
+    expect(find.text('Espace enseignements, optionnel'), findsNothing);
+    expect(find.text('Aucun pack'), findsNothing);
+    expect(find.text('Pack 5 Go'), findsNothing);
+    expect(find.text('Pack 10 Go'), findsNothing);
+    expect(find.text('Pack 25 Go'), findsNothing);
+    expect(find.text('Créer mon église'), findsOneWidget);
   });
 }

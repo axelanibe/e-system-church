@@ -534,14 +534,14 @@ async function main() {
       suivi.texte,
     );
     verifier(
-      'suivi : membre inactif exclu, totaux 4 000 dus / 2 500 payés / 1 500 restants',
-      suivi.json?.membres?.length === 2 &&
+      'suivi : membre inactif exclu, fondateur Pasteur Principal inclus, totaux 6 000 dus / 2 500 payés / 3 500 restants',
+      suivi.json?.membres?.length === 3 &&
         !suivi.json.membres.some((m) => m.membre_nom === 'Inactif T7') &&
-        suivi.json?.totaux?.total_du_fcfa === 4000 &&
+        suivi.json?.totaux?.total_du_fcfa === 6000 &&
         suivi.json?.totaux?.total_paye_fcfa === 2500 &&
-        suivi.json?.totaux?.total_reste_fcfa === 1500 &&
+        suivi.json?.totaux?.total_reste_fcfa === 3500 &&
         suivi.json?.totaux?.membres_payes === 1 &&
-        suivi.json?.totaux?.membres_total === 2,
+        suivi.json?.totaux?.membres_total === 3,
       suivi.texte,
     );
     const suiviFidele = await appel('GET', `/cotisations/suivi?periode=${periodeMois}`, jetonFideleA);

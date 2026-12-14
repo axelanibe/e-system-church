@@ -145,10 +145,9 @@ void main() {
       const RegisterScreen(),
       _EtatCapture(api, eglise: autonome),
     );
-    await tester.tap(find.byType(Radio<bool>).last);
-    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(Radio<bool>), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Code de tutelle ou code de l’église mère'),
+      find.text('Code de tutelle, facultatif'),
       200,
       scrollable: find.byType(Scrollable).first,
     );

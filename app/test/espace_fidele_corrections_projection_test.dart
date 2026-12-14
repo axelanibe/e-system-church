@@ -119,9 +119,9 @@ void main() {
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
       // Titre de section toujours présent, état vide honnête.
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Je serai présent'), findsNothing);
-      expect(find.text('Aucun culte à venir.'), findsOneWidget);
+      expect(find.text('Aucun culte à venir'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -138,9 +138,9 @@ void main() {
         ),
       ]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Culte sans date EXEMPLE'), findsNothing);
-      expect(find.text('Aucun culte à venir.'), findsOneWidget);
+      expect(find.text('Aucun culte à venir'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -230,7 +230,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(EnTeteEsc), findsOneWidget);
-      expect(find.text('Accueil'), findsWidgets);
+      expect(find.bySemanticsLabel('Accueil'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -253,18 +253,20 @@ void main() {
           ],
           child: MaterialApp(
             home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const RendezVousScreen(),
+              builder:
+                  (context) => Scaffold(
+                    body: Center(
+                      child: FilledButton(
+                        onPressed:
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RendezVousScreen(),
+                              ),
+                            ),
+                        child: const Text('Ouvrir l’écran'),
                       ),
                     ),
-                    child: const Text('Ouvrir l’écran'),
                   ),
-                ),
-              ),
             ),
           ),
         ),

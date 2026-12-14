@@ -19,7 +19,6 @@ import { fileURLToPath } from "node:url";
 // sur la branche T13 (aucune source serveur touchée en T13). Même liste
 // que .github/workflows/server.yml.
 const EXCLUS = new Set([
-  "test-abonnements-p3.mjs",
   "test-espace-fidele-p1.mjs",
   "test-lot-b-t1-rbac.mjs",
   "test-nettoyage-test.mjs",

@@ -170,8 +170,9 @@ List<Member> membresDuDepartement(DonneesMembres donnees, DepartementVue vue) {
       for (final a in donnees.affectationsDepartements)
         if (a.departementId == vue.id && a.statut == 'active') a.memberId,
   };
-  final membres = donnees.membres.where((m) => ids.contains(m.id)).toList()
-    ..sort((a, b) => a.fullName.compareTo(b.fullName));
+  final membres =
+      donnees.membres.where((m) => ids.contains(m.id)).toList()
+        ..sort((a, b) => a.fullName.compareTo(b.fullName));
   return membres;
 }
 
@@ -187,8 +188,9 @@ List<Member> membresDeLaCellule(DonneesMembres donnees, Cellule cellule) {
               m.cellGroup!.trim() == (cellule.quartier ?? '').trim()))
         m.id,
   };
-  final membres = donnees.membres.where((m) => ids.contains(m.id)).toList()
-    ..sort((a, b) => a.fullName.compareTo(b.fullName));
+  final membres =
+      donnees.membres.where((m) => ids.contains(m.id)).toList()
+        ..sort((a, b) => a.fullName.compareTo(b.fullName));
   return membres;
 }
 
@@ -223,8 +225,9 @@ List<({Member membre, String role})> membresDeLaFamille(
       }
     }
   }
-  final membres = parId.values.toList()
-    ..sort((a, b) => a.membre.fullName.compareTo(b.membre.fullName));
+  final membres =
+      parId.values.toList()
+        ..sort((a, b) => a.membre.fullName.compareTo(b.membre.fullName));
   return membres;
 }
 
@@ -265,11 +268,12 @@ String? prochainService(DonneesMembres donnees, DepartementVue vue) {
 
 /// Initiales du membre, deux lettres.
 String initialesMembre(String nomComplet) {
-  final parties = nomComplet
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((e) => e.isNotEmpty)
-      .toList();
+  final parties =
+      nomComplet
+          .trim()
+          .split(RegExp(r'\s+'))
+          .where((e) => e.isNotEmpty)
+          .toList();
   if (parties.isEmpty) return '?';
   if (parties.length == 1) {
     final mot = parties.first;
@@ -297,25 +301,26 @@ class AvatarMembreEsc extends StatelessWidget {
       radius: rayon,
       backgroundColor: PaletteEsc.bleuPale,
       backgroundImage: photo.isEmpty ? null : NetworkImage(photo),
-      child: photo.isEmpty
-          ? Padding(
-              padding: EdgeInsets.all(rayon * 0.30),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  initialesMembre(membre.fullName),
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: rayon * 0.62,
-                    fontWeight: FontWeight.bold,
-                    color: PaletteEsc.bleu,
+      child:
+          photo.isEmpty
+              ? Padding(
+                padding: EdgeInsets.all(rayon * 0.30),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    initialesMembre(membre.fullName),
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: rayon * 0.62,
+                      fontWeight: FontWeight.bold,
+                      color: PaletteEsc.bleu,
+                    ),
                   ),
                 ),
-              ),
-            )
-          : null,
+              )
+              : null,
     );
   }
 }
@@ -349,15 +354,17 @@ class SegmentsEsc extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-              libelles[i],
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: i == index ? FontWeight.bold : FontWeight.w500,
-                color:
-                    i == index ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
-              ),
+                libelles[i],
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: i == index ? FontWeight.bold : FontWeight.w500,
+                  color:
+                      i == index
+                          ? PaletteEsc.blanc
+                          : PaletteEsc.texteSecondaire,
+                ),
               ),
             ),
           ),
@@ -522,87 +529,6 @@ class RecherchePiluleEsc extends StatelessWidget {
           else
             const SizedBox(width: 16),
         ],
-      ),
-    );
-  }
-}
-
-/// Pastille de filtre ou de département. Choisie en bleu, sinon
-/// grise. Retirable avec une croix quand onRetirer est fourni.
-/// Cible de 48 px de haut.
-class PastilleEsc extends StatelessWidget {
-  final String libelle;
-  final bool choisie;
-  final VoidCallback? onTap;
-  final VoidCallback? onRetirer;
-
-  const PastilleEsc({
-    super.key,
-    required this.libelle,
-    this.choisie = false,
-    this.onTap,
-    this.onRetirer,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fond = choisie ? PaletteEsc.bleu : PaletteEsc.boutonSecondaire;
-    final texte = choisie ? PaletteEsc.blanc : PaletteEsc.texte;
-    return Material(
-      color: fond,
-      borderRadius: BorderRadius.circular(999),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          color: Colors.transparent,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: EdgeInsets.fromLTRB(16, 8, onRetirer == null ? 16 : 8, 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  libelle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    fontWeight: choisie ? FontWeight.bold : FontWeight.w500,
-                    color: texte,
-                  ),
-                ),
-              ),
-              if (onRetirer != null) ...[
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: 'Retirer le filtre $libelle',
-                  child: Material(
-                    color: Colors.transparent,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onRetirer,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        color: Colors.transparent,
-                        child: Center(
-                          child: IconeLucide(
-                            nom: 'x',
-                            taille: 16,
-                            couleur: texte,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -799,22 +725,23 @@ Future<Member?> choisirMembreEsc({
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setState) {
-          final filtres = membres
-              .where(
-                (m) =>
-                    requete.isEmpty ||
-                    m.fullName.toLowerCase().contains(requete) ||
-                    m.matricule.toLowerCase().contains(requete),
-              )
-              .toList();
+          final filtres =
+              membres
+                  .where(
+                    (m) =>
+                        requete.isEmpty ||
+                        m.fullName.toLowerCase().contains(requete) ||
+                        m.matricule.toLowerCase().contains(requete),
+                  )
+                  .toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RecherchePiluleEsc(
                 controller: controller,
                 hint: 'Rechercher un membre',
-                onChanged: (v) =>
-                    setState(() => requete = v.trim().toLowerCase()),
+                onChanged:
+                    (v) => setState(() => requete = v.trim().toLowerCase()),
               ),
               const SizedBox(height: 12),
               if (filtres.isEmpty)

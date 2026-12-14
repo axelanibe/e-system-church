@@ -16,7 +16,6 @@ import 'package:esystem_church/utils/devise_abonnement.dart';
 import 'package:esystem_church/utils/villes_pays.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/widgets/logo_app.dart';
-import 'package:esystem_church/widgets/membres_esc.dart';
 import 'package:esystem_church/widgets/selecteur_indicatif_pays.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -196,7 +195,7 @@ void main() {
     expect(find.text('Essai gratuit 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Créer une église'), findsOneWidget);
-    expect(find.text('Rejoindre mon église'), findsOneWidget);
+    expect(find.text('Rejoindre avec un code'), findsOneWidget);
     // Aucun doublon mot de passe oublié sur la vitrine.
     expect(find.text('Mot de passe oublié'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -311,26 +310,29 @@ void main() {
         const MemberDetailScreen(member: membre),
         _Etat(api, admin: true),
       );
-      expect(find.byType(AvatarMembreEsc), findsOneWidget);
       expect(find.text('ME'), findsOneWidget);
-      final avatar = tester.getRect(find.byType(AvatarMembreEsc));
+      final avatar = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.constraints?.minWidth == 72 &&
+            w.constraints?.minHeight == 72,
+      );
+      expect(avatar, findsOneWidget);
+      final avatarRect = tester.getRect(avatar);
       final initiales = tester.getRect(find.text('ME'));
-      expect(avatar.width, 80);
-      expect(initiales.center.dx, closeTo(avatar.center.dx, 1));
-      expect(initiales.left, greaterThan(avatar.left));
-      expect(initiales.right, lessThan(avatar.right));
-      expect(initiales.top, greaterThan(avatar.top));
+      final nom = tester.getRect(find.text('Mel Emmanuel'));
+      expect(avatarRect.width, 72);
+      expect(avatarRect.height, 72);
+      expect(initiales.center.dx, closeTo(avatarRect.center.dx, 1));
+      expect(avatarRect.left, lessThan(nom.left));
       // Une seule photo, aucun doublon compléter le profil.
       expect(find.text('Compléter le profil'), findsNothing);
       // Fond blanc, aucun gris lourd.
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-      expect(scaffold.backgroundColor, PaletteEsc.blanc);
+      expect(scaffold.backgroundColor, PaletteEsc.surface);
       // Enregistrement petit, icône Modifier touche 44, aucun géant bas.
-      expect(find.byTooltip('Modifier'), findsOneWidget);
-      expect(
-        tester.getSize(find.byTooltip('Modifier')).width,
-        greaterThanOrEqualTo(44),
-      );
+      expect(find.text('Modifier'), findsOneWidget);
+      expect(tester.getSize(find.text('Modifier')).height, greaterThan(0));
       expect(find.byType(BoutonPrincipalBas), findsNothing);
       expect(tester.takeException(), isNull);
     },

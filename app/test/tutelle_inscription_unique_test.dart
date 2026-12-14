@@ -174,14 +174,16 @@ void main() {
       _EtatTutelle(api, eglise: eglise),
       hauteur: 2400,
     );
-    expect(find.text('Église autonome, essai 30 jours'), findsOneWidget);
-    await tester.tap(find.text('Église sous tutelle d’une mère'));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
+    expect(find.byType(Radio<bool>), findsNothing);
+    expect(find.text('Église sous tutelle d’une mère'), findsNothing);
+    expect(find.text('Code de tutelle, facultatif'), findsOneWidget);
     expect(
-      find.text('Code de tutelle ou code de l’église mère'),
+      find.text(
+        'Sans code, ton église reste seule. Tu pourras le saisir plus tard, dans le Menu.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Validation de la mère requise.'), findsOneWidget);
     expect(find.text('Retour'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

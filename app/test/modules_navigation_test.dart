@@ -66,39 +66,14 @@ Future<void> _pomperAccueil(WidgetTester tester) async {
 Finder _onglet(String libelle) => find.byKey(ValueKey('onglet-$libelle'));
 
 void main() {
-  // Lot 7 : navigation Menu, aucun tiroir, aucun hamburger.
-  Future<void> ouvrirMenu(WidgetTester tester, String entree) async {
+  testWidgets('Gouvernance : groupe du Menu, entrées directes', (tester) async {
     await _pomperAccueil(tester);
     await tester.tap(_onglet('Menu'));
     await tester.pump(const Duration(milliseconds: 500));
-    for (var i = 0; i < 12 && find.text(entree).evaluate().isEmpty; i++) {
-      final voirTout = find.textContaining('Voir tout');
-      if (voirTout.evaluate().isNotEmpty) {
-        await tester.ensureVisible(voirTout.first);
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(voirTout.first);
-        await tester.pump(const Duration(milliseconds: 300));
-      } else {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -400));
-        await tester.pump(const Duration(milliseconds: 300));
-      }
-    }
-    // Groupe et entrée portent parfois le même nom, l'entrée
-    // est la dernière occurrence.
-    await tester.ensureVisible(find.text(entree).last);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text(entree).last);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-  }
-
-  testWidgets('Gouvernance : le Menu ouvre le hub et revient', (tester) async {
-    await ouvrirMenu(tester, 'Gouvernance');
-    expect(find.text('Gouvernance'), findsWidgets);
-    expect(find.text('Retour'), findsOneWidget);
-    await tester.tap(find.text('Retour'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(_onglet('Menu'), findsOneWidget);
+    expect(find.text('Gouvernance'), findsOneWidget);
+    expect(find.text('Conseil'), findsOneWidget);
+    expect(find.text('Mes annexes'), findsOneWidget);
+    expect(find.text('Retour'), findsNothing);
     expect(
       find.byWidgetPredicate((w) => w is IconeLucide && w.nom == 'menu'),
       findsNothing,
@@ -106,7 +81,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Bible : onglet admin, hors Menu', (tester) async {
+  testWidgets('Bible : onglet admin, École biblique en outil', (tester) async {
     await _pomperAccueil(tester);
     await tester.tap(_onglet('Menu'));
     await tester.pump(const Duration(milliseconds: 500));
@@ -114,19 +89,38 @@ void main() {
     await tester.tap(_onglet('Bible'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Bible'), findsWidgets);
+    expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
+    expect(find.text('Recherche'), findsOneWidget);
     expect(find.text('Modules de l’église'), findsNothing);
     expect(_onglet('Menu'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('École biblique : le Menu ouvre l’école', (tester) async {
-    await ouvrirMenu(tester, 'École biblique');
+    for (
+      var i = 0;
+      i < 30 && find.byKey(const Key('selecteur-livre')).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('outil-bible-ecole')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('outil-bible-ecole')), findsOneWidget);
+    expect(find.text('École biblique'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('outil-bible-ecole')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('École biblique'), findsWidgets);
     expect(find.text('Retour'), findsOneWidget);
-    await tester.tap(find.text('Retour'));
+    await tester.tap(find.text('Retour').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(_onglet('Menu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     expect(tester.takeException(), isNull);
   });
 }

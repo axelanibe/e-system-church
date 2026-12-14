@@ -208,7 +208,6 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
             children: [
               BoutonRondGris(
                 icone: 'minus',
-                libelle: 'Précédent',
                 tooltip: 'Jour précédent',
                 onPressed: () => _changerJour(-1),
               ),
@@ -231,6 +230,8 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                     ),
                     Text(
                       libelleRelatifChaine(_selection, aujourdHui),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
@@ -258,7 +259,6 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
                 ),
               BoutonRondGris(
                 icone: 'plus',
-                libelle: 'Suivant',
                 tooltip: 'Jour suivant',
                 onPressed: () => _changerJour(1),
               ),

@@ -224,9 +224,7 @@ void main() {
         const Duration(days: 2, hours: 3, minutes: 25),
       );
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: CompteRebours(date: date)),
-        ),
+        MaterialApp(home: Scaffold(body: CompteRebours(date: date))),
       );
       expect(find.text('2'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
@@ -333,7 +331,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Prière du jour : phrase d’Axel, mention à confirmer, '
+    testWidgets('Verset du jour réel, aucun texte inventé, '
         'jamais l’emplacement vide', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
@@ -347,11 +345,11 @@ void main() {
       expect(find.text('Verset du jour'), findsOneWidget);
       expect(
         find.textContaining('Un moment calme pour commencer la journée.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.textContaining('Texte à confirmer par la structure.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Le texte s’affichera ici.'), findsNothing);
       await _demonter(tester);
@@ -370,11 +368,15 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      for (final libelle in ['Cotisation']) {
+      for (final libelle in [
+        'Notes',
+        'Enseignements',
+        'Cotisation',
+        'Rendez-vous',
+      ]) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
         expect(tester.widget<Text>(find.text(libelle)).maxLines, 1);
       }
-      expect(find.text('Rendez-vous'), findsNothing);
       expect(find.text('Mon journal'), findsNothing);
       expect(find.text('Témoignages'), findsNothing);
       expect(find.text('Chaîne de prière'), findsOneWidget);
@@ -386,7 +388,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Prochain culte en bloc gris, présence en gris', (
+    testWidgets('PROCHAIN CULTE en carte bleue, présence discrète', (
       tester,
     ) async {
       final api = await _connecter(tester);
@@ -397,16 +399,14 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      expect(find.text('Prochain culte'), findsOneWidget);
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
       expect(find.text('Je serai présent'), findsOneWidget);
       expect(find.text('Voir le détail'), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Mon parcours, Mon église une ligne, annonces plates', (
-      tester,
-    ) async {
+    testWidgets('retraits accueil, Quiz et Activités présents', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
@@ -418,9 +418,11 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      expect(find.text('Mon parcours'), findsOneWidget);
-      expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('Annonces'), findsOneWidget);
+      expect(find.text('Mon parcours'), findsNothing);
+      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Annonces'), findsNothing);
+      expect(find.text('Quiz biblique'), findsOneWidget);
+      expect(find.text('Activités'), findsOneWidget);
       expect(find.byType(ExpansionTile), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);

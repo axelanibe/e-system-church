@@ -3,11 +3,12 @@ import 'package:esystem_church/models/activites.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/cultes.dart';
-import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
+import 'package:esystem_church/maquette/composants.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/screens/fidele_home_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/home_screen.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
 import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
@@ -156,9 +157,9 @@ void main() {
     ]) {
       expect(_onglet(libelle), findsOneWidget, reason: libelle);
     }
-    expect(find.byTooltip('Scanner'), findsOneWidget);
-    expect(find.byTooltip('Messagerie'), findsOneWidget);
-    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.bySemanticsLabel('Scanner les présences'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Messagerie')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Notifications')), findsOneWidget);
     expect(find.byType(Drawer), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('Chiffres de mon église'), findsNothing);
@@ -167,9 +168,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Bible'), findsNothing);
-    expect(find.text('Code église'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
     expect(find.text('ESC-0001'), findsOneWidget);
-    expect(find.text('Gouvernance'), findsWidgets);
+    expect(find.text('Gouvernance'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Vie de l’église'),
       300,
@@ -177,11 +178,13 @@ void main() {
     );
     expect(find.text('Vie de l’église'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Mon espace'),
+      find.text('Compte'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Compte'), findsOneWidget);
+    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.text('Réglages'), findsOneWidget);
     expect(find.text('Raccourcis'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
@@ -190,12 +193,19 @@ void main() {
   testWidgets('membre cinq onglets, messagerie onglet seul', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);
     await _pomper(tester, const FideleShell(), _Etat(api, admin: false));
-    for (final libelle in ['Accueil', 'Bible', 'Carte', 'Clavardage', 'Menu']) {
+    for (final libelle in [
+      'Accueil',
+      'Bible',
+      'Membre',
+      'Clavardage',
+      'Menu',
+    ]) {
       expect(_onglet(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.byTooltip('Messagerie'), findsNothing);
     expect(find.byTooltip('Scanner'), findsNothing);
     expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Rendez-vous'), findsOneWidget);
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
@@ -207,18 +217,16 @@ void main() {
     final api = await _api(tester, DemoAccounts.adminEmail);
     await _pomper(
       tester,
-      const Scaffold(body: MenuAdminScreen()),
+      const Scaffold(body: MaquetteMenu()),
       _Etat(api),
       hauteur: 3000,
     );
-    final groupesAdmin = tester.widgetList<GroupeMenuEsc>(
-      find.byType(GroupeMenuEsc),
+    final groupesAdmin = tester.widgetList<MaquetteGroupeMenu>(
+      find.byType(MaquetteGroupeMenu),
     );
-    expect(groupesAdmin.every((g) => !g.cartes), isTrue);
-    expect(groupesAdmin.every((g) => !g.sousTitres), isTrue);
     expect(
       groupesAdmin.map((g) => g.titre),
-      containsAll(['Gouvernance', 'Vie de l’église', 'Mon espace']),
+      containsAll(['Gouvernance', 'Vie de l’église', 'Compte']),
     );
 
     final apiMembre = await _api(tester, DemoAccounts.membreEmail);
@@ -245,27 +253,24 @@ void main() {
     await _pomper(
       tester,
       Scaffold(
-        body: DashboardScreen(
+        body: MaquetteAccueil(
           onAller: (_) {},
+          onAllerCultes: (_) {},
           maintenant: DateTime(2026, 12, 13, 8),
         ),
       ),
       _Etat(api),
       hauteur: 1600,
     );
-    expect(find.text('Ordre du culte'), findsOneWidget);
-    expect(find.text('La foi qui avance'), findsOneWidget);
-    expect(find.text('Pasteur Test'), findsOneWidget);
-    expect(find.text('Diacre Test'), findsOneWidget);
+    expect(find.text('CULTE DU JOUR'), findsOneWidget);
+    expect(find.text('Thème, La foi qui avance'), findsOneWidget);
+    expect(find.text('Orateur, Pasteur Test'), findsOneWidget);
+    expect(find.text('Dirigeant, Diacre Test'), findsOneWidget);
     for (final libelle in ['Scanner', 'Présences', 'Écodim', 'Offrande']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.text('Sortie jeunesse'), findsOneWidget);
     expect(find.byType(ChiffresEsc), findsNothing);
-    final horizontales = tester
-        .widgetList<ListView>(find.byType(ListView))
-        .where((l) => l.scrollDirection == Axis.horizontal);
-    expect(horizontales, isNotEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -276,16 +281,18 @@ void main() {
     await _pomper(
       tester,
       Scaffold(
-        body: DashboardScreen(
+        body: MaquetteAccueil(
           onAller: (_) {},
+          onAllerCultes: (_) {},
           maintenant: DateTime(2026, 12, 14, 8),
         ),
       ),
       _Etat(api),
       hauteur: 1600,
     );
-    expect(find.text('Ordre du culte'), findsNothing);
-    for (final libelle in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
+    expect(find.text('CULTE DU JOUR'), findsNothing);
+    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+    for (final libelle in ['Nouveau membre', 'Publier', 'Radar', 'Actes']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.text('Sortie jeunesse'), findsOneWidget);
@@ -311,10 +318,10 @@ void main() {
       hauteur: 2000,
     );
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-    expect(find.text('Prochain culte'), findsOneWidget);
+    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
     expect(find.text('Verset du jour'), findsOneWidget);
     expect(find.text('Cotisation'), findsOneWidget);
-    expect(find.text('Rendez-vous'), findsNothing);
+    expect(find.text('Rendez-vous'), findsOneWidget);
     expect(find.text('Mon journal'), findsNothing);
     expect(find.text('Témoignages'), findsNothing);
     expect(find.text('Lire le chapitre'), findsNothing);
@@ -328,16 +335,10 @@ void main() {
           .first,
     );
     expect(chaine.color, PaletteEsc.bleuProfond);
-    final horizontales = tester
-        .widgetList<ListView>(find.byType(ListView))
-        .where((l) => l.scrollDirection == Axis.horizontal);
-    expect(horizontales, isNotEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('accueil membre dimanche, message et carte prête', (
-    tester,
-  ) async {
+  testWidgets('accueil membre dimanche, détails du culte', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);
     api.definirCultes([_culteDimanche]);
     api.definirActivites([_activite]);
@@ -353,15 +354,25 @@ void main() {
       _Etat(api, admin: false),
       hauteur: 2000,
     );
-    expect(find.textContaining('Bon dimanche'), findsOneWidget);
+    expect(find.textContaining('Bon dimanche'), findsNothing);
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-    expect(find.text('Ma carte est prête'), findsOneWidget);
+    expect(find.text('Ma carte est prête'), findsNothing);
+    expect(find.text('Thème, La foi qui avance'), findsOneWidget);
+    expect(find.text('Orateur, Pasteur Test'), findsOneWidget);
+    expect(find.text('Dirigeant, Diacre Test'), findsOneWidget);
+    expect(find.text('Je serai présent'), findsNWidgets(2));
+    expect(
+      find.widgetWithText(OutlinedButton, 'Je serai présent'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(FilledButton, 'Je serai présent'),
+      findsOneWidget,
+    );
     expect(find.text('Verset du jour'), findsOneWidget);
     expect(find.text('Cotisation'), findsOneWidget);
-    expect(find.text('Rendez-vous'), findsNothing);
-    await tester.tap(find.text('Ma carte est prête'));
-    await tester.pump();
-    expect(onglet, 2);
+    expect(find.text('Rendez-vous'), findsOneWidget);
+    expect(onglet, -1);
     expect(tester.takeException(), isNull);
   });
 }

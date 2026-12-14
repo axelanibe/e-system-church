@@ -6,7 +6,7 @@ import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/screens/cartes_membres_screen.dart';
 import 'package:esystem_church/screens/impression_cartes_screen.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -63,16 +63,18 @@ Future<void> _ouvrir(
       ],
       child: MaterialApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: FilledButton(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => ecran)),
-                child: const Text('Ouvrir l’écran'),
+          builder:
+              (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed:
+                        () => Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute(builder: (_) => ecran)),
+                    child: const Text('Ouvrir l’écran'),
+                  ),
+                ),
               ),
-            ),
-          ),
         ),
       ),
     ),
@@ -138,11 +140,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Menu : entrée séparée Membres, cartes et impression', (
+    testWidgets('Accueil : entrée séparée Membres, cartes et impression', (
       tester,
     ) async {
-      await _ouvrir(tester, const Scaffold(body: MenuAdminScreen()));
-      await tester.scrollUntilVisible(find.text('Membres'), 300);
+      await _ouvrir(
+        tester,
+        Scaffold(
+          body: MaquetteAccueil(
+            onAller: (_) {},
+            onAllerCultes: (_) {},
+            maintenant: DateTime(2026, 12, 14),
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Membres'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pump();
       expect(find.text('Cartes'), findsNothing);
       await tester.tap(find.text('Membres'));

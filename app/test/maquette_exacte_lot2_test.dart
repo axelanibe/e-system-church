@@ -44,7 +44,7 @@ void main() {
     expect(
       options.map((o) => o.libelle),
       containsAll([
-        'Toutes',
+        'Toutes les périodes',
         'Année 2026',
         'Décembre 2026',
         'Novembre 2026',
@@ -253,7 +253,10 @@ void main() {
       ),
     );
     expect(find.textContaining('T3010'), findsWidgets);
-    expect(find.textContaining('Pays d’inscription, devise CAD'), findsOneWidget);
+    expect(
+      find.textContaining('Pays d’inscription, devise CAD'),
+      findsOneWidget,
+    );
     expect(find.text('Verrouillé'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(tester.takeException(), isNull);

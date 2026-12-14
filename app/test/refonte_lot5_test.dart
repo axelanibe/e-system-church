@@ -20,7 +20,8 @@ import 'package:esystem_church/models/transfert.dart';
 import 'package:esystem_church/screens/liste_notifications_screen.dart';
 import 'package:esystem_church/screens/assistant_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/composants.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/screens/recherche_globale_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
@@ -43,25 +44,26 @@ class _ApiLot5 extends FauxApiService {
 
   @override
   Future<TransfertsResult> getTransferts() async => TransfertsResult(
-    aTraiter: vide
-        ? const []
-        : const [
-            TransfertMembre(
-              id: 't1',
-              membreId: 'm1',
-              membreNom: 'Awa Exemple',
-              ancienMatricule: 'EX-001',
-              egliseDepartId: 'annexe-exemple',
-              egliseDepartCode: 'ESC-0002',
-              egliseDepartNom: 'Annexe Exemple',
-              egliseArriveeId: 'mere-exemple',
-              egliseArriveeCode: 'ESC-0001',
-              egliseArriveeNom: 'Église Exemple Mère',
-              status: 'en_attente',
-              decisionDepart: 'en_attente',
-              decisionArrivee: 'en_attente',
-            ),
-          ],
+    aTraiter:
+        vide
+            ? const []
+            : const [
+              TransfertMembre(
+                id: 't1',
+                membreId: 'm1',
+                membreNom: 'Awa Exemple',
+                ancienMatricule: 'EX-001',
+                egliseDepartId: 'annexe-exemple',
+                egliseDepartCode: 'ESC-0002',
+                egliseDepartNom: 'Annexe Exemple',
+                egliseArriveeId: 'mere-exemple',
+                egliseArriveeCode: 'ESC-0001',
+                egliseArriveeNom: 'Église Exemple Mère',
+                status: 'en_attente',
+                decisionDepart: 'en_attente',
+                decisionArrivee: 'en_attente',
+              ),
+            ],
     emises: const [],
     recues: const [],
     historique: const [],
@@ -72,36 +74,38 @@ class _ApiLot5 extends FauxApiService {
       const RattachementsResult(recues: [], emises: []);
 
   @override
-  Future<List<DemandeLiaison>> getDemandesLiaison() async => vide
-      ? const []
-      : const [
-          DemandeLiaison(
-            id: 'l1',
-            status: 'en_attente',
-            memberId: 'm2',
-            matricule: 'EX-002',
-            membreNom: 'Koffi Exemple',
-            userId: 'u2',
-            userEmail: 'koffi@example.ci',
-            userNom: 'Koffi Exemple',
-          ),
-        ];
+  Future<List<DemandeLiaison>> getDemandesLiaison() async =>
+      vide
+          ? const []
+          : const [
+            DemandeLiaison(
+              id: 'l1',
+              status: 'en_attente',
+              memberId: 'm2',
+              matricule: 'EX-002',
+              membreNom: 'Koffi Exemple',
+              userId: 'u2',
+              userEmail: 'koffi@example.ci',
+              userNom: 'Koffi Exemple',
+            ),
+          ];
 
   @override
   Future<List<RendezVous>> getRendezVousAdmin({String? statut}) async =>
       const [];
 
   @override
-  Future<List<DemandePriere>> getDemandesPriere({String? statut}) async => vide
-      ? const []
-      : const [
-          DemandePriere(
-            id: 'p1',
-            demandeurNom: 'Awa Exemple',
-            sujet: 'Sujet Exemple',
-            statut: 'nouvelle',
-          ),
-        ];
+  Future<List<DemandePriere>> getDemandesPriere({String? statut}) async =>
+      vide
+          ? const []
+          : const [
+            DemandePriere(
+              id: 'p1',
+              demandeurNom: 'Awa Exemple',
+              sujet: 'Sujet Exemple',
+              statut: 'nouvelle',
+            ),
+          ];
 
   @override
   Future<Abonnement> getMonAbonnement() async => Abonnement(
@@ -133,17 +137,18 @@ class _ApiLot5 extends FauxApiService {
     String? culteId,
     String? eventId,
     String? memberId,
-  }) async => vide
-      ? const [
-          Presence(
-            id: 'pr1',
-            culteId: 'culte-exemple',
-            memberId: 'm1',
-            statut: 'present',
-            mode: 'manuel',
-          ),
-        ]
-      : const [];
+  }) async =>
+      vide
+          ? const [
+            Presence(
+              id: 'pr1',
+              culteId: 'culte-exemple',
+              memberId: 'm1',
+              statut: 'present',
+              mode: 'manuel',
+            ),
+          ]
+          : const [];
 
   @override
   Future<List<CaisseMouvement>> getCaisseMouvements({String? type}) async =>
@@ -194,9 +199,8 @@ class _ApiLot5 extends FauxApiService {
         ),
     ];
     final debut = (offset ?? 0).clamp(0, tous.length);
-    final fin = limit == null
-        ? tous.length
-        : (debut + limit).clamp(0, tous.length);
+    final fin =
+        limit == null ? tous.length : (debut + limit).clamp(0, tous.length);
     return MemberPage(total: tous.length, membres: tous.sublist(debut, fin));
   }
 
@@ -337,6 +341,12 @@ Future<void> _pomper(
 }
 
 List<String> _titresMenu(WidgetTester tester) {
+  final maquette =
+      tester
+          .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
+          .map((e) => e.titre)
+          .toList();
+  if (maquette.isNotEmpty) return maquette;
   return tester
       .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
       .expand((g) => g.entrees)
@@ -354,29 +364,28 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const Scaffold(body: MenuAdminScreen()),
+        const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _mere),
         hauteur: 4200,
       );
       expect(find.text('Rechercher'), findsNothing);
-      expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('Code église'), findsOneWidget);
-      expect(find.text('Gouvernance'), findsNWidgets(2));
-      for (final groupe in ['Vie de l’église', 'Mon espace']) {
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Gouvernance'), findsOneWidget);
+      for (final groupe in ['Vie de l’église', 'Compte']) {
         expect(find.text(groupe), findsOneWidget);
       }
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'Mon église',
+        'Conseil',
         'Mes annexes',
-        'Membres',
+        'Passer sous tutelle',
+        'Patrimoine',
         'Prière',
-        'Gouvernance',
-        'Assistant ESC',
+        'Assistant',
         'Réglages',
         'Mon abonnement',
-        'Se déconnecter',
       ]) {
         expect(titres, contains(attendu));
       }
@@ -391,6 +400,8 @@ void main() {
         'Cultes',
         'Finances',
         'Mon église mère',
+        'Membres',
+        'Se déconnecter',
         'À traiter',
         'À propos',
         'Messages admin',
@@ -410,7 +421,7 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const Scaffold(body: MenuAdminScreen()),
+        const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _mere),
       );
       expect(find.byType(RecherchePiluleMenu), findsNothing);
@@ -429,14 +440,15 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
-        const Scaffold(body: MenuAdminScreen()),
+        const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _annexe),
         hauteur: 4200,
       );
       final titres = _titresMenu(tester);
       expect(titres, contains('Mon église mère'));
       expect(titres, isNot(contains('Mes annexes')));
-      expect(find.text('Annexe'), findsWidgets);
+      expect(find.text('Annexe'), findsNothing);
+      expect(find.text('Lecture seule'), findsOneWidget);
       // Titre seul au Menu, aucun sous-titre.
       expect(find.text('Lecture seule, aucune bascule possible'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -469,11 +481,17 @@ void main() {
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'Notes',
+        'École biblique',
         'Assistant ESC',
         'Réglages',
         'Se déconnecter',
       ]) {
+        expect(titres, contains(attendu));
+      }
+      for (final attendu in ['Notes']) {
+        expect(titres, isNot(contains(attendu)));
+      }
+      for (final attendu in <String>[]) {
         expect(titres, contains(attendu));
       }
       for (final absent in [
@@ -638,7 +656,7 @@ void main() {
   group('Retraits de navigation', () {
     test('écrans retirés débranchés, impression revenue au lot 6', () {
       final fichiers = {
-        'lib/screens/menu_admin_screen.dart': [
+        'lib/maquette/menu_maquette.dart': [
           'RapportsCulteActiviteScreen',
           'DepartementsScreen',
         ],

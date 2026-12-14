@@ -90,7 +90,7 @@ void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
   group('Barre du bas : 5 onglets, Clavardage et Menu', () {
-    testWidgets('Accueil, Bible, Carte, Clavardage, Menu ; ni Plus', (
+    testWidgets('Accueil, Bible, Membre, Clavardage, Menu ; ni Plus', (
       tester,
     ) async {
       final api = await _connecter(tester);
@@ -100,13 +100,14 @@ void main() {
       for (final libelle in [
         'Accueil',
         'Bible',
-        'Carte',
+        'Membre',
         'Clavardage',
         'Menu',
       ]) {
         expect(find.byKey(ValueKey('onglet-$libelle')), findsOneWidget);
       }
-      expect(find.text('Accueil'), findsWidgets);
+      expect(find.bySemanticsLabel('Accueil'), findsOneWidget);
+      expect(find.text('Accueil'), findsNothing);
       expect(find.text('Plus'), findsNothing);
       expect(find.text('Messages'), findsNothing);
       await _demonter(tester);
@@ -138,12 +139,8 @@ void main() {
       expect(find.byType(Drawer), findsNothing);
       await _ouvrirMenu(tester);
       expect(find.text('Awa Koné'), findsWidgets);
-      for (final entree in [
-        'Notes',
-        'Mes attestations',
-        'Mes camps',
-        'Témoignages',
-      ]) {
+      expect(find.text('Notes'), findsNothing);
+      for (final entree in ['Mes attestations', 'Mes camps', 'Témoignages']) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
       await tester.scrollUntilVisible(
@@ -198,7 +195,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onglet-Clavardage')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Rechercher une conversation…'), findsOneWidget);
+      expect(find.text('Rechercher'), findsWidgets);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });

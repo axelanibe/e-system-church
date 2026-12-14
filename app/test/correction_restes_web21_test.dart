@@ -5,7 +5,7 @@ import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -119,13 +119,18 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.themeAdmin(AppTheme.theme),
-            home: const Scaffold(body: MenuAdminScreen()),
+            home: const Scaffold(body: MaquetteMenu()),
           ),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(Drawer), findsNothing);
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Gouvernance'), findsOneWidget);
+      expect(find.text('Conseil'), findsOneWidget);
+      expect(find.text('Mes annexes'), findsOneWidget);
+      expect(find.text('Mon église'), findsNothing);
       expect(find.text('À traiter'), findsNothing);
       expect(find.text('Messages admin'), findsNothing);
       expect(find.text('Serviteurs'), findsNothing);

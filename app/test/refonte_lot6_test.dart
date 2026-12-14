@@ -341,10 +341,11 @@ void main() {
         _EtatLot6(api),
         hauteur: 2400,
       );
-      expect(find.text('Bible'), findsOneWidget);
+      expect(find.text('Bible'), findsNothing);
+      expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
       expect(find.text('Arrêter'), findsNothing);
-      expect(find.byKey(const Key('outils-bible')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-ecouter')), findsOneWidget);
       await tester.tap(find.text('Écouter'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Arrêter'), findsOneWidget);
@@ -571,8 +572,8 @@ void main() {
 
   group('Onglets fidèle à 390 px', () {
     for (final (onglet, titre) in [
-      (1, 'Bible'),
-      (2, 'Ma carte'),
+      (1, 'Recherche'),
+      (2, 'Membre'),
       (3, 'Clavardage'),
       (4, 'Mon espace'),
     ]) {

@@ -107,11 +107,13 @@ void main() {
     await tester.tap(_onglet('Menu'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    for (var i = 0; i < 8 && find.text('Mon église').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 8 && find.text('Mes annexes').evaluate().isEmpty; i++) {
       await tester.drag(find.byType(ListView).first, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Mon église'), findsWidgets);
+    expect(find.text('Gouvernance'), findsOneWidget);
+    expect(find.text('Mes annexes'), findsOneWidget);
+    expect(find.text('Mon église'), findsNothing);
     // Départements ne vit pas dans le Menu, il vit dans Membres.
     expect(find.text('Départements'), findsNothing);
     await tester.tap(_onglet('Membres'));

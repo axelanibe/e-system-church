@@ -55,6 +55,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
   late Future<ChainePriereJour?> _chaineFuture;
 
   final Map<String, bool> _rsvpParActivite = {};
+  final Map<String, bool> _rsvpParCulte = {};
 
   DateTime get _maintenant => widget.maintenant ?? DateTime.now();
   bool get _dimanche => estDimanche(_maintenant);
@@ -109,6 +110,21 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
       }
       if (mounted) {
         setState(() => _rsvpParActivite[activite.id] = confirme);
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _basculerPresenceCulte(Culte culte, bool confirme) async {
+    try {
+      if (confirme) {
+        await context.read<AppState>().api.confirmerPresenceCulte(culte.id);
+      } else {
+        await context.read<AppState>().api.annulerPresenceCulte(culte.id);
+      }
+      if (mounted) {
+        setState(() => _rsvpParCulte[culte.id] = confirme);
       }
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -177,6 +193,8 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                     _CarteCulteMembre(
                       future: _cultesFuture,
                       dimanche: _dimanche,
+                      rsvpParCulte: _rsvpParCulte,
+                      onBasculerPresence: _basculerPresenceCulte,
                       onDetail:
                           (culte) =>
                               _ouvrir(CulteDetailFideleScreen(culte: culte)),
@@ -249,11 +267,15 @@ class _CarteCulteMembre extends StatelessWidget {
     required this.future,
     required this.dimanche,
     required this.onDetail,
+    required this.rsvpParCulte,
+    required this.onBasculerPresence,
   });
 
   final Future<List<Culte>> future;
   final bool dimanche;
   final ValueChanged<Culte> onDetail;
+  final Map<String, bool> rsvpParCulte;
+  final Future<void> Function(Culte culte, bool confirme) onBasculerPresence;
 
   String _heure(Culte culte) {
     final d = culte.date;
@@ -389,6 +411,58 @@ class _CarteCulteMembre extends StatelessWidget {
                     const SizedBox(height: 14),
                     Wrap(spacing: 8, runSpacing: 8, children: pastilles),
                   ],
+                  if (culte != null) ...[
+                    const SizedBox(height: 12),
+                    if (rsvpParCulte[culte.id] ?? culte.seraiPresent)
+                      Row(
+                        children: [
+                          const IconeLucide(
+                            nom: 'circle-check',
+                            taille: 20,
+                            couleur: MaquetteTokens.blanc,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Présence confirmée',
+                              maxLines: 1,
+                              style: MaquetteTokens.texte(
+                                taille: 14.5,
+                                poids: FontWeight.w600,
+                                couleur: MaquetteTokens.blanc,
+                                hauteur: 1.2,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => onBasculerPresence(culte, false),
+                            style: TextButton.styleFrom(
+                              foregroundColor: MaquetteTokens.blanc,
+                            ),
+                            child: const Text('Annuler'),
+                          ),
+                        ],
+                      )
+                    else
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          onPressed: () => onBasculerPresence(culte, true),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: MaquetteTokens.blanc,
+                            side: BorderSide(
+                              color: MaquetteTokens.blanc.withValues(
+                                alpha: 0.85,
+                              ),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          child: const Text('Je serai présent'),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -450,7 +524,7 @@ class _GrilleActionsMembre extends StatelessWidget {
         child: InkWell(
           onTap: action.onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -480,11 +554,10 @@ class _GrilleActionsMembre extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  action.libelle,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
+                const SizedBox(height: 6),
+                MaquetteNomUneLigne(
+                  texte: action.libelle,
+                  alignement: Alignment.center,
                   style: MaquetteTokens.texte(
                     taille: 13,
                     poids: FontWeight.w600,

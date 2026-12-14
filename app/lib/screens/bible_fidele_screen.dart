@@ -1299,17 +1299,20 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             ),
             const SizedBox(height: 8),
             ...resultats.map(
-              (r) => ListTile(
-                title: Text(
-                  r.texte,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
+              (r) => Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  title: Text(
+                    r.texte,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    r.reference,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  onTap: () => _ouvrirResultat(r),
                 ),
-                subtitle: Text(
-                  r.reference,
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                onTap: () => _ouvrirResultat(r),
               ),
             ),
           ],

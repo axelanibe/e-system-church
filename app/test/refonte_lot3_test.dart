@@ -5,12 +5,13 @@ import 'package:esystem_church/models/membres_complement.dart';
 import 'package:esystem_church/models/serviteurs.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/maquette/bouton_flottant_maquette.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
+import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/widgets/membres_esc.dart';
 import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
@@ -113,9 +114,10 @@ class _ApiLot3 extends FauxApiService {
   }) async {
     if (limit != null) limites.add(limit);
     final debut = (offset ?? 0).clamp(0, membres.length);
-    final fin = limit == null
-        ? membres.length
-        : (debut + limit).clamp(0, membres.length);
+    final fin =
+        limit == null
+            ? membres.length
+            : (debut + limit).clamp(0, membres.length);
     return MemberPage(
       total: membres.length,
       membres: membres.sublist(debut, fin),
@@ -257,10 +259,11 @@ class _ApiLot3 extends FauxApiService {
 
   @override
   Future<Map<String, dynamic>> getMembreComplet(String memberId) async {
-    final ids = affectationsDepartements
-        .where((a) => a.memberId == memberId)
-        .map((a) => a.departementId)
-        .toSet();
+    final ids =
+        affectationsDepartements
+            .where((a) => a.memberId == memberId)
+            .map((a) => a.departementId)
+            .toSet();
     return {
       'historique_statuts': const [],
       'bapteme': null,
@@ -435,7 +438,7 @@ void main() {
     }
     expect(find.text('5 membres'), findsOneWidget);
     expect(find.text('Awa Exemple'), findsOneWidget);
-    expect(find.text('Chantre · Musical et choral'), findsOneWidget);
+    expect(find.text('Chantre, Musical et choral, Actif'), findsOneWidget);
     expect(find.text('Créer ou importer un membre'), findsOneWidget);
     expect(find.byType(BoutonFlottantMaquette), findsNothing);
     expect(find.text('Fonction'), findsOneWidget);
@@ -469,9 +472,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 membre'), findsOneWidget);
 
-    await tester.tap(
-      find.byTooltip('Retirer le filtre Anniversaires du mois'),
-    );
+    await tester.tap(find.byTooltip('Retirer le filtre Anniversaires du mois'));
     await tester.pump();
     expect(find.text('2 membres'), findsOneWidget);
 
@@ -608,6 +609,7 @@ void main() {
     await _pomper(tester, MemberDetailScreen(member: api.membres.first), api);
 
     expect(find.text('Membre'), findsOneWidget);
+    expect(find.text('Modifier'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Départements'),
       200,
@@ -620,10 +622,9 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    expect(find.byType(PastilleEsc), findsWidgets);
-    expect(find.byType(BoutonPrincipalBas), findsOneWidget);
-    expect(find.byType(FilledButton), findsOneWidget);
-    expect(find.text('Modifier'), findsOneWidget);
+    expect(find.text('Musical et choral'), findsOneWidget);
+    expect(find.byType(BoutonPrincipalBas), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
     _controle(tester);
 
     await tester.tap(find.text('Ajouter à un département'));
@@ -646,12 +647,12 @@ void main() {
     await tester.tap(
       find.ancestor(
         of: find.text('Membre'),
-        matching: find.byType(LignePlateEsc),
+        matching: find.byType(LigneMaquette),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Membre'), findsOneWidget);
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.text('Carte du membre'), findsOneWidget);
+    expect(find.text('Retour'), findsOneWidget);
     _controle(tester);
   });
 
@@ -669,17 +670,13 @@ void main() {
 
     await _pomper(
       tester,
-      const Scaffold(body: MenuAdminScreen()),
+      const Scaffold(body: MaquetteMenu()),
       api,
       eglise: _annexe,
     );
-    await tester.scrollUntilVisible(
-      find.text('Membres'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('Membres'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Mon église mère'), findsOneWidget);
+    expect(find.text('Membres'), findsNothing);
     expect(find.text('Départements'), findsNothing);
     _controle(tester);
   });

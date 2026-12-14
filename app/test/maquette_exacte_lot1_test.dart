@@ -287,10 +287,7 @@ void main() {
     expect(find.byType(MaquettePilule), findsOneWidget);
     expect(find.byType(MaquetteAccueil), findsOneWidget);
     expect(find.text('Bonjour'), findsOneWidget);
-    expect(
-      tester.widgetList(find.byType(MaquetteAccesConcrets)).length,
-      greaterThanOrEqualTo(2),
-    );
+    expect(find.text('Actions'), findsOneWidget);
     expect(find.text('Radar'), findsOneWidget);
     expect(find.text('Actes'), findsOneWidget);
     expect(find.text('Membres'), findsOneWidget);
@@ -300,8 +297,9 @@ void main() {
     expect(find.text('Rendez-vous'), findsOneWidget);
     final radarY = tester.getTopLeft(find.text('Radar')).dy;
     final actesY = tester.getTopLeft(find.text('Actes')).dy;
-    expect(radarY, actesY);
-    expect(radarY, lessThan(400));
+    final rendezVousY = tester.getTopLeft(find.text('Rendez-vous')).dy;
+    expect(radarY, lessThan(actesY));
+    expect((rendezVousY - actesY).abs(), lessThanOrEqualTo(8));
     expect(find.text('Activités'), findsOneWidget);
 
     await tester.tap(find.byType(MaquetteAvatar));
@@ -311,7 +309,7 @@ void main() {
     expect(find.text('Gouvernance'), findsWidgets);
     expect(find.text('Conseil'), findsOneWidget);
     expect(find.text('Mes annexes'), findsOneWidget);
-    expect(find.text('Membres'), findsOneWidget);
+    expect(find.text('Membres'), findsNothing);
     expect(find.text('Cartes'), findsNothing);
     expect(tester.takeException(), isNull);
   });

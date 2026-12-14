@@ -5,12 +5,13 @@ import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/screens/attestations_screen.dart';
 import 'package:esystem_church/screens/comptes_screen.dart';
-import 'package:esystem_church/screens/dashboard_screen.dart';
+import 'package:esystem_church/maquette/accueil_maquette.dart';
+import 'package:esystem_church/maquette/composants.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
 import 'package:esystem_church/screens/gouvernance_screen.dart';
 import 'package:esystem_church/screens/liste_notifications_screen.dart';
-import 'package:esystem_church/screens/menu_admin_screen.dart';
 import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/screens/parametres_fidele_screen.dart';
 import 'package:esystem_church/screens/patrimoine_screen.dart';
@@ -111,6 +112,12 @@ Future<void> _pomper(
 }
 
 List<String> _titresMenu(WidgetTester tester) {
+  final maquette =
+      tester
+          .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
+          .map((e) => e.titre)
+          .toList();
+  if (maquette.isNotEmpty) return maquette;
   return tester
       .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
       .expand((g) => g.entrees)
@@ -125,12 +132,12 @@ void main() {
     final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
     await _pomper(
       tester,
-      const Scaffold(body: MenuAdminScreen()),
+      const Scaffold(body: MaquetteMenu()),
       _Etat(api),
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 19, reason: '$titres');
+    expect(titres.length, 11, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',
@@ -159,7 +166,8 @@ void main() {
       hauteur: 3000,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 9, reason: '$titres');
+    expect(titres.length, 10, reason: '$titres');
+    expect(titres, contains('Offrir l’abonnement'));
     for (final absent in [
       'À traiter',
       'À propos',
@@ -202,8 +210,9 @@ void main() {
     await _pomper(
       tester,
       Scaffold(
-        body: DashboardScreen(
+        body: MaquetteAccueil(
           onAller: (_) {},
+          onAllerCultes: (_) {},
           maintenant: DateTime(2026, 12, 14),
         ),
       ),
@@ -212,15 +221,16 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
-    for (final libelle in ['Nouveau culte', 'Annonce', 'Nouveau membre']) {
-      expect(find.text(libelle), findsOneWidget, reason: libelle);
-    }
-    for (final absent in [
+    for (final libelle in [
+      'Nouveau membre',
+      'Publier',
       'Radar',
       'Actes',
-      'Cartes',
-      'Scanner les présences',
+      'Membres',
     ]) {
+      expect(find.text(libelle), findsOneWidget, reason: libelle);
+    }
+    for (final absent in ['Cartes', 'Scanner les présences']) {
       expect(find.text(absent), findsNothing, reason: absent);
     }
     expect(find.text('À traiter'), findsNothing);
@@ -235,7 +245,12 @@ void main() {
       _Etat(api),
       hauteur: 2400,
     );
-    await tester.ensureVisible(find.text('Voir les outils'));
+    await tester.scrollUntilVisible(
+      find.text('Voir les outils'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Voir les outils'));
     await tester.pump(const Duration(milliseconds: 500));
     for (final absent in [
@@ -332,7 +347,7 @@ void main() {
     expect(recherche, contains("'Comptes'"));
     expect(recherche, contains("'Prière'"));
     final menuAdmin =
-        File('lib/screens/menu_admin_screen.dart').readAsStringSync();
+        File('lib/maquette/menu_maquette.dart').readAsStringSync();
     final menuFidele =
         File('lib/screens/menu_fidele_screen.dart').readAsStringSync();
     for (final menu in [menuAdmin, menuFidele]) {

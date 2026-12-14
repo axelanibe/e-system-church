@@ -25,16 +25,48 @@ void main() {
       'heures_couvertes': 1,
       'mon_member_id': 'demo-m-001',
       'programme': {
-        'id': 'p1', 'theme': 'Intercession', 'but': 'Pour les familles',
-        'date_jour': '2026-12-14', 'heure_debut': 6, 'heure_fin': 8,
-        'duree_minutes': 30, 'publie': true,
+        'id': 'p1',
+        'theme': 'Intercession',
+        'but': 'Pour les familles',
+        'date_jour': '2026-12-14',
+        'heure_debut': 6,
+        'heure_fin': 8,
+        'duree_minutes': 30,
+        'publie': true,
       },
-      'suivi': {'trous': [1, 2, 3]},
+      'suivi': {
+        'trous': [1, 2, 3],
+      },
       'creneaux': [
-        {'heure': 6, 'minute': 0, 'duree_minutes': 30, 'member_id': 'demo-m-001', 'prenom': 'Awa', 'rappel_minutes': 15},
-        {'heure': 6, 'minute': 30, 'duree_minutes': 30, 'member_id': null, 'prenom': ''},
-        {'heure': 7, 'minute': 0, 'duree_minutes': 30, 'member_id': null, 'prenom': ''},
-        {'heure': 7, 'minute': 30, 'duree_minutes': 30, 'member_id': null, 'prenom': ''},
+        {
+          'heure': 6,
+          'minute': 0,
+          'duree_minutes': 30,
+          'member_id': 'demo-m-001',
+          'prenom': 'Awa',
+          'rappel_minutes': 15,
+        },
+        {
+          'heure': 6,
+          'minute': 30,
+          'duree_minutes': 30,
+          'member_id': null,
+          'prenom': '',
+        },
+        {
+          'heure': 7,
+          'minute': 0,
+          'duree_minutes': 30,
+          'member_id': null,
+          'prenom': '',
+        },
+        {
+          'heure': 7,
+          'minute': 30,
+          'duree_minutes': 30,
+          'member_id': null,
+          'prenom': '',
+        },
       ],
     });
     expect(jour.programme!.theme, 'Intercession');
@@ -43,34 +75,54 @@ void main() {
     expect(libelleCreneauPriere(6, 30, 30), '6 h 30 – 7 h');
   });
 
-  testWidgets('programme, calendrier, rappel et déplacement à 390px', (tester) async {
+  testWidgets('programme, calendrier, rappel et déplacement à 390px', (
+    tester,
+  ) async {
     final api = FauxApiService();
-    await tester.runAsync(() => api.login(identifiant: DemoAccounts.membreEmail, password: 'demo1234'));
+    await tester.runAsync(
+      () => api.login(
+        identifiant: DemoAccounts.membreEmail,
+        password: 'demo1234',
+      ),
+    );
     final aujourdhui = DateTime.now();
-    String iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    await tester.runAsync(() => api.creerProgrammeChainePriere(
-      theme: 'Intercession', but: 'Pour les familles',
-      dateDebut: iso(aujourdhui), dateFin: iso(aujourdhui.add(const Duration(days: 2))),
-      heureDebut: 6, heureFin: 8, dureeMinutes: 30, publie: true));
+    String iso(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    await tester.runAsync(
+      () => api.creerProgrammeChainePriere(
+        theme: 'Intercession',
+        but: 'Pour les familles',
+        dateDebut: iso(aujourdhui),
+        dateFin: iso(aujourdhui.add(const Duration(days: 2))),
+        heureDebut: 6,
+        heureFin: 8,
+        dureeMinutes: 30,
+        publie: true,
+      ),
+    );
     api.definirChainePriere([
       CreneauPriere(heure: 6, minute: 0, memberId: 'demo-m-001', prenom: 'Awa'),
     ]);
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
-        ChangeNotifierProvider<PreferencesLocales>.value(value: PreferencesLocales()),
-      ],
-      child: const MaterialApp(home: Scaffold(body: ChainePriereContenu())),
-    ));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
+          ChangeNotifierProvider<PreferencesLocales>.value(
+            value: PreferencesLocales(),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ChainePriereContenu())),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Intercession'), findsOneWidget);
     expect(find.text('Pour les familles'), findsOneWidget);
     expect(find.text('1 / 4 créneaux couverts'), findsOneWidget);
-    expect(find.text('3 trous'), findsOneWidget);
+    expect(find.text('3 libres'), findsOneWidget);
     expect(find.byKey(Key('jour-chaine-${iso(aujourdhui)}')), findsOneWidget);
     // Rappel 15 minutes, un toucher.
     await tester.tap(find.text('15 min'));
@@ -82,7 +134,7 @@ void main() {
     await tester.tap(find.byKey(const Key('prendre-6-30')));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Votre créneau'), findsOneWidget);
+    expect(find.text('Mon heure'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

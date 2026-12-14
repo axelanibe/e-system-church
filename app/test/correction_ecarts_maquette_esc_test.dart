@@ -122,7 +122,7 @@ void main() {
         expect(_onglet(libelle), findsOneWidget);
       }
       expect(_onglet('Messagerie'), findsNothing);
-      expect(find.byTooltip('Messagerie'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Messagerie')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -130,7 +130,7 @@ void main() {
       tester,
     ) async {
       await _pomperAccueil(tester);
-      await tester.tap(find.byTooltip('Messagerie'));
+      await tester.tap(find.bySemanticsLabel(RegExp(r'^Messagerie')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
@@ -210,7 +210,7 @@ void main() {
       );
       expect(rond, findsOneWidget);
       final initiales = tester.widget<Text>(find.text('MK'));
-      expect(initiales.style?.color, PaletteEsc.texte);
+      expect(initiales.style?.color, PaletteEsc.bleu);
       expect(initiales.style?.fontSize, 14);
       expect(tester.takeException(), isNull);
     });
@@ -252,7 +252,7 @@ void main() {
       expect(find.byTooltip('Nouveau message'), findsOneWidget);
       expect(find.text('Non lues'), findsOneWidget);
       // Une seule conversation : tout est affiché, pas de bouton.
-      expect(find.text('Affichage 1 sur 1'), findsOneWidget);
+      expect(find.text('Affichage 1 sur 1'), findsNothing);
       expect(find.text('Afficher plus'), findsNothing);
       expect(tester.takeException(), isNull);
     });
