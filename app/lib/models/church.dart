@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../utils/organes_eglise.dart';
+import 'json_lecture.dart';
 import 'profil.dart';
 import 'rattachement.dart';
 
@@ -100,34 +101,33 @@ class Church {
   });
 
   factory Church.fromJson(Map<String, dynamic> json) => Church(
-    id: json['id'] as String,
-    code: json['code'] as String,
-    codeFidele: json['code_fidele'] as String?,
-    name: json['name'] as String,
-    parentChurchId: json['parent_church_id'] as String?,
-    city: json['city'] as String?,
-    phone: json['phone'] as String?,
-    email: json['email'] as String?,
-    status: json['status'] as String? ?? 'active',
-    role: json['role'] as String?,
-    logoUrl: json['logo_url'] as String?,
-    banniereUrl: json['banniere_url'] as String?,
-    couleurPrincipale: json['couleur_principale'] as String?,
-    devise: json['devise'] as String?,
-    fuseauHoraire: json['fuseau_horaire'] as String?,
-    description: json['description'] as String?,
-    horairesCultes:
-        (json['horaires_cultes'] as List<dynamic>? ?? [])
-            .map((e) => HoraireCulte.fromJson(e as Map<String, dynamic>))
-            .toList(),
-    nomTemple: json['nom_temple'] as String?,
-    templeReduit: json['temple_reduit'] as String?,
-    abreviation: json['abreviation'] as String?,
-    commune: json['commune'] as String?,
-    paysIso: json['pays'] as String?,
-    country: json['country'] as String?,
-    prefereTempleReduit: json['prefere_temple_reduit'] == true,
-    modeleFinancier: json['modele_financier'] as String?,
+    id: texteRequis(json['id'], 'church.id'),
+    code: texteJson(json['code']),
+    codeFidele: texteOptionnelJson(json['code_fidele']),
+    name: texteJson(json['name']),
+    parentChurchId: texteOptionnelJson(json['parent_church_id']),
+    city: texteOptionnelJson(json['city']),
+    phone: texteOptionnelJson(json['phone']),
+    email: texteOptionnelJson(json['email']),
+    status: texteJson(json['status'], defaut: 'active').isEmpty
+        ? 'active'
+        : texteJson(json['status'], defaut: 'active'),
+    role: texteOptionnelJson(json['role']),
+    logoUrl: texteOptionnelJson(json['logo_url']),
+    banniereUrl: texteOptionnelJson(json['banniere_url']),
+    couleurPrincipale: texteOptionnelJson(json['couleur_principale']),
+    devise: texteOptionnelJson(json['devise']),
+    fuseauHoraire: texteOptionnelJson(json['fuseau_horaire']),
+    description: texteOptionnelJson(json['description']),
+    horairesCultes: HoraireCulte.listeDepuisJson(json['horaires_cultes']),
+    nomTemple: texteOptionnelJson(json['nom_temple']),
+    templeReduit: texteOptionnelJson(json['temple_reduit']),
+    abreviation: texteOptionnelJson(json['abreviation']),
+    commune: texteOptionnelJson(json['commune']),
+    paysIso: texteOptionnelJson(json['pays']),
+    country: texteOptionnelJson(json['country']),
+    prefereTempleReduit: boolJson(json['prefere_temple_reduit']),
+    modeleFinancier: texteOptionnelJson(json['modele_financier']),
   );
 
   /// Une église sans mère est une église mère (racine de son réseau).
@@ -180,12 +180,11 @@ class Church {
       'Ü': 'U',
       'Ý': 'Y',
     };
-    final mots =
-        name
-            .split(RegExp(r'\s+'))
-            .where((mot) => mot.isNotEmpty)
-            .take(3)
-            .toList();
+    final mots = name
+        .split(RegExp(r'\s+'))
+        .where((mot) => mot.isNotEmpty)
+        .take(3)
+        .toList();
     if (mots.isEmpty) return '';
     return mots.map((mot) {
       final lettre = mot[0].toUpperCase();
@@ -244,39 +243,35 @@ class ChurchNode extends Church {
   });
 
   factory ChurchNode.fromJson(Map<String, dynamic> json) => ChurchNode(
-    id: json['id'] as String,
-    code: json['code'] as String,
-    codeFidele: json['code_fidele'] as String?,
-    name: json['name'] as String,
-    parentChurchId: json['parent_church_id'] as String?,
-    city: json['city'] as String?,
-    phone: json['phone'] as String?,
-    email: json['email'] as String?,
-    status: json['status'] as String? ?? 'active',
-    role: json['role'] as String?,
-    logoUrl: json['logo_url'] as String?,
-    banniereUrl: json['banniere_url'] as String?,
-    couleurPrincipale: json['couleur_principale'] as String?,
-    devise: json['devise'] as String?,
-    fuseauHoraire: json['fuseau_horaire'] as String?,
-    description: json['description'] as String?,
-    horairesCultes:
-        (json['horaires_cultes'] as List<dynamic>? ?? [])
-            .map((e) => HoraireCulte.fromJson(e as Map<String, dynamic>))
-            .toList(),
-    nomTemple: json['nom_temple'] as String?,
-    templeReduit: json['temple_reduit'] as String?,
-    abreviation: json['abreviation'] as String?,
-    commune: json['commune'] as String?,
-    paysIso: json['pays'] as String?,
-    country: json['country'] as String?,
-    prefereTempleReduit: json['prefere_temple_reduit'] == true,
-    modeleFinancier: json['modele_financier'] as String?,
-    membresActifs: (json['membres_actifs'] as num?)?.toInt() ?? 0,
-    children:
-        (json['children'] as List<dynamic>? ?? [])
-            .map((e) => ChurchNode.fromJson(e as Map<String, dynamic>))
-            .toList(),
+    id: texteRequis(json['id'], 'church.id'),
+    code: texteJson(json['code']),
+    codeFidele: texteOptionnelJson(json['code_fidele']),
+    name: texteJson(json['name']),
+    parentChurchId: texteOptionnelJson(json['parent_church_id']),
+    city: texteOptionnelJson(json['city']),
+    phone: texteOptionnelJson(json['phone']),
+    email: texteOptionnelJson(json['email']),
+    status: texteJson(json['status'], defaut: 'active').isEmpty
+        ? 'active'
+        : texteJson(json['status'], defaut: 'active'),
+    role: texteOptionnelJson(json['role']),
+    logoUrl: texteOptionnelJson(json['logo_url']),
+    banniereUrl: texteOptionnelJson(json['banniere_url']),
+    couleurPrincipale: texteOptionnelJson(json['couleur_principale']),
+    devise: texteOptionnelJson(json['devise']),
+    fuseauHoraire: texteOptionnelJson(json['fuseau_horaire']),
+    description: texteOptionnelJson(json['description']),
+    horairesCultes: HoraireCulte.listeDepuisJson(json['horaires_cultes']),
+    nomTemple: texteOptionnelJson(json['nom_temple']),
+    templeReduit: texteOptionnelJson(json['temple_reduit']),
+    abreviation: texteOptionnelJson(json['abreviation']),
+    commune: texteOptionnelJson(json['commune']),
+    paysIso: texteOptionnelJson(json['pays']),
+    country: texteOptionnelJson(json['country']),
+    prefereTempleReduit: boolJson(json['prefere_temple_reduit']),
+    modeleFinancier: texteOptionnelJson(json['modele_financier']),
+    membresActifs: entierJson(json['membres_actifs']),
+    children: listeMapsJson(json['children']).map(ChurchNode.fromJson).toList(),
   );
 
   /// Nombre total d'églises dans ce sous-arbre (le nœud compris).
@@ -297,10 +292,37 @@ class Membership {
 
   const Membership({required this.church, required this.role});
 
-  factory Membership.fromJson(Map<String, dynamic> json) => Membership(
-    church: Church.fromJson(json['church'] as Map<String, dynamic>),
-    role: json['role'] as String,
-  );
+  factory Membership.fromJson(Map<String, dynamic> json) {
+    final church = Church.fromJson(
+      mapJsonRequis(json['church'], 'membership.church'),
+    );
+    final role = texteJson(json['role']).isNotEmpty
+        ? texteJson(json['role'])
+        : (church.role ?? '');
+    if (role.isEmpty) {
+      throw const FormatException('Champ membership.role absent.');
+    }
+    return Membership(church: church, role: role);
+  }
+
+  /// Une ancienne appartenance illisible est écartée sans bloquer
+  /// une connexion valide. L'église choisie reste lue séparément.
+  static Membership? essayerDepuisJson(Object? valeur) {
+    final json = mapJson(valeur);
+    if (json == null) return null;
+    try {
+      return Membership.fromJson(json);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static List<Membership> listeDepuisJson(Object? valeur) {
+    return listeJson(valeur)
+        .map(Membership.essayerDepuisJson)
+        .whereType<Membership>()
+        .toList();
+  }
 }
 
 /// Une page de `GET /moi/eglises` : mes églises, paginées + recherche.
@@ -322,14 +344,11 @@ class MesEglisesPage {
   });
 
   factory MesEglisesPage.fromJson(Map<String, dynamic> json) => MesEglisesPage(
-    eglises:
-        (json['eglises'] as List<dynamic>? ?? [])
-            .map((e) => Membership.fromJson(e as Map<String, dynamic>))
-            .toList(),
-    total: json['total'] as int? ?? 0,
-    page: json['page'] as int? ?? 1,
-    limite: json['limite'] as int? ?? 50,
-    pages: json['pages'] as int? ?? 0,
+    eglises: Membership.listeDepuisJson(json['eglises']),
+    total: entierJson(json['total']),
+    page: entierJson(json['page'], defaut: 1),
+    limite: entierJson(json['limite'], defaut: 50),
+    pages: entierJson(json['pages']),
   );
 
   /// Vrai s'il reste des pages à charger après celle-ci.

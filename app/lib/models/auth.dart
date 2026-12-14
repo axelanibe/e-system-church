@@ -1,9 +1,11 @@
 import 'church.dart';
+import 'json_lecture.dart';
 
 /// Utilisateur connecté (réponses `/auth/*`, `/moi/eglise`).
 class AppUser {
   final String id;
   final String fullName;
+
   /// E-mail, null quand le compte est créé par téléphone seul
   /// (inscription fidèle, migration serveur 050).
   final String? email;
@@ -22,12 +24,12 @@ class AppUser {
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
-        id: json['id'] as String,
-        fullName: json['full_name'] as String,
-        email: json['email'] as String?,
-        phone: json['phone'] as String?,
-        photoUrl: json['photo_url'] as String?,
-      );
+    id: texteRequis(json['id'], 'user.id'),
+    fullName: texteJson(json['full_name']),
+    email: texteOptionnelJson(json['email']),
+    phone: texteOptionnelJson(json['phone']),
+    photoUrl: texteOptionnelJson(json['photo_url']),
+  );
 }
 
 /// Résultat de `/auth/login` et `/auth/register` :
@@ -56,15 +58,13 @@ class AuthResult {
   });
 
   factory AuthResult.fromJson(Map<String, dynamic> json) => AuthResult(
-        token: json['token'] as String,
-        refreshToken: json['refresh_token'] as String?,
-        user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
-        church: Church.fromJson(json['church'] as Map<String, dynamic>),
-        eglises: (json['eglises'] as List<dynamic>? ?? [])
-            .map((e) => Membership.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        rattachement: json['rattachement'] as Map<String, dynamic>?,
-      );
+    token: texteRequis(json['token'], 'token'),
+    refreshToken: texteOptionnelJson(json['refresh_token']),
+    user: AppUser.fromJson(mapJsonRequis(json['user'], 'user')),
+    church: Church.fromJson(mapJsonRequis(json['church'], 'church')),
+    eglises: Membership.listeDepuisJson(json['eglises']),
+    rattachement: mapJson(json['rattachement']),
+  );
 }
 
 /// Résultat de `GET /moi/eglise` : `{ user, church, role, eglises }`.
@@ -81,12 +81,19 @@ class MeResult {
     required this.eglises,
   });
 
-  factory MeResult.fromJson(Map<String, dynamic> json) => MeResult(
-        user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
-        church: Church.fromJson(json['church'] as Map<String, dynamic>),
-        role: json['role'] as String,
-        eglises: (json['eglises'] as List<dynamic>? ?? [])
-            .map((e) => Membership.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+  factory MeResult.fromJson(Map<String, dynamic> json) {
+    final church = Church.fromJson(mapJsonRequis(json['church'], 'church'));
+    final role = texteJson(json['role']).isNotEmpty
+        ? texteJson(json['role'])
+        : (church.role ?? '');
+    if (role.isEmpty) {
+      throw const FormatException('Champ role absent.');
+    }
+    return MeResult(
+      user: AppUser.fromJson(mapJsonRequis(json['user'], 'user')),
+      church: church,
+      role: role,
+      eglises: Membership.listeDepuisJson(json['eglises']),
+    );
+  }
 }
