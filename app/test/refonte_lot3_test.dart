@@ -13,7 +13,6 @@ import 'package:esystem_church/maquette/bouton_flottant_maquette.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/widgets/membres_esc.dart';
-import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -367,19 +366,6 @@ void _controle(WidgetTester tester) {
   expect(tester.takeException(), isNull);
 }
 
-void _controleFlottant(WidgetTester tester, String tooltip) {
-  final bouton = find.byType(BoutonFlottantMaquette);
-  expect(bouton, findsOneWidget);
-  expect(find.byTooltip(tooltip), findsOneWidget);
-  expect(tester.getSize(bouton).height, 52);
-  expect(tester.getSize(bouton).width, greaterThan(52));
-  expect(find.text(tooltip), findsOneWidget);
-  final rect = tester.getRect(bouton);
-  expect(rect.right, closeTo(375, 0.1));
-  expect(rect.bottom, closeTo(844 - 92, 0.1));
-  expect(find.byType(BoutonCreationPlus), findsNothing);
-}
-
 void main() {
   test('pagination membres, pages de 100 au maximum', () async {
     final api = _ApiLot3();
@@ -421,12 +407,17 @@ void main() {
     expect(const FiltresMembres(statut: 'inactif').correspond(membre), isFalse);
   });
 
-  testWidgets('mère 390 px, quatre segments, Tous exact', (tester) async {
+  testWidgets('mère 390 px, cinq segments, Tous exact', (tester) async {
     final api = await _connecter(tester);
     await _pomper(tester, const MembresScreen(), api);
 
     expect(find.text('Tous'), findsWidgets);
-    for (final libelle in ['Départements', 'Familles', 'Cellules']) {
+    for (final libelle in [
+      'Départements',
+      'Familles',
+      'Cellules',
+      'Impression',
+    ]) {
       expect(find.text(libelle), findsOneWidget);
     }
     for (final absent in [
@@ -442,11 +433,12 @@ void main() {
     expect(find.text('Awa Exemple'), findsOneWidget);
     expect(find.text('Chantre, Musical et choral, Actif'), findsOneWidget);
     expect(find.text('Créer ou importer un membre'), findsNothing);
-    expect(find.text('Nouveau membre'), findsOneWidget);
-    expect(find.byType(BoutonFlottantMaquette), findsOneWidget);
-    expect(find.text('Fonction'), findsOneWidget);
-    expect(find.text('Statut'), findsOneWidget);
-    expect(find.text('Anniversaire'), findsOneWidget);
+    expect(find.byTooltip('Nouveau membre'), findsOneWidget);
+    expect(find.byTooltip('Invitation membre'), findsOneWidget);
+    expect(find.byType(BoutonFlottantMaquette), findsNothing);
+    expect(find.text('Filtrer'), findsOneWidget);
+    expect(find.text('Fonction'), findsNothing);
+    expect(find.text('Statut'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     _controle(tester);
 
@@ -463,29 +455,26 @@ void main() {
     final api = await _connecter(tester);
     await _pomper(tester, const MembresScreen(), api);
 
-    await tester.tap(find.text('Fonction'));
+    await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
-    expect(find.text('Rechercher une fonction'), findsOneWidget);
-    await tester.tap(find.text('Chantre'));
+    expect(find.text('Rechercher un filtre'), findsOneWidget);
+    await tester.tap(find.text('Actifs'));
     await tester.pumpAndSettle();
+    expect(find.text('3 membres'), findsOneWidget);
 
-    await tester.tap(find.text('Anniversaire'));
+    await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Anniversaires du mois'));
     await tester.pumpAndSettle();
-    expect(find.text('1 membre'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Retirer le filtre Anniversaires du mois'));
-    await tester.pump();
     expect(find.text('2 membres'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Retirer le filtre Chantre'));
+    await tester.tap(find.byTooltip('Retirer le filtre Anniversaires du mois'));
     await tester.pump();
     expect(find.text('5 membres'), findsOneWidget);
     _controle(tester);
   });
 
-  testWidgets('départements par pôles, détail, programme, ajout', (
+  testWidgets('départements par catégories, détail, programme, ajout', (
     tester,
   ) async {
     final api = await _connecter(tester);
@@ -493,29 +482,15 @@ void main() {
 
     await tester.tap(find.text('Départements'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Vie de l’église'), findsOneWidget);
+    expect(find.text('Catégorie'), findsOneWidget);
+    expect(find.text('Serviteurs'), findsOneWidget);
     expect(find.text('Musical et choral'), findsOneWidget);
-    expect(find.textContaining('Responsable : Awa Exemple'), findsOneWidget);
-    expect(find.textContaining('Prochain service le'), findsOneWidget);
-    expect(find.textContaining('Sans responsable désigné'), findsWidgets);
-    _controleFlottant(tester, 'Créer un département');
-    for (final pole in ['Gouvernance', 'Service']) {
-      await tester.scrollUntilVisible(
-        find.text(pole),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-      expect(find.text(pole), findsOneWidget);
-    }
+    expect(find.textContaining('Awa Exemple'), findsWidgets);
+    expect(find.textContaining('Responsable absent'), findsWidgets);
+    expect(find.byTooltip('Nouveau département'), findsOneWidget);
+    expect(find.byType(BoutonFlottantMaquette), findsNothing);
     _controle(tester);
 
-    await tester.scrollUntilVisible(
-      find.text('Musical et choral'),
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
     await tester.tap(
       find.ancestor(
         of: find.text('Musical et choral'),
@@ -523,27 +498,37 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Responsable'), findsOneWidget);
-    expect(find.text('Membres (2)'), findsOneWidget);
-    expect(find.text('Programme'), findsOneWidget);
-    expect(find.text('Présences de service'), findsOneWidget);
+    expect(find.text('Qui gère'), findsOneWidget);
+    expect(find.text('Responsable'), findsWidgets);
+    expect(find.text('2 membres'), findsOneWidget);
+    expect(find.text('Programme'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.textContaining('1 confirmé · 1 absence'),
+      find.text('Présences de service'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    expect(find.textContaining('1 confirmé · 1 absence'), findsOneWidget);
+    expect(find.text('Présences de service'), findsOneWidget);
+    expect(find.textContaining('Confirmé'), findsWidgets);
+    expect(find.textContaining('Absent'), findsWidgets);
     expect(find.byType(FilledButton), findsNothing);
     _controle(tester);
 
-    await tester.tap(find.byTooltip('Ajouter un membre au département'));
+    await tester.tap(find.byTooltip('Plus d’actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajouter un membre'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jean Exemple'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Membres (3)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('3 membres'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('3 membres'), findsOneWidget);
     _controle(tester);
   });
 
@@ -556,13 +541,14 @@ void main() {
     await tester.tap(find.text('Familles'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Famille Exemple'), findsOneWidget);
-    expect(find.textContaining('Chef : Awa Exemple'), findsOneWidget);
-    _controleFlottant(tester, 'Créer une famille ou une tribu');
-    await tester.tap(find.byTooltip('Créer une famille ou une tribu'));
+    expect(find.textContaining('Awa Exemple'), findsWidgets);
+    expect(find.byTooltip('Nouvelle famille'), findsOneWidget);
+    expect(find.byType(BoutonFlottantMaquette), findsNothing);
+    await tester.tap(find.byTooltip('Nouvelle famille'));
     await tester.pumpAndSettle();
-    expect(find.text('Famille'), findsOneWidget);
+    expect(find.text('Famille'), findsWidgets);
     expect(find.text('Tribu'), findsOneWidget);
-    await tester.tap(find.text('Famille'));
+    await tester.tap(find.text('Famille').last);
     await tester.pumpAndSettle();
     expect(find.text('Nouvelle famille'), findsOneWidget);
     await tester.tap(find.text('Retour'));
@@ -570,13 +556,14 @@ void main() {
     await tester.tap(
       find.ancestor(
         of: find.text('Famille Exemple'),
-        matching: find.byType(LignePlateEsc),
+        matching: find.byType(LigneMaquette),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Membres (2)'), findsOneWidget);
-    expect(find.text('Chef de famille'), findsOneWidget);
-    expect(find.text('Enfant'), findsOneWidget);
+    expect(find.text('Qui gère'), findsOneWidget);
+    expect(find.text('2 membres'), findsWidgets);
+    expect(find.text('Chef de famille'), findsWidgets);
+    expect(find.text('Enfant'), findsWidgets);
     _controle(tester);
     await tester.tap(find.text('Retour'));
     await tester.pumpAndSettle();
@@ -584,24 +571,28 @@ void main() {
     await tester.tap(find.text('Cellules'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cellule Exemple'), findsOneWidget);
-    _controleFlottant(tester, 'Créer une cellule');
+    expect(find.byTooltip('Nouvelle cellule'), findsOneWidget);
+    expect(find.byType(BoutonFlottantMaquette), findsNothing);
     await tester.tap(
       find.ancestor(
         of: find.text('Cellule Exemple'),
-        matching: find.byType(LignePlateEsc),
+        matching: find.byType(LigneMaquette),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Responsable'), findsOneWidget);
-    expect(find.text('Mariam Exemple'), findsOneWidget);
-    expect(find.text('Membres (1)'), findsOneWidget);
-    await tester.tap(find.byTooltip('Ajouter un membre à la cellule'));
+    expect(find.text('Qui gère'), findsOneWidget);
+    expect(find.text('Responsable'), findsWidgets);
+    expect(find.text('Mariam Exemple'), findsWidgets);
+    expect(find.text('1 membre'), findsOneWidget);
+    await tester.tap(find.byTooltip('Plus d’actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajouter un membre'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fatou Exemple'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Membres (2)'), findsOneWidget);
+    expect(find.text('2 membres'), findsOneWidget);
     _controle(tester);
   });
 

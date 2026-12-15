@@ -2,7 +2,6 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
 import 'package:esystem_church/models/member.dart';
-import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/screens/cartes_membres_screen.dart';
 import 'package:esystem_church/screens/impression_cartes_screen.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
@@ -95,10 +94,8 @@ const _membre = Member(
 );
 
 void main() {
-  group('Carte horizontale maquette', () {
-    testWidgets('nom, matricule en or, pastille ESC, QR, sans répétition', (
-      tester,
-    ) async {
+  group('Carte maquette recto verso', () {
+    testWidgets('logo, nom, matricule, QR, verso coordonnées', (tester) async {
       await _ouvrir(
         tester,
         const MemberDetailScreen(
@@ -107,13 +104,14 @@ void main() {
           carteSeule: true,
         ),
       );
-      // La maquette 38 n'a pas de titre « CARTE DE MEMBRE », la
-      // pastille ESC porte la marque.
-      expect(find.text('ESC'), findsOneWidget);
-      expect(find.text('Awa Koné'), findsOneWidget);
-      expect(find.text('Matricule : GD-001'), findsOneWidget);
-      // Le matricule nu ne se répète plus sous le QR (modèle CP).
-      expect(find.text('GD-001'), findsNothing);
+      expect(find.text('Carte de membre'), findsOneWidget);
+      expect(find.text('Awa Koné'), findsWidgets);
+      expect(find.text('GD-001'), findsWidgets);
+      expect(find.byType(Image), findsWidgets);
+      expect(
+        find.byKey(const Key('carte-verso-coordonnees-impression')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });
@@ -122,11 +120,11 @@ void main() {
     testWidgets('admin : liste les cartes, retour', (tester) async {
       await _ouvrir(tester, const CartesMembresScreen());
       expect(find.text('Membres'), findsOneWidget);
+      expect(find.text('Cartes et impression'), findsOneWidget);
       expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.text('Koffi Yao'), findsOneWidget);
-      expect(find.text('Matricule : GD-001'), findsOneWidget);
-      // Lot 6 : impression revenue ici seulement.
-      expect(find.byType(BoutonImprimer), findsOneWidget);
+      expect(find.byTooltip('Imprimer'), findsOneWidget);
+      expect(find.byTooltip('Options, Membres, impression'), findsOneWidget);
       await tester.tap(find.text('Retour').last);
       await tester.pump();
       expect(find.text('Ouvrir l’écran'), findsOneWidget);
@@ -175,11 +173,11 @@ void main() {
       tester,
     ) async {
       await _ouvrir(tester, const ImpressionCartesScreen(membres: [_membre]));
-      expect(find.text('Imprimer une carte'), findsOneWidget);
-      expect(find.text('Awa Koné'), findsOneWidget);
-      expect(find.text('Matricule : GD-001'), findsOneWidget);
+      expect(find.text('Cartes de membres'), findsOneWidget);
+      expect(find.text('Awa Koné'), findsWidgets);
+      expect(find.text('GD-001'), findsWidgets);
       expect(find.text('Imprimer'), findsOneWidget);
-      expect(find.textContaining('Graphiques d’arrière-plan'), findsOneWidget);
+      expect(find.textContaining('Graphiques d’arrière-plan'), findsNothing);
       await tester.tap(find.text('Retour').last);
       await tester.pump();
       expect(find.text('Ouvrir l’écran'), findsOneWidget);

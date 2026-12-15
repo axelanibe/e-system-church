@@ -61,6 +61,8 @@ export interface CrudOptions {
    * À activer pour les données sensibles (US17 : consultation tracée).
    */
   logReads?: boolean;
+  /** Audit PATCH avec avant et après des champs changés. */
+  auditAvantApres?: boolean;
   /**
    * Portée de lecture : condition SQL supplémentaire (et ses paramètres)
    * appliquée à la liste et à la lecture d'un élément. Sert à rendre un
@@ -353,6 +355,15 @@ export function registerCrud(app: FastifyInstance, db: Pool, opts: CrudOptions):
             return reply.code(400).send({ error: "invalid_update", message });
           }
         }
+        let avant: Record<string, unknown> | null = null;
+        if (opts.auditAvantApres) {
+          const lu = await db.query(
+            `SELECT ${keys.join(", ")} FROM ${opts.table}
+              WHERE id = $1 AND church_id = $2`,
+            [(req.params as { id: string }).id, req.session.churchId],
+          );
+          avant = (lu.rows[0] as Record<string, unknown>) ?? null;
+        }
         const sets = keys.map((c, i) => `${c} = $${i + 3}`).join(", ");
         const values: unknown[] = [
           (req.params as { id: string }).id,
@@ -370,7 +381,13 @@ export function registerCrud(app: FastifyInstance, db: Pool, opts: CrudOptions):
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: `${opts.audit}.modifie`,
-          details: { id: rows[0].id },
+          details: opts.auditAvantApres
+            ? {
+                id: rows[0].id,
+                avant: avant ?? {},
+                apres: Object.fromEntries(keys.map((c) => [c, data[c] ?? null])),
+              }
+            : { id: rows[0].id },
         });
         return reply.send(rows[0]);
       } catch (e) {

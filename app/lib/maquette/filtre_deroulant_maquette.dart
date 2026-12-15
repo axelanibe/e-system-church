@@ -419,19 +419,28 @@ class LigneMaquette extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  titre,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.28,
-                    color: PaletteEsc.texte,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    titre,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.28,
+                      color: PaletteEsc.texte,
+                    ),
                   ),
                 ),
                 if (sousTitre != null && sousTitre!.trim().isNotEmpty)
                   Text(
                     sousTitre!,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13,

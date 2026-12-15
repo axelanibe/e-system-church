@@ -11,6 +11,9 @@ export const ENTITES_CORRECTION = [
   "presence",
   "acte",
   "activite",
+  "departement",
+  "famille",
+  "cellule",
 ] as const;
 export type EntiteCorrection = (typeof ENTITES_CORRECTION)[number];
 

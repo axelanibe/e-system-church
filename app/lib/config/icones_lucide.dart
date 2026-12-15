@@ -344,6 +344,15 @@ abstract final class IconesLucide {
   static const String fingerprint =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" /> <path d="M14 13.12c0 2.38 0 6.38-1 8.88" /> <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" /> <path d="M2 12a10 10 0 0 1 18-6" /> <path d="M2 16h.01" /> <path d="M21.8 16c.2-2 .131-5.354 0-6" /> <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" /> <path d="M8.65 22c.21-.66.45-1.32.57-2" /> <path d="M9 6.8a6 6 0 0 1 9 5.2v2" /> </svg>';
 
+  static const String flag =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M5 22V3" /> <path d="M5 4h13l-2.5 4L18 12H5" /> </svg>';
+
+  static const String hand =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 21c-4 0-7-2.6-7-6.2 0-2 1-3.4 2.4-4.6C9 8.8 10.4 6.8 12 3c1.6 3.8 3 5.8 4.6 7.2C18 11.4 19 12.8 19 14.8c0 3.6-3 6.2-7 6.2Z" /> </svg>';
+
+  static const String userPlus =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="10" cy="8" r="3.5" /> <path d="M3.5 20c.8-3.2 3.4-5 6.5-5 1.5 0 2.9.4 4 1.2" /> <path d="M18 14v6M15 17h6" /> </svg>';
+
   /// Accès par nom Lucide (kebab), utilisé par [IconeLucide].
   static const Map<String, String> parNom = {
     'menu': menu,
@@ -457,6 +466,9 @@ abstract final class IconesLucide {
     'sliders-horizontal': slidersHorizontal,
     'scan-face': scanFace,
     'fingerprint': fingerprint,
+    'flag': flag,
+    'hand': hand,
+    'user-plus': userPlus,
   };
 }
 
