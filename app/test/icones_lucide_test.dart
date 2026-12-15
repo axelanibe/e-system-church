@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 109 noms Lucide sont définis, filtres du lot 3 compris',
+    testWidgets('les 111 noms Lucide sont définis, filtres du lot 3 compris',
         (_) async {
       expect(
         IconesLucide.parNom.keys.toSet(),
@@ -164,6 +164,8 @@ void main() {
           'more-horizontal',
           'note',
           'tag',
+          'scan-face',
+          'fingerprint',
         },
       );
     });

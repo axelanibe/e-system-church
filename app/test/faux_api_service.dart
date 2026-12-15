@@ -46,6 +46,7 @@ import 'package:esystem_church/models/parametres.dart';
 import 'package:esystem_church/models/pastoral.dart';
 import 'package:esystem_church/models/plateforme.dart';
 import 'package:esystem_church/models/acces_plateforme.dart';
+import 'package:esystem_church/models/reglages_plateforme.dart';
 import 'package:esystem_church/models/presences.dart';
 import 'package:esystem_church/models/prieres.dart';
 import 'package:esystem_church/models/chaine_priere.dart';
@@ -8785,6 +8786,31 @@ class FauxApiService implements ApiService {
       );
     }
     _accesPlateforme.removeAt(index);
+  }
+
+  ReglagesPlateforme _reglagesPlateforme = const ReglagesPlateforme(
+    offre1AnFcfa: 200000,
+    offre3AnsFcfa: 540000,
+    offre10AnsFcfa: 1600000,
+    essaiJours: 30,
+    graceJours: 30,
+  );
+
+  @override
+  Future<ReglagesPlateforme> getReglagesPlateforme() async {
+    await _latence();
+    _requireAuth();
+    return _reglagesPlateforme;
+  }
+
+  @override
+  Future<ReglagesPlateforme> enregistrerReglagesPlateforme(
+    ReglagesPlateforme reglages,
+  ) async {
+    await _latence();
+    _requireAuth();
+    _reglagesPlateforme = reglages;
+    return _reglagesPlateforme;
   }
 
   // -- Confiance (T11) : non gérée en démo, sauf les lectures vides. --------

@@ -47,6 +47,7 @@ import '../models/chaine_priere.dart';
 import '../models/profil.dart';
 import '../models/plateforme.dart';
 import '../models/acces_plateforme.dart';
+import '../models/reglages_plateforme.dart';
 import '../models/transfert.dart';
 import '../models/rapport.dart';
 import '../models/rapport_annexe.dart';
@@ -5753,6 +5754,28 @@ class HttpApiService implements ApiService {
   @override
   Future<void> revoquerAccesPlateforme(String userId) async {
     await _call('DELETE', '/plateforme/acces/$userId');
+  }
+
+  @override
+  Future<ReglagesPlateforme> getReglagesPlateforme() async {
+    final data = await _call('GET', '/plateforme/reglages');
+    return ReglagesPlateforme.fromJson(
+      data['reglages'] as Map<String, dynamic>,
+    );
+  }
+
+  @override
+  Future<ReglagesPlateforme> enregistrerReglagesPlateforme(
+    ReglagesPlateforme reglages,
+  ) async {
+    final data = await _call(
+      'PUT',
+      '/plateforme/reglages',
+      body: reglages.toJson(),
+    );
+    return ReglagesPlateforme.fromJson(
+      data['reglages'] as Map<String, dynamic>,
+    );
   }
 
   @override

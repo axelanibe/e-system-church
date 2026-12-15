@@ -367,30 +367,48 @@ void main() {
     expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
     await tester.tap(find.text('Temple Shalom EXEMPLE'));
     await tester.pumpAndSettle();
-    expect(find.text('Codes'), findsOneWidget);
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Nom du temple'), findsOneWidget);
+    expect(find.text('Commune'), findsOneWidget);
+    expect(find.text('Statut'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('Jours restants'), findsOneWidget);
+    expect(find.text('Échéance'), findsOneWidget);
+    expect(find.text('Code'), findsOneWidget);
     expect(find.text('ESC-0001'), findsOneWidget);
+    expect(find.text('Annexes'), findsOneWidget);
+    expect(find.text('Cliente depuis'), findsOneWidget);
+    expect(find.text('Prolonger'), findsOneWidget);
+    await _capture(tester, 'plateforme_detail_eglise_390');
+    await tester.tap(find.byTooltip('Plus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Codes'), findsOneWidget);
+    expect(find.text('Factures'), findsOneWidget);
+    expect(find.text('Suspendre'), findsOneWidget);
+    await tester.tap(find.text('Codes'));
+    await tester.pumpAndSettle();
+    expect(find.text('ESC-0001'), findsWidgets);
     expect(find.text('ESC-F-0001'), findsOneWidget);
     expect(find.text('Copier'), findsNWidgets(2));
     expect(find.text('Partager'), findsNWidgets(2));
-    await _capture(tester, 'plateforme_detail_eglise_390');
-    await tester.scrollUntilVisible(
-      find.text('Abonnement').last,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Plus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Factures'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('FAC-EXEMPLE-1'), findsOneWidget);
     expect(find.textContaining('FAC-EXEMPLE-2'), findsNothing);
     expect(find.text('Abonnement EXEMPLE'), findsNothing);
     expect(find.text('Autre sujet EXEMPLE'), findsNothing);
-    expect(find.text('Prolonger'), findsOneWidget);
-    expect(find.text('Suspendre'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Prolonger'));
     await tester.pumpAndSettle();
     expect(find.text('1 an'), findsOneWidget);
     await tester.tap(find.text('Confirmer'));
     await tester.pumpAndSettle();
-    expect(find.text('Expire dans 377 jour(s), le 26/12/2026'), findsOneWidget);
+    expect(find.text('Compte prolongé.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

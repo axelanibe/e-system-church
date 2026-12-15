@@ -6,6 +6,7 @@ import 'package:esystem_church/screens/login_plateforme_screen.dart';
 import 'package:esystem_church/screens/plateforme_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
+import 'package:esystem_church/services/verrouillage_securite.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +69,9 @@ class _Api extends FauxApiService {
         'abonnement_statut': 'actif',
         'abonnement_duree_annees': 3,
         'jours_restants': 22,
+        'date_expiration': '2027-01-05',
+        'annexes': 2,
+        'created_at': '2026-01-15T10:00:00Z',
       },
     ];
     supportPlateformeTest = [
@@ -118,6 +122,19 @@ class _Api extends FauxApiService {
   ];
 }
 
+class _StockageMemoire implements StockageVerrouillage {
+  final Map<String, String> valeurs = {};
+
+  @override
+  Future<String?> lire(String cle) async => valeurs[cle];
+
+  @override
+  Future<void> ecrire(String cle, String valeur) async => valeurs[cle] = valeur;
+
+  @override
+  Future<void> supprimer(String cle) async => valeurs.remove(cle);
+}
+
 Future<void> _pomper(WidgetTester tester, Widget ecran, _Api api) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -129,6 +146,12 @@ Future<void> _pomper(WidgetTester tester, Widget ecran, _Api api) async {
         ChangeNotifierProvider<AppState>.value(value: _Etat(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
+        ),
+        ChangeNotifierProvider<VerrouillageSecurite?>.value(
+          value: VerrouillageSecurite(
+            stockage: _StockageMemoire(),
+            biometrie: const BiometrieIndisponible(),
+          ),
         ),
       ],
       child: MaterialApp(
@@ -252,6 +275,202 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.eglisesPlateformeTest.first['jours_restants'], 52);
     expect(find.text('Compte prolongé.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('navigation cartes accueil pilule logo aucune porte morte', (
+    tester,
+  ) async {
+    final api = _Api();
+    await tester.runAsync(
+      () => api.login(
+        identifiant: DemoAccounts.adminEmail,
+        password: DemoAccounts.password,
+      ),
+    );
+    await _pomper(tester, const PlateformeScreen(), api);
+    // Carte Églises clientes, contenu dessous.
+    await tester.tap(find.byKey(const ValueKey('carte-accueil-0')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Statut'), findsOneWidget);
+    // Logo, retour accueil racine propre.
+    await tester.tap(find.byType(Image).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Bonjour Axel'), findsOneWidget);
+    expect(find.text('Retour'), findsNothing);
+    // Carte Essais, filtre essai.
+    await tester.tap(find.byKey(const ValueKey('carte-accueil-1')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Essai'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('onglet-Accueil')));
+    await tester.pump(const Duration(milliseconds: 300));
+    // Carte Abonnements actifs, filtre actif, détail église.
+    await tester.tap(find.byKey(const ValueKey('carte-accueil-2')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
+    await tester.tap(find.text('Temple Shalom EXEMPLE'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Nom du temple'), findsOneWidget);
+    expect(find.text('Commune'), findsOneWidget);
+    expect(find.text('Statut'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('3 ans'), findsOneWidget);
+    expect(find.text('Jours restants'), findsOneWidget);
+    expect(find.text('Échéance'), findsOneWidget);
+    expect(find.text('05/01/2027'), findsOneWidget);
+    expect(find.text('Code'), findsOneWidget);
+    expect(find.text('Annexes'), findsOneWidget);
+    expect(find.text('Cliente depuis'), findsOneWidget);
+    expect(find.text('15/01/2026'), findsOneWidget);
+    expect(find.text('Prolonger'), findsOneWidget);
+    await tester.tap(find.byTooltip('Plus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Codes'), findsOneWidget);
+    expect(find.text('Factures'), findsOneWidget);
+    expect(find.text('Suspendre'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 80));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onglet-Accueil')));
+    await tester.pump(const Duration(milliseconds: 300));
+    // Carte Revenus, factures dessous.
+    await tester.tap(find.byKey(const ValueKey('carte-accueil-3')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Abonnements et factures'), findsOneWidget);
+    // Pilule chaque icône.
+    await tester.tap(find.byKey(const ValueKey('onglet-Codes promo')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Créer un code promo'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Qui gère'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onglet-Menu')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Menu'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onglet-Accueil')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Bonjour Axel'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('roles reglages securite copie maquette sans ecriture', (
+    tester,
+  ) async {
+    final api = _Api();
+    await tester.runAsync(
+      () => api.login(
+        identifiant: DemoAccounts.adminEmail,
+        password: DemoAccounts.password,
+      ),
+    );
+    await _pomper(tester, const PlateformeScreen(), api);
+    await tester.tap(find.byKey(const ValueKey('onglet-Menu')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rôles et responsables'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Rôles attribués'), findsOneWidget);
+    expect(find.text('Super admin'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Réglages plateforme'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Offre 1 an, FCFA'), findsOneWidget);
+    expect(find.text('200000'), findsOneWidget);
+    expect(find.text('540000'), findsOneWidget);
+    expect(find.text('1600000'), findsOneWidget);
+    expect(find.text('Essai gratuit, jours'), findsOneWidget);
+    expect(find.text('Grâce lecture seule, jours'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Enregistrer'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Réglages enregistrés.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sécurité'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Verrouillage'), findsOneWidget);
+    expect(find.text('Déverrouillage'), findsOneWidget);
+    expect(find.text('Face ID'), findsOneWidget);
+    expect(find.text('Empreinte digitale'), findsOneWidget);
+    expect(find.text('Code PIN seulement'), findsOneWidget);
+    expect(find.text('Modifier'), findsOneWidget);
+    expect(find.text('Délai de verrouillage'), findsOneWidget);
+    expect(find.textContaining('Protégez'), findsNothing);
+    expect(find.textContaining('biométrie n'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Repli sur le code PIN'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text("Masquer dans l'aperçu"), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Verrouiller maintenant'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Verrouiller maintenant'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('captures 390 securite roles reglages detail', (tester) async {
+    final api = _Api();
+    await tester.runAsync(
+      () => api.login(
+        identifiant: DemoAccounts.adminEmail,
+        password: DemoAccounts.password,
+      ),
+    );
+    await _pomper(tester, const PlateformeScreen(), api);
+    await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.text('Temple Shalom EXEMPLE'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/integration_plateforme_detail_eglise_390.png'),
+    );
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onglet-Menu')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sécurité'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/integration_plateforme_securite_390.png'),
+    );
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rôles et responsables'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/integration_plateforme_roles_390.png'),
+    );
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Réglages plateforme'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/integration_plateforme_reglages_390.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 }

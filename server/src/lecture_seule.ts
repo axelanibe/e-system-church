@@ -1,14 +1,20 @@
 import jwt from "jsonwebtoken";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
+import {
+  REGLAGES_PLATEFORME_DEFAUTS,
+  lireReglages,
+} from "./reglages_plateforme.js";
 
 /**
  * Verrouillage de l'essai et de l'abonnement (point O).
  *
  * Règles décidées par Axel :
- * - toute nouvelle église naît avec un essai gratuit de 30 jours
- *   (voir `creerEssai`, appelé à la création de l'église) ;
- * - après l'expiration, 30 jours de grâce, puis lecture seule ;
+ * - toute nouvelle église naît avec un essai gratuit (essai_jours
+ *   des Réglages Plateforme, 30 jours par défaut, voir `creerEssai`,
+ *   appelé à la création de l'église) ;
+ * - après l'expiration, la grâce des Réglages (grace_jours, 30 jours
+ *   par défaut), puis lecture seule ;
  * - en lecture seule, le serveur refuse les écritures, sauf les routes
  *   d'abonnement et de paiement, pour que l'église puisse payer et
  *   débloquer ; les lectures restent libres ;
@@ -21,12 +27,14 @@ import type { Pool, PoolClient } from "pg";
  * statut stocké (aucun code ne passe le statut à 'expire').
  */
 
-// Essai gratuit 30 jours, grâce 30 jours avant la lecture seule.
-export const ESSAI_JOURS = 30;
-export const GRACE_JOURS = 30;
-// Tarif annuel validé par Axel le 12 novembre 2026 (comme TARIFS[1]
-// dans routes/abonnements.ts) : montant de la ligne d'essai.
-export const MONTANT_ANNUEL_FCFA = 200000;
+// Valeurs par défaut seulement (migration 068 pas encore appliquée).
+// Les valeurs réelles viennent de reglages_plateforme, lues par
+// lireReglages : essai, grâce et offre 1 an modifiables par le
+// super_admin dans les Réglages Plateforme.
+export const ESSAI_JOURS = REGLAGES_PLATEFORME_DEFAUTS.essai_jours;
+export const GRACE_JOURS = REGLAGES_PLATEFORME_DEFAUTS.grace_jours;
+export const MONTANT_ANNUEL_FCFA =
+  REGLAGES_PLATEFORME_DEFAUTS.offre_1_an_fcfa;
 
 /**
  * Fragment SQL : vrai quand l'abonnement est en lecture seule, c'est-à-dire
@@ -58,23 +66,26 @@ export async function estLectureSeule(
     [churchId],
   );
   if (racines.length === 0) return false;
+  const reglages = await lireReglages(db);
   const { rows } = await db.query<{ lecture_seule: boolean }>(
     `SELECT ${LECTURE_SEULE_SQL} AS lecture_seule
        FROM abonnements WHERE church_id = $2`,
-    [String(GRACE_JOURS), racines[0].id],
+    [String(reglages.grace_jours), racines[0].id],
   );
   return rows.length > 0 && rows[0].lecture_seule === true;
 }
 
 /**
  * Crée la ligne d'essai d'une nouvelle église : statut 'essai', début
- * aujourd'hui, expiration dans 30 jours. Idempotente (ON CONFLICT).
+ * aujourd'hui, expiration après essai_jours des Réglages Plateforme,
+ * montant de l'offre 1 an. Idempotente (ON CONFLICT).
  * À appeler dans la transaction de création de l'église.
  */
 export async function creerEssai(
   client: PoolClient,
   churchId: string,
 ): Promise<void> {
+  const reglages = await lireReglages(client);
   await client.query(
     `INSERT INTO abonnements
        (church_id, plan, duree_annees, montant_fcfa, statut,
@@ -82,7 +93,7 @@ export async function creerEssai(
      VALUES ($1, 'annuel', 1, $2, 'essai',
              CURRENT_DATE, CURRENT_DATE + $3::integer)
      ON CONFLICT (church_id) DO NOTHING`,
-    [churchId, MONTANT_ANNUEL_FCFA, ESSAI_JOURS],
+    [churchId, reglages.offre_1_an_fcfa, reglages.essai_jours],
   );
 }
 

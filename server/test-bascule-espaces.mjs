@@ -145,7 +145,7 @@ try {
   console.log("Accès Plateforme, cycle de vie d'une aide :");
   r = await appel("GET", "/plateforme/acces", jetonSuper);
   const accesSuper = (r.d.acces ?? []).find((a) => a.email === "super-a@bascule.test");
-  check("GET /plateforme/acces liste le super_admin, droits chiffres+acces", r.status === 200 && accesSuper?.role === "super_admin" && memeEnsemble(accesSuper.droits, ["chiffres", "acces"]), `status=${r.status} ${JSON.stringify(r.d).slice(0, 200)}`);
+  check("GET /plateforme/acces liste le super_admin, droits chiffres+acces", r.status === 200 && accesSuper?.role === "super_admin" && memeEnsemble(accesSuper.droits, ["chiffres", "facturation", "assistance", "acces"]), `status=${r.status} ${JSON.stringify(r.d).slice(0, 200)}`);
   r = await appel("POST", "/plateforme/acces", jetonSuper, { email: "aide@bascule.test", full_name: "Aide Bascule", droits: ["chiffres"] });
   check("POST /plateforme/acces nouveau compte 201, lien d'invitation", r.status === 201 && r.d.deja_membre === false && typeof r.d.lien_invitation === "string" && r.d.lien_invitation.includes("initialiser?token="), `status=${r.status} ${JSON.stringify(r.d).slice(0, 200)}`);
   const lienAide = r.d.lien_invitation;

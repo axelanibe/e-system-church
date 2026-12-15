@@ -219,6 +219,8 @@ class VerrouillageSecurite extends ChangeNotifier {
 
   bool _verrouille = false;
   bool _masqueApercu = false;
+  bool _repliCodePin = true;
+  bool _masquerApercu = true;
   DateTime? _passageArrierePlan;
 
   /// Compte dont la configuration est chargée, null si déconnecté.
@@ -241,7 +243,13 @@ class VerrouillageSecurite extends ChangeNotifier {
   /// masqué, y compris dans l'aperçu du sélecteur d'applications,
   /// dans la limite de ce que la plateforme laisse dessiner avant la
   /// capture de l'aperçu.
-  bool get masqueApercu => _actif && _masqueApercu;
+  bool get masqueApercu => _actif && _masquerApercu && _masqueApercu;
+
+  /// Repli sur le code PIN si la biométrie échoue, maquette Sécurité.
+  bool get repliCodePin => _repliCodePin;
+
+  /// Masquer le contenu dans l'aperçu multitâche, maquette Sécurité.
+  bool get masquerApercu => _masquerApercu;
 
   /// Attente restante après trop d'échecs, zéro si aucune.
   Duration get attenteRestante {
@@ -277,6 +285,8 @@ class VerrouillageSecurite extends ChangeNotifier {
     _bloqueJusqua = null;
     _delai = DelaiVerrouillage.cinqMinutes;
     _methode = MethodeDeverrouillage.code;
+    _repliCodePin = true;
+    _masquerApercu = true;
     _typeBiometrie = await _biometrie.typeDisponible();
     if (compteId != null) {
       final brut = await _stockage.lire(_cle(compteId));
@@ -299,6 +309,8 @@ class VerrouillageSecurite extends ChangeNotifier {
               _typeBiometrie.methode != _methode) {
             _methode = MethodeDeverrouillage.code;
           }
+          _repliCodePin = config['repli_code_pin'] != false;
+          _masquerApercu = config['masquer_apercu'] != false;
           _echecsConsecutifs = config['echecs'] as int? ?? 0;
           _blocages = config['blocages'] as int? ?? 0;
           final bloqueJusqua = config['bloque_jusqua'] as int?;
@@ -390,6 +402,8 @@ class VerrouillageSecurite extends ChangeNotifier {
       'iterations': iterationsHachage,
       'delai_minutes': delai.minutes,
       'methode': methodeRetenue.name,
+      'repli_code_pin': _repliCodePin,
+      'masquer_apercu': _masquerApercu,
       'echecs': 0,
       'blocages': 0,
       'bloque_jusqua': null,
@@ -440,6 +454,33 @@ class VerrouillageSecurite extends ChangeNotifier {
     config['methode'] = methode.name;
     await _ecrireConfig(config);
     _methode = methode;
+    notifyListeners();
+  }
+
+  Future<void> definirRepliCodePin(bool valeur) async {
+    _repliCodePin = valeur;
+    if (_actif) {
+      final config = await _lireConfig();
+      config['repli_code_pin'] = valeur;
+      await _ecrireConfig(config);
+    }
+    notifyListeners();
+  }
+
+  Future<void> definirMasquerApercu(bool valeur) async {
+    _masquerApercu = valeur;
+    if (_actif) {
+      final config = await _lireConfig();
+      config['masquer_apercu'] = valeur;
+      await _ecrireConfig(config);
+    }
+    notifyListeners();
+  }
+
+  /// Verrouiller maintenant, bouton maquette Sécurité.
+  void verrouillerMaintenant() {
+    if (!_actif) return;
+    _verrouille = true;
     notifyListeners();
   }
 

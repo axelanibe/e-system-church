@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import '../models/abonnement.dart';
+import '../models/reglages_plateforme.dart';
 import '../models/activites.dart';
 import '../models/attestation.dart';
 import '../models/annexe.dart';
@@ -2126,6 +2127,14 @@ abstract class ApiService {
   /// Révoquer un accès d'aide (`DELETE /plateforme/acces/:userId`,
   /// super_admin seulement, jamais soi-même, jamais un super_admin).
   Future<void> revoquerAccesPlateforme(String userId);
+
+  /// Réglages plateforme réels (`GET /plateforme/reglages`).
+  Future<ReglagesPlateforme> getReglagesPlateforme();
+
+  /// Enregistrer les réglages (`PUT /plateforme/reglages`).
+  Future<ReglagesPlateforme> enregistrerReglagesPlateforme(
+    ReglagesPlateforme reglages,
+  );
 
   Future<Announcement> createAnnonce({
     required String title,

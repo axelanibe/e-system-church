@@ -2,8 +2,10 @@
 /// Un seul droit aujourd'hui (« chiffres ») ; la liste s'allongera
 /// avec les capacités de la Plateforme.
 const Map<String, String> libellesDroitsPlateforme = {
-  'chiffres': 'Voir les chiffres globaux',
-  'acces': 'Gérer les accès Plateforme',
+  'chiffres': 'Chiffres',
+  'facturation': 'Facturation',
+  'assistance': 'Assistance',
+  'acces': 'Accès',
 };
 
 /// Accès Plateforme (`GET /plateforme/acces`, super_admin seulement) :
@@ -27,8 +29,7 @@ class AccesPlateforme {
 
   bool get estSuperAdmin => role == 'super_admin';
 
-  String get roleLabel =>
-      estSuperAdmin ? 'Admin plateforme' : 'Aide Plateforme';
+  String get roleLabel => estSuperAdmin ? 'Super admin' : 'Aide Plateforme';
 
   factory AccesPlateforme.fromJson(Map<String, dynamic> json) =>
       AccesPlateforme(
@@ -36,13 +37,15 @@ class AccesPlateforme {
         nom: json['nom'] as String? ?? '',
         email: json['email'] as String? ?? '',
         role: json['role'] as String? ?? '',
-        droits: (json['droits'] as List<dynamic>?)
+        droits:
+            (json['droits'] as List<dynamic>?)
                 ?.map((d) => d.toString())
                 .toList() ??
             const [],
-        creeLe: json['cree_le'] == null
-            ? null
-            : DateTime.tryParse(json['cree_le'].toString()),
+        creeLe:
+            json['cree_le'] == null
+                ? null
+                : DateTime.tryParse(json['cree_le'].toString()),
       );
 }
 
@@ -74,9 +77,10 @@ class AccesPlateformeCree {
       nom: user['full_name'] as String? ?? '',
       dejaMembre: json['deja_membre'] as bool? ?? false,
       lienInvitation: json['lien_invitation'] as String?,
-      expiresAt: json['expires_at'] == null
-          ? null
-          : DateTime.tryParse(json['expires_at'].toString()),
+      expiresAt:
+          json['expires_at'] == null
+              ? null
+              : DateTime.tryParse(json['expires_at'].toString()),
     );
   }
 }
