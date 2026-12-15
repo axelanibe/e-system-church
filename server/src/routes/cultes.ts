@@ -69,30 +69,129 @@ export function registerCultesRoutes(app: FastifyInstance, db: Pool) {
     searchColumn: "nom",
   });
 
+  // -- Conflits de programmation (migration 069) : chevauchements de
+  //    créneau dans la même église, avec la raison (même lieu, même
+  //    dirigeant). Route statique déclarée avant le CRUD /cultes pour
+  //    ne jamais être lue comme GET /cultes/:id.
+  const conflitsQuerySchema = z.object({
+    debut: z.string().min(10).max(40),
+    fin: z.string().min(10).max(40),
+    lieu: z.string().max(200).optional(),
+    dirigeant: z.string().max(200).optional(),
+    exclure_id: uuid.optional(),
+  });
+  app.get(
+    "/cultes/conflits",
+    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    async (req, reply) => {
+      const parsed = conflitsQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        invalidInput(reply, parsed.error);
+        return;
+      }
+      const { debut, fin, lieu, dirigeant, exclure_id } = parsed.data;
+      const debutMs = Date.parse(debut);
+      const finMs = Date.parse(fin);
+      if (Number.isNaN(debutMs) || Number.isNaN(finMs) || finMs <= debutMs) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "L'heure de fin doit être après l'heure de début.",
+        });
+      }
+      try {
+        const { rows } = await db.query(
+          `SELECT id, titre, date_heure, date_heure_fin, lieu, dirigeant
+             FROM cultes
+            WHERE church_id = $1
+              AND ($2::uuid IS NULL OR id <> $2)
+              AND date_heure < $4::timestamptz
+              AND ((date_heure_fin IS NOT NULL AND date_heure_fin > $3::timestamptz)
+                OR (date_heure_fin IS NULL AND date_heure >= $3::timestamptz))
+            ORDER BY date_heure ASC`,
+          [req.session.churchId, exclure_id ?? null, debut, fin],
+        );
+        const memeTexte = (a: unknown, b: string | undefined) =>
+          typeof a === "string" &&
+          typeof b === "string" &&
+          b.trim().length > 0 &&
+          a.trim().toLowerCase() === b.trim().toLowerCase();
+        const items = rows.map((r) => {
+          const raisons = ["chevauchement"];
+          if (memeTexte(r.lieu, lieu)) raisons.push("meme_lieu");
+          if (memeTexte(r.dirigeant, dirigeant)) raisons.push("meme_responsable");
+          return { ...r, raisons };
+        });
+        return reply.send({ total: items.length, items });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // Heure de fin explicite (migration 069) : strictement après le
+  // début quand les deux sont présents, à la création comme au PATCH
+  // (le PATCH ne porte parfois qu'un des deux, on relit l'autre).
+  const finApresDebut = (debut: unknown, fin: unknown): string | null => {
+    if (typeof debut !== "string" || typeof fin !== "string") return null;
+    const debutMs = Date.parse(debut);
+    const finMs = Date.parse(fin);
+    if (Number.isNaN(debutMs) || Number.isNaN(finMs)) {
+      return "Date ou heure illisible.";
+    }
+    if (finMs <= debutMs) {
+      return "L'heure de fin doit être après l'heure de début.";
+    }
+    return null;
+  };
+
   registerCrud(app, db, {
     base: "/cultes",
     table: "cultes",
-    columns: ["culte_type_id", "titre", "date_heure", "lieu", "orateur", "theme", "moderateur"],
+    columns: [
+      "culte_type_id", "titre", "date_heure", "date_heure_fin", "lieu",
+      "orateur", "theme", "moderateur", "dirigeant", "programmation",
+      "type_libelle",
+    ],
     createSchema: z.object({
-      culte_type_id: uuid.optional(),
+      culte_type_id: uuid.nullable().optional(),
       titre: z.string().min(2).max(200),
       date_heure: z.string().min(10).max(40),
-      lieu: z.string().max(200).optional(),
-      orateur: z.string().max(200).optional(),
-      theme: z.string().max(300).optional(),
-      moderateur: z.string().max(200).optional(),
+      date_heure_fin: z.string().min(10).max(40).nullable().optional(),
+      lieu: z.string().max(200).nullable().optional(),
+      orateur: z.string().max(200).nullable().optional(),
+      theme: z.string().max(300).nullable().optional(),
+      moderateur: z.string().max(200).nullable().optional(),
+      dirigeant: z.string().max(200).nullable().optional(),
+      programmation: z.enum(["recurrent", "date"]).optional(),
+      type_libelle: z.string().max(200).nullable().optional(),
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "culte",
-    filters: { culte_type_id: "culte_type_id" },
+    filters: { culte_type_id: "culte_type_id", programmation: "programmation" },
     searchColumn: "titre",
     orderBy: "date_heure ASC",
     validate: async (db2, churchId, data) => {
       if (data.culte_type_id && !(await existsInChurch(db2, "culte_types", churchId, data.culte_type_id as string))) {
         return "Type de culte introuvable dans votre église.";
       }
-      return null;
+      return finApresDebut(data.date_heure, data.date_heure_fin);
+    },
+    validateUpdate: async (db2, churchId, id, data) => {
+      if (data.culte_type_id && !(await existsInChurch(db2, "culte_types", churchId, data.culte_type_id as string))) {
+        return "Type de culte introuvable dans votre église.";
+      }
+      const { rows } = await db2.query(
+        `SELECT date_heure, date_heure_fin FROM cultes
+          WHERE id = $1 AND church_id = $2`,
+        [id, churchId],
+      );
+      if (rows.length === 0) return null; // le PATCH répondra 404
+      const debut = "date_heure" in data ? data.date_heure : rows[0].date_heure;
+      const fin = "date_heure_fin" in data ? data.date_heure_fin : rows[0].date_heure_fin;
+      const debutIso = debut instanceof Date ? debut.toISOString() : debut;
+      const finIso = fin instanceof Date ? fin.toISOString() : fin;
+      return finApresDebut(debutIso, finIso);
     },
   });
 

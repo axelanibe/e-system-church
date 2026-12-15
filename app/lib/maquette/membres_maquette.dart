@@ -98,7 +98,10 @@ class BoutonIconeEnteteMaquette extends StatelessWidget {
         button: true,
         label: tooltip,
         child: Material(
-          color: bleu ? PaletteEsc.bleu : (fondBlanc ? PaletteEsc.blanc : PaletteEsc.surface),
+          color:
+              bleu
+                  ? PaletteEsc.bleu
+                  : (fondBlanc ? PaletteEsc.blanc : PaletteEsc.surface),
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -296,14 +299,6 @@ class QuiGereMaquette extends StatelessWidget {
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
                           color: PaletteEsc.texte,
-                        ),
-                      ),
-                      Text(
-                        '$entiteNom doit avoir un responsable nommé.',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: PaletteEsc.texteSecondaire,
                         ),
                       ),
                     ],

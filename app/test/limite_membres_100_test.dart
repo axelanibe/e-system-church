@@ -1,7 +1,8 @@
 // Le serveur refuse limit > 100 sur GET /membres (400 « Paramètres de
 // recherche invalides. »). Ces tests prouvent qu'aucun écran n'envoie
 // une limite au-delà du plafond, et que les parcours concernés restent
-// fonctionnels : liste Messagerie, « Nouvelle conversation », nouveau culte.
+// fonctionnels : liste Messagerie, « Nouvelle conversation »,
+// formulaire Programmer un culte maquette, sans chargement membres.
 
 import 'dart:async';
 
@@ -92,9 +93,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Nouveau culte : le dialogue s’ouvre avec les membres', (
-      tester,
-    ) async {
+    testWidgets('Programmer un culte : formulaire maquette', (tester) async {
       late BuildContext contexte;
       final api = await _pomper(
         tester,
@@ -112,9 +111,37 @@ void main() {
       unawaited(ouvrirNouveauCulte(contexte));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      expect(find.text('Nouveau culte'), findsOneWidget);
-      expect(find.text('Conducteur *'), findsOneWidget);
-      _verifierLimites(api);
+      expect(find.text('Programmer un culte'), findsOneWidget);
+      expect(find.text('Nouveau culte'), findsNothing);
+      for (final libelle in [
+        'Titre',
+        'Date',
+        'Heure de début',
+        'Heure de fin',
+        'Type',
+        'Programmer le culte',
+      ]) {
+        expect(find.text(libelle), findsWidgets, reason: libelle);
+      }
+      await tester.scrollUntilVisible(
+        find.text('Dirigeant'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      for (final libelle in ['Thème', 'Orateur', 'Dirigeant']) {
+        expect(find.text(libelle), findsWidgets, reason: libelle);
+      }
+      await tester.scrollUntilVisible(
+        find.text('Programmation'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Programmation'), findsWidgets);
+      expect(find.text('Lieu'), findsWidgets);
+      // Formulaire maquette, aucun chargement de membres.
+      for (final limite in api.limitesGetMembers) {
+        expect(limite, lessThanOrEqualTo(100));
+      }
       expect(tester.takeException(), isNull);
     });
   });

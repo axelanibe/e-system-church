@@ -2288,10 +2288,14 @@ class HttpApiService implements ApiService {
     String? culteTypeId,
     required String titre,
     required String dateHeure,
+    String? dateHeureFin,
     String? lieu,
     String? orateur,
     String? theme,
     String? moderateur,
+    String? dirigeant,
+    String? programmation,
+    String? typeLibelle,
   }) async => Culte.fromJson(
     await _call(
       'POST',
@@ -2300,12 +2304,72 @@ class HttpApiService implements ApiService {
         if (culteTypeId != null) 'culte_type_id': culteTypeId,
         'titre': titre,
         'date_heure': dateHeure,
+        if (dateHeureFin != null) 'date_heure_fin': dateHeureFin,
         if (lieu != null) 'lieu': lieu,
         if (orateur != null) 'orateur': orateur,
         if (theme != null) 'theme': theme,
         if (moderateur != null) 'moderateur': moderateur,
+        if (dirigeant != null) 'dirigeant': dirigeant,
+        if (programmation != null) 'programmation': programmation,
+        if (typeLibelle != null) 'type_libelle': typeLibelle,
       },
     ),
+  );
+
+  @override
+  Future<Culte> updateCulte(
+    String id, {
+    String? culteTypeId,
+    String? titre,
+    String? dateHeure,
+    String? dateHeureFin,
+    String? lieu,
+    String? orateur,
+    String? theme,
+    String? moderateur,
+    String? dirigeant,
+    String? programmation,
+    String? typeLibelle,
+  }) async => Culte.fromJson(
+    await _call(
+      'PATCH',
+      '/cultes/$id',
+      body: {
+        if (culteTypeId != null) 'culte_type_id': culteTypeId,
+        if (titre != null) 'titre': titre,
+        if (dateHeure != null) 'date_heure': dateHeure,
+        if (dateHeureFin != null) 'date_heure_fin': dateHeureFin,
+        if (lieu != null) 'lieu': lieu,
+        if (orateur != null) 'orateur': orateur,
+        if (theme != null) 'theme': theme,
+        if (moderateur != null) 'moderateur': moderateur,
+        if (dirigeant != null) 'dirigeant': dirigeant,
+        if (programmation != null) 'programmation': programmation,
+        if (typeLibelle != null) 'type_libelle': typeLibelle,
+      },
+    ),
+  );
+
+  @override
+  Future<List<ConflitCulte>> getConflitsCulte({
+    required String debut,
+    required String fin,
+    String? lieu,
+    String? dirigeant,
+    String? exclureId,
+  }) async => _items(
+    await _call(
+      'GET',
+      '/cultes/conflits',
+      query: {
+        'debut': debut,
+        'fin': fin,
+        if (lieu != null && lieu.isNotEmpty) 'lieu': lieu,
+        if (dirigeant != null && dirigeant.isNotEmpty) 'dirigeant': dirigeant,
+        if (exclureId != null) 'exclure_id': exclureId,
+      },
+    ),
+    ConflitCulte.fromJson,
   );
 
   @override
@@ -3906,6 +3970,50 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<List<EnfantEcodim>> getEnfantsEcodim() async =>
+      _items(await _call('GET', '/ecodim/enfants'), EnfantEcodim.fromJson);
+
+  @override
+  Future<EnfantEcodim> createEnfantEcodim({
+    required String nom,
+    String? classe,
+    String? parentNom,
+    String? telephone,
+  }) async => EnfantEcodim.fromJson(
+    await _call(
+      'POST',
+      '/ecodim/enfants',
+      body: {
+        'nom': nom,
+        if (classe != null) 'classe': classe,
+        if (parentNom != null) 'parent_nom': parentNom,
+        if (telephone != null) 'telephone': telephone,
+      },
+    ),
+  );
+
+  @override
+  Future<EnfantEcodim> setEnfantEcodimPresent(
+    String id, {
+    required bool present,
+    String? culteId,
+  }) async => EnfantEcodim.fromJson(
+    await _call(
+      'PATCH',
+      '/ecodim/enfants/$id',
+      body: {
+        'present': present,
+        if (culteId != null) 'culte_id': culteId,
+      },
+    ),
+  );
+
+  @override
+  Future<void> deleteEnfantEcodim(String id) async {
+    await _call('DELETE', '/ecodim/enfants/$id');
+  }
+
+  @override
   Future<CheckinEnfant> checkinEnfant({
     required String enfantMemberId,
     required String parentMemberId,
@@ -3913,6 +4021,7 @@ class HttpApiService implements ApiService {
     required String codeEnfant,
     String? salle,
     String? allergie,
+    String? culteId,
   }) async => CheckinEnfant.fromJson(
     await _call(
       'POST',
@@ -3924,6 +4033,7 @@ class HttpApiService implements ApiService {
         'code_enfant': codeEnfant,
         if (salle != null) 'salle': salle,
         if (allergie != null) 'allergie': allergie,
+        if (culteId != null) 'culte_id': culteId,
       },
     ),
   );
@@ -6082,13 +6192,18 @@ class HttpApiService implements ApiService {
   );
 
   @override
-  Future<List<Visiteur>> getVisiteurs({String? statut, int? limit}) async {
+  Future<List<Visiteur>> getVisiteurs({
+    String? statut,
+    int? limit,
+    String? culteId,
+  }) async {
     final data = await _call(
       'GET',
       '/visiteurs',
       query: {
         if (statut != null && statut.isNotEmpty) 'statut': statut,
         if (limit != null) 'limit': '$limit',
+        if (culteId != null) 'culte_id': culteId,
       },
     );
     return (data['items'] as List<dynamic>)
@@ -6103,6 +6218,11 @@ class HttpApiService implements ApiService {
     String? telephone,
     String? email,
     String? moyenContact,
+    String? lieuHabitation,
+    bool? salue,
+    String? suivi,
+    String? responsableMemberId,
+    String? culteId,
   }) async => Visiteur.fromJson(
     await _call(
       'POST',
@@ -6114,19 +6234,54 @@ class HttpApiService implements ApiService {
         if (email != null && email.isNotEmpty) 'email': email,
         if (moyenContact != null && moyenContact.isNotEmpty)
           'moyen_contact': moyenContact,
+        if (lieuHabitation != null && lieuHabitation.isNotEmpty)
+          'lieu_habitation': lieuHabitation,
+        if (salue != null) 'salue': salue,
+        if (suivi != null) 'suivi': suivi,
+        if (responsableMemberId != null)
+          'responsable_member_id': responsableMemberId,
+        if (culteId != null) 'culte_id': culteId,
       },
     ),
   );
 
   @override
-  Future<Visiteur> devenirMembre(String visiteurId, String memberId) async =>
-      Visiteur.fromJson(
-        await _call(
-          'POST',
-          '/visiteurs/$visiteurId/devenir-membre',
-          body: {'member_id': memberId},
-        ),
-      );
+  Future<Visiteur> updateVisiteur(
+    String id, {
+    bool? salue,
+    String? suivi,
+    String? responsableMemberId,
+    String? culteId,
+    String? lieuHabitation,
+    String? telephone,
+  }) async => Visiteur.fromJson(
+    await _call(
+      'PATCH',
+      '/visiteurs/$id',
+      body: {
+        if (salue != null) 'salue': salue,
+        if (suivi != null) 'suivi': suivi,
+        if (responsableMemberId != null)
+          'responsable_member_id': responsableMemberId,
+        if (culteId != null) 'culte_id': culteId,
+        if (lieuHabitation != null) 'lieu_habitation': lieuHabitation,
+        if (telephone != null) 'telephone': telephone,
+      },
+    ),
+  );
+
+  @override
+  Future<Visiteur> devenirMembre(
+    String visiteurId,
+    String memberId, {
+    bool accord = false,
+  }) async => Visiteur.fromJson(
+    await _call(
+      'POST',
+      '/visiteurs/$visiteurId/devenir-membre',
+      body: {'member_id': memberId, 'accord': accord},
+    ),
+  );
 
   @override
   Future<List<EvenementVie>> getEvenementsVie({int jours = 30}) async {

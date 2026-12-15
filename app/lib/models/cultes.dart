@@ -46,6 +46,14 @@ class Culte {
   /// Modérateur du culte (migration 045) : nom du membre choisi au
   /// formulaire, facultatif. Distinct de l'orateur (le Conducteur).
   final String? moderateur;
+  /// Heure de fin explicite (migration 069), ISO, facultative.
+  final String? dateHeureFin;
+  /// Dirigeant du culte (migration 069), nom libre, facultatif.
+  final String? dirigeant;
+  /// Programmation (migration 069) : recurrent | date.
+  final String programmation;
+  /// Libellé de type libre (migration 069), facultatif.
+  final String? typeLibelle;
   final DateTime? createdAt;
   /// Le fidèle a confirmé sa présence à ce culte (« Je serai présent »,
   /// table culte_rsvp, migration 020). Faux sans confirmation.
@@ -60,6 +68,10 @@ class Culte {
     this.orateur,
     this.theme,
     this.moderateur,
+    this.dateHeureFin,
+    this.dirigeant,
+    this.programmation = 'date',
+    this.typeLibelle,
     this.createdAt,
     this.seraiPresent = false,
   });
@@ -73,11 +85,57 @@ class Culte {
         orateur: json['orateur'] as String?,
         theme: json['theme'] as String?,
         moderateur: json['moderateur'] as String?,
+        dateHeureFin: json['date_heure_fin'] as String?,
+        dirigeant: json['dirigeant'] as String?,
+        programmation: json['programmation'] as String? ?? 'date',
+        typeLibelle: json['type_libelle'] as String?,
         createdAt: parseDate(json['created_at'] as String?),
         seraiPresent: json['serai_present'] as bool? ?? false,
       );
 
   DateTime? get date => parseDate(dateHeure);
+
+  DateTime? get dateFin => parseDate(dateHeureFin);
+}
+
+/// Conflit de programmation renvoyé par `GET /cultes/conflits`
+/// (migration 069) : un culte existant qui chevauche le créneau
+/// demandé, avec ses raisons (chevauchement, meme_lieu,
+/// meme_responsable).
+class ConflitCulte {
+  final String id;
+  final String titre;
+  final String dateHeure;
+  final String? dateHeureFin;
+  final String? lieu;
+  final String? dirigeant;
+  final List<String> raisons;
+
+  const ConflitCulte({
+    required this.id,
+    required this.titre,
+    required this.dateHeure,
+    this.dateHeureFin,
+    this.lieu,
+    this.dirigeant,
+    this.raisons = const [],
+  });
+
+  factory ConflitCulte.fromJson(Map<String, dynamic> json) => ConflitCulte(
+        id: json['id'] as String,
+        titre: json['titre'] as String? ?? '',
+        dateHeure: json['date_heure'] as String? ?? '',
+        dateHeureFin: json['date_heure_fin'] as String?,
+        lieu: json['lieu'] as String?,
+        dirigeant: json['dirigeant'] as String?,
+        raisons: (json['raisons'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+      );
+
+  DateTime? get date => parseDate(dateHeure);
+
+  DateTime? get dateFin => parseDate(dateHeureFin);
 }
 
 /// Élément de l'ordre d'un culte (`ordre_culte_items`).

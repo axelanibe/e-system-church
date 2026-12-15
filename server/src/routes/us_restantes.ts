@@ -403,41 +403,77 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
   // -- Fiche visiteur (US6) : nom et date de venue seuls obligatoires.
   //    Un visiteur n'apparaît ni dans les membres ni dans les finances
   //    tant qu'il n'est pas devenu membre. ------------------------------
+  // Migration 069 : lieu d'habitation, salutation, suivi choisi,
+  // responsable du suivi et culte de venue. Le PATCH générique
+  // (schéma de création rendu partiel) couvre salue, suivi,
+  // responsable_member_id, culte_id, lieu_habitation, telephone.
+  const referencesVisiteur = async (
+    db2: Pool,
+    churchId: string,
+    data: Record<string, unknown>,
+  ): Promise<string | null> => {
+    if (data.member_id && !(await memberInChurch(db2, churchId, data.member_id as string))) {
+      return "Le membre n'appartient pas à votre église.";
+    }
+    if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
+      return "Le responsable n'appartient pas à votre église.";
+    }
+    if (data.culte_id && !(await existsInChurch(db2, "cultes", churchId, data.culte_id as string))) {
+      return "Culte introuvable dans votre église.";
+    }
+    return null;
+  };
   registerCrud(app, db, {
     base: "/visiteurs",
     table: "visiteurs",
-    columns: ["nom", "date_venue", "telephone", "email", "moyen_contact", "statut", "member_id"],
+    columns: [
+      "nom", "date_venue", "telephone", "email", "moyen_contact", "statut",
+      "member_id", "lieu_habitation", "salue", "suivi",
+      "responsable_member_id", "culte_id",
+    ],
     createSchema: z.object({
       nom: z.string().min(2).max(200),
       date_venue: dateSeule.optional(),
-      telephone: z.string().max(30).optional(),
-      email: z.string().email().max(254).optional(),
-      moyen_contact: z.string().max(200).optional(),
+      telephone: z.string().max(30).nullable().optional(),
+      email: z.string().email().max(254).nullable().optional(),
+      moyen_contact: z.string().max(200).nullable().optional(),
       statut: z.enum(["nouveau", "recontacte", "devenu_membre"]).default("nouveau"),
-      member_id: uuid.optional(),
+      member_id: uuid.nullable().optional(),
+      lieu_habitation: z.string().max(300).nullable().optional(),
+      salue: z.boolean().optional(),
+      suivi: z.enum(["aucun", "appel", "message", "visite"]).optional(),
+      responsable_member_id: uuid.nullable().optional(),
+      culte_id: uuid.nullable().optional(),
     }),
     readRoles: ["admin_eglise", "tresorier", "responsable_culte"],
     writeRoles: WRITE_STD,
     audit: "visiteur",
-    filters: { statut: "statut" },
+    filters: { statut: "statut", culte_id: "culte_id" },
     orderBy: "date_venue DESC",
     searchColumn: "nom",
-    validate: async (db2, churchId, data) => {
-      if (data.member_id && !(await memberInChurch(db2, churchId, data.member_id as string))) {
-        return "Le membre n'appartient pas à votre église.";
-      }
-      return null;
-    },
+    validate: referencesVisiteur,
+    validateUpdate: async (db2, churchId, _id, data) =>
+      referencesVisiteur(db2, churchId, data),
   });
 
   app.post(
     "/visiteurs/:id/devenir-membre",
     { preHandler: [requireAuth(db), requireRole(...WRITE_STD)] },
     async (req, reply) => {
-      const parsed = z.object({ member_id: uuid }).safeParse(req.body);
+      const parsed = z
+        .object({ member_id: uuid, accord: z.boolean().optional() })
+        .safeParse(req.body);
       if (!parsed.success) {
         invalidInput(reply, parsed.error);
         return;
+      }
+      // Aucun compte membre sans l'accord du visiteur (maquette
+      // validée) : l'accord explicite est exigé dans le corps.
+      if (parsed.data.accord !== true) {
+        return reply.code(400).send({
+          error: "accord_requis",
+          message: "L'accord du visiteur est requis pour le rattacher à un membre.",
+        });
       }
       try {
         const id = (req.params as { id: string }).id;
