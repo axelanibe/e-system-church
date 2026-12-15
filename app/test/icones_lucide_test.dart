@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 114 noms Lucide sont définis, Membres compris', (_) async {
+    testWidgets('les 117 noms Lucide sont définis, Finances compris', (_) async {
       expect(IconesLucide.parNom.keys.toSet(), {
         // Statiques (data-lucide de la maquette).
         'menu',
@@ -166,6 +166,9 @@ void main() {
         'flag',
         'hand',
         'user-plus',
+        'coins',
+        'briefcase',
+        'table',
       });
     });
   });
