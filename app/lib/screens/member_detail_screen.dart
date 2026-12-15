@@ -510,15 +510,21 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 44),
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          _member.fullName,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.18,
-                            height: 1.25,
-                            color: PaletteEsc.texte,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _member.fullName,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.18,
+                              height: 1.25,
+                              color: PaletteEsc.texte,
+                            ),
                           ),
                         ),
                       ),
@@ -885,9 +891,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                 children: [
                   const TitreSectionMaquette(titre: 'Départements', haut: 8),
                   if (nomsDepartements.isEmpty && !peutModifier)
-                    const EtatVideMaquette(
-                      message: 'Ce membre n’appartient à aucun département.',
-                    )
+                    const EtatVideMaquette(message: 'Aucun département')
                   else
                     _cartePastilles(
                       nomsDepartements,
@@ -903,9 +907,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                     ),
                   const TitreSectionMaquette(titre: 'Cellules', haut: 8),
                   if (cellules.isEmpty)
-                    const EtatVideMaquette(
-                      message: 'Ce membre n’appartient à aucune cellule.',
-                    )
+                    const EtatVideMaquette(message: 'Aucune cellule')
                   else
                     _cartePastilles([
                       for (final cellule in cellules) cellule.nom,
@@ -983,10 +985,13 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
   }
 
   Widget _carteVisuelle(String qrData) {
+    if (widget.carteSeule) {
+      return CarteMembreRectoVerso(member: _member, qrData: qrData);
+    }
     return CarteMembreVisuelle(
       member: _member,
       qrData: qrData,
-      avecStatut: !widget.carteSeule,
+      avecStatut: true,
       couleurStatut: PaletteEsc.texteSecondaire,
     );
   }
@@ -1010,9 +1015,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             }
             final frequentation = snapshot.data!;
             if (frequentation.items.isEmpty) {
-              return const EtatVideMaquette(
-                message: 'Aucune présence enregistrée.',
-              );
+              return const EtatVideMaquette(message: 'Aucune présence');
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

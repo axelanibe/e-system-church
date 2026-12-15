@@ -197,6 +197,48 @@ export const CONFIG_CORRECTIONS: Record<EntiteCorrection, ConfigEntite> = {
     prefixeAudit: "activite",
     clesIdAudit: ["activite_id"],
   },
+  departement: {
+    table: "departements",
+    roles: ["admin_eglise", "responsable_culte"],
+    colonnes: ["id", "nom", "description", "responsable_member_id"],
+    champs: z.object({
+      nom: z.string().trim().min(2).max(120).optional(),
+      description: z.string().trim().max(500).nullable().optional(),
+      responsable_member_id: uuid.nullable().optional(),
+    }),
+    prefixeAudit: "departement",
+    clesIdAudit: ["id"],
+  },
+  famille: {
+    table: "familles",
+    roles: ["admin_eglise", "responsable_culte"],
+    colonnes: ["id", "nom", "chef_famille_id", "adresse", "telephone"],
+    champs: z.object({
+      nom: z.string().trim().min(2).max(200).optional(),
+      chef_famille_id: uuid.nullable().optional(),
+      adresse: z.string().trim().max(300).nullable().optional(),
+      telephone: z.string().trim().min(8).max(30).nullable().optional(),
+    }),
+    prefixeAudit: "famille",
+    clesIdAudit: ["id"],
+  },
+  cellule: {
+    table: "cellules",
+    roles: ["admin_eglise", "responsable_culte"],
+    colonnes: [
+      "id", "nom", "quartier", "responsable_member_id",
+      "jour_reunion", "heure_reunion",
+    ],
+    champs: z.object({
+      nom: z.string().trim().min(2).max(120).optional(),
+      quartier: z.string().trim().max(120).nullable().optional(),
+      responsable_member_id: uuid.nullable().optional(),
+      jour_reunion: z.string().trim().max(30).nullable().optional(),
+      heure_reunion: z.string().trim().max(10).nullable().optional(),
+    }),
+    prefixeAudit: "cellule",
+    clesIdAudit: ["id"],
+  },
 };
 
 const paramsSchema = z.object({

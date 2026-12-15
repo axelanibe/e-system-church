@@ -167,7 +167,7 @@ Future<void> _chargerPolices() async {
 
 void main() {
   setUpAll(_chargerPolices);
-  testWidgets('Membres, segment Impression, flottant Nouveau membre', (
+  testWidgets('Membres, entête par onglet, Impression trois points', (
     tester,
   ) async {
     await _ouvrir(tester, const MembresScreen());
@@ -180,12 +180,12 @@ void main() {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.text('Tous'), findsWidgets);
-    expect(find.byType(BoutonFlottantMaquette), findsOneWidget);
-    expect(find.text('Nouveau membre'), findsOneWidget);
-    expect(find.text('Créer ou importer un membre'), findsNothing);
-    await tester.tap(find.text('Nouveau membre'));
+    expect(find.byType(BoutonFlottantMaquette), findsNothing);
+    expect(find.byTooltip('Nouveau membre'), findsOneWidget);
+    expect(find.byTooltip('Invitation membre'), findsOneWidget);
+    await tester.tap(find.byTooltip('Invitation membre'));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Créer un membre'), findsOneWidget);
+    expect(find.text('Inviter'), findsOneWidget);
     expect(find.text('Importer'), findsOneWidget);
     expect(find.text('Visiteurs'), findsOneWidget);
     await tester.tapAt(const Offset(20, 20));
@@ -194,9 +194,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Cartes'), findsOneWidget);
+    expect(find.text('Cartes et impression'), findsOneWidget);
     expect(find.byTooltip('Imprimer'), findsOneWidget);
-    expect(find.byTooltip('Enregistrer'), findsOneWidget);
+    expect(find.byTooltip('Options, Membres, impression'), findsOneWidget);
+    expect(find.byTooltip('Enregistrer'), findsNothing);
     expect(find.byType(ListeMaquette), findsWidgets);
     expect(tester.takeException(), isNull);
   });

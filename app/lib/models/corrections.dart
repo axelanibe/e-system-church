@@ -9,6 +9,9 @@ abstract final class EntiteCorrection {
   static const String presence = 'presence';
   static const String acte = 'acte';
   static const String activite = 'activite';
+  static const String departement = 'departement';
+  static const String famille = 'famille';
+  static const String cellule = 'cellule';
 }
 
 /// Une ligne d'historique de correction, visible par l'admin seul.
@@ -107,6 +110,14 @@ const Map<String, String> libellesChampsCorrection = {
   'date_emission': 'Date d’émission',
   'remplace_id': 'Remplace',
   'created_at': 'Créé le',
+  'nom': 'Nom',
+  'responsable_member_id': 'Responsable',
+  'chef_famille_id': 'Chef',
+  'adresse': 'Adresse',
+  'telephone': 'Téléphone',
+  'quartier': 'Quartier',
+  'jour_reunion': 'Jour de réunion',
+  'heure_reunion': 'Heure de réunion',
 };
 
 String libelleChampCorrection(String cle) =>

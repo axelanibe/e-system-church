@@ -486,3 +486,145 @@ class CarteMembreVisuelle extends StatelessWidget {
     );
   }
 }
+
+/// Verso carte membre, maquette. Logo pro, église, coordonnées
+/// réelles seulement. Aucune coordonnée inventée.
+class CarteMembreVerso extends StatelessWidget {
+  final Member member;
+
+  const CarteMembreVerso({super.key, required this.member});
+
+  @override
+  Widget build(BuildContext context) {
+    final eglise = context.read<AppState>().church;
+    final lieu = [
+      if ((eglise?.commune ?? '').trim().isNotEmpty) eglise!.commune!.trim(),
+      if ((eglise?.city ?? '').trim().isNotEmpty &&
+          eglise!.city!.trim() != (eglise.commune ?? '').trim())
+        eglise.city!.trim(),
+    ].join(', ');
+    final lignes = <(String, String)>[
+      if (lieu.isNotEmpty) ('Lieu', lieu),
+      if ((eglise?.phone ?? '').trim().isNotEmpty)
+        ('Téléphone', eglise!.phone!.trim()),
+      if ((eglise?.email ?? '').trim().isNotEmpty)
+        ('Courriel', eglise!.email!.trim()),
+      if ((eglise?.code ?? '').trim().isNotEmpty)
+        ('Code église', eglise!.code.trim()),
+      ('Matricule', member.matricule),
+    ];
+    return Container(
+      key: const Key('carte-verso-coordonnees-impression'),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        border: Border.all(color: PaletteEsc.bordure),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Image.asset(
+                'assets/logo-e-system-pro-transparent.png',
+                width: 44,
+                height: 44,
+                fit: BoxFit.contain,
+                errorBuilder:
+                    (context, error, trace) => const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Text(
+                          'ESC',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w800,
+                            color: PaletteEsc.bleu,
+                          ),
+                        ),
+                      ),
+                    ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    eglise?.nomAffiche ?? 'e-System Church',
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          for (final ligne in lignes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  Text(
+                    ligne.$1,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13.5,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      ligne.$2,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recto puis verso, impression cartes membres.
+class CarteMembreRectoVerso extends StatelessWidget {
+  final Member member;
+  final String qrData;
+
+  const CarteMembreRectoVerso({
+    super.key,
+    required this.member,
+    required this.qrData,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CarteMembreVisuelle(member: member, qrData: qrData, vertical: true),
+        const SizedBox(height: 16),
+        CarteMembreVerso(member: member),
+      ],
+    );
+  }
+}

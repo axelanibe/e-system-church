@@ -2,23 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/membres_maquette.dart';
 import '../models/member.dart';
-import '../models/membres_complement.dart';
 import '../models/serviteurs.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
+import 'familles_screen.dart';
 import 'invitation_groupe_screen.dart';
 import 'member_detail_screen.dart';
 
-/// Détail d'un département, lot 3. Responsable réel ou vide
-/// honnête, membres réels, programme de service réel, présences de
-/// service réelles. Ajout d'un membre par petit bouton flottant
-/// bas droite. Aucun responsable inventé.
+/// Détail département, maquette. Carte résumé, Qui gère,
+/// programme, membres, présences de service réelles.
+/// Nommer, remplacer, révoquer le responsable, historique.
 class DepartementDetailScreen extends StatefulWidget {
   final String departement;
   final String code;
@@ -80,10 +81,16 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     for (final vue in vues) {
       if (vue.nom == widget.departement) return vue;
     }
-    return DepartementVue(
-      nom: widget.departement,
-      pole: poleDuDepartement(widget.departement) ?? 'Autres départements',
+    return DepartementVue(nom: widget.departement, pole: 'Autres départements');
+  }
+
+  Future<String> _idDepartement(DepartementVue vue) async {
+    if (vue.id != null) return vue.id!;
+    final cree = await context.read<AppState>().api.createDepartement(
+      nom: vue.nom,
+      description: 'Pôle : ${vue.pole}',
     );
+    return cree.id;
   }
 
   Future<void> _ajouterMembre() async {
@@ -103,14 +110,7 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     if (membre == null || !mounted) return;
     try {
       final api = context.read<AppState>().api;
-      var departementId = vue.id;
-      if (departementId == null) {
-        final cree = await api.createDepartement(
-          nom: vue.nom,
-          description: 'Pôle : ${vue.pole}',
-        );
-        departementId = cree.id;
-      }
+      final departementId = await _idDepartement(vue);
       await api.ajouterMembreDepartement(
         memberId: membre.id,
         departementId: departementId,
@@ -124,11 +124,70 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     }
   }
 
+  Future<void> _nommerResponsable() async {
+    final donnees = _donnees;
+    if (donnees == null) return;
+    final vue = _vue;
+    final candidats =
+        donnees.membres.where((m) => m.id != vue.responsableMemberId).toList()
+          ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre:
+          vue.responsableMemberId == null
+              ? 'Nommer un responsable'
+              : 'Remplacer',
+      membres: candidats,
+      messageVide: 'Aucun membre.',
+    );
+    if (membre == null || !mounted) return;
+    try {
+      final api = context.read<AppState>().api;
+      if (vue.id == null) {
+        await api.createDepartement(
+          nom: vue.nom,
+          description: 'Pôle : ${vue.pole}',
+          responsableMemberId: membre.id,
+        );
+      } else {
+        await api.updateDepartement(
+          vue.id!,
+          nom: vue.nom,
+          responsableMemberId: membre.id,
+        );
+      }
+      if (!mounted) return;
+      showSuccess(context, 'Responsable nommé.');
+      widget.onChangement?.call();
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _revoquerResponsable() async {
+    final vue = _vue;
+    if (vue.id == null) return;
+    try {
+      await context.read<AppState>().api.updateDepartement(
+        vue.id!,
+        nom: vue.nom,
+        effacerResponsable: true,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Responsable révoqué.');
+      widget.onChangement?.call();
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -143,10 +202,10 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
           ),
         ),
         actions: [
-          if (state.canManageMembers)
-            IconButton(
+          if (state.canManageMembers) ...[
+            BoutonIconeEnteteMaquette(
+              icone: 'user-plus',
               tooltip: 'Invitation',
-              icon: const Icon(Icons.person_add_outlined, size: 22),
               onPressed:
                   () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -159,18 +218,38 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
                     ),
                   ),
             ),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: PopupMenuButton<String>(
+                tooltip: 'Plus d’actions',
+                icon: const IgnorePointer(
+                  child: BoutonIconeEnteteMaquette(
+                    icone: 'more-horizontal',
+                    tooltip: 'Plus d’actions',
+                    onPressed: null,
+                  ),
+                ),
+                onSelected: (choix) {
+                  if (choix == 'ajouter') _ajouterMembre();
+                },
+                itemBuilder:
+                    (context) => const [
+                      PopupMenuItem(
+                        value: 'ajouter',
+                        child: Text('Ajouter un membre'),
+                      ),
+                    ],
+              ),
+            ),
+          ],
         ],
       ),
-      body: ZoneBoutonFlottantMaquette(
-        tooltip: 'Ajouter un membre au département',
-        visible: state.canManageMembers && _donnees != null,
-        onPressed: _ajouterMembre,
-        child: _corps(),
-      ),
+      body: _corps(state),
     );
   }
 
-  Widget _corps() {
+  Widget _corps(AppState state) {
     if (_chargement) return const AppLoading();
     if (_erreur != null) return AppError(message: _erreur!, onRetry: _charger);
     final donnees = _donnees!;
@@ -192,15 +271,13 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
           ..sort(
             (a, b) => b.planning.dateService.compareTo(a.planning.dateService),
           );
-    final confirmees =
-        passees.where((l) => l.planning.statut == 'confirme').length;
-    final absences = passees.where((l) => l.planning.statut == 'absent').length;
+    final prochain = prochainService(donnees, vue);
 
     Widget ligneProgramme(
       ({PlanningServiteur planning, Member? membre}) ligne,
       bool separateur,
     ) {
-      return LignePlateEsc(
+      return LigneMaquette(
         icone: 'calendar-check',
         titre: ligne.membre?.fullName ?? 'Serviteur non renseigné',
         sousTitre: [
@@ -208,7 +285,7 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
           if ((ligne.planning.roleService ?? '').trim().isNotEmpty)
             ligne.planning.roleService!.trim(),
           ligne.planning.statutLabel,
-        ].join(' · '),
+        ].join(', '),
         separateur: separateur,
       );
     }
@@ -216,72 +293,81 @@ class _DepartementDetailScreenState extends State<DepartementDetailScreen> {
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
         children: [
-          Text(
-            [
-              if (widget.code.isNotEmpty) widget.code,
-              vue.pole,
-              pluriel(membres.length, 'membre'),
-            ].join(' · '),
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              color: PaletteEsc.texteSecondaire,
+          carteResumeMaquette([
+            ('Responsable', responsable ?? 'Responsable absent'),
+            ('Membres', pluriel(membres.length, 'membre')),
+            (
+              'Programme',
+              prochain == null
+                  ? 'Aucun service programmé'
+                  : dateSeuleLisible(prochain),
             ),
-          ),
-          const TitreSectionEsc(titre: 'Responsable'),
-          if (responsable == null)
-            const EtatVideEsc(message: 'Aucun responsable désigné.')
-          else
-            LignePlateEsc(
-              icone: 'user-check',
-              titre: responsable,
-              separateur: false,
-            ),
-          TitreSectionEsc(titre: 'Membres (${membres.length})'),
-          if (membres.isEmpty)
-            const EtatVideEsc(message: 'Aucun membre dans ce département.')
-          else
-            for (var i = 0; i < membres.length; i++)
-              LigneMembreEsc(
-                membre: membres[i],
-                separateur: i < membres.length - 1,
-                onTap: () async {
-                  final change = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => MemberDetailScreen(member: membres[i]),
+          ]),
+          QuiGereMaquette(
+            entiteNom: vue.nom,
+            responsableNom: responsable,
+            roleLibelle: 'Responsable',
+            peutGerer: state.canManageMembers,
+            onNommer: _nommerResponsable,
+            onRemplacer: _nommerResponsable,
+            onRevoquer: _revoquerResponsable,
+            onHistorique:
+                vue.id == null
+                    ? null
+                    : () => ouvrirHistoriqueCorrection(
+                      context,
+                      entite: 'departement',
+                      id: vue.id!,
+                      titre: 'Historique, ${vue.nom}',
                     ),
-                  );
-                  if (change == true && mounted) {
-                    widget.onChangement?.call();
-                    await _charger();
-                  }
-                },
-              ),
-          const TitreSectionEsc(titre: 'Programme'),
+          ),
+          const TitreSectionMaquette(titre: 'Programme'),
           if (aVenir.isEmpty)
-            const EtatVideEsc(message: 'Aucun service programmé.')
+            const EtatVideMaquette(message: 'Aucun service programmé')
           else
-            for (var i = 0; i < aVenir.length; i++)
-              ligneProgramme(aVenir[i], i < aVenir.length - 1),
-          const TitreSectionEsc(titre: 'Présences de service'),
-          if (passees.isEmpty)
-            const EtatVideEsc(message: 'Aucune présence de service passée.')
-          else ...[
-            Text(
-              '$confirmees confirmé${confirmees > 1 ? 's' : ''} · '
-              '$absences absence${absences > 1 ? 's' : ''}',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                color: PaletteEsc.texteSecondaire,
-              ),
+            ListeMaquette(
+              enfants: [
+                for (var i = 0; i < aVenir.length; i++)
+                  ligneProgramme(aVenir[i], i < aVenir.length - 1),
+              ],
             ),
-            const SizedBox(height: 8),
-            for (var i = 0; i < passees.length; i++)
-              ligneProgramme(passees[i], i < passees.length - 1),
-          ],
+          const TitreSectionMaquette(titre: 'Membres'),
+          if (membres.isEmpty)
+            const EtatVideMaquette(message: 'Aucun membre')
+          else
+            ListeMaquette(
+              enfants: [
+                for (var i = 0; i < membres.length; i++)
+                  LigneMembreEsc(
+                    membre: membres[i],
+                    separateur: i < membres.length - 1,
+                    onTap: () async {
+                      final change = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder:
+                              (_) => MemberDetailScreen(member: membres[i]),
+                        ),
+                      );
+                      if (change == true && mounted) {
+                        widget.onChangement?.call();
+                        await _charger();
+                      }
+                    },
+                  ),
+              ],
+            ),
+          const TitreSectionMaquette(titre: 'Présences de service'),
+          if (passees.isEmpty)
+            const EtatVideMaquette(message: 'Aucune présence de service')
+          else
+            ListeMaquette(
+              enfants: [
+                for (var i = 0; i < passees.length; i++)
+                  ligneProgramme(passees[i], i < passees.length - 1),
+              ],
+            ),
         ],
       ),
     );

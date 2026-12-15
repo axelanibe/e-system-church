@@ -61,10 +61,6 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   bool _loading = false;
   String? _error;
 
-  /// Création guidée : 1 Identité, 2 Contacts, 3 Rattachement
-  /// (maquette écran 25).
-  int _etape = 0;
-
   bool get _isEditing => widget.member != null;
 
   @override
@@ -240,92 +236,6 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     );
   }
 
-  /// Récapitulatif avant envoi (Tranche Formulaires P0, étape 4) :
-  /// tout ce qui sera enregistré, relu d'un coup d'œil — le matricule
-  /// est calculé à partir du nom, du prénom, du sexe et de la date de
-  /// naissance, d'où l'importance de les vérifier ici.
-  Widget _recapitulatif() {
-    final nomComplet =
-        '${_prenomController.text.trim()} ${_nomController.text.trim()}'.trim();
-    final lignes = <(String, String)>[
-      ('Nom complet', nomComplet.isEmpty ? '—' : nomComplet),
-      (
-        'Téléphone',
-        _phoneController.text.trim().isEmpty
-            ? '—'
-            : _phoneController.text.trim(),
-      ),
-      (
-        'E-mail',
-        _emailController.text.trim().isEmpty
-            ? '—'
-            : _emailController.text.trim(),
-      ),
-      ('Date de naissance', _birthDate == null ? '—' : formatDate(_birthDate!)),
-      (
-        'Sexe',
-        _sexe == 'F'
-            ? 'Femme'
-            : _sexe == 'M'
-            ? 'Homme'
-            : 'Non précisé',
-      ),
-      (
-        'Département',
-        _departmentController.text.trim().isEmpty
-            ? '—'
-            : _departmentController.text.trim(),
-      ),
-      ('Fonction', _fonction),
-      ('Poste', _poste ?? 'Aucun poste'),
-      (
-        'Cellule / groupe',
-        _cellController.text.trim().isEmpty ? '—' : _cellController.text.trim(),
-      ),
-      ('Statut', Member.labelForStatus(_status)),
-      (
-        'Date de conversion',
-        _dateConversion == null ? '—' : formatDate(_dateConversion!),
-      ),
-      (
-        'Date de mariage',
-        _dateMariage == null ? '—' : formatDate(_dateMariage!),
-      ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Vérifiez avant de créer : le matricule est calculé à partir '
-          'du nom, du prénom, du sexe et de la date de naissance.',
-          style: TextStyle(fontSize: 12.5),
-        ),
-        const SizedBox(height: 12),
-        for (final (libelle, valeur) in lignes)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    libelle,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(valeur, style: const TextStyle(fontSize: 13.5)),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
   /// Date au format « AAAA-MM-JJ » attendu par l'API.
   String? _iso(DateTime? d) {
     if (d == null) return null;
@@ -450,470 +360,281 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     }
   }
 
+  Widget _section(String titre, List<Widget> champs) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+          child: Text(
+            titre,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
+            ),
+          ),
+        ),
+        Material(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: champs,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _decoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      border: const OutlineInputBorder(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         title: Text(_isEditing ? 'Modifier le membre' : 'Nouveau membre'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Stepper(
-                    elevation: 0,
-                    currentStep: _etape,
-                    onStepTapped: (i) => setState(() => _etape = i),
-                    onStepContinue: () {
-                      if (_etape == 0) {
-                        // Étape Identité : nom et prénom requis.
-                        if (_nomController.text.trim().length < 2 ||
-                            _prenomController.text.trim().length < 2) {
-                          setState(() => _error = 'Nom et prénom requis.');
-                          return;
-                        }
-                        setState(() {
-                          _error = null;
-                          _etape = 1;
-                        });
-                      } else if (_etape == 1) {
-                        // Étape Contacts : téléphone obligatoire, 10 chiffres.
-                        final erreurTelephone = validerTelephoneCI(
-                          _phoneController.text.trim(),
-                        );
-                        if (erreurTelephone != null) {
-                          setState(() => _error = erreurTelephone);
-                          return;
-                        }
-                        setState(() {
-                          _error = null;
-                          _etape = 2;
-                        });
-                      } else if (_etape == 2) {
-                        // Étape Rattachement : on relit avant d'envoyer.
-                        setState(() {
-                          _error = null;
-                          _etape = 3;
-                        });
-                      } else {
-                        _submit();
-                      }
-                    },
-                    onStepCancel: () {
-                      if (_etape > 0) setState(() => _etape -= 1);
-                    },
-                    controlsBuilder: (context, details) {
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: Row(
-                          children: [
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(44, 44),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                ),
-                              ),
+      body: ZoneBoutonFlottantMaquette(
+        tooltip: _isEditing ? 'Enregistrer' : 'Inscrire le membre',
+        icone: 'check',
+        onPressed: _loading ? null : _submit,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 176),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _section('Identité', [
+                      TextFormField(
+                        controller: _nomController,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration('Nom *'),
+                        validator:
+                            (v) =>
+                                (v == null || v.trim().length < 2)
+                                    ? 'Entrez un nom de 2 lettres au minimum.'
+                                    : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _prenomController,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration('Prénom *'),
+                        validator:
+                            (v) =>
+                                (v == null || v.trim().length < 2)
+                                    ? 'Entrez un prénom de 2 lettres au minimum.'
+                                    : null,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 28,
+                            backgroundColor: PaletteEsc.surface,
+                            backgroundImage: _photoAffichee,
+                            child:
+                                _photoAffichee == null
+                                    ? const Icon(Icons.person_outline, size: 28)
+                                    : null,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _choisirPhoto,
+                              icon: const Icon(Icons.photo_camera_outlined),
+                              label: const Text('Photo'),
+                            ),
+                          ),
+                          if (_photoBytes != null)
+                            TextButton(
                               onPressed:
-                                  _loading ? null : details.onStepContinue,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                                child:
-                                    _loading
-                                        ? const SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                        : Text(
-                                          _etape == 3
-                                              ? (_isEditing
-                                                  ? 'Enregistrer'
-                                                  : 'Créer le membre')
-                                              : 'Suivant',
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                          ),
-                                        ),
-                              ),
+                                  () => setState(() {
+                                    _photoBytes = null;
+                                    _photoName = null;
+                                  }),
+                              child: const Text('Retirer'),
                             ),
-                            if (_etape > 0) ...[
-                              const SizedBox(width: 12),
-                              OutlinedButton(
-                                onPressed:
-                                    _loading ? null : details.onStepCancel,
-                                child: const Text(
-                                  'Précédent',
-                                  style: TextStyle(fontSize: 13.5),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
-                    steps: [
-                      Step(
-                        title: const Text(
-                          'Identité',
-                          style: TextStyle(fontSize: 12.5),
-                        ),
-                        isActive: _etape >= 0,
-                        state:
-                            _etape > 0 ? StepState.complete : StepState.indexed,
-                        content: Column(
-                          children: [
-                            TextFormField(
-                              controller: _nomController,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Nom *',
-                                hintText: 'Nom de famille',
-                                helperText: 'Tel que sur la pièce d’identité.',
-                                border: OutlineInputBorder(),
-                              ),
-                              validator:
-                                  (v) =>
-                                      (v == null || v.trim().length < 2)
-                                          ? 'Entrez un nom de 2 lettres au minimum.'
-                                          : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _prenomController,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Prénom *',
-                                hintText: 'Prénom',
-                                helperText: 'Tel que sur la pièce d’identité.',
-                                border: OutlineInputBorder(),
-                              ),
-                              validator:
-                                  (v) =>
-                                      (v == null || v.trim().length < 2)
-                                          ? 'Entrez un prénom de 2 lettres au minimum.'
-                                          : null,
-                            ),
-                            const SizedBox(height: 12),
-                            // Ajouter une photo (maquette écran 25) :
-                            // aperçu rond, photo existante en
-                            // modification, photo choisie sinon.
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 28,
-                                  backgroundImage: _photoAffichee,
-                                  child:
-                                      _photoAffichee == null
-                                          ? const Icon(
-                                            Icons.person_outline,
-                                            size: 28,
-                                          )
-                                          : null,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      OutlinedButton.icon(
-                                        onPressed: _choisirPhoto,
-                                        icon: const Icon(
-                                          Icons.photo_camera_outlined,
-                                        ),
-                                        label: const Text(
-                                          'Ajouter une photo',
-                                          style: TextStyle(fontSize: 13),
-                                        ),
-                                      ),
-                                      if (_photoBytes != null) ...[
-                                        const SizedBox(height: 4),
-                                        TextButton(
-                                          onPressed:
-                                              () => setState(() {
-                                                _photoBytes = null;
-                                                _photoName = null;
-                                              }),
-                                          child: const Text('Retirer'),
-                                        ),
-                                      ] else
-                                        const Text(
-                                          'PNG ou JPG, 2 Mo au maximum.',
-                                          style: TextStyle(fontSize: 11),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            _ligneDate(
-                              icone: Icons.cake_outlined,
-                              libelle: 'Date de naissance',
-                              valeur: _birthDate,
-                              onTap: _choisirDateNaissance,
-                              onEffacer:
-                                  () => setState(() => _birthDate = null),
-                              aide:
-                                  'Telle que sur la pièce d’identité — '
-                                  'elle entre dans le matricule.',
-                            ),
-                            if (_birthDate != null)
-                              SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: const Text(
-                                  'Afficher l’année de naissance',
-                                ),
-                                subtitle: const Text('Âge jamais affiché'),
-                                value: _anneeVisible,
-                                onChanged:
-                                    (v) => setState(() => _anneeVisible = v),
-                              ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: _sexe,
-                              decoration: const InputDecoration(
-                                labelText: 'Sexe (optionnel)',
-                                hintText: 'Non précisé',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: null,
-                                  child: Text('Non précisé'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'F',
-                                  child: Text('Femme'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'M',
-                                  child: Text('Homme'),
-                                ),
-                              ],
-                              onChanged: (v) => setState(() => _sexe = v),
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
-                      Step(
-                        title: const Text(
-                          'Contacts',
-                          style: TextStyle(fontSize: 12.5),
-                        ),
-                        isActive: _etape >= 1,
-                        state:
-                            _etape > 1 ? StepState.complete : StepState.indexed,
-                        content: Column(
-                          children: [
-                            TextFormField(
-                              controller: _phoneController,
-                              keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'Téléphone *',
-                                hintText: 'Numéro de téléphone',
-                                helperText: '10 chiffres, ex. 07 07 07 07 07.',
-                                border: OutlineInputBorder(),
-                              ),
-                              validator: (v) => validerTelephoneCI(v),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              decoration: const InputDecoration(
-                                labelText: 'E-mail (facultatif)',
-                                hintText: 'Adresse e-mail',
-                                helperText: 'Ex. prenom.nom@mail.com',
-                                border: OutlineInputBorder(),
-                              ),
-                              validator: (v) => validerEmailSimple(v),
-                            ),
-                          ],
-                        ),
+                      _ligneDate(
+                        icone: Icons.cake_outlined,
+                        libelle: 'Date de naissance',
+                        valeur: _birthDate,
+                        onTap: _choisirDateNaissance,
+                        onEffacer: () => setState(() => _birthDate = null),
                       ),
-                      Step(
-                        title: const Text(
-                          'Rattachement',
-                          style: TextStyle(fontSize: 12.5),
+                      if (_birthDate != null)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Afficher l’année de naissance'),
+                          value: _anneeVisible,
+                          onChanged: (v) => setState(() => _anneeVisible = v),
                         ),
-                        isActive: _etape >= 2,
-                        state:
-                            _etape > 2 ? StepState.complete : StepState.indexed,
-                        content: Column(
-                          children: [
-                            if (_departements == null || _departements!.isEmpty)
-                              TextFormField(
-                                controller: _departmentController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Département',
-                                  hintText: 'Ex. Louange, Jeunesse, Protocole…',
-                                  border: OutlineInputBorder(),
-                                ),
-                              )
-                            else
-                              DropdownButtonFormField<String>(
-                                initialValue: _departementValeur,
-                                decoration: const InputDecoration(
-                                  labelText: 'Département',
-                                  border: OutlineInputBorder(),
-                                ),
-                                items:
-                                    _departementChoix
-                                        .map(
-                                          (d) => DropdownMenuItem(
-                                            value: d,
-                                            child: Text(d),
-                                          ),
-                                        )
-                                        .toList(),
-                                onChanged:
-                                    (v) => setState(
-                                      () =>
-                                          _departmentController.text = v ?? '',
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _sexe,
+                        decoration: _decoration('Sexe'),
+                        items: const [
+                          DropdownMenuItem(
+                            value: null,
+                            child: Text('Non précisé'),
+                          ),
+                          DropdownMenuItem(value: 'F', child: Text('Femme')),
+                          DropdownMenuItem(value: 'M', child: Text('Homme')),
+                        ],
+                        onChanged: (v) => setState(() => _sexe = v),
+                      ),
+                    ]),
+                    _section('Contacts', [
+                      TextFormField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        decoration: _decoration('Téléphone *'),
+                        validator: (v) => validerTelephoneCI(v),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: _decoration('Courriel'),
+                        validator: (v) => validerEmailSimple(v),
+                      ),
+                    ]),
+                    _section('Rattachement', [
+                      if (_departements == null || _departements!.isEmpty)
+                        TextFormField(
+                          controller: _departmentController,
+                          decoration: _decoration('Département'),
+                        )
+                      else
+                        DropdownButtonFormField<String>(
+                          initialValue: _departementValeur,
+                          decoration: _decoration('Département'),
+                          items:
+                              _departementChoix
+                                  .map(
+                                    (d) => DropdownMenuItem(
+                                      value: d,
+                                      child: Text(d),
                                     ),
+                                  )
+                                  .toList(),
+                          onChanged:
+                              (v) => setState(
+                                () => _departmentController.text = v ?? '',
                               ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: _fonction,
-                              decoration: const InputDecoration(
-                                labelText: 'Fonction',
-                                border: OutlineInputBorder(),
-                              ),
-                              items:
-                                  (_fonctions ?? fonctionsParDefaut)
-                                      .map(
-                                        (f) => DropdownMenuItem(
-                                          value: f,
-                                          child: Text(f),
-                                        ),
-                                      )
-                                      .toList(),
-                              onChanged:
-                                  (v) =>
-                                      setState(() => _fonction = v ?? 'Aucun'),
-                            ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String?>(
-                              initialValue: _poste,
-                              decoration: const InputDecoration(
-                                labelText: 'Poste',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: null,
-                                  child: Text('Aucun poste'),
-                                ),
-                                ...(_postes ?? postesParDefaut).map(
-                                  (p) => DropdownMenuItem(
-                                    value: p,
-                                    child: Text(p),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (v) => setState(() => _poste = v),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _cellController,
-                              decoration: const InputDecoration(
-                                labelText: 'Cellule / groupe',
-                                hintText: 'Ex. Cellule de Yopougon',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: _status,
-                              decoration: const InputDecoration(
-                                labelText: 'Statut',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'actif',
-                                  child: Text('Actif'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'nouveau_converti',
-                                  child: Text('Nouveau converti'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'inactif',
-                                  child: Text('Inactif'),
-                                ),
-                              ],
-                              onChanged:
-                                  (v) => setState(() => _status = v ?? 'actif'),
-                            ),
-                            const SizedBox(height: 12),
-                            _ligneDate(
-                              icone: Icons.favorite_outline,
-                              libelle: 'Date de conversion',
-                              valeur: _dateConversion,
-                              onTap:
-                                  () => _choisirDateEvenement(
-                                    aide: 'Date de conversion',
-                                    actuelle: _dateConversion,
-                                    choisir: (d) => _dateConversion = d,
-                                  ),
-                              onEffacer:
-                                  () => setState(() => _dateConversion = null),
-                              aide:
-                                  'Date de la conversion, si elle est connue.',
-                            ),
-                            _ligneDate(
-                              icone: Icons.people_outline,
-                              libelle: 'Date de mariage',
-                              valeur: _dateMariage,
-                              onTap:
-                                  () => _choisirDateEvenement(
-                                    aide: 'Date de mariage',
-                                    actuelle: _dateMariage,
-                                    choisir: (d) => _dateMariage = d,
-                                  ),
-                              onEffacer:
-                                  () => setState(() => _dateMariage = null),
-                              aide: 'Date du mariage, si elle est connue.',
-                            ),
-                          ],
                         ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _fonction,
+                        decoration: _decoration('Fonction'),
+                        items:
+                            (_fonctions ?? fonctionsParDefaut)
+                                .map(
+                                  (f) => DropdownMenuItem(
+                                    value: f,
+                                    child: Text(f),
+                                  ),
+                                )
+                                .toList(),
+                        onChanged:
+                            (v) => setState(() => _fonction = v ?? 'Aucun'),
                       ),
-                      Step(
-                        title: const Text(
-                          'Récapitulatif',
-                          style: TextStyle(fontSize: 12.5),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        initialValue: _poste,
+                        decoration: _decoration('Poste'),
+                        items: [
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Aucun poste'),
+                          ),
+                          ...(_postes ?? postesParDefaut).map(
+                            (p) => DropdownMenuItem(value: p, child: Text(p)),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => _poste = v),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _cellController,
+                        decoration: _decoration('Cellule'),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: _status,
+                        decoration: _decoration('Statut'),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'actif',
+                            child: Text('Actif'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'nouveau_converti',
+                            child: Text('Nouveau converti'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'inactif',
+                            child: Text('Inactif'),
+                          ),
+                        ],
+                        onChanged:
+                            (v) => setState(() => _status = v ?? 'actif'),
+                      ),
+                      _ligneDate(
+                        icone: Icons.favorite_outline,
+                        libelle: 'Date de conversion',
+                        valeur: _dateConversion,
+                        onTap:
+                            () => _choisirDateEvenement(
+                              aide: 'Date de conversion',
+                              actuelle: _dateConversion,
+                              choisir: (d) => _dateConversion = d,
+                            ),
+                        onEffacer: () => setState(() => _dateConversion = null),
+                      ),
+                      _ligneDate(
+                        icone: Icons.people_outline,
+                        libelle: 'Date de mariage',
+                        valeur: _dateMariage,
+                        onTap:
+                            () => _choisirDateEvenement(
+                              aide: 'Date de mariage',
+                              actuelle: _dateMariage,
+                              choisir: (d) => _dateMariage = d,
+                            ),
+                        onEffacer: () => setState(() => _dateMariage = null),
+                      ),
+                    ]),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
                         ),
-                        isActive: _etape >= 3,
-                        state: StepState.indexed,
-                        content: _recapitulatif(),
+                        textAlign: TextAlign.center,
                       ),
                     ],
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
                   ],
-                ],
+                ),
               ),
             ),
           ),

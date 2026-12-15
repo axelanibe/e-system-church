@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/creation_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/membres_maquette.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../maquette/bouton_flottant_maquette.dart';
-import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/dialog_helpers.dart';
+import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
 import 'cartes_membres_screen.dart';
 import 'departements_screen.dart';
 import 'familles_screen.dart';
@@ -19,16 +22,11 @@ import 'member_detail_screen.dart';
 import 'member_form_screen.dart';
 import 'visiteurs_screen.dart';
 
-/// Demande de segment pour MembresScreen, segment cible et numéro
-/// de série. 0 Tous, 1 Départements, 2 Familles, 3 Cellules,
-/// 4 Impression.
-/// L'ancien onglet Check-in Enfants, 5, retombe sur Tous, le
-/// check-in va dans Cultes au lot suivant.
+/// Demande de segment pour MembresScreen. 0 Tous,
+/// 1 Départements, 2 Familles, 3 Cellules, 4 Impression.
 typedef DemandeOngletMembres = ({int onglet, int serie});
 
-/// Filtres réels du segment Tous. Fonction, statut et
-/// anniversaire du mois, appliqués sur tous les membres chargés
-/// par pages de 100, compte de résultats exact.
+/// Filtres réels gardés pour compatibilité des tests.
 class FiltresMembres {
   final String? fonction;
   final String? statut;
@@ -91,20 +89,37 @@ class FiltresMembres {
   }
 }
 
-const Map<String, String> _libellesStatuts = {
-  'actif': 'Actif',
-  'nouveau_converti': 'Nouveau converti',
-  'inactif': 'Inactif',
-  'ancien': 'Ancien',
-};
+/// Filtre unique Tous, maquette, branché statuts réels.
+/// Actifs, En parcours, À visiter, Conseil, Anniversaires du mois.
+bool correspondFiltreMaquette(
+  Member membre,
+  String filtre, {
+  DateTime? maintenant,
+}) {
+  return switch (filtre) {
+    'actif' => membre.status == 'actif' && !membre.estAncien,
+    'parcours' =>
+      membre.status == 'nouveau_converti' ||
+          membre.statutRiche == 'en_formation' ||
+          membre.statutRiche == 'nouveau_converti',
+    'visiter' => membre.status == 'inactif' && !membre.estAncien,
+    'conseil' => normaliserSansAccentsMaquette(
+      membre.department ?? '',
+    ).contains('conseil'),
+    'anniversaire' => () {
+      final naissance = DateTime.tryParse(membre.birthDate ?? '');
+      return naissance != null &&
+          naissance.month == (maintenant ?? DateTime.now()).month;
+    }(),
+    _ => true,
+  };
+}
 
-/// Membres. Cinq segments, Tous, Départements, Familles,
-/// Cellules, Impression. Même structure mère et annexe, isolation
-/// par l'église de la session, lecture seule préservée.
-/// Impression montre les cartes, la sélection et l'impression,
-/// fonctions gardées. Entrée séparée côté église gardée aussi.
-/// Flottant Nouveau membre sur Tous, feuille créer, importer,
-/// visiteurs, aucune fonction perdue.
+/// Membres, maquette. Cinq segments. Entête selon onglet actif
+/// seulement. Tous invitation et bouton Membre. Départements
+/// bouton Département. Familles bouton Famille. Cellules bouton
+/// Cellule. Impression trois points et Imprimer. Aucun flottant
+/// dans les listes, aucun bouton générique doublé.
 class MembresScreen extends StatefulWidget {
   final ValueNotifier<DemandeOngletMembres?>? demandeOnglet;
 
@@ -119,10 +134,11 @@ class _MembresScreenState extends State<MembresScreen> {
   DonneesMembres? _donnees;
   String? _erreur;
   bool _chargement = true;
+  String _filtre = 'tous';
 
   final _recherche = TextEditingController();
   String _requete = '';
-  FiltresMembres _filtres = const FiltresMembres();
+  final _cleImpression = GlobalKey<CartesMembresScreenState>();
 
   @override
   void initState() {
@@ -184,69 +200,61 @@ class _MembresScreenState extends State<MembresScreen> {
                 ).contains(requete)) {
               return false;
             }
-            return _filtres.correspond(m);
+            return correspondFiltreMaquette(m, _filtre);
           }).toList()
-          ..sort((a, b) => a.fullName.compareTo(b.fullName));
+          ..sort((a, b) {
+            if (_filtre == 'anniversaire') {
+              final da = DateTime.tryParse(a.birthDate ?? '')?.day ?? 99;
+              final db = DateTime.tryParse(b.birthDate ?? '')?.day ?? 99;
+              if (da != db) return da.compareTo(db);
+            }
+            return a.fullName.compareTo(b.fullName);
+          });
     return membres;
   }
 
-  List<String> get _fonctionsProposees {
-    final donnees = _donnees;
-    if (donnees == null) return const [];
-    final noms =
-        <String>{
-            for (final f in donnees.fonctions)
-              if (f.nom.trim().isNotEmpty && f.nom.trim() != 'Aucun')
-                f.nom.trim(),
-            for (final m in donnees.membres)
-              if ((m.fonction ?? '').trim().isNotEmpty &&
-                  m.fonction!.trim() != 'Aucun')
-                m.fonction!.trim(),
-          }.toList()
-          ..sort();
-    return [...noms, 'Sans fonction'];
+  Future<void> _nouveauMembre() async {
+    final cree = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const MemberFormScreen()));
+    if (cree == true && mounted) {
+      showSuccess(context, 'Membre ajouté.');
+      await _charger();
+    }
   }
 
-  Future<void> _ouvrirPlus(AppState state) async {
+  Future<void> _invitation() async {
+    final state = context.read<AppState>();
     final choix = await montrerFeuilleEsc<String>(
       context: context,
-      titre: 'Membres',
-      builder: (sheetContext) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (state.canManageMembers)
-              LignePlateEsc(
-                icone: 'user-check',
-                titre: 'Créer un membre',
-                onTap: () => Navigator.of(sheetContext).pop('creer'),
+      titre: 'Invitation',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'user-plus',
+                titre: 'Inviter',
+                onTap: () => Navigator.of(sheetContext).pop('inviter'),
               ),
-            if (state.isAdmin && !state.lectureSeule)
-              LignePlateEsc(
-                icone: 'download',
-                titre: 'Importer',
-                sousTitre: 'Importer des membres depuis un fichier',
-                onTap: () => Navigator.of(sheetContext).pop('importer'),
-              ),
-            if (state.canManageMembers)
-              LignePlateEsc(
+              if (state.isAdmin && !state.lectureSeule)
+                LigneMaquette(
+                  icone: 'download',
+                  titre: 'Importer',
+                  onTap: () => Navigator.of(sheetContext).pop('importer'),
+                ),
+              LigneMaquette(
                 icone: 'users',
                 titre: 'Visiteurs',
+                separateur: false,
                 onTap: () => Navigator.of(sheetContext).pop('visiteurs'),
               ),
-          ],
-        );
-      },
+            ],
+          ),
     );
     if (!mounted || choix == null) return;
-    if (choix == 'creer') {
-      final cree = await Navigator.of(
-        context,
-      ).push<bool>(MaterialPageRoute(builder: (_) => const MemberFormScreen()));
-      if (cree == true && mounted) {
-        showSuccess(context, 'Membre ajouté.');
-        await _charger();
-      }
+    if (choix == 'inviter') {
+      await _inviter();
     } else if (choix == 'importer') {
       final change = await Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => const ImportMembresScreen()),
@@ -260,6 +268,146 @@ class _MembresScreenState extends State<MembresScreen> {
         context,
       ).push(MaterialPageRoute(builder: (_) => const VisiteursScreen()));
     }
+  }
+
+  Future<void> _inviter() async {
+    final emailController = TextEditingController();
+    final nomController = TextEditingController();
+    String? lien;
+    await ouvrirCreationMaquette(
+      context: context,
+      titre: 'Invitation membre',
+      libelleEnregistrer: 'Créer l’invitation',
+      champs: [
+        mentionChampsObligatoires,
+        dialogTextField(
+          controller: emailController,
+          label: 'Courriel *',
+          keyboardType: TextInputType.emailAddress,
+        ),
+        dialogTextField(controller: nomController, label: 'Nom'),
+      ],
+      estValide: () => emailController.text.trim().contains('@'),
+      messageInvalide: 'Entrez un courriel valide.',
+      onEnregistrer: () async {
+        try {
+          lien = await context.read<AppState>().api.inviter(
+            email: emailController.text.trim(),
+            role: 'membre',
+            fullName:
+                nomController.text.trim().isEmpty
+                    ? null
+                    : nomController.text.trim(),
+          );
+        } catch (e) {
+          if (mounted) showApiError(context, e);
+        }
+      },
+    );
+    if (!mounted || lien == null) return;
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Invitation créée',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'copy',
+                titre: lien!,
+                separateur: false,
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: lien!));
+                  if (sheetContext.mounted) {
+                    showSuccess(sheetContext, 'Lien copié.');
+                  }
+                },
+              ),
+            ],
+          ),
+    );
+  }
+
+  List<Widget> _actionsEntete(AppState state) {
+    final donnees = _donnees;
+    final peutGerer = state.canManageMembers && donnees != null;
+    return switch (_segment) {
+      0 =>
+        peutGerer
+            ? [
+              BoutonIconeEnteteMaquette(
+                icone: 'user-plus',
+                tooltip: 'Invitation membre',
+                fondBlanc: true,
+                onPressed: _invitation,
+              ),
+              const SizedBox(width: 8),
+              BoutonCreationEnteteMaquette(
+                libelleCourt: 'Membre',
+                tooltip: 'Nouveau membre',
+                onPressed: _nouveauMembre,
+              ),
+            ]
+            : const [],
+      1 =>
+        peutGerer
+            ? [
+              BoutonCreationEnteteMaquette(
+                libelleCourt: 'Département',
+                tooltip: 'Nouveau département',
+                onPressed:
+                    () => creerDepartementMaquette(context, donnees, _charger),
+              ),
+            ]
+            : const [],
+      2 =>
+        !state.lectureSeule && donnees != null
+            ? [
+              BoutonCreationEnteteMaquette(
+                libelleCourt: 'Famille',
+                tooltip: 'Nouvelle famille',
+                onPressed:
+                    () => creerFamilleOuTribuMaquette(
+                      context,
+                      donnees.membres,
+                      _charger,
+                    ),
+              ),
+            ]
+            : const [],
+      3 =>
+        !state.lectureSeule && donnees != null
+            ? [
+              BoutonCreationEnteteMaquette(
+                libelleCourt: 'Cellule',
+                tooltip: 'Nouvelle cellule',
+                onPressed:
+                    () => creerCelluleMaquette(
+                      context,
+                      donnees.membres,
+                      _charger,
+                    ),
+              ),
+            ]
+            : const [],
+      4 => [
+        BoutonIconeEnteteMaquette(
+          icone: 'more-horizontal',
+          tooltip: 'Options, Membres, impression',
+          fondBlanc: true,
+          onPressed:
+              () => _cleImpression.currentState?.ouvrirOptionsImpression(),
+        ),
+        const SizedBox(width: 8),
+        BoutonIconeEnteteMaquette(
+          icone: 'printer',
+          tooltip: 'Imprimer',
+          bleu: true,
+          onPressed: () => _cleImpression.currentState?.ouvrirImpression(),
+        ),
+      ],
+      _ => const [],
+    };
   }
 
   @override
@@ -276,7 +424,22 @@ class _MembresScreenState extends State<MembresScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const TitreEcranMembres(titre: 'Membres'),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: NomUneLigne(
+                        texte: 'Membres',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ),
+                    ..._actionsEntete(state),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 SegmentsMaquette(
                   libelles: const [
@@ -300,6 +463,9 @@ class _MembresScreenState extends State<MembresScreen> {
   }
 
   Widget _segmentContenu(AppState state, DonneesMembres? donnees) {
+    if (_segment == 4) {
+      return CartesMembresScreen(key: _cleImpression, integre: true);
+    }
     if (_chargement) return const AppLoading();
     if (_erreur != null) return AppError(message: _erreur!, onRetry: _charger);
     final chargees = donnees!;
@@ -307,135 +473,76 @@ class _MembresScreenState extends State<MembresScreen> {
       1 => DepartementsSegment(donnees: chargees, onChangement: _charger),
       2 => FamillesSegment(donnees: chargees, onChangement: _charger),
       3 => CellulesSegment(donnees: chargees, onChangement: _charger),
-      4 => const CartesMembresScreen(integre: true),
-      _ => _tous(state, chargees),
+      _ => _tous(chargees),
     };
   }
 
-  Widget _tous(AppState state, DonneesMembres donnees) {
+  Widget _tous(DonneesMembres donnees) {
     final membres = _membresFiltres;
-    final peutCreer =
-        state.canManageMembers || (state.isAdmin && !state.lectureSeule);
-    // Flottant Nouveau membre, bas droite, au dessus de la pilule.
-    // Il ouvre créer, importer et visiteurs, fonctions gardées.
-    return ZoneBoutonFlottantMaquette(
-      tooltip: 'Nouveau membre',
-      visible: peutCreer,
-      onPressed: () => _ouvrirPlus(state),
-      child: RefreshIndicator(
-        onRefresh: _charger,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
-          children: [
-            RechercheMaquette(
-              controller: _recherche,
-              libelleAccessible: 'Rechercher un membre',
-              onChanged:
-                  (v) => setState(() => _requete = v.trim().toLowerCase()),
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+        children: [
+          RechercheMaquette(
+            controller: _recherche,
+            libelleAccessible: 'Rechercher un membre',
+            onChanged: (v) => setState(() => _requete = v.trim()),
+          ),
+          const SizedBox(height: 12),
+          FiltreDeroulantMaquette<String>(
+            descripteur: DescripteurFiltreMaquette<String>(
+              libelle: 'Filtrer',
+              hintRecherche: 'Rechercher un filtre',
+              valeur: _filtre,
+              valeurParDefaut: 'tous',
+              options: const [
+                OptionFiltreMaquette<String>(valeur: 'tous', libelle: 'Tous'),
+                OptionFiltreMaquette<String>(
+                  valeur: 'actif',
+                  libelle: 'Actifs',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'parcours',
+                  libelle: 'En parcours',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'visiter',
+                  libelle: 'À visiter',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'conseil',
+                  libelle: 'Conseil',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'anniversaire',
+                  libelle: 'Anniversaires du mois',
+                ),
+              ],
+              onChanged: (v) => setState(() => _filtre = v),
             ),
-            const SizedBox(height: 12),
-            PaireFiltresDeroulantsMaquette<String?, String?>(
-              premier: DescripteurFiltreMaquette<String?>(
-                libelle: 'Fonction',
-                hintRecherche: 'Rechercher une fonction',
-                valeur: _filtres.fonction,
-                valeurParDefaut: null,
-                options: [
-                  const OptionFiltreMaquette<String?>(
-                    valeur: null,
-                    libelle: 'Toutes',
-                  ),
-                  for (final fonction in _fonctionsProposees)
-                    OptionFiltreMaquette<String?>(
-                      valeur: fonction,
-                      libelle: fonction,
-                    ),
-                ],
-                onChanged:
-                    (v) => setState(
-                      () =>
-                          _filtres =
-                              v == null
-                                  ? _filtres.copie(effacerFonction: true)
-                                  : _filtres.copie(fonction: v),
-                    ),
-              ),
-              second: DescripteurFiltreMaquette<String?>(
-                libelle: 'Statut',
-                hintRecherche: 'Rechercher un statut',
-                valeur: _filtres.statut,
-                valeurParDefaut: null,
-                options: [
-                  const OptionFiltreMaquette<String?>(
-                    valeur: null,
-                    libelle: 'Tous',
-                  ),
-                  for (final entree in _libellesStatuts.entries)
-                    OptionFiltreMaquette<String?>(
-                      valeur: entree.key,
-                      libelle: entree.value,
-                    ),
-                ],
-                onChanged:
-                    (v) => setState(
-                      () =>
-                          _filtres =
-                              v == null
-                                  ? _filtres.copie(effacerStatut: true)
-                                  : _filtres.copie(statut: v),
-                    ),
-              ),
+          ),
+          TitreSectionMaquette(
+            titre: 'Membres',
+            etiquette: pluriel(membres.length, 'membre'),
+            haut: 8,
+          ),
+          if (membres.isEmpty)
+            const EtatVideMaquette(message: 'Aucun membre')
+          else
+            ListeMaquette(
+              enfants: [
+                for (var i = 0; i < membres.length; i++)
+                  _ligneMembre(membres[i], separateur: i < membres.length - 1),
+              ],
             ),
-            const SizedBox(height: 8),
-            FiltreDeroulantMaquette<bool>(
-              descripteur: DescripteurFiltreMaquette<bool>(
-                libelle: 'Anniversaire',
-                hintRecherche: 'Rechercher un anniversaire',
-                valeur: _filtres.anniversaireDuMois,
-                valeurParDefaut: false,
-                options: const [
-                  OptionFiltreMaquette<bool>(valeur: false, libelle: 'Tous'),
-                  OptionFiltreMaquette<bool>(
-                    valeur: true,
-                    libelle: 'Anniversaires du mois',
-                  ),
-                ],
-                onChanged:
-                    (v) => setState(
-                      () => _filtres = _filtres.copie(anniversaireDuMois: v),
-                    ),
-              ),
-            ),
-            TitreSectionMaquette(
-              titre: 'Membres',
-              etiquette: pluriel(membres.length, 'membre'),
-              haut: 8,
-            ),
-            if (membres.isEmpty)
-              EtatVideMaquette(
-                message:
-                    donnees.membres.isEmpty
-                        ? 'Aucun membre enregistré.'
-                        : 'Aucun membre ne correspond à la recherche.',
-              )
-            else
-              ListeMaquette(
-                enfants: [
-                  for (var i = 0; i < membres.length; i++)
-                    _ligneMembre(
-                      membres[i],
-                      separateur: i < membres.length - 1,
-                    ),
-                ],
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
   Widget _ligneMembre(Member membre, {required bool separateur}) {
-    final anniversaire = _filtres.anniversaireDuMois;
+    final anniversaire = _filtre == 'anniversaire';
     final fonction = membre.fonction?.trim() ?? '';
     final sousTitre =
         anniversaire
@@ -451,7 +558,7 @@ class _MembresScreenState extends State<MembresScreen> {
               membre.statutAffiche,
             ].join(', ');
     return LigneMaquette(
-      debut: _avatarMembre(membre),
+      debut: AvatarMembreEsc(membre: membre, rayon: 20),
       titre: membre.fullName,
       sousTitre: sousTitre,
       separateur: separateur,
@@ -469,54 +576,6 @@ class _MembresScreenState extends State<MembresScreen> {
         );
         if (change == true && mounted) await _charger();
       },
-    );
-  }
-
-  Widget _avatarMembre(Member membre) {
-    final photo = membre.photoUrl?.trim() ?? '';
-    return Semantics(
-      image: photo.isNotEmpty,
-      label: photo.isNotEmpty ? 'Photo de ${membre.fullName}' : null,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: const BoxDecoration(
-          color: PaletteEsc.surface,
-          shape: BoxShape.circle,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child:
-            photo.isEmpty
-                ? Center(
-                  child: Text(
-                    initialesMembre(membre.fullName),
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.bleu,
-                    ),
-                  ),
-                )
-                : Image.network(
-                  photo,
-                  fit: BoxFit.cover,
-                  errorBuilder:
-                      (context, error, stack) => Center(
-                        child: Text(
-                          initialesMembre(membre.fullName),
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: PaletteEsc.bleu,
-                          ),
-                        ),
-                      ),
-                ),
-      ),
     );
   }
 }

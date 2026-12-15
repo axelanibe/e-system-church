@@ -2,27 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/creation_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/membres_maquette.dart';
 import '../models/member.dart';
 import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../maquette/bouton_flottant_maquette.dart';
-import '../maquette/creation_maquette.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
 import 'invitation_groupe_screen.dart';
 import 'member_detail_screen.dart';
 
-/// Segments Familles et Cellules. Même logique que Départements,
-/// recherche pilule grise, lignes plates, détail avec les membres
-/// dedans. Création par petit bouton flottant bas droite, au
-/// dessus pilule, aucun ancien bouton de création.
+/// Segments Familles et Cellules, maquette. Recherche, liste
+/// plate, détail carte et Qui gère. Création en entête Membres,
+/// aucun flottant dans les listes.
 
-Future<void> _creerFamille(
+Future<void> creerFamilleMaquette(
   BuildContext context,
   List<Member> membres,
   VoidCallback onChangement,
@@ -39,36 +40,24 @@ Future<void> _creerFamille(
     libelleEnregistrer: 'Créer la famille',
     champs: [
       mentionChampsObligatoires,
-      dialogTextField(
-        controller: nomController,
-        label: 'Nom de la famille *',
-        aide: 'Ex. Famille Koné',
-      ),
+      dialogTextField(controller: nomController, label: 'Nom *'),
       ChampMembreChoisirCreer(
         membres: copieMembres,
         valeur: chefId,
         onChanged: (v) => chefId = v,
         onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => copieMembres.add(m),
-        label: 'Responsable',
-        aide:
-            'Chef de famille : choisissez un membre de la base, '
-            'ou créez-le sur place s’il n’y est pas encore.',
+        label: 'Chef',
       ),
-      dialogTextField(
-        controller: adresseController,
-        label: 'Adresse',
-        aide: 'Ex. Cocody, rue des Jardins',
-      ),
+      dialogTextField(controller: adresseController, label: 'Adresse'),
       dialogTextField(
         controller: telephoneController,
         label: 'Téléphone',
         keyboardType: TextInputType.phone,
-        aide: '10 chiffres, ex. 07 07 07 07 07',
       ),
     ],
     estValide: () => nomController.text.trim().length >= 2,
-    messageInvalide: 'Entrez un nom de famille (2 lettres au minimum).',
+    messageInvalide: 'Entrez un nom de famille.',
     onEnregistrer: () async {
       try {
         await api.createFamille(
@@ -92,7 +81,7 @@ Future<void> _creerFamille(
   );
 }
 
-Future<void> _creerCellule(
+Future<void> creerCelluleMaquette(
   BuildContext context,
   List<Member> membres,
   VoidCallback onChangement,
@@ -110,16 +99,8 @@ Future<void> _creerCellule(
     libelleEnregistrer: 'Créer la cellule',
     champs: [
       mentionChampsObligatoires,
-      dialogTextField(
-        controller: nomController,
-        label: 'Nom de la cellule *',
-        aide: 'Ex. Cellule de Yopougon',
-      ),
-      dialogTextField(
-        controller: quartierController,
-        label: 'Quartier',
-        aide: 'Ex. Yopougon Selmer',
-      ),
+      dialogTextField(controller: nomController, label: 'Nom *'),
+      dialogTextField(controller: quartierController, label: 'Quartier'),
       ChampMembreChoisirCreer(
         membres: copieMembres,
         valeur: responsableId,
@@ -127,23 +108,12 @@ Future<void> _creerCellule(
         onCreerMembre: creerMembreSurPlace(api),
         onMembreCree: (m) => copieMembres.add(m),
         label: 'Responsable',
-        aide:
-            'Qui anime cette cellule ? Choisissez un membre de la '
-            'base, ou créez-le sur place s’il n’y est pas encore.',
       ),
-      dialogTextField(
-        controller: jourController,
-        label: 'Jour de réunion',
-        aide: 'Ex. Mercredi',
-      ),
-      dialogTextField(
-        controller: heureController,
-        label: 'Heure de réunion',
-        aide: 'Ex. 18:30',
-      ),
+      dialogTextField(controller: jourController, label: 'Jour de réunion'),
+      dialogTextField(controller: heureController, label: 'Heure de réunion'),
     ],
     estValide: () => nomController.text.trim().length >= 2,
-    messageInvalide: 'Entrez un nom de cellule (2 lettres au minimum).',
+    messageInvalide: 'Entrez un nom de cellule.',
     onEnregistrer: () async {
       try {
         await api.createCellule(
@@ -171,7 +141,8 @@ Future<void> _creerCellule(
   );
 }
 
-Future<void> _creerFamilleOuTribu(
+/// Famille ou tribu, choix maquette, fonctions gardées.
+Future<void> creerFamilleOuTribuMaquette(
   BuildContext context,
   List<Member> membres,
   VoidCallback onChangement,
@@ -183,12 +154,12 @@ Future<void> _creerFamilleOuTribu(
         (sheetContext) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LignePlateEsc(
+            LigneMaquette(
               icone: 'users',
               titre: 'Famille',
               onTap: () => Navigator.of(sheetContext).pop('famille'),
             ),
-            LignePlateEsc(
+            LigneMaquette(
               icone: 'users-round',
               titre: 'Tribu',
               separateur: false,
@@ -199,7 +170,7 @@ Future<void> _creerFamilleOuTribu(
   );
   if (!context.mounted || choix == null) return;
   if (choix == 'famille') {
-    await _creerFamille(context, membres, onChangement);
+    await creerFamilleMaquette(context, membres, onChangement);
     return;
   }
   final nom = TextEditingController();
@@ -214,17 +185,17 @@ Future<void> _creerFamilleOuTribu(
     onEnregistrer: () async {
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => InvitationGroupeScreen(
-            typeGroupe: 'tribu',
-            nomGroupe: nom.text.trim(),
-          ),
+          builder:
+              (_) => InvitationGroupeScreen(
+                typeGroupe: 'tribu',
+                nomGroupe: nom.text.trim(),
+              ),
         ),
       );
     },
   );
 }
 
-/// Segment Familles, liste plate et détail.
 class FamillesSegment extends StatefulWidget {
   final DonneesMembres donnees;
   final VoidCallback onChangement;
@@ -253,77 +224,62 @@ class _FamillesSegmentState extends State<FamillesSegment> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
     final donnees = widget.donnees;
+    final requete = normaliserSansAccentsMaquette(_requete);
     final familles =
         donnees.familles
             .where(
-              (f) => _requete.isEmpty || f.nom.toLowerCase().contains(_requete),
+              (f) =>
+                  requete.isEmpty ||
+                  normaliserSansAccentsMaquette(
+                    '${f.nom} ${donnees.nomMembre(f.chefFamilleId) ?? ''}',
+                  ).contains(requete),
             )
             .toList()
           ..sort((a, b) => a.nom.compareTo(b.nom));
-    return ZoneBoutonFlottantMaquette(
-      tooltip: 'Créer une famille ou une tribu',
-      visible: widget.creationVisible && !state.lectureSeule,
-      onPressed:
-          () => _creerFamilleOuTribu(
-            context,
-            donnees.membres,
-            widget.onChangement,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+      children: [
+        RechercheMaquette(
+          controller: _recherche,
+          libelleAccessible: 'Rechercher une famille',
+          onChanged: (v) => setState(() => _requete = v.trim()),
+        ),
+        const TitreSectionMaquette(titre: 'Familles', haut: 8),
+        if (familles.isEmpty)
+          const EtatVideMaquette(message: 'Aucune famille')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < familles.length; i++)
+                LigneMaquette(
+                  icone: 'users',
+                  titre: familles[i].nom,
+                  separateur: i < familles.length - 1,
+                  sousTitre:
+                      'Famille, '
+                      '${pluriel(membresDeLaFamille(donnees, familles[i]).length, 'membre')}, '
+                      '${donnees.nomMembre(familles[i].chefFamilleId) ?? 'Responsable absent'}',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder:
+                            (_) => FamilleDetailScreen(
+                              famille: familles[i],
+                              donnees: donnees,
+                              onChangement: widget.onChangement,
+                            ),
+                      ),
+                    );
+                  },
+                ),
+            ],
           ),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
-        children: [
-          RecherchePiluleEsc(
-            controller: _recherche,
-            hint: 'Rechercher une famille',
-            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
-          ),
-          const SizedBox(height: 16),
-          if (familles.isEmpty)
-            EtatVideEsc(
-              message:
-                  donnees.familles.isEmpty
-                      ? 'Aucune famille.'
-                      : 'Aucune famille ne correspond à la recherche.',
-            )
-          else
-            for (final famille in familles)
-              LignePlateEsc(
-                icone: 'users',
-                titre: famille.nom,
-                sousTitre: [
-                  if (donnees.nomMembre(famille.chefFamilleId) != null)
-                    'Chef : ${donnees.nomMembre(famille.chefFamilleId)}'
-                  else
-                    'Sans chef désigné',
-                  pluriel(
-                    membresDeLaFamille(donnees, famille).length,
-                    'membre',
-                  ),
-                  if ((famille.adresse ?? '').trim().isNotEmpty)
-                    famille.adresse!.trim(),
-                ].join(' · '),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => FamilleDetailScreen(
-                            famille: famille,
-                            donnees: donnees,
-                            onChangement: widget.onChangement,
-                          ),
-                    ),
-                  );
-                },
-              ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-/// Segment Cellules, liste plate et détail.
 class CellulesSegment extends StatefulWidget {
   final DonneesMembres donnees;
   final VoidCallback onChangement;
@@ -352,81 +308,129 @@ class _CellulesSegmentState extends State<CellulesSegment> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
     final donnees = widget.donnees;
+    final requete = normaliserSansAccentsMaquette(_requete);
     final cellules =
         donnees.cellules
             .where(
               (c) =>
-                  _requete.isEmpty ||
-                  c.nom.toLowerCase().contains(_requete) ||
-                  (c.quartier ?? '').toLowerCase().contains(_requete),
+                  requete.isEmpty ||
+                  normaliserSansAccentsMaquette(
+                    '${c.nom} ${c.quartier ?? ''} '
+                    '${donnees.nomMembre(c.responsableMemberId) ?? ''}',
+                  ).contains(requete),
             )
             .toList()
           ..sort((a, b) => a.nom.compareTo(b.nom));
-    return ZoneBoutonFlottantMaquette(
-      tooltip: 'Créer une cellule',
-      visible: widget.creationVisible && !state.lectureSeule,
-      onPressed:
-          () => _creerCellule(context, donnees.membres, widget.onChangement),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
-        children: [
-          RecherchePiluleEsc(
-            controller: _recherche,
-            hint: 'Rechercher une cellule',
-            onChanged: (v) => setState(() => _requete = v.trim().toLowerCase()),
-          ),
-          const SizedBox(height: 16),
-          if (cellules.isEmpty)
-            EtatVideEsc(
-              message:
-                  donnees.cellules.isEmpty
-                      ? 'Aucune cellule.'
-                      : 'Aucune cellule ne correspond à la recherche.',
-            )
-          else
-            for (final cellule in cellules)
-              LignePlateEsc(
-                icone: 'home',
-                titre: cellule.nom,
-                sousTitre: [
-                  if ((cellule.quartier ?? '').trim().isNotEmpty)
-                    cellule.quartier!.trim(),
-                  if (donnees.nomMembre(cellule.responsableMemberId) != null)
-                    donnees.nomMembre(cellule.responsableMemberId)!,
-                  pluriel(
-                    membresDeLaCellule(donnees, cellule).length,
-                    'membre',
-                  ),
-                  if ((cellule.jourReunion ?? '').trim().isNotEmpty)
-                    [
-                      cellule.jourReunion!.trim(),
-                      if ((cellule.heureReunion ?? '').trim().isNotEmpty)
-                        'à ${cellule.heureReunion!.trim()}',
-                    ].join(' '),
-                ].join(' · '),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => CelluleDetailScreen(
-                            cellule: cellule,
-                            donnees: donnees,
-                            onChangement: widget.onChangement,
-                          ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+      children: [
+        RechercheMaquette(
+          controller: _recherche,
+          libelleAccessible: 'Rechercher une cellule',
+          onChanged: (v) => setState(() => _requete = v.trim()),
+        ),
+        const TitreSectionMaquette(titre: 'Cellules', haut: 8),
+        if (cellules.isEmpty)
+          const EtatVideMaquette(message: 'Aucune cellule')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < cellules.length; i++)
+                LigneMaquette(
+                  icone: 'hand',
+                  titre: cellules[i].nom,
+                  separateur: i < cellules.length - 1,
+                  sousTitre: [
+                    pluriel(
+                      membresDeLaCellule(donnees, cellules[i]).length,
+                      'membre',
                     ),
-                  );
-                },
-              ),
-        ],
-      ),
+                    if ((cellules[i].jourReunion ?? '').trim().isNotEmpty)
+                      [
+                        cellules[i].jourReunion!.trim(),
+                        if ((cellules[i].heureReunion ?? '').trim().isNotEmpty)
+                          cellules[i].heureReunion!.trim(),
+                      ].join(', '),
+                    donnees.nomMembre(cellules[i].responsableMemberId) ??
+                        'Responsable absent',
+                  ].join(', '),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder:
+                            (_) => CelluleDetailScreen(
+                              cellule: cellules[i],
+                              donnees: donnees,
+                              onChangement: widget.onChangement,
+                            ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
 
-/// Détail d'une famille, chef et membres réels dedans, suppression
-/// en trois points. Retour visible, aucun bouton bleu.
+/// Carte résumé détail, lignes nom et valeur, maquette.
+Widget carteResumeMaquette(List<(String, String)> lignes) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    decoration: BoxDecoration(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      children: [
+        for (var i = 0; i < lignes.length; i++)
+          Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration:
+                i < lignes.length - 1
+                    ? const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: PaletteEsc.ligne),
+                      ),
+                    )
+                    : null,
+            child: Row(
+              children: [
+                Text(
+                  lignes[i].$1,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    lignes[i].$2,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class FamilleDetailScreen extends StatefulWidget {
   final Famille famille;
   final DonneesMembres donnees;
@@ -444,14 +448,79 @@ class FamilleDetailScreen extends StatefulWidget {
 }
 
 class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
+  DonneesMembres? _donnees;
+  Famille? _famille;
+
+  DonneesMembres get donnees => _donnees ?? widget.donnees;
+  Famille get famille => _famille ?? widget.famille;
+
+  Future<void> _recharger() async {
+    try {
+      final chargees = await chargerDonneesMembres(
+        context.read<AppState>().api,
+      );
+      if (!mounted) return;
+      setState(() {
+        _donnees = chargees;
+        for (final f in chargees.familles) {
+          if (f.id == widget.famille.id) _famille = f;
+        }
+      });
+    } catch (_) {
+      // Liste déjà affichée gardée, aucune donnée inventée.
+    }
+  }
+
+  Future<void> _nommerChef() async {
+    final candidats =
+        donnees.membres.where((m) => m.id != famille.chefFamilleId).toList()
+          ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre: famille.chefFamilleId == null ? 'Nommer un chef' : 'Remplacer',
+      membres: candidats,
+      messageVide: 'Aucun membre.',
+    );
+    if (membre == null || !mounted) return;
+    try {
+      await context.read<AppState>().api.updateFamille(
+        famille.id,
+        nom: famille.nom,
+        chefFamilleId: membre.id,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Chef nommé.');
+      widget.onChangement();
+      await _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _revoquerChef() async {
+    try {
+      await context.read<AppState>().api.updateFamille(
+        famille.id,
+        nom: famille.nom,
+        effacerChef: true,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Chef révoqué.');
+      widget.onChangement();
+      await _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
   Future<void> _supprimer() async {
     final confirme = await confirmDelete(
       context,
-      'Supprimer la famille « ${widget.famille.nom} » ?',
+      'Supprimer la famille « ${famille.nom} » ?',
     );
     if (!confirme || !mounted) return;
     try {
-      await context.read<AppState>().api.deleteFamille(widget.famille.id);
+      await context.read<AppState>().api.deleteFamille(famille.id);
       if (!mounted) return;
       showSuccess(context, 'Famille supprimée.');
       widget.onChangement();
@@ -464,10 +533,10 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final famille = widget.famille;
-    final membres = membresDeLaFamille(widget.donnees, famille);
+    final membres = membresDeLaFamille(donnees, famille);
+    final chef = donnees.nomMembre(famille.chefFamilleId);
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -483,9 +552,9 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
         ),
         actions: [
           if (!state.lectureSeule) ...[
-            IconButton(
+            BoutonIconeEnteteMaquette(
+              icone: 'user-plus',
               tooltip: 'Invitation',
-              icon: const Icon(Icons.person_add_outlined, size: 22),
               onPressed:
                   () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -498,12 +567,17 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
                     ),
                   ),
             ),
+            const SizedBox(width: 8),
             Padding(
-              padding: const EdgeInsets.only(right: 20),
+              padding: const EdgeInsets.only(right: 14),
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
                 icon: const IgnorePointer(
-                  child: BoutonPointsSecondaire(onPressed: null),
+                  child: BoutonIconeEnteteMaquette(
+                    icone: 'more-horizontal',
+                    tooltip: 'Plus d’actions',
+                    onPressed: null,
+                  ),
                 ),
                 onSelected: (choix) {
                   if (choix == 'supprimer') _supprimer();
@@ -521,47 +595,62 @@ class _FamilleDetailScreenState extends State<FamilleDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
         children: [
-          if ((famille.adresse ?? '').trim().isNotEmpty)
-            LignePlateEsc(
-              icone: 'map-pin',
-              titre: famille.adresse!.trim(),
-              separateur: false,
-            ),
-          if ((famille.telephone ?? '').trim().isNotEmpty)
-            LignePlateEsc(
-              icone: 'phone',
-              titre: famille.telephone!.trim(),
-              separateur: false,
-            ),
-          TitreSectionEsc(titre: 'Membres (${membres.length})'),
+          carteResumeMaquette([
+            ('Famille', famille.nom),
+            ('Chef', chef ?? 'Responsable absent'),
+            ('Membres', pluriel(membres.length, 'membre')),
+            if ((famille.adresse ?? '').trim().isNotEmpty)
+              ('Adresse', famille.adresse!.trim()),
+            if ((famille.telephone ?? '').trim().isNotEmpty)
+              ('Téléphone', famille.telephone!.trim()),
+          ]),
+          QuiGereMaquette(
+            entiteNom: famille.nom,
+            responsableNom: chef,
+            roleLibelle: 'Chef de famille',
+            peutGerer: !state.lectureSeule,
+            onNommer: _nommerChef,
+            onRemplacer: _nommerChef,
+            onRevoquer: _revoquerChef,
+            onHistorique:
+                () => ouvrirHistoriqueCorrection(
+                  context,
+                  entite: 'famille',
+                  id: famille.id,
+                  titre: 'Historique, ${famille.nom}',
+                ),
+          ),
+          const TitreSectionMaquette(titre: 'Membres'),
           if (membres.isEmpty)
-            const EtatVideEsc(message: 'Aucun membre rattaché à cette famille.')
+            const EtatVideMaquette(message: 'Aucun membre')
           else
-            for (var i = 0; i < membres.length; i++)
-              LigneMembreEsc(
-                membre: membres[i].membre,
-                sousTitre: membres[i].role,
-                separateur: i < membres.length - 1,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => MemberDetailScreen(member: membres[i].membre),
-                    ),
-                  );
-                },
-              ),
+            ListeMaquette(
+              enfants: [
+                for (var i = 0; i < membres.length; i++)
+                  LigneMembreEsc(
+                    membre: membres[i].membre,
+                    sousTitre: membres[i].role,
+                    separateur: i < membres.length - 1,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder:
+                              (_) =>
+                                  MemberDetailScreen(member: membres[i].membre),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
         ],
       ),
     );
   }
 }
 
-/// Détail d'une cellule, responsable et membres réels dedans,
-/// ajout d'un membre en un toucher par feuille, suppression en
-/// trois points. Retour visible, aucun bouton bleu.
 class CelluleDetailScreen extends StatefulWidget {
   final Cellule cellule;
   final DonneesMembres donnees;
@@ -580,29 +669,83 @@ class CelluleDetailScreen extends StatefulWidget {
 
 class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
   DonneesMembres? _donnees;
+  Cellule? _cellule;
 
   DonneesMembres get donnees => _donnees ?? widget.donnees;
+  Cellule get cellule => _cellule ?? widget.cellule;
 
   Future<void> _recharger() async {
     try {
       final chargees = await chargerDonneesMembres(
         context.read<AppState>().api,
       );
-      if (mounted) setState(() => _donnees = chargees);
+      if (!mounted) return;
+      setState(() {
+        _donnees = chargees;
+        for (final c in chargees.cellules) {
+          if (c.id == widget.cellule.id) _cellule = c;
+        }
+      });
     } catch (_) {
-      // La liste déjà affichée reste, sans donnée inventée.
+      // Liste déjà affichée gardée, aucune donnée inventée.
+    }
+  }
+
+  Future<void> _nommerResponsable() async {
+    final candidats =
+        donnees.membres
+            .where((m) => m.id != cellule.responsableMemberId)
+            .toList()
+          ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre:
+          cellule.responsableMemberId == null
+              ? 'Nommer un responsable'
+              : 'Remplacer',
+      membres: candidats,
+      messageVide: 'Aucun membre.',
+    );
+    if (membre == null || !mounted) return;
+    try {
+      await context.read<AppState>().api.updateCellule(
+        cellule.id,
+        nom: cellule.nom,
+        responsableMemberId: membre.id,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Responsable nommé.');
+      widget.onChangement();
+      await _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _revoquerResponsable() async {
+    try {
+      await context.read<AppState>().api.updateCellule(
+        cellule.id,
+        nom: cellule.nom,
+        effacerResponsable: true,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Responsable révoqué.');
+      widget.onChangement();
+      await _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
     }
   }
 
   Future<void> _ajouterMembre() async {
-    final deja =
-        membresDeLaCellule(donnees, widget.cellule).map((m) => m.id).toSet();
+    final deja = membresDeLaCellule(donnees, cellule).map((m) => m.id).toSet();
     final candidats =
         donnees.membres.where((m) => !deja.contains(m.id)).toList()
           ..sort((a, b) => a.fullName.compareTo(b.fullName));
     final membre = await choisirMembreEsc(
       context: context,
-      titre: 'Ajouter à ${widget.cellule.nom}',
+      titre: 'Ajouter à ${cellule.nom}',
       membres: candidats,
       messageVide: 'Tous les membres sont déjà dans cette cellule.',
     );
@@ -610,7 +753,7 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
     try {
       await context.read<AppState>().api.ajouterMembreCellule(
         memberId: membre.id,
-        celluleId: widget.cellule.id,
+        celluleId: cellule.id,
       );
       if (!mounted) return;
       showSuccess(context, '${membre.fullName} ajouté à la cellule.');
@@ -624,11 +767,11 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
   Future<void> _supprimer() async {
     final confirme = await confirmDelete(
       context,
-      'Supprimer définitivement la cellule « ${widget.cellule.nom} » ?',
+      'Supprimer définitivement la cellule « ${cellule.nom} » ?',
     );
     if (!confirme || !mounted) return;
     try {
-      await context.read<AppState>().api.deleteCellule(widget.cellule.id);
+      await context.read<AppState>().api.deleteCellule(cellule.id);
       if (!mounted) return;
       showSuccess(context, 'Cellule supprimée.');
       widget.onChangement();
@@ -641,11 +784,16 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final cellule = widget.cellule;
     final membres = membresDeLaCellule(donnees, cellule);
     final responsable = donnees.nomMembre(cellule.responsableMemberId);
+    final programme = [
+      if ((cellule.jourReunion ?? '').trim().isNotEmpty)
+        cellule.jourReunion!.trim(),
+      if ((cellule.heureReunion ?? '').trim().isNotEmpty)
+        cellule.heureReunion!.trim(),
+    ].join(', ');
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -661,9 +809,9 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
         ),
         actions: [
           if (!state.lectureSeule) ...[
-            IconButton(
+            BoutonIconeEnteteMaquette(
+              icone: 'user-plus',
               tooltip: 'Invitation',
-              icon: const Icon(Icons.person_add_outlined, size: 22),
               onPressed:
                   () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -676,18 +824,28 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
                     ),
                   ),
             ),
+            const SizedBox(width: 8),
             Padding(
-              padding: const EdgeInsets.only(right: 20),
+              padding: const EdgeInsets.only(right: 14),
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
                 icon: const IgnorePointer(
-                  child: BoutonPointsSecondaire(onPressed: null),
+                  child: BoutonIconeEnteteMaquette(
+                    icone: 'more-horizontal',
+                    tooltip: 'Plus d’actions',
+                    onPressed: null,
+                  ),
                 ),
                 onSelected: (choix) {
+                  if (choix == 'ajouter') _ajouterMembre();
                   if (choix == 'supprimer') _supprimer();
                 },
                 itemBuilder:
                     (context) => const [
+                      PopupMenuItem(
+                        value: 'ajouter',
+                        child: Text('Ajouter un membre'),
+                      ),
                       PopupMenuItem(
                         value: 'supprimer',
                         child: Text('Supprimer la cellule'),
@@ -698,64 +856,60 @@ class _CelluleDetailScreenState extends State<CelluleDetailScreen> {
           ],
         ],
       ),
-      body: ZoneBoutonFlottantMaquette(
-        tooltip: 'Ajouter un membre à la cellule',
-        visible: !state.lectureSeule,
-        onPressed: _ajouterMembre,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 176),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
         children: [
-          if ((cellule.quartier ?? '').trim().isNotEmpty)
-            LignePlateEsc(
-              icone: 'map-pin',
-              titre: cellule.quartier!.trim(),
-              separateur: false,
-            ),
-          if ((cellule.jourReunion ?? '').trim().isNotEmpty)
-            LignePlateEsc(
-              icone: 'calendar-days',
-              titre: [
-                cellule.jourReunion!.trim(),
-                if ((cellule.heureReunion ?? '').trim().isNotEmpty)
-                  'à ${cellule.heureReunion!.trim()}',
-              ].join(' '),
-              separateur: false,
-            ),
-          const TitreSectionEsc(titre: 'Responsable'),
-          if (responsable == null)
-            const EtatVideEsc(message: 'Aucun responsable désigné.')
-          else
-            LignePlateEsc(
-              icone: 'user-check',
-              titre: responsable,
-              separateur: false,
-            ),
-          TitreSectionEsc(titre: 'Membres (${membres.length})'),
+          carteResumeMaquette([
+            ('Responsable', responsable ?? 'Responsable absent'),
+            if (programme.isNotEmpty) ('Programme', programme),
+            if ((cellule.quartier ?? '').trim().isNotEmpty)
+              ('Quartier', cellule.quartier!.trim()),
+            ('Membres', pluriel(membres.length, 'membre')),
+          ]),
+          QuiGereMaquette(
+            entiteNom: cellule.nom,
+            responsableNom: responsable,
+            roleLibelle: 'Responsable',
+            peutGerer: !state.lectureSeule,
+            onNommer: _nommerResponsable,
+            onRemplacer: _nommerResponsable,
+            onRevoquer: _revoquerResponsable,
+            onHistorique:
+                () => ouvrirHistoriqueCorrection(
+                  context,
+                  entite: 'cellule',
+                  id: cellule.id,
+                  titre: 'Historique, ${cellule.nom}',
+                ),
+          ),
+          const TitreSectionMaquette(titre: 'Membres'),
           if (membres.isEmpty)
-            const EtatVideEsc(message: 'Aucun membre dans cette cellule.')
+            const EtatVideMaquette(message: 'Aucun membre')
           else
-            for (var i = 0; i < membres.length; i++)
-              LigneMembreEsc(
-                membre: membres[i],
-                separateur: i < membres.length - 1,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => MemberDetailScreen(member: membres[i]),
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
+            ListeMaquette(
+              enfants: [
+                for (var i = 0; i < membres.length; i++)
+                  LigneMembreEsc(
+                    membre: membres[i],
+                    separateur: i < membres.length - 1,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder:
+                              (_) => MemberDetailScreen(member: membres[i]),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+        ],
       ),
     );
   }
 }
 
-/// Écran Familles et Cellules poussé, compatibilité des anciens
-/// appels. [ongletUnique] 0 Familles, 1 Cellules.
-/// [masquerCreation] cache le plus de création.
+/// Écran Familles et Cellules poussé, compatibilité anciens appels.
 class FamillesScreen extends StatefulWidget {
   final bool masquerCreation;
   final int? ongletUnique;
@@ -787,11 +941,12 @@ class _FamillesScreenState extends State<FamillesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
     final cellules = widget.ongletUnique == 1;
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: PaletteEsc.blanc,
+        backgroundColor: PaletteEsc.surface,
         appBar:
             widget.masquerCreation
                 ? null
@@ -800,6 +955,38 @@ class _FamillesScreenState extends State<FamillesScreen> {
                   leadingWidth: 84,
                   leading: const RetourMotMaquette(),
                   title: Text(cellules ? 'Cellules' : 'Familles'),
+                  actions: [
+                    if (!state.lectureSeule)
+                      FutureBuilder<DonneesMembres>(
+                        future: _future,
+                        builder:
+                            (context, snapshot) => Padding(
+                              padding: const EdgeInsets.only(right: 14),
+                              child: BoutonCreationEnteteMaquette(
+                                libelleCourt: cellules ? 'Cellule' : 'Famille',
+                                tooltip:
+                                    cellules
+                                        ? 'Nouvelle cellule'
+                                        : 'Nouvelle famille',
+                                onPressed:
+                                    snapshot.hasData
+                                        ? () =>
+                                            cellules
+                                                ? creerCelluleMaquette(
+                                                  context,
+                                                  snapshot.data!.membres,
+                                                  _rafraichir,
+                                                )
+                                                : creerFamilleOuTribuMaquette(
+                                                  context,
+                                                  snapshot.data!.membres,
+                                                  _rafraichir,
+                                                )
+                                        : null,
+                              ),
+                            ),
+                      ),
+                  ],
                 ),
         body: FutureBuilder<DonneesMembres>(
           future: _future,

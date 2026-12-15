@@ -132,7 +132,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
-    audit: "famille",
+    audit: "famille", auditAvantApres: true,
     searchColumn: "nom",
     validate: async (db2, churchId, data) => {
       if (data.chef_famille_id && !(await memberInChurch(db2, churchId, data.chef_famille_id as string))) {
@@ -233,7 +233,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
-    audit: "departement",
+    audit: "departement", auditAvantApres: true,
     searchColumn: "nom",
     validate: async (db2, churchId, data) => {
       if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
@@ -321,7 +321,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
-    audit: "cellule",
+    audit: "cellule", auditAvantApres: true,
     searchColumn: "nom",
     validate: async (db2, churchId, data) => {
       if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
@@ -424,7 +424,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
     base: "/tribus", table: "tribus",
     columns: ["nom", "responsable_member_id"],
     createSchema: z.object({ nom: z.string().min(2).max(120), responsable_member_id: uuid.optional() }),
-    readRoles: READ_ALL, writeRoles: WRITE_STD, audit: "tribu", searchColumn: "nom",
+    readRoles: READ_ALL, writeRoles: WRITE_STD, audit: "tribu", auditAvantApres: true, searchColumn: "nom",
     validate: async (db2, churchId, data) => {
       if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
         return "Le responsable n'appartient pas à votre église.";
