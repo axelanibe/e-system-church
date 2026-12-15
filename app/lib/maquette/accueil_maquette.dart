@@ -221,7 +221,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       if (culte?.date != null)
         _pastilleCulte('calendar', formatDateSeule(culte!.date)),
       if ((culte?.lieu ?? '').trim().isNotEmpty)
-        _pastilleCulte('map', culte!.lieu!.trim()),
+        _pastilleCulte('map-pin', culte!.lieu!.trim()),
       if (culte != null) _pastilleCulte('users', 'Présences ouvertes'),
     ];
     return Material(
@@ -320,9 +320,12 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
         children: [
           IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.blanc),
           const SizedBox(width: 6),
-          Flexible(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 250),
             child: Text(
               texte,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: MaquetteTokens.texte(
                 taille: 13,
                 poids: FontWeight.w600,

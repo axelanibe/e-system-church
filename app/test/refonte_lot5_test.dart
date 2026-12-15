@@ -368,7 +368,8 @@ void main() {
         _EtatLot5(api, eglise: _mere),
         hauteur: 4200,
       );
-      expect(find.text('Rechercher'), findsNothing);
+      // Recherche globale unique, au Menu.
+      expect(find.text('Rechercher'), findsOneWidget);
       expect(find.text('Menu'), findsOneWidget);
       expect(find.text('Mon église'), findsNothing);
       expect(find.text('Gouvernance'), findsOneWidget);
@@ -424,7 +425,8 @@ void main() {
         const Scaffold(body: MaquetteMenu()),
         _EtatLot5(api, eglise: _mere),
       );
-      expect(find.text('Rechercher'), findsNothing);
+      // Une seule recherche, aucune double.
+      expect(find.text('Rechercher'), findsOneWidget);
       expect(find.text('Raccourcis'), findsNothing);
       expect(find.text('Gouvernance'), findsWidgets);
       expect(find.text('Voir tout (4)'), findsNothing);
