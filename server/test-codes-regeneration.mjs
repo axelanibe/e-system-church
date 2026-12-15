@@ -136,6 +136,24 @@ async function main() {
     const codeTutelleInitial = mere.church.code;
     const codeFideleInitial = mere.church.code_fidele;
     verifier('inscription église mère (codes initiaux)', Boolean(codeTutelleInitial) && Boolean(codeFideleInitial), mere.texte ?? '');
+    verifier(
+      'code fidèle aléatoire non dérivé, lot 1',
+      /^ESC-F-[A-Z][A-Z0-9]{5}$/.test(codeFideleInitial ?? '') &&
+        codeFideleInitial !== `ESC-F-${codeTutelleInitial.replace(/[^0-9]/g, '')}`,
+      codeFideleInitial ?? '',
+    );
+    const inscriptionDerive = await appel('POST', '/auth/inscription-par-code', null, {
+      nom_prenom: 'Code Derive Refuse',
+      email: 'code-derive-refuse@example.com',
+      telephone: '+2250700000009',
+      mot_de_passe: 'Test1234!',
+      code_eglise: `ESC-F-${codeTutelleInitial.replace(/[^0-9]/g, '')}`,
+    });
+    verifier(
+      'code fidèle dérivé refusé, lot 1',
+      inscriptionDerive.statut !== 201,
+      inscriptionDerive.texte,
+    );
 
     const autre = await inscrireEglise('Autre église Regen', 'admin-autre-regen@example.com');
     const jetonAutreAdmin = autre.token;

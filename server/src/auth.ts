@@ -280,15 +280,35 @@ export function generateChurchCode(): string {
 }
 
 /**
- * Code fidèle dérivé du code de tutelle, ex. ESC-0411 → ESC-F-0411 :
- * les membres l'utilisent pour s'inscrire dans cette église. Le code
- * fidèle ne se régénère jamais : il suit la racine du code de tutelle,
- * et l'inscription accepte le code enregistré comme le dérivé.
- * Les anciens codes fidèles (ex. ESC-F-K7M2QX) restent valides : la
- * recherche se fait par valeur exacte, sans validation de format.
+ * Code fidèle aléatoire indépendant, ex. ESC-F-K7M2QX : les membres
+ * l'utilisent pour s'inscrire dans cette église. Jamais dérivé du code
+ * de tutelle, jamais exposé publiquement. Six caractères sans ambiguïté
+ * visuelle, au moins une lettre. Unicité vérifiée avant insertion.
  */
-export function codeFideleDerive(code: string): string {
-  return `ESC-F-${code.replace(/[^0-9]/g, "")}`;
+const ALPHABET_CODE_FIDELE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export function generateCodeFidele(): string {
+  for (;;) {
+    let suffixe = "";
+    for (let i = 0; i < 6; i++) {
+      suffixe += ALPHABET_CODE_FIDELE[randomInt(ALPHABET_CODE_FIDELE.length)];
+    }
+    if (/[A-Z]/.test(suffixe)) return `ESC-F-${suffixe}`;
+  }
+}
+
+/** Tire un code fidèle libre, unique entre les deux colonnes codes. */
+export async function tirerCodeFideleLibre(
+  requete: (sql: string, params: unknown[]) => Promise<{ rowCount: number | null }>,
+): Promise<string> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const candidat = generateCodeFidele();
+    const clash = await requete(
+      `SELECT 1 FROM churches WHERE upper(code) = $1 OR upper(code_fidele) = $1`,
+      [candidat],
+    );
+    if (clash.rowCount === 0) return candidat;
+  }
+  throw new Error("Impossible de générer un code fidèle unique.");
 }
 
 /**
@@ -655,12 +675,10 @@ export async function registerChurch(
       if (clash.rowCount === 0) break;
       if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
     }
-    // Le code fidèle est dérivé du code de tutelle (ESC-F- + les
-    // chiffres du code) : pas de tirage aléatoire, et l'unicité est
-    // déjà garantie — le suffixe est celui du code de tutelle, vérifié
-    // unique entre les deux colonnes `code` et `code_fidele` juste
-    // avant l'insertion (la boucle ci-dessus).
-    const codeFidele = codeFideleDerive(code);
+    // Code fidèle aléatoire indépendant, jamais dérivé du tutelle.
+    const codeFidele = await tirerCodeFideleLibre((sql, params) =>
+      client.query(sql, params),
+    );
 
     // Inscription libre : l'église naît ACTIVE. Le parent n'est rattaché
     // qu'après acceptation de la demande (voir rattachements.ts).
@@ -959,11 +977,8 @@ export async function inscriptionMembreParCode(
   try {
     await client.query("BEGIN");
 
-    // Le code fidèle enregistré est accepté, comme le code dérivé
-    // du code de tutelle (`ESC-F-` + les chiffres du code) : les
-    // églises créées avant la dérivation gardent leur code enregistré,
-    // les nouvelles n'ont que le dérivé. `regexp_replace` retire tout
-    // ce qui n'est pas un chiffre du code de tutelle (ESC-9694 → 9694).
+    // Seul le code fidèle enregistré, aléatoire, est accepté.
+    // Aucun code dérivé du tutelle ne passe, lot 1 sécurité.
     let invitation: { church_id: string; type_groupe: string; groupe_id: string | null; nom_groupe: string } | null = null;
     if (invitationNorm) {
       const inv = await client.query(
@@ -989,7 +1004,7 @@ export async function inscriptionMembreParCode(
           `SELECT id, code, code_fidele, name, parent_church_id, status,
                   logo_url, couleur_principale, devise, fuseau_horaire,
                   description, horaires_cultes
-             FROM churches WHERE (upper(code_fidele) = $1 OR upper('ESC-F-' || regexp_replace(code, '[^0-9]', '', 'g')) = $1) AND status = 'active'`,
+             FROM churches WHERE upper(code_fidele) = $1 AND status = 'active'`,
           [codeNorm],
         );
     const church = churchRows[0];

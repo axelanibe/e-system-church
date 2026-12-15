@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, codeFideleDerive, generateChurchCode } from "../auth.js";
+import { auditLog, generateChurchCode, tirerCodeFideleLibre } from "../auth.js";
 import { dbError, estAnnexe, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
 
@@ -101,12 +101,9 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           if (clash.rowCount === 0) break;
           if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
         }
-        // Le code fidèle est dérivé du code de tutelle (ESC-F- + les
-        // chiffres du code) : pas de tirage aléatoire, et l'unicité est
-        // déjà garantie — le suffixe est celui du code de tutelle, vérifié
-        // unique entre les deux colonnes `code` et `code_fidele` juste
-        // avant l'insertion (la boucle ci-dessus).
-        const codeFidele = codeFideleDerive(code);
+        const codeFidele = await tirerCodeFideleLibre((sql, params) =>
+          client.query(sql, params),
+        );
 
         const { rows } = await client.query(
           `INSERT INTO churches (code, code_fidele, name, city, phone, email, parent_church_id, status)

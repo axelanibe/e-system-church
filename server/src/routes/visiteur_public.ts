@@ -24,7 +24,6 @@ async function egliseParCode(db: Pool, codeBrut: string) {
   const { rows } = await db.query<{
     id: string;
     code: string;
-    code_fidele: string;
     nom: string;
     nom_temple: string | null;
     temple_reduit: string | null;
@@ -34,11 +33,11 @@ async function egliseParCode(db: Pool, codeBrut: string) {
     country: string | null;
     logo_url: string | null;
   }>(
-    `SELECT id, code, code_fidele, name AS nom, nom_temple,
+    `SELECT id, code, name AS nom, nom_temple,
             temple_reduit, city AS ville, commune, pays, country, logo_url
        FROM churches
       WHERE status = 'active'
-        AND (upper(code) = $1 OR upper(code_fidele) = $1)
+        AND upper(code) = $1
       LIMIT 1`,
     [code],
   );
@@ -86,7 +85,6 @@ export function registerVisiteurPublicRoutes(
         eglise: {
           id: eglise.id,
           code: eglise.code,
-          code_fidele: eglise.code_fidele,
           nom: eglise.nom_temple || eglise.nom,
           nom_complet: eglise.nom,
           temple_reduit: eglise.temple_reduit,

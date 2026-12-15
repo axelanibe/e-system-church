@@ -9,6 +9,7 @@
 class IdentiteInstitutionnelle {
   final String egliseId;
   final String egliseCode;
+  final String? egliseCodeFidele;
   final String egliseNom;
   final bool estAnnexe;
   final EgliseMereIdentite? mere;
@@ -43,6 +44,7 @@ class IdentiteInstitutionnelle {
   const IdentiteInstitutionnelle({
     required this.egliseId,
     required this.egliseCode,
+    this.egliseCodeFidele,
     required this.egliseNom,
     this.estAnnexe = false,
     this.mere,
@@ -79,6 +81,7 @@ class IdentiteInstitutionnelle {
       IdentiteInstitutionnelle(
         egliseId: json['eglise_id'] as String,
         egliseCode: json['eglise_code'] as String,
+        egliseCodeFidele: json['eglise_code_fidele'] as String?,
         egliseNom: json['eglise_nom'] as String,
         estAnnexe: json['est_annexe'] as bool? ?? false,
         mere: json['mere'] == null
@@ -121,6 +124,7 @@ class IdentiteInstitutionnelle {
   Map<String, dynamic> toJson() => {
         'eglise_id': egliseId,
         'eglise_code': egliseCode,
+        'eglise_code_fidele': egliseCodeFidele,
         'eglise_nom': egliseNom,
         'est_annexe': estAnnexe,
         'mere': mere?.toJson(),

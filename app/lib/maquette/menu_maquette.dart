@@ -53,7 +53,7 @@ class MaquetteMenu extends StatelessWidget {
   Widget _carteCode(BuildContext context, Church? church) {
     final nom = church?.nomAffiche ?? 'e-System Church';
     final code = church?.code ?? '';
-    final codeFidele = church?.codeFidele ?? church?.codeFideleDerive ?? '';
+    final codeFidele = church?.codeFidele ?? '';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       child: Material(

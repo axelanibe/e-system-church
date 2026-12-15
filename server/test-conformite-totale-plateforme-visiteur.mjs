@@ -267,6 +267,22 @@ try {
     "visiteur sans données internes",
     !("membres" in visiteur.j) && !("finances" in visiteur.j),
   );
+  check(
+    "visiteur sans code fidèle, lot 1",
+    !JSON.stringify(visiteur.j).includes("code_fidele") &&
+      !JSON.stringify(visiteur.j).includes(eglise.code_fidele),
+    JSON.stringify(visiteur.j),
+  );
+  const visiteurParFidele = await appel(
+    "GET",
+    `/public/eglises/${eglise.code_fidele}`,
+    null,
+  );
+  check(
+    "visiteur par code fidèle refusé, lot 1",
+    visiteurParFidele.status === 404,
+    JSON.stringify(visiteurParFidele.j),
+  );
   const audioMembres = await appel(
     "GET",
     `/public/eglises/${eglise.code}/enseignements/${enseignementMembres.id}/audio`,
