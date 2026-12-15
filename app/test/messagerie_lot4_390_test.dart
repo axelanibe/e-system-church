@@ -24,9 +24,9 @@ import 'faux_donnees.dart';
 /// conversation avatar rayon 18, bulles rayon 16, saisie rayon 24,
 /// boutons touche 44 icône 22, retour en mot sans chevron.
 /// Blocage et signalement gardent les fonctions serveur e-System.
-/// Captures de comparaison dans test/goldens, sans assertion
-/// golden, l'horodatage réel des messages changerait à chaque
-/// exécution.
+/// Captures de comparaison dans test/goldens, assertion golden.
+/// Lot 3, polices réelles chargées par flutter_test_config,
+/// tolérance raster du comparateur pour l'horodatage.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -129,6 +129,10 @@ void main() {
       expect(taille.height, 44, reason: tooltip);
     }
     expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/messagerie_liste_390.png'),
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 300));
   });
@@ -189,6 +193,10 @@ void main() {
     final bordure = champ.decoration!.enabledBorder! as OutlineInputBorder;
     expect(bordure.borderRadius, BorderRadius.circular(24));
     expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/messagerie_conversation_390.png'),
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 300));
   });
@@ -238,6 +246,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Koffi Yao est débloqué.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/messagerie_blocage_390.png'),
+    );
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 300));
