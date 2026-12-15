@@ -16,7 +16,6 @@ import 'package:esystem_church/screens/membres_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
-import 'package:esystem_church/widgets/lot4_esc.dart';
 import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -273,31 +272,19 @@ void main() {
     tester,
   ) async {
     await _ouvrir(tester, const FinancesScreen(sectionInitiale: 1));
-    expect(find.text('Solde de caisse'), findsOneWidget);
+    expect(find.text('Solde'), findsOneWidget);
     expect(find.text('Comptes'), findsOneWidget);
-    final cartes = tester.widgetList<Material>(
-      find.descendant(
-        of: find.byType(ChiffresEsc),
-        matching: find.byType(Material),
-      ),
-    );
-    expect(cartes, isNotEmpty);
-    for (final carte in cartes) {
-      expect(carte.borderRadius, BorderRadius.circular(16));
-    }
-    final lignes = tester.widgetList<Material>(
-      find.descendant(
-        of: find.byType(LigneValeurEsc),
-        matching: find.byType(Material),
-      ),
-    );
-    expect(lignes, isNotEmpty);
-    for (final ligne in lignes) {
-      expect(ligne.borderRadius, BorderRadius.circular(16));
-    }
+    expect(find.text('Dîmes'), findsOneWidget);
+    expect(find.text('Charges et social'), findsOneWidget);
+    expect(find.text('Qui gère'), findsOneWidget);
     await tester.tap(find.text('Rapports'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(
+      find.text('Dépôt SYCEBNL'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
     expect(find.text('Registres SYCEBNL'), findsOneWidget);
     expect(tester.takeException(), isNull);

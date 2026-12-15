@@ -5269,6 +5269,7 @@ class FauxApiService implements ApiService {
     String? note,
     String? dateContribution,
     String? lieuCollecte,
+    String? lieuCollecteId,
   }) async {
     await _latence();
     _requireAuth();
@@ -5285,6 +5286,9 @@ class FauxApiService implements ApiService {
       membreNom: membre?.fullName,
       membreMatricule: membre?.matricule,
       createdAt: DateTime.now(),
+      dateContribution: dateContribution,
+      lieuCollecte: lieuCollecte,
+      lieuCollecteId: lieuCollecteId,
       egliseNom: _church.name,
       egliseCode: _church.code,
     );
@@ -9249,8 +9253,7 @@ class FauxApiService implements ApiService {
     final visiteur = Visiteur(
       id: _nextId('visiteur'),
       nom: nom,
-      dateVenue:
-          dateVenue ?? DateTime.now().toIso8601String().substring(0, 10),
+      dateVenue: dateVenue ?? DateTime.now().toIso8601String().substring(0, 10),
       telephone: telephone,
       email: email,
       moyenContact: moyenContact,

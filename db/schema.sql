@@ -216,7 +216,6 @@ CREATE INDEX idx_link_requests_member ON member_link_requests (member_id);
 -- ---------------------------------------------------------------------------
 -- Finances : dîmes, offrandes, dons, dépenses (par église, jamais globales)
 -- ---------------------------------------------------------------------------
-CREATE TYPE payment_method AS ENUM ('wave', 'orange_money', 'mtn_momo', 'especes', 'virement');
 CREATE TYPE contribution_status AS ENUM ('en_attente', 'confirme', 'annule');
 
 CREATE TABLE contributions (
@@ -230,7 +229,9 @@ CREATE TABLE contributions (
                    CONSTRAINT contributions_type_check
                    CHECK (type IN ('dime', 'offrande', 'don', 'depense', 'cotisation')),
     amount_fcfa    INT NOT NULL CHECK (amount_fcfa > 0),
-    payment_method payment_method NOT NULL,
+    payment_method TEXT NOT NULL
+                   CONSTRAINT contributions_payment_method_check
+                   CHECK (payment_method IN ('wave', 'orange_money', 'mtn_momo', 'especes', 'virement', 'cheque', 'en_nature', 'mobile_money')),
     payment_ref    TEXT,                           -- référence Wave / Orange / MTN
     status         contribution_status NOT NULL DEFAULT 'en_attente',
     received_by    UUID REFERENCES users (id) ON DELETE SET NULL,

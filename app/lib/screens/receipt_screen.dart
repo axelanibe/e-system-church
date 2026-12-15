@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
+
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -10,6 +12,8 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../widgets/en_tete_esc.dart';
 
 /// Reçu d'une contribution (`GET /contributions/:id`) : détail complet,
 /// avec confirmation par le pasteur seul et annulation (admin ou
@@ -37,10 +41,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   Future<void> _setStatus(String status, bool estDepense) async {
     setState(() => _working = true);
     try {
-      final updated = await context
-          .read<AppState>()
-          .api
-          .setContributionStatus(widget.contributionId, status);
+      final updated = await context.read<AppState>().api.setContributionStatus(
+        widget.contributionId,
+        status,
+      );
       if (!mounted) return;
       showSuccess(
         context,
@@ -59,8 +63,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   /// Télécharge le reçu numéroté en PDF (contribution confirmée).
   Future<void> _partagerRecu(Contribution c) async {
     try {
-      final bytes =
-          await context.read<AppState>().api.telechargerRecuPdf(c.id);
+      final bytes = await context.read<AppState>().api.telechargerRecuPdf(c.id);
       final nom = 'recu-${c.recuNumero ?? c.id}.pdf';
       await SharePlus.instance.share(
         ShareParams(
@@ -74,40 +77,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     } catch (e) {
       if (mounted) showApiError(context, e);
     }
-  }
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'confirme':
-        return PaletteEsc.texte;
-      case 'en_attente':
-        return PaletteEsc.texteSecondaire;
-      case 'annule':
-        return PaletteEsc.rouge;
-      default:
-        return PaletteEsc.texteSecondaire;
-    }
-  }
-
-  Widget _row(BuildContext context, String label, String? value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ),
-          Expanded(
-            child: Text(value ?? '—',
-                style: Theme.of(context).textTheme.bodyMedium),
-          ),
-        ],
-      ),
-    );
   }
 
   /// Lot 8 : corriger une erreur de contribution, motif obligatoire.
@@ -150,6 +119,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             'mtn_momo': 'MTN Mobile Money',
             'especes': 'Espèces',
             'virement': 'Virement',
+            'cheque': 'Chèque',
+            'en_nature': 'En nature',
+            'mobile_money': 'Mobile money',
           },
         ),
         ChampCorrection(
@@ -161,9 +133,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       ],
     );
     if (fait && mounted) {
-      setState(
-        () => _future = context.read<AppState>().api.getReceipt(c.id),
-      );
+      setState(() => _future = context.read<AppState>().api.getReceipt(c.id));
     }
   }
 
@@ -173,11 +143,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       entite: EntiteCorrection.contribution,
       id: c.id,
       titre: 'Supprimer la contribution',
-      message: c.status == 'confirme'
-          ? 'Annuler cette contribution confirmée ? Le reçu '
-              '${c.recuNumero ?? ''} reste dans l’historique et la '
-              'caisse est corrigée.'
-          : 'Supprimer définitivement cette contribution ?',
+      message:
+          c.status == 'confirme'
+              ? 'Annuler cette contribution confirmée ? Le reçu '
+                  '${c.recuNumero ?? ''} reste dans l’historique et la '
+                  'caisse est corrigée.'
+              : 'Supprimer définitivement cette contribution ?',
     );
     if (fait && mounted) Navigator.of(context).pop(true);
   }
@@ -185,12 +156,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-
     return FutureBuilder<Contribution>(
       future: _future,
       builder: (context, snapshot) {
         final c = snapshot.data;
         return Scaffold(
+          backgroundColor: PaletteEsc.surface,
           appBar: AppBarMaquette(
             title: const Text('Reçu'),
             actions: [
@@ -201,11 +172,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     minWidth: 44,
                     minHeight: 44,
                   ),
-                  icon: const Icon(Icons.more_vert, size: 22),
+                  icon: const Icon(Icons.more_horiz, size: 22),
                   onSelected: (choix) async {
                     if (choix == choixCorrigerErreur) await _corriger(c);
-                    if (choix == choixHistoriqueCorrection &&
-                        context.mounted) {
+                    if (choix == choixHistoriqueCorrection && context.mounted) {
                       await ouvrirHistoriqueCorrection(
                         context,
                         entite: EntiteCorrection.contribution,
@@ -217,8 +187,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       await _supprimer(c);
                     }
                   },
-                  itemBuilder: (_) =>
-                      itemsCorrectionMenu(admin: state.isAdmin),
+                  itemBuilder: (_) => itemsCorrectionMenu(admin: state.isAdmin),
                 ),
             ],
           ),
@@ -230,133 +199,100 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               if (snapshot.hasError) {
                 return AppError(
                   message: snapshot.error.toString(),
-                  onRetry: () => setState(
-                    () => _future = context
-                        .read<AppState>()
-                        .api
-                        .getReceipt(widget.contributionId),
-                  ),
+                  onRetry:
+                      () => setState(
+                        () =>
+                            _future = context.read<AppState>().api.getReceipt(
+                              widget.contributionId,
+                            ),
+                      ),
                 );
               }
               final c = snapshot.data!;
-              return SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Card(
-                      color:
-                          PaletteEsc.surface,
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            Text(
-                              c.egliseNom ?? 'e-System Church',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                              textAlign: TextAlign.center,
-                            ),
-                            if (c.egliseCode != null)
-                              Text('Code : ${c.egliseCode}'),
-                            const SizedBox(height: 12),
-                            Text(
-                              formatFcfa(c.amountFcfa),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            Text(c.typeLabel),
-                            const SizedBox(height: 8),
-                            StatusChip(
-                              label: c.statusLabel,
-                              color: _statusColor(c.status),
-                            ),
-                          ],
+              final lignes =
+                  <(String, String?)>[
+                        ('Église', c.egliseNom),
+                        ('Code', c.egliseCode),
+                        ('Type', c.typeLabel),
+                        ('Montant', formatMontant(c.amountFcfa, state.devise)),
+                        ('Statut', c.statusLabel),
+                        ('Membre', c.membreNom),
+                        ('Matricule', c.membreMatricule),
+                        ('Moyen', c.paymentLabel),
+                        ('Lieu', c.lieuLabel.isEmpty ? null : c.lieuLabel),
+                        ('Référence', c.paymentRef),
+                        ('Reçu', c.recuNumero),
+                        ('Date', formatDateTime(c.dateAffichee)),
+                        ('Note', c.note),
+                      ]
+                      .where((ligne) => (ligne.$2 ?? '').trim().isNotEmpty)
+                      .toList();
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
+                children: [
+                  ListeMaquette(
+                    enfants: [
+                      for (var i = 0; i < lignes.length; i++)
+                        LigneMaquette(
+                          titre: lignes[i].$1,
+                          valeur: lignes[i].$2,
+                          separateur: i < lignes.length - 1,
                         ),
-                      ),
-                    ),
+                    ],
+                  ),
+                  if (c.status == 'confirme') ...[
                     const SizedBox(height: 16),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            _row(context, 'Moyen', c.paymentLabel),
-                            _row(context, 'Référence', c.paymentRef),
-                            _row(context, 'Reçu', c.recuNumero),
-                            _row(context, 'Membre',
-                                c.membreNom == null
-                                    ? null
-                                    : (c.membreMatricule == null ||
-                                            c.membreMatricule!.isEmpty)
-                                        ? c.membreNom
-                                        : '${c.membreNom} (${c.membreMatricule})'),
-                            _row(context, 'Note', c.note),
-                            _row(context, 'Date',
-                                formatDateTime(c.createdAt)),
-                          ],
+                    BoutonPrincipalBas(
+                      label: 'Partager le reçu',
+                      onPressed: _working ? null : () => _partagerRecu(c),
+                    ),
+                  ],
+                  if (c.status == 'en_attente' && state.canManageFinances) ...[
+                    const SizedBox(height: 16),
+                    if (state.isAdmin)
+                      BoutonPrincipalBas(
+                        label:
+                            c.type == 'depense'
+                                ? 'Confirmer la dépense'
+                                : 'Confirmer la contribution',
+                        onPressed:
+                            _working
+                                ? null
+                                : () =>
+                                    _setStatus('confirme', c.type == 'depense'),
+                      ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap:
+                            _working
+                                ? null
+                                : () =>
+                                    _setStatus('annule', c.type == 'depense'),
+                        child: SizedBox(
+                          height: 52,
+                          child: Center(
+                            child: Text(
+                              c.type == 'depense'
+                                  ? 'Annuler la dépense'
+                                  : 'Annuler la contribution',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: PaletteEsc.rouge,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    if (c.status == 'confirme') ...[
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: _working
-                            ? null
-                            : () => _partagerRecu(c),
-                        icon: const Icon(Icons.share_outlined),
-                        label: const Text('Partager le reçu (PDF)'),
-                      ),
-                    ],
-                    if (c.status == 'en_attente' &&
-                        !state.canManageFinances) ...[
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Seul le pasteur confirme une contribution.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (c.status == 'en_attente' &&
-                        state.canManageFinances) ...[
-                      const SizedBox(height: 24),
-                      // Seul le pasteur (admin de l'église) confirme :
-                      // le trésorier enregistre, il ne confirme pas
-                      // (le serveur refuse sa confirmation, 403).
-                      if (state.isAdmin)
-                        FilledButton.icon(
-                          onPressed: _working
-                              ? null
-                              : () => _setStatus(
-                                  'confirme', c.type == 'depense'),
-                          icon: const Icon(Icons.check),
-                          label: Text(c.type == 'depense'
-                              ? 'Confirmer la dépense'
-                              : 'Confirmer la contribution'),
-                        ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _working
-                            ? null
-                            : () =>
-                                _setStatus('annule', c.type == 'depense'),
-                        icon: const Icon(Icons.close),
-                        label: Text(c.type == 'depense'
-                            ? 'Annuler la dépense'
-                            : 'Annuler la contribution'),
-                      ),
-                    ],
                   ],
-                ),
-              ),
-            ),
-          );
+                ],
+              );
             },
           ),
         );

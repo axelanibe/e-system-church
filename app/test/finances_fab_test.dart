@@ -53,8 +53,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Type'), findsOneWidget);
     expect(find.text('Mois / Année'), findsOneWidget);
-    expect(find.textContaining('Contributions ·'), findsOneWidget);
-    expect(find.byTooltip('Ajouter'), findsOneWidget);
+    expect(find.text('Contributions'), findsOneWidget);
+    expect(find.text('Écritures'), findsOneWidget);
+    expect(find.byTooltip('Enregistrer une contribution'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
     await tester.tap(find.text('Type'));
     await tester.pump(const Duration(milliseconds: 500));

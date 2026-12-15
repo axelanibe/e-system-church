@@ -307,8 +307,6 @@ class QuiGereMaquette extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          const EtatVideMaquette(message: 'Personne nommée'),
         ] else
           ListeMaquette(
             bas: 0,

@@ -201,7 +201,7 @@ void main() {
       tester,
       const Scaffold(body: FinancesScreen()),
       _Etat(api),
-      hauteur: 1600,
+      hauteur: 3600,
     );
     for (final porte in [
       'Rapport financier',

@@ -1058,6 +1058,7 @@ abstract class ApiService {
     String? note,
     String? dateContribution,
     String? lieuCollecte,
+    String? lieuCollecteId,
   });
 
   Future<Contribution> setContributionStatus(String id, String status);

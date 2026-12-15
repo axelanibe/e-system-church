@@ -1,43 +1,46 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/contribution.dart';
+import '../models/corrections.dart';
 import '../models/finances.dart';
+import '../models/us_restantes.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
+import '../utils/sycebnl_excel.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/finances_periode_maquette.dart';
+import '../maquette/membres_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/correction_erreur.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
-import '../widgets/vitrine_esc.dart';
+import 'abonnement_screen.dart';
 import 'contribution_form_screen.dart';
 import 'fonctions_replacees_screen.dart';
 import 'finances_complement_screen.dart';
 import 'nouvelle_depense_screen.dart';
 import 'receipt_screen.dart';
+import 'recus_screen.dart';
 import 'sycebnl_screen.dart';
 
-/// Finances unifiées, lot 4. Un seul onglet, cinq sections,
-/// Vue d'ensemble, Cotisations, Caisse, Dépenses, Comptabilité
-/// SYCEBNL. Les quatre anciens écrans finances sont fusionnés,
-/// chaque fonction une seule fois, doublons retirés. Plus gris
-/// en haut à droite selon la section, trois points pour les
-/// actions secondaires. Annexe, ses finances propres. Mère,
-/// les siennes, le détail des annexes reste à son lot.
-/// Lecture seule, aucune écriture. Le rôle membre simple n'a
-/// pas accès à cet écran.
+/// Finances, maquette. Historique, Caisse, Dépenses, Rapports.
+/// Entête plus, enregistrer, imprimer. Qui gère réel.
+/// Serveur branché dessous, aucun montant inventé.
 class FinancesScreen extends StatefulWidget {
-  final int sectionInitiale;
+  final int? sectionInitiale;
   final bool afficheRetour;
 
   const FinancesScreen({
     super.key,
-    this.sectionInitiale = 3,
+    this.sectionInitiale,
     this.afficheRetour = false,
   });
 
@@ -46,6 +49,7 @@ class FinancesScreen extends StatefulWidget {
 }
 
 class _FinancesScreenState extends State<FinancesScreen> {
+  static int? _derniereSection;
   late int _section;
 
   final ValueNotifier<int> _signalCaisse = ValueNotifier(0);
@@ -56,7 +60,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   @override
   void initState() {
     super.initState();
-    _section = widget.sectionInitiale.clamp(0, 3);
+    _section = (widget.sectionInitiale ?? _derniereSection ?? 3).clamp(0, 3);
   }
 
   @override
@@ -78,14 +82,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
       ),
     );
     if (cree != null && mounted) {
-      showSuccess(
-        context,
-        cree == 'depense'
-            ? 'Dépense enregistrée (en attente).'
-            : type == 'cotisation'
-            ? 'Cotisation enregistrée (en attente).'
-            : 'Contribution enregistrée (en attente).',
-      );
+      showSuccess(context, '${Contribution.labelForType(cree)} enregistré');
+      setState(() {
+        _section = 0;
+        _derniereSection = 0;
+      });
       _rafraichirSections();
     }
   }
@@ -113,52 +114,113 @@ class _FinancesScreenState extends State<FinancesScreen> {
     return switch (_section) {
       1 => 'Nouveau mouvement',
       2 => 'Nouvelle dépense',
-      _ => 'Ajouter',
+      _ => 'Enregistrer une contribution',
     };
   }
 
-  Future<void> _ouvrirPoints() async {
+  Future<void> _enregistrerEntete() async {
+    _rafraichirSections();
+    if (mounted) showSuccess(context, 'Enregistré');
+  }
+
+  Future<void> _partagerPdf(
+    Future<dynamic> Function() charger,
+    String nom,
+    String sujet,
+  ) async {
+    try {
+      final bytes = await charger();
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(bytes, name: nom, mimeType: 'application/pdf'),
+          ],
+          subject: sujet,
+        ),
+      );
+      if (mounted) showSuccess(context, 'Export partagé.');
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _imprimer() async {
+    final api = context.read<AppState>().api;
+    final maintenant = DateTime.now();
+    final lignes =
+        _section == 3
+            ? const [
+              ('pdf', 'PDF, SYCEBNL', 'file-text'),
+              ('excel', 'Excel, SYCEBNL', 'table'),
+            ]
+            : const [
+              ('rapport', 'Rapport', 'file-text'),
+              ('historique', 'Historique', 'clock'),
+              ('recus', 'Reçus', 'receipt'),
+            ];
     final choix = await montrerFeuilleEsc<String>(
       context: context,
-      titre: 'Dépenses et budget',
-      builder: (sheetContext) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            LignePlateEsc(
-              icone: 'plus',
-              titre: 'Nouveau poste budgétaire',
-              onTap: () => Navigator.of(sheetContext).pop('poste'),
-            ),
-            LignePlateEsc(
-              icone: 'calendar-days',
-              titre: 'Nouveau budget annuel',
-              onTap: () => Navigator.of(sheetContext).pop('budget'),
-            ),
-            LignePlateEsc(
-              icone: 'calendar-clock',
-              titre: 'Budget mensuel',
-              onTap: () => Navigator.of(sheetContext).pop('mensuel'),
-            ),
-            LignePlateEsc(
-              icone: 'users',
-              titre: 'Budget mensuel de département',
-              separateur: false,
-              onTap: () => Navigator.of(sheetContext).pop('departement'),
-            ),
-          ],
-        );
-      },
+      titre: 'Imprimer',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < lignes.length; i++)
+                LigneMaquette(
+                  icone: lignes[i].$3,
+                  titre: lignes[i].$2,
+                  separateur: i < lignes.length - 1,
+                  onTap: () => Navigator.of(sheetContext).pop(lignes[i].$1),
+                ),
+            ],
+          ),
     );
     if (!mounted || choix == null) return;
-    final action = switch (choix) {
-      'poste' => 1,
-      'budget' => 2,
-      'mensuel' => 3,
-      _ => 4,
-    };
-    _signalDepenses.value = 0;
-    _signalDepenses.value = action;
+    switch (choix) {
+      case 'rapport':
+        setState(() {
+          _section = 3;
+          _derniereSection = 3;
+        });
+      case 'historique':
+        await _partagerPdf(
+          api.exporterFinancesDetailPdf,
+          'finances-historique.pdf',
+          'Historique des contributions',
+        );
+      case 'recus':
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const RecusScreen()));
+        if (mounted) _rafraichirSections();
+      case 'pdf':
+        await _partagerPdf(
+          () => api.exporterSycebnlPdf(etat: 'bilan', annee: maintenant.year),
+          'sycebnl-bilan-${maintenant.year}.pdf',
+          'Bilan SYCEBNL ${maintenant.year}',
+        );
+      case 'excel':
+        try {
+          final etats = await api.getDonneesSycebnl(annee: maintenant.year);
+          final bytes = construireClasseurSycebnl(etats);
+          await SharePlus.instance.share(
+            ShareParams(
+              files: [
+                XFile.fromData(
+                  Uint8List.fromList(bytes),
+                  name: 'sycebnl-${maintenant.year}.xlsx',
+                  mimeType:
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ),
+              ],
+              subject: 'États financiers SYCEBNL ${maintenant.year}',
+            ),
+          );
+          if (mounted) showSuccess(context, 'Export partagé.');
+        } catch (e) {
+          if (mounted) showApiError(context, e);
+        }
+    }
   }
 
   Widget _titreFinances(bool gestion) {
@@ -181,64 +243,29 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
           ),
         ),
-        if (gestion && _section == 2) ...[
-          const SizedBox(width: 8),
-          Tooltip(
-            message: 'Plus d’actions',
-            child: Semantics(
-              button: true,
-              label: 'Plus d’actions',
-              child: Material(
-                color: PaletteEsc.surface,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _ouvrirPoints,
-                  child: const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: IconeLucide(
-                        nom: 'more-horizontal',
-                        taille: 22,
-                        couleur: PaletteEsc.texte,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
         if (gestion) ...[
           const SizedBox(width: 8),
-          Tooltip(
-            message: _tooltipPlus,
-            child: Semantics(
-              button: true,
-              label: _tooltipPlus,
-              child: Material(
-                color: PaletteEsc.bleu,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _plus,
-                  child: const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: IconeLucide(
-                        nom: 'plus',
-                        taille: 24,
-                        couleur: PaletteEsc.blanc,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          BoutonIconeEnteteMaquette(
+            icone: 'plus',
+            tooltip: _tooltipPlus,
+            bleu: true,
+            onPressed: _plus,
           ),
         ],
+        const SizedBox(width: 8),
+        BoutonIconeEnteteMaquette(
+          icone: 'save',
+          tooltip: 'Enregistrer',
+          fondBlanc: true,
+          onPressed: _enregistrerEntete,
+        ),
+        const SizedBox(width: 8),
+        BoutonIconeEnteteMaquette(
+          icone: 'printer',
+          tooltip: 'Imprimer',
+          bleu: true,
+          onPressed: _imprimer,
+        ),
       ],
     );
   }
@@ -286,7 +313,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     'Rapports',
                   ],
                   index: _section,
-                  onChanged: (i) => setState(() => _section = i),
+                  onChanged:
+                      (i) => setState(() {
+                        _section = i;
+                        _derniereSection = i;
+                      }),
                 ),
               ],
             ),
@@ -329,12 +360,31 @@ class _DonneesVue {
   final _ChiffresVue chiffres;
   final ContributionPage page;
   final List<Contribution> toutes;
+  final List<Promesse> promesses;
 
   const _DonneesVue({
     required this.chiffres,
     required this.page,
     required this.toutes,
+    required this.promesses,
   });
+}
+
+class _EntreeHistorique {
+  final Contribution? contribution;
+  final Promesse? promesse;
+  final DateTime? date;
+
+  const _EntreeHistorique.contribution(Contribution c)
+    : contribution = c,
+      promesse = null,
+      date = null;
+
+  const _EntreeHistorique.promesse(Promesse p, this.date)
+    : contribution = null,
+      promesse = p;
+
+  DateTime? get dateAffichee => contribution?.dateAffichee ?? date;
 }
 
 /// Vue d'ensemble, lot 4. Quatre chiffres réels, cotisations du
@@ -390,6 +440,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
       api.getCaisseSolde(),
       api.getCaisseMouvements(),
       api.getContributions(type: _typeFilter, status: _statusFilter),
+      _promessesOuVide(api.getPromesses()),
     ]);
     final toutes = (results[0] as ContributionPage).contributions;
     var cotisationsMois = 0;
@@ -428,7 +479,16 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
       ),
       page: results[3] as ContributionPage,
       toutes: toutes,
+      promesses: results[4] as List<Promesse>,
     );
+  }
+
+  Future<List<Promesse>> _promessesOuVide(Future<List<Promesse>> appel) async {
+    try {
+      return await appel;
+    } catch (_) {
+      return const [];
+    }
   }
 
   static const _types = <String, String?>{
@@ -466,54 +526,49 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   String _dateLongue(DateTime? date) {
     if (date == null) return 'Sans date';
     final d = date.toLocal();
-    const jours = [
-      'Lundi',
-      'Mardi',
-      'Mercredi',
-      'Jeudi',
-      'Vendredi',
-      'Samedi',
-      'Dimanche',
-    ];
-    return '${jours[d.weekday - 1]} ${d.day} '
-        '${nomsMoisFr[d.month - 1].toLowerCase()}';
+    return '${d.day} ${nomsMoisFr[d.month - 1].toLowerCase()}';
   }
 
   String _iconeType(String type) {
     return switch (type) {
-      'dime' => 'hand-coins',
-      'offrande' => 'heart-handshake',
+      'dime' => 'coins',
+      'offrande' => 'hand',
       'don' => 'heart',
-      'engagement' => 'sparkles',
+      'engagement' => 'flag',
       'appel_fonds' => 'megaphone',
       'cotisation' => 'wallet',
-      'don_nature' => 'heart',
+      'don_nature' => 'briefcase',
       'depense' => 'trending-down',
       _ => 'wallet',
     };
   }
 
-  Widget _resume(String titre, int ecritures, String total) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+  Widget _ligneValeur(String libelle, String valeur, bool separateur) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(
+        border:
+            separateur
+                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+                : null,
+      ),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              '$titre · $ecritures',
+              libelle,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: PaletteEsc.texte,
+                fontSize: 14.5,
+                color: PaletteEsc.texteSecondaire,
               ),
             ),
           ),
           Text(
-            total,
+            valeur,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 15,
+              fontSize: 14.5,
               fontWeight: FontWeight.w700,
               color: PaletteEsc.texte,
             ),
@@ -523,10 +578,185 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     );
   }
 
-  List<Widget> _groupes(List<Contribution> affichees, String devise) {
-    final groupes = <String, List<Contribution>>{};
-    for (final c in affichees) {
-      groupes.putIfAbsent(_moisLibelle(c.createdAt), () => []).add(c);
+  Widget _resume(String titre, int ecritures, String total) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 5),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            titre,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
+            ),
+          ),
+          _ligneValeur('Écritures', '$ecritures', true),
+          _ligneValeur('Total', total, false),
+        ],
+      ),
+    );
+  }
+
+  Widget _resumeEngagement(int promis, int verse, int reste, String devise) {
+    final cartes = [('Promis', promis), ('Versé', verse), ('Reste', reste)];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          for (var i = 0; i < cartes.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatMontant(cartes[i].$2, devise),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      cartes[i].$1,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _boutonCorriger(VoidCallback onPressed) {
+    return Semantics(
+      button: true,
+      label: 'Corriger',
+      child: Material(
+        color: PaletteEsc.surface,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: const SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: IconeLucide(
+                nom: 'pencil',
+                taille: 21,
+                couleur: PaletteEsc.texte,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _corriger(Contribution c) async {
+    final fait = await ouvrirCorrectionErreur(
+      context,
+      entite: EntiteCorrection.contribution,
+      id: c.id,
+      titre: 'Corriger',
+      champs: [
+        ChampCorrection(
+          cle: 'type',
+          label: 'Type',
+          valeur: c.type,
+          choix: const {
+            'dime': 'Dîme',
+            'offrande': 'Offrande',
+            'don': 'Don',
+            'engagement': 'Engagement',
+            'appel_fonds': 'Appel de fonds',
+            'cotisation': 'Cotisation',
+            'don_nature': 'Don en nature',
+          },
+        ),
+        ChampCorrection(
+          cle: 'amount_fcfa',
+          label: 'Montant',
+          valeur: '${c.amountFcfa}',
+          nombre: true,
+        ),
+        ChampCorrection(
+          cle: 'payment_method',
+          label: 'Mode',
+          valeur: c.paymentMethod,
+          choix: const {
+            'especes': 'Espèces',
+            'wave': 'Wave',
+            'orange_money': 'Orange Money',
+            'mtn_momo': 'MTN MoMo',
+            'virement': 'Virement',
+          },
+        ),
+        ChampCorrection(
+          cle: 'date_contribution',
+          label: 'Date, AAAA-MM-JJ',
+          valeur:
+              c.dateContribution ??
+              (c.createdAt == null
+                  ? ''
+                  : '${c.createdAt!.year}-${c.createdAt!.month.toString().padLeft(2, '0')}-${c.createdAt!.day.toString().padLeft(2, '0')}'),
+        ),
+        ChampCorrection(
+          cle: 'lieu_collecte',
+          label: 'Lieu',
+          valeur: c.lieuCollecte ?? 'culte',
+          choix: const {
+            'culte': 'Culte',
+            'cellule': 'Cellule',
+            'campagne': 'Campagne d’évangélisation',
+            'bureau': 'Bureau',
+            'autre': 'Autre',
+          },
+        ),
+        ChampCorrection(cle: 'note', label: 'Note', valeur: c.note ?? ''),
+      ],
+    );
+    if (fait && mounted) _refresh();
+  }
+
+  List<Widget> _groupes(List<_EntreeHistorique> affichees, String devise) {
+    final groupes = <String, List<_EntreeHistorique>>{};
+    for (final e in affichees) {
+      groupes.putIfAbsent(_moisLibelle(e.dateAffichee), () => []).add(e);
     }
     return [
       for (final entree in groupes.entries) ...[
@@ -538,11 +768,18 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
         ListeMaquette(
           enfants: [
             for (var i = 0; i < entree.value.length; i++)
-              _ligneContribution(
-                entree.value[i],
-                devise,
-                separateur: i < entree.value.length - 1,
-              ),
+              entree.value[i].promesse != null
+                  ? _lignePromesse(
+                    entree.value[i].promesse!,
+                    entree.value[i].dateAffichee,
+                    devise,
+                    separateur: i < entree.value.length - 1,
+                  )
+                  : _ligneContribution(
+                    entree.value[i].contribution!,
+                    devise,
+                    separateur: i < entree.value.length - 1,
+                  ),
           ],
         ),
       ],
@@ -555,17 +792,224 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     required bool separateur,
   }) {
     final membre = (c.membreNom ?? '').trim();
-    return LigneMaquette(
-      icone: _iconeType(c.type),
-      titre: membre.isEmpty ? c.typeLabel : '${c.typeLabel}, $membre',
-      sousTitre: [
-        _dateLongue(c.createdAt),
-        c.paymentLabel,
-        if (c.status != 'confirme') c.statusLabel,
-      ].join(', '),
-      valeur: formatMontant(c.amountFcfa, devise),
-      separateur: separateur,
-      onTap: () => _ouvrir(ReceiptScreen(contributionId: c.id)),
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          child: InkWell(
+            onTap: () => _ouvrir(ReceiptScreen(contributionId: c.id)),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 60),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: PaletteEsc.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: IconeLucide(
+                        nom: _iconeType(c.type),
+                        taille: 22,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${c.typeLabel}, ${membre.isEmpty ? 'Collecte collective' : membre}',
+                          maxLines: 2,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.28,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        Text(
+                          [
+                            _dateLongue(c.dateAffichee),
+                            if (c.lieuLabel.isNotEmpty) c.lieuLabel,
+                            c.paymentLabel,
+                            if (c.status != 'confirme') c.statusLabel,
+                          ].join(', '),
+                          maxLines: 2,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            height: 1.28,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    formatMontant(c.amountFcfa, devise),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _boutonCorriger(() => _corriger(c)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+
+  Widget _lignePromesse(
+    Promesse promesse,
+    DateTime? date,
+    String devise, {
+    required bool separateur,
+  }) {
+    final membre = (promesse.membreNom ?? '').trim();
+    final pourcentage = (promesse.progression.clamp(0, 1) * 100).round();
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          child: InkWell(
+            onTap: () => _ouvrir(const PromessesDonScreen()),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 60),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: PaletteEsc.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: IconeLucide(
+                            nom: 'flag',
+                            taille: 22,
+                            couleur: PaletteEsc.bleu,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Engagement, ${membre.isEmpty ? 'Collecte collective' : membre}',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: PaletteEsc.texte,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _dateLongue(date),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                color: PaletteEsc.texteSecondaire,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        formatMontant(promesse.montantTotalFcfa, devise),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      _boutonCorriger(
+                        () => _ouvrir(const PromessesDonScreen()),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Promis ${formatMontant(promesse.montantTotalFcfa, devise)}, '
+                    'versé ${formatMontant(promesse.recuFcfa, devise)}, '
+                    'reste ${formatMontant(promesse.resteFcfa, devise)}',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: promesse.progression.clamp(0, 1),
+                            minHeight: 6,
+                            backgroundColor: PaletteEsc.surface,
+                            valueColor: const AlwaysStoppedAnimation(
+                              PaletteEsc.bleu,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        '$pourcentage %',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
     );
   }
 
@@ -587,28 +1031,74 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
         final d = snapshot.data!;
         final requete = normaliserSansAccentsMaquette(_requete.trim());
         final optionsPeriode = optionsPeriodeFinancesMaquette(d.toutes);
-        final historique =
+        bool dansPeriode(DateTime? date) {
+          if (_periode == periodeToutesMaquette) return true;
+          if (date == null) return false;
+          final locale = date.toLocal();
+          if (_periode.startsWith('y')) {
+            return '${locale.year}' == _periode.substring(1);
+          }
+          if (_periode.startsWith('m')) {
+            return '${locale.year}-${locale.month.toString().padLeft(2, '0')}' ==
+                _periode.substring(1);
+          }
+          return true;
+        }
+
+        final contributions =
             d.page.contributions.where((c) {
-                if (!contributionDansPeriodeMaquette(c, _periode)) {
-                  return false;
-                }
-                if (requete.isEmpty) return true;
-                return normaliserSansAccentsMaquette(
-                  '${c.typeLabel} ${c.membreNom ?? ''} '
-                  '${c.membreMatricule ?? ''} ${c.paymentLabel} '
-                  '${c.statusLabel} ${c.note ?? ''} '
-                  '${_moisLibelle(c.createdAt)}',
-                ).contains(requete);
-              }).toList()
-              ..sort((a, b) {
-                final da = a.createdAt;
-                final db = b.createdAt;
-                if (da == null && db == null) return 0;
-                if (da == null) return 1;
-                if (db == null) return -1;
-                return db.compareTo(da);
-              });
-        final totalPeriode = totalContributionsMaquette(historique);
+              if (_typeFilter == null && c.promesseId != null) return false;
+              if (!dansPeriode(c.dateAffichee)) return false;
+              if (requete.isEmpty) return true;
+              return normaliserSansAccentsMaquette(
+                '${c.typeLabel} ${c.membreNom ?? 'Collecte collective'} '
+                '${c.membreMatricule ?? ''} ${c.paymentLabel} ${c.lieuLabel} '
+                '${c.statusLabel} ${c.note ?? ''} '
+                '${_moisLibelle(c.dateAffichee)}',
+              ).contains(requete);
+            }).toList();
+        final promesses =
+            (_typeFilter == null || _typeFilter == 'engagement')
+                ? d.promesses.where((promesse) {
+                  final date = DateTime.tryParse(promesse.dateDebut);
+                  if (!dansPeriode(date)) return false;
+                  if (requete.isEmpty) return true;
+                  return normaliserSansAccentsMaquette(
+                    'Engagement ${promesse.membreNom ?? 'Collecte collective'} '
+                    '${_moisLibelle(date)}',
+                  ).contains(requete);
+                }).toList()
+                : const <Promesse>[];
+        final historique = <_EntreeHistorique>[
+          for (final c in contributions) _EntreeHistorique.contribution(c),
+          for (final promesse in promesses)
+            _EntreeHistorique.promesse(
+              promesse,
+              DateTime.tryParse(promesse.dateDebut),
+            ),
+        ]..sort((a, b) {
+          final da = a.dateAffichee;
+          final db = b.dateAffichee;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return db.compareTo(da);
+        });
+        final directEngagement = contributions
+            .where((c) => c.type == 'engagement')
+            .fold<int>(0, (total, c) => total + c.amountFcfa);
+        final promis =
+            promesses.fold<int>(0, (total, p) => total + p.montantTotalFcfa) +
+            directEngagement;
+        final verse = promesses.fold<int>(0, (total, p) => total + p.recuFcfa);
+        final reste =
+            promesses.fold<int>(0, (total, p) => total + p.resteFcfa) +
+            directEngagement;
+        final totalPeriode =
+            contributions
+                .where((c) => c.type != 'engagement')
+                .fold<int>(0, (total, c) => total + c.amountFcfa) +
+            verse;
         final libelleType =
             _types.entries.firstWhere((e) => e.value == _typeFilter).key;
         final libellePeriode = libellePeriodeFinancesMaquette(
@@ -632,6 +1122,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
               ),
               const SizedBox(height: 12),
               PaireFiltresDeroulantsMaquette<String?, String>(
+                fondBlanc: true,
                 premier: DescripteurFiltreMaquette<String?>(
                   libelle: 'Type',
                   hintRecherche: 'Rechercher un type',
@@ -665,7 +1156,9 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (historique.isNotEmpty)
+              if (historique.isNotEmpty && _typeFilter == 'engagement')
+                _resumeEngagement(promis, verse, reste, state.devise)
+              else if (historique.isNotEmpty)
                 _resume(
                   _periode == periodeToutesMaquette
                       ? (_typeFilter == null ? 'Contributions' : libelleType)
@@ -674,7 +1167,23 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   formatMontant(totalPeriode, state.devise),
                 ),
               if (historique.isEmpty)
-                const EtatVideMaquette(message: 'Rien ici')
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Text(
+                    'Rien ici',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                )
               else ...[
                 ..._groupes(affichees, state.devise),
                 PaginationEsc(
@@ -694,9 +1203,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   }
 }
 
-/// Rapports, portes maquette des fonctions uniques replacées.
-/// Rapport financier, promesses, dons en nature, alertes mère,
-/// puis comptabilité SYCEBNL dessous, rien perdu.
+/// Rapports, maquette. Modèle pays verrouillé, SYCEBNL,
+/// rapport financier, promesses, dons en nature, factures.
 class _RapportsFinances extends StatelessWidget {
   final bool estMere;
   const _RapportsFinances({required this.estMere});
@@ -707,41 +1215,46 @@ class _RapportsFinances extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-          child: ListeMaquette(
-            bas: 0,
-            enfants: [
+    return ContenuSycebnl(
+      enfantsApres: [
+        const SizedBox(height: 12),
+        ListeMaquette(
+          bas: 104,
+          enfants: [
+            LigneMaquette(
+              icone: 'file-text',
+              titre: 'Rapport financier',
+              onTap: () => _ouvrir(context, const RapportFinancierScreen()),
+            ),
+            LigneMaquette(
+              icone: 'heart',
+              titre: 'Promesses de don',
+              onTap: () => _ouvrir(context, const PromessesDonScreen()),
+            ),
+            LigneMaquette(
+              icone: 'heart-handshake',
+              titre: 'Dons en nature',
+              onTap: () => _ouvrir(context, const DonsNatureScreen()),
+            ),
+            LigneMaquette(
+              icone: 'receipt',
+              titre: 'Factures',
+              separateur: estMere,
+              onTap:
+                  () => _ouvrir(
+                    context,
+                    const AbonnementScreen(segmentInitial: 1),
+                  ),
+            ),
+            if (estMere)
               LigneMaquette(
-                icone: 'file-text',
-                titre: 'Rapport financier',
-                onTap: () => _ouvrir(context, const RapportFinancierScreen()),
+                icone: 'bell',
+                titre: 'Alertes du réseau',
+                separateur: false,
+                onTap: () => _ouvrir(context, const AlertesMereScreen()),
               ),
-              LigneMaquette(
-                icone: 'heart',
-                titre: 'Promesses de don',
-                onTap: () => _ouvrir(context, const PromessesDonScreen()),
-              ),
-              LigneMaquette(
-                icone: 'heart-handshake',
-                titre: 'Dons en nature',
-                separateur: estMere,
-                onTap: () => _ouvrir(context, const DonsNatureScreen()),
-              ),
-              if (estMere)
-                LigneMaquette(
-                  icone: 'bell',
-                  titre: 'Alertes du réseau',
-                  separateur: false,
-                  onTap: () => _ouvrir(context, const AlertesMereScreen()),
-                ),
-            ],
-          ),
+          ],
         ),
-        const Expanded(child: ContenuSycebnl()),
       ],
     );
   }

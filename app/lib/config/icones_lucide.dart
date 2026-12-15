@@ -353,6 +353,15 @@ abstract final class IconesLucide {
   static const String userPlus =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="10" cy="8" r="3.5" /> <path d="M3.5 20c.8-3.2 3.4-5 6.5-5 1.5 0 2.9.4 4 1.2" /> <path d="M18 14v6M15 17h6" /> </svg>';
 
+  static const String coins =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="8" cy="8" r="6" /> <path d="M18.09 10.37A6 6 0 1 1 10.34 18" /> <path d="M7 6h1v4" /> <path d="m16.71 13.88.7.71-2.82 2.82" /> </svg>';
+
+  static const String briefcase =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <rect x="2" y="7" width="20" height="14" rx="2" /> <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /> </svg>';
+
+  static const String table =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 3v18" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="M3 15h18" /> </svg>';
+
   /// Accès par nom Lucide (kebab), utilisé par [IconeLucide].
   static const Map<String, String> parNom = {
     'menu': menu,
@@ -469,6 +478,9 @@ abstract final class IconesLucide {
     'flag': flag,
     'hand': hand,
     'user-plus': userPlus,
+    'coins': coins,
+    'briefcase': briefcase,
+    'table': table,
   };
 }
 
