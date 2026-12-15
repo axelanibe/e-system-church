@@ -161,10 +161,10 @@ async function main() {
 
     const aboAnnexe = await appel('GET', '/moi/abonnement', jetonAnnexe);
     verifier(
-      'annexe couverte par la mère, sans abonnement propre',
+      'annexe même vue abonnement que mère',
       aboAnnexe.statut === 200 &&
         aboAnnexe.json?.est_annexe === true &&
-        aboAnnexe.json?.abonnement === null &&
+        aboAnnexe.json?.abonnement?.statut === 'essai' &&
         typeof aboAnnexe.json?.eglise_mere_nom === 'string',
       aboAnnexe.texte,
     );

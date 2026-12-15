@@ -195,7 +195,7 @@ try {
 
   // -- US11 : alertes mère -----------------------------------------------------------
   r = await appel("POST", "/alertes-mere/detecter", tokenAdminAnnexe);
-  check("US11 : détection refusée à l'annexe (403)", r.status === 403, JSON.stringify(r.data).slice(0, 200));
+  check("US11 : détection par l'annexe comme mère (200)", r.status === 200, JSON.stringify(r.data).slice(0, 200));
   r = await appel("POST", "/alertes-mere/detecter", tokenAdminMere);
   check("US11 : détection par la mère (200)", r.status === 200, JSON.stringify(r.data).slice(0, 200));
   r = await appel("GET", "/alertes-mere?statut=ouverte", tokenAdminMere);

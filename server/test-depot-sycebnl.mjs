@@ -452,7 +452,7 @@ async function main() {
       identite.texte.slice(0, 300),
     );
     const nccAnnexe = await appel('PATCH', '/identite', tokAnnexe, { ncc: 'NCC-ANNEXE' });
-    verifier('PATCH /identite NCC admin annexe : 403', nccAnnexe.statut === 403, nccAnnexe.texte);
+    verifier('PATCH /identite NCC admin annexe : 200 comme mère', nccAnnexe.statut === 200, nccAnnexe.texte);
 
     // --- 10. Journalisation --------------------------------------------------
     const auditImmo = await direct.query(
