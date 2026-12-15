@@ -340,7 +340,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
-      expect(find.text('12 j'), findsOneWidget);
+      expect(find.text('Actif'), findsWidgets);
+      expect(find.text('12 j'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
       await tester.pump(const Duration(milliseconds: 500));
