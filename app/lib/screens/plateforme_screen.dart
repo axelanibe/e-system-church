@@ -1572,197 +1572,221 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      padding: const EdgeInsets.only(bottom: 110),
       children: [
-        Row(
-          children: [
-            const Expanded(child: MaquetteTitreEcran(titre: 'Codes promo')),
-            PopupMenuButton<String>(
-              tooltip: 'Filtrer les codes promo',
-              onSelected: (v) => setState(() => _statut = v),
-              itemBuilder:
-                  (context) => const [
-                    PopupMenuItem(value: 'tous', child: Text('Tous')),
-                    PopupMenuItem(value: 'actif', child: Text('Actif')),
-                    PopupMenuItem(value: 'expire', child: Text('Expiré')),
-                    PopupMenuItem(value: 'desactive', child: Text('Désactivé')),
-                  ],
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: MaquetteTokens.blanc,
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: IconeLucide(nom: 'more-horizontal', taille: 22),
+        Container(
+          color: MaquetteTokens.blanc,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: [
+              const Expanded(child: MaquetteTitreEcran(titre: 'Codes promo')),
+              PopupMenuButton<String>(
+                tooltip: 'Filtrer les codes promo',
+                onSelected: (v) => setState(() => _statut = v),
+                itemBuilder:
+                    (context) => const [
+                      PopupMenuItem(value: 'tous', child: Text('Tous')),
+                      PopupMenuItem(value: 'actif', child: Text('Actif')),
+                      PopupMenuItem(value: 'expire', child: Text('Expiré')),
+                      PopupMenuItem(
+                        value: 'desactive',
+                        child: Text('Désactivé'),
+                      ),
+                    ],
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: MaquetteTokens.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: IconeLucide(nom: 'more-horizontal', taille: 22),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snap.hasError) {
-              return AppError(
-                message: 'Codes promo indisponibles.',
-                onRetry: _refresh,
-              );
-            }
-            final aujourdhui = DateTime.now().toIso8601String().substring(
-              0,
-              10,
-            );
-            String statutCode(Map<String, dynamic> promo) {
-              final brut = (promo['date_fin'] ?? '').toString();
-              final fin = brut.substring(0, brut.length.clamp(0, 10));
-              final expire = fin.isNotEmpty && fin.compareTo(aujourdhui) < 0;
-              if (expire) return 'expire';
-              return promo['actif'] == true ? 'actif' : 'desactive';
-            }
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const AppLoading();
+                  }
+                  if (snap.hasError) {
+                    return AppError(
+                      message: 'Codes promo indisponibles.',
+                      onRetry: _refresh,
+                    );
+                  }
+                  final aujourdhui = DateTime.now().toIso8601String().substring(
+                    0,
+                    10,
+                  );
+                  String statutCode(Map<String, dynamic> promo) {
+                    final brut = (promo['date_fin'] ?? '').toString();
+                    final fin = brut.substring(0, brut.length.clamp(0, 10));
+                    final expire =
+                        fin.isNotEmpty && fin.compareTo(aujourdhui) < 0;
+                    if (expire) return 'expire';
+                    return promo['actif'] == true ? 'actif' : 'desactive';
+                  }
 
-            final codes =
-                (snap.data ?? const <Map<String, dynamic>>[])
-                    .where(
-                      (promo) =>
-                          _statut == 'tous' || statutCode(promo) == _statut,
-                    )
-                    .toList();
-            if (codes.isEmpty) {
-              return const _VideCartePlateforme(
-                icone: 'tag',
-                message: 'Aucun code promo',
-              );
-            }
-            return Container(
-              decoration: BoxDecoration(
-                color: MaquetteTokens.blanc,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (var i = 0; i < codes.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, indent: 84),
-                    Builder(
-                      builder: (context) {
-                        final promo = codes[i];
-                        final brut = (promo['date_fin'] ?? '').toString();
-                        final fin = brut.substring(0, brut.length.clamp(0, 10));
-                        final expire =
-                            fin.isNotEmpty && fin.compareTo(aujourdhui) < 0;
-                        final actif = promo['actif'] == true && !expire;
-                        final statut =
-                            expire
-                                ? 'Expiré'
-                                : actif
-                                ? 'Actif'
-                                : 'Désactivé';
-                        final reduction =
-                            promo['type_reduction'] == 'pourcentage'
-                                ? '−${promo['valeur']} %'
-                                : '−${formatFcfa((promo['valeur'] as num?)?.toInt() ?? 0)}';
-                        final utilisations =
-                            '${promo['utilisations'] ?? 0}'
-                            '${promo['utilisations_max'] == null ? '' : '/${promo['utilisations_max']}'}';
-                        return Material(
-                          color: MaquetteTokens.blanc,
-                          child: InkWell(
-                            onTap:
-                                () => _actionsCode(
-                                  promo,
-                                  actif: actif,
-                                  expire: expire,
-                                ),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                14,
-                                16,
-                                14,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 46,
-                                    height: 46,
-                                    decoration: const BoxDecoration(
-                                      color: MaquetteTokens.surface,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Center(
-                                      child: IconeLucide(
-                                        nom: 'tag',
-                                        taille: 22,
-                                        couleur: PaletteEsc.bleu,
+                  final codes =
+                      (snap.data ?? const <Map<String, dynamic>>[])
+                          .where(
+                            (promo) =>
+                                _statut == 'tous' ||
+                                statutCode(promo) == _statut,
+                          )
+                          .toList();
+                  if (codes.isEmpty) {
+                    return const _VideCartePlateforme(
+                      icone: 'tag',
+                      message: 'Aucun code promo',
+                    );
+                  }
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: MaquetteTokens.blanc,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < codes.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, indent: 84),
+                          Builder(
+                            builder: (context) {
+                              final promo = codes[i];
+                              final brut = (promo['date_fin'] ?? '').toString();
+                              final fin = brut.substring(
+                                0,
+                                brut.length.clamp(0, 10),
+                              );
+                              final expire =
+                                  fin.isNotEmpty &&
+                                  fin.compareTo(aujourdhui) < 0;
+                              final actif = promo['actif'] == true && !expire;
+                              final statut =
+                                  expire
+                                      ? 'Expiré'
+                                      : actif
+                                      ? 'Actif'
+                                      : 'Désactivé';
+                              final reduction =
+                                  promo['type_reduction'] == 'pourcentage'
+                                      ? '−${promo['valeur']} %'
+                                      : '−${formatFcfa((promo['valeur'] as num?)?.toInt() ?? 0)}';
+                              final utilisations =
+                                  '${promo['utilisations'] ?? 0}'
+                                  '${promo['utilisations_max'] == null ? '' : '/${promo['utilisations_max']}'}';
+                              return Material(
+                                color: MaquetteTokens.blanc,
+                                child: InkWell(
+                                  onTap:
+                                      () => _actionsCode(
+                                        promo,
+                                        actif: actif,
+                                        expire: expire,
                                       ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      14,
+                                      16,
+                                      14,
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    child: Row(
                                       children: [
-                                        Text(
-                                          '${promo['code']}',
-                                          maxLines: 1,
-                                          style: MaquetteTokens.texte(
-                                            taille: 16,
-                                            poids: FontWeight.w700,
+                                        Container(
+                                          width: 46,
+                                          height: 46,
+                                          decoration: const BoxDecoration(
+                                            color: MaquetteTokens.surface,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Center(
+                                            child: IconeLucide(
+                                              nom: 'tag',
+                                              taille: 22,
+                                              couleur: PaletteEsc.bleu,
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '$reduction, fin ${_dateFrPlateforme(fin)}, $utilisations',
-                                          style: MaquetteTokens.texte(
-                                            taille: 13.5,
-                                            couleur: MaquetteTokens.gris,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${promo['code']}',
+                                                maxLines: 1,
+                                                style: MaquetteTokens.texte(
+                                                  taille: 16,
+                                                  poids: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '$reduction, fin ${_dateFrPlateforme(fin)}, $utilisations',
+                                                style: MaquetteTokens.texte(
+                                                  taille: 13.5,
+                                                  couleur: MaquetteTokens.gris,
+                                                ),
+                                              ),
+                                            ],
                                           ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        _PastilleStatutPlateforme(
+                                          texte: statut,
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  _PastilleStatutPlateforme(texte: statut),
-                                ],
-                              ),
-                            ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
+                        ],
+                      ],
                     ),
-                  ],
-                ],
+                  );
+                },
               ),
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(56),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed:
+                    () =>
+                        setState(() => _formulaireOuvert = !_formulaireOuvert),
+                icon: const IconeLucide(
+                  nom: 'tag',
+                  taille: 21,
+                  couleur: PaletteEsc.blanc,
+                ),
+                label: const Text('Créer un code promo'),
+              ),
+              if (_formulaireOuvert) ...[
+                const SizedBox(height: 12),
+                _formulaireCode(),
+              ],
+            ],
           ),
-          onPressed:
-              () => setState(() => _formulaireOuvert = !_formulaireOuvert),
-          icon: const IconeLucide(
-            nom: 'tag',
-            taille: 21,
-            couleur: PaletteEsc.blanc,
-          ),
-          label: const Text('Créer un code promo'),
         ),
-        if (_formulaireOuvert) ...[
-          const SizedBox(height: 12),
-          _formulaireCode(),
-        ],
       ],
     );
   }
