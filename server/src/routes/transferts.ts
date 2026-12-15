@@ -465,4 +465,202 @@ export function registerTransfertsRoutes(app: FastifyInstance, db: Pool) {
       }
     },
   );
+  const demandeMembreSchema = z.object({
+    eglise_arrivee_code: z.string().trim().min(4).max(20),
+    motif: z.string().trim().max(500).optional(),
+  });
+
+  async function membreLie(session: Session) {
+    const { rows } = await db.query<{
+      id: string;
+      full_name: string;
+      matricule: string;
+      status: string;
+    }>(
+      `SELECT m.id, m.full_name, m.matricule, m.status
+         FROM users u
+         JOIN members m ON m.id = u.member_id AND m.church_id = $2
+        WHERE u.id = $1`,
+      [session.userId, session.churchId],
+    );
+    return rows[0] ?? null;
+  }
+
+  app.get(
+    "/moi/transfert",
+    {
+      preHandler: [
+        requireAuth(db),
+        requireRole("membre", "admin_eglise", "tresorier", "responsable_culte"),
+      ],
+    },
+    async (req, reply) => {
+      try {
+        const membre = await membreLie(req.session);
+        if (!membre) return reply.send({ transfert: null });
+        const { rows } = await db.query(
+          `${SELECT_TRANSFERT}
+            WHERE t.membre_id = $1
+            ORDER BY CASE WHEN t.status = 'en_attente' THEN 0 ELSE 1 END,
+                     t.created_at DESC
+            LIMIT 1`,
+          [membre.id],
+        );
+        return reply.send({ transfert: rows[0] ?? null });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.post(
+    "/moi/transfert",
+    {
+      preHandler: [
+        requireAuth(db),
+        requireRole("membre", "admin_eglise", "tresorier", "responsable_culte"),
+      ],
+    },
+    async (req, reply) => {
+      const parsed = demandeMembreSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Code de l’église destination obligatoire.",
+        });
+      }
+      try {
+        const membre = await membreLie(req.session);
+        if (!membre) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Votre compte n’est pas lié à une fiche membre.",
+          });
+        }
+        if (membre.status === "inactif") {
+          return reply.code(400).send({
+            error: "invalid_member",
+            message: "Un membre inactif ne peut pas demander un transfert.",
+          });
+        }
+        const code = parsed.data.eglise_arrivee_code.trim().toUpperCase();
+        const { rows: arrivees } = await db.query<{ id: string; name: string }>(
+          `SELECT id, name FROM churches WHERE upper(code) = $1 AND status = 'active'`,
+          [code],
+        );
+        const arrivee = arrivees[0];
+        if (!arrivee) {
+          return reply.code(400).send({
+            error: "invalid_destination",
+            message: "Église destination introuvable ou inactive.",
+          });
+        }
+        if (arrivee.id === req.session.churchId) {
+          return reply.code(400).send({
+            error: "invalid_destination",
+            message: "Vous êtes déjà dans cette église.",
+          });
+        }
+        const { rows: pendantes } = await db.query(
+          `SELECT id FROM transferts_membre
+            WHERE membre_id = $1 AND status = 'en_attente'
+            LIMIT 1`,
+          [membre.id],
+        );
+        if (pendantes[0]) {
+          return reply.code(409).send({
+            error: "conflict",
+            message: "Une demande de transfert est déjà en attente.",
+          });
+        }
+        const { rows } = await db.query(
+          `INSERT INTO transferts_membre
+             (membre_id, membre_nom, ancien_matricule, eglise_depart_id,
+              eglise_arrivee_id, demande_par, motif, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'en_attente')
+           RETURNING id`,
+          [
+            membre.id,
+            membre.full_name,
+            membre.matricule,
+            req.session.churchId,
+            arrivee.id,
+            req.session.userId,
+            parsed.data.motif?.trim() || null,
+          ],
+        );
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "transfert.demande_membre",
+          details: {
+            transfert_id: rows[0].id,
+            membre_id: membre.id,
+            eglise_arrivee_id: arrivee.id,
+            eglise_arrivee_nom: arrivee.name,
+          },
+        });
+        const { rows: relues } = await db.query(
+          `${SELECT_TRANSFERT} WHERE t.id = $1`,
+          [rows[0].id],
+        );
+        return reply.code(201).send({ transfert: relues[0] });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.post(
+    "/moi/transfert/:id/annuler",
+    {
+      preHandler: [
+        requireAuth(db),
+        requireRole("membre", "admin_eglise", "tresorier", "responsable_culte"),
+      ],
+    },
+    async (req, reply) => {
+      try {
+        const membre = await membreLie(req.session);
+        if (!membre) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Votre compte n’est pas lié à une fiche membre.",
+          });
+        }
+        const id = (req.params as { id: string }).id;
+        const { rows } = await db.query(
+          `SELECT id, membre_id, demande_par, status
+             FROM transferts_membre WHERE id = $1`,
+          [id],
+        );
+        const t = rows[0];
+        if (!t || t.membre_id !== membre.id || t.demande_par !== req.session.userId) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Demande introuvable.",
+          });
+        }
+        if (t.status !== "en_attente") {
+          return reply.code(409).send({
+            error: "conflict",
+            message: "Seule une demande en attente peut être annulée.",
+          });
+        }
+        await db.query(
+          `UPDATE transferts_membre SET status = 'annule', updated_at = now() WHERE id = $1`,
+          [id],
+        );
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "transfert.annule_membre",
+          details: { transfert_id: id, membre_id: membre.id },
+        });
+        return reply.send({ id, status: "annule" });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
 }

@@ -84,7 +84,30 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
              (SELECT coalesce(sum(amount_fcfa), 0)::int FROM contributions
                WHERE type IN ('dime','offrande','don') AND status = 'confirme') AS total_contributions_fcfa,
              (SELECT coalesce(sum(amount_fcfa), 0)::int FROM contributions
-               WHERE type = 'depense' AND status = 'confirme') AS depenses_fcfa`,
+               WHERE type = 'depense' AND status = 'confirme') AS depenses_fcfa,
+             (SELECT count(*)::int FROM churches
+               WHERE parent_church_id IS NULL) AS eglises_clientes,
+             (SELECT count(*)::int FROM abonnements ab
+                JOIN churches c ON c.id = ab.church_id
+               WHERE c.parent_church_id IS NULL
+                 AND ab.statut = 'essai'
+                 AND (ab.date_expiration IS NULL OR ab.date_expiration >= CURRENT_DATE)) AS essais_en_cours,
+             (SELECT count(*)::int FROM abonnements ab
+                JOIN churches c ON c.id = ab.church_id
+               WHERE c.parent_church_id IS NULL
+                 AND ab.statut = 'actif'
+                 AND (ab.date_expiration IS NULL OR ab.date_expiration >= CURRENT_DATE)) AS abonnements_actifs,
+             (SELECT coalesce(sum(montant_fcfa), 0)::bigint FROM factures_abonnement
+               WHERE statut = 'payee'
+                 AND coalesce(payee_at, created_at) >= now() - interval '365 days') AS revenus_12_mois_fcfa,
+             (SELECT count(*)::int FROM demandes_support_abonnement
+               WHERE statut = 'ouverte') AS assistance_ouvertes,
+             (SELECT count(*)::int FROM abonnements ab
+                JOIN churches c ON c.id = ab.church_id
+               WHERE c.parent_church_id IS NULL
+                 AND ab.statut <> 'annule'
+                 AND ab.date_expiration IS NOT NULL
+                 AND ab.date_expiration <= CURRENT_DATE + 30) AS expirations_proches`,
         );
         const chiffres = rows[0];
 

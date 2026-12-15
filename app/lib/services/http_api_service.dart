@@ -689,6 +689,10 @@ class HttpApiService implements ApiService {
       MaCarte.fromJson(await _call('GET', '/moi/carte'));
 
   @override
+  Future<MaCellule> getMaCellule() async =>
+      MaCellule.fromJson(await _call('GET', '/moi/cellule'));
+
+  @override
   Future<FilMessages> getMesMessages() async =>
       FilMessages.fromJson(await _call('GET', '/moi/messages'));
 
@@ -1649,6 +1653,39 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<TransfertMembre?> getMonTransfert() async {
+    final data = await _call('GET', '/moi/transfert');
+    final transfert = data['transfert'];
+    if (transfert == null) return null;
+    return TransfertMembre.fromJson(
+      Map<String, dynamic>.from(transfert as Map),
+    );
+  }
+
+  @override
+  Future<TransfertMembre> demanderMonTransfert({
+    required String destinationCode,
+    String? motif,
+  }) async {
+    final data = await _call(
+      'POST',
+      '/moi/transfert',
+      body: {
+        'eglise_arrivee_code': destinationCode.trim().toUpperCase(),
+        if (motif != null && motif.trim().isNotEmpty) 'motif': motif.trim(),
+      },
+    );
+    return TransfertMembre.fromJson(
+      Map<String, dynamic>.from(data['transfert'] as Map),
+    );
+  }
+
+  @override
+  Future<void> annulerMonTransfert(String id) async {
+    await _call('POST', '/moi/transfert/$id/annuler');
+  }
+
+  @override
   Future<MemberPage> getMembers({
     String? q,
     String? department,
@@ -1918,6 +1955,26 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<Famille> updateFamille(
+    String id, {
+    required String nom,
+    String? chefFamilleId,
+    bool effacerChef = false,
+  }) async => Famille.fromJson(
+    await _call(
+      'PATCH',
+      '/familles/$id',
+      body: {
+        'nom': nom,
+        if (effacerChef)
+          'chef_famille_id': null
+        else if (chefFamilleId != null)
+          'chef_famille_id': chefFamilleId,
+      },
+    ),
+  );
+
+  @override
   Future<List<MembreStatut>> getMembreStatuts(String memberId) async => _items(
     await _call('GET', '/membre-statuts', query: {'member_id': memberId}),
     MembreStatut.fromJson,
@@ -2034,8 +2091,20 @@ class HttpApiService implements ApiService {
   Future<Departement> updateDepartement(
     String id, {
     required String nom,
+    String? responsableMemberId,
+    bool effacerResponsable = false,
   }) async => Departement.fromJson(
-    await _call('PATCH', '/departements/$id', body: {'nom': nom}),
+    await _call(
+      'PATCH',
+      '/departements/$id',
+      body: {
+        'nom': nom,
+        if (effacerResponsable)
+          'responsable_member_id': null
+        else if (responsableMemberId != null)
+          'responsable_member_id': responsableMemberId,
+      },
+    ),
   );
 
   @override
@@ -2104,6 +2173,26 @@ class HttpApiService implements ApiService {
   Future<void> deleteCellule(String id) async {
     await _call('DELETE', '/cellules/$id');
   }
+
+  @override
+  Future<Cellule> updateCellule(
+    String id, {
+    required String nom,
+    String? responsableMemberId,
+    bool effacerResponsable = false,
+  }) async => Cellule.fromJson(
+    await _call(
+      'PATCH',
+      '/cellules/$id',
+      body: {
+        'nom': nom,
+        if (effacerResponsable)
+          'responsable_member_id': null
+        else if (responsableMemberId != null)
+          'responsable_member_id': responsableMemberId,
+      },
+    ),
+  );
 
   @override
   Future<List<MembreDepartement>> getMembreDepartements({

@@ -384,11 +384,12 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
     final texte = (valeur ?? '').trim();
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: premier
-          ? null
-          : const BoxDecoration(
-              border: Border(top: BorderSide(color: PaletteEsc.ligne)),
-            ),
+      decoration:
+          premier
+              ? null
+              : const BoxDecoration(
+                border: Border(top: BorderSide(color: PaletteEsc.ligne)),
+              ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -421,9 +422,10 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
   }
 
   Widget _carteInfos(List<({String libelle, String? valeur})> lignes) {
-    final visibles = lignes
-        .where((l) => (l.valeur ?? '').trim().isNotEmpty && l.valeur != '—')
-        .toList();
+    final visibles =
+        lignes
+            .where((l) => (l.valeur ?? '').trim().isNotEmpty && l.valeur != '—')
+            .toList();
     if (visibles.isEmpty) return const SizedBox.shrink();
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -466,18 +468,19 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
           shape: BoxShape.circle,
         ),
         clipBehavior: Clip.antiAlias,
-        child: photo.isEmpty
-            ? initiales()
-            : Image.network(
-                photo,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stack) => initiales(),
-              ),
+        child:
+            photo.isEmpty
+                ? initiales()
+                : Image.network(
+                  photo,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stack) => initiales(),
+                ),
       ),
     );
   }
 
-  Widget _teteFiche() {
+  Widget _teteFiche({required bool peutModifier}) {
     final fonction = _member.fonction?.trim() ?? '';
     final montrerFonction = fonction.isNotEmpty && fonction != 'Aucun';
     return Container(
@@ -496,15 +499,30 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  _member.fullName,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.18,
-                    height: 1.25,
-                    color: PaletteEsc.texte,
+                Semantics(
+                  button: peutModifier,
+                  label: _member.fullName,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: peutModifier ? _modifier : null,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _member.fullName,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.18,
+                            height: 1.25,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 if (montrerFonction)
@@ -524,44 +542,6 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _boutonModifier() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: PaletteEsc.bleu,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _modifier,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 54),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconeLucide(
-                  nom: 'pencil',
-                  taille: 22,
-                  couleur: PaletteEsc.blanc,
-                ),
-                SizedBox(width: 10),
-                Text(
-                  'Modifier',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteEsc.blanc,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -644,7 +624,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
       );
     }
     // Fiche modifiable par l'admin de son église seulement.
-    // Le membre modifie son profil personnel dans ses réglages.
+    // Le membre corrige par son nom dans le Menu.
     // Isolation église côté serveur, church_id de session.
     final etat = context.watch<AppState>();
     final peutModifier =
@@ -674,10 +654,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
               child: PopupMenuButton<String>(
                 tooltip: 'Plus d’actions',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 icon: Container(
                   width: 44,
                   height: 44,
@@ -742,8 +719,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
-          _teteFiche(),
-          if (peutModifier) _boutonModifier(),
+          _teteFiche(peutModifier: peutModifier),
           ListeMaquette(
             enfants: [
               LigneMaquette(
@@ -786,26 +762,29 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             (libelle: 'Statut', valeur: _member.statutAffiche),
             (
               libelle: 'Anniversaire',
-              valeur: _member.birthDate == null
-                  ? null
-                  : _member.anniversaireAffiche,
+              valeur:
+                  _member.birthDate == null
+                      ? null
+                      : _member.anniversaireAffiche,
             ),
             (libelle: 'Téléphone', valeur: _member.phone),
             (libelle: 'Courriel', valeur: _member.email),
             (libelle: 'Matricule', valeur: _member.matricule),
             (
               libelle: 'Église',
-              valeur: eglise == null
-                  ? null
-                  : lieuEglise.isEmpty
-                  ? eglise.nomAffiche
-                  : '${eglise.nomAffiche}, $lieuEglise',
+              valeur:
+                  eglise == null
+                      ? null
+                      : lieuEglise.isEmpty
+                      ? eglise.nomAffiche
+                      : '${eglise.nomAffiche}, $lieuEglise',
             ),
             (
               libelle: 'Membre depuis',
-              valeur: _member.createdAt == null
-                  ? null
-                  : formatDate(_member.createdAt),
+              valeur:
+                  _member.createdAt == null
+                      ? null
+                      : formatDate(_member.createdAt),
             ),
           ]),
           FutureBuilder<Map<String, dynamic>>(
@@ -876,9 +855,10 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                 ),
                 (
                   libelle: 'Baptême',
-                  valeur: bapteme == null
-                      ? null
-                      : afficherDate(bapteme.dateBapteme),
+                  valeur:
+                      bapteme == null
+                          ? null
+                          : afficherDate(bapteme.dateBapteme),
                 ),
                 if (bapteme != null)
                   (
@@ -911,14 +891,15 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                   else
                     _cartePastilles(
                       nomsDepartements,
-                      action: peutModifier
-                          ? _pastille(
-                              'Ajouter à un département',
-                              action: true,
-                              onTap: () =>
-                                  _ajouterDepartement(nomsDepartements),
-                            )
-                          : null,
+                      action:
+                          peutModifier
+                              ? _pastille(
+                                'Ajouter à un département',
+                                action: true,
+                                onTap:
+                                    () => _ajouterDepartement(nomsDepartements),
+                              )
+                              : null,
                     ),
                   const TitreSectionMaquette(titre: 'Cellules', haut: 8),
                   if (cellules.isEmpty)
@@ -1056,9 +1037,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
                         titre: frequentation.items[i].titre ?? 'Sans titre',
                         sousTitre: [
                           if (frequentation.items[i].dateEvenement != null)
-                            afficherDate(
-                              frequentation.items[i].dateEvenement,
-                            ),
+                            afficherDate(frequentation.items[i].dateEvenement),
                           frequentation.items[i].type == 'culte'
                               ? 'Culte'
                               : 'Événement',

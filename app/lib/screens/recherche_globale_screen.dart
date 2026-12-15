@@ -312,7 +312,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         ),
         _EcranCherchable(
           'settings',
-          'Réglages',
+          'Paramètres',
           'Paramètres de mon compte',
           () => const ParametresFideleScreen(),
         ),
@@ -431,8 +431,8 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       ),
       _EcranCherchable(
         'settings',
-        'Réglages',
-        'Profil, clés, rôles et paramètres',
+        'Paramètres',
+        'Sécurité, clés, rôles et responsables',
         () => const SettingsScreen(),
       ),
       _EcranCherchable(

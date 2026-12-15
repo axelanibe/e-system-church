@@ -312,38 +312,46 @@ Future<void> _chargerPolices() async {
 void main() {
   setUpAll(_chargerPolices);
 
-  testWidgets('accueil plateforme chiffres, portes expirations et support', (
-    tester,
-  ) async {
-    final api = await _api(tester);
-    await _pomper(
-      tester,
-      const PlateformeScreen(),
-      _Etat(api, superAdmin: true),
-    );
-    expect(find.text('Bonjour Awa'), findsOneWidget);
-    expect(find.text('Retour'), findsNothing);
-    expect(find.text('Églises mères'), findsOneWidget);
-    expect(find.text('Membres actifs'), findsOneWidget);
-    expect(find.text('Expirations'), findsNothing);
-    expect(find.text('Accès Plateforme'), findsNothing);
-    expect(find.text('Ajouter une personne pour aider'), findsNothing);
-    await _capture(tester, 'plateforme_accueil_390');
+  testWidgets(
+    'accueil plateforme quatre chiffres, cloche, assistance, expirations',
+    (tester) async {
+      final api = await _api(tester);
+      await _pomper(
+        tester,
+        const PlateformeScreen(),
+        _Etat(api, superAdmin: true),
+      );
+      expect(find.text('Bonjour Awa'), findsOneWidget);
+      expect(find.text('Retour'), findsNothing);
+      expect(find.text('Églises clientes'), findsOneWidget);
+      expect(find.text('Essais en cours'), findsOneWidget);
+      expect(find.text('Abonnements actifs'), findsOneWidget);
+      expect(find.text('Revenus, 12 mois'), findsOneWidget);
+      expect(find.text('Églises mères'), findsNothing);
+      expect(find.text('Membres actifs'), findsNothing);
+      expect(find.text('Abonnement EXEMPLE'), findsNothing);
+      expect(find.text('Temple Shalom EXEMPLE'), findsNothing);
+      expect(find.byKey(const ValueKey('cloche-plateforme')), findsOneWidget);
+      expect(find.text('3'), findsWidgets);
+      expect(find.text('Accès Plateforme'), findsNothing);
+      expect(find.text('Ajouter une personne pour aider'), findsNothing);
+      await _capture(tester, 'plateforme_accueil_390');
 
-    await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
-    expect(find.textContaining('12 jours'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
+      expect(find.text('12 j'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('onglet-Support')));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Support'), findsWidgets);
-    expect(find.text('Abonnement EXEMPLE'), findsOneWidget);
-    expect(find.text('Autre sujet EXEMPLE'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Assistance'), findsWidgets);
+      expect(find.text('Abonnement EXEMPLE'), findsOneWidget);
+      expect(find.text('Autre sujet EXEMPLE'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('détail église, codes, factures, support, réglages isolés', (
+  testWidgets('détail église, codes, factures, abonnement, aucun message', (
     tester,
   ) async {
     final api = await _api(tester);
@@ -364,14 +372,14 @@ void main() {
     expect(find.text('Partager'), findsNWidgets(2));
     await _capture(tester, 'plateforme_detail_eglise_390');
     await tester.scrollUntilVisible(
-      find.text('Réglages'),
+      find.text('Abonnement').last,
       300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('FAC-EXEMPLE-1'), findsOneWidget);
     expect(find.textContaining('FAC-EXEMPLE-2'), findsNothing);
-    expect(find.text('Abonnement EXEMPLE'), findsOneWidget);
+    expect(find.text('Abonnement EXEMPLE'), findsNothing);
     expect(find.text('Autre sujet EXEMPLE'), findsNothing);
     expect(find.text('Prolonger 1 an'), findsOneWidget);
     expect(find.text('Suspendre'), findsOneWidget);
@@ -384,9 +392,10 @@ void main() {
   testWidgets('aide plateforme, chiffres seulement, isolation', (tester) async {
     final api = await _api(tester);
     await _pomper(tester, const PlateformeScreen(), _Etat(api, aide: true));
-    expect(find.text('Églises mères'), findsOneWidget);
+    expect(find.text('Églises clientes'), findsOneWidget);
     expect(find.text('Expirations'), findsNothing);
-    expect(find.text('Support'), findsNothing);
+    expect(find.text('Assistance'), findsNothing);
+    expect(find.byKey(const ValueKey('cloche-plateforme')), findsNothing);
     expect(find.text('Accès Plateforme'), findsNothing);
     expect(tester.takeException(), isNull);
   });

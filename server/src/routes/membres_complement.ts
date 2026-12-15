@@ -31,6 +31,89 @@ function toMemberStatus(statut: string): "actif" | "nouveau_converti" | "inactif
 }
 
 export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) {
+  app.get(
+    "/moi/cellule",
+    {
+      preHandler: [
+        requireAuth(db),
+        requireRole("membre", "admin_eglise", "tresorier", "responsable_culte"),
+      ],
+    },
+    async (req, reply) => {
+      try {
+        const { rows: comptes } = await db.query<{
+          member_id: string | null;
+          cell_group: string | null;
+        }>(
+          `SELECT u.member_id, m.cell_group
+             FROM users u
+             LEFT JOIN members m
+               ON m.id = u.member_id AND m.church_id = $2
+            WHERE u.id = $1`,
+          [req.session.userId, req.session.churchId],
+        );
+        const compte = comptes[0];
+        if (!compte?.member_id) {
+          return reply.send({ cellule: null, responsable_nom: null, membres: 0, cell_group: null });
+        }
+        const { rows } = await db.query(
+          `SELECT c.id, c.church_id, c.nom, c.quartier,
+                  c.responsable_member_id, c.jour_reunion,
+                  c.heure_reunion, c.created_at,
+                  r.full_name AS responsable_nom,
+                  (SELECT count(*)::int FROM membre_cellules mc
+                    WHERE mc.cellule_id = c.id AND mc.church_id = c.church_id) AS membres
+             FROM membre_cellules mc
+             JOIN cellules c
+               ON c.id = mc.cellule_id AND c.church_id = mc.church_id
+             LEFT JOIN members r
+               ON r.id = c.responsable_member_id AND r.church_id = c.church_id
+            WHERE mc.member_id = $1 AND mc.church_id = $2
+            ORDER BY c.nom
+            LIMIT 1`,
+          [compte.member_id, req.session.churchId],
+        );
+        let cellule = rows[0] ?? null;
+        if (!cellule && compte.cell_group?.trim()) {
+          const { rows: parNom } = await db.query(
+            `SELECT c.id, c.church_id, c.nom, c.quartier,
+                    c.responsable_member_id, c.jour_reunion,
+                    c.heure_reunion, c.created_at,
+                    r.full_name AS responsable_nom,
+                    (SELECT count(*)::int FROM membre_cellules mc
+                      WHERE mc.cellule_id = c.id AND mc.church_id = c.church_id) AS membres
+               FROM cellules c
+               LEFT JOIN members r
+                 ON r.id = c.responsable_member_id AND r.church_id = c.church_id
+              WHERE c.church_id = $1
+                AND (lower(c.nom) = lower($2) OR lower(coalesce(c.quartier, '')) = lower($2))
+              ORDER BY c.nom
+              LIMIT 1`,
+            [req.session.churchId, compte.cell_group.trim()],
+          );
+          cellule = parNom[0] ?? null;
+        }
+        if (!cellule) {
+          return reply.send({
+            cellule: null,
+            responsable_nom: null,
+            membres: 0,
+            cell_group: compte.cell_group,
+          });
+        }
+        const { responsable_nom, membres, ...cellulePublique } = cellule;
+        return reply.send({
+          cellule: cellulePublique,
+          responsable_nom: responsable_nom ?? null,
+          membres: membres ?? 0,
+          cell_group: compte.cell_group,
+        });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
   registerCrud(app, db, {
     base: "/familles",
     table: "familles",
@@ -41,11 +124,23 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
       adresse: z.string().max(300).optional(),
       telephone: z.string().min(8).max(30).optional(),
     }),
+    updateSchema: z.object({
+      nom: z.string().min(2).max(200).optional(),
+      chef_famille_id: uuid.nullable().optional(),
+      adresse: z.string().max(300).nullable().optional(),
+      telephone: z.string().min(8).max(30).nullable().optional(),
+    }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "famille",
     searchColumn: "nom",
     validate: async (db2, churchId, data) => {
+      if (data.chef_famille_id && !(await memberInChurch(db2, churchId, data.chef_famille_id as string))) {
+        return "Le chef de famille n'appartient pas à votre église.";
+      }
+      return null;
+    },
+    validateUpdate: async (db2, churchId, _id, data) => {
       if (data.chef_famille_id && !(await memberInChurch(db2, churchId, data.chef_famille_id as string))) {
         return "Le chef de famille n'appartient pas à votre église.";
       }
@@ -131,11 +226,22 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
       description: z.string().max(500).optional(),
       responsable_member_id: uuid.optional(),
     }),
+    updateSchema: z.object({
+      nom: z.string().min(2).max(120).optional(),
+      description: z.string().max(500).nullable().optional(),
+      responsable_member_id: uuid.nullable().optional(),
+    }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "departement",
     searchColumn: "nom",
     validate: async (db2, churchId, data) => {
+      if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
+        return "Le responsable n'appartient pas à votre église.";
+      }
+      return null;
+    },
+    validateUpdate: async (db2, churchId, _id, data) => {
       if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
         return "Le responsable n'appartient pas à votre église.";
       }
@@ -206,11 +312,24 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
       jour_reunion: z.string().max(30).optional(),
       heure_reunion: z.string().max(10).optional(),
     }),
+    updateSchema: z.object({
+      nom: z.string().min(2).max(120).optional(),
+      quartier: z.string().max(120).nullable().optional(),
+      responsable_member_id: uuid.nullable().optional(),
+      jour_reunion: z.string().max(30).nullable().optional(),
+      heure_reunion: z.string().max(10).nullable().optional(),
+    }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "cellule",
     searchColumn: "nom",
     validate: async (db2, churchId, data) => {
+      if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
+        return "Le responsable n'appartient pas à votre église.";
+      }
+      return null;
+    },
+    validateUpdate: async (db2, churchId, _id, data) => {
       if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
         return "Le responsable n'appartient pas à votre église.";
       }

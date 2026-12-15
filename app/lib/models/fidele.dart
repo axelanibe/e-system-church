@@ -1,6 +1,7 @@
 import 'auth.dart';
 import 'church.dart';
 import 'member.dart';
+import 'membres_complement.dart';
 
 /// Profil fidèle (`GET /moi`) : utilisateur + église active + rôle +
 /// fiche membre liée (si le compte est lié à un membre).
@@ -20,13 +21,12 @@ class FideleProfil {
   });
 
   factory FideleProfil.fromJson(Map<String, dynamic> json) => FideleProfil(
-        user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
-        church: Church.fromJson(json['church'] as Map<String, dynamic>),
-        role: json['role'] as String,
-        memberId: (json['user'] as Map<String, dynamic>)['member_id'] as String?,
-        matricule:
-            (json['user'] as Map<String, dynamic>)['matricule'] as String?,
-      );
+    user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
+    church: Church.fromJson(json['church'] as Map<String, dynamic>),
+    role: json['role'] as String,
+    memberId: (json['user'] as Map<String, dynamic>)['member_id'] as String?,
+    matricule: (json['user'] as Map<String, dynamic>)['matricule'] as String?,
+  );
 }
 
 /// Demande de liaison compte ↔ fiche membre (`GET /membres/demandes-liaison`).
@@ -56,19 +56,20 @@ class DemandeLiaison {
   });
 
   factory DemandeLiaison.fromJson(Map<String, dynamic> json) => DemandeLiaison(
-        id: json['id'] as String,
-        status: json['status'] as String? ?? 'en_attente',
-        memberId: json['member_id'] as String,
-        matricule: json['matricule'] as String,
-        membreNom: json['membre_nom'] as String,
-        membreEmail: json['membre_email'] as String?,
-        userId: json['user_id'] as String,
-        userEmail: json['user_email'] as String,
-        userNom: json['user_nom'] as String,
-        createdAt: json['created_at'] == null
+    id: json['id'] as String,
+    status: json['status'] as String? ?? 'en_attente',
+    memberId: json['member_id'] as String,
+    matricule: json['matricule'] as String,
+    membreNom: json['membre_nom'] as String,
+    membreEmail: json['membre_email'] as String?,
+    userId: json['user_id'] as String,
+    userEmail: json['user_email'] as String,
+    userNom: json['user_nom'] as String,
+    createdAt:
+        json['created_at'] == null
             ? null
             : DateTime.tryParse(json['created_at'] as String),
-      );
+  );
 }
 
 /// Résultat de `POST /auth/inscription-fidele` : lié immédiatement
@@ -78,6 +79,7 @@ class FideleInscriptionResult {
   final AuthResult? auth;
   final String message;
   final String? demandeId;
+
   /// Matricule attribué automatiquement (inscription par code d'église).
   final String? matricule;
 
@@ -110,9 +112,9 @@ class MaCarte {
   const MaCarte({required this.member, required this.church});
 
   factory MaCarte.fromJson(Map<String, dynamic> json) => MaCarte(
-        member: Member.fromJson(json['member'] as Map<String, dynamic>),
-        church: Church.fromJson(json['church'] as Map<String, dynamic>),
-      );
+    member: Member.fromJson(json['member'] as Map<String, dynamic>),
+    church: Church.fromJson(json['church'] as Map<String, dynamic>),
+  );
 }
 
 /// Demande de rendez-vous du fidèle auprès de son pasteur
@@ -154,9 +156,10 @@ class RendezVous {
       creneau: json['creneau'] as String?,
       motif: json['motif'] as String? ?? '',
       statut: json['statut'] as String? ?? 'en_attente',
-      createdAt: json['created_at'] == null
-          ? null
-          : DateTime.tryParse(json['created_at'] as String),
+      createdAt:
+          json['created_at'] == null
+              ? null
+              : DateTime.tryParse(json['created_at'] as String),
     );
   }
 
@@ -182,16 +185,16 @@ class CreneauPasteur {
     this.createdAt,
   });
 
-  factory CreneauPasteur.fromJson(Map<String, dynamic> json) =>
-      CreneauPasteur(
-        id: json['id'] as String,
-        periode: json['periode'] as String? ?? '',
-        libelle: json['libelle'] as String? ?? '',
-        actif: json['actif'] as bool? ?? true,
-        createdAt: json['created_at'] == null
+  factory CreneauPasteur.fromJson(Map<String, dynamic> json) => CreneauPasteur(
+    id: json['id'] as String,
+    periode: json['periode'] as String? ?? '',
+    libelle: json['libelle'] as String? ?? '',
+    actif: json['actif'] as bool? ?? true,
+    createdAt:
+        json['created_at'] == null
             ? null
             : DateTime.tryParse(json['created_at'] as String),
-      );
+  );
 }
 
 /// Message du fil privé du fidèle (`GET /moi/messages`, migration 020) :
@@ -210,15 +213,15 @@ class MessageFidele {
     this.createdAt,
   });
 
-  factory MessageFidele.fromJson(Map<String, dynamic> json) =>
-      MessageFidele(
-        id: json['id'] as String,
-        auteur: json['auteur'] as String? ?? 'membre',
-        corps: json['corps'] as String? ?? '',
-        createdAt: json['created_at'] == null
+  factory MessageFidele.fromJson(Map<String, dynamic> json) => MessageFidele(
+    id: json['id'] as String,
+    auteur: json['auteur'] as String? ?? 'membre',
+    corps: json['corps'] as String? ?? '',
+    createdAt:
+        json['created_at'] == null
             ? null
             : DateTime.tryParse(json['created_at'] as String),
-      );
+  );
 
   bool get deMoi => auteur == 'membre';
 }
@@ -232,9 +235,38 @@ class FilMessages {
   const FilMessages({this.destinataireNom, required this.messages});
 
   factory FilMessages.fromJson(Map<String, dynamic> json) => FilMessages(
-        destinataireNom: json['destinataire_nom'] as String?,
-        messages: (json['messages'] as List<dynamic>? ?? [])
+    destinataireNom: json['destinataire_nom'] as String?,
+    messages:
+        (json['messages'] as List<dynamic>? ?? [])
             .map((e) => MessageFidele.fromJson(e as Map<String, dynamic>))
             .toList(),
-      );
+  );
+}
+
+/// Ma cellule du fidèle connecté (`GET /moi/cellule`).
+/// Cellule réelle seulement, aucun groupe inventé.
+class MaCellule {
+  final Cellule? cellule;
+  final String? responsableNom;
+  final int membres;
+  final String? cellGroup;
+
+  const MaCellule({
+    this.cellule,
+    this.responsableNom,
+    this.membres = 0,
+    this.cellGroup,
+  });
+
+  factory MaCellule.fromJson(Map<String, dynamic> json) => MaCellule(
+    cellule:
+        json['cellule'] == null
+            ? null
+            : Cellule.fromJson(
+              Map<String, dynamic>.from(json['cellule'] as Map),
+            ),
+    responsableNom: json['responsable_nom'] as String?,
+    membres: (json['membres'] as num?)?.toInt() ?? 0,
+    cellGroup: json['cell_group'] as String?,
+  );
 }

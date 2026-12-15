@@ -122,8 +122,10 @@ void main() {
     expect(find.text('Bonjour Plateforme'), findsOneWidget);
     expect(find.text('Bonjour Plateforme e-System Church'), findsNothing);
     expect(find.text('Retour'), findsNothing);
-    expect(find.text('Églises mères'), findsOneWidget);
-    expect(find.text('Membres actifs'), findsOneWidget);
+    expect(find.text('Églises clientes'), findsOneWidget);
+    expect(find.text('Essais en cours'), findsOneWidget);
+    expect(find.text('Abonnements actifs'), findsOneWidget);
+    expect(find.text('Revenus, 12 mois'), findsOneWidget);
     expect(find.text('Membres et contributions'), findsNothing);
     expect(find.text('Expirations'), findsNothing);
     expect(find.text('Accès Plateforme'), findsNothing);
@@ -140,17 +142,23 @@ void main() {
     expect(find.text('Bonjour Plateforme'), findsOneWidget);
     expect(etat.isSuperAdmin, isTrue);
 
-    await tester.tap(find.byKey(const ValueKey('onglet-Support')));
+    await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Support'), findsWidgets);
+    expect(find.text('Assistance'), findsWidgets);
     await tester.tap(find.byType(LogoAccueilMaquette));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Bonjour Plateforme'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onglet-Menu')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Accès Plateforme'), findsOneWidget);
-    await tester.tap(find.text('Accès Plateforme'));
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Accès Plateforme'), findsNothing);
+    await tester.tap(find.text('Paramètres'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Sécurité'), findsOneWidget);
+    expect(find.text('Rôles et responsables'), findsOneWidget);
+    await tester.tap(find.text('Rôles et responsables'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Ajouter une personne pour aider'), findsOneWidget);

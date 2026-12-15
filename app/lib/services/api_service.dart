@@ -235,6 +235,8 @@ abstract class ApiService {
   /// Ma carte de membre (fiche + église).
   Future<MaCarte> getMaCarte();
 
+  Future<MaCellule> getMaCellule();
+
   /// Mon fil de messages avec mon église mère ou ma tutelle
   /// (migration 020) : conversation privée, dans l'application.
   Future<FilMessages> getMesMessages();
@@ -521,6 +523,15 @@ abstract class ApiService {
 
   Future<void> annulerTransfert(String id);
 
+  Future<TransfertMembre?> getMonTransfert();
+
+  Future<TransfertMembre> demanderMonTransfert({
+    required String destinationCode,
+    String? motif,
+  });
+
+  Future<void> annulerMonTransfert(String id);
+
   // -- Membres ---------------------------------------------------------------
   // createdFrom / createdTo : filtre par date de création, « AAAA-MM-JJ »
   // (tableau de bord, nouveaux membres d'une période).
@@ -620,6 +631,13 @@ abstract class ApiService {
 
   Future<void> deleteFamille(String id);
 
+  Future<Famille> updateFamille(
+    String id, {
+    required String nom,
+    String? chefFamilleId,
+    bool effacerChef = false,
+  });
+
   Future<List<MembreStatut>> getMembreStatuts(String memberId);
 
   Future<MembreStatut> changerStatutMembre(
@@ -659,7 +677,12 @@ abstract class ApiService {
 
   Future<void> deleteDepartement(String id);
 
-  Future<Departement> updateDepartement(String id, {required String nom});
+  Future<Departement> updateDepartement(
+    String id, {
+    required String nom,
+    String? responsableMemberId,
+    bool effacerResponsable = false,
+  });
 
   /// Fonctions de l'église (`fonctions`, catalogue amorcé avec les 11
   /// choix). La suppression est refusée si des membres portent la fonction.
@@ -693,6 +716,13 @@ abstract class ApiService {
   });
 
   Future<void> deleteCellule(String id);
+
+  Future<Cellule> updateCellule(
+    String id, {
+    required String nom,
+    String? responsableMemberId,
+    bool effacerResponsable = false,
+  });
 
   /// Affectations membre et département (`/membre-departements`),
   /// toutes les pages, limite serveur de 100 par page respectée.

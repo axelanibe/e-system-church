@@ -566,11 +566,13 @@ void main() {
         _EtatLot6(api),
         hauteur: 1600,
       );
-      expect(find.text('Modifier mon profil'), findsOneWidget);
-      expect(find.text('Supprimer mon compte'), findsOneWidget);
-      expect(find.text('Langue de l’application'), findsOneWidget);
-      expect(find.text('Taille du texte'), findsOneWidget);
-      expect(find.text('Utilisateurs bloqués'), findsOneWidget);
+      expect(find.text('Paramètres'), findsWidgets);
+      expect(find.text('Sécurité'), findsOneWidget);
+      expect(find.text('Rôles et responsables'), findsOneWidget);
+      expect(find.text('Carte de paiement'), findsOneWidget);
+      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('À propos'), findsOneWidget);
+      expect(find.text('Modifier mon profil'), findsNothing);
       _sansFlottant(tester);
     });
   });

@@ -154,6 +154,7 @@ class _EcranVerrouillageState extends State<EcranVerrouillage> {
           widget.verifierMotDePasse ??
           context.read<AppState>().verifierMotDePasseCompte;
       await verifier(motDePasse);
+      await _service.reinitialiserEchecsApresSecours();
       if (!mounted) return;
       widget.onDeverrouille();
     } catch (e) {
@@ -486,6 +487,13 @@ enum _Etape {
   confirmerNouveauCode,
 }
 
+enum _ActionApresVerification {
+  changerCode,
+  desactiver,
+  changerMethode,
+  changerDelai,
+}
+
 class _ReglagesVerrouillageScreenState
     extends State<ReglagesVerrouillageScreen> {
   _Etape _etape = _Etape.accueil;
@@ -493,7 +501,10 @@ class _ReglagesVerrouillageScreenState
   DelaiVerrouillage _delaiChoisi = DelaiVerrouillage.cinqMinutes;
   String? _premierCode;
   String? _erreur;
-  bool _apresVerificationDesactiver = false;
+  _ActionApresVerification _actionApresVerification =
+      _ActionApresVerification.changerCode;
+  MethodeDeverrouillage? _methodeEnAttente;
+  DelaiVerrouillage? _delaiEnAttente;
   int _saisie = 0;
 
   VerrouillageSecurite get _service => context.read<VerrouillageSecurite>();
@@ -502,8 +513,62 @@ class _ReglagesVerrouillageScreenState
     _etape = _Etape.accueil;
     _premierCode = null;
     _erreur = null;
+    _methodeEnAttente = null;
+    _delaiEnAttente = null;
     _saisie++;
   });
+
+  void _demanderVerification(_ActionApresVerification action) {
+    setState(() {
+      _actionApresVerification = action;
+      _etape = _Etape.verifierActuel;
+      _erreur = null;
+      _saisie++;
+    });
+  }
+
+  Future<void> _executerApresVerification() async {
+    switch (_actionApresVerification) {
+      case _ActionApresVerification.desactiver:
+        await _service.desactiver();
+        if (!mounted) return;
+        _revenirAccueil();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Verrouillage de sécurité désactivé.')),
+        );
+      case _ActionApresVerification.changerMethode:
+        final methode = _methodeEnAttente;
+        if (methode == null) {
+          _revenirAccueil();
+          return;
+        }
+        if (methode != MethodeDeverrouillage.code) {
+          final confirme = await _service.confirmerBiometrie(methode);
+          if (!mounted) return;
+          if (!confirme) {
+            _revenirAccueil();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('${methode.libelle} non confirmé.')),
+            );
+            return;
+          }
+        }
+        await _service.definirMethode(methode);
+        if (!mounted) return;
+        _revenirAccueil();
+      case _ActionApresVerification.changerDelai:
+        final delai = _delaiEnAttente;
+        if (delai != null) await _service.definirDelai(delai);
+        if (!mounted) return;
+        _revenirAccueil();
+      case _ActionApresVerification.changerCode:
+        setState(() {
+          _etape = _Etape.nouveauCode;
+          _erreur = null;
+          _saisie++;
+        });
+    }
+  }
 
   Future<void> _codeSaisi(String code) async {
     switch (_etape) {
@@ -523,6 +588,19 @@ class _ReglagesVerrouillageScreenState
             _saisie++;
           });
           return;
+        }
+        if (_methodeChoisie != MethodeDeverrouillage.code) {
+          final confirme = await _service.confirmerBiometrie(_methodeChoisie);
+          if (!mounted) return;
+          if (!confirme) {
+            setState(() {
+              _erreur = '${_methodeChoisie.libelle} non confirmé. Réessayez.';
+              _etape = _Etape.creerCode;
+              _premierCode = null;
+              _saisie++;
+            });
+            return;
+          }
         }
         await _service.activer(
           code: code,
@@ -547,22 +625,7 @@ class _ReglagesVerrouillageScreenState
           });
           return;
         }
-        if (_apresVerificationDesactiver) {
-          await _service.desactiver();
-          if (!mounted) return;
-          _revenirAccueil();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Verrouillage de sécurité désactivé.'),
-            ),
-          );
-        } else {
-          setState(() {
-            _etape = _Etape.nouveauCode;
-            _erreur = null;
-            _saisie++;
-          });
-        }
+        await _executerApresVerification();
       case _Etape.nouveauCode:
         setState(() {
           _premierCode = code;
@@ -626,23 +689,14 @@ class _ReglagesVerrouillageScreenState
     if (motDePasse == null || motDePasse.isEmpty || !mounted) return;
     try {
       await context.read<AppState>().verifierMotDePasseCompte(motDePasse);
+      await _service.reinitialiserEchecsApresSecours();
     } catch (e) {
       if (!mounted) return;
       setState(() => _erreur = e.toString());
       return;
     }
     if (!mounted) return;
-    if (_apresVerificationDesactiver) {
-      await _service.desactiver();
-      if (!mounted) return;
-      _revenirAccueil();
-    } else {
-      setState(() {
-        _etape = _Etape.nouveauCode;
-        _erreur = null;
-        _saisie++;
-      });
-    }
+    await _executerApresVerification();
   }
 
   Widget _choixMethode(VerrouillageSecurite service) {
@@ -833,16 +887,25 @@ class _ReglagesVerrouillageScreenState
             ChoiceChip(
               label: const Text('Code'),
               selected: service.methode == MethodeDeverrouillage.code,
-              onSelected:
-                  (_) => service.definirMethode(MethodeDeverrouillage.code),
+              onSelected: (_) {
+                if (service.methode == MethodeDeverrouillage.code) return;
+                _methodeEnAttente = MethodeDeverrouillage.code;
+                _demanderVerification(_ActionApresVerification.changerMethode);
+              },
             ),
             if (service.typeBiometrie.methode != null)
               ChoiceChip(
                 label: Text(service.typeBiometrie.methode!.libelle),
                 selected: service.methode == service.typeBiometrie.methode,
-                onSelected:
-                    (_) =>
-                        service.definirMethode(service.typeBiometrie.methode!),
+                onSelected: (_) {
+                  if (service.methode == service.typeBiometrie.methode) {
+                    return;
+                  }
+                  _methodeEnAttente = service.typeBiometrie.methode;
+                  _demanderVerification(
+                    _ActionApresVerification.changerMethode,
+                  );
+                },
               ),
           ],
         ),
@@ -860,16 +923,18 @@ class _ReglagesVerrouillageScreenState
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        _choixDelai(valeur: service.delai, onChoisi: service.definirDelai),
+        _choixDelai(
+          valeur: service.delai,
+          onChoisi: (delai) {
+            if (delai == service.delai) return;
+            _delaiEnAttente = delai;
+            _demanderVerification(_ActionApresVerification.changerDelai);
+          },
+        ),
         const SizedBox(height: 32),
         OutlinedButton(
           onPressed:
-              () => setState(() {
-                _apresVerificationDesactiver = false;
-                _etape = _Etape.verifierActuel;
-                _erreur = null;
-                _saisie++;
-              }),
+              () => _demanderVerification(_ActionApresVerification.changerCode),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(220, 48),
             foregroundColor: PaletteEsc.bleu,
@@ -880,12 +945,7 @@ class _ReglagesVerrouillageScreenState
         const SizedBox(height: 12),
         OutlinedButton(
           onPressed:
-              () => setState(() {
-                _apresVerificationDesactiver = true;
-                _etape = _Etape.verifierActuel;
-                _erreur = null;
-                _saisie++;
-              }),
+              () => _demanderVerification(_ActionApresVerification.desactiver),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(220, 48),
             foregroundColor: PaletteEsc.rouge,

@@ -16,6 +16,7 @@ import '../widgets/flux_logo.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/mere_badge.dart';
 import 'identite_temple_screen.dart';
+import 'ma_cellule_transfert_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
@@ -895,6 +896,26 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                               ),
                           ],
                         ),
+                      if (!state.isAdmin) ...[
+                        const TitreSectionMaquette(titre: 'Transfert'),
+                        ListeMaquette(
+                          enfants: [
+                            LigneMaquette(
+                              icone: 'refresh-cw',
+                              titre: 'Demander un transfert',
+                              separateur: false,
+                              onTap:
+                                  () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder:
+                                          (_) =>
+                                              const DemanderTransfertScreen(),
+                                    ),
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (state.isAdmin) ...[
                         const TitreSectionMaquette(titre: 'Codes d’invitation'),
                         const Text(
