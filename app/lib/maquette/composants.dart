@@ -197,9 +197,7 @@ class LogoAccueilMaquette extends StatelessWidget {
           child: InkWell(
             onTap:
                 onTap ??
-                () => Navigator.of(
-                  context,
-                ).popUntil((route) => route.isFirst),
+                () => Navigator.of(context).popUntil((route) => route.isFirst),
             child: Container(
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               alignment: Alignment.center,
@@ -307,8 +305,7 @@ class MaquetteEntete extends StatelessWidget {
                                 height: 38,
                                 fit: BoxFit.contain,
                                 errorBuilder:
-                                    (_, _, _) =>
-                                        const MaquetteLogo(taille: 38),
+                                    (_, _, _) => const MaquetteLogo(taille: 38),
                               ),
                             )
                             : const MaquetteLogo(taille: 38),
@@ -383,25 +380,12 @@ class MaquetteAvatar extends StatelessWidget {
         color: MaquetteTokens.bleu.withValues(alpha: 0.14),
         shape: BoxShape.circle,
         border: Border.all(
-          color: MaquetteTokens.blanc.withValues(alpha: 0.8),
+          color:
+              actif
+                  ? MaquetteTokens.bleu
+                  : MaquetteTokens.blanc.withValues(alpha: 0.8),
           width: 2,
         ),
-        boxShadow:
-            actif
-                ? const [
-                  BoxShadow(
-                    color: MaquetteTokens.bleu,
-                    blurRadius: 0,
-                    spreadRadius: 2,
-                  ),
-                ]
-                : const [
-                  BoxShadow(
-                    color: Color(0x0F050505),
-                    blurRadius: 0,
-                    spreadRadius: 1,
-                  ),
-                ],
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
@@ -578,16 +562,29 @@ class MaquettePilule extends StatelessWidget {
       selected: actif,
       label: libelle,
       child: Material(
-        color:
-            actif
-                ? MaquetteTokens.bleu.withValues(alpha: 0.16)
-                : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           key: ValueKey(cle),
           borderRadius: BorderRadius.circular(999),
           onTap: onTap,
-          child: SizedBox(height: 50, child: Center(child: enfant)),
+          child: SizedBox(
+            height: 50,
+            child: Center(
+              child: Container(
+                width: 58,
+                height: 50,
+                decoration: BoxDecoration(
+                  color:
+                      actif
+                          ? MaquetteTokens.bleu.withValues(alpha: 0.16)
+                          : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Center(child: enfant),
+              ),
+            ),
+          ),
         ),
       ),
     );

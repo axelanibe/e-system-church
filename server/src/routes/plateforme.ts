@@ -372,7 +372,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
                     WHERE a.parent_church_id = c.id) AS annexes,
                   (SELECT count(*)::int FROM members m
                     WHERE m.church_id = c.id AND m.status = 'actif') AS membres_actifs,
-                  ab.statut AS abonnement_statut,
+                  ab.statut AS abonnement_statut, ab.plan AS abonnement_plan, ab.duree_annees AS abonnement_duree_annees,
                   to_char(ab.date_expiration, 'YYYY-MM-DD') AS date_expiration,
                   CASE WHEN ab.date_expiration IS NULL THEN NULL
                        ELSE ab.date_expiration - CURRENT_DATE END AS jours_restants
@@ -499,7 +499,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
           `SELECT c.id, c.code, c.code_fidele, c.name AS nom, c.city AS ville,
                   c.commune, c.pays, c.country, c.phone AS telephone, c.email,
                   c.status AS statut, c.parent_church_id, c.created_at,
-                  ab.statut AS abonnement_statut,
+                  ab.statut AS abonnement_statut, ab.plan AS abonnement_plan, ab.duree_annees AS abonnement_duree_annees,
                   to_char(ab.date_expiration, 'YYYY-MM-DD') AS date_expiration,
                   CASE WHEN ab.date_expiration IS NULL THEN NULL
                        ELSE ab.date_expiration - CURRENT_DATE END AS jours_restants

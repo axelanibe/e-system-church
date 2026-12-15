@@ -5,13 +5,11 @@ import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_esc.dart';
 import '../widgets/logo_app.dart';
 import '../widgets/vitrine_esc.dart';
 
-/// Connexion Plateforme, maquette exacte. Logo pro transparent
-/// intact en 88 px, Plateforme, champs
-/// entiers alignés, bouton bleu en bas. Aucune écriture superflue.
+/// Connexion Plateforme, maquette exacte. Carte en haut,
+/// bouton juste sous la carte, aucun œil, titre unique.
 class LoginPlateformeScreen extends StatefulWidget {
   const LoginPlateformeScreen({super.key});
 
@@ -25,7 +23,6 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
   final _passwordController = TextEditingController();
   bool _loading = false;
   String? _error;
-  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -62,7 +59,7 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -80,77 +77,79 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: LogoApp(taille: 88, anime: true)),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Plateforme',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 27,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.7,
-                        color: PaletteEsc.texte,
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: PaletteEsc.ligne),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    ChampEsc(
-                      controller: _identifiantController,
-                      libelle: 'Courriel ou téléphone',
-                      aide: 'Courriel ou +225 07 00 00 00 00',
-                      clavier: TextInputType.text,
-                      action: TextInputAction.next,
-                      validateur: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Écris ton courriel ou ton téléphone.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    ChampEsc(
-                      controller: _passwordController,
-                      libelle: 'Mot de passe',
-                      aide: 'Mot de passe',
-                      masque: _obscurePassword,
-                      action: TextInputAction.done,
-                      onSubmitted: (_) => _login(),
-                      suffixe: OeilMotDePasseEsc(
-                        masque: _obscurePassword,
-                        onTap:
-                            () => setState(
-                              () => _obscurePassword = !_obscurePassword,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(child: LogoApp(taille: 64, anime: true)),
+                          const SizedBox(height: 14),
+                          ChampEsc(
+                            controller: _identifiantController,
+                            libelle: 'Courriel ou téléphone',
+                            aide: 'Courriel ou +225 07 00 00 00 00',
+                            clavier: TextInputType.text,
+                            action: TextInputAction.next,
+                            validateur: (v) {
+                              if (v == null || v.trim().isEmpty) {
+                                return 'Écris ton courriel ou ton téléphone.';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          ChampEsc(
+                            controller: _passwordController,
+                            libelle: 'Mot de passe',
+                            aide: 'Mot de passe',
+                            masque: true,
+                            action: TextInputAction.done,
+                            onSubmitted: (_) => _login(),
+                            validateur: (v) {
+                              if (v == null || v.isEmpty) {
+                                return 'Saisissez votre mot de passe.';
+                              }
+                              return null;
+                            },
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                color: PaletteEsc.rouge,
+                              ),
                             ),
+                            const SizedBox(height: 10),
+                          ],
+                        ],
                       ),
-                      validateur: (v) {
-                        if (v == null || v.isEmpty) {
-                          return 'Saisissez votre mot de passe.';
-                        }
-                        return null;
-                      },
                     ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          color: PaletteEsc.rouge,
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                    ],
+                      onPressed: _loading ? null : _login,
+                      child: Text(_loading ? 'Connexion…' : 'Se connecter'),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
         ),
-      ),
-      bottomNavigationBar: BoutonPrincipalBas(
-        label: _loading ? 'Connexion…' : 'Se connecter',
-        onPressed: _loading ? null : _login,
       ),
     );
   }
