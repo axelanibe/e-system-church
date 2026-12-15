@@ -11,6 +11,7 @@ import '../screens/compte_lot7_screens.dart';
 import '../screens/mon_eglise_identite_screen.dart';
 import '../screens/patrimoine_screen.dart';
 import '../screens/prieres_screen.dart';
+import '../screens/recherche_globale_screen.dart';
 import '../screens/reunions_conseil_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/enseignements_audio_screen.dart';
@@ -129,6 +130,12 @@ class MaquetteMenu extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
       children: [
         const MaquetteTitreEcran(titre: 'Menu'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: MaquetteRecherche(
+            onTap: () => _ouvrir(context, const RechercheGlobaleScreen()),
+          ),
+        ),
         _carteCode(context, church),
         MaquetteGroupeMenu(
           icone: 'scale',
