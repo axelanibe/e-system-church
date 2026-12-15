@@ -310,7 +310,7 @@ void main() {
       ),
     );
     expect(find.textContaining('CAD'), findsWidgets);
-    expect(find.text('Verrouillé'), findsOneWidget);
+    expect(find.textContaining('· Verrouillé'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
   });
