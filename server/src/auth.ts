@@ -283,17 +283,17 @@ export function generateChurchCode(): string {
  * Code fidèle aléatoire indépendant, ex. ESC-F-K7M2QX : les membres
  * l'utilisent pour s'inscrire dans cette église. Jamais dérivé du code
  * de tutelle, jamais exposé publiquement. Six caractères sans ambiguïté
- * visuelle, au moins une lettre. Unicité vérifiée avant insertion.
+ * visuelle, lettre en tête comme la migration 072. Unicité vérifiée
+ * avant insertion.
  */
 const ALPHABET_CODE_FIDELE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const LETTRES_CODE_FIDELE = "ABCDEFGHJKMNPQRSTUVWXYZ";
 export function generateCodeFidele(): string {
-  for (;;) {
-    let suffixe = "";
-    for (let i = 0; i < 6; i++) {
-      suffixe += ALPHABET_CODE_FIDELE[randomInt(ALPHABET_CODE_FIDELE.length)];
-    }
-    if (/[A-Z]/.test(suffixe)) return `ESC-F-${suffixe}`;
+  let suffixe = LETTRES_CODE_FIDELE[randomInt(LETTRES_CODE_FIDELE.length)];
+  for (let i = 0; i < 5; i++) {
+    suffixe += ALPHABET_CODE_FIDELE[randomInt(ALPHABET_CODE_FIDELE.length)];
   }
+  return `ESC-F-${suffixe}`;
 }
 
 /** Tire un code fidèle libre, unique entre les deux colonnes codes. */

@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_admin.dart';
-import '../models/church.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
