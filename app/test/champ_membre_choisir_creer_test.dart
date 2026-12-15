@@ -288,9 +288,11 @@ void main() {
       expect(libelle, findsOneWidget);
       final taille = tester.getSize(libelle);
       // Une ligne à 14 px : ~20 px de haut. Avant le correctif, le
-      // libellé mesurait 120 x 60 (trois lignes enroulées).
+      // libellé mesurait 120 x 60 (trois lignes enroulées). Avec la
+      // vraie police Inter, le libellé entier mesure ~142 px de
+      // large sur une seule ligne.
       expect(taille.height, lessThanOrEqualTo(24));
-      expect(taille.width, greaterThan(200));
+      expect(taille.width, greaterThan(130));
       expect(tester.takeException(), isNull);
     });
   });
