@@ -1,0 +1,40 @@
+import 'package:esystem_church/screens/register_fidele_screen.dart';
+import 'package:esystem_church/screens/register_screen.dart';
+import 'package:esystem_church/state/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'faux_api_service.dart';
+
+void main() {
+  testWidgets('ESC-T transmis en navigation vers inscription annexe', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>(
+        create: (_) => AppState(api: FauxApiService()),
+        child: const MaterialApp(home: RegisterFideleScreen()),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField).first, 'ESC-T-AB12CD');
+    await tester.tap(find.text('Continuer'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(find.text('ESC-T-AB12CD'), findsOneWidget);
+  });
+
+  testWidgets('RegisterScreen préremplit code tutelle transmis', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>(
+        create: (_) => AppState(api: FauxApiService()),
+        child: const MaterialApp(
+          home: RegisterScreen(codeTutelleInitial: 'ESC-T-XY99ZZ'),
+        ),
+      ),
+    );
+    expect(find.text('ESC-T-XY99ZZ'), findsOneWidget);
+  });
+}

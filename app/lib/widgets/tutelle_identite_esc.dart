@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/rattachement.dart';
 import '../state/app_state.dart';
 import 'common_widgets.dart';
+import 'confirmation_tutelle.dart';
 import 'vitrine_esc.dart';
 
 /// Demande de tutelle depuis Identité du temple.
@@ -51,19 +52,20 @@ class _TutelleIdentiteEscState extends State<TutelleIdentiteEsc> {
       showApiError(context, 'Saisissez le code de tutelle.');
       return;
     }
+    if (!await confirmerDemandeTutelle(context, code)) return;
+    if (!mounted) return;
     setState(() => _envoi = true);
     try {
-      await context.read<AppState>().api.requestRattachement(
+      final demande = await context.read<AppState>().api.requestRattachement(
         parentCode: code,
         codeTutelle: code.startsWith('ESC-T-') ? code : null,
       );
       if (!mounted) return;
       _code.clear();
-      showSuccess(
-        context,
-        'Demande envoyée. Votre église reste isolée jusqu’à acceptation.',
-      );
       await _rafraichir();
+      if (mounted) {
+        await montrerDemandeEnvoyee(context, demande.egliseNom);
+      }
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -72,6 +74,8 @@ class _TutelleIdentiteEscState extends State<TutelleIdentiteEsc> {
   }
 
   Future<void> _annuler(Rattachement demande) async {
+    if (!await confirmerAnnulationTutelle(context)) return;
+    if (!mounted) return;
     setState(() => _envoi = true);
     try {
       await context.read<AppState>().api.annulerRattachement(demande.id);

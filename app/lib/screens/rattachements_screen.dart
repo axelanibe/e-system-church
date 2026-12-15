@@ -8,6 +8,7 @@ import '../utils/format.dart';
 import '../widgets/code_input_formatter.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/confirmation_tutelle.dart';
 
 /// Demandes de rattachement : reçues (je suis la mère sollicitée) et
 /// émises (mon église demande à rejoindre une mère), + formulaire de
@@ -45,7 +46,27 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     try {
       await context.read<AppState>().api.decideRattachement(id, accept: accept);
       if (!mounted) return;
-      showSuccess(context, accept ? 'Tutelle acceptée.' : 'Demande refusée.');
+      if (accept) {
+        await showDialog<void>(
+          context: context,
+          builder:
+              (dialogContext) => AlertDialog(
+                title: const Text('Rattachée'),
+                content: const Text(
+                  'Tutelle acceptée. Membres, finances et historique gardés.',
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Ouvrir mon annexe'),
+                  ),
+                ],
+              ),
+        );
+        if (!mounted) return;
+      } else {
+        showSuccess(context, 'Demande refusée.');
+      }
       await _refresh();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -58,6 +79,8 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       showApiError(context, 'Saisissez le code de tutelle.');
       return;
     }
+    if (!await confirmerDemandeTutelle(context, code)) return;
+    if (!mounted) return;
     setState(() => _sending = true);
     try {
       // Code de tutelle ESC-T-… à usage unique, ou code permanent ESC-…
@@ -69,8 +92,12 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       );
       if (!mounted) return;
       _codeController.clear();
-      showSuccess(context, 'Demande envoyée.');
       await _refresh();
+      if (!mounted) return;
+      final emises = (await _future).emises;
+      final mere =
+          emises.isEmpty ? 'l’église mère' : emises.first.egliseNom;
+      if (mounted) await montrerDemandeEnvoyee(context, mere);
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -79,6 +106,8 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
   }
 
   Future<void> _annuler(String id) async {
+    if (!await confirmerAnnulationTutelle(context)) return;
+    if (!mounted) return;
     try {
       await context.read<AppState>().api.annulerRattachement(id);
       if (!mounted) return;

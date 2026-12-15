@@ -1460,6 +1460,14 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> resoudreMereTutelle(String code) async =>
+      _call(
+        'POST',
+        '/rattachements/resoudre',
+        body: {'code': code.trim().toUpperCase()},
+      );
+
+  @override
   Future<Rattachement> requestRattachement({
     required String parentCode,
     String? codeTutelle,

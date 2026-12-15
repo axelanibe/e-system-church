@@ -73,6 +73,52 @@ async function wouldCreateCycle(
 }
 
 export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
+  // Confirmation identité mère avant envoi. Lecture seule, aucune
+  // demande créée, aucun code consommé, identité publique seulement.
+  app.post(
+    "/rattachements/resoudre",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      const parsed = createSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Code de tutelle invalide.",
+        });
+      }
+      try {
+        const code =
+          parsed.data.code_tutelle ??
+          parsed.data.code ??
+          parsed.data.parent_code;
+        const resolution = await resoudreMereTutelle(db, {
+          code: code ? normaliserCodeTutelle(code) : null,
+          parentChurchId: parsed.data.parent_church_id ?? null,
+          verrouiller: false,
+        });
+        if (!resolution.ok) {
+          return reply.code(resolution.status).send({
+            error: resolution.error,
+            message: resolution.message,
+          });
+        }
+        if (resolution.parent.id === req.session.churchId) {
+          return reply.code(400).send({
+            error: "invalid_parent",
+            message: "Une église ne peut pas passer sous sa propre tutelle.",
+          });
+        }
+        return reply.send({
+          nom: resolution.parent.name,
+          ville: resolution.parent.city,
+          code: resolution.parent.code,
+        });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
   app.post(
     "/rattachements",
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },

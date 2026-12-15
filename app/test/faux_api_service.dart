@@ -2667,6 +2667,17 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> resoudreMereTutelle(String code) async {
+    await _latence();
+    _requireAuth();
+    final parent = _data.churchByCode(code.trim().toUpperCase());
+    if (parent == null) {
+      throw const ApiException('Église mère introuvable.');
+    }
+    return {'nom': parent.name, 'ville': parent.city, 'code': parent.code};
+  }
+
+  @override
   Future<Rattachement> requestRattachement({
     required String parentCode,
     String? codeTutelle,
