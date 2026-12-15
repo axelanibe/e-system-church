@@ -484,7 +484,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
             `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
              VALUES ($1,'annuel',1,200000,'actif',CURRENT_DATE,CURRENT_DATE + $2::integer)
              ON CONFLICT (church_id) DO UPDATE SET
-               statut = CASE WHEN abonnements.statut = 'annule' THEN 'actif' ELSE abonnements.statut END,
+               statut = CASE WHEN abonnements.statut IN ('expire', 'grace') THEN 'actif' ELSE abonnements.statut END,
                date_expiration = GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE) + $2::integer,
                updated_at = now()`,
             [id, parsed.data.prolonger_jours]);

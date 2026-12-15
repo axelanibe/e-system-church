@@ -70,8 +70,37 @@ class _Api extends FauxApiService {
         'jours_restants': 22,
       },
     ];
-    supportPlateformeTest = [];
-    facturesPlateforme = [];
+    supportPlateformeTest = [
+      {
+        'id': 'demande-exemple-1',
+        'sujet': 'Question abonnement',
+        'message': 'Message fictif.',
+        'eglise_nom': 'Temple Shalom EXEMPLE',
+        'statut': 'nouvelle',
+        'created_at': '2026-12-14T10:00:00Z',
+      },
+      {
+        'id': 'demande-exemple-2',
+        'sujet': 'Question facture',
+        'message': 'Message fictif.',
+        'eglise_nom': 'Temple Shalom EXEMPLE',
+        'statut': 'repondue',
+        'reponse': 'Réponse fictive.',
+        'created_at': '2026-12-13T10:00:00Z',
+      },
+    ];
+    facturesPlateforme = [
+      {
+        'id': 'facture-exemple',
+        'numero': 'FAC-EXEMPLE',
+        'eglise_nom': 'Temple Shalom EXEMPLE',
+        'montant_fcfa': 200000,
+        'devise': 'FCFA',
+        'duree_annees': 1,
+        'statut': 'payee',
+        'created_at': DateTime.now().toIso8601String(),
+      },
+    ];
   }
 
   @override
@@ -161,20 +190,29 @@ void main() {
       greaterThan(tester.getBottomLeft(find.text('EXEMPLE')).dy),
     );
     await tester.tap(find.text('Créer un code promo'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Créer le code promo'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Nouveau code'), findsOneWidget);
+    expect(find.text('Créer le code'), findsOneWidget);
+    await tester.tap(find.text('Retour'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('onglet-Factures')));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Factures'), findsOneWidget);
-    expect(find.text('Aucune facture'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Aucune facture')).dy, lessThan(300));
+    expect(find.text('Abonnements et factures'), findsOneWidget);
+    expect(find.text('30 jours'), findsOneWidget);
+    expect(find.text('12 mois'), findsOneWidget);
+    expect(find.text('Revenus'), findsOneWidget);
+    expect(find.text('Factures émises'), findsOneWidget);
+    expect(find.text('FAC-EXEMPLE'), findsOneWidget);
+    expect(find.text('Payée'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Assistance'), findsOneWidget);
-    expect(find.text('Aucune demande'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Aucune demande')).dy, lessThan(300));
+    expect(find.text('Qui gère'), findsOneWidget);
+    expect(find.text('Nommer une personne'), findsOneWidget);
+    expect(find.text('Nouveau'), findsOneWidget);
+    expect(find.text('Répondu'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onglet-Menu')));
     await tester.pump(const Duration(milliseconds: 300));
@@ -184,6 +222,36 @@ void main() {
     expect(find.text('Rôles et responsables'), findsOneWidget);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
     expect(scaffold.backgroundColor, MaquetteTokens.surface);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('prolongation église fictive trois points durée confirmation', (
+    tester,
+  ) async {
+    final api = _Api();
+    await tester.runAsync(
+      () => api.login(
+        identifiant: DemoAccounts.adminEmail,
+        password: DemoAccounts.password,
+      ),
+    );
+    await _pomper(tester, const PlateformeScreen(), api);
+    await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.byTooltip('Actions église'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prolonger'), findsOneWidget);
+    await tester.tap(find.text('Prolonger'));
+    await tester.pumpAndSettle();
+    expect(find.text('30 jours'), findsOneWidget);
+    expect(find.text('1 an'), findsOneWidget);
+    expect(find.text('Confirmer'), findsOneWidget);
+    await tester.tap(find.text('30 jours'));
+    await tester.pump();
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
+    expect(api.eglisesPlateformeTest.first['jours_restants'], 52);
+    expect(find.text('Compte prolongé.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

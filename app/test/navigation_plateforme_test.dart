@@ -145,7 +145,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Assistance'), findsWidgets);
+    expect(find.text('Qui gère'), findsOneWidget);
+    expect(find.text('Nommer une personne'), findsOneWidget);
     await tester.tap(find.byType(LogoAccueilMaquette));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Bonjour Plateforme'), findsOneWidget);

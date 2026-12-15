@@ -61,7 +61,9 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
 
   void _rechargerChiffres() {
     if (!mounted) return;
-    setState(() => _future = _demanderChiffres());
+    setState(() {
+      _future = _demanderChiffres();
+    });
   }
 
   void _accueil() {
@@ -260,7 +262,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  padding: const EdgeInsets.all(16),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
@@ -295,7 +297,16 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
             const _FacturesPlateformeSection(),
             _SupportPlateformeSection(onChangement: _rechargerChiffres),
           ],
-          _MenuPlateformeSection(superAdmin: superAdmin),
+          _MenuPlateformeSection(
+            superAdmin: superAdmin,
+            onOnglet: _allerOnglet,
+            onNotifications: _ouvrirNotifications,
+            onExpirations:
+                () => setState(() {
+                  _filtreEglises = 'expiration_proche';
+                  _index = 1;
+                }),
+          ),
         ],
       ),
     );
@@ -529,15 +540,19 @@ class _PastilleStatutPlateforme extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fond, couleur) = switch (texte) {
-      'Actif' => (PaletteEsc.bleuPale, PaletteEsc.bleuFonce),
-      'Essai' => (const Color(0xFFE6F4EA), const Color(0xFF137333)),
+      'Actif' ||
+      'Répondu' ||
+      'Payée' => (const Color(0xFFEAF2FE), MaquetteTokens.bleuFonce),
+      'Essai' ||
+      'Nouveau' => (const Color(0xFFE6F4EA), const Color(0xFF137333)),
       'Suspendue' ||
       'Expiré' ||
-      'Expirée' => (const Color(0xFFFCE8E6), const Color(0xFFB3261E)),
+      'Expirée' ||
+      'Désactivé' => (const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
       _ => (MaquetteTokens.surface, MaquetteTokens.gris),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: fond,
         borderRadius: BorderRadius.circular(999),
@@ -546,7 +561,7 @@ class _PastilleStatutPlateforme extends StatelessWidget {
         texte,
         maxLines: 1,
         style: MaquetteTokens.texte(
-          taille: 13,
+          taille: 12,
           poids: FontWeight.w700,
           couleur: couleur,
           hauteur: 1,
@@ -579,64 +594,6 @@ String _libelleExpirationPlateforme(Map<String, dynamic> eglise) {
   if (jours < 0) return 'Expiré depuis ${-jours} jour(s)$suffixe';
   if (jours == 0) return 'Expire aujourd’hui$suffixe';
   return 'Expire dans $jours jour(s)$suffixe';
-}
-
-/// Réponse Assistance plateforme, onglet Assistance seulement.
-/// Renvoie vrai quand la réponse est envoyée au serveur.
-Future<bool> _repondreSupportPlateforme(
-  BuildContext context,
-  Map<String, dynamic> demande,
-) async {
-  final controller = TextEditingController(text: '${demande['reponse'] ?? ''}');
-  final reponse = await showDialog<String>(
-    context: context,
-    builder:
-        (dialogContext) => AlertDialog(
-          title: Text('${demande['sujet'] ?? 'Assistance'}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${demande['message'] ?? ''}'),
-              const SizedBox(height: 14),
-              TextField(
-                controller: controller,
-                minLines: 3,
-                maxLines: 6,
-                style: const TextStyle(fontSize: 16),
-                decoration: const InputDecoration(
-                  labelText: 'Réponse',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed:
-                  () => Navigator.of(dialogContext).pop(controller.text.trim()),
-              child: const Text('Répondre'),
-            ),
-          ],
-        ),
-  );
-  controller.dispose();
-  if (reponse == null || reponse.length < 2 || !context.mounted) return false;
-  try {
-    await context.read<AppState>().api.repondreSupportPlateforme(
-      '${demande['id']}',
-      reponse,
-    );
-    if (context.mounted) showSuccess(context, 'Réponse envoyée.');
-    return true;
-  } catch (e) {
-    if (context.mounted) showApiError(context, e);
-    return false;
-  }
 }
 
 /// Ligne facture plateforme, onglet Factures et détail église.
@@ -674,6 +631,147 @@ Widget _ligneFacturePlateforme(
   );
 }
 
+/// Prolongation compte église, porte visible, durée au choix,
+/// confirmation, serveur réel, état retourné, erreur exacte
+/// dans la feuille. Aucune donnée protégée touchée ici.
+Future<Map<String, dynamic>?> _prolongerEglisePlateforme(
+  BuildContext context,
+  Map<String, dynamic> eglise,
+) async {
+  var jours = 365;
+  var envoi = false;
+  String? erreur;
+  return showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: MaquetteTokens.blanc,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) {
+      return StatefulBuilder(
+        builder: (context, setSheetState) {
+          Future<void> confirmer() async {
+            setSheetState(() {
+              envoi = true;
+              erreur = null;
+            });
+            try {
+              final resultat = await context
+                  .read<AppState>()
+                  .api
+                  .modifierEglisePlateforme(
+                    '${eglise['id']}',
+                    prolongerJours: jours,
+                  );
+              if (!sheetContext.mounted) return;
+              final maj = resultat['eglise'];
+              Navigator.of(sheetContext).pop(
+                maj is Map
+                    ? Map<String, dynamic>.from(maj)
+                    : Map<String, dynamic>.of(eglise),
+              );
+            } catch (e) {
+              if (sheetContext.mounted) {
+                setSheetState(() => erreur = messageErreurSimple(e));
+              }
+            } finally {
+              if (sheetContext.mounted) {
+                setSheetState(() => envoi = false);
+              }
+            }
+          }
+
+          Widget choix(int valeur, String libelle) {
+            final actif = jours == valeur;
+            return _LigneListePlateforme(
+              icone: 'clock',
+              titre: libelle,
+              trailing:
+                  actif
+                      ? Container(
+                        width: 28,
+                        height: 28,
+                        decoration: const BoxDecoration(
+                          color: MaquetteTokens.bleu,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: IconeLucide(
+                            nom: 'check',
+                            taille: 16,
+                            couleur: MaquetteTokens.blanc,
+                          ),
+                        ),
+                      )
+                      : null,
+              onTap: envoi ? null : () => setSheetState(() => jours = valeur),
+            );
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Prolonger',
+                    style: MaquetteTokens.texte(
+                      taille: 20,
+                      poids: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _nomEglisePlateforme(eglise),
+                    style: MaquetteTokens.texte(
+                      taille: 14.5,
+                      couleur: MaquetteTokens.gris,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _CarteListePlateforme(
+                    lignes: [
+                      choix(30, '30 jours'),
+                      choix(365, '1 an'),
+                      choix(365 * 3, '3 ans'),
+                      choix(365 * 10, '10 ans'),
+                    ],
+                  ),
+                  if (erreur != null) ...[
+                    Text(
+                      erreur!,
+                      style: MaquetteTokens.texte(
+                        taille: 13.5,
+                        poids: FontWeight.w600,
+                        couleur: PaletteEsc.rouge,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  _BoutonPrimairePlateforme(
+                    icone: 'clock',
+                    libelle: envoi ? 'Prolongation…' : 'Confirmer',
+                    onTap: envoi ? null : confirmer,
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed:
+                        envoi ? null : () => Navigator.of(sheetContext).pop(),
+                    child: const Text('Annuler'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
 /// Détail d'une église cliente, super admin seulement.
 /// Codes copiables et partageables, factures de cette église,
 /// réglages abonnement et statut. Messages en Assistance seulement.
@@ -700,6 +798,14 @@ class _DetailEglisePlateformeScreenState
     _eglise = Map<String, dynamic>.of(widget.eglise);
     final api = context.read<AppState>().api;
     _factures = api.getFacturesPlateforme();
+  }
+
+  Future<void> _prolongerDetail() async {
+    final maj = await _prolongerEglisePlateforme(context, _eglise);
+    if (maj != null && mounted) {
+      setState(() => _eglise = {..._eglise, ...maj});
+      showSuccess(context, 'Compte prolongé.');
+    }
   }
 
   Future<void> _modifier({String? statut, int? prolongerJours}) async {
@@ -774,15 +880,10 @@ class _DetailEglisePlateformeScreenState
     ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ');
     final suspendue = _eglise['statut'] != 'active';
     return Scaffold(
-      backgroundColor: MaquetteTokens.blanc,
-      appBar: const AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Église'),
-      ),
+      backgroundColor: MaquetteTokens.surface,
+      appBar: _barreRetourPlateforme('Église'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
           Center(
             child: ConstrainedBox(
@@ -860,26 +961,40 @@ class _DetailEglisePlateformeScreenState
                     _kv('Téléphone', '${_eglise['telephone']}'),
                   if ('${_eglise['email'] ?? ''}'.isNotEmpty)
                     _kv('Courriel', '${_eglise['email']}'),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton(
-                        onPressed:
-                            _envoi
-                                ? null
-                                : () => _modifier(prolongerJours: 365),
-                        child: const Text('Prolonger 1 an'),
-                      ),
-                      OutlinedButton(
-                        onPressed:
+                  const SizedBox(height: 14),
+                  _BoutonPrimairePlateforme(
+                    icone: suspendue ? 'check' : 'clock',
+                    libelle:
+                        _envoi
+                            ? 'Envoi…'
+                            : suspendue
+                            ? 'Réactiver'
+                            : 'Prolonger',
+                    onTap:
+                        _envoi
+                            ? null
+                            : suspendue
+                            ? () => _modifier(statut: 'active')
+                            : _prolongerDetail,
+                  ),
+                  const SizedBox(height: 12),
+                  _CarteListePlateforme(
+                    lignes: [
+                      if (suspendue)
+                        _LigneListePlateforme(
+                          icone: 'clock',
+                          titre: 'Prolonger',
+                          onTap: _prolongerDetail,
+                        ),
+                      _LigneListePlateforme(
+                        icone: suspendue ? 'check' : 'circle-alert',
+                        titre: suspendue ? 'Activer' : 'Suspendre',
+                        onTap:
                             _envoi
                                 ? null
                                 : () => _modifier(
                                   statut: suspendue ? 'active' : 'suspendue',
                                 ),
-                        child: Text(suspendue ? 'Activer' : 'Suspendre'),
                       ),
                     ],
                   ),
@@ -1023,7 +1138,13 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.afficherTitre) const SectionTitle(title: 'Accès Plateforme'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 9),
+          child: Text(
+            widget.afficherTitre ? 'Accès Plateforme' : 'Rôles attribués',
+            style: MaquetteTokens.texte(taille: 16.5, poids: FontWeight.w700),
+          ),
+        ),
         FutureBuilder<List<AccesPlateforme>>(
           future: _future,
           builder: (context, snapshot) {
@@ -1043,41 +1164,40 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                 message: 'Aucun accès.',
               );
             }
-            return Column(
-              children: [
+            return _CarteListePlateforme(
+              lignes: [
                 for (final a in acces)
-                  Card(
-                    child: ListTile(
-                      leading: IconeLucide(
-                        nom: a.estSuperAdmin ? 'shield' : 'user',
-                        taille: 22,
-                        couleur: PaletteEsc.bleu,
-                      ),
-                      title: Text(a.nom, style: const TextStyle(fontSize: 16)),
-                      subtitle: Text(
-                        '${a.email} · ${a.roleLabel} · ${a.droits.map((d) => libellesDroitsPlateforme[d] ?? d).join(', ')}',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                      trailing:
-                          a.estSuperAdmin
-                              ? null
-                              : IconButton(
-                                icon: const IconeLucide(
-                                  nom: 'trash-2',
-                                  taille: 22,
-                                  couleur: PaletteEsc.rouge,
-                                ),
-                                tooltip: 'Révoquer cet accès',
-                                onPressed: () => _revoquer(a),
+                  _LigneListePlateforme(
+                    icone: a.estSuperAdmin ? 'settings' : 'users',
+                    titre: a.roleLabel,
+                    sousTitre:
+                        '${a.nom}, ${a.email}'
+                        '${a.droits.isEmpty ? '' : ', ${a.droits.map((d) => libellesDroitsPlateforme[d] ?? d).join(', ')}'}',
+                    trailing:
+                        a.estSuperAdmin
+                            ? null
+                            : IconButton(
+                              icon: const IconeLucide(
+                                nom: 'trash-2',
+                                taille: 22,
+                                couleur: PaletteEsc.rouge,
                               ),
-                    ),
+                              tooltip: 'Révoquer cet accès',
+                              onPressed: () => _revoquer(a),
+                            ),
                   ),
               ],
             );
           },
         ),
-        const SizedBox(height: 16),
-        const SectionTitle(title: 'Ajouter une personne pour aider'),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 9),
+          child: Text(
+            'Ajouter une personne pour aider',
+            style: MaquetteTokens.texte(taille: 16.5, poids: FontWeight.w700),
+          ),
+        ),
         ChampEsc(
           controller: _emailController,
           libelle: 'Courriel',
@@ -1139,7 +1259,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
           Card(
             color: PaletteEsc.bleuPale,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1336,6 +1456,10 @@ class _CreationEgliseMereSectionState
 /// Codes promo plateforme, branchés sur les routes existantes.
 /// Créer avec réduction et date de fin obligatoire, utilisations,
 /// liste actif ou expiré, copier, désactiver.
+/// Codes promo, maquette exacte. Liste blanche, lignes 60,
+/// pastille statut, bouton Créer un code promo dessous.
+/// Détail et nouveau code en écrans internes, Retour visible.
+/// Copie, partage, activation, désactivation gardés.
 class _CodesPromoSection extends StatefulWidget {
   const _CodesPromoSection();
   @override
@@ -1343,21 +1467,317 @@ class _CodesPromoSection extends StatefulWidget {
 }
 
 class _CodesPromoSectionState extends State<_CodesPromoSection> {
-  final _code = TextEditingController();
-  final _valeur = TextEditingController();
-  final _utilisations = TextEditingController();
-  String _type = 'pourcentage';
-  String _statut = 'tous';
-  DateTime? _dateFin;
   late Future<List<Map<String, dynamic>>> _future;
-  bool _envoi = false;
-  bool _formulaireOuvert = false;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getCodesPromoPlateforme();
   }
+
+  void _refresh() => setState(() {
+    _future = context.read<AppState>().api.getCodesPromoPlateforme();
+  });
+
+  Future<void> _ouvrirDetail(
+    Map<String, dynamic> promo, {
+    required bool actif,
+    required bool expire,
+  }) async {
+    final change = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder:
+            (_) => _DetailCodePromoScreen(
+              promo: promo,
+              actif: actif,
+              expire: expire,
+            ),
+      ),
+    );
+    if (change == true && mounted) _refresh();
+  }
+
+  Future<void> _ouvrirNouveau() async {
+    final cree = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const _NouveauCodePromoScreen()),
+    );
+    if (cree == true && mounted) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+      children: [
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snap.hasError) {
+              return AppError(
+                message: 'Codes promo indisponibles.',
+                onRetry: _refresh,
+              );
+            }
+            final codes = snap.data ?? const <Map<String, dynamic>>[];
+            if (codes.isEmpty) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 26,
+                ),
+                decoration: BoxDecoration(
+                  color: MaquetteTokens.blanc,
+                  borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+                ),
+                child: Text(
+                  'Aucun code promo',
+                  textAlign: TextAlign.center,
+                  style: MaquetteTokens.texte(
+                    taille: 16,
+                    poids: FontWeight.w700,
+                  ),
+                ),
+              );
+            }
+            final aujourdhui = DateTime.now().toIso8601String().substring(
+              0,
+              10,
+            );
+            return _CarteListePlateforme(
+              lignes: [
+                for (final promo in codes)
+                  Builder(
+                    builder: (context) {
+                      final brut = (promo['date_fin'] ?? '').toString();
+                      final fin = brut.substring(0, brut.length.clamp(0, 10));
+                      final expire =
+                          fin.isNotEmpty && fin.compareTo(aujourdhui) < 0;
+                      final actif = promo['actif'] == true && !expire;
+                      final statut =
+                          expire
+                              ? 'Expiré'
+                              : actif
+                              ? 'Actif'
+                              : 'Désactivé';
+                      final reduction =
+                          promo['type_reduction'] == 'pourcentage'
+                              ? '−${promo['valeur']} %'
+                              : '−${formatFcfa((promo['valeur'] as num?)?.toInt() ?? 0)}';
+                      final utilisations =
+                          '${promo['utilisations'] ?? 0}'
+                          '/${promo['utilisations_max'] ?? '∞'}';
+                      return _LigneListePlateforme(
+                        icone: 'tag',
+                        titre: '${promo['code']}',
+                        sousTitre:
+                            '$reduction, fin ${_dateFrPlateforme(fin)}, $utilisations',
+                        trailing: _PastilleStatutPlateforme(texte: statut),
+                        onTap:
+                            () => _ouvrirDetail(
+                              promo,
+                              actif: actif,
+                              expire: expire,
+                            ),
+                      );
+                    },
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 2),
+        _BoutonPrimairePlateforme(
+          icone: 'tag',
+          libelle: 'Créer un code promo',
+          onTap: _ouvrirNouveau,
+        ),
+      ],
+    );
+  }
+}
+
+/// Détail code promo, maquette exacte. Carte clé valeur,
+/// bouton Copier, partage et statut gardés dessous.
+class _DetailCodePromoScreen extends StatefulWidget {
+  const _DetailCodePromoScreen({
+    required this.promo,
+    required this.actif,
+    required this.expire,
+  });
+
+  final Map<String, dynamic> promo;
+  final bool actif;
+  final bool expire;
+
+  @override
+  State<_DetailCodePromoScreen> createState() => _DetailCodePromoScreenState();
+}
+
+class _DetailCodePromoScreenState extends State<_DetailCodePromoScreen> {
+  late bool _actif = widget.actif;
+  bool _envoi = false;
+
+  String get _code => '${widget.promo['code']}';
+
+  String get _reduction =>
+      widget.promo['type_reduction'] == 'pourcentage'
+          ? '−${widget.promo['valeur']} %'
+          : '−${formatFcfa((widget.promo['valeur'] as num?)?.toInt() ?? 0)}';
+
+  String get _statut =>
+      widget.expire
+          ? 'Expiré'
+          : _actif
+          ? 'Actif'
+          : 'Désactivé';
+
+  Widget _kv(String libelle, Widget valeur, {bool premier = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration:
+          premier
+              ? null
+              : const BoxDecoration(
+                border: Border(top: BorderSide(color: MaquetteTokens.ligne)),
+              ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              libelle,
+              style: MaquetteTokens.texte(
+                taille: 14.5,
+                couleur: MaquetteTokens.gris,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          valeur,
+        ],
+      ),
+    );
+  }
+
+  Widget _valeur(String texte) {
+    return Text(
+      texte,
+      textAlign: TextAlign.right,
+      style: MaquetteTokens.texte(taille: 14.5, poids: FontWeight.w600),
+    );
+  }
+
+  Future<void> _copier() async {
+    await Clipboard.setData(ClipboardData(text: _code));
+    if (mounted) showSuccess(context, 'Code copié.');
+  }
+
+  Future<void> _partager() async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: _code, subject: 'Code promo'),
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _basculerStatut() async {
+    setState(() => _envoi = true);
+    try {
+      await context.read<AppState>().api.setCodePromoActif(
+        '${widget.promo['id']}',
+        !_actif,
+      );
+      if (!mounted) return;
+      setState(() => _actif = !_actif);
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brut = (widget.promo['date_fin'] ?? '').toString();
+    final fin = brut.substring(0, brut.length.clamp(0, 10));
+    return Scaffold(
+      backgroundColor: MaquetteTokens.surface,
+      appBar: _barreRetourPlateforme('Code promo'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+        children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+            ),
+            child: Column(
+              children: [
+                _kv('Code', _valeur(_code), premier: true),
+                _kv('Réduction', _valeur(_reduction)),
+                _kv('Date de fin', _valeur(_dateFrPlateforme(fin))),
+                _kv(
+                  'Utilisations',
+                  _valeur(
+                    '${widget.promo['utilisations'] ?? 0} sur ${widget.promo['utilisations_max'] ?? '∞'}',
+                  ),
+                ),
+                _kv('Statut', _PastilleStatutPlateforme(texte: _statut)),
+              ],
+            ),
+          ),
+          _BoutonPrimairePlateforme(
+            icone: 'copy',
+            libelle: 'Copier',
+            onTap: _copier,
+          ),
+          const SizedBox(height: 12),
+          _CarteListePlateforme(
+            lignes: [
+              _LigneListePlateforme(
+                icone: 'send',
+                titre: 'Partager',
+                onTap: _partager,
+              ),
+              if (!widget.expire)
+                _LigneListePlateforme(
+                  icone: _actif ? 'circle-alert' : 'circle-check',
+                  titre: _actif ? 'Désactiver' : 'Activer',
+                  onTap: _envoi ? null : _basculerStatut,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nouveau code promo, maquette exacte. Segments, carte
+/// formulaire, bouton Créer le code, Retour visible.
+class _NouveauCodePromoScreen extends StatefulWidget {
+  const _NouveauCodePromoScreen();
+
+  @override
+  State<_NouveauCodePromoScreen> createState() =>
+      _NouveauCodePromoScreenState();
+}
+
+class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
+  final _code = TextEditingController();
+  final _valeur = TextEditingController();
+  final _utilisations = TextEditingController();
+  String _type = 'pourcentage';
+  DateTime? _dateFin;
+  bool _envoi = false;
 
   @override
   void dispose() {
@@ -1366,10 +1786,6 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
     _utilisations.dispose();
     super.dispose();
   }
-
-  void _refresh() => setState(() {
-    _future = context.read<AppState>().api.getCodesPromoPlateforme();
-  });
 
   Future<void> _creer() async {
     final valeur = int.tryParse(_valeur.text.trim());
@@ -1396,12 +1812,9 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
             '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
         utilisationsMax: int.tryParse(_utilisations.text.trim()),
       );
-      if (mounted) showSuccess(context, 'Code promo créé.');
-      _code.clear();
-      _valeur.clear();
-      _utilisations.clear();
-      _formulaireOuvert = false;
-      _refresh();
+      if (!mounted) return;
+      showSuccess(context, 'Code promo créé.');
+      Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -1409,433 +1822,490 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
     }
   }
 
-  Future<void> _actionsCode(
-    Map<String, dynamic> promo, {
-    required bool actif,
-    required bool expire,
-  }) async {
-    final choix = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: MaquetteTokens.blanc,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder:
-          (sheetContext) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${promo['code']}',
-                    style: MaquetteTokens.texte(
-                      taille: 20,
-                      poids: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const IconeLucide(nom: 'copy', taille: 22),
-                    title: const Text('Copier'),
-                    onTap: () => Navigator.of(sheetContext).pop('copier'),
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const IconeLucide(nom: 'send', taille: 22),
-                    title: const Text('Partager'),
-                    onTap: () => Navigator.of(sheetContext).pop('partager'),
-                  ),
-                  if (!expire)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: IconeLucide(
-                        nom: actif ? 'circle-alert' : 'circle-check',
-                        taille: 22,
-                      ),
-                      title: Text(actif ? 'Désactiver' : 'Activer'),
-                      onTap: () => Navigator.of(sheetContext).pop('statut'),
-                    ),
-                ],
+  Widget _segment(String valeur, String libelle) {
+    final actif = _type == valeur;
+    return Expanded(
+      child: Material(
+        color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: () => setState(() => _type = valeur),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 9),
+            child: Text(
+              libelle,
+              maxLines: 1,
+              style: MaquetteTokens.texte(
+                taille: 13.5,
+                poids: FontWeight.w600,
+                couleur: actif ? MaquetteTokens.blanc : MaquetteTokens.gris,
+                hauteur: 1,
               ),
             ),
           ),
-    );
-    if (!mounted || choix == null) return;
-    if (choix == 'copier') {
-      await Clipboard.setData(ClipboardData(text: '${promo['code']}'));
-      if (mounted) showSuccess(context, 'Code copié.');
-    } else if (choix == 'partager') {
-      try {
-        await SharePlus.instance.share(
-          ShareParams(text: '${promo['code']}', subject: 'Code promo'),
-        );
-      } catch (e) {
-        if (mounted) showApiError(context, e);
-      }
-    } else if (choix == 'statut') {
-      await context.read<AppState>().api.setCodePromoActif(
-        '${promo['id']}',
-        !actif,
-      );
-      _refresh();
-    }
-  }
-
-  Widget _formulaireCode() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      decoration: BoxDecoration(
-        color: MaquetteTokens.blanc,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ChampEsc(
-            controller: _code,
-            libelle: 'Code',
-            aide: 'Code promo',
-            capitalisation: TextCapitalization.characters,
-            action: TextInputAction.next,
-          ),
-          const SizedBox(height: 12),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'pourcentage', label: Text('Pourcentage')),
-              ButtonSegment(value: 'montant', label: Text('Montant FCFA')),
-            ],
-            selected: {_type},
-            onSelectionChanged: (v) => setState(() => _type = v.first),
-          ),
-          const SizedBox(height: 12),
-          ChampEsc(
-            controller: _valeur,
-            libelle:
-                _type == 'pourcentage'
-                    ? 'Réduction, pour cent'
-                    : 'Réduction, FCFA',
-            clavier: TextInputType.number,
-            action: TextInputAction.next,
-          ),
-          const SizedBox(height: 12),
-          Material(
-            color: Colors.transparent,
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Date de fin *'),
-              subtitle: Text(
-                _dateFin == null
-                    ? 'Obligatoire'
-                    : '${_dateFin!.day.toString().padLeft(2, '0')}/${_dateFin!.month.toString().padLeft(2, '0')}/${_dateFin!.year}',
-              ),
-              trailing: const IconeLucide(
-                nom: 'calendar',
-                taille: 22,
-                couleur: PaletteEsc.texteSecondaire,
-              ),
-              onTap: () async {
-                final d = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.now().add(const Duration(days: 30)),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365 * 3)),
-                );
-                if (d != null) setState(() => _dateFin = d);
-              },
-            ),
-          ),
-          ChampEsc(
-            controller: _utilisations,
-            libelle: 'Utilisations maximum',
-            clavier: TextInputType.number,
-            action: TextInputAction.done,
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            onPressed: _envoi ? null : _creer,
-            child: const Text('Créer le code promo'),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 110),
-      children: [
-        Container(
-          color: MaquetteTokens.blanc,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Row(
-            children: [
-              const Expanded(child: MaquetteTitreEcran(titre: 'Codes promo')),
-              PopupMenuButton<String>(
-                tooltip: 'Filtrer les codes promo',
-                onSelected: (v) => setState(() => _statut = v),
-                itemBuilder:
-                    (context) => const [
-                      PopupMenuItem(value: 'tous', child: Text('Tous')),
-                      PopupMenuItem(value: 'actif', child: Text('Actif')),
-                      PopupMenuItem(value: 'expire', child: Text('Expiré')),
-                      PopupMenuItem(
-                        value: 'desactive',
-                        child: Text('Désactivé'),
-                      ),
-                    ],
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(
-                    color: MaquetteTokens.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: IconeLucide(nom: 'more-horizontal', taille: 22),
+    final pourcentage = _type == 'pourcentage';
+    return Scaffold(
+      backgroundColor: MaquetteTokens.surface,
+      appBar: _barreRetourPlateforme('Nouveau code'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+        children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                _segment('pourcentage', 'Pourcentage'),
+                const SizedBox(width: 2),
+                _segment('montant', 'Montant'),
+              ],
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ChampEsc(
+                  controller: _code,
+                  libelle: 'Code',
+                  aide: 'EXEMPLE',
+                  capitalisation: TextCapitalization.characters,
+                  action: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                ChampEsc(
+                  controller: _valeur,
+                  libelle:
+                      pourcentage ? 'Réduction, pour cent' : 'Réduction, FCFA',
+                  aide: pourcentage ? '10' : '10000',
+                  clavier: TextInputType.number,
+                  action: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Date de fin',
+                  style: MaquetteTokens.texte(
+                    taille: 13,
+                    poids: FontWeight.w700,
+                    couleur: MaquetteTokens.gris,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FutureBuilder<List<Map<String, dynamic>>>(
-                future: _future,
-                builder: (context, snap) {
-                  if (snap.connectionState == ConnectionState.waiting) {
-                    return const AppLoading();
-                  }
-                  if (snap.hasError) {
-                    return AppError(
-                      message: 'Codes promo indisponibles.',
-                      onRetry: _refresh,
-                    );
-                  }
-                  final aujourdhui = DateTime.now().toIso8601String().substring(
-                    0,
-                    10,
-                  );
-                  String statutCode(Map<String, dynamic> promo) {
-                    final brut = (promo['date_fin'] ?? '').toString();
-                    final fin = brut.substring(0, brut.length.clamp(0, 10));
-                    final expire =
-                        fin.isNotEmpty && fin.compareTo(aujourdhui) < 0;
-                    if (expire) return 'expire';
-                    return promo['actif'] == true ? 'actif' : 'desactive';
-                  }
-
-                  final codes =
-                      (snap.data ?? const <Map<String, dynamic>>[])
-                          .where(
-                            (promo) =>
-                                _statut == 'tous' ||
-                                statutCode(promo) == _statut,
-                          )
-                          .toList();
-                  if (codes.isEmpty) {
-                    return const _VideCartePlateforme(
-                      icone: 'tag',
-                      message: 'Aucun code promo',
-                    );
-                  }
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: MaquetteTokens.blanc,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < codes.length; i++) ...[
-                          if (i > 0) const Divider(height: 1, indent: 84),
-                          Builder(
-                            builder: (context) {
-                              final promo = codes[i];
-                              final brut = (promo['date_fin'] ?? '').toString();
-                              final fin = brut.substring(
-                                0,
-                                brut.length.clamp(0, 10),
-                              );
-                              final expire =
-                                  fin.isNotEmpty &&
-                                  fin.compareTo(aujourdhui) < 0;
-                              final actif = promo['actif'] == true && !expire;
-                              final statut =
-                                  expire
-                                      ? 'Expiré'
-                                      : actif
-                                      ? 'Actif'
-                                      : 'Désactivé';
-                              final reduction =
-                                  promo['type_reduction'] == 'pourcentage'
-                                      ? '−${promo['valeur']} %'
-                                      : '−${formatFcfa((promo['valeur'] as num?)?.toInt() ?? 0)}';
-                              final utilisations =
-                                  '${promo['utilisations'] ?? 0}'
-                                  '${promo['utilisations_max'] == null ? '' : '/${promo['utilisations_max']}'}';
-                              return Material(
-                                color: MaquetteTokens.blanc,
-                                child: InkWell(
-                                  onTap:
-                                      () => _actionsCode(
-                                        promo,
-                                        actif: actif,
-                                        expire: expire,
-                                      ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      14,
-                                      16,
-                                      14,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 46,
-                                          height: 46,
-                                          decoration: const BoxDecoration(
-                                            color: MaquetteTokens.surface,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Center(
-                                            child: IconeLucide(
-                                              nom: 'tag',
-                                              taille: 22,
-                                              couleur: PaletteEsc.bleu,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                '${promo['code']}',
-                                                maxLines: 1,
-                                                style: MaquetteTokens.texte(
-                                                  taille: 16,
-                                                  poids: FontWeight.w700,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                '$reduction, fin ${_dateFrPlateforme(fin)}, $utilisations',
-                                                style: MaquetteTokens.texte(
-                                                  taille: 13.5,
-                                                  couleur: MaquetteTokens.gris,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        _PastilleStatutPlateforme(
-                                          texte: statut,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
+                const SizedBox(height: 6),
+                Material(
+                  color: MaquetteTokens.blanc,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () async {
+                      final d = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now().add(
+                          const Duration(days: 30),
+                        ),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(
+                          const Duration(days: 365 * 3),
+                        ),
+                      );
+                      if (d != null) setState(() => _dateFin = d);
+                    },
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: MaquetteTokens.ligne),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _dateFin == null
+                                  ? 'jj/mm/aaaa'
+                                  : '${_dateFin!.day.toString().padLeft(2, '0')}/${_dateFin!.month.toString().padLeft(2, '0')}/${_dateFin!.year}',
+                              style: MaquetteTokens.texte(
+                                taille: 15,
+                                couleur:
+                                    _dateFin == null
+                                        ? MaquetteTokens.gris
+                                        : MaquetteTokens.encre,
+                              ),
+                            ),
+                          ),
+                          const IconeLucide(
+                            nom: 'calendar',
+                            taille: 22,
+                            couleur: MaquetteTokens.gris,
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                onPressed:
-                    () =>
-                        setState(() => _formulaireOuvert = !_formulaireOuvert),
-                icon: const IconeLucide(
-                  nom: 'tag',
-                  taille: 21,
-                  couleur: PaletteEsc.blanc,
-                ),
-                label: const Text('Créer un code promo'),
-              ),
-              if (_formulaireOuvert) ...[
                 const SizedBox(height: 12),
-                _formulaireCode(),
+                ChampEsc(
+                  controller: _utilisations,
+                  libelle: 'Utilisations maximum',
+                  aide: '50',
+                  clavier: TextInputType.number,
+                  action: TextInputAction.done,
+                ),
+                const SizedBox(height: 12),
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+          _BoutonPrimairePlateforme(
+            icone: 'tag',
+            libelle: _envoi ? 'Création…' : 'Créer le code',
+            onTap: _envoi ? null : _creer,
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// Factures plateforme, devise pays verrouillée, total figé au
 /// paiement, reçu CAD PayPal quand le serveur le stocke.
-class _FacturesPlateformeSection extends StatelessWidget {
+/// Abonnements et factures, maquette exacte. Titre exact,
+/// imprimer en en-tête, onglets 30 jours, 12 mois, Tout,
+/// cartes Revenus et Factures émises, liste montant et statut.
+/// Données réelles seulement, aucun EXEMPLE.
+class _FacturesPlateformeSection extends StatefulWidget {
   const _FacturesPlateformeSection();
+
+  @override
+  State<_FacturesPlateformeSection> createState() =>
+      _FacturesPlateformeSectionState();
+}
+
+class _FacturesPlateformeSectionState
+    extends State<_FacturesPlateformeSection> {
+  late Future<List<Map<String, dynamic>>> _future;
+  String _periode = 'annee';
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getFacturesPlateforme();
+  }
+
+  void _refresh() => setState(() {
+    _future = context.read<AppState>().api.getFacturesPlateforme();
+  });
+
+  bool _dansPeriode(Map<String, dynamic> facture) {
+    if (_periode == 'tout') return true;
+    final brut = '${facture['created_at'] ?? facture['date'] ?? ''}';
+    final date = DateTime.tryParse(brut);
+    if (date == null) return _periode == 'annee';
+    final jours = DateTime.now().difference(date).inDays;
+    return _periode == 'mois' ? jours <= 30 : jours <= 365;
+  }
+
+  bool _payee(Map<String, dynamic> facture) {
+    final statut = '${facture['statut'] ?? ''}'.toLowerCase();
+    return statut == 'payee' ||
+        statut == 'payée' ||
+        statut == 'paye' ||
+        statut == 'paid';
+  }
+
+  String _statutFacture(Map<String, dynamic> facture) {
+    if (_payee(facture)) return 'Payée';
+    final statut = '${facture['statut'] ?? ''}'.trim();
+    if (statut.isEmpty) return 'En attente';
+    return statut[0].toUpperCase() + statut.substring(1);
+  }
+
+  String _montantFacture(Map<String, dynamic> facture) {
+    return ligneFactureDevise(facture) ??
+        formatFcfa((facture['montant_fcfa'] as num?)?.toInt() ?? 0);
+  }
+
+  Future<void> _imprimer(
+    List<Map<String, dynamic>> factures,
+    int revenus,
+  ) async {
+    final libellePeriode =
+        _periode == 'mois'
+            ? '30 jours'
+            : _periode == 'annee'
+            ? '12 mois'
+            : 'Tout';
+    final lignes = <String>[
+      'Abonnements et factures',
+      'Période, $libellePeriode',
+      'Revenus, ${formatFcfa(revenus)}',
+      'Factures émises, ${factures.length}',
+      '',
+      for (final f in factures)
+        '${f['numero'] ?? ''}, ${f['eglise_nom'] ?? ''}, '
+            '${_dateFrPlateforme('${f['created_at'] ?? ''}')}, '
+            '${_montantFacture(f)}, ${_statutFacture(f)}',
+    ];
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: lignes.join('\n'),
+          subject: 'Abonnements et factures',
+        ),
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Widget _segment(String valeur, String libelle) {
+    final actif = _periode == valeur;
+    return Expanded(
+      child: Material(
+        color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: () => setState(() => _periode = valeur),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 9),
+            child: Text(
+              libelle,
+              maxLines: 1,
+              style: MaquetteTokens.texte(
+                taille: 13.5,
+                poids: FontWeight.w600,
+                couleur: actif ? MaquetteTokens.blanc : MaquetteTokens.gris,
+                hauteur: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _carteChiffre(String icone, String valeur, String libelle) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+        decoration: BoxDecoration(
+          color: MaquetteTokens.blanc,
+          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: const BoxDecoration(
+                color: Color(0xFFEAF2FE),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: IconeLucide(
+                  nom: icone,
+                  taille: 21,
+                  couleur: MaquetteTokens.bleu,
+                ),
+              ),
+            ),
+            MaquetteNomUneLigne(
+              texte: valeur,
+              style: MaquetteTokens.texte(
+                taille: 17.5,
+                poids: FontWeight.w700,
+                hauteur: 1.15,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              libelle,
+              style: MaquetteTokens.texte(
+                taille: 13,
+                poids: FontWeight.w600,
+                couleur: MaquetteTokens.gris,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: context.read<AppState>().api.getFacturesPlateforme(),
+      future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const AppLoading();
         }
-        final factures = snap.data ?? const <Map<String, dynamic>>[];
+        final toutes = snap.data ?? const <Map<String, dynamic>>[];
+        final factures = toutes.where(_dansPeriode).toList();
+        final revenus = factures
+            .where(_payee)
+            .fold<int>(
+              0,
+              (total, f) => total + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
+            );
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
           children: [
-            const MaquetteTitreEcran(titre: 'Factures'),
-            if (snap.hasError)
-              const _VideCartePlateforme(
-                icone: 'receipt',
-                message: 'Factures indisponibles',
-              )
-            else if (factures.isEmpty)
-              const _VideCartePlateforme(
-                icone: 'receipt',
-                message: 'Aucune facture',
-              )
-            else
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: MaquetteTokens.blanc,
-                  borderRadius: BorderRadius.circular(18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Abonnements et factures',
+                    maxLines: 1,
+                    style: MaquetteTokens.texte(
+                      taille: 19,
+                      poids: FontWeight.w700,
+                      hauteur: 1.15,
+                    ),
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < factures.length; i++) ...[
-                      if (i > 0) const Divider(height: 1),
-                      _ligneFacturePlateforme(factures[i]),
-                    ],
+                const SizedBox(width: 8),
+                Semantics(
+                  button: true,
+                  label: 'Imprimer',
+                  child: Material(
+                    color: MaquetteTokens.bleu,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap:
+                          snap.hasError
+                              ? null
+                              : () => _imprimer(factures, revenus),
+                      child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: IconeLucide(
+                            nom: 'printer',
+                            taille: 21,
+                            couleur: MaquetteTokens.blanc,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: MaquetteTokens.blanc,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  _segment('mois', '30 jours'),
+                  const SizedBox(width: 2),
+                  _segment('annee', '12 mois'),
+                  const SizedBox(width: 2),
+                  _segment('tout', 'Tout'),
+                ],
+              ),
+            ),
+            if (snap.hasError)
+              AppError(message: 'Factures indisponibles.', onRetry: _refresh)
+            else ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _carteChiffre('wallet', formatFcfa(revenus), 'Revenus'),
+                  const SizedBox(width: 10),
+                  _carteChiffre(
+                    'file-text',
+                    '${factures.length}',
+                    'Factures émises',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (factures.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 26,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MaquetteTokens.blanc,
+                    borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+                  ),
+                  child: Text(
+                    'Aucune facture',
+                    textAlign: TextAlign.center,
+                    style: MaquetteTokens.texte(
+                      taille: 16,
+                      poids: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else
+                _CarteListePlateforme(
+                  lignes: [
+                    for (final facture in factures)
+                      _LigneListePlateforme(
+                        icone: 'file-text',
+                        titre: '${facture['numero'] ?? ''}',
+                        sousTitre:
+                            '${facture['eglise_nom'] ?? ''}, '
+                            '${_dateFrPlateforme('${facture['created_at'] ?? ''}')}, '
+                            '${facture['duree_annees'] ?? 1} an${(facture['duree_annees'] as num?) == 1 ? '' : 's'}'
+                            '${ligneRecuCad(facture) == null ? '' : ', ${ligneRecuCad(facture)}'}',
+                        trailing: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              _montantFacture(facture),
+                              maxLines: 1,
+                              style: MaquetteTokens.texte(
+                                taille: 15,
+                                poids: FontWeight.w700,
+                                hauteur: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            _PastilleStatutPlateforme(
+                              texte: _statutFacture(facture),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
-              ),
+            ],
           ],
         );
       },
@@ -1864,9 +2334,9 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
     _future = context.read<AppState>().api.getNettoyageTestApercu();
   }
 
-  void _refresh() => setState(
-    () => _future = context.read<AppState>().api.getNettoyageTestApercu(),
-  );
+  void _refresh() => setState(() {
+    _future = context.read<AppState>().api.getNettoyageTestApercu();
+  });
 
   Future<void> _nettoyer(int total) async {
     final confirme = await showDialog<bool>(
@@ -1926,7 +2396,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            padding: const EdgeInsets.all(16),
             children: [
               const SectionTitle(
                 title: 'Nettoyage des comptes TEST',
@@ -1935,7 +2405,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
               Card(
                 color: PaletteEsc.rouge.withValues(alpha: 0.08),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2029,9 +2499,9 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
   }
 
   void _refresh() {
-    setState(
-      () => _future = context.read<AppState>().api.getEglisesPlateforme(),
-    );
+    setState(() {
+      _future = context.read<AppState>().api.getEglisesPlateforme();
+    });
     widget.onChangement();
   }
 
@@ -2042,6 +2512,80 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
       ),
     );
     if (mounted) _refresh();
+  }
+
+  Future<void> _actionsEglise(Map<String, dynamic> eglise) async {
+    final suspendue = eglise['statut'] == 'suspendue';
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: MaquetteTokens.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _nomEglisePlateforme(eglise),
+                    style: MaquetteTokens.texte(
+                      taille: 20,
+                      poids: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _CarteListePlateforme(
+                    lignes: [
+                      _LigneListePlateforme(
+                        icone: 'clock',
+                        titre: 'Prolonger',
+                        onTap:
+                            () => Navigator.of(sheetContext).pop('prolonger'),
+                      ),
+                      _LigneListePlateforme(
+                        icone: 'church',
+                        titre: 'Détail',
+                        onTap: () => Navigator.of(sheetContext).pop('detail'),
+                      ),
+                      _LigneListePlateforme(
+                        icone: suspendue ? 'check' : 'circle-alert',
+                        titre: suspendue ? 'Activer' : 'Suspendre',
+                        onTap: () => Navigator.of(sheetContext).pop('statut'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'prolonger') {
+      final maj = await _prolongerEglisePlateforme(context, eglise);
+      if (maj != null && mounted) {
+        showSuccess(context, 'Compte prolongé.');
+        _refresh();
+      }
+    } else if (choix == 'detail') {
+      await _detail(eglise);
+    } else if (choix == 'statut') {
+      try {
+        await context.read<AppState>().api.modifierEglisePlateforme(
+          '${eglise['id']}',
+          statut: suspendue ? 'active' : 'suspendue',
+        );
+        if (mounted) {
+          showSuccess(context, 'Église mise à jour.');
+          _refresh();
+        }
+      } catch (e) {
+        if (mounted) showApiError(context, e);
+      }
+    }
   }
 
   bool _correspondFiltre(Map<String, dynamic> eglise) {
@@ -2347,6 +2891,15 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
                                 ),
                                 const SizedBox(width: 10),
                                 _finEglise(eglises[i]),
+                                IconButton(
+                                  tooltip: 'Actions église',
+                                  onPressed: () => _actionsEglise(eglises[i]),
+                                  icon: const IconeLucide(
+                                    nom: 'more-horizontal',
+                                    taille: 22,
+                                    couleur: MaquetteTokens.gris,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -2365,6 +2918,9 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
 
 /// Assistance plateforme, demandes réelles, réponse écrite.
 /// Messages ici seulement. Aucun message dans le détail église.
+/// Assistance, maquette exacte. Qui gère, responsable réel,
+/// Nommer une personne, demandes Nouveau et Répondu.
+/// Détail en écran interne, Retour visible, réponse réelle.
 class _SupportPlateformeSection extends StatefulWidget {
   const _SupportPlateformeSection({required this.onChangement});
   final VoidCallback onChangement;
@@ -2375,23 +2931,184 @@ class _SupportPlateformeSection extends StatefulWidget {
 
 class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
   late Future<List<Map<String, dynamic>>> _future;
+  late Future<List<AccesPlateforme>> _accesFuture;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<AppState>().api.getSupportPlateforme();
+    final api = context.read<AppState>().api;
+    _future = api.getSupportPlateforme();
+    _accesFuture = api.listerAccesPlateforme();
   }
 
   void _refresh() {
-    setState(
-      () => _future = context.read<AppState>().api.getSupportPlateforme(),
-    );
+    final api = context.read<AppState>().api;
+    setState(() {
+      _future = api.getSupportPlateforme();
+      _accesFuture = api.listerAccesPlateforme();
+    });
     widget.onChangement();
   }
 
-  Future<void> _repondre(Map<String, dynamic> demande) async {
-    final envoye = await _repondreSupportPlateforme(context, demande);
-    if (envoye && mounted) _refresh();
+  Future<void> _ouvrirDemande(Map<String, dynamic> demande) async {
+    final envoye = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => _DetailAssistancePlateformeScreen(demande: demande),
+      ),
+    );
+    if (envoye == true && mounted) _refresh();
+  }
+
+  Future<void> _nommer() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const _RolesPlateformeScreen(superAdmin: true),
+      ),
+    );
+    if (mounted) _refresh();
+  }
+
+  Widget _titreSection(String titre, {bool accesLimite = false}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 9),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              titre,
+              style: MaquetteTokens.texte(taille: 16.5, poids: FontWeight.w700),
+            ),
+          ),
+          if (accesLimite)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: MaquetteTokens.surface,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const IconeLucide(
+                    nom: 'lock',
+                    taille: 14,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Accès limité',
+                    style: MaquetteTokens.texte(
+                      taille: 11.5,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.gris,
+                      hauteur: 1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quiGere() {
+    return FutureBuilder<List<AccesPlateforme>>(
+      future: _accesFuture,
+      builder: (context, snapshot) {
+        final acces = snapshot.data ?? const <AccesPlateforme>[];
+        final responsables =
+            acces
+                .where(
+                  (a) =>
+                      a.estSuperAdmin ||
+                      a.droits.contains('acces') ||
+                      a.droits.contains('chiffres'),
+                )
+                .toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _titreSection('Qui gère', accesLimite: true),
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: AppLoading(),
+              )
+            else if (responsables.isEmpty)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 26,
+                ),
+                decoration: BoxDecoration(
+                  color: MaquetteTokens.blanc,
+                  borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+                ),
+                child: Text(
+                  'Personne nommée',
+                  textAlign: TextAlign.center,
+                  style: MaquetteTokens.texte(
+                    taille: 16,
+                    poids: FontWeight.w700,
+                  ),
+                ),
+              )
+            else
+              _CarteListePlateforme(
+                lignes: [
+                  for (final a in responsables)
+                    _LigneListePlateforme(
+                      icone: a.estSuperAdmin ? 'settings' : 'users',
+                      titre: a.nom,
+                      sousTitre:
+                          '${a.roleLabel}, Assistance, '
+                          '${a.estSuperAdmin ? 'accès complet' : 'accès limité'}',
+                    ),
+                ],
+              ),
+            Material(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _nommer,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const IconeLucide(
+                        nom: 'plus',
+                        taille: 21,
+                        couleur: MaquetteTokens.bleu,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Nommer une personne',
+                        style: MaquetteTokens.texte(
+                          taille: 15,
+                          poids: FontWeight.w700,
+                          couleur: MaquetteTokens.bleu,
+                          hauteur: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -2407,92 +3124,45 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
         }
         final demandes = snapshot.data ?? const [];
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
           children: [
-            const MaquetteTitreEcran(titre: 'Assistance'),
+            _quiGere(),
             if (demandes.isEmpty)
-              const _VideCartePlateforme(
-                icone: 'message-circle',
-                message: 'Aucune demande',
-              )
-            else
               Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 26,
+                ),
                 decoration: BoxDecoration(
                   color: MaquetteTokens.blanc,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < demandes.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, indent: 70),
-                      Material(
-                        color: MaquetteTokens.blanc,
-                        child: InkWell(
-                          onTap: () => _repondre(demandes[i]),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: const BoxDecoration(
-                                    color: PaletteEsc.bleuPale,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Center(
-                                    child: IconeLucide(
-                                      nom: 'message-circle',
-                                      taille: 21,
-                                      couleur: PaletteEsc.bleu,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${demandes[i]['sujet'] ?? ''}',
-                                        style: MaquetteTokens.texte(
-                                          taille: 15.5,
-                                          poids: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${demandes[i]['eglise_nom'] ?? ''} · '
-                                        '${demandes[i]['statut'] == 'repondue' ? 'Répondu' : 'Ouverte'}',
-                                        style: MaquetteTokens.texte(
-                                          taille: 13,
-                                          couleur: MaquetteTokens.gris,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '${demandes[i]['message'] ?? ''}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: MaquetteTokens.texte(
-                                          taille: 14,
-                                          couleur: MaquetteTokens.gris,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                child: Text(
+                  'Aucune demande',
+                  textAlign: TextAlign.center,
+                  style: MaquetteTokens.texte(
+                    taille: 16,
+                    poids: FontWeight.w700,
+                  ),
+                ),
+              )
+            else
+              _CarteListePlateforme(
+                lignes: [
+                  for (final demande in demandes)
+                    _LigneListePlateforme(
+                      icone: 'message-circle',
+                      titre: '${demande['sujet'] ?? ''}',
+                      sousTitre: '${demande['eglise_nom'] ?? ''}',
+                      trailing: _PastilleStatutPlateforme(
+                        texte:
+                            demande['statut'] == 'repondue'
+                                ? 'Répondu'
+                                : 'Nouveau',
                       ),
-                    ],
-                  ],
-                ),
+                      onTap: () => _ouvrirDemande(demande),
+                    ),
+                ],
               ),
           ],
         );
@@ -2501,33 +3171,565 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
   }
 }
 
-/// Menu avatar plateforme. Une porte Paramètres seulement.
-class _MenuPlateformeSection extends StatelessWidget {
-  const _MenuPlateformeSection({required this.superAdmin});
-  final bool superAdmin;
+/// Détail demande Assistance, maquette exacte. Carte sujet,
+/// formulaire Réponse, bouton Répondre, Retour visible.
+class _DetailAssistancePlateformeScreen extends StatefulWidget {
+  const _DetailAssistancePlateformeScreen({required this.demande});
+
+  final Map<String, dynamic> demande;
+
+  @override
+  State<_DetailAssistancePlateformeScreen> createState() =>
+      _DetailAssistancePlateformeScreenState();
+}
+
+class _DetailAssistancePlateformeScreenState
+    extends State<_DetailAssistancePlateformeScreen> {
+  late final TextEditingController _reponse = TextEditingController(
+    text: '${widget.demande['reponse'] ?? ''}',
+  );
+  bool _envoi = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _reponse.dispose();
+    super.dispose();
+  }
+
+  Future<void> _envoyer() async {
+    if (_reponse.text.trim().length < 2) {
+      setState(() => _erreur = 'Écris ta réponse.');
+      return;
+    }
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
+    try {
+      await context.read<AppState>().api.repondreSupportPlateforme(
+        '${widget.demande['id']}',
+        _reponse.text.trim(),
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Réponse envoyée.');
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = messageErreurSimple(e));
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final demande = widget.demande;
+    final reponseExistante = '${demande['reponse'] ?? ''}'.trim();
+    return Scaffold(
+      backgroundColor: MaquetteTokens.surface,
+      appBar: _barreRetourPlateforme('Demande'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+        children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${demande['sujet'] ?? ''}',
+                  style: MaquetteTokens.texte(
+                    taille: 16,
+                    poids: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${demande['eglise_nom'] ?? ''}, '
+                  '${_dateFrPlateforme('${demande['created_at'] ?? ''}')}',
+                  style: MaquetteTokens.texte(
+                    taille: 14.5,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${demande['message'] ?? ''}',
+                  style: MaquetteTokens.texte(taille: 15),
+                ),
+                if (reponseExistante.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Réponse, ',
+                          style: MaquetteTokens.texte(
+                            taille: 15,
+                            poids: FontWeight.w700,
+                          ),
+                        ),
+                        TextSpan(
+                          text: reponseExistante,
+                          style: MaquetteTokens.texte(taille: 15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Réponse',
+                  style: MaquetteTokens.texte(
+                    taille: 13,
+                    poids: FontWeight.w700,
+                    couleur: MaquetteTokens.gris,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _reponse,
+                  minLines: 4,
+                  maxLines: 6,
+                  style: MaquetteTokens.texte(taille: 15),
+                  decoration: InputDecoration(
+                    hintText: 'Écris ta réponse',
+                    hintStyle: MaquetteTokens.texte(
+                      taille: 15,
+                      couleur: MaquetteTokens.gris,
+                    ),
+                    filled: true,
+                    fillColor: MaquetteTokens.blanc,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: MaquetteTokens.ligne),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: MaquetteTokens.ligne),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: MaquetteTokens.bleu,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_erreur != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _erreur!,
+                    style: MaquetteTokens.texte(
+                      taille: 13,
+                      poids: FontWeight.w600,
+                      couleur: PaletteEsc.rouge,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+          _BoutonPrimairePlateforme(
+            icone: 'send',
+            libelle: _envoi ? 'Envoi…' : 'Répondre',
+            onTap: _envoi ? null : _envoyer,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ligne de liste maquette. Hauteur 60, cercle 40, icône 22.
+/// Titre 15,5, sous-titre 13 gris, aucun signe à droite.
+class _LigneListePlateforme extends StatelessWidget {
+  const _LigneListePlateforme({
+    required this.icone,
+    required this.titre,
+    this.sousTitre,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String icone;
+  final String titre;
+  final String? sousTitre;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: MaquetteTokens.blanc,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: MaquetteTokens.surface,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: IconeLucide(
+                    nom: icone,
+                    taille: 22,
+                    couleur: MaquetteTokens.bleu,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      titre,
+                      style: MaquetteTokens.texte(
+                        taille: 15.5,
+                        poids: FontWeight.w600,
+                        hauteur: 1.28,
+                      ),
+                    ),
+                    if (sousTitre != null && sousTitre!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(
+                          sousTitre!,
+                          style: MaquetteTokens.texte(
+                            taille: 13,
+                            couleur: MaquetteTokens.gris,
+                            hauteur: 1.28,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte liste maquette. Blanche, rayon 16, séparateurs pleine
+/// largeur, marge basse 12.
+class _CarteListePlateforme extends StatelessWidget {
+  const _CarteListePlateforme({required this.lignes});
+
+  final List<Widget> lignes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: MaquetteTokens.ligne,
+              ),
+            lignes[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Bouton principal maquette. Hauteur 54, rayon 14, icône et
+/// libellé centrés, ombre bleue douce.
+class _BoutonPrimairePlateforme extends StatelessWidget {
+  const _BoutonPrimairePlateforme({
+    required this.icone,
+    required this.libelle,
+    required this.onTap,
+  });
+
+  final String icone;
+  final String libelle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x471877F2),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(54),
+          backgroundColor: MaquetteTokens.bleu,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: MaquetteTokens.texte(
+            taille: 16,
+            poids: FontWeight.w700,
+            couleur: MaquetteTokens.blanc,
+            hauteur: 1,
+          ),
+        ),
+        onPressed: onTap,
+        icon: IconeLucide(
+          nom: icone,
+          taille: 22,
+          couleur: MaquetteTokens.blanc,
+        ),
+        label: Text(libelle),
+      ),
+    );
+  }
+}
+
+/// Barre haute des écrans internes Plateforme. Retour en mot
+/// visible, titre 18, aucun retour à la racine des onglets.
+AppBarMaquette _barreRetourPlateforme(String titre) {
+  return AppBarMaquette(
+    automaticallyImplyLeading: false,
+    leadingWidth: 76,
+    leading: const RetourMotMaquette(),
+    title: Text(
+      titre,
+      style: MaquetteTokens.texte(taille: 18, poids: FontWeight.w700),
+    ),
+  );
+}
+
+/// Menu avatar plateforme, maquette exacte. Titre Menu,
+/// recherche, groupe Compte ouvert, Paramètres seulement.
+class _MenuPlateformeSection extends StatefulWidget {
+  const _MenuPlateformeSection({
+    required this.superAdmin,
+    required this.onOnglet,
+    required this.onNotifications,
+    required this.onExpirations,
+  });
+
+  final bool superAdmin;
+  final ValueChanged<int> onOnglet;
+  final VoidCallback onNotifications;
+  final VoidCallback onExpirations;
+
+  @override
+  State<_MenuPlateformeSection> createState() => _MenuPlateformeSectionState();
+}
+
+class _MenuPlateformeSectionState extends State<_MenuPlateformeSection> {
+  final _recherche = TextEditingController();
+  String _requete = '';
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  void _ouvrir(Widget ecran) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  }
+
+  void _ouvrirParametres() {
+    _ouvrir(_ParametresPlateformeScreen(superAdmin: widget.superAdmin));
+  }
+
+  List<(String, String, VoidCallback)> _entreesRecherche() {
+    final entrees = <(String, String, VoidCallback)>[
+      if (widget.superAdmin) ...[
+        ('Églises clientes', 'Plateforme', () => widget.onOnglet(1)),
+        ('Essais en cours', 'Plateforme', () => widget.onOnglet(1)),
+        ('Expirations proches', 'Plateforme', widget.onExpirations),
+        ('Codes promo', 'Plateforme', () => widget.onOnglet(2)),
+        ('Créer un code promo', 'Codes promo', () => widget.onOnglet(2)),
+        ('Abonnements et factures', 'Plateforme', () => widget.onOnglet(3)),
+        ('Revenus', 'Plateforme', () => widget.onOnglet(3)),
+        ('Assistance', 'Plateforme', () => widget.onOnglet(4)),
+        ('Notifications', 'Cloche', widget.onNotifications),
+      ],
+      ('Paramètres', 'Menu', _ouvrirParametres),
+      (
+        'Sécurité',
+        'Paramètres',
+        () => _ouvrir(
+          ecranReglagesVerrouillage(context.read<VerrouillageSecurite?>()),
+        ),
+      ),
+      (
+        'Face ID',
+        'Paramètres',
+        () => _ouvrir(
+          ecranReglagesVerrouillage(context.read<VerrouillageSecurite?>()),
+        ),
+      ),
+      (
+        'Code PIN',
+        'Paramètres',
+        () => _ouvrir(
+          ecranReglagesVerrouillage(context.read<VerrouillageSecurite?>()),
+        ),
+      ),
+      (
+        'Rôles et responsables',
+        'Paramètres',
+        () => _ouvrir(_RolesPlateformeScreen(superAdmin: widget.superAdmin)),
+      ),
+      (
+        'Réglages plateforme',
+        'Paramètres',
+        () => _ouvrir(_ReglagesPlateformeScreen(superAdmin: widget.superAdmin)),
+      ),
+      (
+        'Prix des offres',
+        'Menu',
+        () => _ouvrir(_ReglagesPlateformeScreen(superAdmin: widget.superAdmin)),
+      ),
+    ];
+    final q = _requete.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    return entrees
+        .where((e) => '${e.$1} ${e.$2}'.toLowerCase().contains(q))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resultats = _entreesRecherche();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
       children: [
-        const MaquetteTitreEcran(titre: 'Menu'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
+          child: Text(
+            'Menu',
+            maxLines: 1,
+            style: MaquetteTokens.texte(
+              taille: 24,
+              poids: FontWeight.w700,
+              hauteur: 1.2,
+            ),
+          ),
+        ),
+        Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: MaquetteTokens.blanc,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 13),
+              const IconeLucide(
+                nom: 'search',
+                taille: 22,
+                couleur: MaquetteTokens.gris,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _recherche,
+                  onChanged: (v) => setState(() => _requete = v),
+                  style: MaquetteTokens.texte(taille: 15),
+                  decoration: InputDecoration(
+                    hintText: 'Rechercher',
+                    hintStyle: MaquetteTokens.texte(
+                      taille: 15,
+                      couleur: MaquetteTokens.gris,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_requete.trim().isNotEmpty)
+          if (resultats.isEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
+              decoration: BoxDecoration(
+                color: MaquetteTokens.blanc,
+                borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+              ),
+              child: Text(
+                'Rien trouvé',
+                textAlign: TextAlign.center,
+                style: MaquetteTokens.texte(taille: 16, poids: FontWeight.w700),
+              ),
+            )
+          else
+            _CarteListePlateforme(
+              lignes: [
+                for (final entree in resultats)
+                  _LigneListePlateforme(
+                    icone: 'search',
+                    titre: entree.$1,
+                    sousTitre: entree.$2,
+                    onTap: entree.$3,
+                  ),
+              ],
+            ),
         MaquetteGroupeMenu(
-          icone: 'settings',
+          icone: 'wallet',
           titre: 'Compte',
           lignes: [
             MaquetteLigneMenu(
               icone: 'settings',
               titre: 'Paramètres',
-              onTap:
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder:
-                          (_) => _ParametresPlateformeScreen(
-                            superAdmin: superAdmin,
-                          ),
-                    ),
-                  ),
+              onTap: _ouvrirParametres,
             ),
           ],
         ),
@@ -2536,8 +3738,8 @@ class _MenuPlateformeSection extends StatelessWidget {
   }
 }
 
-/// Paramètres Plateforme. Sécurité, rôles, réglages, déconnexion.
-/// Aucune porte doublée dans le Menu.
+/// Paramètres Plateforme, maquette exacte. Liste blanche,
+/// Sécurité, Rôles, Réglages, déconnexion. Retour visible.
 class _ParametresPlateformeScreen extends StatelessWidget {
   const _ParametresPlateformeScreen({required this.superAdmin});
 
@@ -2553,71 +3755,46 @@ class _ParametresPlateformeScreen extends StatelessWidget {
     final verrouillage = context.watch<VerrouillageSecurite?>();
     return Scaffold(
       backgroundColor: MaquetteTokens.surface,
-      appBar: const AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Paramètres'),
-      ),
+      appBar: _barreRetourPlateforme('Paramètres'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
-          MaquetteGroupeMenu(
-            icone: 'settings',
-            titre: 'Plateforme',
+          _CarteListePlateforme(
             lignes: [
-              MaquetteLigneMenu(
-                icone: 'shield',
+              _LigneListePlateforme(
+                icone: 'lock',
                 titre: 'Sécurité',
-                etiquette:
-                    (verrouillage?.actif ?? false) ? 'Activé' : 'Désactivé',
+                sousTitre: sousTitreVerrouillage(verrouillage),
                 onTap:
                     () => _ouvrir(
                       context,
                       ecranReglagesVerrouillage(verrouillage),
                     ),
               ),
-              MaquetteLigneMenu(
-                icone: 'users-round',
+              _LigneListePlateforme(
+                icone: 'users',
                 titre: 'Rôles et responsables',
-                etiquette: superAdmin ? 'Super admin' : 'Aide',
+                sousTitre:
+                    superAdmin
+                        ? 'Super admin, Assistance, facturation'
+                        : 'Aide Plateforme, lecture seule',
                 onTap:
                     () => _ouvrir(
                       context,
-                      Scaffold(
-                        appBar: const AppBarMaquette(
-                          automaticallyImplyLeading: false,
-                          leadingWidth: 84,
-                          leading: RetourMotMaquette(),
-                          title: Text('Rôles et responsables'),
-                        ),
-                        body:
-                            superAdmin
-                                ? const SingleChildScrollView(
-                                  padding: EdgeInsets.fromLTRB(16, 16, 16, 32),
-                                  child: _AccesPlateformeSection(
-                                    afficherTitre: false,
-                                  ),
-                                )
-                                : const Padding(
-                                  padding: EdgeInsets.all(16),
-                                  child: Text(
-                                    'Aide Plateforme, lecture seule.',
-                                  ),
-                                ),
-                      ),
+                      _RolesPlateformeScreen(superAdmin: superAdmin),
                     ),
               ),
-              MaquetteLigneMenu(
-                icone: 'settings',
+              _LigneListePlateforme(
+                icone: 'sliders-horizontal',
                 titre: 'Réglages plateforme',
+                sousTitre: 'Prix, essai, grâce',
                 onTap:
                     () => _ouvrir(
                       context,
                       _ReglagesPlateformeScreen(superAdmin: superAdmin),
                     ),
               ),
-              MaquetteLigneMenu(
+              _LigneListePlateforme(
                 icone: 'log-out',
                 titre: 'Se déconnecter',
                 onTap: () => state.logout(),
@@ -2630,6 +3807,40 @@ class _ParametresPlateformeScreen extends StatelessWidget {
   }
 }
 
+/// Rôles et responsables Plateforme. Accès réels gardés,
+/// ajout et révocation branchés, Retour visible.
+class _RolesPlateformeScreen extends StatelessWidget {
+  const _RolesPlateformeScreen({required this.superAdmin});
+
+  final bool superAdmin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: MaquetteTokens.surface,
+      appBar: _barreRetourPlateforme('Rôles et responsables'),
+      body:
+          superAdmin
+              ? const SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(14, 14, 14, 96),
+                child: _AccesPlateformeSection(afficherTitre: false),
+              )
+              : const Padding(
+                padding: EdgeInsets.fromLTRB(14, 14, 14, 96),
+                child: _CarteListePlateforme(
+                  lignes: [
+                    _LigneListePlateforme(
+                      icone: 'users',
+                      titre: 'Aide Plateforme',
+                      sousTitre: 'Lecture seule',
+                    ),
+                  ],
+                ),
+              ),
+    );
+  }
+}
+
 /// Réglages plateforme lus sur les valeurs serveur actuelles.
 /// Aucun enregistrement simulé sans API dédiée.
 class _ReglagesPlateformeScreen extends StatelessWidget {
@@ -2637,23 +3848,31 @@ class _ReglagesPlateformeScreen extends StatelessWidget {
 
   final bool superAdmin;
 
-  Widget _ligne(String titre, String valeur) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+  Widget _ligne(String titre, String valeur, {bool premier = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration:
+          premier
+              ? null
+              : const BoxDecoration(
+                border: Border(top: BorderSide(color: MaquetteTokens.ligne)),
+              ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               titre,
               style: MaquetteTokens.texte(
-                taille: 15,
+                taille: 14.5,
                 couleur: MaquetteTokens.gris,
               ),
             ),
           ),
+          const SizedBox(width: 14),
           Text(
             valeur,
-            style: MaquetteTokens.texte(taille: 15, poids: FontWeight.w700),
+            textAlign: TextAlign.right,
+            style: MaquetteTokens.texte(taille: 14.5, poids: FontWeight.w600),
           ),
         ],
       ),
@@ -2664,26 +3883,33 @@ class _ReglagesPlateformeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: MaquetteTokens.surface,
-      appBar: const AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Réglages plateforme'),
-      ),
+      appBar: _barreRetourPlateforme('Réglages plateforme'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
-          _ligne('Offre 1 an', formatFcfa(tarifsAbonnement[1]!)),
-          const Divider(height: 1),
-          _ligne('Offre 3 ans', formatFcfa(tarifsAbonnement[3]!)),
-          const Divider(height: 1),
-          _ligne('Offre 10 ans', formatFcfa(tarifsAbonnement[10]!)),
-          const Divider(height: 1),
-          _ligne('Essai gratuit', '30 jours'),
-          const Divider(height: 1),
-          _ligne('Grâce lecture seule', '30 jours'),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+            ),
+            child: Column(
+              children: [
+                _ligne(
+                  'Offre 1 an',
+                  formatFcfa(tarifsAbonnement[1]!),
+                  premier: true,
+                ),
+                _ligne('Offre 3 ans', formatFcfa(tarifsAbonnement[3]!)),
+                _ligne('Offre 10 ans', formatFcfa(tarifsAbonnement[10]!)),
+                _ligne('Essai gratuit', '30 jours'),
+                _ligne('Grâce lecture seule', '30 jours'),
+              ],
+            ),
+          ),
           if (superAdmin) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 6),
             const MaquetteTitreSection(titre: 'Nettoyage'),
             MaquetteGroupeMenu(
               icone: 'trash-2',
@@ -2696,14 +3922,13 @@ class _ReglagesPlateformeScreen extends StatelessWidget {
                       () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder:
-                              (_) => const Scaffold(
-                                appBar: AppBarMaquette(
-                                  automaticallyImplyLeading: false,
-                                  leadingWidth: 84,
-                                  leading: RetourMotMaquette(),
-                                  title: Text('Nettoyage'),
+                              (_) => Scaffold(
+                                backgroundColor: MaquetteTokens.surface,
+                                appBar: _barreRetourPlateforme('Nettoyage'),
+                                body: const SingleChildScrollView(
+                                  padding: EdgeInsets.fromLTRB(14, 14, 14, 96),
+                                  child: _NettoyageTestSection(),
                                 ),
-                                body: _NettoyageTestSection(),
                               ),
                         ),
                       ),

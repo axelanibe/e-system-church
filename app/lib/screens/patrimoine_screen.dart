@@ -4,13 +4,16 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../models/finances.dart';
 import '../models/gouvernance.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/tokens.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/liste_avec_fab.dart';
@@ -436,6 +439,42 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
     );
   }
 
+  Future<void> _enregistrer() async {
+    _refresh();
+    try {
+      await _biensFuture;
+      await _maintenanceFuture;
+      if (mounted) showSuccess(context, 'Patrimoine enregistré.');
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _imprimer() async {
+    try {
+      final biens = await _biensFuture;
+      final maintenances = await _maintenanceFuture;
+      final lignes = <String>[
+        'Patrimoine',
+        '',
+        'Biens, ${biens.length}',
+        for (final b in biens)
+          '${b.nom}, ${b.categorieLabel}'
+              '${b.codeInventaire == null ? '' : ', ${b.codeInventaire}'}',
+        '',
+        'Maintenance, ${maintenances.length}',
+        for (final m in maintenances)
+          '${m.description}'
+              '${m.dateMaintenance == null ? '' : ', ${afficherDate(m.dateMaintenance)}'}',
+      ];
+      await SharePlus.instance.share(
+        ShareParams(text: lignes.join('\n'), subject: 'Patrimoine'),
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Poussé : une route poussée n’hérite pas du thème local de
@@ -448,9 +487,12 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
         child: Scaffold(
           appBar: AppBarMaquette(
             automaticallyImplyLeading: false,
-            leadingWidth: 84,
+            leadingWidth: 76,
             leading: const RetourMotMaquette(),
-            title: const Text('Patrimoine'),
+            title: Text(
+              'Patrimoine',
+              style: MaquetteTokens.texte(taille: 18, poids: FontWeight.w700),
+            ),
             bottom: TabBar(
               labelStyle: const TextStyle(
                 fontSize: 12.5,
@@ -491,6 +533,39 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                     },
                   ),
                 ),
+              const SizedBox(width: 6),
+              BoutonRondGris(
+                icone: 'save',
+                tooltip: 'Enregistrer',
+                onPressed: _enregistrer,
+              ),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Semantics(
+                  button: true,
+                  label: 'Imprimer',
+                  child: Material(
+                    color: MaquetteTokens.bleu,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _imprimer,
+                      child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: IconeLucide(
+                            nom: 'printer',
+                            taille: 21,
+                            couleur: MaquetteTokens.blanc,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           body: Column(

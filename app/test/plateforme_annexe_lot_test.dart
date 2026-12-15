@@ -345,7 +345,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Assistance'), findsWidgets);
+      expect(find.text('Qui gère'), findsOneWidget);
+      expect(find.text('Nommer une personne'), findsOneWidget);
       expect(find.text('Abonnement EXEMPLE'), findsOneWidget);
       expect(find.text('Autre sujet EXEMPLE'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -382,9 +383,12 @@ void main() {
     expect(find.textContaining('FAC-EXEMPLE-2'), findsNothing);
     expect(find.text('Abonnement EXEMPLE'), findsNothing);
     expect(find.text('Autre sujet EXEMPLE'), findsNothing);
-    expect(find.text('Prolonger 1 an'), findsOneWidget);
+    expect(find.text('Prolonger'), findsOneWidget);
     expect(find.text('Suspendre'), findsOneWidget);
-    await tester.tap(find.text('Prolonger 1 an'));
+    await tester.tap(find.text('Prolonger'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 an'), findsOneWidget);
+    await tester.tap(find.text('Confirmer'));
     await tester.pumpAndSettle();
     expect(find.text('Expire dans 377 jour(s), le 26/12/2026'), findsOneWidget);
     expect(tester.takeException(), isNull);
