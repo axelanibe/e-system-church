@@ -3002,6 +3002,7 @@ class HttpApiService implements ApiService {
     String? note,
     String? dateContribution,
     String? lieuCollecte,
+    String? lieuCollecteId,
   }) async {
     final data = await _call(
       'POST',
@@ -3016,6 +3017,7 @@ class HttpApiService implements ApiService {
         if (note != null) 'note': note,
         if (dateContribution != null) 'date_contribution': dateContribution,
         if (lieuCollecte != null) 'lieu_collecte': lieuCollecte,
+        if (lieuCollecteId != null) 'lieu_collecte_id': lieuCollecteId,
       },
     );
     return Contribution.fromJson(data);
@@ -4001,10 +4003,7 @@ class HttpApiService implements ApiService {
     await _call(
       'PATCH',
       '/ecodim/enfants/$id',
-      body: {
-        'present': present,
-        if (culteId != null) 'culte_id': culteId,
-      },
+      body: {'present': present, if (culteId != null) 'culte_id': culteId},
     ),
   );
 

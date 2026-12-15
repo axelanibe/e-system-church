@@ -17,7 +17,7 @@ List<OptionFiltreMaquette<String>> optionsPeriodeFinancesMaquette(
   final annees = <String>{};
   final moisParAnnee = <String, Set<String>>{};
   for (final contribution in contributions) {
-    final date = contribution.createdAt?.toLocal();
+    final date = contribution.dateAffichee?.toLocal();
     if (date == null) continue;
     final annee = '${date.year}';
     final mois = '${date.year}-${date.month.toString().padLeft(2, '0')}';
@@ -57,7 +57,7 @@ bool contributionDansPeriodeMaquette(
   String periode,
 ) {
   if (periode == periodeToutesMaquette) return true;
-  final date = contribution.createdAt?.toLocal();
+  final date = contribution.dateAffichee?.toLocal();
   if (date == null) return false;
   if (periode.startsWith('y')) {
     return '${date.year}' == periode.substring(1);

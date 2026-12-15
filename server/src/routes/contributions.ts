@@ -56,6 +56,9 @@ const LIBELLES_PAIEMENT: Record<string, string> = {
   mtn_momo: "MTN Mobile Money",
   especes: "Espèces",
   virement: "Virement",
+  cheque: "Chèque",
+  en_nature: "En nature",
+  mobile_money: "Mobile money",
 };
 
 /** Prochain numéro de reçu REC-AAAA-NNNN pour une église et une année
@@ -198,7 +201,7 @@ function formaterDateCourte(valeur: string): string {
 const createSchema = z.object({
   type: z.enum(TYPES_CONTRIBUTION),
   amount_fcfa: z.number().int().positive().max(100_000_000),
-  payment_method: z.enum(["wave", "orange_money", "mtn_momo", "especes", "virement"]),
+  payment_method: z.enum(["wave", "orange_money", "mtn_momo", "especes", "virement", "cheque", "en_nature", "mobile_money"]),
   payment_ref: z.string().min(1).max(120).optional(),
   member_id: z.string().uuid().optional(),
   campagne_id: z.string().uuid().optional(),
@@ -332,6 +335,8 @@ export function registerContributionsRoutes(app: FastifyInstance, db: Pool) {
         const { rows } = await db.query(
           `SELECT c.id, c.type, c.amount_fcfa, c.payment_method, c.payment_ref,
                   c.status, c.note, c.created_at, c.campagne_id,
+                  c.date_contribution, c.lieu_collecte, c.lieu_collecte_id,
+                  c.promesse_id,
                   c.recu_numero, c.recu_emis_le,
                   c.member_id, m.full_name AS membre_nom, m.matricule AS membre_matricule
              FROM contributions c
@@ -395,7 +400,9 @@ export function registerContributionsRoutes(app: FastifyInstance, db: Pool) {
       try {
         const { rows } = await db.query(
           `SELECT c.id, c.type, c.amount_fcfa, c.payment_method, c.payment_ref,
-                  c.status, c.note, c.created_at, c.recu_numero, c.recu_emis_le,
+                  c.status, c.note, c.created_at, c.date_contribution,
+                  c.lieu_collecte, c.lieu_collecte_id, c.promesse_id,
+                  c.recu_numero, c.recu_emis_le,
                   c.valide_par, c.campagne_id, ca.nom AS campagne_nom,
                   c.member_id, m.full_name AS membre_nom, m.matricule AS membre_matricule,
                   ch.name AS eglise_nom, ch.code AS eglise_code

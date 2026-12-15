@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/icones_lucide.dart';
 import '../models/campagne.dart';
-import '../models/contribution.dart';
+import '../models/cultes.dart';
+import '../models/membres_complement.dart';
 import '../models/member.dart';
 import '../models/paiements.dart';
 import '../services/api_service.dart';
@@ -14,6 +16,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/organes_eglise.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../config/app_theme.dart';
 
 /// Formulaire d'enregistrement d'une contribution (dîme, offrande, don
 /// ou cotisation). Les dépenses passent uniquement par l'écran
@@ -28,10 +31,14 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// configuré, on retombe sur l'enregistrement manuel avec référence.
 /// Une cotisation est toujours saisie à la main, pour un membre précis.
 class ContributionFormScreen extends StatefulWidget {
-  /// Type présélectionné (ex. « cotisation » depuis l'écran Cotisations).
   final String? initialType;
+  final DateTime? dateInitiale;
 
-  const ContributionFormScreen({super.key, this.initialType});
+  const ContributionFormScreen({
+    super.key,
+    this.initialType,
+    this.dateInitiale,
+  });
 
   @override
   State<ContributionFormScreen> createState() => _ContributionFormScreenState();
@@ -42,19 +49,27 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   final _amountController = TextEditingController();
   final _refController = TextEditingController();
   final _noteController = TextEditingController();
+  final _detailController = TextEditingController();
   String _type = 'dime';
-  DateTime _date = DateTime.now();
+  late DateTime _date;
   String _lieuCollecte = 'culte';
   String _paymentMethod = 'especes';
+  String _fournisseurMobile = 'wave';
+  bool _typeOuvert = false;
+  bool _lieuOuvert = false;
+  String _membreChoix = 'collecte';
+  String? _detailId;
+  List<Culte> _cultes = [];
+  List<Cellule> _cellules = [];
   String? _moyenCode;
   List<EglisePaiement> _moyens = [];
-  String? _memberId;
   List<Member> _members = [];
   String? _campagneId;
   List<Campagne> _campagnes = [];
   bool _loading = false;
   String? _error;
   String? _message;
+
   /// Tarif de cotisation du serveur, quand il est configuré : le
   /// montant est alors affiché et verrouillé, jamais saisi librement.
   int? _tarifCotisation;
@@ -62,14 +77,16 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   @override
   void initState() {
     super.initState();
+    _date = widget.dateInitiale ?? DateTime.now();
     if (widget.initialType != null &&
-        typesContribution.keys.toList()
-            .contains(widget.initialType)) {
+        typesContribution.keys.toList().contains(widget.initialType)) {
       _type = widget.initialType!;
     }
+    if (_type == 'don_nature') _paymentMethod = 'en_nature';
     _loadMembers();
     _loadMoyens();
     _loadCampagnes();
+    _loadLieux();
     if (_type == 'cotisation') _loadTarif();
   }
 
@@ -77,8 +94,7 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   /// montant du champ. Sans tarif configuré, le montant reste libre.
   Future<void> _loadTarif() async {
     try {
-      final config =
-          await context.read<AppState>().api.getCotisationsConfig();
+      final config = await context.read<AppState>().api.getCotisationsConfig();
       if (mounted && config != null) {
         setState(() {
           _tarifCotisation = config.montantFcfa;
@@ -97,12 +113,27 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
     try {
       final campagnes = await context.read<AppState>().api.getCampagnes();
       if (mounted) {
-        setState(() => _campagnes =
-            campagnes.where((c) => c.statut == 'active').toList());
+        setState(
+          () =>
+              _campagnes =
+                  campagnes.where((c) => c.statut == 'active').toList(),
+        );
       }
     } catch (_) {
       // La campagne est facultative pour le formulaire.
     }
+  }
+
+  Future<void> _loadLieux() async {
+    final api = context.read<AppState>().api;
+    try {
+      final cultes = await api.getCultes();
+      if (mounted) setState(() => _cultes = cultes);
+    } catch (_) {}
+    try {
+      final cellules = await api.getCellules();
+      if (mounted) setState(() => _cellules = cellules);
+    } catch (_) {}
   }
 
   Future<void> _loadMembers() async {
@@ -124,6 +155,7 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
         setState(() {
           _moyens = actifs;
           _moyenCode ??= actifs.isEmpty ? null : actifs.first.fournisseurCode;
+          if (_moyenCode != null) _fournisseurMobile = _moyenCode!;
         });
       }
     } catch (_) {
@@ -136,6 +168,7 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
     _amountController.dispose();
     _refController.dispose();
     _noteController.dispose();
+    _detailController.dispose();
     super.dispose();
   }
 
@@ -148,23 +181,70 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
     return 'XOF';
   }
 
-  /// Vrai quand le don passe par un moyen configuré de l'église
-  /// (l'exécution serveur ne couvre ni les dépenses ni les cotisations).
+  String? get _memberIdReel =>
+      _membreChoix == 'collecte' || _membreChoix == 'anonyme'
+          ? null
+          : _membreChoix;
+
+  String get _modeServeur => switch (_paymentMethod) {
+    'mobile_money' => _fournisseurMobile,
+    _ => _paymentMethod,
+  };
+
+  /// Vrai quand le don passe par un moyen configuré de l'église.
+  /// Mobile money seulement, cotisation et engagement exclus.
   bool get _viaMoyenConfigure =>
-      _moyens.isNotEmpty &&
-      _moyenCode != null &&
-      _type != 'depense' &&
-      _type != 'cotisation';
+      _paymentMethod == 'mobile_money' &&
+      _moyens.any((m) => m.fournisseurCode == _fournisseurMobile) &&
+      _type != 'cotisation' &&
+      _type != 'engagement' &&
+      _type != 'don_nature';
+
+  String get _dateIso =>
+      '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
+
+  String? get _noteComplete {
+    final morceaux =
+        <String>[
+          if (_membreChoix == 'anonyme') 'Anonyme',
+          if (_lieuCollecte == 'campagne' &&
+              _detailController.text.trim().isNotEmpty)
+            'Campagne, ${_detailController.text.trim()}',
+          if (_lieuCollecte == 'bureau' && _detailId != null)
+            'Reçu par, ${_members.where((m) => m.id == _detailId).firstOrNull?.fullName ?? ''}',
+          if (_lieuCollecte == 'autre' &&
+              _detailController.text.trim().isNotEmpty)
+            'Lieu, ${_detailController.text.trim()}',
+          if (_noteController.text.trim().isNotEmpty)
+            _noteController.text.trim(),
+        ].where((m) => m.trim().isNotEmpty).toList();
+    return morceaux.isEmpty ? null : morceaux.join(', ');
+  }
+
+  String? get _campagneIdReel {
+    if (_lieuCollecte != 'campagne') return _campagneId;
+    final texte = _detailController.text.trim().toLowerCase();
+    return _campagnes
+        .where((c) => c.nom.trim().toLowerCase() == texte)
+        .firstOrNull
+        ?.id;
+  }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_memberId == null) {
-      setState(() => _error = 'Choisissez le membre qui donne.');
-      return;
-    }
     final amount = int.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'Le montant doit être supérieur à 0 FCFA.');
+      setState(() => _error = 'Montant requis');
+      return;
+    }
+    final maintenant = DateTime.now();
+    if (_date.isAfter(
+      DateTime(maintenant.year, maintenant.month, maintenant.day),
+    )) {
+      setState(() => _error = 'Date invalide');
+      return;
+    }
+    if (_type == 'cotisation' && _memberIdReel == null) {
+      setState(() => _error = 'Membre requis');
       return;
     }
     setState(() {
@@ -173,29 +253,40 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
     });
     final state = context.read<AppState>();
     try {
+      if (_type == 'engagement' && _memberIdReel != null) {
+        await state.api.createPromesse(
+          memberId: _memberIdReel!,
+          montantTotalFcfa: amount,
+          dateDebut: _dateIso,
+          nbVersements: 1,
+        );
+        if (mounted) Navigator.of(context).pop(_type);
+        return;
+      }
       if (_viaMoyenConfigure) {
+        _moyenCode = _fournisseurMobile;
         await _executerPaiement(amount);
       } else {
         try {
           await state.api.createContribution(
-                type: _type,
-                amountFcfa: amount,
-                paymentMethod: _paymentMethod,
-                paymentRef: _refController.text.trim().isEmpty
+            type: _type,
+            amountFcfa: amount,
+            paymentMethod: _modeServeur,
+            paymentRef:
+                _refController.text.trim().isEmpty
                     ? null
                     : _refController.text.trim(),
-                memberId: _memberId,
-                campagneId: _type == 'depense' ? null : _campagneId,
-                note: _noteController.text.trim().isEmpty
-                    ? null
-                    : _noteController.text.trim(),
-                dateContribution:
-                    '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
-                lieuCollecte: _lieuCollecte,
-              );
+            memberId: _memberIdReel,
+            campagneId: _campagneIdReel,
+            note: _noteComplete,
+            dateContribution: _dateIso,
+            lieuCollecte: _lieuCollecte,
+            lieuCollecteId:
+                _lieuCollecte == 'culte' || _lieuCollecte == 'cellule'
+                    ? _detailId
+                    : null,
+          );
         } on ApiException catch (e) {
-          // Hors ligne : la saisie est mise en file sur l'appareil,
-          // elle sera rejouée à la reconnexion, sans doublon.
           if (e.code == 'hors_ligne' && state.user != null) {
             await FileHorsLigneService().ajouter(
               state.user!.id,
@@ -203,20 +294,23 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
               charge: {
                 'type': _type,
                 'amount_fcfa': amount,
-                'payment_method': _paymentMethod,
+                'payment_method': _modeServeur,
                 if (_refController.text.trim().isNotEmpty)
                   'payment_ref': _refController.text.trim(),
-                if (_memberId != null) 'member_id': _memberId,
-                if (_type != 'depense' && _campagneId != null)
-                  'campagne_id': _campagneId,
-                if (_noteController.text.trim().isNotEmpty)
-                  'note': _noteController.text.trim(),
+                if (_memberIdReel != null) 'member_id': _memberIdReel,
+                if (_campagneIdReel != null) 'campagne_id': _campagneIdReel,
+                if (_noteComplete != null) 'note': _noteComplete,
+                'date_contribution': _dateIso,
+                'lieu_collecte': _lieuCollecte,
+                if ((_lieuCollecte == 'culte' || _lieuCollecte == 'cellule') &&
+                    _detailId != null)
+                  'lieu_collecte_id': _detailId,
               },
             );
             if (mounted) {
               setState(() {
                 _message =
-                    'Hors ligne : contribution enregistrée, elle sera envoyée à la reconnexion.';
+                    'Hors ligne, contribution enregistrée sur l’appareil.';
               });
             }
             return;
@@ -242,14 +336,15 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
       type: _type,
       montant: amount,
       devise: _devisePaiement,
-      memberId: _memberId,
+      memberId: _memberIdReel,
       // Pas de page de retour dédiée côté serveur pour l'instant :
       // ces URL renvoient la 404 de l'API.
       successUrl: '$apiBaseUrl/paiement/succes',
       errorUrl: '$apiBaseUrl/paiement/echec',
-      note: _noteController.text.trim().isEmpty
-          ? null
-          : _noteController.text.trim(),
+      note:
+          _noteController.text.trim().isEmpty
+              ? null
+              : _noteController.text.trim(),
     );
     if (!mounted) return;
     final launchUrl = result['launch_url'] as String?;
@@ -269,9 +364,10 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
       );
     } else {
       await _showPaiementDialog(
-        title: _type == 'depense'
-            ? 'Dépense enregistrée'
-            : 'Contribution enregistrée',
+        title:
+            _type == 'depense'
+                ? 'Dépense enregistrée'
+                : 'Contribution enregistrée',
         message:
             'La ${_type == 'depense' ? 'dépense' : 'contribution'} de ${formatMontant(amount, state.devise)} par '
             '$moyenNom est enregistrée en attente : seul le pasteur peut la confirmer.',
@@ -299,53 +395,452 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
   }) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message),
-            if (launchUrl != null) ...[
-              const SizedBox(height: 12),
-              SelectableText(launchUrl),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(
-                      ClipboardData(text: launchUrl));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Lien copié.')),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.copy_outlined),
-                label: const Text('Copier le lien', style: TextStyle(fontSize: 13.5)),
+      builder:
+          (context) => AlertDialog(
+            title: Text(title),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message),
+                if (launchUrl != null) ...[
+                  const SizedBox(height: 12),
+                  SelectableText(launchUrl),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: launchUrl));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Lien copié.')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy_outlined),
+                    label: const Text(
+                      'Copier le lien',
+                      style: TextStyle(fontSize: 13.5),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK', style: TextStyle(fontSize: 13.5)),
               ),
             ],
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK', style: TextStyle(fontSize: 13.5)),
           ),
+    );
+  }
+
+  InputDecoration _decoration(String label, {String? hint}) {
+    return InputDecoration(
+      hintText: hint ?? label,
+      filled: true,
+      fillColor: PaletteEsc.blanc,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: PaletteEsc.ligne),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: PaletteEsc.ligne),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: PaletteEsc.bleu, width: 2),
+      ),
+    );
+  }
+
+  String _iconeType(String type) => switch (type) {
+    'dime' => 'coins',
+    'offrande' => 'hand',
+    'don' => 'heart',
+    'engagement' => 'flag',
+    'appel_fonds' => 'megaphone',
+    'cotisation' => 'wallet',
+    'don_nature' => 'briefcase',
+    _ => 'wallet',
+  };
+
+  String _iconeLieu(String lieu) => switch (lieu) {
+    'culte' => 'church',
+    'cellule' => 'users',
+    'campagne' => 'megaphone',
+    'bureau' => 'building-2',
+    _ => 'map-pin',
+  };
+
+  Widget _titre(String titre) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+      child: Text(
+        titre,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 16.5,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.texte,
+        ),
+      ),
+    );
+  }
+
+  Widget _libelle(String libelle) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 16, 2, 7),
+      child: Text(
+        libelle,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.texteSecondaire,
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneChoix({
+    required String icone,
+    required String libelle,
+    required bool selectionne,
+    required bool ouverte,
+    required VoidCallback onTap,
+    bool separateur = false,
+  }) {
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 60),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: PaletteEsc.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: IconeLucide(
+                        nom: icone,
+                        taille: 22,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      libelle,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                  if (ouverte)
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color:
+                            selectionne ? PaletteEsc.bleu : PaletteEsc.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child:
+                          selectionne
+                              ? const Center(
+                                child: IconeLucide(
+                                  nom: 'check',
+                                  taille: 17,
+                                  couleur: PaletteEsc.blanc,
+                                ),
+                              )
+                              : null,
+                    )
+                  else
+                    const Text(
+                      'Changer',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+
+  Widget _choix({
+    required Map<String, String> options,
+    required String valeur,
+    required bool ouvert,
+    required String Function(String) icone,
+    required ValueChanged<String> onChanged,
+    required VoidCallback onOuvrir,
+  }) {
+    if (!ouvert) {
+      return Container(
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: _ligneChoix(
+          icone: icone(valeur),
+          libelle: options[valeur] ?? valeur,
+          selectionne: true,
+          ouverte: false,
+          onTap: onOuvrir,
+        ),
+      );
+    }
+    final entrees = options.entries.toList();
+    return Container(
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < entrees.length; i++)
+            _ligneChoix(
+              icone: icone(entrees[i].key),
+              libelle: entrees[i].value,
+              selectionne: entrees[i].key == valeur,
+              ouverte: true,
+              separateur: i < entrees.length - 1,
+              onTap: () => onChanged(entrees[i].key),
+            ),
         ],
       ),
     );
   }
 
+  Widget _detailLieu() {
+    switch (_lieuCollecte) {
+      case 'culte':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _libelle('Culte'),
+            DropdownButtonFormField<String?>(
+              initialValue: _detailId,
+              isExpanded: true,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16,
+                color: PaletteEsc.texte,
+              ),
+              decoration: _decoration('Culte'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Culte')),
+                for (final culte in _cultes)
+                  DropdownMenuItem(
+                    value: culte.id,
+                    child: Text(
+                      culte.titre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _detailId = v),
+            ),
+          ],
+        );
+      case 'cellule':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _libelle('Cellule'),
+            DropdownButtonFormField<String?>(
+              initialValue: _detailId,
+              isExpanded: true,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16,
+                color: PaletteEsc.texte,
+              ),
+              decoration: _decoration('Cellule'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Cellule')),
+                for (final cellule in _cellules)
+                  DropdownMenuItem(value: cellule.id, child: Text(cellule.nom)),
+              ],
+              onChanged: (v) => setState(() => _detailId = v),
+            ),
+          ],
+        );
+      case 'bureau':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _libelle('Reçu par'),
+            DropdownButtonFormField<String?>(
+              initialValue: _detailId,
+              isExpanded: true,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16,
+                color: PaletteEsc.texte,
+              ),
+              decoration: _decoration('Reçu par'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Reçu par')),
+                for (final membre in _members)
+                  DropdownMenuItem(
+                    value: membre.id,
+                    child: Text(membre.fullName),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _detailId = v),
+            ),
+          ],
+        );
+      case 'campagne':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _libelle('Campagne'),
+            TextFormField(
+              controller: _detailController,
+              style: const TextStyle(fontSize: 16),
+              decoration: _decoration('Campagne'),
+            ),
+          ],
+        );
+      default:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _libelle('Lieu'),
+            TextFormField(
+              controller: _detailController,
+              style: const TextStyle(fontSize: 16),
+              decoration: _decoration('Lieu'),
+            ),
+          ],
+        );
+    }
+  }
+
+  Future<void> _nouveauMembre() async {
+    final nom = TextEditingController();
+    final telephone = TextEditingController();
+    final courriel = TextEditingController();
+    final cree = await showDialog<Member>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            backgroundColor: PaletteEsc.blanc,
+            title: const Text('Nouveau membre'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nom,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: _decoration('Nom complet'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: telephone,
+                  keyboardType: TextInputType.phone,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: _decoration('Téléphone'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: courriel,
+                  keyboardType: TextInputType.emailAddress,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: _decoration('Courriel'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  try {
+                    final membre = await creerMembreSurPlace(
+                      context.read<AppState>().api,
+                    )(
+                      fullName: nom.text.trim(),
+                      phone:
+                          telephone.text.trim().isEmpty
+                              ? null
+                              : telephone.text.trim(),
+                      email:
+                          courriel.text.trim().isEmpty
+                              ? null
+                              : courriel.text.trim(),
+                    );
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop(membre);
+                    }
+                  } catch (e) {
+                    if (mounted) setState(() => _error = e.toString());
+                  }
+                },
+                child: const Text('Enregistrer'),
+              ),
+            ],
+          ),
+    );
+    nom.dispose();
+    telephone.dispose();
+    courriel.dispose();
+    if (cree != null && mounted) {
+      setState(() {
+        _members.add(cree);
+        _membreChoix = cree.id;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final devise = context.watch<AppState>().devise;
+    final libelleMontant = switch (_type) {
+      'engagement' => 'Promis, $devise',
+      'don_nature' => 'Valeur, $devise',
+      _ => 'Montant, $devise',
+    };
     return Scaffold(
-      appBar: AppBarMaquette(
-          title: Text(_type == 'depense'
-              ? 'Nouvelle dépense'
-              : 'Nouvelle contribution')),
+      backgroundColor: PaletteEsc.surface,
+      appBar: const AppBarMaquette(title: Text('Contribution')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -354,225 +849,203 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    '(*) Champs obligatoires',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  _titre('Type'),
+                  _choix(
+                    options: typesContribution,
+                    valeur: _type,
+                    ouvert: _typeOuvert,
+                    icone: _iconeType,
+                    onOuvrir: () => setState(() => _typeOuvert = true),
+                    onChanged:
+                        (v) => setState(() {
+                          _type = v;
+                          _typeOuvert = false;
+                          if (_type == 'don_nature') {
+                            _paymentMethod = 'en_nature';
+                          } else if (_paymentMethod == 'en_nature') {
+                            _paymentMethod = 'especes';
+                          }
+                          if (_type == 'cotisation') _loadTarif();
+                        }),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Saisir une contribution : membre, type, montant et moyen.',
-                    style: TextStyle(fontSize: 12.5),
+                  _titre('Lieu'),
+                  _choix(
+                    options: lieuxCollecte,
+                    valeur: _lieuCollecte,
+                    ouvert: _lieuOuvert,
+                    icone: _iconeLieu,
+                    onOuvrir: () => setState(() => _lieuOuvert = true),
+                    onChanged:
+                        (v) => setState(() {
+                          _lieuCollecte = v;
+                          _lieuOuvert = false;
+                          _detailId = null;
+                          _detailController.clear();
+                        }),
                   ),
-                  const SizedBox(height: 12),
-                  // Membre obligatoire (Tranche Formulaires P0) :
-                  // sélecteur avec recherche sur la base, ou création
-                  // sur place — même sans aucun membre au départ.
-                  ChampMembreChoisirCreer(
-                    membres: _members,
-                    valeur: _memberId,
-                    onChanged: (v) => setState(() => _memberId = v),
-                    onCreerMembre: creerMembreSurPlace(
-                        context.read<AppState>().api),
-                    onMembreCree: (m) => setState(() => _members.add(m)),
-                    label: 'Membre',
-                    obligatoire: true,
-                    aide: 'Qui donne ? Choisissez un membre de la base, '
-                        'ou créez-le sur place s’il n’y est pas encore.',
-                  ),
-                  const SizedBox(height: 12),
-                  // Type figé quand l'écran l'impose (ex. « cotisation »
-                  // depuis Finances) : il s'affiche, il ne se choisit pas.
-                  if (widget.initialType != null)
-                    TextFormField(
-                      initialValue: Contribution.labelForType(_type),
-                      enabled: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Type *',
-                        border: OutlineInputBorder(),
-                      ),
-                    )
-                  else
-                    DropdownButtonFormField<String>(
-                      initialValue: _type,
-                      decoration: const InputDecoration(
-                        labelText: 'Type *',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        for (final e in typesContribution.entries)
-                          DropdownMenuItem(value: e.key, child: Text(e.value)),
-                      ],
-                      onChanged: (v) => setState(() => _type = v ?? 'dime'),
+                  _detailLieu(),
+                  _libelle('Membre'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _membreChoix,
+                    isExpanded: true,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      color: PaletteEsc.texte,
                     ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.calendar_month_outlined, size: 20),
-                        label: Text('${_date.day}/${_date.month}/${_date.year}'),
-                        onPressed: () async {
-                          final d = await showDatePicker(
-                            context: context,
-                            initialDate: _date,
-                            firstDate: DateTime(2000),
-                            lastDate: DateTime.now(),
-                          );
-                          if (d != null) setState(() => _date = d);
-                        },
+                    decoration: _decoration('Membre'),
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'collecte',
+                        child: Text('Collecte collective'),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _lieuCollecte,
-                        decoration: const InputDecoration(
-                          labelText: 'Lieu',
-                          border: OutlineInputBorder(),
+                      const DropdownMenuItem(
+                        value: 'anonyme',
+                        child: Text('Anonyme'),
+                      ),
+                      for (final membre in _members)
+                        DropdownMenuItem(
+                          value: membre.id,
+                          child: Text(
+                            membre.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        items: [
-                          for (final e in lieuxCollecte.entries)
-                            DropdownMenuItem(value: e.key, child: Text(e.value)),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _lieuCollecte = v ?? 'culte'),
-                      ),
+                    ],
+                    onChanged:
+                        (v) => setState(() => _membreChoix = v ?? 'collecte'),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _nouveauMembre,
+                      child: const Text('Nouveau membre'),
                     ),
-                  ]),
-                  const SizedBox(height: 12),
+                  ),
+                  _libelle(libelleMontant),
                   TextFormField(
                     controller: _amountController,
-                    enabled: _type != 'cotisation' ||
-                        _tarifCotisation == null,
+                    enabled: _type != 'cotisation' || _tarifCotisation == null,
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Montant ($devise) *',
-                      helperText: 'Montant en FCFA, supérieur à 0.',
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    validator: (v) {
-                      final amount = int.tryParse(v?.trim() ?? '');
-                      if (amount == null || amount <= 0) {
-                        return 'Le montant doit être supérieur à 0 FCFA.';
-                      }
-                      return null;
-                    },
+                    style: const TextStyle(fontSize: 16),
+                    decoration: _decoration(libelleMontant),
                   ),
-                  if (_type == 'cotisation' &&
-                      _tarifCotisation != null) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Pour une cotisation, le montant est verrouillé selon le tarif : il s’affiche, il ne se tape pas librement.',
-                      style: TextStyle(fontSize: 11.5),
+                  _libelle('Mode'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _paymentMethod,
+                    isExpanded: true,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      color: PaletteEsc.texte,
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  if (_moyens.isNotEmpty)
+                    decoration: _decoration('Mode'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'especes',
+                        child: Text('Espèces'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'mobile_money',
+                        child: Text('Mobile money'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'virement',
+                        child: Text('Virement'),
+                      ),
+                      DropdownMenuItem(value: 'cheque', child: Text('Chèque')),
+                      DropdownMenuItem(
+                        value: 'en_nature',
+                        child: Text('En nature'),
+                      ),
+                    ],
+                    onChanged:
+                        (v) => setState(() => _paymentMethod = v ?? 'especes'),
+                  ),
+                  if (_paymentMethod == 'mobile_money') ...[
+                    _libelle('Fournisseur'),
                     DropdownButtonFormField<String>(
+                      initialValue: _fournisseurMobile,
                       isExpanded: true,
-                      initialValue: _moyenCode,
-                      decoration: const InputDecoration(
-                        labelText: 'Moyen de paiement *',
-                        border: OutlineInputBorder(),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: PaletteEsc.texte,
                       ),
+                      decoration: _decoration('Fournisseur'),
                       items: [
-                        for (final m in _moyens)
+                        if (_moyens.isEmpty) ...const [
+                          DropdownMenuItem(value: 'wave', child: Text('Wave')),
                           DropdownMenuItem(
-                            value: m.fournisseurCode,
-                            child: Text(
-                              m.libelle != null && m.libelle!.isNotEmpty
-                                  ? '${m.fournisseurNom} — ${m.libelle}'
-                                  : m.fournisseurNom,
-                            ),
-                          ),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _moyenCode = v),
-                    )
-                  else ...[
-                    DropdownButtonFormField<String>(
-                      initialValue: _paymentMethod,
-                      decoration: const InputDecoration(
-                        labelText: 'Moyen de paiement *',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'wave', child: Text('Wave')),
-                        DropdownMenuItem(
                             value: 'orange_money',
-                            child: Text('Orange Money')),
-                        DropdownMenuItem(
-                            value: 'mtn_momo', child: Text('MTN MoMo')),
-                        DropdownMenuItem(
-                            value: 'especes', child: Text('Espèces')),
-                        DropdownMenuItem(
-                            value: 'virement', child: Text('Virement')),
+                            child: Text('Orange Money'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'mtn_momo',
+                            child: Text('MTN MoMo'),
+                          ),
+                        ] else
+                          for (final moyen in _moyens)
+                            DropdownMenuItem(
+                              value: moyen.fournisseurCode,
+                              child: Text(moyen.fournisseurNom),
+                            ),
                       ],
-                      onChanged: (v) =>
-                          setState(() => _paymentMethod = v ?? 'especes'),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Aucun moyen de paiement configuré.',
-                      textAlign: TextAlign.center,
+                      onChanged:
+                          (v) =>
+                              setState(() => _fournisseurMobile = v ?? 'wave'),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  _libelle('Date'),
+                  Material(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        final d = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now(),
+                        );
+                        if (d != null) setState(() => _date = d);
+                      },
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 50),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: PaletteEsc.ligne),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${_date.day}/${_date.month}/${_date.year}',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                    ),
+                  ),
+                  _libelle('Référence'),
                   TextFormField(
                     controller: _refController,
-                    decoration: const InputDecoration(
-                      labelText: 'Référence (facultatif)',
-                      hintText: 'Ex. WAVE-123456',
-                      helperText:
-                          'Référence du paiement (reçu Wave, Orange ou MTN).',
-                      border: OutlineInputBorder(),
-                    ),
+                    style: const TextStyle(fontSize: 16),
+                    decoration: _decoration('Référence'),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Total avant envoi : ${formatFcfa(int.tryParse(_amountController.text.trim()) ?? 0)}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_type != 'depense' &&
-                      _type != 'cotisation' &&
-                      !_viaMoyenConfigure) ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String?>(
-                      isExpanded: true,
-                      initialValue: _campagneId,
-                      decoration: const InputDecoration(
-                        labelText: 'Campagne (facultatif)',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                            value: null, child: Text('— Fonds général —')),
-                        for (final c in _campagnes)
-                          DropdownMenuItem(
-                            value: c.id,
-                            child: Text(c.nom),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _campagneId = v),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
+                  _libelle('Note'),
                   TextFormField(
                     controller: _noteController,
                     maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Note',
-                      hintText: 'Ex. Dîme de novembre',
-                      border: OutlineInputBorder(),
-                    ),
+                    style: const TextStyle(fontSize: 16),
+                    decoration: _decoration('Note'),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(
                       _error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error),
+                      style: const TextStyle(color: PaletteEsc.rouge),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -584,27 +1057,46 @@ class _ContributionFormScreenState extends State<ContributionFormScreen> {
                       textAlign: TextAlign.center,
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Seul le pasteur confirme la contribution.',
-                    style: TextStyle(fontSize: 11.5),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: _loading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Enregistrer la contribution', style: TextStyle(fontSize: 13.5)),
-                    ),
-                  ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Material(
+            color: PaletteEsc.bleu,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _loading ? null : _submit,
+              child: Container(
+                height: 54,
+                constraints: const BoxConstraints(minHeight: 54),
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const IconeLucide(
+                      nom: 'check',
+                      taille: 22,
+                      couleur: PaletteEsc.blanc,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _loading ? 'Enregistrement' : 'Enregistrer',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

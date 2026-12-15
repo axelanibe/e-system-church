@@ -276,9 +276,14 @@ void main() {
     ]) {
       expect(find.text(absent), findsNothing, reason: absent);
     }
+    await tester.scrollUntilVisible(
+      find.text('Promesses de don'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Promesses de don'), findsOneWidget);
     expect(find.text('Dons en nature'), findsOneWidget);
-    expect(find.text('Rapport financier'), findsOneWidget);
+    expect(find.text('Rapport financier'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

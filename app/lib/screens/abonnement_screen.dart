@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
@@ -29,7 +30,12 @@ import 'offrir_abonnement_screen.dart';
 /// Annexe couverte, aucun prix, aucun jour de la mère, Offrir.
 class AbonnementScreen extends StatefulWidget {
   final bool vueAnnexe;
-  const AbonnementScreen({super.key, this.vueAnnexe = false});
+  final int segmentInitial;
+  const AbonnementScreen({
+    super.key,
+    this.vueAnnexe = false,
+    this.segmentInitial = 0,
+  });
   @override
   State<AbonnementScreen> createState() => _AbonnementScreenState();
 }
@@ -37,7 +43,7 @@ class AbonnementScreen extends StatefulWidget {
 class _AbonnementScreenState extends State<AbonnementScreen> {
   late Future<Abonnement> _future;
   late Future<List<Map<String, dynamic>>> _facturesFuture;
-  int _segment = 0;
+  late int _segment = widget.segmentInitial.clamp(0, 1);
   int _dureeAnnees = 1;
   final TextEditingController _codePromo = TextEditingController();
   ValidationCodePromo? _promoValidee;
@@ -253,44 +259,14 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       return;
     }
     if (!context.mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: PaletteEsc.blanc,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Imprimer ou PDF',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteEsc.texte,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                factures.isEmpty
-                    ? 'Aucune facture.'
-                    : '${factures.length} facture(s), '
-                          'touchez une facture pour son détail.',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final paysIso = context.read<AppState>().church?.paysIso;
+    final lignes = <String>[
+      'Factures',
+      for (final facture in factures)
+        '${facture['numero'] ?? 'Facture'}, ${_infosFacture(facture, paysIso).montant}, ${_infosFacture(facture, paysIso).statut}, ${_infosFacture(facture, paysIso).detail}',
+    ];
+    await SharePlus.instance.share(
+      ShareParams(text: lignes.join('\n'), subject: 'Factures'),
     );
   }
 }
@@ -472,8 +448,14 @@ class _FactureDetailScreen extends StatelessWidget {
         title: const Text('Facture'),
         actions: [
           BoutonImprimer(
-            onPressed: () => ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('Imprimer ou PDF'))),
+            onPressed: () => SharePlus.instance.share(
+              ShareParams(
+                text:
+                    'Facture ${facture['numero'] ?? ''}\n'
+                    '${infos.montant}\n${infos.statut}\n${infos.detail}',
+                subject: 'Facture ${facture['numero'] ?? ''}',
+              ),
+            ),
           ),
         ],
       ),

@@ -6,7 +6,8 @@ class Contribution {
   final String id;
   final String type; // dime | offrande | don | depense | cotisation
   final int amountFcfa;
-  final String paymentMethod; // wave | orange_money | mtn_momo | especes | virement
+  final String
+  paymentMethod; // wave | orange_money | mtn_momo | especes | virement
   final String? paymentRef;
   final String status; // en_attente | confirme | annule
   final String? note;
@@ -15,6 +16,10 @@ class Contribution {
   final String? membreMatricule;
   final String? campagneId;
   final DateTime? createdAt;
+  final String? dateContribution;
+  final String? lieuCollecte;
+  final String? lieuCollecteId;
+  final String? promesseId;
 
   /// Numéro de reçu (T7) : REC-AAAA-NNNN, émis à la confirmation.
   final String? recuNumero;
@@ -36,28 +41,36 @@ class Contribution {
     this.membreMatricule,
     this.campagneId,
     this.createdAt,
+    this.dateContribution,
+    this.lieuCollecte,
+    this.lieuCollecteId,
+    this.promesseId,
     this.recuNumero,
     this.egliseNom,
     this.egliseCode,
   });
 
   factory Contribution.fromJson(Map<String, dynamic> json) => Contribution(
-        id: json['id'] as String,
-        type: json['type'] as String,
-        amountFcfa: (json['amount_fcfa'] as num).toInt(),
-        paymentMethod: json['payment_method'] as String,
-        paymentRef: json['payment_ref'] as String?,
-        status: json['status'] as String? ?? 'en_attente',
-        note: json['note'] as String?,
-        memberId: json['member_id'] as String?,
-        membreNom: json['membre_nom'] as String?,
-        membreMatricule: json['membre_matricule'] as String?,
-        campagneId: json['campagne_id'] as String?,
-        createdAt: parseDate(json['created_at'] as String?),
-        recuNumero: json['recu_numero'] as String?,
-        egliseNom: json['eglise_nom'] as String?,
-        egliseCode: json['eglise_code'] as String?,
-      );
+    id: json['id'] as String,
+    type: json['type'] as String,
+    amountFcfa: (json['amount_fcfa'] as num).toInt(),
+    paymentMethod: json['payment_method'] as String,
+    paymentRef: json['payment_ref'] as String?,
+    status: json['status'] as String? ?? 'en_attente',
+    note: json['note'] as String?,
+    memberId: json['member_id'] as String?,
+    membreNom: json['membre_nom'] as String?,
+    membreMatricule: json['membre_matricule'] as String?,
+    campagneId: json['campagne_id'] as String?,
+    createdAt: parseDate(json['created_at'] as String?),
+    dateContribution: json['date_contribution'] as String?,
+    lieuCollecte: json['lieu_collecte'] as String?,
+    lieuCollecteId: json['lieu_collecte_id'] as String?,
+    promesseId: json['promesse_id'] as String?,
+    recuNumero: json['recu_numero'] as String?,
+    egliseNom: json['eglise_nom'] as String?,
+    egliseCode: json['eglise_code'] as String?,
+  );
 
   static String labelForTypePluriel(String type) {
     switch (type) {
@@ -117,6 +130,12 @@ class Contribution {
         return 'Espèces';
       case 'virement':
         return 'Virement';
+      case 'cheque':
+        return 'Chèque';
+      case 'en_nature':
+        return 'En nature';
+      case 'mobile_money':
+        return 'Mobile money';
       default:
         return method;
     }
@@ -134,6 +153,17 @@ class Contribution {
         return status;
     }
   }
+
+  String get lieuLabel => switch (lieuCollecte) {
+    'culte' => 'Culte',
+    'cellule' => 'Cellule',
+    'campagne' => 'Campagne d’évangélisation',
+    'bureau' => 'Bureau',
+    'autre' => 'Autre',
+    _ => '',
+  };
+
+  DateTime? get dateAffichee => parseDate(dateContribution) ?? createdAt;
 
   String get typeLabel => labelForType(type);
   String get paymentLabel => labelForPayment(paymentMethod);
