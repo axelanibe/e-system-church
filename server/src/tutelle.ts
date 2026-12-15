@@ -70,6 +70,7 @@ export async function resoudreMereTutelle(
     code?: string | null;
     parentChurchId?: string | null;
     origineInscription?: boolean;
+    verrouiller?: boolean;
   },
 ): Promise<ResultatResolutionTutelle> {
   let parent: MereTutelle | null = null;
@@ -91,8 +92,7 @@ export async function resoudreMereTutelle(
       }>(
         `SELECT id, church_id, status
            FROM codes_tutelle
-          WHERE code = $1
-          FOR UPDATE`,
+          WHERE code = $1${entree.verrouiller === false ? "" : " FOR UPDATE"}`,
         [code],
       );
       const ligne = rows[0];

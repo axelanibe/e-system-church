@@ -31,7 +31,10 @@ String? validerTelephoneFacultatif(String? v) {
 /// rejoindre une église mère avec son code d'invitation, demande
 /// en attente jusqu'à acceptation. Logique et API inchangées.
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.codeTutelleInitial});
+
+  /// Code ESC-T transmis depuis Rejoindre avec un code.
+  final String? codeTutelleInitial;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -66,6 +69,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
+    final code = widget.codeTutelleInitial?.trim().toUpperCase();
+    if (code != null && code.isNotEmpty) {
+      _parentCodeController.text = code;
+    }
     _churchNameController.addListener(_rafraichirApercu);
     _cityController.addListener(_rafraichirApercu);
   }
@@ -176,13 +183,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
       if (!mounted) return;
       if (result.rattachement != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Église créée. Demande de tutelle en attente. Votre compte reste isolé jusqu’à acceptation.',
-            ),
-          ),
+        final mere = result.rattachement!['parent_nom'] as String?;
+        await showDialog<void>(
+          context: context,
+          builder:
+              (dialogContext) => AlertDialog(
+                title: const Text('Demande envoyée'),
+                content: Text(
+                  mere == null || mere.isEmpty
+                      ? 'En attente d’acceptation. Votre église reste isolée.'
+                      : 'En attente d’acceptation par $mere. Votre église reste isolée.',
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Ouvrir mon église'),
+                  ),
+                ],
+              ),
         );
+        if (!mounted) return;
       }
       // La connexion est automatique : l'écran d'accueil prend le relais
       // (AppState notifie, MaterialApp bascule sur HomeScreen).

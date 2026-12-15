@@ -449,6 +449,9 @@ abstract class ApiService {
   // -- Rattachements ---------------------------------------------------------
   Future<RattachementsResult> getRattachements();
 
+  /// Identité publique de la mère, confirmation avant envoi.
+  Future<Map<String, dynamic>> resoudreMereTutelle(String code);
+
   Future<Rattachement> requestRattachement({
     required String parentCode,
     String? codeTutelle,

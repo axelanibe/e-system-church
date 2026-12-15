@@ -43,6 +43,13 @@ class _ApiTutelle extends FauxApiService {
       RattachementsResult(recues: recues, emises: emises);
 
   @override
+  Future<Map<String, dynamic>> resoudreMereTutelle(String code) async => {
+    'nom': 'Église Mère Test',
+    'ville': 'Abidjan',
+    'code': 'ESC-1234',
+  };
+
+  @override
   Future<Rattachement> requestRattachement({
     required String parentCode,
     String? codeTutelle,
@@ -216,8 +223,15 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'ESC-T-AB12CD');
     await tester.tap(find.text('Demander la tutelle'));
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Église Mère Test'), findsOneWidget);
+    expect(api.codeDemande, isNull);
+    await tester.tap(find.text('Envoyer la demande'));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
     expect(api.codeDemande, 'ESC-T-AB12CD');
+    expect(find.text('Demande envoyée'), findsOneWidget);
+    await tester.tap(find.text('Ouvrir mon église'));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('Demande en attente'), findsOneWidget);
     expect(find.textContaining('reste isolée'), findsWidgets);
     expect(tester.takeException(), isNull);

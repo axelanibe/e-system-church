@@ -110,7 +110,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     if (type == TypeCodeEntree.annexe) {
       await Navigator.of(
         context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+      ).push(MaterialPageRoute<void>(builder:
+            (_) => RegisterScreen(
+              codeTutelleInitial: _codeController.text.trim().toUpperCase(),
+            )));
       return;
     }
     if (type == TypeCodeEntree.eglise) {
@@ -135,7 +138,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     if (type == TypeCodeEntree.annexe) {
       await Navigator.of(
         context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+      ).push(MaterialPageRoute<void>(builder:
+            (_) => RegisterScreen(
+              codeTutelleInitial: _codeController.text.trim().toUpperCase(),
+            )));
       return;
     }
     if (type == TypeCodeEntree.eglise) {
