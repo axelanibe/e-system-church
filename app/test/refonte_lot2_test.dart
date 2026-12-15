@@ -148,7 +148,8 @@ void main() {
     );
 
     expect(find.text(_mere.name), findsNWidgets(2));
-    expect(find.text('Rechercher'), findsOneWidget);
+    // Recherche globale au Menu seulement, entête accueil sans recherche.
+    expect(find.text('Rechercher'), findsNothing);
     expect(find.text('PROCHAIN CULTE'), findsOneWidget);
     expect(find.text('Chiffres de mon église'), findsNothing);
     expect(find.byType(ChiffresEsc), findsNothing);

@@ -11,7 +11,8 @@ import '../screens/cartes_membres_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/cultes_screen.dart';
 import '../screens/diffuser_annonce_dialog.dart';
-import '../screens/departements_screen.dart';
+import '../screens/contribution_form_screen.dart';
+import '../screens/enfants_screen.dart';
 import '../screens/member_form_screen.dart';
 import '../screens/pastoral_screen.dart';
 import '../screens/rendez_vous_admin_screen.dart';
@@ -44,7 +45,7 @@ class _DonneesAccueil {
 }
 
 /// Accueil mère et annexe, maquette exacte.
-/// Fond blanc. Bonjour, carte culte, ligne de chiffres.
+/// Fond surface. Bonjour, carte culte bleue, ligne de chiffres.
 /// Dimanche, quatre actions du culte en deux colonnes.
 /// Actions en tuiles verticales, trois colonnes, ordre maquette.
 /// Activités horizontales dessous. Données réelles de l'API.
@@ -217,12 +218,14 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     final pastilles = <Widget>[
       if (culte != null && _heure(culte).isNotEmpty)
         _pastilleCulte('clock', _heure(culte)),
+      if (culte?.date != null)
+        _pastilleCulte('calendar', formatDateSeule(culte!.date)),
       if ((culte?.lieu ?? '').trim().isNotEmpty)
         _pastilleCulte('map-pin', culte!.lieu!.trim()),
       if (culte != null) _pastilleCulte('users', 'Présences ouvertes'),
     ];
     return Material(
-      color: MaquetteTokens.blanc,
+      color: MaquetteTokens.bleu,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -244,7 +247,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             children: [
               Row(
                 children: [
-                  const MaquetteLogo(taille: 32),
+                  const MaquetteLogo(taille: 32, surBleu: true),
                   const SizedBox(width: 9),
                   Expanded(
                     child: MaquetteNomUneLigne(
@@ -252,7 +255,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       style: MaquetteTokens.texte(
                         taille: 15,
                         poids: FontWeight.w700,
-                        couleur: MaquetteTokens.encre,
+                        couleur: MaquetteTokens.blanc,
                         hauteur: 1.15,
                       ),
                     ),
@@ -266,7 +269,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 style: MaquetteTokens.texte(
                   taille: 13,
                   poids: FontWeight.w700,
-                  couleur: MaquetteTokens.bleu,
+                  couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
                   hauteur: 1.2,
                 ).copyWith(letterSpacing: 0.78),
               ),
@@ -276,7 +279,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 style: MaquetteTokens.texte(
                   taille: 20,
                   poids: FontWeight.w700,
-                  couleur: MaquetteTokens.encre,
+                  couleur: MaquetteTokens.blanc,
                   hauteur: 1.2,
                 ),
               ),
@@ -288,7 +291,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                     details[i],
                     style: MaquetteTokens.texte(
                       taille: 14,
-                      couleur: MaquetteTokens.gris,
+                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
                       hauteur: 1.45,
                     ),
                   ),
@@ -309,17 +312,20 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: MaquetteTokens.surface,
+        color: MaquetteTokens.blanc.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.bleu),
+          IconeLucide(nom: icone, taille: 16, couleur: MaquetteTokens.blanc),
           const SizedBox(width: 6),
-          Flexible(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 250),
             child: Text(
               texte,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: MaquetteTokens.texte(
                 taille: 13,
                 poids: FontWeight.w600,
@@ -347,7 +353,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 2, 0, 4),
-      child: FittedBox(
+      child: Center(child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           morceaux.join(' · '),
@@ -359,7 +365,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
             hauteur: 1.3,
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -412,7 +418,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
           final activites = _activitesAVenir(donnees.activites);
           final bas = MediaQuery.of(context).padding.bottom;
           return ColoredBox(
-            color: MaquetteTokens.blanc,
+            color: MaquetteTokens.surface,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(14, 14, 14, 104 + bas),
@@ -452,12 +458,14 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       _ActionAccueil(
                         icone: 'baby',
                         libelle: 'Écodim',
-                        onTap: () => _ouvrir(const DepartementsScreen()),
+                        onTap: () => _ouvrir(const EnfantsScreen()),
                       ),
                       _ActionAccueil(
                         icone: 'hand-coins',
                         libelle: 'Offrande',
-                        onTap: () => widget.onAller(3),
+                        onTap: () => _ouvrir(
+                          const ContributionFormScreen(initialType: 'offrande'),
+                        ),
                       ),
                     ],
                   ),
@@ -519,7 +527,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
 }
 
 /// Action verticale de l'accueil, proportions maquette.
-/// Fond surface sur fond blanc, cercle blanc 42, icône 22.
+/// Tuile blanche sur surface, cercle surface 42, icône 22.
 /// Libellé entier, deux lignes au plus, badge sur l'icône.
 class _ActionAccueil {
   const _ActionAccueil({
@@ -631,7 +639,7 @@ class _GrilleActionsAccueil extends StatelessWidget {
 }
 
 /// Activités horizontales, carte 82 pour cent, points dessous.
-/// Fond surface sur fond blanc, texte entier dans la carte.
+/// Carte blanche sur surface, texte entier dans la carte.
 class _ActivitesAccueil extends StatefulWidget {
   const _ActivitesAccueil({required this.activites, required this.onTap});
 
@@ -668,7 +676,7 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
       children: [
         SizedBox(
           height:
-              172 *
+              156 *
               (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6),
           child: LayoutBuilder(
             builder: (context, contraintes) {
@@ -710,7 +718,7 @@ class _ActivitesAccueilState extends State<_ActivitesAccueil> {
                                 width: 40,
                                 height: 40,
                                 decoration: const BoxDecoration(
-                                  color: MaquetteTokens.blanc,
+                                  color: MaquetteTokens.surface,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Center(
