@@ -312,7 +312,7 @@ void main() {
         'Vie de l’église',
         'Compte',
         'Assistant',
-        'Réglages',
+        'Paramètres',
         'Mon abonnement',
       ]) {
         expect(find.text(label), findsOneWidget);
@@ -379,7 +379,7 @@ void main() {
       await ouvrirDepuisTiroir('Mes annexes', AnnexesScreen);
       // Les 5 fonctionnalités paramètres ont déménagé dans Réglages,
       // onglet Outils : le tiroir n'ouvre plus que Réglages.
-      await ouvrirDepuisTiroir('Réglages', SettingsScreen);
+      await ouvrirDepuisTiroir('Paramètres', SettingsScreen);
       expect(tester.takeException(), isNull);
     });
   });

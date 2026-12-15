@@ -332,9 +332,9 @@ void main() {
       // Fond blanc, aucun gris lourd.
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
       expect(scaffold.backgroundColor, PaletteEsc.surface);
-      // Enregistrement petit, icône Modifier touche 44, aucun géant bas.
-      expect(find.text('Modifier'), findsOneWidget);
-      expect(tester.getSize(find.text('Modifier')).height, greaterThan(0));
+      // Correction par le nom touché, aucun bouton Modifier.
+      expect(find.text('Modifier'), findsNothing);
+      expect(tester.getSize(find.text('Mel Emmanuel')).height, greaterThan(0));
       expect(find.byType(BoutonPrincipalBas), findsNothing);
       expect(tester.takeException(), isNull);
     },

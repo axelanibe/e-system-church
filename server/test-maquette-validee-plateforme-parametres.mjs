@@ -139,7 +139,7 @@ const server = spawn("npx", ["tsx", "src/index.ts"], {
     ...process.env,
     PORT: "3128",
     DATABASE_URL: DB,
-    JWT_SECRET: "test-maquette-validee",
+    JWT_SECRET: "test-maquette-validee-32-caracteres-minimum",
   },
   stdio: "ignore",
   detached: true,

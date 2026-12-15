@@ -301,7 +301,7 @@ void main() {
       );
       expect(find.text('Mes annexes'), findsOneWidget);
       expect(find.text('Mon église mère'), findsNothing);
-      expect(find.text('Réglages'), findsOneWidget);
+      expect(find.text('Paramètres'), findsOneWidget);
       expect(find.text('Mon abonnement'), findsOneWidget);
       expect(find.text('À propos'), findsNothing);
       expect(find.text('Se déconnecter'), findsNothing);
@@ -381,7 +381,7 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Réglages'), findsOneWidget);
+      expect(find.text('Paramètres'), findsOneWidget);
       expect(find.text('À propos'), findsNothing);
       expect(find.text('Se déconnecter'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));

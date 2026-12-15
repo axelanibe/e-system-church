@@ -612,7 +612,7 @@ void main() {
     await _pomper(tester, MemberDetailScreen(member: api.membres.first), api);
 
     expect(find.text('Membre'), findsOneWidget);
-    expect(find.text('Modifier'), findsOneWidget);
+    expect(find.text('Modifier'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Départements'),
       200,
