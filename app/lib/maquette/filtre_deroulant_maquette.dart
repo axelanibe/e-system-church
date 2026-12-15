@@ -500,8 +500,13 @@ class EtatVideMaquette extends StatelessWidget {
 /// Un seul filtre déroulant, pleine largeur.
 class FiltreDeroulantMaquette<T> extends StatefulWidget {
   final DescripteurFiltreMaquette<T> descripteur;
+  final bool fondBlanc;
 
-  const FiltreDeroulantMaquette({super.key, required this.descripteur});
+  const FiltreDeroulantMaquette({
+    super.key,
+    required this.descripteur,
+    this.fondBlanc = false,
+  });
 
   @override
   State<FiltreDeroulantMaquette<T>> createState() =>
@@ -520,6 +525,7 @@ class _FiltreDeroulantMaquetteState<T>
       children: [
         _ChampFiltreMaquette<T>(
           descripteur: descripteur,
+          fondBlanc: widget.fondBlanc,
           ouvert: _ouvert,
           onBasculer: () => setState(() => _ouvert = !_ouvert),
           onRetirer: () {
@@ -621,12 +627,14 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
 
 class _ChampFiltreMaquette<T> extends StatelessWidget {
   final DescripteurFiltreMaquette<T> descripteur;
+  final bool fondBlanc;
   final bool ouvert;
   final VoidCallback onBasculer;
   final VoidCallback onRetirer;
 
   const _ChampFiltreMaquette({
     required this.descripteur,
+    this.fondBlanc = false,
     required this.ouvert,
     required this.onBasculer,
     required this.onRetirer,
@@ -643,7 +651,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
           expanded: ouvert,
           label: '${descripteur.libelle}, $choisi',
           child: Material(
-            color: PaletteEsc.bleuPale,
+            color: fondBlanc ? PaletteEsc.blanc : PaletteEsc.bleuPale,
             borderRadius: BorderRadius.circular(999),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -694,7 +702,12 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: ouvert ? PaletteEsc.bleu : PaletteEsc.blanc,
+                        color:
+                            ouvert
+                                ? PaletteEsc.bleu
+                                : (fondBlanc
+                                    ? PaletteEsc.surface
+                                    : PaletteEsc.blanc),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
