@@ -404,9 +404,9 @@ class _ChiffresAccueilPlateforme extends StatelessWidget {
           itemCount: cartes.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: colonnes,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: 154,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            mainAxisExtent: 136,
           ),
           itemBuilder: (context, index) {
             final carte = cartes[index];
@@ -449,13 +449,17 @@ class _ChiffresAccueilPlateforme extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    carte.$3,
-                    maxLines: 2,
-                    style: MaquetteTokens.texte(
-                      taille: 15,
-                      couleur: MaquetteTokens.gris,
-                      hauteur: 1.25,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      carte.$3,
+                      maxLines: 1,
+                      style: MaquetteTokens.texte(
+                        taille: 15,
+                        couleur: MaquetteTokens.gris,
+                        hauteur: 1.25,
+                      ),
                     ),
                   ),
                 ],
