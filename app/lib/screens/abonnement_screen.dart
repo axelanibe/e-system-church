@@ -229,7 +229,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                         _codePromo.clear();
                                       }),
                                       onRenouveler: _renouveler,
-                                      estMere: true,
+                                      estMere: context.read<AppState>().church != null,
                                       devise: _devise,
                                       tauxFige: _tauxFige,
                                       tauxCharge: _tauxCharge,
