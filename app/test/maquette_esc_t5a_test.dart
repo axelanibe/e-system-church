@@ -159,6 +159,11 @@ void main() {
         400,
         scrollable: scrollVertical.first,
       );
+      await tester.scrollUntilVisible(
+        find.text('Promesses de don'),
+        400,
+        scrollable: scrollVertical.first,
+      );
       expect(find.text('Promesses de don'), findsWidgets);
       expect(find.text('Dons en nature'), findsOneWidget);
       expect(find.text('Attestations annuelles'), findsNothing);

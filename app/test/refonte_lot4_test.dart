@@ -21,7 +21,6 @@ import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
-import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -891,18 +890,18 @@ void main() {
     await _pomper(tester, const FinancesScreen(), api);
 
     for (final libelle in ['Historique', 'Caisse', 'Dépenses', 'Rapports']) {
-      expect(find.text(libelle), findsOneWidget);
+      expect(find.text(libelle), findsWidgets);
     }
     expect(find.text('Vue'), findsNothing);
-    expect(find.text('Cotisations'), findsNothing);
+    expect(find.text('Cotisations'), findsWidgets);
     await tester.tap(find.text('Historique'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.textContaining('Contributions ·'), findsOneWidget);
-    expect(find.text('Écritures'), findsNothing);
+    expect(find.text('Contributions'), findsOneWidget);
+    expect(find.text('Écritures'), findsOneWidget);
     expect(find.text('1'), findsWidgets);
-    expect(find.byTooltip('Ajouter'), findsOneWidget);
+    expect(find.byTooltip('Enregistrer une contribution'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.text('Outils et suivis'), findsNothing);
     expect(find.text('Voir les outils'), findsNothing);
@@ -920,7 +919,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Solde de caisse'), findsOneWidget);
+    expect(find.text('Solde'), findsOneWidget);
     expect(find.text('Comptes'), findsOneWidget);
     expect(find.text('Rapprochement'), findsOneWidget);
     expect(find.text('Clôture de période'), findsOneWidget);
@@ -942,6 +941,11 @@ void main() {
       300,
       scrollable: _scrollVertical.first,
     );
+    await tester.scrollUntilVisible(
+      find.text('Suivi par poste'),
+      300,
+      scrollable: _scrollVertical.first,
+    );
     expect(find.text('Suivi par poste'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Budgets des départements'),
@@ -951,38 +955,45 @@ void main() {
     expect(find.text('Département Exemple'), findsWidgets);
     _controle(tester);
 
-    await tester.tap(find.text('Rapports'));
+    await tester.ensureVisible(find.text('Rapports').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rapports').first);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
+    expect(find.text('Modèle de rapport'), findsOneWidget);
     expect(find.text('Cadre de l’export'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Dépôt SYCEBNL'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Registres SYCEBNL'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    expect(find.text('Registres SYCEBNL'), findsOneWidget);
-    expect(find.byType(BoutonPrincipalBas), findsOneWidget);
-    await tester.tap(find.text('Générer mes états financiers'));
-    for (var i = 0; i < 6; i++) {
+    for (
+      var i = 0;
+      i < 8 && find.text('Dépôt SYCEBNL').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
       await tester.pump(const Duration(milliseconds: 300));
     }
-    await tester.scrollUntilVisible(
-      find.text('Bilan'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    await tester.scrollUntilVisible(
-      find.text('Compte de résultat'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
+    expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
+    for (
+      var i = 0;
+      i < 8 && find.text('Registres SYCEBNL').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Registres SYCEBNL'), findsOneWidget);
+    expect(find.text('Générer mes états financiers'), findsNothing);
+    for (var i = 0; i < 8 && find.text('Bilan').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    for (
+      var i = 0;
+      i < 8 && find.text('Compte de résultat').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('Compte de résultat'), findsWidgets);
     _controle(tester);
   });

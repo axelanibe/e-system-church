@@ -17,7 +17,10 @@ import 'package:esystem_church/screens/annexe_detail_screen.dart';
 import 'package:esystem_church/screens/annexes_screen.dart';
 import 'package:esystem_church/screens/bible_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
+import 'package:esystem_church/screens/contribution_form_screen.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
+import 'package:esystem_church/screens/nouvelle_depense_screen.dart';
+import 'package:esystem_church/screens/receipt_screen.dart';
 import 'package:esystem_church/screens/home_screen.dart';
 import 'package:esystem_church/screens/login_plateforme_screen.dart';
 import 'package:esystem_church/screens/member_detail_screen.dart';
@@ -488,6 +491,23 @@ class ApiBibleMemoire extends FauxApiService {
       );
 
   @override
+  Future<Contribution> getReceipt(String id) async => Contribution(
+    id: id,
+    type: 'cotisation',
+    amountFcfa: 1000,
+    paymentMethod: 'especes',
+    status: 'confirme',
+    membreNom: 'Awa Exemple',
+    membreMatricule: 'EX-001',
+    recuNumero: 'REC-2026-0001',
+    egliseNom: 'Ministère Grâce Divine',
+    egliseCode: 'ESC-0001',
+    dateContribution: '2026-12-14',
+    lieuCollecte: 'culte',
+    createdAt: DateTime(2026, 12, 14, 10),
+  );
+
+  @override
   Future<CaisseSolde> getCaisseSolde() async => const CaisseSolde(
     entrees: 50000,
     sorties: 20000,
@@ -529,6 +549,8 @@ class ApiBibleMemoire extends FauxApiService {
         paymentMethod: 'especes',
         status: 'confirme',
         membreNom: 'Awa Exemple',
+        dateContribution: '2026-12-14',
+        lieuCollecte: 'culte',
         createdAt: DateTime(2026, 12, 14, 10),
       ),
     ],
@@ -911,6 +933,36 @@ void main() {
       );
     });
   }
+
+  testWidgets('capture finances contribution 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      ContributionFormScreen(dateInitiale: DateTime(2026, 12, 14)),
+      _Etat(api, admin: true),
+      'finances_contribution_390',
+    );
+  });
+
+  testWidgets('capture finances nouvelle depense 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const NouvelleDepenseScreen(),
+      _Etat(api, admin: true),
+      'finances_nouvelle_depense_390',
+    );
+  });
+
+  testWidgets('capture finances recu 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const ReceiptScreen(contributionId: 'contrib-1'),
+      _Etat(api, admin: true),
+      'finances_recu_390',
+    );
+  });
 
   testWidgets('capture bible 390', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);

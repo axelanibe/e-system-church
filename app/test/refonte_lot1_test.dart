@@ -277,7 +277,7 @@ void main() {
       await tester.tap(_onglet('Finances'));
       await tester.pump(const Duration(milliseconds: 500));
       _sansHamburgerNiFlottant();
-      expect(find.byTooltip('Ajouter'), findsOneWidget);
+      expect(find.byTooltip('Enregistrer une contribution'), findsOneWidget);
 
       await tester.tap(_onglet('Menu'));
       await tester.pump(const Duration(milliseconds: 500));

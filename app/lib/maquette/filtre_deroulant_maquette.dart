@@ -472,8 +472,9 @@ class LigneMaquette extends StatelessWidget {
       children: [
         Material(
           color: PaletteEsc.blanc,
-          child:
-              onTap == null ? contenu : InkWell(onTap: onTap, child: contenu),
+          child: onTap == null
+              ? contenu
+              : InkWell(onTap: onTap, child: contenu),
         ),
         if (separateur)
           const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
@@ -560,11 +561,13 @@ class _FiltreDeroulantMaquetteState<T>
 class PaireFiltresDeroulantsMaquette<A, B> extends StatefulWidget {
   final DescripteurFiltreMaquette<A> premier;
   final DescripteurFiltreMaquette<B> second;
+  final bool fondBlanc;
 
   const PaireFiltresDeroulantsMaquette({
     super.key,
     required this.premier,
     required this.second,
+    this.fondBlanc = false,
   });
 
   @override
@@ -588,9 +591,10 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
               Expanded(
                 child: _ChampFiltreMaquette<A>(
                   descripteur: widget.premier,
+                  fondBlanc: widget.fondBlanc,
                   ouvert: _ouvert == 0,
-                  onBasculer:
-                      () => setState(() => _ouvert = _ouvert == 0 ? null : 0),
+                  onBasculer: () =>
+                      setState(() => _ouvert = _ouvert == 0 ? null : 0),
                   onRetirer: () {
                     setState(() => _ouvert = null);
                     widget.premier.onChanged(widget.premier.valeurParDefaut);
@@ -601,9 +605,10 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
               Expanded(
                 child: _ChampFiltreMaquette<B>(
                   descripteur: widget.second,
+                  fondBlanc: widget.fondBlanc,
                   ouvert: _ouvert == 1,
-                  onBasculer:
-                      () => setState(() => _ouvert = _ouvert == 1 ? null : 1),
+                  onBasculer: () =>
+                      setState(() => _ouvert = _ouvert == 1 ? null : 1),
                   onRetirer: () {
                     setState(() => _ouvert = null);
                     widget.second.onChanged(widget.second.valeurParDefaut);
@@ -699,8 +704,9 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               height: 1.25,
-                              color:
-                                  actif ? _bleuFonceMaquette : PaletteEsc.texte,
+                              color: actif
+                                  ? _bleuFonceMaquette
+                                  : PaletteEsc.texte,
                             ),
                           ),
                         ],
@@ -711,12 +717,11 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color:
-                            ouvert
-                                ? PaletteEsc.bleu
-                                : (fondBlanc
-                                    ? PaletteEsc.surface
-                                    : PaletteEsc.blanc),
+                        color: ouvert
+                            ? PaletteEsc.bleu
+                            : (fondBlanc
+                                  ? PaletteEsc.surface
+                                  : PaletteEsc.blanc),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -800,13 +805,10 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
   Widget build(BuildContext context) {
     final descripteur = widget.descripteur;
     final requete = normaliserSansAccentsMaquette(_requete.trim());
-    final visibles =
-        descripteur.options.where((option) {
-          if (requete.isEmpty) return true;
-          return normaliserSansAccentsMaquette(
-            option.libelle,
-          ).contains(requete);
-        }).toList();
+    final visibles = descripteur.options.where((option) {
+      if (requete.isEmpty) return true;
+      return normaliserSansAccentsMaquette(option.libelle).contains(requete);
+    }).toList();
     final panneau = Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
@@ -911,10 +913,9 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
                   final option = visibles[index];
                   final choisie = option.valeur == descripteur.valeur;
                   return Material(
-                    color:
-                        choisie
-                            ? PaletteEsc.bleu.withValues(alpha: 0.10)
-                            : Colors.transparent,
+                    color: choisie
+                        ? PaletteEsc.bleu.withValues(alpha: 0.10)
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -934,10 +935,9 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
                                   fontFamily: 'Inter',
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w600,
-                                  color:
-                                      choisie
-                                          ? _bleuFonceMaquette
-                                          : PaletteEsc.texte,
+                                  color: choisie
+                                      ? _bleuFonceMaquette
+                                      : PaletteEsc.texte,
                                 ),
                               ),
                             ),
@@ -970,14 +970,13 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
-      builder:
-          (context, valeur, enfant) => Opacity(
-            opacity: valeur,
-            child: Transform.translate(
-              offset: Offset(0, -8 * (1 - valeur)),
-              child: enfant,
-            ),
-          ),
+      builder: (context, valeur, enfant) => Opacity(
+        opacity: valeur,
+        child: Transform.translate(
+          offset: Offset(0, -8 * (1 - valeur)),
+          child: enfant,
+        ),
+      ),
       child: panneau,
     );
   }

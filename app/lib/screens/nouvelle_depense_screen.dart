@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../models/finances.dart';
 import '../state/app_state.dart';
+import '../config/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/en_tete_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Nouvelle dépense (maquette, écran 24) : seule voie de saisie d'une
 /// dépense, depuis la ligne « Dépenses » de Finances.
@@ -53,6 +56,10 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
   }
 
   Future<void> _submit() async {
+    if (_posteId == null) {
+      setState(() => _error = 'Choisissez une catégorie.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     final montant = int.tryParse(_montantController.text.trim());
     if (montant == null || montant <= 0) {
@@ -65,11 +72,11 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
     });
     try {
       final creee = await context.read<AppState>().api.creerDepenseComplete(
-            posteId: _posteId,
-            montantFcfa: montant,
-            motif: _descriptionController.text.trim(),
-            justificatifRef: _nomJustificatif,
-          );
+        posteId: _posteId,
+        montantFcfa: montant,
+        motif: _descriptionController.text.trim(),
+        justificatifRef: _nomJustificatif,
+      );
       if (!mounted) return;
       showSuccess(
         context,
@@ -83,13 +90,34 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
     }
   }
 
+  InputDecoration _decoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: PaletteEsc.blanc,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: PaletteEsc.bleu, width: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final devise = context.watch<AppState>().devise;
     return Scaffold(
+      backgroundColor: PaletteEsc.surface,
       appBar: const AppBarMaquette(title: Text('Nouvelle dépense')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -102,10 +130,15 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
                 if (snapshot.hasError) {
                   return AppError(
                     message: snapshot.error.toString(),
-                    onRetry: () => setState(() => _postesFuture = context
-                        .read<AppState>()
-                        .api
-                        .getPostesBudgetaires()),
+                    onRetry:
+                        () => setState(
+                          () =>
+                              _postesFuture =
+                                  context
+                                      .read<AppState>()
+                                      .api
+                                      .getPostesBudgetaires(),
+                        ),
                   );
                 }
                 final postes = snapshot.data!;
@@ -114,43 +147,60 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Saisir une dépense, avec sa référence automatique.',
-                        style: TextStyle(fontSize: 12.5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: PaletteEsc.blanc,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Référence',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Automatique',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                color: PaletteEsc.texteSecondaire,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Référence',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Générée automatiquement',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                      const SizedBox(height: 16),
                       if (postes.isEmpty)
-                        const Text(
-                          'Aucun poste dans le plan comptable — créez d’abord un poste.',
-                          style: TextStyle(fontSize: 16),
-                        )
+                        const EtatVideMaquette(message: 'Aucun poste')
                       else
                         DropdownButtonFormField<String>(
                           isExpanded: true,
                           initialValue: _posteId,
-                          decoration: const InputDecoration(
-                            labelText: 'Catégorie *',
-                            border: OutlineInputBorder(),
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            color: PaletteEsc.texte,
                           ),
-                          hint: const Text('Choisir dans le plan comptable'),
-                          validator: (v) =>
-                              v == null ? 'Choisissez une catégorie.' : null,
+                          decoration: _decoration('Catégorie'),
+                          hint: const Text('Choisir'),
+                          validator:
+                              (v) =>
+                                  v == null
+                                      ? 'Choisissez une catégorie.'
+                                      : null,
                           items: [
                             for (final p in postes)
-                              DropdownMenuItem(
-                                value: p.id,
-                                child: Text(p.nom),
-                              ),
+                              DropdownMenuItem(value: p.id, child: Text(p.nom)),
                           ],
                           onChanged: (v) => setState(() => _posteId = v),
                         ),
@@ -158,10 +208,8 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
                       TextFormField(
                         controller: _montantController,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'Montant ($devise) *',
-                          border: const OutlineInputBorder(),
-                        ),
+                        style: const TextStyle(fontSize: 16),
+                        decoration: _decoration('Montant ($devise)'),
                         validator: (v) {
                           final amount = int.tryParse(v?.trim() ?? '');
                           if (amount == null || amount <= 0) {
@@ -174,53 +222,52 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
                       TextFormField(
                         controller: _descriptionController,
                         maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'Description (facultatif)',
-                          hintText: 'À quoi correspond la dépense',
-                          border: OutlineInputBorder(),
+                        style: const TextStyle(fontSize: 16),
+                        decoration: _decoration('Description'),
+                      ),
+                      const SizedBox(height: 12),
+                      Material(
+                        color: PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(14),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _choisirJustificatif,
+                          child: SizedBox(
+                            height: 56,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.attach_file_outlined,
+                                    size: 22,
+                                    color: PaletteEsc.bleu,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _nomJustificatif ?? 'Justificatif',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Justificatif',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Photo ou fichier — jamais une URL à coller',
-                        style: TextStyle(fontSize: 11),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _choisirJustificatif,
-                        icon: const Icon(Icons.attach_file_outlined),
-                        label: Text(_nomJustificatif ?? 'Joindre un justificatif',
-                            style: const TextStyle(fontSize: 13)),
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Text(
                           _error!,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error),
+                          style: const TextStyle(color: PaletteEsc.rouge),
                           textAlign: TextAlign.center,
                         ),
                       ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _loading || postes.isEmpty ? null : _submit,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: _loading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2),
-                                )
-                              : const Text('Enregistrer la dépense', style: TextStyle(fontSize: 13.5)),
-                        ),
-                      ),
                     ],
                   ),
                 );
@@ -228,6 +275,10 @@ class _NouvelleDepenseScreenState extends State<NouvelleDepenseScreen> {
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: BoutonPrincipalBas(
+        label: _loading ? 'Enregistrement' : 'Enregistrer',
+        onPressed: _loading ? null : _submit,
       ),
     );
   }

@@ -19,43 +19,133 @@ class RapportVerrouilleMaquette extends StatelessWidget {
   static String codeModelePourPays(String? paysIso) =>
       modeleFinancierPropose(paysIso);
 
+  static String nomPays(String? paysIso) {
+    return switch ((paysIso ?? '').trim().toUpperCase()) {
+      'CI' => 'Côte d’Ivoire',
+      'CA' => 'Canada',
+      'FR' => 'France',
+      'GB' => 'Royaume-Uni',
+      'US' => 'États-Unis',
+      'SN' => 'Sénégal',
+      'ML' => 'Mali',
+      'BF' => 'Burkina Faso',
+      'NE' => 'Niger',
+      'TG' => 'Togo',
+      'BJ' => 'Bénin',
+      'GW' => 'Guinée-Bissau',
+      _ => 'Pays d’inscription',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final iso = (paysIso ?? '').trim().toUpperCase();
-    final modele = modeleFinancierParCode(codeModelePourPays(iso));
+    final code = codeModelePourPays(iso);
+    final modele = modeleFinancierParCode(code);
+    final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const IconeLucide(
-              nom: 'lock',
-              taille: 18,
-              couleur: PaletteEsc.bleu,
+        const Padding(
+          padding: EdgeInsets.fromLTRB(2, 0, 2, 10),
+          child: Text(
+            'Modèle de rapport',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${modele.titre} · Verrouillé',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteEsc.texte,
+          ),
+        ),
+        Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            color: PaletteEsc.blanc,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: PaletteEsc.surface,
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: IconeLucide(
+                    nom: 'flag',
+                    taille: 22,
+                    couleur: PaletteEsc.bleu,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          modele.source,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            color: PaletteEsc.texteSecondaire,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        titre,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'Pays d’inscription',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.surface,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconeLucide(
+                      nom: 'lock',
+                      taille: 14,
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Verrouillé',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

@@ -121,6 +121,7 @@ export const CONFIG_CORRECTIONS: Record<EntiteCorrection, ConfigEntite> = {
     colonnes: [
       "id", "member_id", "type", "amount_fcfa", "payment_method",
       "payment_ref", "status", "note", "recu_numero", "campagne_id",
+      "date_contribution", "lieu_collecte", "lieu_collecte_id",
       "created_at",
     ],
     champs: z.object({
@@ -130,10 +131,16 @@ export const CONFIG_CORRECTIONS: Record<EntiteCorrection, ConfigEntite> = {
         .optional(),
       amount_fcfa: z.number().int().positive().max(100_000_000).optional(),
       payment_method: z
-        .enum(["wave", "orange_money", "mtn_momo", "especes", "virement"])
+        .enum(["wave", "orange_money", "mtn_momo", "especes", "virement", "cheque", "en_nature", "mobile_money"])
         .optional(),
       payment_ref: z.string().trim().max(120).nullable().optional(),
       note: z.string().trim().max(500).nullable().optional(),
+      date_contribution: dateJour.optional(),
+      lieu_collecte: z
+        .enum(["culte", "cellule", "campagne", "bureau", "autre"])
+        .nullable()
+        .optional(),
+      lieu_collecte_id: uuid.nullable().optional(),
     }),
     prefixeAudit: "contribution",
     clesIdAudit: ["contribution_id"],

@@ -6,12 +6,14 @@ import '../config/app_theme.dart';
 import '../models/contribution.dart';
 import '../models/corrections.dart';
 import '../models/finances.dart';
+import '../models/member.dart';
 import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../utils/plan_comptable_excel.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/finances_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
@@ -23,6 +25,7 @@ import '../widgets/vitrine_esc.dart';
 import 'cloture_caisse_screen.dart';
 import 'comptes_screen.dart';
 import 'finances_screen.dart';
+import 'nouvelle_depense_screen.dart';
 import 'rapprochement_screen.dart';
 import 'recus_screen.dart';
 import 'transparence_screen.dart';
@@ -56,7 +59,7 @@ class FinancesComplementScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (initialTab == 3) return const RapportFinancierScreen();
     return FinancesScreen(
-      sectionInitiale: initialTab == 2 ? 2 : 3,
+      sectionInitiale: initialTab == 2 ? 1 : 2,
       afficheRetour: true,
     );
   }
@@ -79,6 +82,9 @@ class _DonneesCaisse {
   final Rapprochement rapprochement;
   final List<ClotureCaisse> clotures;
   final int nombreRecus;
+  final Map<String, ContributionTotals> totaux;
+  final List<Departement> departements;
+  final List<Member> membres;
 
   const _DonneesCaisse({
     required this.solde,
@@ -87,6 +93,9 @@ class _DonneesCaisse {
     required this.rapprochement,
     required this.clotures,
     required this.nombreRecus,
+    required this.totaux,
+    required this.departements,
+    required this.membres,
   });
 }
 
@@ -152,6 +161,8 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
       api.getRapprochement(),
       api.getCloturesCaisse(),
       api.getContributions(status: 'confirme'),
+      api.getDepartements(),
+      api.getMembers(),
     ]);
     final page = results[5] as ContributionPage;
     var nombreRecus = 0;
@@ -165,6 +176,9 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
       rapprochement: results[3] as Rapprochement,
       clotures: results[4] as List<ClotureCaisse>,
       nombreRecus: nombreRecus,
+      totaux: page.totaux,
+      departements: results[6] as List<Departement>,
+      membres: (results[7] as MemberPage).membres,
     );
   }
 
@@ -251,72 +265,98 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
-              ChiffresEsc(
-                chiffres: [
+              CarteValeursFinancesMaquette(
+                titre: 'Caisse',
+                lignes: [
                   (
-                    valeur: formatMontant(d.solde.solde, state.devise),
-                    libelle: 'Solde de caisse',
-                    onTap: null,
+                    'Dîmes',
+                    formatMontant(
+                      d.totaux['dime']?.totalFcfa ?? 0,
+                      state.devise,
+                    ),
                   ),
                   (
-                    valeur: formatMontant(d.solde.entrees, state.devise),
-                    libelle: 'Entrées',
-                    onTap: null,
+                    'Offrandes',
+                    formatMontant(
+                      d.totaux['offrande']?.totalFcfa ?? 0,
+                      state.devise,
+                    ),
                   ),
                   (
-                    valeur: formatMontant(d.solde.sorties, state.devise),
-                    libelle: 'Sorties',
-                    onTap: null,
+                    'Dons et appels de fonds',
+                    formatMontant(
+                      (d.totaux['don']?.totalFcfa ?? 0) +
+                          (d.totaux['appel_fonds']?.totalFcfa ?? 0),
+                      state.devise,
+                    ),
                   ),
                   (
-                    valeur: '${d.solde.mouvements}',
-                    libelle: 'Mouvements',
-                    onTap: null,
+                    'Cotisations',
+                    formatMontant(
+                      d.totaux['cotisation']?.totalFcfa ?? 0,
+                      state.devise,
+                    ),
+                  ),
+                  (
+                    'Charges et social',
+                    formatMontant(d.solde.sorties, state.devise),
+                  ),
+                  ('Solde', formatMontant(d.solde.solde, state.devise)),
+                ],
+              ),
+              ListeMaquette(
+                enfants: [
+                  LigneMaquette(
+                    icone: 'wallet',
+                    titre: 'Comptes',
+                    separateur: false,
+                    onTap: () async {
+                      await _ouvrirEcran(context, const ComptesScreen());
+                      if (mounted) _refresh();
+                    },
                   ),
                 ],
               ),
-              LigneValeurEsc(
-                icone: 'credit-card',
-                titre: 'Comptes',
-                sousTitre:
-                    d.comptes.isEmpty
-                        ? null
-                        : pluriel(d.comptes.length, 'compte'),
-                onTap: () async {
-                  await _ouvrirEcran(context, const ComptesScreen());
-                  if (mounted) _refresh();
-                },
+              QuiGereFinancesMaquette(
+                departementsInitiaux: d.departements,
+                membresInitiaux: d.membres,
               ),
-              LigneValeurEsc(
-                icone: 'refresh-cw',
-                titre: 'Rapprochement',
-                valeur: formatMontant(
-                  d.rapprochement.totaux.ecartFcfa,
-                  state.devise,
-                ),
-                onTap: () async {
-                  await _ouvrirEcran(context, const RapprochementScreen());
-                  if (mounted) _refresh();
-                },
-              ),
-              LigneValeurEsc(
-                icone: 'lock',
-                titre: 'Clôture de période',
-                sousTitre: libellePeriodeMois(aCloturer),
-                statut: cloturee ? 'Clôturé' : 'Ouvert',
-                onTap: () async {
-                  await _ouvrirEcran(context, const ClotureCaisseScreen());
-                  if (mounted) _refresh();
-                },
-              ),
-              LigneValeurEsc(
-                icone: 'receipt',
-                titre: 'Reçus numérotés',
-                sousTitre: pluriel(d.nombreRecus, 'reçu'),
-                onTap: () async {
-                  await _ouvrirEcran(context, const RecusScreen());
-                  if (mounted) _refresh();
-                },
+              const SizedBox(height: 16),
+              ListeMaquette(
+                enfants: [
+                  LigneMaquette(
+                    icone: 'refresh-cw',
+                    titre: 'Rapprochement',
+                    valeur: formatMontant(
+                      d.rapprochement.totaux.ecartFcfa,
+                      state.devise,
+                    ),
+                    onTap: () async {
+                      await _ouvrirEcran(context, const RapprochementScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'lock',
+                    titre: 'Clôture de période',
+                    sousTitre: libellePeriodeMois(aCloturer),
+                    valeur: cloturee ? 'Clôturé' : 'Ouvert',
+                    onTap: () async {
+                      await _ouvrirEcran(context, const ClotureCaisseScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'receipt',
+                    titre: 'Reçus numérotés',
+                    sousTitre: pluriel(d.nombreRecus, 'reçu'),
+                    separateur: false,
+                    onTap: () async {
+                      await _ouvrirEcran(context, const RecusScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               RechercheMaquette(
@@ -344,19 +384,35 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   etiquette: pluriel(mouvements.length, 'mouvement'),
                   haut: 8,
                 ),
-                for (final m in affichees)
-                  LigneValeurEsc(
-                    icone: m.type == 'entree' ? 'trending-up' : 'trending-down',
-                    titre: m.motif.isEmpty ? 'Mouvement' : m.motif,
-                    sousTitre: [
-                      m.type == 'entree' ? 'Entrée' : 'Sortie',
-                      if ((m.reference ?? '').isNotEmpty) m.reference!,
-                      m.sourceLabel,
-                      if (m.canal != null) m.canalLabel,
-                      afficherDateTime(m.createdAt),
-                    ].join(' · '),
-                    valeur: formatMontant(m.montantFcfa, state.devise),
-                  ),
+                ListeMaquette(
+                  enfants: [
+                    for (var i = 0; i < affichees.length; i++)
+                      LigneMaquette(
+                        icone:
+                            affichees[i].type == 'entree'
+                                ? 'trending-up'
+                                : 'trending-down',
+                        titre:
+                            affichees[i].motif.isEmpty
+                                ? 'Mouvement'
+                                : affichees[i].motif,
+                        sousTitre: [
+                          affichees[i].type == 'entree' ? 'Entrée' : 'Sortie',
+                          if ((affichees[i].reference ?? '').isNotEmpty)
+                            affichees[i].reference!,
+                          affichees[i].sourceLabel,
+                          if (affichees[i].canal != null)
+                            affichees[i].canalLabel,
+                          afficherDateTime(affichees[i].createdAt),
+                        ].join(', '),
+                        valeur: formatMontant(
+                          affichees[i].montantFcfa,
+                          state.devise,
+                        ),
+                        separateur: i < affichees.length - 1,
+                      ),
+                  ],
+                ),
                 PaginationEsc(
                   affichees: affichees.length,
                   total: mouvements.length,
@@ -395,14 +451,8 @@ class _DonneesDepenses {
   });
 }
 
-/// Section Dépenses des finances unifiées, lot 4. Dépenses
-/// réelles avec filtres de statut, validations et suppression,
-/// budget complet, postes, budgets annuels, mensuels et par
-/// département, suivi mensuel prévu contre réel, alertes de
-/// dépassement, exports du rapport des dépenses. Le plus du
-/// haut saisit une dépense, les trois points créent poste et
-/// budgets, par le signal d'action. Lecture seule, aucune
-/// écriture, les exports restent ceux d'avant.
+/// Dépenses, maquette. Catégories, Nouvelle dépense compacte,
+/// recherche, filtre blanc, lignes réelles, budget dessous.
 class SectionDepensesFinances extends StatefulWidget {
   final ValueNotifier<int>? signalAction;
   final ValueNotifier<int>? signalRafraichir;
@@ -467,6 +517,61 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
         if (donnees != null) _createBudgetMensuel(donnees.postes);
       case 4:
         if (donnees != null) _createBudgetDepartement(donnees.departements);
+    }
+  }
+
+  Future<void> _nouvelleDepense() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const NouvelleDepenseScreen()));
+    if (mounted) _refresh();
+  }
+
+  Future<void> _actionsBudget() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Dépenses et budget',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'plus',
+                titre: 'Nouveau poste budgétaire',
+                onTap: () => Navigator.of(sheetContext).pop('poste'),
+              ),
+              LigneMaquette(
+                icone: 'calendar-days',
+                titre: 'Nouveau budget annuel',
+                onTap: () => Navigator.of(sheetContext).pop('budget'),
+              ),
+              LigneMaquette(
+                icone: 'calendar-clock',
+                titre: 'Budget mensuel',
+                onTap: () => Navigator.of(sheetContext).pop('mensuel'),
+              ),
+              LigneMaquette(
+                icone: 'users',
+                titre: 'Budget mensuel de département',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('departement'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    final donnees = _dernieres;
+    switch (choix) {
+      case 'poste':
+        await _createPoste();
+      case 'budget':
+        if (donnees != null) await _createBudget(donnees.postes);
+      case 'mensuel':
+        if (donnees != null) await _createBudgetMensuel(donnees.postes);
+      case 'departement':
+        if (donnees != null) {
+          await _createBudgetDepartement(donnees.departements);
+        }
     }
   }
 
@@ -1130,6 +1235,32 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
+              CarteValeursFinancesMaquette(
+                titre: 'Dépenses',
+                action:
+                    gestion
+                        ? IconButton(
+                          tooltip: 'Plus d’actions',
+                          onPressed: _actionsBudget,
+                          icon: const Icon(Icons.more_horiz, size: 22),
+                        )
+                        : null,
+                lignes: [
+                  for (final groupe in groupesDepensesMaquette(
+                    d.suivi.parCategories.map(
+                      (ligne) => (
+                        code: ligne.categorieCode,
+                        montant: ligne.reelFcfa,
+                      ),
+                    ),
+                  ))
+                    (groupe.$1, formatMontant(groupe.$2, state.devise)),
+                ],
+              ),
+              if (gestion) ...[
+                BoutonNouvelleDepenseMaquette(onPressed: _nouvelleDepense),
+                const SizedBox(height: 16),
+              ],
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher une dépense',
@@ -1141,6 +1272,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
               ),
               const SizedBox(height: 12),
               FiltreDeroulantMaquette<String?>(
+                fondBlanc: true,
                 descripteur: DescripteurFiltreMaquette<String?>(
                   libelle: 'Statut',
                   hintRecherche: 'Rechercher un statut',
@@ -1180,15 +1312,14 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                       }),
                 ),
               ),
-              const SizedBox(height: 8),
               if (depenses.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: EtatVideMaquette(
                     message:
                         d.depenses.isEmpty
-                            ? 'Aucune dépense enregistrée.'
-                            : 'Aucune dépense ne correspond à la recherche.',
+                            ? 'Aucune dépense'
+                            : 'Aucune dépense trouvée',
                   ),
                 )
               else ...[
@@ -1197,52 +1328,59 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   etiquette: pluriel(depenses.length, 'dépense'),
                   haut: 8,
                 ),
-                for (final dep in affichees)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LigneValeurEsc(
-                          icone: 'receipt',
-                          titre: dep.motif,
-                          sousTitre: [
-                            dep.reference ?? 'Sans référence',
-                            afficherDate(dep.dateDepense),
-                            if (dep.justificatifRef != null)
-                              'Justificatif ${dep.justificatifRef}',
-                          ].join(' · '),
-                          valeur: formatMontant(dep.montantFcfa, state.devise),
-                          statut: _depenseLabel(dep.statut),
-                          statutAlerte: dep.statut == 'refusee',
-                          onTap: () => _ouvrirDepense(dep, d),
+                ListeMaquette(
+                  enfants: [
+                    for (var i = 0; i < affichees.length; i++)
+                      LigneMaquette(
+                        icone: 'receipt',
+                        titre: affichees[i].motif,
+                        sousTitre: [
+                          affichees[i].reference ?? 'Sans référence',
+                          afficherDate(affichees[i].dateDepense),
+                          _depenseLabel(affichees[i].statut),
+                          if (affichees[i].justificatifRef != null)
+                            'Justificatif ${affichees[i].justificatifRef}',
+                        ].join(', '),
+                        valeur: formatMontant(
+                          affichees[i].montantFcfa,
+                          state.devise,
                         ),
+                        separateur: i < affichees.length - 1,
+                        onTap: () => _ouvrirDepense(affichees[i], d),
+                        fin:
+                            gestion
+                                ? PopupMenuButton<String>(
+                                  tooltip: 'Plus d’actions',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
+                                  icon: const Icon(Icons.more_vert, size: 22),
+                                  onSelected: (choix) async {
+                                    final dep = affichees[i];
+                                    if (choix == choixCorrigerErreur) {
+                                      await _corrigerDepense(dep);
+                                    } else if (choix ==
+                                        choixHistoriqueCorrection) {
+                                      await ouvrirHistoriqueCorrection(
+                                        context,
+                                        entite: EntiteCorrection.depense,
+                                        id: dep.id,
+                                        titre: 'Historique de la dépense',
+                                      );
+                                    } else if (choix == choixSupprimerErreur) {
+                                      await _supprimerDepense(dep);
+                                    }
+                                  },
+                                  itemBuilder:
+                                      (_) => itemsCorrectionMenu(
+                                        admin: state.isAdmin,
+                                      ),
+                                )
+                                : null,
                       ),
-                      if (gestion)
-                        PopupMenuButton<String>(
-                          tooltip: 'Plus d’actions',
-                          constraints: const BoxConstraints(
-                            minWidth: 44,
-                            minHeight: 44,
-                          ),
-                          icon: const Icon(Icons.more_vert, size: 22),
-                          onSelected: (choix) async {
-                            if (choix == choixCorrigerErreur) {
-                              await _corrigerDepense(dep);
-                            } else if (choix == choixHistoriqueCorrection) {
-                              await ouvrirHistoriqueCorrection(
-                                context,
-                                entite: EntiteCorrection.depense,
-                                id: dep.id,
-                                titre: 'Historique de la dépense',
-                              );
-                            } else if (choix == choixSupprimerErreur) {
-                              await _supprimerDepense(dep);
-                            }
-                          },
-                          itemBuilder:
-                              (_) => itemsCorrectionMenu(admin: state.isAdmin),
-                        ),
-                    ],
-                  ),
+                  ],
+                ),
                 PaginationEsc(
                   affichees: affichees.length,
                   total: depenses.length,
