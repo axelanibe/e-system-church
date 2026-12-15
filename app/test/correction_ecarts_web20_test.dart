@@ -215,7 +215,6 @@ void main() {
       'Mon abonnement': const AbonnementScreen(),
       'Prières': const PrieresScreen(),
       'Mon église': const MonEgliseScreen(),
-      'Suivi pastoral': const PastoralScreen(),
       'Détail de l’annexe': const AnnexeDetailScreen(annexeId: 'demo'),
       'Départements': const DepartementsScreen(),
       'Cultes en direct': const CultesDirectScreen(),
@@ -234,6 +233,20 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    // Radar maquette, fond surface PaletteEsc, segments exacts.
+    testWidgets('Radar maquette, segments Parcours Visite Accompagnement', (
+      tester,
+    ) async {
+      await _pomper(tester, const PastoralScreen());
+      expect(find.text('Radar'), findsWidgets);
+      for (final libelle in ['Parcours', 'Visite', 'Accompagnement']) {
+        expect(find.text(libelle), findsWidgets, reason: libelle);
+      }
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.backgroundColor, PaletteEsc.surface);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Messagerie membre', () {

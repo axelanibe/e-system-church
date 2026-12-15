@@ -774,10 +774,42 @@ abstract class ApiService {
     String? culteTypeId,
     required String titre,
     required String dateHeure,
+    String? dateHeureFin,
     String? lieu,
     String? orateur,
     String? theme,
     String? moderateur,
+    String? dirigeant,
+    String? programmation,
+    String? typeLibelle,
+  });
+
+  /// Mise à jour d'un culte (PATCH /cultes/:id). Seuls les champs
+  /// fournis partent, un champ absent garde sa valeur serveur.
+  Future<Culte> updateCulte(
+    String id, {
+    String? culteTypeId,
+    String? titre,
+    String? dateHeure,
+    String? dateHeureFin,
+    String? lieu,
+    String? orateur,
+    String? theme,
+    String? moderateur,
+    String? dirigeant,
+    String? programmation,
+    String? typeLibelle,
+  });
+
+  /// Conflits de programmation sur le créneau [debut, fin[
+  /// (GET /cultes/conflits). [exclureId] écarte le culte en cours
+  /// de modification.
+  Future<List<ConflitCulte>> getConflitsCulte({
+    required String debut,
+    required String fin,
+    String? lieu,
+    String? dirigeant,
+    String? exclureId,
   });
 
   Future<void> deleteCulte(String id);
@@ -1375,6 +1407,26 @@ abstract class ApiService {
     String? responsableMemberId,
   });
 
+  // -- Enfants Écodim (migration 069) ---------------------------------------
+  Future<List<EnfantEcodim>> getEnfantsEcodim();
+
+  Future<EnfantEcodim> createEnfantEcodim({
+    required String nom,
+    String? classe,
+    String? parentNom,
+    String? telephone,
+  });
+
+  /// Présence du jour (PATCH /ecodim/enfants/:id), rattachée au
+  /// culte quand [culteId] est fourni.
+  Future<EnfantEcodim> setEnfantEcodimPresent(
+    String id, {
+    required bool present,
+    String? culteId,
+  });
+
+  Future<void> deleteEnfantEcodim(String id);
+
   // -- Check-ins enfants, double QR ECODIM ------------------------------------
   // Arrivée jumelée (code parent + code enfant), sortie sécurisée par le
   // code enfant, alerte silencieuse au parent (enregistrement en base).
@@ -1385,6 +1437,7 @@ abstract class ApiService {
     required String codeEnfant,
     String? salle,
     String? allergie,
+    String? culteId,
   });
 
   Future<CheckinEnfant> sortieEnfant({
@@ -2271,15 +2324,44 @@ abstract class ApiService {
     bool anonyme = false,
   });
 
-  Future<List<Visiteur>> getVisiteurs({String? statut, int? limit});
+  Future<List<Visiteur>> getVisiteurs({
+    String? statut,
+    int? limit,
+    String? culteId,
+  });
   Future<Visiteur> createVisiteur({
     required String nom,
     String? dateVenue,
     String? telephone,
     String? email,
     String? moyenContact,
+    String? lieuHabitation,
+    bool? salue,
+    String? suivi,
+    String? responsableMemberId,
+    String? culteId,
   });
-  Future<Visiteur> devenirMembre(String visiteurId, String memberId);
+
+  /// Mise à jour d'un visiteur (PATCH /visiteurs/:id) : salutation,
+  /// suivi, responsable, culte, lieu d'habitation, téléphone.
+  Future<Visiteur> updateVisiteur(
+    String id, {
+    bool? salue,
+    String? suivi,
+    String? responsableMemberId,
+    String? culteId,
+    String? lieuHabitation,
+    String? telephone,
+  });
+
+  /// Rattache le visiteur à un membre. [accord] est l'accord
+  /// explicite du visiteur, exigé par le serveur (400
+  /// accord_requis sans lui).
+  Future<Visiteur> devenirMembre(
+    String visiteurId,
+    String memberId, {
+    bool accord = false,
+  });
 
   Future<List<EvenementVie>> getEvenementsVie({int jours = 30});
   Future<void> masquerEvenementsVie(List<String> types);

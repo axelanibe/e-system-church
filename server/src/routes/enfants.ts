@@ -112,6 +112,43 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
     },
   });
 
+  // -- Enfants Écodim (migration 069) : liste simple par église,
+  //    nom, classe, parent, téléphone, présence rattachée au culte.
+  //    Lecture READ_ALL, écriture WRITE_STD, isolation par église
+  //    via le CRUD générique (GET, POST, PATCH, DELETE).
+  const culteEcodimValide = async (
+    db2: Pool,
+    churchId: string,
+    data: Record<string, unknown>,
+  ): Promise<string | null> => {
+    if (data.culte_id && !(await existsInChurch(db2, "cultes", churchId, data.culte_id as string))) {
+      return "Culte introuvable dans votre église.";
+    }
+    return null;
+  };
+  registerCrud(app, db, {
+    base: "/ecodim/enfants",
+    table: "enfants_ecodim",
+    columns: ["nom", "classe", "parent_nom", "telephone", "present", "culte_id"],
+    createSchema: z.object({
+      nom: z.string().min(2).max(200),
+      classe: z.string().max(120).nullable().optional(),
+      parent_nom: z.string().max(200).nullable().optional(),
+      telephone: z.string().max(40).nullable().optional(),
+      present: z.boolean().optional(),
+      culte_id: uuid.nullable().optional(),
+    }),
+    readRoles: READ_ALL,
+    writeRoles: WRITE_STD,
+    audit: "enfant_ecodim",
+    filters: { culte_id: "culte_id", classe: "classe" },
+    searchColumn: "nom",
+    orderBy: "nom ASC, created_at ASC",
+    validate: culteEcodimValide,
+    validateUpdate: async (db2, churchId, _id, data) =>
+      culteEcodimValide(db2, churchId, data),
+  });
+
   // -- Check-ins enfants, double QR ECODIM ------------------------------------
   // Arrivée jumelée : QR parent (matricule) + QR enfant (code #KIDS-XXXX).
   // Le lien parent-enfant doit être validé dans `liens_parent_enfant`.
@@ -136,6 +173,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
     code_enfant: z.string().regex(codeEnfantRe, "Code enfant au format KIDS-XXXX."),
     salle: z.string().max(120).optional(),
     allergie: z.string().max(500).optional(),
+    culte_id: uuid.optional(),
   });
 
   app.post("/checkins-enfants/checkin", { preHandler: ecriture }, async (req, reply) => {
@@ -144,7 +182,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       invalidInput(reply, parsed.error);
       return;
     }
-    const { enfant_member_id, parent_member_id, code_parent, code_enfant, salle, allergie } = parsed.data;
+    const { enfant_member_id, parent_member_id, code_parent, code_enfant, salle, allergie, culte_id } = parsed.data;
     const churchId = req.session.churchId;
     try {
       if (!(await memberInChurch(db, churchId, enfant_member_id))) {
@@ -168,17 +206,22 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       if ((lien.rowCount ?? 0) === 0) {
         return reply.code(403).send({ error: "forbidden", message: "Aucun lien parent-enfant validé pour cet enfant." });
       }
+      // Culte de rattachement facultatif (migration 055) : vérifié
+      // dans l'église de la session, stocké sur le check-in.
+      if (culte_id && !(await existsInChurch(db, "cultes", churchId, culte_id))) {
+        return reply.code(404).send({ error: "not_found", message: "Culte introuvable dans votre église." });
+      }
       const { rows } = await db.query(
         `INSERT INTO checkins_enfants
-           (church_id, enfant_member_id, parent_member_id, salle, code_enfant, allergie)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [churchId, enfant_member_id, parent_member_id, salle ?? null, code_enfant, allergie ?? null],
+           (church_id, enfant_member_id, parent_member_id, salle, code_enfant, allergie, culte_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [churchId, enfant_member_id, parent_member_id, salle ?? null, code_enfant, allergie ?? null, culte_id ?? null],
       );
       await auditLog(db, {
         churchId,
         userId: req.session.userId,
         action: "checkin_enfant.cree",
-        details: { id: rows[0].id, enfant_member_id, salle: salle ?? null },
+        details: { id: rows[0].id, enfant_member_id, salle: salle ?? null, culte_id: culte_id ?? null },
       });
       return reply.code(201).send(rows[0]);
     } catch (e) {

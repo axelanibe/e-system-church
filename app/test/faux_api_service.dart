@@ -120,6 +120,13 @@ class FauxApiService implements ApiService {
   /// donc toutes ses listes vides).
   final Map<String, String> _itemChurch = {};
 
+  /// Visiteurs créés pendant la session (migration 069). Vide au
+  /// départ, aucune donnée inventée.
+  final List<Visiteur> _visiteurs = [];
+
+  /// Enfants Écodim créés pendant la session (migration 069).
+  final List<EnfantEcodim> _enfantsEcodim = [];
+
   /// Rapports de culte / d’activité créés pendant la session (T3).
   /// Chiffres à zéro en démo : ils sont calculés par le serveur à la
   /// lecture en production.
@@ -4127,32 +4134,154 @@ class FauxApiService implements ApiService {
     return List.unmodifiable(_visible(_data.cultes, (e) => e.id));
   }
 
+  void _verifierFinCulte(String? debut, String? fin) {
+    if (debut == null || fin == null) return;
+    final d = DateTime.tryParse(debut);
+    final f = DateTime.tryParse(fin);
+    if (d == null || f == null || !f.isAfter(d)) {
+      throw const ApiException(
+        "L'heure de fin doit être après l'heure de début.",
+        400,
+        'invalid_input',
+      );
+    }
+  }
+
   @override
   Future<Culte> createCulte({
     String? culteTypeId,
     required String titre,
     required String dateHeure,
+    String? dateHeureFin,
     String? lieu,
     String? orateur,
     String? theme,
     String? moderateur,
+    String? dirigeant,
+    String? programmation,
+    String? typeLibelle,
   }) async {
     await _latence();
     _requireAuth();
+    _verifierFinCulte(dateHeure, dateHeureFin);
     final culte = Culte(
       id: _nextId('culte'),
       culteTypeId: culteTypeId,
       titre: titre,
       dateHeure: dateHeure,
+      dateHeureFin: dateHeureFin,
       lieu: lieu,
       orateur: orateur,
       theme: theme,
       moderateur: moderateur,
+      dirigeant: dirigeant,
+      programmation: programmation ?? 'date',
+      typeLibelle: typeLibelle,
       createdAt: DateTime.now(),
     );
     _data.cultes.add(culte);
     _tag(culte.id);
     return culte;
+  }
+
+  @override
+  Future<Culte> updateCulte(
+    String id, {
+    String? culteTypeId,
+    String? titre,
+    String? dateHeure,
+    String? dateHeureFin,
+    String? lieu,
+    String? orateur,
+    String? theme,
+    String? moderateur,
+    String? dirigeant,
+    String? programmation,
+    String? typeLibelle,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _data.cultes.indexWhere(
+      (c) => c.id == id && _visible([c], (e) => e.id).isNotEmpty,
+    );
+    if (index < 0) {
+      throw const ApiException('Culte introuvable (démo).', 404, 'not_found');
+    }
+    final ancien = _data.cultes[index];
+    _verifierFinCulte(
+      dateHeure ?? ancien.dateHeure,
+      dateHeureFin ?? ancien.dateHeureFin,
+    );
+    final culte = Culte(
+      id: ancien.id,
+      culteTypeId: culteTypeId ?? ancien.culteTypeId,
+      titre: titre ?? ancien.titre,
+      dateHeure: dateHeure ?? ancien.dateHeure,
+      dateHeureFin: dateHeureFin ?? ancien.dateHeureFin,
+      lieu: lieu ?? ancien.lieu,
+      orateur: orateur ?? ancien.orateur,
+      theme: theme ?? ancien.theme,
+      moderateur: moderateur ?? ancien.moderateur,
+      dirigeant: dirigeant ?? ancien.dirigeant,
+      programmation: programmation ?? ancien.programmation,
+      typeLibelle: typeLibelle ?? ancien.typeLibelle,
+      createdAt: ancien.createdAt,
+      seraiPresent: ancien.seraiPresent,
+    );
+    _data.cultes[index] = culte;
+    return culte;
+  }
+
+  @override
+  Future<List<ConflitCulte>> getConflitsCulte({
+    required String debut,
+    required String fin,
+    String? lieu,
+    String? dirigeant,
+    String? exclureId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final debutDt = DateTime.tryParse(debut);
+    final finDt = DateTime.tryParse(fin);
+    if (debutDt == null || finDt == null || !finDt.isAfter(debutDt)) {
+      throw const ApiException(
+        "L'heure de fin doit être après l'heure de début.",
+        400,
+        'invalid_input',
+      );
+    }
+    bool memeTexte(String? a, String? b) =>
+        a != null &&
+        b != null &&
+        b.trim().isNotEmpty &&
+        a.trim().toLowerCase() == b.trim().toLowerCase();
+    final conflits = <ConflitCulte>[];
+    for (final c in _visible(_data.cultes, (e) => e.id)) {
+      if (c.id == exclureId) continue;
+      final cDebut = c.date;
+      if (cDebut == null || !cDebut.isBefore(finDt)) continue;
+      final cFin = c.dateFin;
+      final chevauche =
+          cFin != null ? cFin.isAfter(debutDt) : !cDebut.isBefore(debutDt);
+      if (!chevauche) continue;
+      conflits.add(
+        ConflitCulte(
+          id: c.id,
+          titre: c.titre,
+          dateHeure: c.dateHeure,
+          dateHeureFin: c.dateHeureFin,
+          lieu: c.lieu,
+          dirigeant: c.dirigeant,
+          raisons: [
+            'chevauchement',
+            if (memeTexte(c.lieu, lieu)) 'meme_lieu',
+            if (memeTexte(c.dirigeant, dirigeant)) 'meme_responsable',
+          ],
+        ),
+      );
+    }
+    return List.unmodifiable(conflits);
   }
 
   @override
@@ -4707,6 +4836,13 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
+    if ((culteId == null) == (eventId == null)) {
+      throw const ApiException(
+        'Un seul pointage à la fois : culte ou événement, pas les deux.',
+        400,
+        'invalid_input',
+      );
+    }
     Member? membre;
     if (memberId != null) {
       membre = _findMember(memberId);
@@ -6204,6 +6340,78 @@ class FauxApiService implements ApiService {
   // -- Check-ins enfants, double QR ECODIM (repli démo : liste vide, sans effet) --
 
   @override
+  Future<List<EnfantEcodim>> getEnfantsEcodim() async {
+    await _latence();
+    _requireAuth();
+    return List.unmodifiable(_visible(_enfantsEcodim, (e) => e.id));
+  }
+
+  @override
+  Future<EnfantEcodim> createEnfantEcodim({
+    required String nom,
+    String? classe,
+    String? parentNom,
+    String? telephone,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final enfant = EnfantEcodim(
+      id: _nextId('enfant-ecodim'),
+      nom: nom,
+      classe: classe,
+      parentNom: parentNom,
+      telephone: telephone,
+      createdAt: DateTime.now(),
+    );
+    _enfantsEcodim.add(enfant);
+    _tag(enfant.id);
+    return enfant;
+  }
+
+  @override
+  Future<EnfantEcodim> setEnfantEcodimPresent(
+    String id, {
+    required bool present,
+    String? culteId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _enfantsEcodim.indexWhere(
+      (e) => e.id == id && _visible([e], (x) => x.id).isNotEmpty,
+    );
+    if (index < 0) {
+      throw const ApiException(
+        'Enfant Écodim introuvable (démo).',
+        404,
+        'not_found',
+      );
+    }
+    final ancien = _enfantsEcodim[index];
+    final enfant = EnfantEcodim(
+      id: ancien.id,
+      nom: ancien.nom,
+      classe: ancien.classe,
+      parentNom: ancien.parentNom,
+      telephone: ancien.telephone,
+      present: present,
+      culteId: culteId ?? ancien.culteId,
+      createdAt: ancien.createdAt,
+    );
+    _enfantsEcodim[index] = enfant;
+    return enfant;
+  }
+
+  @override
+  Future<void> deleteEnfantEcodim(String id) async {
+    await _latence();
+    _requireAuth();
+    _enfantsEcodim.removeWhere(
+      (e) => e.id == id && _visible([e], (x) => x.id).isNotEmpty,
+    );
+    _itemChurch.remove(id);
+  }
+
+  @override
   Future<CheckinEnfant> checkinEnfant({
     required String enfantMemberId,
     required String parentMemberId,
@@ -6211,6 +6419,7 @@ class FauxApiService implements ApiService {
     required String codeEnfant,
     String? salle,
     String? allergie,
+    String? culteId,
   }) async {
     throw const ApiException('Check-in enfants non disponible en démo.');
   }
@@ -9002,8 +9211,25 @@ class FauxApiService implements ApiService {
       throw UnimplementedError('Dons en nature non gérés par le faux service.');
 
   @override
-  Future<List<Visiteur>> getVisiteurs({String? statut, int? limit}) async =>
-      const [];
+  Future<List<Visiteur>> getVisiteurs({
+    String? statut,
+    int? limit,
+    String? culteId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    var list = _visible(_visiteurs, (e) => e.id);
+    if (statut != null && statut.isNotEmpty) {
+      list = list.where((v) => v.statut == statut).toList();
+    }
+    if (culteId != null) {
+      list = list.where((v) => v.culteId == culteId).toList();
+    }
+    if (limit != null && list.length > limit) {
+      list = list.sublist(0, limit);
+    }
+    return List.unmodifiable(list);
+  }
 
   @override
   Future<Visiteur> createVisiteur({
@@ -9012,12 +9238,118 @@ class FauxApiService implements ApiService {
     String? telephone,
     String? email,
     String? moyenContact,
-  }) async =>
-      throw UnimplementedError('Visiteurs non gérés par le faux service.');
+    String? lieuHabitation,
+    bool? salue,
+    String? suivi,
+    String? responsableMemberId,
+    String? culteId,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final visiteur = Visiteur(
+      id: _nextId('visiteur'),
+      nom: nom,
+      dateVenue:
+          dateVenue ?? DateTime.now().toIso8601String().substring(0, 10),
+      telephone: telephone,
+      email: email,
+      moyenContact: moyenContact,
+      statut: 'nouveau',
+      lieuHabitation: lieuHabitation,
+      salue: salue ?? false,
+      suivi: suivi ?? 'aucun',
+      responsableMemberId: responsableMemberId,
+      culteId: culteId,
+    );
+    _visiteurs.add(visiteur);
+    _tag(visiteur.id);
+    return visiteur;
+  }
 
   @override
-  Future<Visiteur> devenirMembre(String visiteurId, String memberId) async =>
-      throw UnimplementedError('Visiteurs non gérés par le faux service.');
+  Future<Visiteur> updateVisiteur(
+    String id, {
+    bool? salue,
+    String? suivi,
+    String? responsableMemberId,
+    String? culteId,
+    String? lieuHabitation,
+    String? telephone,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _visiteurs.indexWhere(
+      (v) => v.id == id && _visible([v], (x) => x.id).isNotEmpty,
+    );
+    if (index < 0) {
+      throw const ApiException(
+        'Visiteur introuvable (démo).',
+        404,
+        'not_found',
+      );
+    }
+    final ancien = _visiteurs[index];
+    final visiteur = Visiteur(
+      id: ancien.id,
+      nom: ancien.nom,
+      dateVenue: ancien.dateVenue,
+      telephone: telephone ?? ancien.telephone,
+      email: ancien.email,
+      moyenContact: ancien.moyenContact,
+      statut: ancien.statut,
+      lieuHabitation: lieuHabitation ?? ancien.lieuHabitation,
+      salue: salue ?? ancien.salue,
+      suivi: suivi ?? ancien.suivi,
+      responsableMemberId: responsableMemberId ?? ancien.responsableMemberId,
+      culteId: culteId ?? ancien.culteId,
+    );
+    _visiteurs[index] = visiteur;
+    return visiteur;
+  }
+
+  @override
+  Future<Visiteur> devenirMembre(
+    String visiteurId,
+    String memberId, {
+    bool accord = false,
+  }) async {
+    await _latence();
+    _requireAuth();
+    if (!accord) {
+      throw const ApiException(
+        "L'accord du visiteur est requis pour le rattacher à un membre.",
+        400,
+        'accord_requis',
+      );
+    }
+    final index = _visiteurs.indexWhere(
+      (v) => v.id == visiteurId && _visible([v], (x) => x.id).isNotEmpty,
+    );
+    if (index < 0 || _visiteurs[index].statut == 'devenu_membre') {
+      throw const ApiException(
+        'Visiteur introuvable ou déjà membre (démo).',
+        404,
+        'not_found',
+      );
+    }
+    final ancien = _visiteurs[index];
+    final visiteur = Visiteur(
+      id: ancien.id,
+      nom: ancien.nom,
+      dateVenue: ancien.dateVenue,
+      telephone: ancien.telephone,
+      email: ancien.email,
+      moyenContact: ancien.moyenContact,
+      statut: 'devenu_membre',
+      lieuHabitation: ancien.lieuHabitation,
+      salue: ancien.salue,
+      suivi: ancien.suivi,
+      responsableMemberId: ancien.responsableMemberId,
+      culteId: ancien.culteId,
+    );
+    _visiteurs[index] = visiteur;
+    return visiteur;
+  }
 
   @override
   Future<List<EvenementVie>> getEvenementsVie({int jours = 30}) async =>

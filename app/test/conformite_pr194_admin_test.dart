@@ -8,6 +8,7 @@ import 'package:esystem_church/maquette/bouton_flottant_maquette.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/finances.dart';
 import 'package:esystem_church/maquette/composants.dart';
+import 'package:esystem_church/maquette/cultes_maquette.dart';
 import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/screens/cultes_screen.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
@@ -22,10 +23,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-/// Conformité PR194, lot admin. Membres segment Impression et
-/// flottant Nouveau membre, Cultes carte bleue et Présences en
-/// liste maquette, Écodim porte Départements, Finances dessous
-/// en cartes maquette. Fonctions gardées, aucun carré ancien.
+/// Conformité PR194, lot admin, aligné maquette Cultes.
+/// Membres Impression, CarteProchainCulte, Programme,
+/// Présences Filtrer interrupteurs Scanner, Écodim titre
+/// Écodim porte Scanner enfant, Finances cartes maquette.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -202,7 +203,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Départements, Écodim porte vers Enfants et jeunesse', (
+  testWidgets('Départements, Écodim titre Écodim, porte Scanner enfant', (
     tester,
   ) async {
     await _ouvrir(tester, const MembresScreen());
@@ -219,22 +220,52 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Enfants & jeunesse'), findsOneWidget);
+    expect(find.text('Écodim'), findsWidgets);
+    expect(find.text('Enfants & jeunesse'), findsNothing);
+    expect(find.byTooltip('Ajouter un enfant'), findsOneWidget);
+    await tester.tap(find.byTooltip('Plus d’actions'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Scanner enfant'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Cultes carte bleue, Présences liste maquette', (tester) async {
+  testWidgets('Cultes CarteProchainCulte, Présences maquette', (tester) async {
     await _ouvrir(tester, const CultesScreen());
-    expect(find.byType(MaquetteCarteCulte), findsOneWidget);
+    expect(find.byType(CarteProchainCulte), findsOneWidget);
     expect(find.byType(SegmentsMaquette), findsOneWidget);
+    for (final libelle in ['Culte', 'Présences', 'Visiteurs']) {
+      expect(find.text(libelle), findsOneWidget, reason: libelle);
+    }
+    expect(
+      find.text('PROCHAIN CULTE').evaluate().length +
+          find.text('DERNIER CULTE').evaluate().length,
+      1,
+    );
+    expect(find.text('Programme'), findsOneWidget);
+    expect(find.byTooltip('Programmer un culte'), findsOneWidget);
     await tester.tap(find.text('Présences'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Pointages'), findsOneWidget);
-    expect(find.text('Présents'), findsWidgets);
-    expect(find.byType(ListeMaquette), findsWidgets);
+    expect(find.text('Pointages'), findsNothing);
+    expect(find.textContaining('GD-'), findsNothing);
+    expect(find.byType(FiltreDeroulantMaquette<String>), findsOneWidget);
+    expect(find.text('Filtrer'), findsOneWidget);
+    expect(find.byType(InterrupteurPresence), findsWidgets);
+    expect(find.byType(MaquetteBoutonAction), findsOneWidget);
+    expect(find.text('Scanner'), findsOneWidget);
     expect(find.byType(ChiffresEsc), findsNothing);
+    // Options du filtre, maquette exacte.
+    await tester.tap(find.byType(FiltreDeroulantMaquette<String>));
+    await tester.pumpAndSettle();
+    for (final libelle in ['Tous', 'Présents', 'Absents']) {
+      expect(find.text(libelle), findsWidgets, reason: libelle);
+    }
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

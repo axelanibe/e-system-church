@@ -134,3 +134,38 @@ class ActiviteJeunesse {
         createdAt: parseDate(json['created_at'] as String?),
       );
 }
+
+/// Enfant Écodim (`enfants_ecodim`, migration 069) : liste simple
+/// par église, présence du jour rattachée au culte.
+class EnfantEcodim {
+  final String id;
+  final String nom;
+  final String? classe;
+  final String? parentNom;
+  final String? telephone;
+  final bool present;
+  final String? culteId;
+  final DateTime? createdAt;
+
+  const EnfantEcodim({
+    required this.id,
+    required this.nom,
+    this.classe,
+    this.parentNom,
+    this.telephone,
+    this.present = false,
+    this.culteId,
+    this.createdAt,
+  });
+
+  factory EnfantEcodim.fromJson(Map<String, dynamic> json) => EnfantEcodim(
+        id: json['id'] as String,
+        nom: json['nom'] as String? ?? '',
+        classe: json['classe'] as String?,
+        parentNom: json['parent_nom'] as String?,
+        telephone: json['telephone'] as String?,
+        present: json['present'] as bool? ?? false,
+        culteId: json['culte_id'] as String?,
+        createdAt: parseDate(json['created_at'] as String?),
+      );
+}

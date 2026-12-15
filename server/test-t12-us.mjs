@@ -153,9 +153,9 @@ try {
   r = await appel("POST", "/visiteurs", tokenAdminMere, { nom: "Visiteur Test", telephone: "+225 00 00 00 00" });
   check("US6 : visiteur créé (201)", r.status === 201, JSON.stringify(r.data).slice(0, 200));
   const visiteurId = r.data.id;
-  r = await appel("POST", `/visiteurs/${visiteurId}/devenir-membre`, tokenAdminMere, { member_id: autreMembreId });
+  r = await appel("POST", `/visiteurs/${visiteurId}/devenir-membre`, tokenAdminMere, { member_id: autreMembreId, accord: true });
   check("US6 : visiteur devenu membre (200)", r.status === 200 && r.data.statut === "devenu_membre", JSON.stringify(r.data).slice(0, 200));
-  r = await appel("POST", `/visiteurs/${visiteurId}/devenir-membre`, tokenAdminMere, { member_id: autreMembreId });
+  r = await appel("POST", `/visiteurs/${visiteurId}/devenir-membre`, tokenAdminMere, { member_id: autreMembreId, accord: true });
   check("US6 : visiteur déjà membre refusé (404)", r.status === 404, JSON.stringify(r.data).slice(0, 200));
 
   // -- US7 : événements de vie -------------------------------------------------

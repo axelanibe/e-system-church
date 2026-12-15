@@ -2,254 +2,820 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../models/us_restantes.dart';
-import '../services/preferences_locales.dart';
-import '../services/t12_strings.dart';
-import '../state/app_state.dart';
-import '../utils/format.dart';
-import '../widgets/common_widgets.dart';
-import '../widgets/dialog_helpers.dart';
-import '../widgets/liste_avec_fab.dart';
-import '../widgets/en_tete_esc.dart';
+import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/composants.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/membres_maquette.dart';
+import '../models/cultes.dart';
+import '../models/member.dart';
+import '../models/us_restantes.dart';
+import '../state/app_state.dart';
+import '../widgets/common_widgets.dart';
+import '../widgets/membres_esc.dart';
 
-/// Fiche visiteur (US6) : nom et date de venue seuls obligatoires.
-/// Un visiteur n'apparaît ni dans les membres ni dans les finances tant
-/// qu'il n'est pas devenu membre. Seuls les responsables désignés par
-/// l'admin voient les fiches (règle serveur : admin, trésorier,
-/// responsable du culte).
-class VisiteursScreen extends StatefulWidget {
+/// Visiteurs du culte, maquette. Nom, contact, lieu
+/// d'habitation, suivi facultatif. Salué et suivi par puces.
+/// Devenir membre seulement avec accord coché.
+class VisiteursScreen extends StatelessWidget {
   const VisiteursScreen({super.key});
 
   @override
-  State<VisiteursScreen> createState() => _VisiteursScreenState();
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+      ),
+      body: ContenuVisiteursMaquette(),
+    );
+  }
 }
 
-class _VisiteursScreenState extends State<VisiteursScreen> {
-  late Future<List<Visiteur>> _future;
-  String? _filtreStatut;
+/// Contenu Visiteurs sans barre de titre, réutilisé en segment
+/// dans l'écran Cultes.
+class ContenuVisiteursMaquette extends StatefulWidget {
+  const ContenuVisiteursMaquette({super.key});
+
+  @override
+  State<ContenuVisiteursMaquette> createState() =>
+      _ContenuVisiteursMaquetteState();
+}
+
+const _suivis = <String, String>{
+  'aucun': 'Aucun suivi',
+  'appel': 'Appel',
+  'message': 'Message',
+  'visite': 'Visite',
+};
+
+class _ContenuVisiteursMaquetteState extends State<ContenuVisiteursMaquette> {
+  final _nom = TextEditingController();
+  final _contact = TextEditingController();
+  final _lieu = TextEditingController();
+  String _suivi = 'aucun';
+
+  bool _chargement = true;
+  bool _envoi = false;
+  String? _erreur;
+  List<Visiteur> _visiteurs = const [];
+  List<Member> _membres = const [];
+  Culte? _culte;
+  String? _responsableChoisiId;
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    _charger();
   }
 
-  Future<List<Visiteur>> _load() =>
-      context.read<AppState>().api.getVisiteurs(statut: _filtreStatut);
+  @override
+  void dispose() {
+    _nom.dispose();
+    _contact.dispose();
+    _lieu.dispose();
+    super.dispose();
+  }
 
-  void _refresh() => setState(() => _future = _load());
+  Future<void> _charger() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+    try {
+      final api = context.read<AppState>().api;
+      final cultes = await api.getCultes();
+      final maintenant = DateTime.now();
+      final futurs =
+          cultes.where((c) {
+              final date = c.date;
+              return date != null && date.isAfter(maintenant);
+            }).toList()
+            ..sort((a, b) => a.date!.compareTo(b.date!));
+      final culte = futurs.isEmpty ? null : futurs.first;
+      final visiteurs = await api.getVisiteurs(culteId: culte?.id);
+      var membres = const <Member>[];
+      try {
+        membres = await chargerTousMembres(api);
+      } catch (_) {
+        membres = const [];
+      }
+      if (!mounted) return;
+      setState(() {
+        _culte = culte;
+        _visiteurs = visiteurs;
+        _membres = membres;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e.toString();
+        _chargement = false;
+      });
+    }
+  }
 
-  Future<void> _creer() async {
-    final t = T12Strings(context.read<PreferencesLocales>().estAnglais);
-    final api = context.read<AppState>().api;
-    final nomController = TextEditingController();
-    final telephoneController = TextEditingController();
-    final emailController = TextEditingController();
-    final moyenController = TextEditingController();
-    final dateController = TextEditingController(
-      text: DateTime.now().toIso8601String().substring(0, 10),
-    );
-    await showCreateDialog(
+  String? get _responsableId {
+    if (_responsableChoisiId != null) return _responsableChoisiId;
+    for (final v in _visiteurs) {
+      if (v.responsableMemberId != null) return v.responsableMemberId;
+    }
+    return null;
+  }
+
+  String? get _responsableNom {
+    final id = _responsableId;
+    if (id == null) return null;
+    for (final m in _membres) {
+      if (m.id == id) return m.fullName;
+    }
+    return null;
+  }
+
+  String? _opt(TextEditingController c) {
+    final v = c.text.trim();
+    return v.isEmpty ? null : v;
+  }
+
+  Future<void> _ajouter() async {
+    if (_nom.text.trim().length < 2) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Nom du visiteur requis.')));
+      return;
+    }
+    setState(() => _envoi = true);
+    try {
+      await context.read<AppState>().api.createVisiteur(
+        nom: _nom.text.trim(),
+        telephone: _opt(_contact),
+        lieuHabitation: _opt(_lieu),
+        suivi: _suivi,
+        culteId: _culte?.id,
+        responsableMemberId: _responsableId,
+      );
+      _nom.clear();
+      _contact.clear();
+      _lieu.clear();
+      if (!mounted) return;
+      setState(() {
+        _suivi = 'aucun';
+        _envoi = false;
+      });
+      showSuccess(context, 'Visiteur ajouté.');
+      await _charger();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _envoi = false);
+      showApiError(context, e);
+    }
+  }
+
+  Future<void> _basculerSalue(Visiteur v) async {
+    try {
+      await context.read<AppState>().api.updateVisiteur(v.id, salue: !v.salue);
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<String?> _choisirSuivi(String actuel) {
+    return showModalBottomSheet<String>(
       context: context,
-      title: t.nouveauVisiteur,
-      saveLabel: t.enregistrer,
-      fields: [
-        dialogTextField(controller: nomController, label: '${t.nom} *'),
-        dialogTextField(controller: telephoneController, label: t.telephone),
-        dialogTextField(
-          controller: emailController,
-          label: 'E-mail',
-          keyboardType: TextInputType.emailAddress,
-        ),
-        dialogTextField(
-          controller: moyenController,
-          label: 'Comment nous a connus',
-        ),
-        dialogDateField(
-          context: context,
-          controller: dateController,
-          label: t.dateVenue,
-        ),
-      ],
-      isValid: () => nomController.text.trim().length >= 2,
-      onSave: () async {
-        await api.createVisiteur(
-          nom: nomController.text.trim(),
-          dateVenue: dateController.text,
-          telephone:
-              telephoneController.text.isEmpty
-                  ? null
-                  : telephoneController.text,
-          email: emailController.text.isEmpty ? null : emailController.text,
-          moyenContact:
-              moyenController.text.isEmpty ? null : moyenController.text,
-        );
-        if (mounted) {
-          _refresh();
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(t.enregistre)));
-        }
-      },
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: Text(
+                    'Suivi facultatif',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+                for (final entree in _suivis.entries)
+                  LigneMaquette(
+                    titre: entree.value,
+                    separateur: false,
+                    fin:
+                        entree.key == actuel
+                            ? const IconeLucide(
+                              nom: 'check',
+                              taille: 22,
+                              couleur: PaletteEsc.bleu,
+                            )
+                            : null,
+                    onTap: () => Navigator.of(sheetContext).pop(entree.key),
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
     );
+  }
+
+  Future<void> _changerSuivi(Visiteur v) async {
+    final choix = await _choisirSuivi(v.suivi);
+    if (choix == null || choix == v.suivi || !mounted) return;
+    try {
+      await context.read<AppState>().api.updateVisiteur(v.id, suivi: choix);
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _nommerResponsable() async {
+    final membre = await choisirMembreEsc(
+      context: context,
+      titre: 'Nommer une personne',
+      membres: _membres,
+      messageVide: 'Aucun membre.',
+    );
+    if (membre == null || !mounted) return;
+    setState(() => _responsableChoisiId = membre.id);
+    try {
+      final api = context.read<AppState>().api;
+      for (final v in _visiteurs) {
+        if (v.responsableMemberId != membre.id) {
+          await api.updateVisiteur(v.id, responsableMemberId: membre.id);
+        }
+      }
+      if (!mounted) return;
+      showSuccess(context, 'Responsable nommé.');
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   Future<void> _devenirMembre(Visiteur v) async {
-    final t = T12Strings(context.read<PreferencesLocales>().estAnglais);
-    final api = context.read<AppState>().api;
-    final page = await api.getMembers();
-    final membres = page.membres;
-    if (!mounted || membres.isEmpty) return;
-    var membreId = membres.first.id;
+    Member? membre;
+    var accord = false;
     final confirme = await showDialog<bool>(
       context: context,
       builder:
-          (dialogContext) => AlertDialog(
-            title: Text(t.devenirMembre),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(v.nom),
-                const SizedBox(height: 12),
-                StatefulBuilder(
-                  builder:
-                      (
-                        context,
-                        setDialogState,
-                      ) => DropdownButtonFormField<String>(
-                        initialValue: membreId,
-                        decoration: InputDecoration(labelText: t.choisirMembre),
-                        items:
-                            membres
-                                .map(
-                                  (m) => DropdownMenuItem(
-                                    value: m.id,
-                                    child: Text(m.fullName),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (v) => setDialogState(() => membreId = v!),
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (context, setDialogState) => AlertDialog(
+                  title: const Text('Devenir membre'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      MaquetteNomUneLigne(
+                        texte: v.nom,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: PaletteEsc.texte,
+                        ),
                       ),
+                      const SizedBox(height: 12),
+                      _ChampListeMaquette(
+                        libelle: 'Membre existant',
+                        valeur: membre?.fullName ?? 'Choisir un membre',
+                        onTap: () async {
+                          final choisi = await choisirMembreEsc(
+                            context: dialogContext,
+                            titre: 'Choisir un membre',
+                            membres: _membres,
+                            messageVide: 'Aucun membre.',
+                          );
+                          if (choisi != null) {
+                            setDialogState(() => membre = choisi);
+                          }
+                        },
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: accord,
+                        onChanged:
+                            (valeur) =>
+                                setDialogState(() => accord = valeur ?? false),
+                        title: const Text(
+                          'Aucun compte membre créé sans accord',
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed:
+                          accord && membre != null
+                              ? () => Navigator.of(dialogContext).pop(true)
+                              : null,
+                      child: const Text('Confirmer'),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(t.annuler),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(t.confirmer),
-              ),
-            ],
           ),
     );
-    if (confirme != true) return;
-    await api.devenirMembre(v.id, membreId);
-    if (mounted) {
-      _refresh();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.visiteurDevenuMembre)));
+    if (confirme != true || membre == null || !mounted) return;
+    try {
+      await context.read<AppState>().api.devenirMembre(
+        v.id,
+        membre!.id,
+        accord: true,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Visiteur devenu membre.');
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
     }
+  }
+
+  Future<void> _actionsVisiteur(Visiteur v) async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: MaquetteNomUneLigne(
+                    texte: v.nom,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+                if (v.statut != 'devenu_membre')
+                  LigneMaquette(
+                    icone: 'user-check',
+                    titre: 'Devenir membre',
+                    separateur: false,
+                    onTap: () => Navigator.of(sheetContext).pop('membre'),
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+    );
+    if (choix == 'membre' && mounted) await _devenirMembre(v);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = T12Strings(context.watch<PreferencesLocales>().estAnglais);
-    return Scaffold(
-      appBar: AppBarMaquette(
-        title: Text(t.visiteurs),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: BoutonCreationPlus(
-              tooltip: t.nouveauVisiteur,
-              onPressed: _creer,
+    final state = context.watch<AppState>();
+    if (_chargement) return const AppLoading();
+    if (_erreur != null) {
+      return AppError(message: _erreur!, onRetry: _charger);
+    }
+    final aSaluer = _visiteurs.where((v) => !v.salue).length;
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Visiteurs',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ),
+              _EtiquetteMaquette(texte: '$aSaluer à saluer'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ChampMaquette(
+                  libelle: 'Nom du visiteur',
+                  controller: _nom,
+                  action: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                _ChampMaquette(
+                  libelle: 'Contact',
+                  controller: _contact,
+                  clavier: TextInputType.phone,
+                  action: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                _ChampMaquette(
+                  libelle: "Lieu d'habitation",
+                  controller: _lieu,
+                  action: TextInputAction.done,
+                ),
+                const SizedBox(height: 12),
+                _ChampListeMaquette(
+                  libelle: 'Suivi facultatif',
+                  valeur: _suivis[_suivi]!,
+                  onTap: () async {
+                    final choix = await _choisirSuivi(_suivi);
+                    if (choix != null && mounted) {
+                      setState(() => _suivi = choix);
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: _envoi || state.lectureSeule ? null : _ajouter,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PaletteEsc.bleu,
+                      foregroundColor: PaletteEsc.blanc,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const IconeLucide(
+                      nom: 'user-plus',
+                      taille: 20,
+                      couleur: PaletteEsc.blanc,
+                    ),
+                    label: const Text(
+                      'Ajouter le visiteur',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          PopupMenuButton<String?>(
-            icon: const Icon(Icons.filter_list),
-            onSelected:
-                (v) => setState(() {
-                  _filtreStatut = v;
-                  _refresh();
-                }),
-            itemBuilder:
-                (context) => [
-                  PopupMenuItem(value: null, child: Text(t.visiteurs)),
-                  const PopupMenuItem(value: 'nouveau', child: Text('Nouveau')),
-                  const PopupMenuItem(
-                    value: 'recontacte',
-                    child: Text('Recontacté'),
-                  ),
-                  PopupMenuItem(
-                    value: 'devenu_membre',
-                    child: Text(t.devenirMembre),
-                  ),
-                ],
+          TitreSectionMaquette(
+            titre: 'Liste du culte',
+            etiquette: '${_visiteurs.length}',
+          ),
+          if (_visiteurs.isEmpty)
+            const EtatVideMaquette(message: 'Aucun visiteur')
+          else
+            ListeMaquette(
+              bas: 0,
+              enfants: [
+                for (var i = 0; i < _visiteurs.length; i++)
+                  _ligneVisiteur(_visiteurs[i], i),
+              ],
+            ),
+          QuiGereMaquette(
+            entiteNom: 'Visiteurs',
+            responsableNom: _responsableNom,
+            roleLibelle: 'Responsable des visiteurs',
+            peutGerer: state.canManageMembers,
+            onNommer: _nommerResponsable,
+            onRemplacer: _nommerResponsable,
           ),
         ],
       ),
-      body: FutureBuilder<List<Visiteur>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(message: t.erreurChargement, onRetry: _refresh);
-          }
-          final items = snapshot.data ?? const [];
-          if (items.isEmpty) {
-            return EmptyState(
-              icon: Icons.person_add_alt_1_outlined,
-              message: t.vide,
-            );
-          }
-          return ListeAvecFab(
-            child: RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: items.length,
-                itemBuilder: (context, i) {
-                  final v = items[i];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      leading: const Icon(
-                        Icons.person_add_alt_1_outlined,
-                        color: PaletteAdmin.or,
+    );
+  }
+
+  Widget _ligneVisiteur(Visiteur v, int index) {
+    final suivi = v.suivi;
+    final dessous = [
+      v.salue ? 'Salué' : 'À saluer',
+      if (suivi != 'aucun') _suivis[suivi] ?? suivi,
+      if ((v.telephone ?? '').trim().isNotEmpty) v.telephone!.trim(),
+      if ((v.lieuHabitation ?? '').trim().isNotEmpty) v.lieuHabitation!.trim(),
+    ].join(' · ');
+    return Column(
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: PaletteEsc.surface,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.bleu,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MaquetteNomUneLigne(
+                      texte: v.nom,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
                       ),
-                      title: Text(
-                        v.nom,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        '${formatDateSeule(DateTime.tryParse(v.dateVenue))}${v.telephone == null ? '' : ' · ${v.telephone}'}${v.moyenContact == null ? '' : ' · ${v.moyenContact}'}',
-                      ),
-                      trailing:
-                          v.statut == 'devenu_membre'
-                              ? StatusChip(
-                                label: t.devenirMembre,
-                                color: PaletteAdmin.violet,
-                              )
-                              : TextButton(
-                                onPressed: () => _devenirMembre(v),
-                                child: Text(t.devenirMembre),
-                              ),
                     ),
-                  );
-                },
+                    const SizedBox(height: 2),
+                    Text(
+                      dessous,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _PuceMaquette(
+                          libelle: 'Salué',
+                          icone: v.salue ? 'check' : null,
+                          bleu: !v.salue,
+                          onTap: () => _basculerSalue(v),
+                        ),
+                        _PuceMaquette(
+                          libelle:
+                              suivi == 'aucun'
+                                  ? 'Suivi'
+                                  : 'Suivi · ${_suivis[suivi] ?? suivi}',
+                          bleu: false,
+                          onTap: () => _changerSuivi(v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              BoutonIconeEnteteMaquette(
+                icone: 'more-horizontal',
+                tooltip: 'Plus d’actions',
+                fondBlanc: true,
+                onPressed: () => _actionsVisiteur(v),
+              ),
+            ],
+          ),
+        ),
+        if (index < _visiteurs.length - 1)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+}
+
+class _EtiquetteMaquette extends StatelessWidget {
+  final String texte;
+
+  const _EtiquetteMaquette({required this.texte});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        texte,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.texteSecondaire,
+        ),
+      ),
+    );
+  }
+}
+
+class _PuceMaquette extends StatelessWidget {
+  final String libelle;
+  final String? icone;
+  final bool bleu;
+  final VoidCallback onTap;
+
+  const _PuceMaquette({
+    required this.libelle,
+    required this.bleu,
+    required this.onTap,
+    this.icone,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurTexte = bleu ? PaletteEsc.blanc : PaletteEsc.texteSecondaire;
+    return Semantics(
+      button: true,
+      label: libelle,
+      child: Material(
+        color: bleu ? PaletteEsc.bleu : PaletteEsc.surface,
+        borderRadius: BorderRadius.circular(999),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icone != null) ...[
+                  IconeLucide(nom: icone!, taille: 15, couleur: couleurTexte),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  libelle,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: couleurTexte,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChampMaquette extends StatelessWidget {
+  final String libelle;
+  final TextEditingController controller;
+  final TextInputType? clavier;
+  final TextInputAction? action;
+
+  const _ChampMaquette({
+    required this.libelle,
+    required this.controller,
+    this.clavier,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          keyboardType: clavier,
+          textInputAction: action,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15.5,
+            color: PaletteEsc.texte,
+          ),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: PaletteEsc.blanc,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.bleu, width: 1.5),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChampListeMaquette extends StatelessWidget {
+  final String libelle;
+  final String valeur;
+  final VoidCallback onTap;
+
+  const _ChampListeMaquette({
+    required this.libelle,
+    required this.valeur,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Material(
+          color: PaletteEsc.surface,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      valeur,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                  const IconeLucide(
+                    nom: 'chevron-down',
+                    taille: 20,
+                    couleur: PaletteEsc.texteSecondaire,
+                  ),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

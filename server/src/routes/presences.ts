@@ -49,6 +49,20 @@ export async function pointerPresence(
   if (!data.event_id && !data.culte_id) {
     throw new ErreurMetier("invalid_input", "Culte ou événement requis.");
   }
+  if (data.event_id && data.culte_id) {
+    throw new ErreurMetier(
+      "invalid_input",
+      "Un seul pointage à la fois : culte ou événement, pas les deux.",
+    );
+  }
+  // La cible doit appartenir à l'église de la session : un culte ou
+  // un événement d'une autre église ne reçoit aucun pointage.
+  if (data.culte_id && !(await existsInChurch(db, "cultes", churchId, data.culte_id))) {
+    throw new ErreurMetier("not_found", "Culte introuvable dans votre église.", 404);
+  }
+  if (data.event_id && !(await existsInChurch(db, "events", churchId, data.event_id))) {
+    throw new ErreurMetier("not_found", "Événement introuvable dans votre église.", 404);
+  }
   let memberId = data.member_id ?? null;
   let membreNom: string | null = null;
   if (!memberId && data.matricule) {
@@ -81,24 +95,22 @@ export async function pointerPresence(
   if ((existante.rowCount ?? 0) > 0) {
     throw new ErreurMetier("deja_pointe", "Déjà pointé pour ce culte.", 409);
   }
+  // Doublon en concurrence (deux pointages simultanés) : DO NOTHING
+  // sur l'index partiel de la cible, jamais DO UPDATE. Le premier
+  // pointage reste intact, le second reçoit le même 409.
+  const conflit = data.culte_id
+    ? "ON CONFLICT (member_id, culte_id) WHERE culte_id IS NOT NULL DO NOTHING"
+    : "ON CONFLICT (member_id, event_id) WHERE event_id IS NOT NULL DO NOTHING";
   const { rows } = await db.query(
     `INSERT INTO presences (church_id, event_id, culte_id, member_id, statut, mode, pointe_par)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (member_id, event_id) WHERE event_id IS NOT NULL
-       DO UPDATE SET statut = EXCLUDED.statut, mode = EXCLUDED.mode, pointe_at = now(), pointe_par = EXCLUDED.pointe_par
+     ${conflit}
      RETURNING *`,
     [churchId, data.event_id ?? null, data.culte_id ?? null, memberId, data.statut, data.mode, userId],
-  ).catch(async () => {
-    // Conflit sur le culte (l'index partiel event_id ne s'applique pas).
-    return db.query(
-      `INSERT INTO presences (church_id, event_id, culte_id, member_id, statut, mode, pointe_par)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (member_id, culte_id) WHERE culte_id IS NOT NULL
-         DO UPDATE SET statut = EXCLUDED.statut, mode = EXCLUDED.mode, pointe_at = now(), pointe_par = EXCLUDED.pointe_par
-       RETURNING *`,
-      [churchId, data.event_id ?? null, data.culte_id ?? null, memberId, data.statut, data.mode, userId],
-    );
-  });
+  );
+  if (rows.length === 0) {
+    throw new ErreurMetier("deja_pointe", "Déjà pointé pour ce culte.", 409);
+  }
   await auditLog(db, {
     churchId,
     userId,
@@ -132,6 +144,9 @@ export function registerPresencesRoutes(app: FastifyInstance, db: Pool) {
       if (!data.event_id && !data.culte_id) {
         return "Indiquez un culte ou un événement.";
       }
+      if (data.event_id && data.culte_id) {
+        return "Un seul pointage à la fois : culte ou événement, pas les deux.";
+      }
       if (data.event_id && !(await existsInChurch(db2, "events", churchId, data.event_id as string))) {
         return "Événement introuvable dans votre église.";
       }
@@ -142,8 +157,9 @@ export function registerPresencesRoutes(app: FastifyInstance, db: Pool) {
     },
   });
 
-  // -- Pointage : par matricule (scan QR) ou member_id ; crée ou met à jour
-  //    le pointage (un seul pointage par membre et par culte / événement). --
+  // -- Pointage : par matricule (scan QR) ou member_id ; un seul
+  //    pointage par membre et par culte / événement, doublon refusé
+  //    en 409 sans écraser le premier pointage. --
   app.post(
     "/presences/pointer",
     { preHandler: [requireAuth(db), requireRole(...WRITE_STD)] },

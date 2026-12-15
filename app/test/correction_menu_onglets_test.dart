@@ -166,20 +166,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('radar pastoral, trois onglets Parcours Visite Accompagnement', (
+  testWidgets('Radar maquette, segments Parcours Visite Accompagnement', (
     tester,
   ) async {
     await _pomperEcran(tester, const PastoralScreen());
-    expect(find.text('Radar pastoral'), findsOneWidget);
+    expect(find.text('Radar'), findsWidgets);
+    expect(find.text('Radar pastoral'), findsNothing);
     for (final onglet in ['Parcours', 'Visite', 'Accompagnement']) {
-      expect(find.text(onglet), findsOneWidget, reason: onglet);
+      expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    await tester.tap(find.text('Visite'));
+    await tester.tap(find.text('Parcours').first);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('ABSENCES À VISITER'), findsOneWidget);
-    await tester.tap(find.text('Accompagnement'));
+    await tester.tap(find.text('Accompagnement').first);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Ouvrir les rendez-vous'), findsOneWidget);
+    await tester.tap(find.text('Visite').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('ABSENCES À VISITER'), findsNothing);
+    expect(find.text('Ouvrir les rendez-vous'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

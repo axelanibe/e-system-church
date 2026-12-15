@@ -28,6 +28,8 @@ import 'package:esystem_church/screens/settings_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
 import 'package:esystem_church/screens/plateforme_screen.dart';
 import 'package:esystem_church/screens/cultes_screen.dart';
+import 'package:esystem_church/screens/enfants_screen.dart';
+import 'package:esystem_church/screens/pastoral_screen.dart';
 import 'package:esystem_church/screens/recherche_globale_screen.dart';
 import 'package:esystem_church/screens/visiteur_public_screen.dart';
 import 'package:esystem_church/screens/quiz_biblique_screen.dart';
@@ -89,6 +91,9 @@ class _Etat extends AppState {
 
   @override
   bool get canManageFinances => admin;
+
+  @override
+  bool get canManageMembers => admin;
 
   @override
   bool get isSuperAdmin => superAdmin;
@@ -996,13 +1001,44 @@ void main() {
     );
   });
 
-  testWidgets('capture cultes enfants 390', (tester) async {
+  // Segment 2 maquette Cultes, Visiteurs, plus Enfants.
+  testWidgets('capture cultes visiteurs 390', (tester) async {
     final api = await _api(tester, DemoAccounts.adminEmail);
     await _capture(
       tester,
       const Scaffold(body: CultesScreen(segmentInitial: 2)),
       _Etat(api, admin: true),
-      'cultes_enfants_390',
+      'cultes_visiteurs_390',
+    );
+  });
+
+  testWidgets('capture cultes 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const Scaffold(body: CultesScreen()),
+      _Etat(api, admin: true),
+      'cultes_390',
+    );
+  });
+
+  testWidgets('capture ecodim 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const EnfantsScreen(),
+      _Etat(api, admin: true),
+      'ecodim_390',
+    );
+  });
+
+  testWidgets('capture radar 390', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    await _capture(
+      tester,
+      const PastoralScreen(),
+      _Etat(api, admin: true),
+      'radar_390',
     );
   });
 

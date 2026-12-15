@@ -5,7 +5,6 @@ import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/models/rsvp.dart';
 import 'package:esystem_church/screens/activites_screen.dart';
 import 'package:esystem_church/screens/presences_screen.dart';
-import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -14,10 +13,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-/// Vues admin des confirmations « Je serai présent » (lot 3b,
-/// migration 040) : section Confirmations de l'écran Présences
-/// (par culte) et dialogue Confirmations de l'écran Activités.
-/// Données EXEMPLE uniquement, jamais de données réelles.
+/// Confirmations « Je serai présent » (lot 3b, migration 040).
+/// Présences maquette, aucune section Confirmations, aucun
+/// matricule, filtre, interrupteurs et Scanner seulement.
+/// Dialogue Confirmations gardé sur Activités. EXEMPLE seulement.
 class _EtatFaux extends AppState {
   _EtatFaux(this._api);
 
@@ -27,6 +26,8 @@ class _EtatFaux extends AppState {
   ApiService get api => _api;
   @override
   String? get role => 'admin_eglise';
+  @override
+  bool get isAdmin => true;
 }
 
 const _culteRsvp = Culte(
@@ -100,42 +101,32 @@ Future<void> _pomper(
 void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
-  group('Écran Présences : section Confirmations par culte', () {
-    testWidgets('culte choisi : compteur et noms des confirmés', (
+  group('Présences maquette, sans confirmations ni matricule', () {
+    testWidgets('culte par défaut, filtre interrupteurs Scanner', (
       tester,
     ) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteRsvp]);
       api.definirRsvpCulte(_culteRsvp.id, _confirmes);
       await _pomper(tester, const Scaffold(body: ContenuPresences()), api);
-      // Sans culte choisi, pas de section Confirmations.
+      expect(find.text('Filtrer'), findsOneWidget);
+      expect(find.textContaining('Culte RSVP EXEMPLE'), findsWidgets);
+      expect(find.text('Scanner'), findsOneWidget);
+      expect(find.text('Pointages'), findsNothing);
       expect(find.text('Confirmations « Je serai présent »'), findsNothing);
-      await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.textContaining('Culte RSVP EXEMPLE'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Confirmations « Je serai présent »'), findsOneWidget);
-      expect(find.text('2 membres confirmés'), findsOneWidget);
-      expect(find.text('Membre RSVP A'), findsOneWidget);
-      expect(find.text('M-RSVP-A01'), findsOneWidget);
-      expect(find.text('Membre RSVP B'), findsOneWidget);
-      expect(find.text('M-RSVP-B01'), findsOneWidget);
+      expect(find.text('Membre RSVP A'), findsNothing);
+      expect(find.text('M-RSVP-A01'), findsNothing);
+      expect(find.text('M-RSVP-B01'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('culte sans confirmation : état vide explicite', (
-      tester,
-    ) async {
+    testWidgets('culte sans confirmation, même écran maquette', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteRsvp]);
       await _pomper(tester, const Scaffold(body: ContenuPresences()), api);
-      await tester.tap(find.byType(FiltreDeroulantMaquette<String?>).first);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.textContaining('Culte RSVP EXEMPLE'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Aucune confirmation pour ce culte.'), findsOneWidget);
+      expect(find.text('Filtrer'), findsOneWidget);
+      expect(find.text('Scanner'), findsOneWidget);
+      expect(find.text('Aucune confirmation pour ce culte.'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

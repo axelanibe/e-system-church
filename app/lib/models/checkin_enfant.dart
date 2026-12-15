@@ -19,6 +19,8 @@ class CheckinEnfant {
   final DateTime? checkedOutAt;
   final String? enfantNom;
   final String? parentNom;
+  /// Culte de rattachement du check-in (migration 055), facultatif.
+  final String? culteId;
 
   const CheckinEnfant({
     required this.id,
@@ -36,6 +38,7 @@ class CheckinEnfant {
     this.checkedOutAt,
     this.enfantNom,
     this.parentNom,
+    this.culteId,
   });
 
   bool get enClasse => statut == 'IN_CLASS';
@@ -59,5 +62,6 @@ class CheckinEnfant {
         checkedOutAt: parseDate(json['checked_out_at'] as String?),
         enfantNom: json['enfant_nom'] as String?,
         parentNom: json['parent_nom'] as String?,
+        culteId: json['culte_id'] as String?,
       );
 }

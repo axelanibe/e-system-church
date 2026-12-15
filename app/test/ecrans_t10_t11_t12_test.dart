@@ -268,7 +268,14 @@ void main() {
         tester,
         const VisiteursScreen(),
         titre: 'Visiteurs',
-        attendus: ['Rien.'],
+        attendus: [
+          'Nom du visiteur',
+          'Contact',
+          "Lieu d'habitation",
+          'Ajouter le visiteur',
+          'Liste du culte',
+          'Aucun visiteur',
+        ],
       );
     });
 

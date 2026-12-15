@@ -132,6 +132,16 @@ class Visiteur {
   final String? email;
   final String? moyenContact;
   final String statut; // nouveau | recontacte | devenu_membre
+  /// Lieu d'habitation (migration 069), facultatif.
+  final String? lieuHabitation;
+  /// Visiteur salué à l'accueil (migration 069).
+  final bool salue;
+  /// Suivi choisi (migration 069) : aucun | appel | message | visite.
+  final String suivi;
+  /// Responsable du suivi (migration 069), membre de l'église.
+  final String? responsableMemberId;
+  /// Culte de venue (migration 069), facultatif.
+  final String? culteId;
 
   const Visiteur({
     required this.id,
@@ -141,6 +151,11 @@ class Visiteur {
     this.email,
     this.moyenContact,
     required this.statut,
+    this.lieuHabitation,
+    this.salue = false,
+    this.suivi = 'aucun',
+    this.responsableMemberId,
+    this.culteId,
   });
 
   factory Visiteur.fromJson(Map<String, dynamic> json) => Visiteur(
@@ -151,6 +166,11 @@ class Visiteur {
         email: json['email'] as String?,
         moyenContact: json['moyen_contact'] as String?,
         statut: _texte(json['statut']),
+        lieuHabitation: json['lieu_habitation'] as String?,
+        salue: json['salue'] as bool? ?? false,
+        suivi: json['suivi'] as String? ?? 'aucun',
+        responsableMemberId: json['responsable_member_id'] as String?,
+        culteId: json['culte_id'] as String?,
       );
 }
 

@@ -368,7 +368,8 @@ void main() {
       expect(menu, isNot(contains('RapportsCulteActiviteScreen')));
     }
     final cultes = File('lib/screens/cultes_screen.dart').readAsStringSync();
-    expect(cultes, contains('Rédiger le rapport'));
+    expect(cultes, contains("'Rapport'"));
+    expect(cultes, isNot(contains('Rédiger le rapport')));
     expect(cultes, contains('NouveauRapportCulteActiviteScreen'));
   });
 }

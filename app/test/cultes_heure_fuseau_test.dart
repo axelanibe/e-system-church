@@ -16,12 +16,16 @@ import 'package:provider/provider.dart';
 /// activités à venir). Données EXEMPLE uniquement, jamais de données
 /// réelles.
 class _EtatFaux extends AppState {
-  _EtatFaux(this._api);
+  _EtatFaux(this._api, {this.admin = false});
 
   final ApiService _api;
+  final bool admin;
 
   @override
   ApiService get api => _api;
+
+  @override
+  bool get isAdmin => admin;
 }
 
 /// Culte tel que le serveur le renvoie : la date-heure arrive avec le
@@ -38,14 +42,6 @@ Culte _culteServeurUtc(DateTime jour) {
     lieu: 'Lieu EXEMPLE',
     orateur: 'Orateur EXEMPLE',
   );
-}
-
-/// Heure affichée par l'application pour ce culte (composantes UTC,
-/// sans décalage) : « JJ/MM/AAAA HH:MM ».
-String _heureAffichee(DateTime jour, [String heure = '14:00']) {
-  final jj = jour.day.toString().padLeft(2, '0');
-  final mm = jour.month.toString().padLeft(2, '0');
-  return '$jj/$mm/${jour.year} $heure';
 }
 
 Future<FauxApiService> _connecter(
@@ -66,12 +62,15 @@ Future<FauxApiService> _connecter(
 Future<void> _pomper(
   WidgetTester tester,
   Widget ecran,
-  FauxApiService api,
-) async {
+  FauxApiService api, {
+  bool admin = false,
+}) async {
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
+        ChangeNotifierProvider<AppState>.value(
+          value: _EtatFaux(api, admin: admin),
+        ),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -126,11 +125,17 @@ void main() {
       );
       final jour = DateTime.now().toUtc().add(const Duration(days: 1));
       api.definirCultes([_culteServeurUtc(jour)]);
-      await _pomper(tester, const CultesScreen(), api);
+      await _pomper(tester, const CultesScreen(), api, admin: true);
       expect(find.text('Cultes'), findsWidgets);
-      expect(find.text('Culte du dimanche EXEMPLE'), findsOneWidget);
-      expect(find.textContaining(_heureAffichee(jour)), findsOneWidget);
-      expect(find.textContaining(_heureAffichee(jour, '09:00')), findsNothing);
+      for (final libelle in ['Culte', 'Présences', 'Visiteurs']) {
+        expect(find.text(libelle), findsOneWidget, reason: libelle);
+      }
+      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Programme'), findsOneWidget);
+      // Carte et programme, même culte en double voulu.
+      expect(find.text('Culte du dimanche EXEMPLE'), findsNWidgets(2));
+      expect(find.textContaining('14:00'), findsNWidgets(2));
+      expect(find.textContaining('09:00'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });

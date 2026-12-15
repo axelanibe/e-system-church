@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/composants.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/membres_maquette.dart';
 import '../models/member.dart';
 import '../models/pastoral.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/impression.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/membres_esc.dart';
 import 'rendez_vous_admin_screen.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 
-/// Radar pastoral, entrée unique du Menu. Trois onglets.
-/// Parcours, parcours des nouveaux convertis et étapes.
-/// Visite, absences à visiter puis visites faites.
-/// Accompagnement, suivis en cours, cas ouverts, rencontres.
-/// Aucune fonction perdue, aucun doublon Suivi pastoral.
+/// Radar, maquette. Segments Parcours, Visite, Accompagnement.
+/// Visite actif par défaut, absences réelles du serveur.
+/// Parcours et accompagnements réels, formulaires réels.
+/// Aucune écriture explicative.
 class PastoralScreen extends StatefulWidget {
   const PastoralScreen({super.key});
 
@@ -34,14 +37,6 @@ const _etapes = {
   'integre': 'Intégré',
 };
 
-const _etapesOrdre = [
-  'accueil',
-  'formation',
-  'bapteme',
-  'integration_cellule',
-  'integre',
-];
-
 const _priorites = {
   'basse': 'Basse',
   'normale': 'Normale',
@@ -49,282 +44,95 @@ const _priorites = {
   'urgente': 'Urgente',
 };
 
-const _typesVisite = {'domicile': 'Domicile', 'hopital': 'Hôpital'};
-
 class _PastoralScreenState extends State<PastoralScreen> {
-  // Une recherche propre à chaque section : l'ancien écran partageait
-  // un seul champ entre les onglets, la recherche d'une section
-  // filtrait les autres.
-  final _rechercheParcoursController = TextEditingController();
-  String _queryParcours = '';
-  final _rechercheVisitesController = TextEditingController();
-  String _queryVisites = '';
-  final _rechercheAccompagnementsController = TextEditingController();
-  String _queryAccompagnements = '';
-
-  int _onglet = 0;
+  int _segment = 1;
   int _seuil = 3;
-  String? _visiteType;
-  bool _casOuverts = false;
 
-  // La liste brute d'une section est-elle vide (avant recherche) ?
-  // Sert à masquer recherche et filtres quand la liste est vide
-  // (maquette, écrans 5 et 39 : pas de recherche sur une liste vide).
-  // La création, elle, reste dans l'en-tête (« + Nouveau… », toujours
-  // visible) : un seul point d'entrée par fonction, l'état vide
-  // n'affiche pas de bouton de création.
-  bool _parcoursVides = false;
-  bool _visitesVides = false;
-  bool _accompagnementsVides = false;
-
-  late Future<List<AlerteRadar>> _radarFuture;
-  late Future<List<ParcoursNouveau>> _parcoursFuture;
-  late Future<List<VisitePastorale>> _visitesFuture;
-  late Future<List<Accompagnement>> _accompagnementsFuture;
-  late Future<MemberPage> _membresFuture;
+  bool _chargement = true;
+  String? _erreur;
+  List<AlerteRadar> _radar = const [];
+  List<ParcoursNouveau> _parcours = const [];
+  List<VisitePastorale> _visites = const [];
+  List<Accompagnement> _accompagnements = const [];
+  List<Member> _membres = const [];
 
   @override
   void initState() {
     super.initState();
-    final api = context.read<AppState>().api;
-    _radarFuture = api.getRadarAbsences(seuil: _seuil);
-    _parcoursFuture = api.getParcoursNouveaux();
-    _visitesFuture = api.getVisitesPastorales();
-    _accompagnementsFuture = api.getAccompagnements();
-    _membresFuture = api.getMembers();
+    _charger();
   }
 
-  @override
-  void dispose() {
-    _rechercheParcoursController.dispose();
-    _rechercheVisitesController.dispose();
-    _rechercheAccompagnementsController.dispose();
-    super.dispose();
-  }
-
-  // Les 4 sections sont visibles en même temps : le rafraîchissement
-  // recharge les 4 listes, en gardant les filtres de chacune.
-  void _refresh() {
-    final api = context.read<AppState>().api;
+  Future<void> _charger() async {
     setState(() {
-      _radarFuture = api.getRadarAbsences(seuil: _seuil);
-      _parcoursFuture = api.getParcoursNouveaux();
-      _visitesFuture = api.getVisitesPastorales(type: _visiteType);
-      _accompagnementsFuture =
-          _casOuverts ? api.getCasOuverts() : api.getAccompagnements();
+      _chargement = true;
+      _erreur = null;
     });
+    try {
+      final api = context.read<AppState>().api;
+      final resultats = await Future.wait([
+        api.getRadarAbsences(seuil: _seuil),
+        api.getParcoursNouveaux(),
+        api.getVisitesPastorales(),
+        api.getAccompagnements(),
+        chargerTousMembres(api),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _radar = resultats[0] as List<AlerteRadar>;
+        _parcours = resultats[1] as List<ParcoursNouveau>;
+        _visites = resultats[2] as List<VisitePastorale>;
+        _accompagnements = resultats[3] as List<Accompagnement>;
+        _membres = resultats[4] as List<Member>;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e.toString();
+        _chargement = false;
+      });
+    }
   }
 
-  bool _matches(String text, String query) =>
-      query.isEmpty || text.toLowerCase().contains(query.toLowerCase());
+  String _nom(String? memberId) {
+    for (final m in _membres) {
+      if (m.id == memberId) return m.fullName;
+    }
+    return 'Membre';
+  }
 
   String? _opt(TextEditingController c) {
     final v = c.text.trim();
     return v.isEmpty ? null : v;
   }
 
-  Future<List<Member>> _membres() async => (await _membresFuture).membres;
+  String get _libelleNouveau => switch (_segment) {
+    0 => 'Nouveau parcours',
+    2 => 'Nouvel accompagnement',
+    _ => 'Nouvelle visite',
+  };
 
-  Color _prioriteColor(String priorite) =>
-      priorite == 'urgente'
-          ? PaletteEsc.rouge
-          : priorite == 'haute'
-          ? PaletteEsc.texteSecondaire
-          : priorite == 'basse'
-          ? Colors.grey
-          : PaletteEsc.bleu;
-
-  Widget _filtreChips({
-    required List<String?> valeurs,
-    required String? selection,
-    required String Function(String?) label,
-    required void Function(String?) onSelect,
-  }) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children:
-            valeurs
-                .map(
-                  (v) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(
-                        label(v),
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                      selected: selection == v,
-                      onSelected: (_) {
-                        onSelect(v);
-                        _refresh();
-                      },
-                    ),
-                  ),
-                )
-                .toList(),
-      ),
-    );
-  }
-
-  /// En-tête d'une section en ligne : même style que SectionTitle.
-  /// La création ne vit plus ici : elle est regroupée dans la carte
-  /// « Actions pastorales » en tête d'écran (maquette, 6 déc. 2026),
-  /// un seul accès par action, pas de doublon.
-  Widget _enTeteSection(String titre) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              titre.toUpperCase(),
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 1.2,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _nouveau(int section) async {
-    try {
-      final membres = await _membres();
-      if (!mounted) return;
-      if (section == 1) {
-        await _createParcours(membres);
-      } else if (section == 2) {
-        await _createVisite(membres);
-      } else {
-        await _createAccompagnement(membres);
-      }
-    } catch (e) {
-      if (mounted) showApiError(context, e);
+  Future<void> _nouveau() async {
+    final membres = List<Member>.of(_membres);
+    if (_segment == 0) {
+      await _createParcours(membres);
+    } else if (_segment == 2) {
+      await _createAccompagnement(membres);
+    } else {
+      await _createVisite(membres);
     }
-  }
-
-  Widget _sectionRadar() {
-    return Column(
-      children: [
-        _enTeteSection('Absences à visiter'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Les membres absents plusieurs cultes de suite remontent ici.',
-                  // Maquette, écrans 5 et 39 : 12 px.
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Maquette, écrans 5 et 39 : libellé « Seuil d'absence »
-              // devant le menu (défaut 16 px).
-              const Text('Seuil d’absence', style: TextStyle(fontSize: 10.5)),
-              const SizedBox(width: 8),
-              DropdownButton<int>(
-                value: _seuil,
-                items: [
-                  for (var s = 1; s <= 10; s++)
-                    DropdownMenuItem(
-                      value: s,
-                      child: Text(
-                        '$s cultes',
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                    ),
-                ],
-                onChanged: (s) {
-                  if (s == null) return;
-                  setState(() => _seuil = s);
-                  _refresh();
-                },
-              ),
-            ],
-          ),
-        ),
-        FutureBuilder<List<AlerteRadar>>(
-          future: _radarFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final items = snapshot.data!;
-            if (items.isEmpty) {
-              return const EmptyState(
-                icone: IconeLucide(nom: 'heart'),
-                message: 'Aucune absence signalée',
-              );
-            }
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final a = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(child: IconeLucide(nom: 'heart')),
-                  title: Text(
-                    a.membreNom,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                  subtitle: Text(
-                    'Absent ${a.absencesConsecutives} cultes de suite\n'
-                    '${a.alerte}'
-                    '${a.visiteMotif != null ? '\n${a.visiteMotif}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  isThreeLine: true,
-                  trailing: TextButton(
-                    onPressed: () async {
-                      try {
-                        final membres = await _membres();
-                        if (mounted) {
-                          await _createVisite(
-                            membres,
-                            memberIdPrefill: a.memberId,
-                            motifPrefill: a.visiteMotif,
-                            typePrefill: a.visiteType,
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) showApiError(context, e);
-                      }
-                    },
-                    child: const Text(
-                      'Visite',
-                      style: TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      ],
-    );
   }
 
   Future<void> _createParcours(List<Member> membres) async {
     final api = context.read<AppState>().api;
     String? memberId;
-    String etape = 'accueil';
-    final noteController = TextEditingController();
+    var etape = 'accueil';
+    final note = TextEditingController();
     await showCreateDialog(
       context: context,
       title: 'Nouveau parcours',
       saveLabel: 'Créer',
       fields: [
-        mentionChampsObligatoires,
         ChampMembreChoisirCreer(
           membres: membres,
           valeur: memberId,
@@ -333,9 +141,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onMembreCree: (m) => membres.add(m),
           label: 'Nouveau converti',
           obligatoire: true,
-          aide:
-              'Choisissez un membre de la base, ou créez-le sur place '
-              's’il n’y est pas encore.',
         ),
         dialogDropdown<String>(
           value: etape,
@@ -343,23 +148,19 @@ class _PastoralScreenState extends State<PastoralScreen> {
           options: _etapes,
           onChanged: (v) => etape = v ?? 'accueil',
         ),
-        dialogTextField(
-          controller: noteController,
-          label: 'Note',
-          aide: 'Ex. Premier contact après le culte de dimanche.',
-        ),
+        dialogTextField(controller: note, label: 'Note'),
       ],
       isValid: () => memberId != null,
       messageInvalide: 'Choisissez le nouveau converti.',
       onSave: () async {
         try {
-          await context.read<AppState>().api.createParcoursNouveau(
+          await api.createParcoursNouveau(
             memberId: memberId!,
             etape: etape,
-            note: _opt(noteController),
+            note: _opt(note),
           );
           if (mounted) showSuccess(context, 'Parcours créé.');
-          _refresh();
+          await _charger();
         } catch (e) {
           if (mounted) showApiError(context, e);
         }
@@ -368,38 +169,57 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }
 
   Future<void> _avancerEtape(ParcoursNouveau parcours) async {
-    final index = _etapesOrdre.indexOf(parcours.etape);
-    final suivante =
-        index >= 0 && index + 1 < _etapesOrdre.length
-            ? _etapesOrdre[index + 1]
-            : null;
-    String etape = suivante ?? parcours.etape;
-    await showCreateDialog(
+    final choix = await showModalBottomSheet<String>(
       context: context,
-      title: 'Avancement du parcours',
-      saveLabel: 'Enregistrer',
-      fields: [
-        dialogDropdown<String>(
-          value: etape,
-          label: 'Étape',
-          options: _etapes,
-          onChanged: (v) => etape = v ?? parcours.etape,
-        ),
-      ],
-      isValid: () => true,
-      onSave: () async {
-        try {
-          await context.read<AppState>().api.setParcoursEtape(
-            parcours.id,
-            etape,
-          );
-          if (mounted) showSuccess(context, 'Étape mise à jour.');
-          _refresh();
-        } catch (e) {
-          if (mounted) showApiError(context, e);
-        }
-      },
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: MaquetteNomUneLigne(
+                    texte: _nom(parcours.memberId),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+                for (final entree in _etapes.entries)
+                  LigneMaquette(
+                    titre: entree.value,
+                    separateur: false,
+                    fin:
+                        entree.key == parcours.etape
+                            ? const IconeLucide(
+                              nom: 'check',
+                              taille: 22,
+                              couleur: PaletteEsc.bleu,
+                            )
+                            : null,
+                    onTap: () => Navigator.of(sheetContext).pop(entree.key),
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
     );
+    if (choix == null || choix == parcours.etape || !mounted) return;
+    try {
+      await context.read<AppState>().api.setParcoursEtape(parcours.id, choix);
+      if (mounted) showSuccess(context, 'Étape mise à jour.');
+      await _charger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   Future<void> _createVisite(
@@ -411,21 +231,15 @@ class _PastoralScreenState extends State<PastoralScreen> {
     final api = context.read<AppState>().api;
     String? memberId = memberIdPrefill;
     String? type = typePrefill;
-    String priorite = 'normale';
-    final dateController = TextEditingController();
-    final motifController = TextEditingController(text: motifPrefill ?? '');
-    final lieuController = TextEditingController();
-    final compteRenduController = TextEditingController();
-    // Notes de suivi (maquette, écran 34) : réservées aux rôles
-    // autorisés, elles ne s'affichent que pour eux.
-    final notesController = TextEditingController();
-    final peutVoirNotes = context.read<AppState>().canManageMembers;
+    final date = TextEditingController();
+    final motif = TextEditingController(text: motifPrefill ?? '');
+    final lieu = TextEditingController();
+    final compteRendu = TextEditingController();
     await showCreateDialog(
       context: context,
-      title: 'Nouvelle visite pastorale',
-      saveLabel: 'Enregistrer la visite',
+      title: 'Nouvelle visite',
+      saveLabel: 'Enregistrer',
       fields: [
-        mentionChampsObligatoires,
         ChampMembreChoisirCreer(
           membres: membres,
           valeur: memberId,
@@ -434,13 +248,10 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onMembreCree: (m) => membres.add(m),
           label: 'Membre visité',
           obligatoire: true,
-          aide:
-              'Qui a été visité ? Choisissez un membre de la base, ou '
-              'créez-le sur place s’il n’y est pas encore.',
         ),
         dialogDateField(
           context: context,
-          controller: dateController,
+          controller: date,
           label: 'Date de la visite *',
         ),
         dialogDropdown<String?>(
@@ -453,53 +264,28 @@ class _PastoralScreenState extends State<PastoralScreen> {
           },
           onChanged: (v) => type = v,
         ),
+        dialogTextField(controller: lieu, label: 'Lieu'),
+        dialogTextField(controller: motif, label: 'Motif'),
         dialogTextField(
-          controller: lieuController,
-          label: 'Lieu',
-          aide: 'Ex. Domicile, hôpital, lieu de travail',
-        ),
-        dialogTextField(
-          controller: motifController,
-          label: 'Motif',
-          aide: 'Ex. Maladie, deuil, visite de routine',
-        ),
-        // Priorité (maquette, écran 34). L'API de création des
-        // visites n'a pas encore de champ priorité ni notes de
-        // suivi : les champs sont affichés, leur enregistrement
-        // serveur demande une tranche serveur.
-        dialogDropdown<String>(
-          value: priorite,
-          label: 'Priorité',
-          options: _priorites,
-          onChanged: (v) => priorite = v ?? 'normale',
-        ),
-        dialogTextField(
-          controller: compteRenduController,
+          controller: compteRendu,
           label: 'Compte rendu',
-          aide: 'Ce qui a été dit et décidé pendant la visite.',
           maxLines: 3,
         ),
-        if (peutVoirNotes)
-          dialogTextField(
-            controller: notesController,
-            label: 'Notes de suivi (facultatif)',
-            maxLines: 3,
-          ),
       ],
-      isValid: () => memberId != null && dateController.text.trim().isNotEmpty,
+      isValid: () => memberId != null && date.text.trim().isNotEmpty,
       messageInvalide: 'Choisissez le membre visité et une date.',
       onSave: () async {
         try {
-          await context.read<AppState>().api.createVisitePastorale(
+          await api.createVisitePastorale(
             memberId: memberId!,
-            dateVisite: dateController.text.trim(),
-            motif: motifController.text.trim(),
-            compteRendu: _opt(compteRenduController),
+            dateVisite: date.text.trim(),
+            motif: _opt(motif),
+            compteRendu: _opt(compteRendu),
             type: type,
-            lieu: _opt(lieuController),
+            lieu: _opt(lieu),
           );
           if (mounted) showSuccess(context, 'Visite enregistrée.');
-          _refresh();
+          await _charger();
         } catch (e) {
           if (mounted) showApiError(context, e);
         }
@@ -510,15 +296,14 @@ class _PastoralScreenState extends State<PastoralScreen> {
   Future<void> _createAccompagnement(List<Member> membres) async {
     final api = context.read<AppState>().api;
     String? memberId;
-    String type = 'autre';
-    String priorite = 'normale';
-    final descriptionController = TextEditingController();
+    var type = 'autre';
+    var priorite = 'normale';
+    final description = TextEditingController();
     await showCreateDialog(
       context: context,
       title: 'Nouvel accompagnement',
       saveLabel: 'Créer',
       fields: [
-        mentionChampsObligatoires,
         ChampMembreChoisirCreer(
           membres: membres,
           valeur: memberId,
@@ -527,9 +312,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onMembreCree: (m) => membres.add(m),
           label: 'Membre accompagné',
           obligatoire: true,
-          aide:
-              'Qui est accompagné ? Choisissez un membre de la base, '
-              'ou créez-le sur place s’il n’y est pas encore.',
         ),
         dialogDropdown<String>(
           value: type,
@@ -550,9 +332,8 @@ class _PastoralScreenState extends State<PastoralScreen> {
           onChanged: (v) => priorite = v ?? 'normale',
         ),
         dialogTextField(
-          controller: descriptionController,
+          controller: description,
           label: 'Description',
-          aide: 'Ex. Couple en difficulté, suivi après un deuil.',
           maxLines: 3,
         ),
       ],
@@ -560,14 +341,14 @@ class _PastoralScreenState extends State<PastoralScreen> {
       messageInvalide: 'Choisissez le membre accompagné.',
       onSave: () async {
         try {
-          await context.read<AppState>().api.createAccompagnement(
+          await api.createAccompagnement(
             memberId: memberId!,
             type: type,
-            description: descriptionController.text.trim(),
+            description: _opt(description),
             priorite: priorite,
           );
           if (mounted) showSuccess(context, 'Accompagnement créé.');
-          _refresh();
+          await _charger();
         } catch (e) {
           if (mounted) showApiError(context, e);
         }
@@ -575,42 +356,40 @@ class _PastoralScreenState extends State<PastoralScreen> {
     );
   }
 
-  Future<void> _showAccompagnement(
-    Accompagnement a,
-    Map<String, String> noms,
-  ) async {
-    String priorite = a.priorite;
-    final dateController = TextEditingController();
-    final noteController = TextEditingController();
+  Future<void> _showAccompagnement(Accompagnement a) async {
+    var priorite = a.priorite;
+    final date = TextEditingController();
+    final note = TextEditingController();
     await showDialog<void>(
       context: context,
       builder:
           (dialogContext) => StatefulBuilder(
             builder:
                 (dialogContext, setDialogState) => AlertDialog(
-                  title: Text(noms[a.memberId] ?? a.memberId),
+                  title: Text(_nom(a.memberId)),
                   content: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('${a.typeLabel} · ${a.description ?? '—'}'),
+                        Text(
+                          [
+                            a.typeLabel,
+                            if ((a.description ?? '').trim().isNotEmpty)
+                              a.description!.trim(),
+                          ].join(' · '),
+                        ),
                         const SizedBox(height: 12),
                         DropdownButton<String>(
                           value: priorite,
                           isExpanded: true,
-                          items:
-                              _priorites.entries
-                                  .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e.key,
-                                      child: Text(
-                                        e.value,
-                                        style: const TextStyle(fontSize: 13.5),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
+                          items: [
+                            for (final e in _priorites.entries)
+                              DropdownMenuItem(
+                                value: e.key,
+                                child: Text(e.value),
+                              ),
+                          ],
                           onChanged: (v) async {
                             if (v == null || v == priorite) return;
                             try {
@@ -622,7 +401,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
                               if (mounted) {
                                 showSuccess(context, 'Priorité mise à jour.');
                               }
-                              _refresh();
+                              await _charger();
                             } catch (e) {
                               if (mounted) showApiError(context, e);
                             }
@@ -653,56 +432,51 @@ class _PastoralScreenState extends State<PastoralScreen> {
                             if (rencontres.isEmpty) {
                               return const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 8),
-                                child: Text(
-                                  'Aucune rencontre.',
-                                  style: TextStyle(fontSize: 13),
-                                ),
+                                child: Text('Rien ici'),
                               );
                             }
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children:
-                                  rencontres
-                                      .map(
-                                        (r) => Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 4,
-                                          ),
-                                          child: Text(
-                                            '${afficherDate(r.dateRencontre)}'
-                                            '${r.note != null ? ' · ${r.note}' : ''}',
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
+                              children: [
+                                for (final r in rencontres)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      [
+                                        afficherDate(r.dateRencontre),
+                                        if ((r.note ?? '').trim().isNotEmpty)
+                                          r.note!.trim(),
+                                      ].join(' · '),
+                                    ),
+                                  ),
+                              ],
                             );
                           },
                         ),
                         const SizedBox(height: 12),
                         dialogDateField(
                           context: dialogContext,
-                          controller: dateController,
+                          controller: date,
                           label: 'Date de la rencontre',
                         ),
-                        dialogTextField(
-                          controller: noteController,
-                          label: 'Note',
-                        ),
+                        dialogTextField(controller: note, label: 'Note'),
                       ],
                     ),
                   ),
                   actions: [
                     TextButton(
                       onPressed: () async {
-                        if (dateController.text.trim().isEmpty) return;
+                        if (date.text.trim().isEmpty) return;
                         try {
                           await context
                               .read<AppState>()
                               .api
                               .createRencontreAccompagnement(
                                 accompagnementId: a.id,
-                                dateRencontre: dateController.text.trim(),
-                                note: _opt(noteController),
+                                dateRencontre: date.text.trim(),
+                                note: _opt(note),
                               );
                           if (mounted) {
                             showSuccess(context, 'Rencontre enregistrée.');
@@ -710,22 +484,16 @@ class _PastoralScreenState extends State<PastoralScreen> {
                           if (dialogContext.mounted) {
                             Navigator.of(dialogContext).pop();
                           }
-                          _refresh();
+                          await _charger();
                         } catch (e) {
                           if (mounted) showApiError(context, e);
                         }
                       },
-                      child: const Text(
-                        'Ajouter la rencontre',
-                        style: TextStyle(fontSize: 13.5),
-                      ),
+                      child: const Text('Ajouter la rencontre'),
                     ),
                     TextButton(
                       onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text(
-                        'Fermer',
-                        style: TextStyle(fontSize: 13.5),
-                      ),
+                      child: const Text('Fermer'),
                     ),
                   ],
                 ),
@@ -733,389 +501,466 @@ class _PastoralScreenState extends State<PastoralScreen> {
     );
   }
 
-  Widget _sectionParcours(Map<String, String> noms) {
-    return Column(
-      children: [
-        if (!_parcoursVides)
-          searchField(
-            controller: _rechercheParcoursController,
-            onChanged: (v) => setState(() => _queryParcours = v.trim()),
-            label: 'Rechercher un parcours',
-          ),
-        FutureBuilder<List<ParcoursNouveau>>(
-          future: _parcoursFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final items =
-                snapshot.data!
-                    .where(
-                      (p) => _matches(
-                        noms[p.memberId] ?? p.memberId,
-                        _queryParcours,
-                      ),
-                    )
-                    .toList();
-            // Vide brut (avant recherche) : une recherche sans
-            // résultat ne masque pas la recherche.
-            final videParcours = snapshot.data!.isEmpty;
-            if (videParcours != _parcoursVides) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _parcoursVides != videParcours) {
-                  setState(() => _parcoursVides = videParcours);
-                }
-              });
-            }
-            if (items.isEmpty) {
-              // Un seul point d'entrée : « + Nouveau parcours »
-              // dans l'en-tête, toujours visible (maquette écran 5).
-              return EmptyState(
-                icone: const IconeLucide(nom: 'route'),
-                message:
-                    snapshot.data!.isEmpty
-                        ? 'Aucun parcours.'
-                        : 'Aucun parcours ne correspond à la recherche.',
-              );
-            }
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final p = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(child: IconeLucide(nom: 'route')),
-                  title: Text(
-                    noms[p.memberId] ?? p.memberId,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                  subtitle: Text(
-                    'Étape : ${_etapes[p.etape] ?? p.etape}'
-                    '${p.note != null ? ' · ${p.note}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  trailing: TextButton(
-                    onPressed: () => _avancerEtape(p),
-                    child: const Text(
-                      'Avancer',
-                      style: TextStyle(fontSize: 12.5),
+  Future<void> _actions() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: Text(
+                    'Radar',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
                     ),
                   ),
-                );
-              },
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _sectionVisites(Map<String, String> noms) {
-    return Column(
-      children: [
-        if (!_visitesVides)
-          searchField(
-            controller: _rechercheVisitesController,
-            onChanged: (v) => setState(() => _queryVisites = v.trim()),
-            label: 'Rechercher une visite',
-          ),
-        if (!_visitesVides)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: _filtreChips(
-              valeurs: const [null, 'domicile', 'hopital'],
-              selection: _visiteType,
-              label: (v) => v == null ? 'Toutes' : _typesVisite[v]!,
-              onSelect: (v) => setState(() => _visiteType = v),
+                ),
+                LigneMaquette(
+                  icone: 'calendar',
+                  titre: 'Rendez-vous',
+                  separateur: false,
+                  onTap: () => Navigator.of(sheetContext).pop('rdv'),
+                ),
+                LigneMaquette(
+                  icone: 'sliders-horizontal',
+                  titre: 'Seuil d’absence',
+                  sousTitre: '$_seuil cultes',
+                  separateur: false,
+                  onTap: () => Navigator.of(sheetContext).pop('seuil'),
+                ),
+                const SizedBox(height: 12),
+              ],
             ),
           ),
-        FutureBuilder<List<VisitePastorale>>(
-          future: _visitesFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final items =
-                snapshot.data!
-                    .where(
-                      (v) => _matches(
-                        noms[v.memberId] ?? v.memberId,
-                        _queryVisites,
-                      ),
-                    )
-                    .toList();
-            // Vide brut (avant recherche) : une recherche sans
-            // résultat ne masque ni la recherche ni les filtres.
-            final videVisites = snapshot.data!.isEmpty;
-            if (videVisites != _visitesVides) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _visitesVides != videVisites) {
-                  setState(() => _visitesVides = videVisites);
-                }
-              });
-            }
-            if (items.isEmpty) {
-              // Un seul point d'entrée : « + Nouvelle visite »
-              // dans l'en-tête, toujours visible (maquette écran 5).
-              return EmptyState(
-                icone: const IconeLucide(nom: 'home'),
-                message:
-                    snapshot.data!.isEmpty
-                        ? 'Aucune visite.'
-                        : 'Aucune visite ne correspond à la recherche.',
-              );
-            }
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final v = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(child: IconeLucide(nom: 'home')),
-                  title: Text(
-                    noms[v.memberId] ?? v.memberId,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                  subtitle: Text(
-                    '${afficherDate(v.dateVisite)} · ${v.typeLabel}'
-                    '${v.lieu != null ? ' · ${v.lieu}' : ''} · ${v.motif ?? '—'}'
-                    '${v.compteRendu != null ? ' · ${v.compteRendu}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  trailing: StatusChip(
-                    label: v.statutLabel,
-                    color:
-                        v.statut == 'realisee'
-                            ? PaletteEsc.bleu
-                            : v.statut == 'annulee'
-                            ? PaletteEsc.rouge
-                            : PaletteEsc.texteSecondaire,
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      ],
     );
+    if (!mounted) return;
+    if (choix == 'rdv') {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const RendezVousAdminScreen()));
+    }
+    if (choix == 'seuil') await _choisirSeuil();
   }
 
-  Widget _sectionAccompagnements(Map<String, String> noms) {
-    return Column(
-      children: [
-        if (!_accompagnementsVides)
-          searchField(
-            controller: _rechercheAccompagnementsController,
-            onChanged: (v) => setState(() => _queryAccompagnements = v.trim()),
-            label: 'Rechercher un accompagnement',
-          ),
-        if (!_accompagnementsVides)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: _filtreChips(
-              valeurs: const [null, 'ouverts'],
-              selection: _casOuverts ? 'ouverts' : null,
-              label: (v) => v == null ? 'Tous' : 'Cas ouverts',
-              onSelect: (v) => setState(() => _casOuverts = v == 'ouverts'),
+  Future<void> _choisirSeuil() async {
+    final choix = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                    child: Text(
+                      'Seuil d’absence',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                  for (var s = 1; s <= 10; s++)
+                    LigneMaquette(
+                      titre: '$s cultes',
+                      separateur: false,
+                      fin:
+                          s == _seuil
+                              ? const IconeLucide(
+                                nom: 'check',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
+                              )
+                              : null,
+                      onTap: () => Navigator.of(sheetContext).pop(s),
+                    ),
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
           ),
-        FutureBuilder<List<Accompagnement>>(
-          future: _accompagnementsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final items =
-                snapshot.data!
-                    .where(
-                      (a) => _matches(
-                        noms[a.memberId] ?? a.memberId,
-                        _queryAccompagnements,
-                      ),
-                    )
-                    .toList();
-            // Vide brut (avant recherche) : une recherche sans
-            // résultat ne masque ni la recherche ni les filtres.
-            final videAccompagnements = snapshot.data!.isEmpty;
-            if (videAccompagnements != _accompagnementsVides) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _accompagnementsVides != videAccompagnements) {
-                  setState(() => _accompagnementsVides = videAccompagnements);
-                }
-              });
-            }
-            if (items.isEmpty) {
-              // Un seul point d'entrée : « + Nouvel accompagnement »
-              // dans l'en-tête, toujours visible (maquette écran 5).
-              return EmptyState(
-                icone: const IconeLucide(nom: 'heart-handshake'),
-                message:
-                    snapshot.data!.isEmpty
-                        ? (_casOuverts
-                            ? 'Aucun cas ouvert.'
-                            : 'Aucun accompagnement.')
-                        : 'Aucun accompagnement ne correspond à la recherche.',
-              );
-            }
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final a = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(
-                    child: IconeLucide(nom: 'heart-handshake'),
-                  ),
-                  title: Text(
-                    noms[a.memberId] ?? a.memberId,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                  subtitle: Text(
-                    '${a.typeLabel} · ${a.description ?? '—'}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  trailing: StatusChip(
-                    label: a.prioriteLabel,
-                    color: _prioriteColor(a.priorite),
-                  ),
-                  onTap: () => _showAccompagnement(a, noms),
-                );
-              },
-            );
-          },
-        ),
-      ],
+    );
+    if (choix == null || choix == _seuil || !mounted) return;
+    setState(() => _seuil = choix);
+    await _charger();
+  }
+
+  Future<void> _imprimer() async {
+    final (titre, lignes) = switch (_segment) {
+      0 => (
+        'Parcours',
+        [for (final p in _parcours) (_nom(p.memberId), p.etapeLabel)],
+      ),
+      2 => (
+        'Accompagnement',
+        [
+          for (final a in _accompagnements)
+            (_nom(a.memberId), '${a.typeLabel} · ${a.prioriteLabel}'),
+        ],
+      ),
+      _ => (
+        'Visite',
+        [
+          for (final a in _radar)
+            (
+              a.membreNom,
+              'Absent ${a.absencesConsecutives} cultes · ${a.alerte}',
+            ),
+        ],
+      ),
+    };
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _ImpressionRadarScreen(titre: titre, lignes: lignes),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Radar pastoral, trois onglets Parcours, Visite,
-    // Accompagnement, contrôle segmenté sobre blanc et bleu.
-    // Poussé, l'écran s'enveloppe dans le thème admin.
-    const titresNouveau = [
-      'Nouveau parcours',
-      'Nouvelle visite',
-      'Nouvel accompagnement',
-    ];
-    return Theme(
-      data: AppTheme.themeAdmin(Theme.of(context)),
-      child: Scaffold(
-        appBar: AppBarMaquette(
-          title: const Text('Radar pastoral'),
-          actions: [
-            IconButton(
-              tooltip: titresNouveau[_onglet],
-              onPressed: () => _nouveau(_onglet + 1),
-              icon: const IconeLucide(nom: 'plus', taille: 24),
+    return Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
+        title: const Text('Radar'),
+        actions: [
+          BoutonIconeEnteteMaquette(
+            icone: 'more-horizontal',
+            tooltip: 'Plus d’actions',
+            onPressed: _actions,
+          ),
+          const SizedBox(width: 8),
+          BoutonIconeEnteteMaquette(
+            icone: 'save',
+            tooltip: _libelleNouveau,
+            onPressed: _nouveau,
+          ),
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: BoutonIconeEnteteMaquette(
+              icone: 'printer',
+              tooltip: 'Imprimer',
+              bleu: true,
+              onPressed: _imprimer,
             ),
+          ),
+        ],
+      ),
+      body: _corps(),
+    );
+  }
+
+  Widget _corps() {
+    if (_chargement) return const AppLoading();
+    if (_erreur != null) return AppError(message: _erreur!, onRetry: _charger);
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
+        children: [
+          SegmentsMaquette(
+            libelles: const ['Parcours', 'Visite', 'Accompagnement'],
+            index: _segment,
+            onChanged: (i) => setState(() => _segment = i),
+          ),
+          const SizedBox(height: 16),
+          if (_segment == 0) ..._sectionParcours(),
+          if (_segment == 1) ..._sectionVisite(),
+          if (_segment == 2) ..._sectionAccompagnement(),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _sectionParcours() {
+    if (_parcours.isEmpty) {
+      return const [EtatVideMaquette(message: 'Rien ici')];
+    }
+    return [
+      ListeMaquette(
+        bas: 0,
+        enfants: [
+          for (var i = 0; i < _parcours.length; i++)
+            LigneMaquette(
+              debut: MaquetteAvatar(nom: _nom(_parcours[i].memberId)),
+              titre: _nom(_parcours[i].memberId),
+              sousTitre: [
+                _parcours[i].etapeLabel,
+                if ((_parcours[i].dateEtape ?? '').isNotEmpty)
+                  afficherDate(_parcours[i].dateEtape),
+                if ((_parcours[i].note ?? '').trim().isNotEmpty)
+                  _parcours[i].note!.trim(),
+              ].join(' · '),
+              separateur: i < _parcours.length - 1,
+              onTap: () => _avancerEtape(_parcours[i]),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _sectionVisite() {
+    if (_radar.isEmpty && _visites.isEmpty) {
+      return const [EtatVideMaquette(message: 'Rien ici')];
+    }
+    return [
+      if (_radar.isNotEmpty)
+        ListeMaquette(
+          bas: 0,
+          enfants: [
+            for (var i = 0; i < _radar.length; i++)
+              _ligneRadar(_radar[i], i < _radar.length - 1),
           ],
         ),
-        body: FutureBuilder<MemberPage>(
-          future: _membresFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry:
-                    () => setState(() {
-                      _membresFuture =
-                          context.read<AppState>().api.getMembers();
-                    }),
-              );
-            }
-            final noms = {
-              for (final m in snapshot.data!.membres) m.id: m.fullName,
-            };
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                  child: SegmentsEsc(
-                    libelles: const ['Parcours', 'Visite', 'Accompagnement'],
-                    index: _onglet,
-                    onChanged: (i) => setState(() => _onglet = i),
-                  ),
+      if (_visites.isNotEmpty) ...[
+        const TitreSectionMaquette(titre: 'Visites'),
+        ListeMaquette(
+          bas: 0,
+          enfants: [
+            for (var i = 0; i < _visites.length; i++)
+              LigneMaquette(
+                debut: MaquetteAvatar(nom: _nom(_visites[i].memberId)),
+                titre: _nom(_visites[i].memberId),
+                sousTitre: [
+                  afficherDate(_visites[i].dateVisite),
+                  _visites[i].typeLabel,
+                  if ((_visites[i].lieu ?? '').trim().isNotEmpty)
+                    _visites[i].lieu!.trim(),
+                  _visites[i].statutLabel,
+                ].join(' · '),
+                separateur: i < _visites.length - 1,
+              ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  Widget _ligneRadar(AlerteRadar a, bool separateur) {
+    final dessous = [
+      'Absent ${a.absencesConsecutives} cultes',
+      if (a.alerte.trim().isNotEmpty) a.alerte.trim(),
+      if (a.dernierePresence != null)
+        'Dernière présence ${afficherDate(a.dernierePresence)}',
+      if ((a.visiteMotif ?? '').trim().isNotEmpty) a.visiteMotif!.trim(),
+    ].join(' · ');
+    return Column(
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              MaquetteAvatar(nom: a.membreNom),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    MaquetteNomUneLigne(
+                      texte: a.membreNom,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    Text(
+                      dessous,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: () async => _refresh(),
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      child: Column(
-                        children: [
-                          if (_onglet == 0) _sectionParcours(noms),
-                          if (_onglet == 1) ...[
-                            _sectionRadar(),
-                            _sectionVisites(noms),
-                          ],
-                          if (_onglet == 2) ...[
-                            _sectionAccompagnements(noms),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton(
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder:
-                                            (_) =>
-                                                const RendezVousAdminScreen(),
-                                      ),
-                                    );
-                                  },
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: PaletteEsc.bleu,
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'Ouvrir les rendez-vous',
-                                        style: TextStyle(fontSize: 14),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 24),
-                        ],
+              ),
+              const SizedBox(width: 12),
+              Semantics(
+                button: true,
+                label: 'Visite, ${a.membreNom}',
+                child: Material(
+                  color: PaletteEsc.bleu,
+                  borderRadius: BorderRadius.circular(999),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap:
+                        () => _createVisite(
+                          List<Member>.of(_membres),
+                          memberIdPrefill: a.memberId,
+                          motifPrefill: a.visiteMotif,
+                          typePrefill: a.visiteType,
+                        ),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: const Text(
+                        'Visite',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.blanc,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            );
-          },
+              ),
+            ],
+          ),
         ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+
+  List<Widget> _sectionAccompagnement() {
+    if (_accompagnements.isEmpty) {
+      return const [EtatVideMaquette(message: 'Rien ici')];
+    }
+    return [
+      ListeMaquette(
+        bas: 0,
+        enfants: [
+          for (var i = 0; i < _accompagnements.length; i++)
+            LigneMaquette(
+              debut: MaquetteAvatar(nom: _nom(_accompagnements[i].memberId)),
+              titre: _nom(_accompagnements[i].memberId),
+              sousTitre: [
+                _accompagnements[i].typeLabel,
+                _accompagnements[i].prioriteLabel,
+                _accompagnements[i].statut == 'en_cours'
+                    ? 'En cours'
+                    : 'Terminé',
+              ].join(' · '),
+              separateur: i < _accompagnements.length - 1,
+              onTap: () => _showAccompagnement(_accompagnements[i]),
+            ),
+        ],
+      ),
+    ];
+  }
+}
+
+/// Aperçu impression Radar. Impression web existante,
+/// limite dite sur mobile, aucun faux succès.
+class _ImpressionRadarScreen extends StatelessWidget {
+  final String titre;
+  final List<(String, String)> lignes;
+
+  const _ImpressionRadarScreen({required this.titre, required this.lignes});
+
+  void _imprimer(BuildContext context) {
+    if (!impressionWebDisponible) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('L’impression est disponible sur le web.'),
+        ),
+      );
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => imprimerPage());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
+        title: Text(titre),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+              children: [
+                if (lignes.isEmpty)
+                  const EtatVideMaquette(message: 'Rien ici')
+                else
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      for (var i = 0; i < lignes.length; i++)
+                        LigneMaquette(
+                          titre: lignes[i].$1,
+                          sousTitre: lignes[i].$2,
+                          separateur: i < lignes.length - 1,
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: () => _imprimer(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const IconeLucide(
+                    nom: 'printer',
+                    taille: 20,
+                    couleur: PaletteEsc.blanc,
+                  ),
+                  label: const Text(
+                    'Imprimer',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
