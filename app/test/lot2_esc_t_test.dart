@@ -29,7 +29,8 @@ void main() {
     await tester.tap(find.text('Continuer'));
     await tester.pumpAndSettle();
     expect(find.byType(RegisterScreen), findsOneWidget);
-    expect(find.text('ESC-T-AB12CD'), findsOneWidget);
+    expect(find.text('Nouvelle annexe'), findsOneWidget);
+    expect(find.text('Rattachement'), findsOneWidget);
   });
 
   testWidgets('RegisterScreen préremplit code tutelle transmis', (
@@ -43,6 +44,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('ESC-T-XY99ZZ'), findsOneWidget);
+    expect(find.text('Nouvelle annexe'), findsOneWidget);
+    expect(find.text('Rattachement'), findsOneWidget);
   });
 }

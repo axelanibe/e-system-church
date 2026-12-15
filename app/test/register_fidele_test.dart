@@ -81,8 +81,8 @@ Future<void> _remplir(
   expect(find.text('Courriel ou téléphone'), findsOneWidget);
   expect(find.text('Mot de passe'), findsOneWidget);
   await tester.enterText(find.byType(TextFormField).at(0), '$prenom $nom');
-  await tester.enterText(find.byType(TextFormField).at(1), contact);
-  await tester.enterText(find.byType(TextFormField).at(2), motDePasse);
+  await tester.enterText(find.byType(TextField).at(1), contact);
+  await tester.enterText(find.byType(TextFormField).at(1), motDePasse);
   await tester.ensureVisible(find.text('Rejoindre'));
   await tester.pump();
   await tester.tap(find.text('Rejoindre'));
@@ -103,7 +103,7 @@ void main() {
         code: 'ESC-F-0001',
         nom: 'Laurent',
         prenom: 'Katia',
-        contact: '07 07 07 07 07',
+        contact: '+225 07 07 07 07 07',
       );
       expect(etat.isLoggedIn, isTrue);
       expect(etat.user?.fullName, 'Katia Laurent');
