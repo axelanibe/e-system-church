@@ -2,33 +2,34 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../state/app_state.dart';
-import '../widgets/common_widgets.dart';
 import '../config/icones_lucide.dart';
-import '../widgets/en_tete_esc.dart';
-import '../widgets/selecteur_indicatif_pays.dart';
+import '../state/app_state.dart';
 import '../utils/organes_eglise.dart';
-import '../widgets/vitrine_esc.dart';
+import '../widgets/common_widgets.dart';
+import 'login_plateforme_screen.dart';
+import 'login_screen.dart';
 import 'register_screen.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 
-/// Inscription membre par code fidèle : « Rejoindre mon église »
-/// (maquette, écran 27). Le code fait foi : aucune validation par
-/// l'administrateur, le matricule est attribué automatiquement, la
-/// fiche membre et la carte sont créées tout de suite. Le code fidèle
-/// (ESC-F-…) désigne une seule église, sans ambiguïté — le code de
-/// tutelle (ESC-…) ne sert qu'aux églises qui se rattachent à une mère.
-/// Champs hors maquette retirés (date de naissance, sexe, département,
-/// fonction) : tous facultatifs côté serveur (`inscriptionMembreSchema`
-/// dans server/src/auth.ts), ils n'entrent que dans le matricule ou
-/// la fiche, jamais dans l'obligation d'inscription.
-/// Un seul contact suffit (e-mail OU téléphone) : le serveur accepte
-/// l'un ou l'autre depuis la migration 050, l'écran découpe le champ
-/// « Téléphone ou e-mail » comme la connexion (indicatif préfixé au
-/// numéro, ignoré pour un e-mail).
+/// Extrait un code ESC d’un texte scanné, code seul ou lien qui le
+/// contient. Null si aucun code lisible.
+String? extraireCodeScanne(String brut) {
+  final m = RegExp(
+    r'ESC-?[FT]?-?[A-Z0-9]{4,}',
+  ).firstMatch(brut.trim().toUpperCase());
+  if (m == null) return null;
+  return normaliserCodeEntree(m.group(0)!);
+}
+
+/// Rejoindre avec un code, maquette exacte. Un seul champ, aucun
+/// rôle à choisir. ESC-F, inscription fidèle. ESC-T, inscription
+/// annexe. ESC seul, code église vérifié au serveur, identité
+/// affichée, Connexion admin. Autre texte, erreur simple, code
+/// gardé pour corriger. Scan QR réel, saisie manuelle gardée.
+/// Bienvenue après inscription, matricule affiché.
 class RegisterFideleScreen extends StatefulWidget {
   const RegisterFideleScreen({super.key, this.invitationCode});
   final String? invitationCode;
@@ -43,49 +44,28 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   final _contactController = TextEditingController();
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
   bool _envoi = false;
+  late final ControleurPaysConnexion _pays;
+  bool _verification = false;
 
-  /// Deux étapes, maquette. Étape 1, le code seul. Étape 2,
-  /// le compte. Une invitation ouvre directement l'étape 2.
+  /// 1 code seul, 2 compte fidèle, 3 code église reconnu,
+  /// 4 bienvenue.
   int _etape = 1;
   String? _erreur;
-  // Indicatif du champ « Téléphone ou e-mail » : Côte d’Ivoire au
-  // départ. L’indicatif est préfixé au numéro, ignoré pour un e-mail,
-  // comme sur la connexion.
-  String _indicatifIso = 'CI';
-  bool _estTelephone = true;
   DateTime? _naissance;
-  bool _anneeVisible = true;
+  bool _masquerAnnee = false;
   Uint8List? _photoBytes;
   String? _photoName;
-
-  @override
-  void dispose() {
-    _nomController.dispose();
-    _contactController.dispose();
-    _codeController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  /// Envoie vraiment l'inscription : nom + prénom combinés (prénom
-  /// d'abord, nom de famille en dernier mot, comme le matricule
-  /// l'attend), contact découpé (e-mail s'il contient @, sinon
-  /// téléphone avec l'indicatif choisi), mot de passe, code fidèle.
-  /// En cas de succès, la session est appliquée par AppState et
-  /// l'accueil membre s'affiche, comme après une connexion. En cas
-  /// d'ApiException, le message du serveur s'affiche.
   Map<String, dynamic>? _invitation;
+  Map<String, dynamic>? _egliseReconnue;
+  String? _matricule;
+  String? _photoAvertissement;
+
   @override
   void initState() {
     super.initState();
-    _contactController.addListener(() {
-      final estTel = estNumeroTelephone(_contactController.text);
-      if (estTel != _estTelephone) {
-        setState(() => _estTelephone = estTel);
-      }
-    });
+    _pays = ControleurPaysConnexion();
+    _pays.charger();
     if (widget.invitationCode != null) _etape = 2;
     final code = widget.invitationCode;
     if (code != null && code.isNotEmpty) {
@@ -97,88 +77,148 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
             if (mounted) setState(() => _invitation = inv);
           })
           .catchError((e) {
-            if (mounted) setState(() => _erreur = messageErreurSimple(e));
+            if (mounted) setState(() => _erreur = messageErreurConnexion(e));
           });
     }
   }
 
-  /// Étape 1 vers étape 2. Le type de code est vérifié ici,
-  /// comme à l'envoi, aucune fonction perdue.
+  @override
+  void dispose() {
+    _nomController.dispose();
+    _contactController.dispose();
+    _codeController.dispose();
+    _passwordController.dispose();
+    _pays.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanner() async {
+    final code = await Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => const _ScanCodeEntree()));
+    if (code == null || !mounted) return;
+    _codeController.text = code;
+    await _continuer();
+  }
+
+  /// Étape 1. Type reconnu ici. Code église vérifié au serveur
+  /// public, identité affichée avant Connexion admin. Code
+  /// fidèle et code tutelle vérifiés par le serveur à l’envoi,
+  /// aucun endpoint public de résolution pour eux.
   Future<void> _continuer() async {
-    if (!_formKey.currentState!.validate()) return;
-    final type = typeCodeEntree(_codeController.text);
-    if (type == TypeCodeEntree.annexe) {
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder:
-            (_) => RegisterScreen(
-              codeTutelleInitial: _codeController.text.trim().toUpperCase(),
-            )));
+    if (_verification) return;
+    final code = normaliserCodeEntree(_codeController.text);
+    _codeController.text = code;
+    if (code.isEmpty) {
+      setState(() => _erreur = 'Écris le code reçu.');
       return;
     }
-    if (type == TypeCodeEntree.eglise) {
-      setState(() => _erreur = 'Code église, utilisez Connexion.');
-      return;
+    final type = typeCodeEntree(code);
+    switch (type) {
+      case TypeCodeEntree.annexe:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => RegisterScreen(codeTutelleInitial: code),
+          ),
+        );
+      case TypeCodeEntree.fidele:
+        setState(() {
+          _erreur = null;
+          _etape = 2;
+        });
+      case TypeCodeEntree.eglise:
+        setState(() {
+          _verification = true;
+          _erreur = null;
+        });
+        try {
+          final donnees = await context.read<AppState>().api.getVisiteurPublic(
+            code,
+          );
+          if (!mounted) return;
+          final eglise = donnees['eglise'];
+          setState(() {
+            _egliseReconnue =
+                eglise is Map
+                    ? Map<String, dynamic>.from(eglise)
+                    : <String, dynamic>{'code': code};
+            _etape = 3;
+          });
+        } catch (_) {
+          if (mounted) {
+            setState(() => _erreur = 'Code inconnu, vérifie le code reçu.');
+          }
+        } finally {
+          if (mounted) setState(() => _verification = false);
+        }
+      case TypeCodeEntree.inconnu:
+        setState(() => _erreur = 'Code inconnu, vérifie le code reçu.');
     }
-    if (type == TypeCodeEntree.inconnu) {
-      setState(() => _erreur = 'Code inconnu.');
-      return;
+  }
+
+  Future<void> _choisirPhoto() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+      final file = result?.files.single;
+      if (file == null) return;
+      if (file.size > 2 * 1024 * 1024) {
+        setState(() => _erreur = 'La photo doit peser 2 Mo au maximum.');
+        return;
+      }
+      if (file.bytes == null) {
+        setState(() => _erreur = 'Impossible de lire cette photo.');
+        return;
+      }
+      setState(() {
+        _photoBytes = file.bytes;
+        _photoName = file.name;
+        _erreur = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _erreur = 'Impossible de choisir cette photo.');
+      }
     }
-    setState(() {
-      _erreur = null;
-      _etape = 2;
-    });
   }
 
   Future<void> _submit() async {
-    final type =
-        widget.invitationCode != null
-            ? TypeCodeEntree.fidele
-            : typeCodeEntree(_codeController.text);
-    if (type == TypeCodeEntree.annexe) {
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder:
-            (_) => RegisterScreen(
-              codeTutelleInitial: _codeController.text.trim().toUpperCase(),
-            )));
-      return;
-    }
-    if (type == TypeCodeEntree.eglise) {
-      setState(() => _erreur = 'Code église, utilisez Connexion.');
-      return;
-    }
-    if (type == TypeCodeEntree.inconnu) {
-      setState(() => _erreur = 'Code inconnu.');
-      return;
+    if (widget.invitationCode == null) {
+      final type = typeCodeEntree(normaliserCodeEntree(_codeController.text));
+      if (type != TypeCodeEntree.fidele) {
+        setState(() => _etape = 1);
+        await _continuer();
+        return;
+      }
     }
     if (!_formKey.currentState!.validate() || _envoi) return;
     setState(() {
       _envoi = true;
       _erreur = null;
+      _photoAvertissement = null;
     });
     try {
       final contact = _contactController.text.trim();
-      final estEmail = contact.contains('@');
-      await context.read<AppState>().registerMembreParCode(
+      final estEmail =
+          modeIdentifiantConnexion(contact) ==
+          ModeIdentifiantConnexion.courriel;
+      final result = await context.read<AppState>().registerMembreParCode(
         nomPrenom: _nomController.text.trim(),
         email: estEmail ? contact : null,
         telephone:
-            estEmail
-                ? null
-                : composerTelephoneAvecIndicatif(
-                  indicatifParIso(_indicatifIso).indicatif,
-                  contact,
-                ),
+            estEmail ? null : identifiantConnexionCompose(_pays.iso, contact),
         password: _passwordController.text,
         codeEglise:
             widget.invitationCode == null
-                ? _codeController.text.trim().toUpperCase()
+                ? normaliserCodeEntree(_codeController.text)
                 : null,
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
-        anneeNaissanceVisible: _anneeVisible,
+        anneeNaissanceVisible: !_masquerAnnee,
       );
+      String? avertissement;
       if (_photoBytes != null && mounted) {
         try {
           await context.read<AppState>().api.televerserMaPhoto(
@@ -186,260 +226,666 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
             filename: _photoName ?? 'photo.jpg',
           );
         } catch (_) {
-          // Inscription réussie, photo à compléter plus tard.
+          avertissement =
+              'Photo non enregistrée. Ajoute-la plus tard dans ton profil.';
         }
       }
+      if (!mounted) return;
+      setState(() {
+        _matricule = result.matricule;
+        _photoAvertissement = avertissement;
+        _etape = 4;
+      });
     } catch (e) {
-      if (mounted) setState(() => _erreur = messageErreurSimple(e));
+      if (mounted) setState(() => _erreur = messageErreurConnexion(e));
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(
+  String get _titre => switch (_etape) {
+    1 => 'Rejoindre avec un code',
+    2 => 'Inscription fidèle',
+    3 => 'Code église',
+    _ => 'Bienvenue',
+  };
+
+  Widget _vueBienvenue() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CarteConnexionMaquette(
+          auth: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(
+                child: CircleAvatar(
+                  radius: 30,
+                  backgroundColor: PaletteEsc.bleuPale,
+                  child: IconeLucide(
+                    nom: 'check',
+                    taille: 30,
+                    couleur: PaletteEsc.bleu,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: CircleAvatar(
+                  radius: 34,
+                  backgroundColor: PaletteEsc.bleuPale,
+                  backgroundImage:
+                      _photoBytes == null ? null : MemoryImage(_photoBytes!),
+                  child:
+                      _photoBytes == null
+                          ? const IconeLucide(
+                            nom: 'user',
+                            taille: 32,
+                            couleur: PaletteEsc.bleu,
+                          )
+                          : null,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _nomController.text.trim(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteEsc.texte,
+                ),
+              ),
+              if (_matricule != null && _matricule!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Matricule $_matricule',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'Compte créé. Ta carte membre est prête.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+              if (_photoAvertissement != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  _photoAvertissement!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.rouge,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        BoutonConnexionMaquette(
+          libelle: 'Ouvrir mon espace',
           onPressed:
-              _etape == 2 && widget.invitationCode == null
-                  ? () => setState(() => _etape = 1)
-                  : null,
+              () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
-        title: Text(
-          _etape == 1 ? 'Rejoindre avec un code' : 'Créer mon compte',
-        ),
+      ],
+    );
+  }
+
+  Widget _bandeauCode() {
+    final invitation = _invitation;
+    final reconnue = _egliseReconnue;
+    final titre =
+        reconnue != null
+            ? '${reconnue['nom'] ?? 'Code église'}'
+            : invitation == null
+            ? 'Code fidèle'
+            : '${invitation['eglise_nom'] ?? 'Code fidèle'}';
+    final sousTitre =
+        reconnue != null
+            ? [
+              reconnue['ville'],
+              reconnue['pays'],
+              reconnue['code'] ?? _codeController.text.trim().toUpperCase(),
+            ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
+            : invitation == null
+            ? _codeController.text.trim().toUpperCase()
+            : '${invitation['nom_groupe'] ?? ''}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.surface,
+        borderRadius: BorderRadius.circular(16),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: PaletteEsc.bleu,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Center(
+              child: IconeLucide(
+                nom: 'church',
+                taille: 22,
+                couleur: PaletteEsc.blanc,
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titre,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                if (sousTitre.trim().isNotEmpty)
                   Text(
-                    _etape == 1
-                        ? 'Étape 1 sur 2. Entrez le code reçu de votre église.'
-                        : 'Étape 2 sur 2. Créez votre compte membre.',
-                    textAlign: TextAlign.center,
+                    sousTitre,
                     style: const TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 15,
+                      fontSize: 12.5,
                       color: PaletteEsc.texteSecondaire,
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  if (_invitation != null) ...[
-                    Text(
-                      '${_invitation!['eglise_nom'] ?? ''} · ${_invitation!['nom_groupe'] ?? ''}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _vueCode() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CarteConnexionMaquette(
+          auth: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Code reçu',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texteSecondaire,
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (_etape == 1 && widget.invitationCode == null)
-                    ChampEsc(
-                      controller: _codeController,
-                      libelle: 'Code reçu',
-                      aide: 'ESC-0000',
-                      capitalisation: TextCapitalization.characters,
-                      formateurs: const [],
-                      action: TextInputAction.next,
-                      alignement: TextAlign.center,
-                      styleSaisie: const TextStyle(
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _codeController,
+                    textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.done,
+                    textAlign: TextAlign.center,
+                    autocorrect: false,
+                    onChanged: (v) {
+                      final maj = v.toUpperCase();
+                      if (maj != v) {
+                        _codeController.value = TextEditingValue(
+                          text: maj,
+                          selection: TextSelection.collapsed(
+                            offset: maj.length,
+                          ),
+                        );
+                      }
+                    },
+                    onFieldSubmitted: (_) => _continuer(),
+                    validator: (v) {
+                      if (v == null || v.trim().length < 4) {
+                        return 'Saisis le code reçu.';
+                      }
+                      return null;
+                    },
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 5,
+                      color: PaletteEsc.texte,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'ESC-0000',
+                      hintStyle: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 4,
-                        color: PaletteEsc.texte,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 5,
+                        color: PaletteEsc.texteSecondaire,
                       ),
-                      validateur: (v) {
-                        if (v == null || v.trim().length < 4) {
-                          return 'Saisis le code reçu.';
-                        }
-                        return null;
-                      },
+                      filled: true,
+                      fillColor: PaletteEsc.blanc,
+                      contentPadding: const EdgeInsets.fromLTRB(20, 16, 10, 16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: PaletteEsc.ligne),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: PaletteEsc.ligne),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: PaletteEsc.bleu,
+                          width: 1.5,
+                        ),
+                      ),
                     ),
-                  if (_etape == 2) ...[
-                    const SizedBox(height: 16),
-                    ChampEsc(
-                      controller: _nomController,
-                      libelle: 'Ton nom',
-                      aide: 'Nom et prénom',
-                      action: TextInputAction.next,
-                      validateur: (v) {
-                        if (v == null || v.trim().length < 2) {
-                          return 'Écris ton nom.';
-                        }
-                        return null;
-                      },
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
+              if (_erreur != null) ErreurConnexionMaquette(message: _erreur!),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        BoutonConnexionMaquette(
+          libelle: _verification ? 'Vérification…' : 'Continuer',
+          onPressed: _verification ? null : _continuer,
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 52,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: PaletteEsc.blanc,
+              foregroundColor: PaletteEsc.bleu,
+              side: const BorderSide(color: PaletteEsc.ligne),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: _verification ? null : _scanner,
+            child: const Text('Scanner le code'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _vueCodeEglise() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CarteConnexionMaquette(
+          auth: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _bandeauCode(),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Code église.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        BoutonConnexionMaquette(
+          libelle: 'Connexion admin',
+          onPressed:
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LoginScreen(formulaireInitial: true),
+                ),
+              ),
+        ),
+      ],
+    );
+  }
+
+  Widget _vueCompte() {
+    final naissance = _naissance;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CarteConnexionMaquette(
+          auth: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _bandeauCode(),
+              ChampTexteConnexion(
+                controller: _nomController,
+                libelle: 'Ton nom',
+                aide: 'Nom et prénom',
+                action: TextInputAction.next,
+                validateur: (v) {
+                  if (v == null || v.trim().length < 2) {
+                    return 'Écris ton nom.';
+                  }
+                  return null;
+                },
+              ),
+              ChampIdentifiantConnexion(
+                controller: _contactController,
+                pays: _pays,
+              ),
+              ChampTexteConnexion(
+                controller: _passwordController,
+                libelle: 'Mot de passe',
+                aide: '8 caractères minimum',
+                masque: true,
+                action: TextInputAction.done,
+                autofill: const [AutofillHints.newPassword],
+                onSubmitted: (_) => _submit(),
+                validateur: (v) {
+                  if (v == null || v.length < 8) {
+                    return '8 caractères minimum.';
+                  }
+                  return null;
+                },
+              ),
+              Material(
+                color: PaletteEsc.surface,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _choisirPhoto,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 64),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    const SizedBox(height: 16),
-                    ChampEsc(
-                      controller: _contactController,
-                      libelle: 'Courriel ou téléphone',
-                      aide: 'Courriel ou +225 07 00 00 00 00',
-                      clavier: TextInputType.text,
-                      action: TextInputAction.next,
-                      prefixe:
-                          _estTelephone
-                              ? SelecteurIndicatifPays(
-                                iso: _indicatifIso,
-                                onChanged:
-                                    (iso) =>
-                                        setState(() => _indicatifIso = iso),
-                              )
-                              : null,
-                      validateur: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'Écris ton courriel ou ton téléphone.';
-                        }
-                        if (v.contains('@')) {
-                          if (!v.contains('.')) return 'E-mail invalide.';
-                        } else {
-                          final chiffres = v.replaceAll(RegExp(r'[^0-9]'), '');
-                          if (chiffres.length < 8) {
-                            return 'Courriel ou numéro incomplet, vérifie doucement.';
-                          }
-                        }
-                        return null;
-                      },
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: const BoxDecoration(
+                            color: PaletteEsc.bleuPale,
+                            shape: BoxShape.circle,
+                          ),
+                          child:
+                              _photoBytes == null
+                                  ? const Center(
+                                    child: IconeLucide(
+                                      nom: 'user',
+                                      taille: 22,
+                                      couleur: PaletteEsc.bleu,
+                                    ),
+                                  )
+                                  : Image.memory(
+                                    _photoBytes!,
+                                    fit: BoxFit.cover,
+                                  ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'Photo de profil',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: PaletteEsc.texte,
+                                ),
+                              ),
+                              Text(
+                                _photoName ?? 'Choisir une image',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12.5,
+                                  color: PaletteEsc.texteSecondaire,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    ChampEsc(
-                      controller: _passwordController,
-                      libelle: 'Mot de passe',
-                      aide: '8 caractères minimum',
-                      masque: _obscurePassword,
-                      action: TextInputAction.done,
-                      onSubmitted: (_) => _submit(),
-                      suffixe: OeilMotDePasseEsc(
-                        masque: _obscurePassword,
-                        onTap:
-                            () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                      ),
-                      validateur: (v) {
-                        if (v == null || v.length < 8) {
-                          return '8 caractères minimum.';
-                        }
-                        return null;
-                      },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Date de naissance',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texteSecondaire,
                     ),
-                    const SizedBox(height: 16),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const IconeLucide(
-                        nom: 'cake',
-                        taille: 22,
-                        couleur: PaletteEsc.bleu,
-                      ),
-                      title: const Text('Date de naissance, facultatif'),
-                      subtitle: Text(
-                        _naissance == null
-                            ? 'Pour les rappels d’anniversaire, âge jamais affiché'
-                            : '${_naissance!.day}/${_naissance!.month}/${_naissance!.year}',
-                      ),
-                      trailing: const IconeLucide(
-                        nom: 'calendar',
-                        taille: 22,
-                        couleur: PaletteEsc.texteSecondaire,
-                      ),
+                  ),
+                  const SizedBox(height: 6),
+                  Material(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
                       onTap: () async {
                         final d = await showDatePicker(
                           context: context,
-                          initialDate: DateTime.now().subtract(
-                            const Duration(days: 365 * 25),
-                          ),
+                          initialDate:
+                              naissance ??
+                              DateTime.now().subtract(
+                                const Duration(days: 365 * 25),
+                              ),
                           firstDate: DateTime(1900),
                           lastDate: DateTime.now(),
                         );
                         if (d != null) setState(() => _naissance = d);
                       },
-                    ),
-                    if (_naissance != null)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Afficher l’année de naissance'),
-                        value: _anneeVisible,
-                        onChanged: (v) => setState(() => _anneeVisible = v),
-                      ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        radius: 22,
-                        backgroundImage:
-                            _photoBytes == null
-                                ? null
-                                : MemoryImage(_photoBytes!),
-                        child:
-                            _photoBytes == null
-                                ? const IconeLucide(
-                                  nom: 'user',
-                                  taille: 22,
-                                  couleur: PaletteEsc.bleu,
-                                )
-                                : null,
-                      ),
-                      title: const Text('Photo de profil, facultatif'),
-                      subtitle: Text(_photoName ?? 'PNG ou JPG, 2 Mo maximum'),
-                      trailing: const IconeLucide(
-                        nom: 'image',
-                        taille: 22,
-                        couleur: PaletteEsc.texteSecondaire,
-                      ),
-                      onTap: () async {
-                        final result = await FilePicker.platform.pickFiles(
-                          type: FileType.image,
-                          withData: true,
-                        );
-                        final file = result?.files.single;
-                        if (file == null || file.bytes == null) return;
-                        if (file.size > 2 * 1024 * 1024) {
-                          setState(
-                            () =>
-                                _erreur =
-                                    'La photo doit peser 2 Mo au maximum.',
-                          );
-                          return;
-                        }
-                        setState(() {
-                          _photoBytes = file.bytes;
-                          _photoName = file.name;
-                        });
-                      },
-                    ),
-                  ],
-                  if (_erreur != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _erreur!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        color: PaletteEsc.rouge,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: PaletteEsc.ligne),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          naissance == null
+                              ? 'Choisir une date'
+                              : '${naissance.day.toString().padLeft(2, '0')}/${naissance.month.toString().padLeft(2, '0')}/${naissance.year}',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            color:
+                                naissance == null
+                                    ? PaletteEsc.texteSecondaire
+                                    : PaletteEsc.texte,
+                          ),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 12),
                 ],
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Masquer l’année',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ),
+                    Switch(
+                      value: _masquerAnnee,
+                      activeTrackColor: PaletteEsc.bleu,
+                      onChanged: (v) => setState(() => _masquerAnnee = v),
+                    ),
+                  ],
+                ),
+              ),
+              if (_erreur != null) ErreurConnexionMaquette(message: _erreur!),
+            ],
           ),
         ),
+        const SizedBox(height: 12),
+        BoutonConnexionMaquette(
+          libelle: _envoi ? 'Création…' : 'Rejoindre',
+          onPressed: _envoi ? null : _submit,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      body: SafeArea(
+        child: Column(
+          children: [
+            BarreRetourConnexion(
+              titre: _titre,
+              onRetour: () {
+                if (_etape == 2 && widget.invitationCode == null) {
+                  setState(() => _etape = 1);
+                } else if (_etape == 3) {
+                  setState(() => _etape = 1);
+                } else if (_etape == 4) {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Form(
+                      key: _formKey,
+                      child: switch (_etape) {
+                        1 => _vueCode(),
+                        3 => _vueCodeEglise(),
+                        4 => _vueBienvenue(),
+                        _ => _vueCompte(),
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      bottomNavigationBar: BoutonPrincipalBas(
-        label: _etape == 1 ? 'Continuer' : (_envoi ? 'Création…' : 'Rejoindre'),
-        onPressed: _envoi ? null : (_etape == 1 ? _continuer : _submit),
+    );
+  }
+}
+
+/// Scan QR du code d'entrée, saisie manuelle toujours gardée.
+class _ScanCodeEntree extends StatefulWidget {
+  const _ScanCodeEntree();
+
+  @override
+  State<_ScanCodeEntree> createState() => _ScanCodeEntreeState();
+}
+
+class _ScanCodeEntreeState extends State<_ScanCodeEntree> {
+  bool _trouve = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const BarreRetourConnexion(titre: 'Scanner le code'),
+            Expanded(
+              child: MobileScanner(
+                onDetect: (capture) {
+                  if (_trouve) return;
+                  for (final code in capture.barcodes) {
+                    final extrait = extraireCodeScanne(code.rawValue ?? '');
+                    if (extrait != null) {
+                      _trouve = true;
+                      Navigator.of(context).pop(extrait);
+                      return;
+                    }
+                  }
+                },
+                errorBuilder:
+                    (context, erreur) => const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Caméra indisponible. Écris le code reçu.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                      ),
+                    ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
