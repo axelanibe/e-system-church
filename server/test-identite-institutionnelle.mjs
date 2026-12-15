@@ -362,16 +362,14 @@ async function main() {
     // --- 6. Héritage : l'annexe voit la mère publiée ------------------------
     const getAnnexeHeritee = await appel('GET', '/identite', tokAnnexe);
     verifier(
-      'GET /identite annexe : hérite de la mère publiée',
+      'GET /identite annexe : valeurs propres, aucune héritage',
       getAnnexeHeritee.statut === 200 &&
-        getAnnexeHeritee.json?.heritee === true &&
+        getAnnexeHeritee.json?.heritee === false &&
         getAnnexeHeritee.json?.est_annexe === true &&
         getAnnexeHeritee.json?.eglise_nom === 'Annexe de Yopougon' &&
-        getAnnexeHeritee.json?.nom_officiel === 'Église Mère Renommée' &&
-        getAnnexeHeritee.json?.sigle === 'EMR' &&
-        getAnnexeHeritee.json?.logo_url === 'https://example.com/logo-mere.png' &&
-        getAnnexeHeritee.json?.couleur_principale === '#1A003F' &&
-        getAnnexeHeritee.json?.adresse === '24 avenue de la Mère' &&
+        getAnnexeHeritee.json?.nom_officiel === 'Annexe de Yopougon' &&
+        getAnnexeHeritee.json?.logo_url === '/logos/annexe-churches.png' &&
+        getAnnexeHeritee.json?.couleur_principale === '#3D0073' &&
         getAnnexeHeritee.json?.devise === 'XOF' &&
         getAnnexeHeritee.json?.statut_mere === 'publié' &&
         getAnnexeHeritee.json?.mere?.id === mereId,
@@ -404,26 +402,23 @@ async function main() {
     // l'état final reste cohérent).
     await appel('PATCH', '/identite', tokMere, { statut: 'publié' });
 
-    // --- 8. Gardes 403 : annexe refusée sur les champs institutionnels -----
+    // --- 8. Même accès mère tutelle : annexe modifie son identité -----
     const patchAnnexeIdentite = await appel('PATCH', '/identite', tokAnnexe, { sigle: 'AX' });
     verifier(
-      'PATCH /identite annexe : 403',
-      patchAnnexeIdentite.statut === 403 &&
-        patchAnnexeIdentite.json?.message === 'Seule l’église mère modifie son identité institutionnelle.',
+      'PATCH /identite annexe : 200',
+      patchAnnexeIdentite.statut === 200,
       patchAnnexeIdentite.texte,
     );
     const patchParamsLogo = await appel('PATCH', '/parametres', tokAnnexe, { logo_url: 'https://example.com/annexe.png' });
     verifier(
-      'PATCH /parametres annexe logo_url : 403 champ hérité',
-      patchParamsLogo.statut === 403 &&
-        patchParamsLogo.json?.message ===
-          'Champ institutionnel hérité de l’église mère : modifiable uniquement par l’église mère.',
+      'PATCH /parametres annexe logo_url : 200',
+      patchParamsLogo.statut === 200,
       patchParamsLogo.texte,
     );
     const patchParamsDevise = await appel('PATCH', '/parametres', tokAnnexe, { devise: 'EUR' });
-    verifier('PATCH /parametres annexe devise : 403', patchParamsDevise.statut === 403, patchParamsDevise.texte);
+    verifier('PATCH /parametres annexe devise : 200', patchParamsDevise.statut === 200, patchParamsDevise.texte);
     const patchParamsFuseau = await appel('PATCH', '/parametres', tokAnnexe, { fuseau_horaire: 'Europe/Paris' });
-    verifier('PATCH /parametres annexe fuseau_horaire : 403', patchParamsFuseau.statut === 403, patchParamsFuseau.texte);
+    verifier('PATCH /parametres annexe fuseau_horaire : 200', patchParamsFuseau.statut === 200, patchParamsFuseau.texte);
     const patchParamsPropre = await appel('PATCH', '/parametres', tokAnnexe, { ville: 'Cocody' });
     verifier(
       'PATCH /parametres annexe ville (champ propre) : 200',
@@ -434,14 +429,14 @@ async function main() {
       couleur_principale: '#123456',
     });
     verifier(
-      'PATCH /eglises/:id/profil annexe couleur_principale : 403 champ hérité',
-      patchProfilCouleur.statut === 403,
+      'PATCH /eglises/:id/profil annexe couleur_principale : 200',
+      patchProfilCouleur.statut === 200,
       patchProfilCouleur.texte,
     );
     const patchProfilLogo = await appel('PATCH', `/eglises/${annexeId}/profil`, tokAnnexe, {
       logo_url: 'https://example.com/annexe.png',
     });
-    verifier('PATCH /eglises/:id/profil annexe logo_url : 403', patchProfilLogo.statut === 403, patchProfilLogo.texte);
+    verifier('PATCH /eglises/:id/profil annexe logo_url : 200', patchProfilLogo.statut === 200, patchProfilLogo.texte);
     const patchProfilPropre = await appel('PATCH', `/eglises/${annexeId}/profil`, tokAnnexe, {
       city: 'Abobo',
     });
@@ -460,8 +455,8 @@ async function main() {
     );
     const postLogoAnnexe = await appel('POST', `/eglises/${annexeId}/logo`, tokAnnexe, {});
     verifier(
-      'POST /eglises/:id/logo annexe : 403 champ hérité',
-      postLogoAnnexe.statut === 403,
+      'POST /eglises/:id/logo annexe sans image : 400, jamais 403 tutelle',
+      postLogoAnnexe.statut === 400,
       postLogoAnnexe.texte,
     );
 

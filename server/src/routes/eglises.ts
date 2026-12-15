@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, generateChurchCode, tirerCodeFideleLibre } from "../auth.js";
-import { dbError, estAnnexe, requireAuth, requireRole } from "../middleware.js";
+import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
 
 /**
@@ -10,7 +10,7 @@ import { seedPostesPrevisibles } from "../postes_previsibles.js";
  * POST /eglises        — l'admin de l'église de la session crée une sous-église
  *                        (il en devient l'admin initial). Réservé aux églises
  *                        mères : une annexe ne peut pas avoir d'annexe (règle
- *                        du 11/11/2026, 403 `annexe_sans_annexe`).
+ *                        mère et tutelle, mêmes droits.
  * GET  /eglises/arbre  — mon arborescence (mon église + descendances), avec les
  *                        effectifs et les demandes de rattachement en attente.
  * POST /eglises/moi/codes/regenerer — régénère le code de tutelle de mon
@@ -73,13 +73,6 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
         });
       }
       const { name, city, phone, email } = parsed.data;
-      // Seule une église mère crée une sous-église.
-      if (await estAnnexe(db, req.session.churchId)) {
-        return reply.code(403).send({
-          error: "annexe_sans_annexe",
-          message: "Une église annexe ne peut pas avoir d'église annexe.",
-        });
-      }
       const client = await db.connect();
       try {
         await client.query("BEGIN");

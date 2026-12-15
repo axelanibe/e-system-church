@@ -318,7 +318,6 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         ),
       ];
     }
-    final estMere = state.church?.isMere ?? true;
     return [
       _EcranCherchable(
         'church',
@@ -326,8 +325,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Présentation et identité de mon église',
         () => const MonEgliseIdentiteScreen(),
       ),
-      if (estMere)
-        _EcranCherchable(
+      _EcranCherchable(
           'network',
           'Mes annexes',
           'Réseau, transferts et rattachements',
@@ -453,10 +451,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Dons en nature reçus',
         () => const DonsNatureScreen(),
       ),
-      if (estMere)
-        _EcranCherchable(
-          'bell',
-          'Alertes du réseau',
+      _EcranCherchable(
+        'bell',
+        'Alertes du réseau',
           'Alertes des annexes',
           () => const AlertesMereScreen(),
         ),

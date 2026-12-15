@@ -102,7 +102,7 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
         ];
       }),
     );
-    if (state.church?.isMere ?? false) {
+    {
       sources.add(
         source(() async {
           final rattachements = await api.getRattachements();

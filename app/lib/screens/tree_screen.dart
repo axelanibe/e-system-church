@@ -201,10 +201,6 @@ class _ArbreReseauState extends State<ArbreReseau> {
         // ce qu'est le réseau. La création d’une annexe passe par
         // le + de l’AppBar de Mes annexes (maquette 6 déc. 2026),
         // le gros bouton pleine largeur a disparu.
-        final reseauVide =
-            result.arbre.totalEglises <= 1 &&
-            result.arbre.children.isEmpty &&
-            result.demandesRattachement.isEmpty;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -228,15 +224,6 @@ class _ArbreReseauState extends State<ArbreReseau> {
                 onRenamed: _refresh,
               ),
             ),
-            if (reseauVide && !result.arbre.isMere) ...[
-              const SizedBox(height: 16),
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Une annexe ne peut pas avoir d’annexe.'),
-                ),
-              ),
-            ],
           ],
         );
       },

@@ -146,7 +146,6 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final estMere = context.watch<AppState>().church?.isMere ?? false;
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
@@ -198,8 +197,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                           );
                         }
                         final abonnement = snapshot.data!;
-                        final vueAnnexe =
-                            widget.vueAnnexe || abonnement.estAnnexe;
+                        final vueAnnexe = widget.vueAnnexe;
                         return SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
                           child: Center(
@@ -231,7 +229,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                         _codePromo.clear();
                                       }),
                                       onRenouveler: _renouveler,
-                                      estMere: estMere,
+                                      estMere: true,
                                       devise: _devise,
                                       tauxFige: _tauxFige,
                                       tauxCharge: _tauxCharge,
