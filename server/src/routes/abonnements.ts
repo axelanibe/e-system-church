@@ -2,11 +2,11 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { LECTURE_SEULE_SQL } from "../lecture_seule.js";
 import {
-  ESSAI_JOURS,
-  GRACE_JOURS,
-  LECTURE_SEULE_SQL,
-} from "../lecture_seule.js";
+  lireReglages,
+  tarifsDepuisReglages,
+} from "../reglages_plateforme.js";
 
 /**
  * Tranche P3 — Mon abonnement : abonnement annuel de l'église mère
@@ -24,9 +24,9 @@ import {
  * celui de son église mère (premier ancêtre).
  */
 
-// Tarifs validés par Axel le 12 novembre 2026, remises déjà incluses.
-const TARIFS: Record<number, number> = { 1: 200000, 3: 540000, 10: 1600000 };
-// Durées d'essai et de grâce : voir lecture_seule.ts (point O).
+// Tarifs, essai et grâce : Réglages Plateforme (migration 068),
+// lus en base à chaque requête, repli sur les valeurs validées
+// par Axel le 12 novembre 2026 si la table ou la ligne manque.
 
 const codePromoSchema = z.object({
   code: z.string().min(1).max(50),
@@ -70,12 +70,14 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
             abonnement: null,
           });
         }
+        const reglages = await lireReglages(db);
+        const tarifs = tarifsDepuisReglages(reglages);
         const { rows } = await db.query(
           `SELECT plan, duree_annees, montant_fcfa, statut,
                   date_debut, date_expiration,
                   ${LECTURE_SEULE_SQL} AS lecture_seule
              FROM abonnements WHERE church_id = $2`,
-          [String(GRACE_JOURS), mere.id],
+          [String(reglages.grace_jours), mere.id],
         );
         const ligne = rows[0] as
           | {
@@ -91,6 +93,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
         return reply.send({
           est_annexe: false,
           eglise_mere_nom: mere.name,
+          tarifs_fcfa: tarifs,
           abonnement: ligne
             ? {
                 plan: ligne.plan,
@@ -99,17 +102,19 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
                 statut: ligne.statut,
                 date_debut: ligne.date_debut,
                 date_expiration: ligne.date_expiration,
-                essai_jours: ESSAI_JOURS,
+                essai_jours: reglages.essai_jours,
+                grace_jours: reglages.grace_jours,
                 lecture_seule: ligne.lecture_seule,
               }
             : {
                 plan: "annuel",
                 duree_annees: 1,
-                montant_fcfa: TARIFS[1],
+                montant_fcfa: tarifs[1],
                 statut: "actif",
                 date_debut: null,
                 date_expiration: null,
-                essai_jours: ESSAI_JOURS,
+                essai_jours: reglages.essai_jours,
+                grace_jours: reglages.grace_jours,
                 lecture_seule: false,
               },
         });
@@ -155,7 +160,8 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
           type_reduction: string;
           valeur: number;
         };
-        const totalAvant = TARIFS[duree_annees];
+        const reglages = await lireReglages(db);
+        const totalAvant = tarifsDepuisReglages(reglages)[duree_annees];
         const totalApres =
           promo.type_reduction === "pourcentage"
             ? Math.round(totalAvant * (1 - Math.min(100, promo.valeur) / 100))
@@ -228,6 +234,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
           `SELECT statut, date_expiration FROM abonnements WHERE church_id = $1`,
           [mere.id],
         );
+        const reglages = await lireReglages(db);
         return reply.send({
           est_annexe: mere.id !== req.session.churchId,
           eglise_mere_nom: mere.name,
@@ -237,7 +244,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
           devise: donatrice[0]?.devise ?? "FCFA",
           statut_mere: abo[0]?.statut ?? null,
           date_expiration_mere: abo[0]?.date_expiration ?? null,
-          tarifs_fcfa: TARIFS,
+          tarifs_fcfa: tarifsDepuisReglages(reglages),
         });
       } catch (e) { return dbError(reply, e); }
     });
@@ -260,7 +267,9 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
           [req.session.churchId],
         );
         const devise = (donatrice[0]?.devise as string | undefined) ?? "FCFA";
-        const montantFcfa = TARIFS[parsed.data.duree_annees];
+        const reglages = await lireReglages(db);
+        const montantFcfa =
+          tarifsDepuisReglages(reglages)[parsed.data.duree_annees];
         const estFcfa = devise.toUpperCase() === "FCFA";
         if (!estFcfa) {
           const { montant_devise, taux_change, taux_source } = parsed.data;
@@ -386,6 +395,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
         if (!mere || mere.id !== req.session.churchId) {
           return reply.code(403).send({ error: "mere_seulement", message: "Seule l'église mère peut annuler son abonnement." });
         }
+        const reglages = await lireReglages(db);
         const { rows } = await db.query(
           `UPDATE abonnements SET statut = 'annule',
                   annulation_demandee_at = now(),
@@ -401,7 +411,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
         return reply.send({
           statut: "annule",
           acces_jusqu_au: fin,
-          grace_jours: GRACE_JOURS,
+          grace_jours: reglages.grace_jours,
           lecture_seule_apres_grace: true,
           donnees_gardees: true,
         });

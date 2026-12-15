@@ -1,0 +1,85 @@
+import type { Pool, PoolClient } from "pg";
+
+/**
+ * Réglages Plateforme réels (migration 068) : offres d'abonnement
+ * en FCFA, durée d'essai gratuit, jours de grâce avant la lecture
+ * seule. Une seule ligne en base (id = 1), modifiée par le
+ * super_admin seulement via PUT /plateforme/reglages.
+ *
+ * Lecture seule ici, aucune écriture : table absente (migration pas
+ * encore appliquée) ou ligne absente, les valeurs par défaut
+ * validées par Axel le 12 novembre 2026 s'appliquent, comme avant.
+ */
+
+export interface ReglagesPlateforme {
+  offre_1_an_fcfa: number;
+  offre_3_ans_fcfa: number;
+  offre_10_ans_fcfa: number;
+  essai_jours: number;
+  grace_jours: number;
+  updated_at: string | Date | null;
+  updated_by: string | null;
+}
+
+/** Valeurs par défaut, repli quand la table ou la ligne manque. */
+export const REGLAGES_PLATEFORME_DEFAUTS: ReglagesPlateforme = {
+  offre_1_an_fcfa: 200000,
+  offre_3_ans_fcfa: 540000,
+  offre_10_ans_fcfa: 1600000,
+  essai_jours: 30,
+  grace_jours: 30,
+  updated_at: null,
+  updated_by: null,
+};
+
+/** Tarifs par durée en années, forme attendue par l'application. */
+export function tarifsDepuisReglages(
+  reglages: ReglagesPlateforme,
+): Record<number, number> {
+  return {
+    1: reglages.offre_1_an_fcfa,
+    3: reglages.offre_3_ans_fcfa,
+    10: reglages.offre_10_ans_fcfa,
+  };
+}
+
+/**
+ * Lit les réglages. `db` peut être le pool ou un client déjà en
+ * transaction (création d'église, prolongation). L'existence de la
+ * table est vérifiée par to_regclass avant la lecture : interroger
+ * une table absente dans une transaction l'avorterait, le repli
+ * doit rester propre. Erreur 42P01 rattrapée aussi, au cas où la
+ * table disparaît entre les deux requêtes. Toute autre erreur
+ * remonte, aucun repli silencieux.
+ */
+export async function lireReglages(
+  db: Pool | PoolClient,
+): Promise<ReglagesPlateforme> {
+  const { rows: tableRows } = await db.query<{ existe: boolean }>(
+    `SELECT to_regclass('reglages_plateforme') IS NOT NULL AS existe`,
+  );
+  if (!tableRows[0]?.existe) return { ...REGLAGES_PLATEFORME_DEFAUTS };
+  try {
+    const { rows } = await db.query<ReglagesPlateforme>(
+      `SELECT offre_1_an_fcfa, offre_3_ans_fcfa, offre_10_ans_fcfa,
+              essai_jours, grace_jours, updated_at, updated_by
+         FROM reglages_plateforme WHERE id = 1`,
+    );
+    const ligne = rows[0];
+    if (!ligne) return { ...REGLAGES_PLATEFORME_DEFAUTS };
+    return {
+      offre_1_an_fcfa: Number(ligne.offre_1_an_fcfa),
+      offre_3_ans_fcfa: Number(ligne.offre_3_ans_fcfa),
+      offre_10_ans_fcfa: Number(ligne.offre_10_ans_fcfa),
+      essai_jours: Number(ligne.essai_jours),
+      grace_jours: Number(ligne.grace_jours),
+      updated_at: ligne.updated_at ?? null,
+      updated_by: ligne.updated_by ?? null,
+    };
+  } catch (e) {
+    if ((e as { code?: string })?.code === "42P01") {
+      return { ...REGLAGES_PLATEFORME_DEFAUTS };
+    }
+    throw e;
+  }
+}

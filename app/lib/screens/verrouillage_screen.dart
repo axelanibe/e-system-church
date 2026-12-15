@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
+import '../maquette/tokens.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
 import '../widgets/logo_app.dart';
@@ -242,11 +244,13 @@ class _EcranVerrouillageState extends State<EcranVerrouillage> {
                             }),
                       )
                     else ...[
-                      SaisieCodePin(
-                        key: ValueKey(_saisie),
-                        actif: !_service.bloque,
-                        onCodeComplet: _codeComplet,
-                      ),
+                      if (_service.methode == MethodeDeverrouillage.code ||
+                          _service.repliCodePin)
+                        SaisieCodePin(
+                          key: ValueKey(_saisie),
+                          actif: !_service.bloque,
+                          onCodeComplet: _codeComplet,
+                        ),
                       if (_biometrieProposee) ...[
                         const SizedBox(height: 16),
                         OutlinedButton(
@@ -533,9 +537,9 @@ class _ReglagesVerrouillageScreenState
         await _service.desactiver();
         if (!mounted) return;
         _revenirAccueil();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Verrouillage de sécurité désactivé.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Sécurité désactivée.')));
       case _ActionApresVerification.changerMethode:
         final methode = _methodeEnAttente;
         if (methode == null) {
@@ -609,9 +613,9 @@ class _ReglagesVerrouillageScreenState
         );
         if (!mounted) return;
         _revenirAccueil();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Verrouillage de sécurité activé.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Sécurité activée.')));
       case _Etape.verifierActuel:
         final resultat = await _service.verifierCode(code);
         if (!mounted) return;
@@ -699,46 +703,6 @@ class _ReglagesVerrouillageScreenState
     await _executerApresVerification();
   }
 
-  Widget _choixMethode(VerrouillageSecurite service) {
-    final biometrie = service.typeBiometrie.methode;
-    return Wrap(
-      spacing: 8,
-      children: [
-        ChoiceChip(
-          label: const Text('Code'),
-          selected: _methodeChoisie == MethodeDeverrouillage.code,
-          onSelected:
-              (_) =>
-                  setState(() => _methodeChoisie = MethodeDeverrouillage.code),
-        ),
-        // Face ID ou Empreinte seulement si l'appareil le rapporte.
-        if (biometrie != null)
-          ChoiceChip(
-            label: Text(biometrie.libelle),
-            selected: _methodeChoisie == biometrie,
-            onSelected: (_) => setState(() => _methodeChoisie = biometrie),
-          ),
-      ],
-    );
-  }
-
-  Widget _choixDelai({
-    required DelaiVerrouillage valeur,
-    required ValueChanged<DelaiVerrouillage> onChoisi,
-  }) {
-    return Wrap(
-      spacing: 8,
-      children: [
-        for (final delai in DelaiVerrouillage.values)
-          ChoiceChip(
-            label: Text(delai.libelle),
-            selected: valeur == delai,
-            onSelected: (_) => onChoisi(delai),
-          ),
-      ],
-    );
-  }
-
   String get _titreEtape => switch (_etape) {
     _Etape.creerCode => 'Créez votre code',
     _Etape.confirmerCode => 'Confirmez votre code',
@@ -752,14 +716,19 @@ class _ReglagesVerrouillageScreenState
   Widget build(BuildContext context) {
     final service = context.watch<VerrouillageSecurite>();
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
-      appBar: const AppBarMaquette(title: Text('Verrouillage de sécurité')),
+      backgroundColor: MaquetteTokens.surface,
+      appBar: AppBarMaquette(
+        title: Text(
+          'Sécurité',
+          style: MaquetteTokens.texte(taille: 18, poids: FontWeight.w700),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: const BoxConstraints(maxWidth: 720),
               child:
                   _etape == _Etape.accueil
                       ? _accueil(service)
@@ -812,147 +781,413 @@ class _ReglagesVerrouillageScreenState
     );
   }
 
-  Widget _accueil(VerrouillageSecurite service) {
-    if (!service.actif) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  // Maquette Sécurité exacte. Carte bleue état réel, lignes
+  // blanches, aucune écriture explicative.
+  Widget _carte(List<Widget> lignes) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
         children: [
-          const Text(
-            'Protégez l’application sur cet appareil. Elle se '
-            'verrouille à l’ouverture et au retour d’arrière-plan, '
-            'après le délai choisi. Le mot de passe du compte reste '
-            'le secours si vous oubliez le code.',
-            style: TextStyle(fontSize: 14, color: PaletteEsc.texte),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Déverrouillage',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          _choixMethode(service),
-          if (service.typeBiometrie == TypeBiometrie.aucune) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'La biométrie n’est pas disponible sur cet appareil '
-              'pour le moment. Le code protège l’application.',
-              style: TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire),
-            ),
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: MaquetteTokens.ligne,
+              ),
+            lignes[i],
           ],
-          const SizedBox(height: 24),
-          const Text(
-            'Verrouiller après',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          _choixDelai(
-            valeur: _delaiChoisi,
-            onChoisi: (delai) => setState(() => _delaiChoisi = delai),
-          ),
-          const SizedBox(height: 32),
-          FilledButton(
-            onPressed:
-                () => setState(() {
-                  _etape = _Etape.creerCode;
-                  _erreur = null;
-                  _saisie++;
-                }),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(220, 48),
-              backgroundColor: PaletteEsc.bleu,
-              foregroundColor: PaletteEsc.blanc,
-            ),
-            child: const Text('Activer'),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _ligne({
+    String? icone,
+    required String titre,
+    required String sousTitre,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    return Material(
+      color: MaquetteTokens.blanc,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              if (icone != null) ...[
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: MaquetteTokens.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: IconeLucide(
+                      nom: icone,
+                      taille: 22,
+                      couleur: MaquetteTokens.bleu,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      titre,
+                      style: MaquetteTokens.texte(
+                        taille: 15.5,
+                        poids: FontWeight.w600,
+                        hauteur: 1.28,
+                      ),
+                    ),
+                    Text(
+                      sousTitre,
+                      style: MaquetteTokens.texte(
+                        taille: 13,
+                        couleur: MaquetteTokens.gris,
+                        hauteur: 1.28,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 12), trailing],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _coche() {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: const BoxDecoration(
+        color: MaquetteTokens.bleu,
+        shape: BoxShape.circle,
+      ),
+      child: const Center(
+        child: IconeLucide(
+          nom: 'check',
+          taille: 17,
+          couleur: MaquetteTokens.blanc,
+        ),
+      ),
+    );
+  }
+
+  Widget _titreSection(String titre) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 9),
+      child: Text(
+        titre,
+        style: MaquetteTokens.texte(taille: 16.5, poids: FontWeight.w700),
+      ),
+    );
+  }
+
+  void _choisirMethode(
+    VerrouillageSecurite service,
+    MethodeDeverrouillage methode,
+  ) {
+    final disponible =
+        methode == MethodeDeverrouillage.code ||
+        service.typeBiometrie.methode == methode;
+    if (!disponible) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Non disponible sur cet appareil.')),
+      );
+      return;
+    }
+    if (!service.actif) {
+      setState(() => _methodeChoisie = methode);
+      return;
+    }
+    if (service.methode == methode) return;
+    _methodeEnAttente = methode;
+    _demanderVerification(_ActionApresVerification.changerMethode);
+  }
+
+  Future<void> _choisirDelai(VerrouillageSecurite service) async {
+    final actuel = service.actif ? service.delai : _delaiChoisi;
+    final choisi = await showModalBottomSheet<DelaiVerrouillage>(
+      context: context,
+      backgroundColor: MaquetteTokens.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Délai de verrouillage',
+                    style: MaquetteTokens.texte(
+                      taille: 20,
+                      poids: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _carte([
+                    for (final delai in DelaiVerrouillage.values)
+                      _ligne(
+                        icone: 'clock',
+                        titre: delai.libelle,
+                        sousTitre: '',
+                        trailing: delai == actuel ? _coche() : null,
+                        onTap: () => Navigator.of(sheetContext).pop(delai),
+                      ),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (choisi == null || !mounted || choisi == actuel) return;
+    if (!service.actif) {
+      setState(() => _delaiChoisi = choisi);
+      return;
+    }
+    _delaiEnAttente = choisi;
+    _demanderVerification(_ActionApresVerification.changerDelai);
+  }
+
+  Widget _accueil(VerrouillageSecurite service) {
+    final methodeAffichee = service.actif ? service.methode : _methodeChoisie;
+    final delaiAffiche = service.actif ? service.delai : _delaiChoisi;
+    final etat =
+        !service.actif
+            ? 'Non activé'
+            : methodeAffichee == MethodeDeverrouillage.code
+            ? 'Code PIN, ${delaiAffiche.libelle}'
+            : '${methodeAffichee.libelle} et code PIN, ${delaiAffiche.libelle}';
+    Widget interrupteur(bool valeur, ValueChanged<bool> onChanged) {
+      return Switch(
+        value: valeur,
+        onChanged: onChanged,
+        activeTrackColor: MaquetteTokens.bleu,
+        activeThumbColor: MaquetteTokens.blanc,
       );
     }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Activé. Déverrouillage par ${service.methode.libelle}, '
-          'verrouillage après ${service.delai.libelle.toLowerCase()}.',
-          style: const TextStyle(fontSize: 14, color: PaletteEsc.texte),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'Déverrouillage',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Code'),
-              selected: service.methode == MethodeDeverrouillage.code,
-              onSelected: (_) {
-                if (service.methode == MethodeDeverrouillage.code) return;
-                _methodeEnAttente = MethodeDeverrouillage.code;
-                _demanderVerification(_ActionApresVerification.changerMethode);
-              },
-            ),
-            if (service.typeBiometrie.methode != null)
-              ChoiceChip(
-                label: Text(service.typeBiometrie.methode!.libelle),
-                selected: service.methode == service.typeBiometrie.methode,
-                onSelected: (_) {
-                  if (service.methode == service.typeBiometrie.methode) {
-                    return;
-                  }
-                  _methodeEnAttente = service.typeBiometrie.methode;
-                  _demanderVerification(
-                    _ActionApresVerification.changerMethode,
-                  );
-                },
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          decoration: BoxDecoration(
+            color: PaletteEsc.bleuProfond,
+            borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: IconeLucide(
+                    nom: 'lock',
+                    taille: 22,
+                    couleur: MaquetteTokens.blanc,
+                  ),
+                ),
               ),
-          ],
-        ),
-        if (service.typeBiometrie == TypeBiometrie.aucune) ...[
-          const SizedBox(height: 8),
-          const Text(
-            'La biométrie n’est pas disponible sur cet appareil '
-            'pour le moment. Le code protège l’application.',
-            style: TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Verrouillage',
+                      style: MaquetteTokens.texte(
+                        taille: 16,
+                        poids: FontWeight.w700,
+                        couleur: MaquetteTokens.blanc,
+                        hauteur: 1.28,
+                      ),
+                    ),
+                    Text(
+                      etat,
+                      style: MaquetteTokens.texte(
+                        taille: 13.5,
+                        couleur: const Color(0xFFD6E4F7),
+                        hauteur: 1.28,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-        const SizedBox(height: 24),
-        const Text(
-          'Verrouiller après',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 8),
-        _choixDelai(
-          valeur: service.delai,
-          onChoisi: (delai) {
-            if (delai == service.delai) return;
-            _delaiEnAttente = delai;
-            _demanderVerification(_ActionApresVerification.changerDelai);
-          },
-        ),
-        const SizedBox(height: 32),
-        OutlinedButton(
-          onPressed:
-              () => _demanderVerification(_ActionApresVerification.changerCode),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(220, 48),
-            foregroundColor: PaletteEsc.bleu,
-            side: const BorderSide(color: PaletteEsc.bleu),
+        _titreSection('Déverrouillage'),
+        _carte([
+          _ligne(
+            icone: 'scan-face',
+            titre: 'Face ID',
+            sousTitre: "Selon l'appareil",
+            trailing:
+                methodeAffichee == MethodeDeverrouillage.faceId
+                    ? _coche()
+                    : null,
+            onTap: () => _choisirMethode(service, MethodeDeverrouillage.faceId),
           ),
-          child: const Text('Changer le code'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed:
-              () => _demanderVerification(_ActionApresVerification.desactiver),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(220, 48),
-            foregroundColor: PaletteEsc.rouge,
-            side: const BorderSide(color: PaletteEsc.rouge),
+          _ligne(
+            icone: 'fingerprint',
+            titre: 'Empreinte digitale',
+            sousTitre: "Selon l'appareil",
+            trailing:
+                methodeAffichee == MethodeDeverrouillage.empreinte
+                    ? _coche()
+                    : null,
+            onTap:
+                () => _choisirMethode(service, MethodeDeverrouillage.empreinte),
           ),
-          child: const Text('Désactiver'),
+          _ligne(
+            icone: 'key',
+            titre: 'Code PIN seulement',
+            sousTitre: 'Sans biométrie',
+            trailing:
+                methodeAffichee == MethodeDeverrouillage.code ? _coche() : null,
+            onTap: () => _choisirMethode(service, MethodeDeverrouillage.code),
+          ),
+        ]),
+        _titreSection('Code PIN'),
+        _carte([
+          _ligne(
+            icone: 'key',
+            titre: 'Code PIN',
+            sousTitre: service.actif ? 'Défini, jamais affiché' : 'Non défini',
+            trailing: Text(
+              'Modifier',
+              style: MaquetteTokens.texte(
+                taille: 14.5,
+                poids: FontWeight.w700,
+                couleur: MaquetteTokens.bleu,
+              ),
+            ),
+            onTap:
+                () =>
+                    service.actif
+                        ? _demanderVerification(
+                          _ActionApresVerification.changerCode,
+                        )
+                        : setState(() {
+                          _etape = _Etape.creerCode;
+                          _erreur = null;
+                          _saisie++;
+                        }),
+          ),
+          _ligne(
+            icone: 'clock',
+            titre: 'Délai de verrouillage',
+            sousTitre: delaiAffiche.libelle,
+            onTap: () => _choisirDelai(service),
+          ),
+        ]),
+        _carte([
+          _ligne(
+            titre: 'Repli sur le code PIN',
+            sousTitre: 'Si Face ID ou empreinte échoue',
+            trailing: interrupteur(
+              service.repliCodePin,
+              (v) => service.definirRepliCodePin(v),
+            ),
+          ),
+        ]),
+        _carte([
+          _ligne(
+            titre: "Masquer dans l'aperçu",
+            sousTitre: 'Contenu caché en multitâche',
+            trailing: interrupteur(
+              service.masquerApercu,
+              (v) => service.definirMasquerApercu(v),
+            ),
+          ),
+        ]),
+        Material(
+          color: MaquetteTokens.blanc,
+          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap:
+                service.actif
+                    ? () {
+                      service.verrouillerMaintenant();
+                      Navigator.of(context).maybePop();
+                    }
+                    : null,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 60),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconeLucide(
+                    nom: 'lock',
+                    taille: 21,
+                    couleur:
+                        service.actif
+                            ? MaquetteTokens.bleu
+                            : MaquetteTokens.gris,
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Verrouiller maintenant',
+                        style: MaquetteTokens.texte(
+                          taille: 15.5,
+                          poids: FontWeight.w700,
+                          couleur:
+                              service.actif
+                                  ? MaquetteTokens.bleu
+                                  : MaquetteTokens.gris,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
+        if (service.actif)
+          TextButton(
+            onPressed:
+                () =>
+                    _demanderVerification(_ActionApresVerification.desactiver),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(220, 48),
+              foregroundColor: PaletteEsc.rouge,
+            ),
+            child: const Text('Désactiver'),
+          ),
       ],
     );
   }

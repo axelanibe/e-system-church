@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, codeFideleDerive, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
 import { creerEssai } from "../lecture_seule.js";
+import { lireReglages } from "../reglages_plateforme.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
 
@@ -25,17 +26,28 @@ import { inviteLink } from "../mailer.js";
  *   (super_admin seulement, jamais soi-même, jamais un super_admin).
  */
 
-/** Droits Plateforme existants. Un seul aujourd'hui (« chiffres ») ; la
- *  liste s'allongera avec les capacités de la Plateforme. */
-export const DROITS_PLATEFORME = ["chiffres"] as const;
+/** Droits Plateforme qu'un aide peut recevoir. Le super_admin les a
+ *  tous, plus « acces » qui ne se délègue pas. */
+export const DROITS_PLATEFORME = [
+  "chiffres",
+  "facturation",
+  "assistance",
+] as const;
 export type DroitPlateforme = (typeof DROITS_PLATEFORME)[number];
 
 export const LIBELLES_DROITS_PLATEFORME: Record<DroitPlateforme, string> = {
   chiffres: "Voir les chiffres globaux",
+  facturation: "Voir la facturation",
+  assistance: "Répondre à l'assistance",
 };
 
 /** Droits effectifs d'un super_admin : tous. */
-export const DROITS_SUPER_ADMIN: string[] = ["chiffres", "acces"];
+export const DROITS_SUPER_ADMIN: string[] = [
+  "chiffres",
+  "facturation",
+  "assistance",
+  "acces",
+];
 
 /** preHandler : exige le droit Plateforme donné. Le super_admin a tous
  *  les droits ; un aide doit l'avoir dans sa ligne `acces_plateforme`. */
@@ -121,6 +133,90 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
         return reply.send({ chiffres });
       } catch (e) {
         return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Réglages Plateforme --------------------------------------------------
+  // Offres, essai et grâce réels (migration 068). Lecture et écriture
+  // super_admin seulement : un aide, même avec tous les droits
+  // délégués, ne change pas les prix. PUT remplace les cinq valeurs,
+  // bornées comme en base, avec journal d'audit.
+  const reglagesSchema = z.object({
+    offre_1_an_fcfa: z.number().int().min(1000).max(100000000),
+    offre_3_ans_fcfa: z.number().int().min(1000).max(100000000),
+    offre_10_ans_fcfa: z.number().int().min(1000).max(100000000),
+    essai_jours: z.number().int().min(0).max(365),
+    grace_jours: z.number().int().min(0).max(365),
+  });
+  app.get(
+    "/plateforme/reglages",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (_req, reply) => {
+      try {
+        const reglages = await lireReglages(db);
+        return reply.send({ reglages });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+  app.put(
+    "/plateforme/reglages",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const parsed = reglagesSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message:
+            "Réglages invalides : offres entre 1 000 et 100 000 000 FCFA, essai et grâce entre 0 et 365 jours.",
+          details: parsed.error.issues.map((i) => i.message),
+        });
+      }
+      const d = parsed.data;
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const avant = await lireReglages(client);
+        const { rows } = await client.query(
+          `INSERT INTO reglages_plateforme
+             (id, offre_1_an_fcfa, offre_3_ans_fcfa, offre_10_ans_fcfa,
+              essai_jours, grace_jours, updated_at, updated_by)
+           VALUES (1, $1, $2, $3, $4, $5, now(), $6)
+           ON CONFLICT (id) DO UPDATE SET
+             offre_1_an_fcfa = EXCLUDED.offre_1_an_fcfa,
+             offre_3_ans_fcfa = EXCLUDED.offre_3_ans_fcfa,
+             offre_10_ans_fcfa = EXCLUDED.offre_10_ans_fcfa,
+             essai_jours = EXCLUDED.essai_jours,
+             grace_jours = EXCLUDED.grace_jours,
+             updated_at = now(),
+             updated_by = EXCLUDED.updated_by
+           RETURNING offre_1_an_fcfa, offre_3_ans_fcfa,
+                     offre_10_ans_fcfa, essai_jours, grace_jours,
+                     updated_at, updated_by`,
+          [
+            d.offre_1_an_fcfa,
+            d.offre_3_ans_fcfa,
+            d.offre_10_ans_fcfa,
+            d.essai_jours,
+            d.grace_jours,
+            req.session.userId,
+          ],
+        );
+        await auditLog(client, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "plateforme.reglages_modifies",
+          details: { avant, apres: rows[0] },
+        });
+        await client.query("COMMIT");
+        return reply.send({ reglages: rows[0] });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally {
+        client.release();
       }
     },
   );
@@ -480,14 +576,15 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
             [id, parsed.data.statut]);
         }
         if (parsed.data.prolonger_jours) {
+          const reglages = await lireReglages(client);
           await client.query(
             `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
-             VALUES ($1,'annuel',1,200000,'actif',CURRENT_DATE,CURRENT_DATE + $2::integer)
+             VALUES ($1,'annuel',1,$3,'actif',CURRENT_DATE,CURRENT_DATE + $2::integer)
              ON CONFLICT (church_id) DO UPDATE SET
                statut = CASE WHEN abonnements.statut IN ('expire', 'grace') THEN 'actif' ELSE abonnements.statut END,
                date_expiration = GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE) + $2::integer,
                updated_at = now()`,
-            [id, parsed.data.prolonger_jours]);
+            [id, parsed.data.prolonger_jours, reglages.offre_1_an_fcfa]);
         }
         await auditLog(client, {
           churchId: req.session.churchId,
@@ -514,7 +611,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     });
 
   app.get("/plateforme/support",
-    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    { preHandler: [requireAuth(db), requireRole("super_admin", "aide_plateforme"), exigerDroitPlateforme(db, "assistance")] },
     async (_req, reply) => {
       try {
         const { rows } = await db.query(
@@ -535,7 +632,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     reponse: z.string().trim().min(2).max(4000),
   });
   app.post("/plateforme/support/:id/reponse",
-    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    { preHandler: [requireAuth(db), requireRole("super_admin", "aide_plateforme"), exigerDroitPlateforme(db, "assistance")] },
     async (req, reply) => {
       const parsed = reponseSupportSchema.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Réponse requise." });
@@ -607,7 +704,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       } catch (e) { return dbError(reply, e); }
     });
   app.get("/plateforme/factures",
-    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    { preHandler: [requireAuth(db), requireRole("super_admin", "aide_plateforme"), exigerDroitPlateforme(db, "facturation")] },
     async (_req, reply) => {
       try {
         const { rows } = await db.query(

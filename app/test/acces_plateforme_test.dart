@@ -29,7 +29,7 @@ void main() {
       'cree_le': null,
     });
     expect(acces.estSuperAdmin, isTrue);
-    expect(acces.roleLabel, 'Admin plateforme');
+    expect(acces.roleLabel, 'Super admin');
     expect(acces.creeLe, isNull);
   });
 
@@ -51,11 +51,7 @@ void main() {
 
   test('AccesPlateformeCree.fromJson lit un membre existant sans lien', () {
     final cree = AccesPlateformeCree.fromJson({
-      'user': {
-        'id': 'u3',
-        'email': 'admin@exemple.ci',
-        'full_name': 'Admin',
-      },
+      'user': {'id': 'u3', 'email': 'admin@exemple.ci', 'full_name': 'Admin'},
       'deja_membre': true,
     });
     expect(cree.dejaMembre, isTrue);
