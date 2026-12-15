@@ -137,7 +137,7 @@ void main() {
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 11, reason: '$titres');
+    expect(titres.length, 12, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',
@@ -166,7 +166,7 @@ void main() {
       hauteur: 3000,
     );
     final titres = _titresMenu(tester);
-    // Menu fidèle actuel, trois groupes, dix neuf entrées uniques.
+    // Menu fidèle actuel, trois groupes, vingt entrées uniques.
     expect(titres, [
       'École biblique',
       'Mes camps',
@@ -175,6 +175,7 @@ void main() {
       'Témoignages',
       'Prière',
       'Chaîne de prière',
+      'Ma cellule',
       'Mon église',
       'Quiz biblique',
       'Notes de prédication',
@@ -185,7 +186,7 @@ void main() {
       'Offrir l’abonnement',
       'Mes attestations',
       'Assistant',
-      'Réglages',
+      'Paramètres',
       'Se déconnecter',
     ], reason: '$titres');
     for (final absent in [

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import 'composants.dart';
 
 /// Filtre qui se déroule, composant neuf de la maquette exacte.
 ///
@@ -15,8 +16,13 @@ import '../config/icones_lucide.dart';
 class OptionFiltreMaquette<T> {
   final T valeur;
   final String libelle;
+  final int badge;
 
-  const OptionFiltreMaquette({required this.valeur, required this.libelle});
+  const OptionFiltreMaquette({
+    required this.valeur,
+    required this.libelle,
+    this.badge = 0,
+  });
 }
 
 /// Description d'un filtre, utilisée seule ou en paire.
@@ -913,6 +919,13 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
                                 ),
                               ),
                             ),
+                            if (option.badge > 0) ...[
+                              MaquettePastille(
+                                valeur: option.badge,
+                                bordure: false,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                             if (choisie)
                               const IconeLucide(
                                 nom: 'check',

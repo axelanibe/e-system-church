@@ -62,10 +62,10 @@ Future<void> _pomper(WidgetTester tester, Widget ecran) async {
 }
 
 void main() {
-  group('Réglages T5b, 4 onglets', () {
+  group('Paramètres T5b, 4 onglets', () {
     testWidgets('Les 4 onglets et la Sécurité par défaut', (tester) async {
       await _pomper(tester, const SettingsScreen());
-      for (final onglet in ['Sécurité', 'Église', 'Clés API', 'Rôles']) {
+      for (final onglet in ['Sécurité', 'Église', 'Clés API', 'Rôles et responsables']) {
         expect(find.text(onglet), findsOneWidget);
       }
       expect(find.text('Double authentification'), findsOneWidget);
@@ -125,14 +125,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Rôles : rôles, application, version', (tester) async {
+    testWidgets('Onglet Rôles et responsables : rôles, application, version', (tester) async {
       await _pomper(tester, const SettingsScreen());
       // Segments maquette en deux rangées : « Rôles » est visible
       // directement, sans défilement de barre.
-      await tester.tap(find.text('Rôles'));
+      await tester.tap(find.text('Rôles et responsables'));
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(find.text('Rôles'), findsNWidgets(2));
+      expect(find.text('Rôles et responsables'), findsNWidgets(2));
       expect(find.text('Application'), findsOneWidget);
       expect(find.text('Langue et données'), findsOneWidget);
       expect(tester.takeException(), isNull);

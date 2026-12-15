@@ -2506,6 +2506,47 @@ class FauxApiService implements ApiService {
     return MaCarte(member: membre, church: _church);
   }
 
+  @override
+  Future<MaCellule> getMaCellule() async {
+    await _latence();
+    _requireAuth();
+    final membre = _findMember('demo-m-001');
+    final affectations =
+        membre == null
+            ? const <MembreCellule>[]
+            : _membreCellules.where((a) => a.memberId == membre.id).toList();
+    Cellule? cellule;
+    if (affectations.isNotEmpty) {
+      cellule =
+          _visible(
+            _data.cellules,
+            (e) => e.id,
+          ).where((c) => c.id == affectations.first.celluleId).firstOrNull;
+    }
+    cellule ??=
+        _visible(_data.cellules, (e) => e.id)
+            .where(
+              (c) =>
+                  membre?.cellGroup != null &&
+                  (c.nom == membre!.cellGroup ||
+                      c.quartier == membre.cellGroup),
+            )
+            .firstOrNull;
+    if (cellule == null) {
+      return MaCellule(cellGroup: membre?.cellGroup);
+    }
+    final responsable =
+        cellule.responsableMemberId == null
+            ? null
+            : _findMember(cellule.responsableMemberId!)?.fullName;
+    return MaCellule(
+      cellule: cellule,
+      responsableNom: responsable,
+      membres: _membreCellules.where((a) => a.celluleId == cellule!.id).length,
+      cellGroup: membre?.cellGroup,
+    );
+  }
+
   // -- Églises et arborescence ----------------------------------------------
 
   ChurchNode _nodeOf(Church eglise) {
@@ -3101,6 +3142,57 @@ class FauxApiService implements ApiService {
   // -- Membres ---------------------------------------------------------------
 
   @override
+  @override
+  Future<TransfertMembre?> getMonTransfert() async {
+    await _latence();
+    _requireAuth();
+    final membre = _findMember('demo-m-001');
+    if (membre == null) return null;
+    final miens =
+        _data.transferts.where((t) => t.membreId == membre.id).toList()
+          ..sort((a, b) {
+            final pa = a.status == 'en_attente' ? 0 : 1;
+            final pb = b.status == 'en_attente' ? 0 : 1;
+            if (pa != pb) return pa.compareTo(pb);
+            return (b.createdAt ?? DateTime(2000)).compareTo(
+              a.createdAt ?? DateTime(2000),
+            );
+          });
+    return miens.firstOrNull;
+  }
+
+  @override
+  Future<TransfertMembre> demanderMonTransfert({
+    required String destinationCode,
+    String? motif,
+  }) async {
+    final membre = _findMember('demo-m-001');
+    if (membre == null) {
+      throw const ApiException('Aucune fiche membre liée (démo).');
+    }
+    if (_data.transferts.any(
+      (t) => t.membreId == membre.id && t.status == 'en_attente',
+    )) {
+      throw const ApiException('Une demande est déjà en attente (démo).');
+    }
+    return requestTransfert(
+      matricule: membre.matricule,
+      destinationCode: destinationCode,
+      motif: motif,
+    );
+  }
+
+  @override
+  Future<void> annulerMonTransfert(String id) async {
+    final membre = _findMember('demo-m-001');
+    final transfert = _data.transferts.where((t) => t.id == id).firstOrNull;
+    if (membre == null || transfert?.membreId != membre.id) {
+      throw const ApiException('Demande introuvable (démo).');
+    }
+    await annulerTransfert(id);
+  }
+
+  @override
   Future<MemberPage> getMembers({
     String? q,
     String? department,
@@ -3435,6 +3527,30 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<Famille> updateFamille(
+    String id, {
+    required String nom,
+    String? chefFamilleId,
+    bool effacerChef = false,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _data.familles.indexWhere((e) => e.id == id);
+    if (index == -1) throw const ApiException('Famille introuvable (démo).');
+    final ancien = _data.familles[index];
+    final maj = Famille(
+      id: ancien.id,
+      nom: nom,
+      chefFamilleId: effacerChef ? null : chefFamilleId ?? ancien.chefFamilleId,
+      adresse: ancien.adresse,
+      telephone: ancien.telephone,
+      createdAt: ancien.createdAt,
+    );
+    _data.familles[index] = maj;
+    return maj;
+  }
+
+  @override
   Future<List<MembreStatut>> getMembreStatuts(String memberId) async {
     await _latence();
     _requireAuth();
@@ -3617,6 +3733,8 @@ class FauxApiService implements ApiService {
   Future<Departement> updateDepartement(
     String id, {
     required String nom,
+    String? responsableMemberId,
+    bool effacerResponsable = false,
   }) async {
     await _latence();
     _requireAuth();
@@ -3629,7 +3747,10 @@ class FauxApiService implements ApiService {
       id: ancien.id,
       nom: nom,
       description: ancien.description,
-      responsableMemberId: ancien.responsableMemberId,
+      responsableMemberId:
+          effacerResponsable
+              ? null
+              : responsableMemberId ?? ancien.responsableMemberId,
       createdAt: ancien.createdAt,
     );
     _data.departements[index] = maj;
@@ -3741,6 +3862,34 @@ class FauxApiService implements ApiService {
     _requireAuth();
     _data.cellules.removeWhere((e) => e.id == id);
     _itemChurch.remove(id);
+  }
+
+  @override
+  Future<Cellule> updateCellule(
+    String id, {
+    required String nom,
+    String? responsableMemberId,
+    bool effacerResponsable = false,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final index = _data.cellules.indexWhere((e) => e.id == id);
+    if (index == -1) throw const ApiException('Cellule introuvable (démo).');
+    final ancien = _data.cellules[index];
+    final maj = Cellule(
+      id: ancien.id,
+      nom: nom,
+      quartier: ancien.quartier,
+      responsableMemberId:
+          effacerResponsable
+              ? null
+              : responsableMemberId ?? ancien.responsableMemberId,
+      jourReunion: ancien.jourReunion,
+      heureReunion: ancien.heureReunion,
+      createdAt: ancien.createdAt,
+    );
+    _data.cellules[index] = maj;
+    return maj;
   }
 
   @override
@@ -8559,6 +8708,29 @@ class FauxApiService implements ApiService {
       nombreContributions: contributions,
       totalContributionsFcfa: total,
       depensesFcfa: _data.depenses.fold<int>(0, (s, d) => s + d.montantFcfa),
+      eglisesClientes:
+          eglisesPlateformeTest.isEmpty ? meres : eglisesPlateformeTest.length,
+      essaisEnCours:
+          eglisesPlateformeTest
+              .where((e) => e['abonnement_statut'] == 'essai')
+              .length,
+      abonnementsActifs:
+          eglisesPlateformeTest
+              .where((e) => e['abonnement_statut'] == 'actif')
+              .length,
+      revenus12MoisFcfa: facturesPlateforme
+          .where((f) => f['statut'] == 'payee')
+          .fold<int>(
+            0,
+            (somme, f) => somme + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
+          ),
+      assistanceOuvertes:
+          supportPlateformeTest.where((d) => d['statut'] == 'ouverte').length,
+      expirationsProches:
+          eglisesPlateformeTest.where((e) {
+            final jours = (e['jours_restants'] as num?)?.toInt();
+            return jours != null && jours <= 30;
+          }).length,
     );
   }
 

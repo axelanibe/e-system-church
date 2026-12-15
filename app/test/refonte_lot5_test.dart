@@ -384,7 +384,7 @@ void main() {
         'Patrimoine',
         'Prière',
         'Assistant',
-        'Réglages',
+        'Paramètres',
         'Mon abonnement',
       ]) {
         expect(titres, contains(attendu));
@@ -486,11 +486,12 @@ void main() {
         'École biblique',
         'Prière',
         'Chaîne de prière',
+        'Ma cellule',
         'Quiz biblique',
         'Ma carte',
         'Mes cotisations',
         'Assistant',
-        'Réglages',
+        'Paramètres',
         'Se déconnecter',
       ]) {
         expect(titres, contains(attendu));
@@ -516,7 +517,7 @@ void main() {
       ]) {
         expect(titres, isNot(contains(absent)));
       }
-      expect(titres.length, 19, reason: '$titres');
+      expect(titres.length, 20, reason: '$titres');
       expect(find.text('2'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);

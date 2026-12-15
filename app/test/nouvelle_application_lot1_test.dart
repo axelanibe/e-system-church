@@ -183,7 +183,7 @@ void main() {
     );
     expect(find.text('Compte'), findsOneWidget);
     expect(find.text('Assistant'), findsOneWidget);
-    expect(find.text('Réglages'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
     expect(find.text('Raccourcis'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);

@@ -152,7 +152,7 @@ void main() {
       for (final entree in [
         'École biblique',
         'Assistant',
-        'Réglages',
+        'Paramètres',
         'Se déconnecter',
       ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);

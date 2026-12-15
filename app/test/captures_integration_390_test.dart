@@ -1031,7 +1031,7 @@ void main() {
     ('plateforme_eglises_390', 'onglet-Églises'),
     ('plateforme_codes_promo_390', 'onglet-Codes promo'),
     ('plateforme_factures_390', 'onglet-Factures'),
-    ('plateforme_support_390', 'onglet-Support'),
+    ('plateforme_assistance_390', 'onglet-Assistance'),
     ('plateforme_menu_390', 'onglet-Menu'),
   ]) {
     testWidgets('capture ${entree.$1}', (tester) async {

@@ -7,6 +7,7 @@ import '../screens/abonnement_screen.dart';
 import '../screens/annexes_screen.dart';
 import '../screens/assistant_fidele_screen.dart';
 import '../screens/calendrier_annuel_screen.dart';
+import '../screens/compte_lot7_screens.dart';
 import '../screens/mon_eglise_identite_screen.dart';
 import '../screens/patrimoine_screen.dart';
 import '../screens/prieres_screen.dart';
@@ -192,6 +193,15 @@ class MaquetteMenu extends StatelessWidget {
           icone: 'wallet',
           titre: 'Compte',
           lignes: [
+            MaquetteLigneMenu(
+              icone: 'user',
+              titre: state.user?.fullName ?? 'Mon nom',
+              onTap: () {
+                final user = state.user;
+                if (user == null) return;
+                _ouvrir(context, ModifierProfilScreen(user: user));
+              },
+            ),
             _ligne(
               context,
               'credit-card',
@@ -205,7 +215,7 @@ class MaquetteMenu extends StatelessWidget {
               'Assistant',
               const AssistantFideleScreen(),
             ),
-            _ligne(context, 'settings', 'Réglages', const SettingsScreen()),
+            _ligne(context, 'settings', 'Paramètres', const SettingsScreen()),
           ],
         ),
       ],

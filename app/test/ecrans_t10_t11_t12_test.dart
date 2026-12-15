@@ -200,11 +200,11 @@ void main() {
   });
 
   group('T11 confiance', () {
-    testWidgets('Réglages : les 3 cartes Confiance', (tester) async {
+    testWidgets('Paramètres : les 3 cartes Confiance', (tester) async {
       await _testerEcran(
         tester,
         const SettingsScreen(),
-        titre: 'Réglages',
+        titre: 'Paramètres',
         attendus: [
           'Double authentification',
           'Journal d’audit',

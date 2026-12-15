@@ -497,6 +497,30 @@ class VerrouillageSecurite extends ChangeNotifier {
   /// Tentative biométrique, seulement si la méthode choisie est
   /// biométrique et réellement disponible. Faux sinon, l'écran
   /// retombe alors sur le code.
+  /// Essai biométrique avant activation ou changement de méthode.
+  /// Aucune méthode biométrique retenue sans confirmation réelle.
+  Future<bool> confirmerBiometrie(MethodeDeverrouillage methode) async {
+    if (methode == MethodeDeverrouillage.code) return true;
+    if (_typeBiometrie.methode != methode) return false;
+    return _biometrie.authentifier(
+      'Confirmez ${methode.libelle} pour e-System Church',
+    );
+  }
+
+  /// Secours mot de passe compte réussi. Compteur code remis à zéro.
+  Future<void> reinitialiserEchecsApresSecours() async {
+    if (!_actif) return;
+    final config = await _lireConfig();
+    config['echecs'] = 0;
+    config['blocages'] = 0;
+    config['bloque_jusqua'] = null;
+    await _ecrireConfig(config);
+    _echecsConsecutifs = 0;
+    _blocages = 0;
+    _bloqueJusqua = null;
+    notifyListeners();
+  }
+
   Future<bool> tenterBiometrie() async {
     if (_methode == MethodeDeverrouillage.code) return false;
     if (_typeBiometrie.methode != _methode) return false;

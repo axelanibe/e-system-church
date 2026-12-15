@@ -10,7 +10,9 @@ import 'assistant_fidele_screen.dart';
 import 'carte_fidele_screen.dart';
 import 'chaine_priere_screen.dart';
 import 'cotisations_screen.dart';
+import 'compte_lot7_screens.dart';
 import 'journal_screen.dart';
+import 'ma_cellule_transfert_screen.dart';
 import 'mon_eglise_screen.dart';
 import 'notes_predication_screen.dart';
 import 'prieres_screen.dart';
@@ -51,8 +53,8 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
         .catchError((_) => null);
   }
 
-  void _ouvrir(Widget ecran) {
-    Navigator.of(context).push(
+  Future<void> _ouvrir(Widget ecran) {
+    return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder:
             (_) => Theme(
@@ -77,6 +79,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     required String? matricule,
     required String? code,
     required String? nomEglise,
+    required VoidCallback? onNom,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -93,12 +96,27 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MaquetteNomUneLigne(
-                      texte: nom,
-                      style: MaquetteTokens.texte(
-                        taille: 15,
-                        poids: FontWeight.w700,
-                        couleur: MaquetteTokens.blanc,
+                    Semantics(
+                      button: onNom != null,
+                      label: nom,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: onNom,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            alignment: Alignment.centerLeft,
+                            child: MaquetteNomUneLigne(
+                              texte: nom,
+                              style: MaquetteTokens.texte(
+                                taille: 15,
+                                poids: FontWeight.w700,
+                                couleur: MaquetteTokens.blanc,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     if (nomEglise != null && nomEglise.isNotEmpty) ...[
@@ -172,6 +190,19 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   matricule: matricule,
                   code: profil?.church.code ?? state.church?.code,
                   nomEglise: profil?.church.name ?? state.church?.name,
+                  onNom:
+                      profil == null
+                          ? null
+                          : () async {
+                            await _ouvrir(
+                              ModifierProfilScreen(user: profil.user),
+                            );
+                            if (!mounted) return;
+                            setState(() {
+                              _profilFuture =
+                                  context.read<AppState>().api.getMoi();
+                            });
+                          },
                 ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -209,6 +240,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       'users-round',
                       'Chaîne de prière',
                       const ChainePriereScreen(),
+                    ),
+                    _ligne(
+                      'users-round',
+                      'Ma cellule',
+                      const MaCelluleScreen(),
                     ),
                     _ligne('church', 'Mon église', const MonEgliseScreen()),
                   ],
@@ -262,7 +298,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                     ),
                     _ligne(
                       'settings',
-                      'Réglages',
+                      'Paramètres',
                       const ParametresFideleScreen(),
                     ),
                     MaquetteLigneMenu(

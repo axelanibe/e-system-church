@@ -201,6 +201,10 @@ class AppState extends ChangeNotifier {
   /// faire échouer la connexion : hors ligne, rôle sans abonnement ou
   /// route indisponible laissent simplement la lecture seule à faux.
   Future<void> _chargerAbonnement() async {
+    if (_role != 'admin_eglise') {
+      _abonnement = null;
+      return;
+    }
     try {
       _abonnement = await api.getMonAbonnement();
     } catch (_) {
@@ -219,7 +223,7 @@ class AppState extends ChangeNotifier {
       required String password,
       bool plateforme = false,
       String? code2fa}) async {
-    final result = await _api.login(
+    final result = await api.login(
       identifiant: identifiant,
       password: password,
       plateforme: plateforme,

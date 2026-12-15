@@ -1,26 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/composants.dart';
+import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../services/preferences_locales.dart';
 import '../services/verrouillage_securite.dart';
-import '../services/t12_strings.dart';
 import '../state/app_state.dart';
+import '../widgets/cartes_paiement_section.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/vitrine_esc.dart';
-import 'verrouillage_screen.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
-import 'langue_donnees_screen.dart';
-import '../maquette/bouton_flottant_maquette.dart';
-import '../widgets/cartes_paiement_section.dart';
 import 'fonctions_replacees_screen.dart';
+import 'langue_donnees_screen.dart';
+import 'verrouillage_screen.dart';
 
-/// Paramètres du fidèle : profil modifiable réel (nom, e-mail,
-/// téléphone, lot 7), langue, taille du texte, mot de passe,
-/// utilisateurs bloqués, suppression du compte, aide. La photo
-/// reste non modifiable, aucun stockage durable côté serveur.
+/// Paramètres fidèle. Six entrées seulement.
+/// Sécurité et rôles rangés ici. Correction membre par le nom.
 class ParametresFideleScreen extends StatefulWidget {
   const ParametresFideleScreen({super.key});
 
@@ -37,40 +35,32 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
     _future = context.read<AppState>().api.getMoi();
   }
 
-  Future<void> _changerMotDePasse() async {
-    await showChangePasswordDialog(context);
+  void _ouvrir(Widget ecran) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
   }
 
-  void _aide(FideleProfil profil) {
-    final eglise = profil.church;
-    showDialog<void>(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: const Text('Aide'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Votre église : ${eglise.name}'),
-                if (eglise.city != null && eglise.city!.isNotEmpty)
-                  Text('Ville : ${eglise.city}'),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Fermer'),
-              ),
-            ],
-          ),
-    );
+  String _roleLisible(String role) {
+    return switch (role) {
+      'admin_eglise' => 'Admin église',
+      'tresorier' => 'Trésorier',
+      'responsable_culte' => 'Responsable de culte',
+      'membre' => 'Membre',
+      _ => role,
+    };
   }
 
   @override
   Widget build(BuildContext context) {
+    final preferences = context.watch<PreferencesLocales>();
+    final verrouillage = context.watch<VerrouillageSecurite?>();
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Réglages')),
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Paramètres'),
+      ),
       body: FutureBuilder<FideleProfil>(
         future: _future,
         builder: (context, snapshot) {
@@ -87,192 +77,260 @@ class _ParametresFideleScreenState extends State<ParametresFideleScreen> {
             );
           }
           final profil = snapshot.data!;
-          final eglise = profil.church;
-          final preferences = context.watch<PreferencesLocales>();
           return ListView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
             children: [
-              const TitreListeEsc(titre: 'Réglages'),
-              const TitreSectionEsc(titre: 'Mon profil'),
-              LignePlateEsc(
-                icone: 'user',
-                titre: profil.user.fullName,
-                sousTitre: profil.user.email,
-              ),
-              if (profil.user.phone != null)
-                LignePlateEsc(
-                  icone: 'phone',
-                  titre: profil.user.phone!,
-                  sousTitre: 'Téléphone',
-                ),
-              if (profil.matricule != null)
-                LignePlateEsc(
-                  icone: 'id-card',
-                  titre: 'Matricule : ${profil.matricule}',
-                ),
-              LignePlateEsc(
-                icone: 'church',
-                titre: eglise.name,
-                sousTitre:
-                    eglise.city == null || eglise.city!.isEmpty
-                        ? null
-                        : eglise.city,
-              ),
-              LignePlateEsc(
-                icone: 'pencil',
-                titre: 'Modifier mon profil',
-                sousTitre: 'Nom, e-mail et téléphone',
-                separateur: false,
-                onTap: () async {
-                  final change = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute<bool>(
-                      builder: (_) => ModifierProfilScreen(user: profil.user),
-                    ),
-                  );
-                  if (change == true && mounted) {
-                    setState(() {
-                      _future = context.read<AppState>().api.getMoi();
-                    });
-                  }
-                },
-              ),
-              const TitreSectionEsc(titre: 'Paiement et carte'),
-              LignePlateEsc(
-                icone: 'credit-card',
-                titre: 'Carte de paiement',
-                sousTitre: 'Quatre derniers chiffres seulement',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder:
-                          (_) => const Scaffold(
-                            appBar: AppBarMaquette(
-                              title: Text('Carte de paiement'),
-                            ),
-                            body: SingleChildScrollView(
-                              padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                              child: CartesPaiementSection(),
-                            ),
+              const MaquetteTitreEcran(titre: 'Paramètres'),
+              MaquetteGroupeMenu(
+                icone: 'settings',
+                titre: 'Compte',
+                lignes: [
+                  MaquetteLigneMenu(
+                    icone: 'shield',
+                    titre: 'Sécurité',
+                    etiquette:
+                        (verrouillage?.actif ?? false) ? 'Activé' : 'Désactivé',
+                    onTap: () => _ouvrir(const _SecuriteFideleScreen()),
+                  ),
+                  MaquetteLigneMenu(
+                    icone: 'users-round',
+                    titre: 'Rôles et responsables',
+                    etiquette: _roleLisible(profil.role),
+                    onTap:
+                        () => _ouvrir(
+                          _RolesFideleScreen(
+                            role: _roleLisible(profil.role),
+                            matricule: profil.matricule,
+                            eglise: profil.church.name,
                           ),
-                    ),
-                  );
-                },
-              ),
-              LignePlateEsc(
-                icone: 'wallet',
-                titre: 'Carte portefeuille',
-                sousTitre: 'Ma carte dans le portefeuille',
-                separateur: false,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const CartePortefeuilleScreen(),
-                    ),
-                  );
-                },
-              ),
-              const TitreSectionEsc(titre: 'Sécurité'),
-              Builder(
-                builder: (context) {
-                  final verrouillage = context.watch<VerrouillageSecurite?>();
-                  return LignePlateEsc(
-                    icone: 'lock',
-                    titre: 'Verrouillage de sécurité',
-                    sousTitre: sousTitreVerrouillage(verrouillage),
-                    separateur: false,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder:
-                              (_) => ecranReglagesVerrouillage(verrouillage),
                         ),
-                      );
-                    },
-                  );
-                },
-              ),
-              const TitreSectionEsc(titre: 'Compte'),
-              LignePlateEsc(
-                icone: 'lock',
-                titre: 'Changer mon mot de passe',
-                onTap: _changerMotDePasse,
-              ),
-              LignePlateEsc(
-                icone: 'circle-alert',
-                titre: 'Utilisateurs bloqués',
-                sousTitre: 'Voir et débloquer',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const UtilisateursBloquesScreen(),
-                    ),
-                  );
-                },
-              ),
-              LignePlateEsc(
-                icone: 'trash-2',
-                titre: 'Supprimer mon compte',
-                sousTitre: 'Efface vos données personnelles',
-                separateur: false,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SupprimerCompteScreen(),
-                    ),
-                  );
-                },
-              ),
-              const TitreSectionEsc(titre: 'Langue et texte'),
-              LignePlateEsc(
-                icone: 'languages',
-                titre: 'Langue de l’application',
-                sousTitre: preferences.estAnglais ? 'Anglais' : 'Français',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LangueDonneesScreen(),
-                    ),
-                  );
-                },
-              ),
-              LignePlateEsc(
-                icone: 'type',
-                titre: 'Taille du texte',
-                sousTitre: T12Strings(
-                  preferences.estAnglais,
-                ).nomTailleTexte(preferences.tailleTexte),
-                separateur: false,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LangueDonneesScreen(),
-                    ),
-                  );
-                },
-              ),
-              const TitreSectionEsc(titre: 'Aide'),
-              LignePlateEsc(
-                icone: 'info',
-                titre: 'Aide',
-                sousTitre: 'Mon église et son contact',
-                onTap: () => _aide(profil),
-              ),
-              LignePlateEsc(
-                icone: 'info',
-                titre: 'À propos',
-                sousTitre: 'À propos de e-System Church',
-                separateur: false,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AProposScreen(),
-                    ),
-                  );
-                },
+                  ),
+                  MaquetteLigneMenu(
+                    icone: 'credit-card',
+                    titre: 'Carte de paiement',
+                    onTap: () => _ouvrir(const _CarteFideleScreen()),
+                  ),
+                  MaquetteLigneMenu(
+                    icone: 'languages',
+                    titre: 'Langue',
+                    etiquette: preferences.estAnglais ? 'English' : 'Français',
+                    onTap: () => _ouvrir(const LangueDonneesScreen()),
+                  ),
+                  MaquetteLigneMenu(
+                    icone: 'info',
+                    titre: 'À propos',
+                    onTap: () => _ouvrir(_AProposFideleScreen(profil: profil)),
+                  ),
+                  MaquetteLigneMenu(
+                    icone: 'log-out',
+                    titre: 'Se déconnecter',
+                    onTap: () => context.read<AppState>().logout(),
+                  ),
+                ],
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _SecuriteFideleScreen extends StatelessWidget {
+  const _SecuriteFideleScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final verrouillage = context.watch<VerrouillageSecurite?>();
+    return Scaffold(
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Sécurité'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          MaquetteGroupeMenu(
+            icone: 'shield',
+            titre: 'Sécurité',
+            lignes: [
+              MaquetteLigneMenu(
+                icone: 'lock',
+                titre: 'Verrouillage',
+                etiquette: sousTitreVerrouillage(verrouillage),
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ecranReglagesVerrouillage(verrouillage),
+                      ),
+                    ),
+              ),
+              MaquetteLigneMenu(
+                icone: 'key',
+                titre: 'Changer mon mot de passe',
+                onTap: () => showChangePasswordDialog(context),
+              ),
+              MaquetteLigneMenu(
+                icone: 'circle-alert',
+                titre: 'Utilisateurs bloqués',
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const UtilisateursBloquesScreen(),
+                      ),
+                    ),
+              ),
+              MaquetteLigneMenu(
+                icone: 'trash-2',
+                titre: 'Supprimer mon compte',
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SupprimerCompteScreen(),
+                      ),
+                    ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RolesFideleScreen extends StatelessWidget {
+  const _RolesFideleScreen({
+    required this.role,
+    required this.matricule,
+    required this.eglise,
+  });
+
+  final String role;
+  final String? matricule;
+  final String eglise;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Rôles et responsables'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          MaquetteGroupeMenu(
+            icone: 'users-round',
+            titre: 'Mon rôle',
+            lignes: [
+              MaquetteLigneMenu(
+                icone: 'user',
+                titre: role,
+                etiquette: 'Lecture seule',
+                onTap: () {},
+              ),
+              if (matricule != null && matricule!.isNotEmpty)
+                MaquetteLigneMenu(
+                  icone: 'id-card',
+                  titre: matricule!,
+                  onTap: () {},
+                ),
+              MaquetteLigneMenu(icone: 'church', titre: eglise, onTap: () {}),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CarteFideleScreen extends StatelessWidget {
+  const _CarteFideleScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Carte de paiement'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          const CartesPaiementSection(),
+          const SizedBox(height: 16),
+          MaquetteGroupeMenu(
+            icone: 'wallet',
+            titre: 'Portefeuille',
+            lignes: [
+              MaquetteLigneMenu(
+                icone: 'wallet',
+                titre: 'Carte portefeuille',
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CartePortefeuilleScreen(),
+                      ),
+                    ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AProposFideleScreen extends StatelessWidget {
+  const _AProposFideleScreen({required this.profil});
+
+  final FideleProfil profil;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: MaquetteTokens.blanc,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('À propos'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          MaquetteGroupeMenu(
+            icone: 'info',
+            titre: 'Aide',
+            lignes: [
+              MaquetteLigneMenu(
+                icone: 'church',
+                titre: profil.church.name,
+                etiquette: profil.church.city,
+                onTap: () {},
+              ),
+              MaquetteLigneMenu(
+                icone: 'info',
+                titre: 'À propos',
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AProposScreen(),
+                      ),
+                    ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

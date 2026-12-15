@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/composants.dart';
 
 /// Nom entier sur une seule ligne, jamais coupé. La police se réduit
 /// jusqu'à ce que le nom tienne dans la largeur disponible.
@@ -357,6 +358,7 @@ class EnTeteEsc extends StatelessWidget {
   final String nom;
   final String? sousTitre;
   final Widget? logo;
+  final VoidCallback? onLogo;
 
   /// Messagerie en en-tête, admin seulement. Le membre a
   /// l'onglet Clavardage, aucune seconde porte ici.
@@ -375,6 +377,7 @@ class EnTeteEsc extends StatelessWidget {
     required this.nom,
     this.sousTitre,
     this.logo,
+    this.onLogo,
     this.onMessagerie,
     this.onRendezVous,
     this.rendezVousEnAttente = 0,
@@ -401,7 +404,10 @@ class EnTeteEsc extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (logo != null) ...[logo!, const SizedBox(width: 9)],
+                  if (logo != null) ...[
+                    LogoAccueilMaquette(onTap: onLogo, child: logo!),
+                    const SizedBox(width: 9),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

@@ -85,28 +85,23 @@ void _sansFlottant(WidgetTester tester) {
 
 void main() {
   group('Compte fidèle à 390 px', () {
-    testWidgets('profil modifiable réel, nom enregistré', (tester) async {
+    testWidgets('paramètres six entrées, aucun profil', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const ParametresFideleScreen(), _EtatLot7(api));
-      expect(find.text('Modifier mon profil'), findsOneWidget);
+      expect(find.text('Paramètres'), findsWidgets);
+      expect(find.text('Sécurité'), findsOneWidget);
+      expect(find.text('Rôles et responsables'), findsOneWidget);
+      expect(find.text('Carte de paiement'), findsOneWidget);
+      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('À propos'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsOneWidget);
+      expect(find.text('Modifier mon profil'), findsNothing);
+      expect(find.text('Profil'), findsNothing);
+      await tester.tap(find.text('Sécurité'));
+      await tester.pumpAndSettle();
+      expect(find.text('Verrouillage'), findsOneWidget);
       expect(find.text('Utilisateurs bloqués'), findsOneWidget);
       expect(find.text('Supprimer mon compte'), findsOneWidget);
-      expect(find.textContaining('bientôt'), findsNothing);
-
-      await tester.ensureVisible(find.text('Modifier mon profil'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Modifier mon profil'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Enregistrer'), findsOneWidget);
-      expect(find.text('Photo'), findsOneWidget);
-      expect(
-        find.textContaining('photo de profil n’est pas modifiable'),
-        findsNothing,
-      );
-      await tester.enterText(find.byType(TextField).first, 'Awa Nouveau');
-      await tester.tap(find.byTooltip('Enregistrer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Awa Nouveau'), findsOneWidget);
       _sansFlottant(tester);
     });
 

@@ -46,6 +46,10 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
         password: _passwordController.text,
         plateforme: true,
       );
+      if (!mounted) return;
+      // La racine devient PlateformeScreen après la notification de
+      // session. Fermer cette route poussée révèle cette racine.
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (mounted) {
         setState(() => _error = messageErreurConnexion(e));

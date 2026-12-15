@@ -5,6 +5,8 @@ import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/confiance.dart';
+import '../models/member.dart';
+import '../models/membres_complement.dart';
 import '../models/paiements.dart';
 import '../models/parametres.dart';
 import '../models/suppression_eglise.dart';
@@ -198,94 +200,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
     var nomConfirme = false;
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text(
-            'Supprimer cette église ?',
-            style: TextStyle(fontSize: 17),
+      builder:
+          (ctx) => StatefulBuilder(
+            builder:
+                (ctx, setDialogState) => AlertDialog(
+                  title: const Text(
+                    'Supprimer cette église ?',
+                    style: TextStyle(fontSize: 17),
+                  ),
+                  content: SizedBox(
+                    width: double.maxFinite,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        const SizedBox(height: 12),
+                        Flexible(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final a in apercu.annexes)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• Annexe ${a.nom} (${a.code})',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              for (final ligne in apercu.lignesComptes)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• $ligne',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              if (apercu.utilisateursSupprimes > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
+                          style: TextStyle(fontSize: 14),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: confirmationController,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Tapez le nom de l’église pour confirmer',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged:
+                              (v) => setDialogState(
+                                () =>
+                                    nomConfirme = v.trim() == apercu.eglise.nom,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text(
+                        'Annuler',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          nomConfirme
+                              ? () => Navigator.of(ctx).pop(true)
+                              : null,
+                      child: Text(
+                        'Supprimer définitivement',
+                        style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.error,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
           ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
-                  style: const TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final a in apercu.annexes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• Annexe ${a.nom} (${a.code})',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      for (final ligne in apercu.lignesComptes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• $ligne',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      if (apercu.utilisateursSupprimes > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
-                  style: TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: confirmationController,
-                  decoration: const InputDecoration(
-                    labelText: 'Tapez le nom de l’église pour confirmer',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (v) => setDialogState(
-                    () => nomConfirme = v.trim() == apercu.eglise.nom,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text(
-                'Annuler',
-                style: TextStyle(fontSize: 13.5),
-              ),
-            ),
-            TextButton(
-              onPressed: nomConfirme ? () => Navigator.of(ctx).pop(true) : null,
-              child: Text(
-                'Supprimer définitivement',
-                style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.error,
-                  fontSize: 13.5,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _suppressionEnCours = true);
@@ -302,21 +312,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // L'église n'existe plus : la session la quitte.
     final partir = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Église supprimée',
-          style: TextStyle(fontSize: 17),
-        ),
-        content: Text(
-          '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('OK', style: TextStyle(fontSize: 13.5)),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text(
+              'Église supprimée',
+              style: TextStyle(fontSize: 17),
+            ),
+            content: Text(
+              '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('OK', style: TextStyle(fontSize: 13.5)),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (partir == true && mounted) {
       await context.read<AppState>().logout();
@@ -327,16 +338,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _savingParametres = true);
     try {
       await context.read<AppState>().api.saveParametres(
-            adresse: _opt(_adresseController),
-            ville: _opt(_villeController),
-            telephone: _opt(_telephoneController),
-            email: _opt(_emailController),
-            logoUrl: _opt(_logoUrlController),
-            devise: _opt(_deviseController),
-            fuseauHoraire: _opt(_fuseauController),
-            signataireNominations: _opt(_signataireNominationsController),
-            signataireProcesVerbaux: _opt(_signataireProcesVerbauxController),
-          );
+        adresse: _opt(_adresseController),
+        ville: _opt(_villeController),
+        telephone: _opt(_telephoneController),
+        email: _opt(_emailController),
+        logoUrl: _opt(_logoUrlController),
+        devise: _opt(_deviseController),
+        fuseauHoraire: _opt(_fuseauController),
+        signataireNominations: _opt(_signataireNominationsController),
+        signataireProcesVerbaux: _opt(_signataireProcesVerbauxController),
+      );
       if (mounted) showSuccess(context, 'Paramètres enregistrés.');
       _parametresCharges = false;
       _refresh();
@@ -489,13 +500,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onRetry: _refresh,
               );
             }
-            final items = snapshot.data!
-                .where(
-                  (r) =>
-                      _matches(r.fullName ?? '', _queryRoles) ||
-                      _matches(r.email ?? '', _queryRoles),
-                )
-                .toList();
+            final items =
+                snapshot.data!
+                    .where(
+                      (r) =>
+                          _matches(r.fullName ?? '', _queryRoles) ||
+                          _matches(r.email ?? '', _queryRoles),
+                    )
+                    .toList();
             if (items.isEmpty) {
               return const EmptyState(
                 icon: Icons.manage_accounts_outlined,
@@ -573,9 +585,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 }
                                 try {
                                   await context.read<AppState>().api.setRole(
-                                        r.userId,
-                                        value,
-                                      );
+                                    r.userId,
+                                    value,
+                                  );
                                   if (context.mounted) {
                                     showSuccess(context, 'Rôle mis à jour.');
                                   }
@@ -612,7 +624,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
-        appBar: const AppBarMaquette(title: Text('Réglages')),
+        appBar: const AppBarMaquette(title: Text('Paramètres')),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -626,7 +638,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Sécurité',
                       'Église',
                       'Clés API',
-                      'Rôles',
+                      'Rôles et responsables',
                       'Outils',
                     ],
                     rangees: const [3, 2],
@@ -728,21 +740,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           enfants: [
             _ligneConfiance(
               context: context,
-              icone: 'user',
-              titre: 'Modifier mon profil',
-              sousTitre: 'Nom, e-mail et téléphone.',
-              onTap: () {
-                final user = context.read<AppState>().user;
-                if (user == null) return;
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ModifierProfilScreen(user: user),
-                  ),
-                );
-              },
-            ),
-            _ligneConfiance(
-              context: context,
               icone: 'circle-alert',
               titre: 'Utilisateurs bloqués',
               sousTitre: 'Voir et débloquer.',
@@ -766,17 +763,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               titre: 'Carte de paiement',
               sousTitre: 'Quatre derniers chiffres seulement.',
               separateur: false,
-              onTap: () => _ouvrir(
-                context,
-                const Scaffold(
-                  backgroundColor: PaletteEsc.surface,
-                  appBar: AppBarMaquette(title: Text('Carte de paiement')),
-                  body: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                    child: CartesPaiementSection(),
+              onTap:
+                  () => _ouvrir(
+                    context,
+                    const Scaffold(
+                      backgroundColor: PaletteEsc.surface,
+                      appBar: AppBarMaquette(title: Text('Carte de paiement')),
+                      body: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                        child: CartesPaiementSection(),
+                      ),
+                    ),
                   ),
-                ),
-              ),
             ),
           ],
         ),
@@ -898,8 +896,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ) {
     return _cadreOnglet(
       enfants: [
-        const TitreSectionMaquette(titre: 'Rôles'),
+        const TitreSectionMaquette(titre: 'Rôles et responsables'),
         _sectionRoles(),
+        const TitreSectionMaquette(titre: 'Responsables de groupes'),
+        const _ResponsablesGroupesSection(),
         if (estEgliseTest || state.isSuperAdmin)
           const TitreSectionMaquette(titre: 'Avertissements'),
         if (estEgliseTest) ...[
@@ -926,13 +926,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Supprime définitivement votre église TEST, ses annexes et tout ce qu’elles contiennent. L’aperçu s’affiche avant toute suppression.',
                       style: TextStyle(fontSize: 11.5),
                     ),
-                    trailing: _suppressionEnCours
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : null,
+                    trailing:
+                        _suppressionEnCours
+                            ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : null,
                     onTap: _suppressionEnCours ? null : _supprimerEglise,
                   ),
                 ],
@@ -1000,6 +1001,280 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Responsables département, famille, cellule.
+/// Nommer, remplacer, révoquer depuis Paramètres.
+/// Accès limité au périmètre, historique audit serveur.
+class _ResponsablesGroupesSection extends StatefulWidget {
+  const _ResponsablesGroupesSection();
+
+  @override
+  State<_ResponsablesGroupesSection> createState() =>
+      _ResponsablesGroupesSectionState();
+}
+
+class _ResponsablesGroupesSectionState
+    extends State<_ResponsablesGroupesSection> {
+  late Future<
+    ({
+      List<Departement> departements,
+      List<Famille> familles,
+      List<Cellule> cellules,
+      List<Member> membres,
+    })
+  >
+  _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _charger();
+  }
+
+  Future<
+    ({
+      List<Departement> departements,
+      List<Famille> familles,
+      List<Cellule> cellules,
+      List<Member> membres,
+    })
+  >
+  _charger() async {
+    final api = context.read<AppState>().api;
+    final resultats = await Future.wait<Object>([
+      api.getDepartements(),
+      api.getFamilles(),
+      api.getCellules(),
+      api.getMembers(limit: 100),
+    ]);
+    return (
+      departements: resultats[0] as List<Departement>,
+      familles: resultats[1] as List<Famille>,
+      cellules: resultats[2] as List<Cellule>,
+      membres: (resultats[3] as MemberPage).membres,
+    );
+  }
+
+  void _recharger() {
+    setState(() => _future = _charger());
+  }
+
+  String _nomMembre(List<Member> membres, String? id) {
+    if (id == null) return 'Sans responsable';
+    for (final membre in membres) {
+      if (membre.id == id) return membre.fullName;
+    }
+    return 'Responsable désigné';
+  }
+
+  Future<Member?> _choisirMembre(
+    List<Member> membres, {
+    required bool peutRevoquer,
+  }) async {
+    return showModalBottomSheet<Member>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              children: [
+                const TitreSectionMaquette(titre: 'Choisir un responsable'),
+                if (peutRevoquer)
+                  LigneMaquette(
+                    icone: 'x',
+                    titre: 'Révoquer le responsable',
+                    onTap:
+                        () => Navigator.of(sheetContext).pop(
+                          const Member(
+                            id: '__revoquer__',
+                            matricule: '',
+                            fullName: '',
+                            status: 'actif',
+                          ),
+                        ),
+                  ),
+                for (final membre in membres)
+                  LigneMaquette(
+                    icone: 'user',
+                    titre: membre.fullName,
+                    sousTitre: membre.matricule,
+                    onTap: () => Navigator.of(sheetContext).pop(membre),
+                  ),
+              ],
+            ),
+          ),
+    );
+  }
+
+  Future<void> _modifierDepartement(
+    Departement departement,
+    List<Member> membres,
+  ) async {
+    final choix = await _choisirMembre(
+      membres,
+      peutRevoquer: departement.responsableMemberId != null,
+    );
+    if (choix == null || !mounted) return;
+    try {
+      await context.read<AppState>().api.updateDepartement(
+        departement.id,
+        nom: departement.nom,
+        responsableMemberId: choix.id == '__revoquer__' ? null : choix.id,
+        effacerResponsable: choix.id == '__revoquer__',
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Responsable mis à jour.');
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _modifierFamille(Famille famille, List<Member> membres) async {
+    final choix = await _choisirMembre(
+      membres,
+      peutRevoquer: famille.chefFamilleId != null,
+    );
+    if (choix == null || !mounted) return;
+    try {
+      await context.read<AppState>().api.updateFamille(
+        famille.id,
+        nom: famille.nom,
+        chefFamilleId: choix.id == '__revoquer__' ? null : choix.id,
+        effacerChef: choix.id == '__revoquer__',
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Responsable mis à jour.');
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _modifierCellule(Cellule cellule, List<Member> membres) async {
+    final choix = await _choisirMembre(
+      membres,
+      peutRevoquer: cellule.responsableMemberId != null,
+    );
+    if (choix == null || !mounted) return;
+    try {
+      await context.read<AppState>().api.updateCellule(
+        cellule.id,
+        nom: cellule.nom,
+        responsableMemberId: choix.id == '__revoquer__' ? null : choix.id,
+        effacerResponsable: choix.id == '__revoquer__',
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Responsable mis à jour.');
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<
+      ({
+        List<Departement> departements,
+        List<Famille> familles,
+        List<Cellule> cellules,
+        List<Member> membres,
+      })
+    >(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _recharger,
+          );
+        }
+        final data = snapshot.data!;
+        if (data.departements.isEmpty &&
+            data.familles.isEmpty &&
+            data.cellules.isEmpty) {
+          return const EtatVideMaquette(message: 'Aucun groupe.');
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (data.departements.isNotEmpty) ...[
+              const TitreSectionMaquette(titre: 'Départements'),
+              ListeMaquette(
+                enfants: [
+                  for (var i = 0; i < data.departements.length; i++)
+                    LigneMaquette(
+                      icone: 'users-round',
+                      titre: data.departements[i].nom,
+                      sousTitre: _nomMembre(
+                        data.membres,
+                        data.departements[i].responsableMemberId,
+                      ),
+                      separateur: i < data.departements.length - 1,
+                      onTap:
+                          () => _modifierDepartement(
+                            data.departements[i],
+                            data.membres,
+                          ),
+                    ),
+                ],
+              ),
+            ],
+            if (data.familles.isNotEmpty) ...[
+              const TitreSectionMaquette(titre: 'Familles'),
+              ListeMaquette(
+                enfants: [
+                  for (var i = 0; i < data.familles.length; i++)
+                    LigneMaquette(
+                      icone: 'users',
+                      titre: data.familles[i].nom,
+                      sousTitre: _nomMembre(
+                        data.membres,
+                        data.familles[i].chefFamilleId,
+                      ),
+                      separateur: i < data.familles.length - 1,
+                      onTap:
+                          () =>
+                              _modifierFamille(data.familles[i], data.membres),
+                    ),
+                ],
+              ),
+            ],
+            if (data.cellules.isNotEmpty) ...[
+              const TitreSectionMaquette(titre: 'Cellules'),
+              ListeMaquette(
+                enfants: [
+                  for (var i = 0; i < data.cellules.length; i++)
+                    LigneMaquette(
+                      icone: 'users-round',
+                      titre: data.cellules[i].nom,
+                      sousTitre: _nomMembre(
+                        data.membres,
+                        data.cellules[i].responsableMemberId,
+                      ),
+                      separateur: i < data.cellules.length - 1,
+                      onTap:
+                          () =>
+                              _modifierCellule(data.cellules[i], data.membres),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -1080,13 +1355,13 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
       final parametres = await api.getParametres();
       if (!mounted) return;
       setState(() {
-        _fournisseurs = fournisseurs
-            .where((f) => _codesMarchands.contains(f.code))
-            .toList()
-          ..sort(
-            (a, b) =>
-                (_ordreMaquette[a.code] ?? 99) - (_ordreMaquette[b.code] ?? 99),
-          );
+        _fournisseurs =
+            fournisseurs.where((f) => _codesMarchands.contains(f.code)).toList()
+              ..sort(
+                (a, b) =>
+                    (_ordreMaquette[a.code] ?? 99) -
+                    (_ordreMaquette[b.code] ?? 99),
+              );
         _configs = configs;
         _confiance = confiance;
         _parametres = parametres;
@@ -1111,11 +1386,11 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
 
   /// Numéro marchand enregistré pour ce fournisseur, ou null.
   String? _numeroPour(String code) => switch (code) {
-        'wave' => _parametres?.waveNumero,
-        'orange_money' => _parametres?.orangeNumero,
-        'mtn_momo' => _parametres?.mtnNumero,
-        _ => null,
-      };
+    'wave' => _parametres?.waveNumero,
+    'orange_money' => _parametres?.orangeNumero,
+    'mtn_momo' => _parametres?.mtnNumero,
+    _ => null,
+  };
 
   void _vider() {
     for (final parChamp in _cles.values) {
@@ -1146,14 +1421,15 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
         if (secrets.isEmpty) continue;
         final config = _configPour(f.code);
         if (config == null) {
-          final manquants = f.champsRequis
-              .where(
-                (c) =>
-                    !c.optionnel &&
-                    !secrets.any((s) => s['nom_champ'] == c.nom),
-              )
-              .map((c) => c.label)
-              .toList();
+          final manquants =
+              f.champsRequis
+                  .where(
+                    (c) =>
+                        !c.optionnel &&
+                        !secrets.any((s) => s['nom_champ'] == c.nom),
+                  )
+                  .map((c) => c.label)
+                  .toList();
           if (manquants.isNotEmpty) {
             if (!mounted) return;
             showApiError(
@@ -1220,7 +1496,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          'Tout ce qui se rapporte à la sécurité se saisit ici, dans Réglages — et nulle part ailleurs. Les clés restent chiffrées et masquées : elles ne s’affichent jamais en clair.',
+          'Tout ce qui se rapporte à la sécurité se saisit ici, dans Paramètres, nulle part ailleurs. Les clés restent chiffrées et masquées : elles ne s’affichent jamais en clair.',
           style: TextStyle(fontSize: 12),
         ),
         const SizedBox(height: 16),
@@ -1313,9 +1589,10 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
 
   /// Pastille « Configuré » / « Non configuré » d'un accordéon.
   Widget _pastilleCle(bool configure) {
-    final couleur = configure
-        ? PaletteEsc.bleuFonce
-        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final couleur =
+        configure
+            ? PaletteEsc.bleuFonce
+            : Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
@@ -1349,20 +1626,23 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: '${_labelsNumero[f.code] ?? f.nom} — '
+                    text:
+                        '${_labelsNumero[f.code] ?? f.nom} — '
                         'numéro marchand : ',
                     style: const TextStyle(fontSize: 10.5),
                   ),
                   TextSpan(
                     text: sansNumero ? 'Aucun numéro enregistré' : numero,
-                    style: sansNumero
-                        ? TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                            fontSize: 12.5,
-                          )
-                        : const TextStyle(fontSize: 12.5),
+                    style:
+                        sansNumero
+                            ? TextStyle(
+                              color:
+                                  Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                            )
+                            : const TextStyle(fontSize: 12.5),
                   ),
                 ],
               ),
