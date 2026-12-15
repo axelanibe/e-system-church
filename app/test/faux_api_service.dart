@@ -849,9 +849,7 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     final eglise = _data.plateau;
-    // Comme le serveur : le code fidèle enregistré et le code dérivé
-    // du code de tutelle sont acceptés (le code de tutelle reste
-    // accepté ici pour les anciens tests de démonstration).
+    // Comme le serveur : seul le code fidèle enregistré est accepté.
     final codeSaisi = (codeEglise ?? '').trim().toUpperCase();
     final invitation =
         invitationCode == null
@@ -860,11 +858,8 @@ class FauxApiService implements ApiService {
     if (invitationCode != null && invitation == null) {
       throw const ApiException('Invitation introuvable.');
     }
-    final codeDerive = eglise.codeFideleDerive;
     final codesAcceptes = {
-      eglise.code.toUpperCase(),
       if (eglise.codeFidele != null) eglise.codeFidele!.toUpperCase(),
-      if (codeDerive.length > 6) codeDerive.toUpperCase(),
     };
     if (invitation == null && !codesAcceptes.contains(codeSaisi)) {
       throw const ApiException('Code d\u2019église invalide (démo).');

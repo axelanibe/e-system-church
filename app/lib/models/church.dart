@@ -13,7 +13,7 @@ class Church {
   /// l'utilise pour se rattacher à sa mère.
   final String code;
 
-  /// Code fidèle (ESC-F-…, ex. ESC-F-0411) : les membres l'utilisent
+  /// Code fidèle (ESC-F-…, ex. ESC-F-K7M2QX) : les membres l'utilisent
   /// pour s'inscrire dans cette église. Nullable pour compatibilité avec
   /// les réponses servies avant la migration 010.
   final String? codeFidele;
@@ -133,15 +133,8 @@ class Church {
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
 
-  /// Code fidèle dérivé d'un code de tutelle : `ESC-F-` + les chiffres
-  /// du code (`ESC-9694` donne `ESC-F-9694`). Le code fidèle ne se
-  /// régénère jamais : il suit la racine du code de tutelle, et
-  /// l'inscription accepte le code enregistré comme le dérivé.
-  static String deriverCodeFidele(String code) =>
-      'ESC-F-${code.replaceAll(RegExp(r'[^0-9]'), '')}';
-
-  /// Code fidèle dérivé de [code] (voir [deriverCodeFidele]).
-  String get codeFideleDerive => Church.deriverCodeFidele(code);
+  /// Code fidèle aléatoire indépendant, fourni par le serveur.
+  /// Jamais dérivé du code de tutelle, lot 1 sécurité.
 
   /// Initiales de l'église : première lettre de chaque mot du nom,
   /// 3 lettres maximum, accents supprimés, en majuscules (règle

@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_admin.dart';
-import '../models/church.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -480,10 +479,7 @@ class _IdentiteInstitutionnelleScreenState
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Grille des codes (maquette, vue Identité) : Code
-                    // Église à gauche, Code fidèle à droite, dérivé du
-                    // code de tutelle, avec Copier. Pas de Régénérer :
-                    // le code fidèle ne se régénère jamais.
+                    // Code fidèle réel du serveur, jamais dérivé.
                     Row(
                       children: [
                         Expanded(
@@ -494,10 +490,11 @@ class _IdentiteInstitutionnelleScreenState
                         Expanded(
                           child: _champLectureSeule(
                             'Code fidèle',
-                            Church.deriverCodeFidele(identite.egliseCode),
-                            onCopier: () => _copierCode(
-                                Church.deriverCodeFidele(
-                                    identite.egliseCode)),
+                            identite.egliseCodeFidele ?? '',
+                            onCopier: identite.egliseCodeFidele == null
+                                ? null
+                                : () => _copierCode(
+                                    identite.egliseCodeFidele!),
                           ),
                         ),
                       ],

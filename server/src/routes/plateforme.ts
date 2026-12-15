@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, codeFideleDerive, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
+import { auditLog, tirerCodeFideleLibre, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
 import { creerEssai } from "../lecture_seule.js";
 import { lireReglages } from "../reglages_plateforme.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
@@ -501,7 +501,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
            VALUES ($1,$2,$3,$4,$5,$6,'active')
            RETURNING id, code, code_fidele, name AS nom, city AS ville,
                      phone AS telephone, email, status AS statut, created_at`,
-          [code, codeFideleDerive(code), parsed.data.nom, parsed.data.ville,
+          [code, await tirerCodeFideleLibre((sql, params) => client.query(sql, params)), parsed.data.nom, parsed.data.ville,
            parsed.data.telephone, parsed.data.email.toLowerCase()]);
         await creerEssai(client, rows[0].id);
         await seedCatalogues(client, rows[0].id);

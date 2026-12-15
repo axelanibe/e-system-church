@@ -38,6 +38,7 @@ export async function estDescendante(
 export interface IdentiteInstitutionnelle {
   eglise_id: string;
   eglise_code: string;
+  eglise_code_fidele: string | null;
   eglise_nom: string;
   est_annexe: boolean;
   mere: { id: string; code: string; nom: string } | null;
@@ -73,6 +74,7 @@ export interface IdentiteInstitutionnelle {
 interface LigneEglise {
   id: string;
   code: string;
+  code_fidele: string | null;
   name: string;
   parent_church_id: string | null;
   city: string | null;
@@ -112,7 +114,7 @@ async function lireEglise(
   churchId: string,
 ): Promise<{ eglise: LigneEglise; parametres: LigneParametres } | null> {
   const { rows } = await db.query(
-    `SELECT c.id, c.code, c.name, c.parent_church_id, c.city, c.country,
+    `SELECT c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.city, c.country,
             c.address, c.phone, c.email, c.logo_url, c.couleur_principale,
             c.devise, c.fuseau_horaire, c.description, c.horaires_cultes,
             p.adresse, p.ville, p.telephone, p.email,
@@ -152,6 +154,7 @@ async function lireEglise(
   const eglise: LigneEglise = {
     id: r.id,
     code: r.code,
+    code_fidele: r.code_fidele ?? null,
     name: r.name,
     parent_church_id: r.parent_church_id ?? null,
     city: r.city ?? null,
@@ -177,6 +180,7 @@ function resoudre(
   IdentiteInstitutionnelle,
   | "eglise_id"
   | "eglise_code"
+  | "eglise_code_fidele"
   | "eglise_nom"
   | "est_annexe"
   | "mere"
@@ -248,6 +252,7 @@ export async function identiteInstitutionnelle(
   return {
     eglise_id: eglise.id,
     eglise_code: eglise.code,
+    eglise_code_fidele: eglise.code_fidele,
     eglise_nom: eglise.name,
     est_annexe: estAnnexe,
     mere,

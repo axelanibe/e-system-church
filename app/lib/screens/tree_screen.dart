@@ -97,7 +97,7 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
   final annexe = creee;
   if (annexe == null || !context.mounted) return false;
   showSuccess(context, 'Annexe créée.');
-  final codeFidele = annexe.codeFidele ?? annexe.codeFideleDerive;
+  final codeFidele = annexe.codeFidele ?? '';
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -131,7 +131,7 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
                   textePartage:
                       'Code de l’annexe ${annexe.name} : ${annexe.code}',
                 ),
-                if (RegExp(r'[0-9]').hasMatch(codeFidele)) ...[
+                if (codeFidele.isNotEmpty) ...[
                   const Divider(height: 1, color: MaquetteTokens.ligne),
                   CodeCopiableEsc(
                     libelle: 'Code fidèle',

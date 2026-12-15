@@ -164,29 +164,33 @@ try {
   check("téléphone invalide, 400", r.status === 400, JSON.stringify(d));
 
   console.log("Inscription membre par code, e-mail ou téléphone seul :");
-  // Les nouvelles églises reçoivent le code fidèle dérivé du code de
-  // tutelle : le code enregistré est le dérivé.
+  // Lot 1 sécurité : code fidèle aléatoire, jamais dérivé du tutelle.
   const codeDerive = `ESC-F-${codeEglise.replace(/\D/g, "")}`;
-  check("code enregistré égal au code dérivé", codeDerive === codeFidele, `${codeDerive} vs ${codeFidele}`);
+  check("code enregistré aléatoire, différent du dérivé", /^ESC-F-[A-Z][A-Z0-9]{5}$/.test(codeFidele) && codeDerive !== codeFidele, `${codeDerive} vs ${codeFidele}`);
   r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Tél Seul", telephone: "07 47 12 34 09", mot_de_passe: "Test1234!", code_eglise: codeFidele, channel: "web" }) });
   d = await j(r);
   check("téléphone seul, code enregistré, 201, matricule renvoyé", r.status === 201 && !!d.matricule, JSON.stringify(d));
   const membreTelSeul = (await q(`SELECT email FROM users WHERE phone = '+225747123409'`))[0];
   check("téléphone seul, e-mail null en base", membreTelSeul?.email === null, JSON.stringify(membreTelSeul));
-  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Mail Seul", email: "membre-mail-seul@example.ci", mot_de_passe: "Test1234!", code_eglise: codeDerive, channel: "web" }) });
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Mail Seul", email: "membre-mail-seul@example.ci", mot_de_passe: "Test1234!", code_eglise: codeFidele, channel: "web" }) });
   d = await j(r);
-  check("e-mail seul, code dérivé, 201, matricule renvoyé", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  check("e-mail seul, code fidèle aléatoire, 201, matricule renvoyé", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Derive", email: "membre-derive-nouveau@example.ci", telephone: "07 47 12 34 12", mot_de_passe: "Test1234!", code_eglise: codeDerive, channel: "web" }) });
+  d = await j(r);
+  check("code fidèle dérivé refusé, lot 1", r.status !== 201, JSON.stringify(d));
   r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Sans Contact", mot_de_passe: "Test1234!", code_eglise: codeFidele, channel: "web" }) });
   d = await j(r);
   check("ni e-mail ni téléphone, 400", r.status === 400, JSON.stringify(d));
-  // Église semée par le test (ESC-TEL01) : code enregistré ESC-F-0001,
-  // dérivé ESC-F-01, différents — les deux doivent être acceptés.
-  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Ancien", email: "membre-ancien@example.ci", telephone: "07 47 12 34 10", mot_de_passe: "Test1234!", code_eglise: "ESC-F-0001", channel: "web" }) });
+  // Église semée par le test (ESC-TEL01) : code ESC-F-0001 semé avant
+  // les migrations, tourné par la 072. Seul le code tourné passe.
+  const codeTourne = (await q(`SELECT code_fidele FROM churches WHERE code = 'ESC-TEL01'`))[0].code_fidele;
+  check("migration 072 a tourné le code prévisible", /^ESC-F-[A-Z][A-Z0-9]{5}$/.test(codeTourne), codeTourne);
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Ancien", email: "membre-ancien@example.ci", telephone: "07 47 12 34 10", mot_de_passe: "Test1234!", code_eglise: codeTourne, channel: "web" }) });
   d = await j(r);
-  check("code fidèle enregistré ancien, 201", r.status === 201 && !!d.matricule, JSON.stringify(d));
-  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Derive", email: "membre-derive@example.ci", telephone: "07 47 12 34 11", mot_de_passe: "Test1234!", code_eglise: "ESC-F-01", channel: "web" }) });
+  check("code fidèle tourné par la 072, 201", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  r = await fetch(`${BASE}/auth/inscription-par-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nom_prenom: "Membre Code Derive", email: "membre-derive@example.ci", telephone: "07 47 12 34 11", mot_de_passe: "Test1234!", code_eglise: "ESC-F-0001", channel: "web" }) });
   d = await j(r);
-  check("code fidèle dérivé d’un ancien code, 201", r.status === 201 && !!d.matricule, JSON.stringify(d));
+  check("ancien code fidèle prévisible refusé, lot 1", r.status !== 201, JSON.stringify(d));
   r = await login({ identifiant: "07 47 12 34 09", password: "Test1234!" });
   check("membre téléphone seul connecté par téléphone, 200", r.status === 200 && !!r.d.token, JSON.stringify(r.d));
   r = await login({ identifiant: "membre-mail-seul@example.ci", password: "Test1234!" });
