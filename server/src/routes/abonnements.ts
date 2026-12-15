@@ -63,13 +63,6 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
         }
         const mere = racines[0] as { id: string; name: string };
         const estAnnexe = mere.id !== req.session.churchId;
-        if (estAnnexe) {
-          return reply.send({
-            est_annexe: true,
-            eglise_mere_nom: mere.name,
-            abonnement: null,
-          });
-        }
         const reglages = await lireReglages(db);
         const tarifs = tarifsDepuisReglages(reglages);
         const { rows } = await db.query(
@@ -91,7 +84,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
             }
           | undefined;
         return reply.send({
-          est_annexe: false,
+          est_annexe: estAnnexe,
           eglise_mere_nom: mere.name,
           tarifs_fcfa: tarifs,
           abonnement: ligne

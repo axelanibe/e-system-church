@@ -146,9 +146,7 @@ class _IdentiteInstitutionnelleScreenState
   /// responsable de culte lit seulement.
   bool get _modifiable {
     final identite = _identite;
-    if (identite == null ||
-        identite.heritee ||
-        identite.estAnnexe) {
+    if (identite == null) {
       return false;
     }
     return context.read<AppState>().isAdmin;
@@ -343,35 +341,7 @@ class _IdentiteInstitutionnelleScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (identite.estAnnexe && identite.mere != null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: PaletteAdmin.orClair,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: PaletteAdmin.or),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.account_balance_outlined,
-                            color: PaletteAdmin.ambre),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            identite.heritee
-                                ? 'Identité héritée de votre église mère '
-                                    '${identite.mere!.nom}'
-                                : 'Votre église mère ${identite.mere!.nom} '
-                                    'n’a pas encore publié son identité. '
-                                    'Vos valeurs actuelles restent affichées, '
-                                    'en lecture seule.',
-                            style: const TextStyle(fontSize: 16),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (!identite.estAnnexe) ...[
+                ...[
                   const SizedBox(height: 16),
                   const Text(
                     'Statut de diffusion',

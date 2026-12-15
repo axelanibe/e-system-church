@@ -513,9 +513,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                                 couleur: MaquetteTokens.gris,
                               ),
                             ),
-                          if (context.read<AppState>().church?.parentChurchId ==
-                              null)
-                            _sectionCodeTutelle(),
+                          _sectionCodeTutelle(),
                         ],
                       );
                     },

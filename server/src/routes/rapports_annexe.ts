@@ -452,14 +452,6 @@ export function registerRapportsAnnexeRoutes(app: FastifyInstance, db: Pool) {
             message: "Église introuvable.",
           });
         }
-        const mere = racines[0] as { id: string };
-        if (mere.id !== req.session.churchId) {
-          return reply.code(403).send({
-            error: "annexe_sans_recus",
-            message:
-              "Une église annexe ne lit pas les rapports reçus.",
-          });
-        }
         const { rows } = await db.query(
           `SELECT r.id, r.type, r.message, r.membres, r.recettes_fcfa,
                   r.depenses_fcfa, r.solde_fcfa, r.statut, r.cree_le,

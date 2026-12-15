@@ -388,14 +388,6 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
           });
           return;
         }
-        if (meres[0].parent_church_id !== null) {
-          await client.query("ROLLBACK");
-          reply.code(403).send({
-            error: "annexe_sans_annexe",
-            message: "Une église annexe ne peut pas avoir d'église annexe.",
-          });
-          return;
-        }
         if (await wouldCreateCycle(client, r.church_id, r.parent_church_id)) {
           await client.query("ROLLBACK");
           reply.code(400).send({

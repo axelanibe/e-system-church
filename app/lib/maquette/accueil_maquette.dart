@@ -89,7 +89,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   Future<_DonneesAccueil> _charger() async {
     final state = context.read<AppState>();
     final api = state.api;
-    final estMere = state.church?.isMere ?? false;
 
     var cultes = <Culte>[];
     try {
@@ -111,12 +110,9 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     }
     int? compteReseau;
     try {
-      compteReseau =
-          estMere
-              ? (await api.getAnnexes()).length
-              : (await api.getDepartements()).length;
+      compteReseau = (await api.getAnnexes()).length;
     } catch (_) {
-      compteReseau = estMere ? stats?.reseau.length : null;
+      compteReseau = stats?.reseau.length;
     }
     int? cellules;
     try {
@@ -345,11 +341,9 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     final morceaux = <String>[
       '${stats.membresActifs} membres',
       '${stats.presencesMois} présences',
-      if (estMere && donnees.compteReseau != null)
+      if (donnees.compteReseau != null)
         '${donnees.compteReseau} annexes',
       if (donnees.cellules != null) '${donnees.cellules} cellules',
-      if (!estMere && donnees.compteReseau != null)
-        '${donnees.compteReseau} départements',
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 2, 0, 4),
@@ -386,7 +380,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final estMere = state.church?.isMere ?? false;
     return RefreshIndicator(
       color: MaquetteTokens.bleu,
       onRefresh: () async {
@@ -435,7 +428,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                   ),
                 ),
                 _carteCulte(donnees, state),
-                _ligneChiffres(donnees, estMere),
+                _ligneChiffres(donnees, true),
                 if (_dimanche) ...[
                   const SizedBox(height: 8),
                   _GrilleActionsAccueil(

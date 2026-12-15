@@ -137,13 +137,6 @@ export async function resoudreMereTutelle(
       "Église mère introuvable ou inactive.",
     );
   }
-  if (parent.parent_church_id !== null) {
-    return erreur(
-      403,
-      "annexe_sans_annexe",
-      "Une église annexe ne peut pas avoir d'église annexe.",
-    );
-  }
   return { ok: true, parent, codeTutelleId, origine };
 }
 

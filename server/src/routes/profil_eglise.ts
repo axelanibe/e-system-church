@@ -7,10 +7,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, basculeAutorisee, issueTokenForChurch, rotateRefreshTokenForChurch } from "../auth.js";
 import { invalidInput } from "../crud.js";
-import {
-  MESSAGE_CHAMP_HERITE,
-  synchroniserParametresIdentite,
-} from "../identite.js";
+import { synchroniserParametresIdentite } from "../identite.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
@@ -96,14 +93,6 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
           error: "forbidden",
           message: "On ne modifie le logo que de sa propre église.",
         });
-      }
-      // Le logo d'une annexe vient de sa mère : elle ne le téléverse pas.
-      const { rows: cibleLogoRows } = await db.query<{ parent_church_id: string | null }>(
-        `SELECT parent_church_id FROM churches WHERE id = $1`,
-        [churchId],
-      );
-      if (cibleLogoRows.length > 0 && cibleLogoRows[0].parent_church_id !== null) {
-        return reply.code(403).send({ error: "forbidden", message: MESSAGE_CHAMP_HERITE });
       }
       const parsed = logoSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -232,14 +221,6 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         return;
       }
       const data = parsed.data as Record<string, unknown>;
-      // Champs institutionnels hérités : la cible annexe ne les reçoit pas.
-      const CHAMPS_HERITES_PROFIL = ["logo_url", "couleur_principale", "devise", "fuseau_horaire"];
-      if (
-        parent !== null &&
-        CHAMPS_HERITES_PROFIL.some((k) => data[k] !== undefined)
-      ) {
-        return reply.code(403).send({ error: "forbidden", message: MESSAGE_CHAMP_HERITE });
-      }
       const columns = [
         "name",
         "description",

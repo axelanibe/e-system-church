@@ -236,17 +236,15 @@ export async function identiteInstitutionnelle(
   const estAnnexe = eglise.parent_church_id !== null;
   let mere: IdentiteInstitutionnelle["mere"] = null;
   let statutMere: string | null = null;
-  let heritee = false;
-  let champs = resoudre(eglise, parametres);
+  const heritee = false;
+  const champs = resoudre(eglise, parametres);
   if (estAnnexe) {
     const mereLue = await lireEglise(db, eglise.parent_church_id as string);
     if (mereLue) {
       mere = { id: mereLue.eglise.id, code: mereLue.eglise.code, nom: mereLue.eglise.name };
       statutMere = mereLue.parametres.statut ?? "brouillon";
-      if (statutMere === "publié") {
-        champs = resoudre(mereLue.eglise, mereLue.parametres);
-        heritee = true;
-      }
+      // Mère et tutelle, mêmes interfaces, chacune gère sa propre
+      // église : aucune identité héritée ne remplace la sienne.
     }
   }
   return {

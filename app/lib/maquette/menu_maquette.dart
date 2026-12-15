@@ -159,7 +159,13 @@ class MaquetteMenu extends StatelessWidget {
                 'Passer sous tutelle',
                 const RattachementsScreen(),
               ),
-            ] else
+            ] else ...[
+              _ligne(
+                context,
+                'building-2',
+                'Mes annexes',
+                const AnnexesScreen(),
+              ),
               _ligne(
                 context,
                 'church',
@@ -167,6 +173,7 @@ class MaquetteMenu extends StatelessWidget {
                 const MaquetteEgliseMere(),
                 etiquette: 'Lecture seule',
               ),
+            ],
             _ligne(context, 'key', 'Patrimoine', const PatrimoineScreen()),
           ],
         ),

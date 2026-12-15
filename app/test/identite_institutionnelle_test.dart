@@ -173,50 +173,30 @@ void main() {
     expect(api.dernierPatchIdentite?.containsKey('statut'), isFalse);
   });
 
-  testWidgets('annexe en lecture seule : bandeau héritée, champs '
-      'désactivés, pas de bouton Enregistrer', (tester) async {
+  testWidgets('annexe comme mère : champs modifiables, Enregistrer, '
+      'aucun bandeau héritée', (tester) async {
     await _pomper(tester, _annexe);
-    expect(
-        find.text('Identité héritée de votre église mère '
-            'Église Grâce Divine'),
-        findsOneWidget);
-    expect(find.text('Enregistrer'), findsNothing);
-    expect(find.text('Changer le logo (PNG/JPG, max 2 Mo)'), findsNothing);
-    expect(
-        find.text('Non publiée : vos branches voient encore leurs '
-            'valeurs actuelles.'),
-        findsNothing);
+    expect(find.textContaining('Identité héritée'), findsNothing);
+    expect(find.text('Statut de diffusion'), findsOneWidget);
+    expect(find.text('Enregistrer'), findsOneWidget);
     final champNom =
         tester.widget<TextField>(find.byKey(const Key('champ_nom_officiel')));
-    expect(champNom.enabled, isFalse);
-    expect(champNom.controller?.text, 'Église Grâce Divine');
+    expect(champNom.enabled, isTrue);
     final champVille =
         tester.widget<TextField>(find.byKey(const Key('champ_ville')));
-    expect(champVille.enabled, isFalse);
+    expect(champVille.enabled, isTrue);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('annexe dont la mère est en brouillon : lecture seule, '
-      'bandeau mère non publiée, pas de diffusion', (tester) async {
+  testWidgets('annexe mère brouillon : même interface modifiable',
+      (tester) async {
     await _pomper(tester, _annexeMereBrouillon);
-    expect(
-        find.text('Votre église mère Église Grâce Divine n’a pas encore '
-            'publié son identité. Vos valeurs actuelles restent affichées, '
-            'en lecture seule.'),
-        findsOneWidget);
-    expect(find.text('Enregistrer'), findsNothing);
-    expect(find.text('Changer le logo (PNG/JPG, max 2 Mo)'), findsNothing);
-    expect(find.text('Statut de diffusion'), findsNothing);
-    expect(
-        find.text('Seule l’identité publiée est diffusée aux branches.'),
-        findsNothing);
-    expect(
-        find.text('Non publiée : vos branches voient encore leurs '
-            'valeurs actuelles.'),
-        findsNothing);
+    expect(find.textContaining('en lecture seule'), findsNothing);
+    expect(find.text('Statut de diffusion'), findsOneWidget);
+    expect(find.text('Enregistrer'), findsOneWidget);
     final champNom =
         tester.widget<TextField>(find.byKey(const Key('champ_nom_officiel')));
-    expect(champNom.enabled, isFalse);
+    expect(champNom.enabled, isTrue);
     expect(champNom.controller?.text, 'Grâce Divine Yopougon');
     expect(tester.takeException(), isNull);
   });

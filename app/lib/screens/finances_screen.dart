@@ -1239,15 +1239,14 @@ class _RapportsFinances extends StatelessWidget {
             LigneMaquette(
               icone: 'receipt',
               titre: 'Factures',
-              separateur: estMere,
+              separateur: true,
               onTap:
                   () => _ouvrir(
                     context,
                     const AbonnementScreen(segmentInitial: 1),
                   ),
             ),
-            if (estMere)
-              LigneMaquette(
+            LigneMaquette(
                 icone: 'bell',
                 titre: 'Alertes du réseau',
                 separateur: false,

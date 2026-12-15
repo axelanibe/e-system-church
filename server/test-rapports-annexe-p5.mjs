@@ -219,8 +219,8 @@ async function main() {
       jetonAnnexe,
     );
     verifier(
-      'une annexe ne lit pas les rapports reçus = 403',
-      recusAnnexe.statut === 403,
+      'une annexe lit ses rapports reçus comme mère = 200',
+      recusAnnexe.statut === 200,
       recusAnnexe.texte,
     );
 

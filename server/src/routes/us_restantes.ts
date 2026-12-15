@@ -530,8 +530,8 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
           `SELECT parent_church_id FROM churches WHERE id = $1`,
           [req.session.churchId],
         );
-        if (egliseRows.length === 0 || egliseRows[0].parent_church_id) {
-          return reply.code(403).send({ error: "forbidden", message: "La détection des alertes est réservée à l'église mère." });
+        if (egliseRows.length === 0) {
+          return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
         }
         const { rows: params } = await db.query(
           `SELECT seuil_inactivite_semaines, seuil_baisse_contributions_pct

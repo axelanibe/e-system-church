@@ -8,7 +8,7 @@ import {
   synchroniserParametresIdentite,
   type ChampsParametresIdentite,
 } from "../identite.js";
-import { dbError, estAnnexe, requireAuth, requireRole } from "../middleware.js";
+import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
  * Module — Identité institutionnelle (Phase 2).
@@ -55,9 +55,6 @@ const identiteSchema = z.object({
   statut: z.enum(["brouillon", "publié"]).optional(),
 });
 
-const MESSAGE_ANNEXE =
-  "Seule l’église mère modifie son identité institutionnelle.";
-
 export function registerIdentiteRoutes(app: FastifyInstance, db: Pool) {
   app.get(
     "/identite",
@@ -92,10 +89,6 @@ export function registerIdentiteRoutes(app: FastifyInstance, db: Pool) {
       const client = await db.connect();
       try {
         await client.query("BEGIN");
-        if (await estAnnexe(client, req.session.churchId)) {
-          await client.query("ROLLBACK");
-          return reply.code(403).send({ error: "forbidden", message: MESSAGE_ANNEXE });
-        }
         // `churches` (lecture seule transitoire) : nom, pays, description,
         // couleur principale et logo y restent synchronisés.
         const eglisesMaj: Record<string, unknown> = {};
