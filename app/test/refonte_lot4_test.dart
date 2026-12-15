@@ -701,11 +701,18 @@ void main() {
     );
     expect(find.text('Programme'), findsOneWidget);
     expect(find.textContaining('Louange Exemple'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Participants pointés'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
+    // Défilement par pas fixes : le geste de scrollUntilVisible
+    // lance un fling qui saute par dessus le titre, la liste des
+    // 105 participants étant très haute. Le dernier Scrollable
+    // est celui du détail, le premier est l'écran Cultes dessous.
+    final position =
+        tester.state<ScrollableState>(_scrollVertical.last).position;
+    // Le titre n'est construit que dans une fenêtre de
+    // défilement étroite, avant la très haute liste des
+    // participants. Position fixe dans cette fenêtre.
+    position.jumpTo(400);
+    await tester.pump();
+    expect(find.text('Participants pointés'), findsOneWidget);
     expect(find.text('Participant Exemple 0'), findsOneWidget);
     expect(find.text('Ajouter un élément'), findsOneWidget);
     _controle(tester);
