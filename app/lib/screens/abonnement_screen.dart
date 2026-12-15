@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +10,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/devise_verrouillee_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../models/abonnement.dart';
+import '../models/enseignement_audio.dart';
 import '../services/api_service.dart';
 import '../services/taux_change.dart';
 import '../state/app_state.dart';
@@ -44,6 +46,8 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   String _devise = 'FCFA';
   TauxChange? _tauxFige;
   bool _tauxCharge = false;
+
+  bool get _surIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void initState() {
@@ -142,9 +146,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
         appBar: AppBarMaquette(
-          title: const Text('Mon abonnement'),
+          title: const Text('Abonnement'),
           actions: [
-            if (_segment == 1)
+            if (!_surIos && _segment == 1)
               BoutonImprimer(
                 onPressed: () => _feuilleImprimerFactures(context),
               ),
@@ -153,88 +157,84 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: SegmentsMaquette(
-                    libelles: const ['Plan', 'Factures'],
-                    index: _segment,
-                    onChanged: (i) => setState(() => _segment = i),
+            if (!_surIos)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: SegmentsMaquette(
+                      libelles: const ['Plan', 'Factures'],
+                      index: _segment,
+                      onChanged: (i) => setState(() => _segment = i),
+                    ),
                   ),
                 ),
               ),
-            ),
             Expanded(
-              child:
-                  _segment == 1
-                      ? _FacturesAbonnement(
-                        key: ValueKey(_facturesFuture),
-                        future: _facturesFuture,
-                        onRetry: _refreshFactures,
-                      )
-                      : FutureBuilder<Abonnement>(
-                        future: _future,
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const AppLoading();
-                          }
-                          if (snapshot.hasError || !snapshot.hasData) {
-                            return AppError(
-                              message: 'Impossible de charger l’abonnement.',
-                              onRetry: _refresh,
-                            );
-                          }
-                          final abonnement = snapshot.data!;
-                          final vueAnnexe =
-                              widget.vueAnnexe || abonnement.estAnnexe;
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 560,
-                                ),
-                                child:
-                                    vueAnnexe
-                                        ? _VueAnnexe(
-                                          egliseMereNom:
-                                              abonnement.egliseMereNom,
-                                        )
-                                        : _VueMere(
-                                          abonnement: abonnement,
-                                          dureeAnnees: _dureeAnnees,
-                                          totalAffiche: _totalAffiche,
-                                          promoValidee: _promoValidee,
-                                          promoErreur: _promoErreur,
-                                          codePromo: _codePromo,
-                                          envoiPromo: _envoiPromo,
-                                          onDuree:
-                                              (duree) => setState(() {
-                                                _dureeAnnees = duree;
-                                                _promoValidee = null;
-                                                _promoErreur = null;
-                                              }),
-                                          onAppliquer: _appliquerCodePromo,
-                                          onRetirerPromo:
-                                              () => setState(() {
-                                                _promoValidee = null;
-                                                _promoErreur = null;
-                                                _codePromo.clear();
-                                              }),
-                                          onRenouveler: _renouveler,
-                                          estMere: estMere,
-                                          devise: _devise,
-                                          tauxFige: _tauxFige,
-                                          tauxCharge: _tauxCharge,
-                                        ),
-                              ),
-                            ),
+              child: !_surIos && _segment == 1
+                  ? _FacturesAbonnement(
+                      key: ValueKey(_facturesFuture),
+                      future: _facturesFuture,
+                      onRetry: _refreshFactures,
+                    )
+                  : FutureBuilder<Abonnement>(
+                      future: _future,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const AppLoading();
+                        }
+                        if (snapshot.hasError || !snapshot.hasData) {
+                          return AppError(
+                            message: 'Impossible de charger l’abonnement.',
+                            onRetry: _refresh,
                           );
-                        },
-                      ),
+                        }
+                        final abonnement = snapshot.data!;
+                        final vueAnnexe =
+                            widget.vueAnnexe || abonnement.estAnnexe;
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: _surIos
+                                  ? _VueIosStatut(abonnement: abonnement)
+                                  : vueAnnexe
+                                  ? _VueAnnexe(
+                                      egliseMereNom: abonnement.egliseMereNom,
+                                    )
+                                  : _VueMere(
+                                      abonnement: abonnement,
+                                      dureeAnnees: _dureeAnnees,
+                                      totalAffiche: _totalAffiche,
+                                      promoValidee: _promoValidee,
+                                      promoErreur: _promoErreur,
+                                      codePromo: _codePromo,
+                                      envoiPromo: _envoiPromo,
+                                      onDuree: (duree) => setState(() {
+                                        _dureeAnnees = duree;
+                                        _promoValidee = null;
+                                        _promoErreur = null;
+                                      }),
+                                      onAppliquer: _appliquerCodePromo,
+                                      onRetirerPromo: () => setState(() {
+                                        _promoValidee = null;
+                                        _promoErreur = null;
+                                        _codePromo.clear();
+                                      }),
+                                      onRenouveler: _renouveler,
+                                      estMere: estMere,
+                                      devise: _devise,
+                                      tauxFige: _tauxFige,
+                                      tauxCharge: _tauxCharge,
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -259,39 +259,38 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder:
-          (ctx) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Imprimer ou PDF',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.texte,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    factures.isEmpty
-                        ? 'Aucune facture.'
-                        : '${factures.length} facture(s), '
-                            'touchez une facture pour son détail.',
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      color: PaletteEsc.texteSecondaire,
-                    ),
-                  ),
-                ],
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Imprimer ou PDF',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texte,
+                ),
               ),
-            ),
+              const SizedBox(height: 10),
+              Text(
+                factures.isEmpty
+                    ? 'Aucune facture.'
+                    : '${factures.length} facture(s), '
+                          'touchez une facture pour son détail.',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ],
           ),
+        ),
+      ),
     );
   }
 }
@@ -355,18 +354,17 @@ class _FacturesAbonnement extends StatelessWidget {
   String? paysIso,
 ) {
   final prix = PrixAbonnementMaquette.depuisFacture(f, paysIsoRepli: paysIso);
-  final totalFige =
-      ((f['montant_devise'] ?? f['total_devise']) as num?)?.toDouble();
-  final cad =
-      ((f['montant_recu_cad'] ?? f['montant_cad_paypal']) as num?)?.toDouble();
+  final totalFige = ((f['montant_devise'] ?? f['total_devise']) as num?)
+      ?.toDouble();
+  final cad = ((f['montant_recu_cad'] ?? f['montant_cad_paypal']) as num?)
+      ?.toDouble();
   final deviseCode =
       (f['devise'] as String?) ??
       (f['devise_pays'] as String?) ??
       prix?.devise.code;
-  final montant =
-      totalFige != null && deviseCode != null
-          ? formatMontantDeviseMaquette(totalFige, deviseCode)
-          : formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt());
+  final montant = totalFige != null && deviseCode != null
+      ? formatMontantDeviseMaquette(totalFige, deviseCode)
+      : formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt());
   final statutBrut = '${f['statut'] ?? ''}';
   final statut = switch (statutBrut) {
     'payee' || 'payée' || 'paid' => 'Payée',
@@ -428,12 +426,9 @@ Widget _ligneFacture(
         ),
       ],
     ),
-    onTap:
-        () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => _FactureDetailScreen(facture: f),
-          ),
-        ),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => _FactureDetailScreen(facture: f)),
+    ),
   );
 }
 
@@ -477,10 +472,8 @@ class _FactureDetailScreen extends StatelessWidget {
         title: const Text('Facture'),
         actions: [
           BoutonImprimer(
-            onPressed:
-                () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Imprimer ou PDF')),
-                ),
+            onPressed: () => ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Imprimer ou PDF'))),
           ),
         ],
       ),
@@ -774,17 +767,15 @@ class _AnneauPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final piste =
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.24)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7;
-    final prog =
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
-          ..strokeCap = StrokeCap.round;
+    final piste = Paint()
+      ..color = Colors.white.withValues(alpha: 0.24)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7;
+    final prog = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect.deflate(4), 0, math.pi * 2, false, piste);
     canvas.drawArc(
       rect.deflate(4),
@@ -922,28 +913,26 @@ class _VueMere extends StatelessWidget {
             abonnement.statutLibelle,
             essai ? 'Sans carte' : 'Annexes couvertes',
           ],
-          titre:
-              essai
-                  ? '${abonnement.essaiJours} jours gratuits'
-                  : abonnement.statut == 'annule'
-                  ? 'Annulé'
-                  : 'Plan annuel',
-          sousTitre:
-              essai
-                  ? 'Tout inclus, annexes comprises'
-                  : 'Tout inclus, église mère et annexes',
+          titre: essai
+              ? '${abonnement.essaiJours} jours gratuits'
+              : abonnement.statut == 'annule'
+              ? 'Annulé'
+              : 'Plan annuel',
+          sousTitre: essai
+              ? 'Tout inclus, annexes comprises'
+              : 'Tout inclus, église mère et annexes',
           jours: abonnement.joursRestants,
           totalJours: essai ? abonnement.essaiJours : 365,
-          pied:
-              abonnement.dateExpiration == null
-                  ? 'Échéance, À compléter'
-                  : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+          pied: abonnement.dateExpiration == null
+              ? 'Échéance, À compléter'
+              : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
         ),
         _avantages(),
         const SizedBox(height: 8),
         DeviseVerrouilleeLigneMaquette(paysIso: state.church?.paysIso),
         const TitreSectionMaquette(titre: 'Offres', haut: 14),
         for (final duree in [1, 3, 10]) _offre(duree),
+        if (estMere) const _PacksEspaceSection(),
         const SizedBox(height: 4),
         if (promoValidee != null)
           Container(
@@ -1197,16 +1186,15 @@ class _VueMere extends StatelessWidget {
                       width: 2,
                     ),
                   ),
-                  child:
-                      selectionnee
-                          ? const Center(
-                            child: IconeLucide(
-                              nom: 'check',
-                              taille: 14,
-                              couleur: PaletteEsc.blanc,
-                            ),
-                          )
-                          : null,
+                  child: selectionnee
+                      ? const Center(
+                          child: IconeLucide(
+                            nom: 'check',
+                            taille: 14,
+                            couleur: PaletteEsc.blanc,
+                          ),
+                        )
+                      : null,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1231,10 +1219,9 @@ class _VueMere extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                duree == 10
-                                    ? PaletteEsc.blanc
-                                    : PaletteEsc.bleuPale,
+                            color: duree == 10
+                                ? PaletteEsc.blanc
+                                : PaletteEsc.bleuPale,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: FittedBox(
@@ -1303,6 +1290,167 @@ class _VueMere extends StatelessWidget {
   }
 }
 
+/// iOS, statut seulement. Aucun prix, aucun bouton acheter,
+/// aucun lien externe, aucune mention achat ailleurs.
+class _VueIosStatut extends StatelessWidget {
+  final Abonnement abonnement;
+  const _VueIosStatut({required this.abonnement});
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HeroAbonnement(
+          pastilles: [abonnement.statutLibelle],
+          titre: abonnement.statutLibelle,
+          sousTitre: abonnement.dateExpiration == null
+              ? 'Échéance, À compléter'
+              : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+          jours: abonnement.joursRestants,
+          totalJours: abonnement.statut == 'essai'
+              ? abonnement.essaiJours
+              : 365,
+        ),
+        const SizedBox(height: 12),
+        _AnnulationSupportSection(abonnement: abonnement),
+      ],
+    );
+  }
+}
+
+/// Packs espace, Abonnement seulement. Prix monnaie du pays
+/// depuis serveur, total figé au paiement, aucun prix inventé.
+class _PacksEspaceSection extends StatefulWidget {
+  const _PacksEspaceSection();
+  @override
+  State<_PacksEspaceSection> createState() => _PacksEspaceSectionState();
+}
+
+class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
+  late Future<EnseignementsAudioPage> _future;
+  bool _enCours = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getEnseignementsAudio();
+  }
+
+  Future<void> _commander(PackCatalogue pack) async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Pack ${pack.tailleGo} Go'),
+        content: Text(pack.prixLisible),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Commander'),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true || !mounted) return;
+    setState(() => _enCours = true);
+    try {
+      await context.read<AppState>().api.commanderPackAudio(pack.tailleGo);
+      if (mounted) {
+        showSuccess(
+          context,
+          'Pack ${pack.tailleGo} Go en attente de paiement.',
+        );
+        setState(() {
+          _future = context.read<AppState>().api.getEnseignementsAudio();
+        });
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<EnseignementsAudioPage>(
+      future: _future,
+      builder: (context, snapshot) {
+        final quota = snapshot.data?.quota;
+        if (quota == null || quota.cataloguePacks.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const TitreSectionMaquette(titre: 'Packs d’espace', haut: 14),
+            for (final pack in quota.packsActifs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Pack ${pack.tailleGo} Go actif',
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13),
+                ),
+              ),
+            for (final pack in quota.cataloguePacks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pack ${pack.tailleGo} Go',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              pack.prixLisible,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                color: PaletteEsc.texteSecondaire,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _enCours ? null : () => _commander(pack),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                          foregroundColor: PaletteEsc.bleu,
+                        ),
+                        child: const Text('Choisir'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Support visible et annulation, lignes de liste maquette.
 /// Nous joindre ouvre le fil, sujets, message, réponse plateforme.
 class _AnnulationSupportSection extends StatefulWidget {
@@ -1317,35 +1465,33 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
   bool _enCours = false;
   String? _resultat;
 
-  String get _finAcces =>
-      widget.abonnement.dateExpiration == null
-          ? 'date à compléter'
-          : formatDate(widget.abonnement.dateExpiration);
+  String get _finAcces => widget.abonnement.dateExpiration == null
+      ? 'date à compléter'
+      : formatDate(widget.abonnement.dateExpiration);
 
   Future<void> _annuler() async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Annuler l’abonnement ?'),
-            content: Text(
-              'Accès gardé jusqu’au $_finAcces. '
-              'Annexes couvertes jusqu’à la fin. '
-              'Ensuite 30 jours de grâce. '
-              'Après la grâce, lecture seule. '
-              'Vos données sont gardées, rien n’est effacé.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Garder mon abonnement'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Confirmer l’annulation'),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Annuler l’abonnement ?'),
+        content: Text(
+          'Accès gardé jusqu’au $_finAcces. '
+          'Annexes couvertes jusqu’à la fin. '
+          'Ensuite 30 jours de grâce. '
+          'Après la grâce, lecture seule. '
+          'Vos données sont gardées, rien n’est effacé.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Garder mon abonnement'),
           ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Confirmer l’annulation'),
+          ),
+        ],
+      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _enCours = true);
@@ -1376,12 +1522,11 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
             LigneMaquette(
               icone: 'message-circle',
               titre: 'Nous joindre',
-              onTap:
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const _SupportAbonnementScreen(),
-                    ),
-                  ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const _SupportAbonnementScreen(),
+                ),
+              ),
             ),
             LigneMaquette(
               icone: 'log-out',
@@ -1425,8 +1570,10 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
   @override
   void initState() {
     super.initState();
-    _demandesFuture =
-        context.read<AppState>().api.getDemandesSupportAbonnement();
+    _demandesFuture = context
+        .read<AppState>()
+        .api
+        .getDemandesSupportAbonnement();
   }
 
   @override
@@ -1436,9 +1583,10 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
   }
 
   void _recharger() => setState(
-    () =>
-        _demandesFuture =
-            context.read<AppState>().api.getDemandesSupportAbonnement(),
+    () => _demandesFuture = context
+        .read<AppState>()
+        .api
+        .getDemandesSupportAbonnement(),
   );
 
   Future<void> _envoyer() async {
@@ -1492,10 +1640,9 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
                           labelStyle: TextStyle(
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w700,
-                            color:
-                                _sujet == s
-                                    ? PaletteEsc.blanc
-                                    : PaletteEsc.texte,
+                            color: _sujet == s
+                                ? PaletteEsc.blanc
+                                : PaletteEsc.texte,
                           ),
                           backgroundColor: PaletteEsc.blanc,
                           side: const BorderSide(color: PaletteEsc.ligne),
@@ -1586,10 +1733,9 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
                                   sousTitre:
                                       '${demandes[i]['message'] ?? ''}'
                                       '${'${demandes[i]['reponse'] ?? ''}'.trim().isEmpty ? '' : '\nPlateforme, ${demandes[i]['reponse']}'}',
-                                  valeur:
-                                      demandes[i]['statut'] == 'repondue'
-                                          ? 'Répondu'
-                                          : 'Ouverte',
+                                  valeur: demandes[i]['statut'] == 'repondue'
+                                      ? 'Répondu'
+                                      : 'Ouverte',
                                   separateur: i < demandes.length - 1,
                                 ),
                             ],
@@ -1621,20 +1767,18 @@ class _VueAnnexe extends StatelessWidget {
         _HeroAbonnement(
           pastilles: const ['Couverte', 'Église mère'],
           titre: 'Annexe couverte',
-          sousTitre:
-              egliseMereNom == null
-                  ? 'Annexes incluses'
-                  : 'Couverte par $egliseMereNom',
+          sousTitre: egliseMereNom == null
+              ? 'Annexes incluses'
+              : 'Couverte par $egliseMereNom',
         ),
         _avantages(),
         const SizedBox(height: 14),
         FilledButton(
-          onPressed:
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const OffrirAbonnementScreen(),
-                ),
-              ),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const OffrirAbonnementScreen(),
+            ),
+          ),
           style: FilledButton.styleFrom(
             backgroundColor: PaletteEsc.bleu,
             foregroundColor: PaletteEsc.blanc,

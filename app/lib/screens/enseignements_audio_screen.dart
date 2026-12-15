@@ -1,10 +1,11 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
 import '../models/enseignement_audio.dart';
@@ -12,7 +13,10 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
+import '../maquette/tokens.dart';
 import '../widgets/vitrine_esc.dart';
+import 'abonnement_screen.dart';
+import 'messagerie_signalement.dart';
 import 'lecteur_enseignement_screen.dart';
 
 /// Enseignements audio (lot 9). L'église publie, le membre écoute
@@ -34,6 +38,41 @@ class EnseignementsAudioScreen extends StatefulWidget {
 class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
   late Future<EnseignementsAudioPage> _donneesFuture;
   bool _actionEnCours = false;
+  final _rechercheController = TextEditingController();
+  String _recherche = '';
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    super.dispose();
+  }
+
+  bool get _surIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  bool _correspond(EnseignementAudio e) {
+    final q = _recherche.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return e.titre.toLowerCase().contains(q) ||
+        (e.orateur ?? '').toLowerCase().contains(q);
+  }
+
+  Future<void> _telecharger(EnseignementAudio e) async {
+    final uri = Uri.tryParse(
+      context.read<AppState>().api.urlTelechargementEnseignement(e),
+    );
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _signaler(EnseignementAudio e) {
+    return ouvrirFeuilleSignalement(
+      context,
+      api: context.read<AppState>().api,
+      targetType: 'enseignement',
+      targetId: e.id,
+    );
+  }
 
   @override
   void initState() {
@@ -58,14 +97,11 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     final api = context.read<AppState>().api;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder:
-            (_) => LecteurEnseignementScreen(
-              enseignement: enseignement,
-              urlAudio: api.urlAudioEnseignement(enseignement),
-              urlTelechargement: api.urlTelechargementEnseignement(
-                enseignement,
-              ),
-            ),
+        builder: (_) => LecteurEnseignementScreen(
+          enseignement: enseignement,
+          urlAudio: api.urlAudioEnseignement(enseignement),
+          urlTelechargement: api.urlTelechargementEnseignement(enseignement),
+        ),
       ),
     );
   }
@@ -139,7 +175,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     final gestionnaire = state.canManageMembers;
     final admin = state.isAdmin;
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: MaquetteTokens.surface,
       body: SafeArea(
         child: FutureBuilder<EnseignementsAudioPage>(
           future: _donneesFuture,
@@ -171,14 +207,20 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               );
             }
             final donnees = snapshot.data ?? const EnseignementsAudioPage();
-            final enAttente = donnees.items.where((e) => e.enAttente).toList();
-            final publies = donnees.items.where((e) => e.publie).toList();
-            final retires = donnees.items.where((e) => e.retire).toList();
+            final enAttente = donnees.items
+                .where((e) => e.enAttente && _correspond(e))
+                .toList();
+            final publies = donnees.items
+                .where((e) => e.publie && _correspond(e))
+                .toList();
+            final retires = donnees.items
+                .where((e) => e.retire && _correspond(e))
+                .toList();
             return RefreshIndicator(
               color: PaletteEsc.bleu,
               onRefresh: () async => _recharger(),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 102),
                 children: [
                   _retour(context),
                   const SizedBox(height: 8),
@@ -191,92 +233,96 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                       color: PaletteEsc.texte,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: MaquetteTokens.blanc,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: TextField(
+                      controller: _rechercheController,
+                      onChanged: (v) => setState(() => _recherche = v),
+                      decoration: const InputDecoration(
+                        hintText: 'Rechercher',
+                        prefixIcon: Icon(Icons.search),
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
                   if (gestionnaire) ...[
-                    const SizedBox(height: 16),
-                    _carteQuota(donnees, admin: admin),
+                    const SizedBox(height: 12),
+                    _carteStockage(donnees, admin: admin),
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 52,
                       child: FilledButton.icon(
                         onPressed: donnees.stockageDisponible ? _publier : null,
                         icon: const Icon(Icons.add),
-                        label: const Text('Publier un enseignement'),
+                        label: const Text('Nouvel enseignement'),
                         style: FilledButton.styleFrom(
                           backgroundColor: PaletteEsc.bleu,
                           minimumSize: const Size(44, 52),
                         ),
                       ),
                     ),
-                    if (!donnees.stockageDisponible) ...[
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Publication fermée.',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: PaletteEsc.texteSecondaire,
-                        ),
-                      ),
-                    ],
                   ],
                   if (enAttente.isNotEmpty) ...[
                     TitreSectionEsc(titre: 'À modérer (${enAttente.length})'),
                     for (final e in enAttente)
                       _ligne(
                         e,
-                        actions:
-                            admin
-                                ? [
-                                  _actionTexte(
-                                    'Approuver',
-                                    () => _moderer(e, 'publie'),
-                                  ),
-                                  _actionTexte(
-                                    'Retirer',
-                                    () => _moderer(e, 'retire'),
-                                  ),
-                                  _actionSupprimer(e),
-                                ]
-                                : const [],
+                        actions: admin
+                            ? [
+                                _actionTexte(
+                                  'Approuver',
+                                  () => _moderer(e, 'publie'),
+                                ),
+                                _actionTexte(
+                                  'Retirer',
+                                  () => _moderer(e, 'retire'),
+                                ),
+                                _actionSupprimer(e),
+                              ]
+                            : const [],
                       ),
                   ],
-                  const TitreSectionEsc(titre: 'Enseignements'),
+                  const SizedBox(height: 16),
                   if (publies.isEmpty)
                     const EtatVideEsc(message: 'Aucun enseignement.')
                   else
                     for (final e in publies)
                       _ligne(
                         e,
-                        actions:
-                            admin
-                                ? [
-                                  _actionTexte(
-                                    e.public ? 'Membres' : 'Public',
-                                    () => _visibilite(e),
-                                  ),
-                                  _actionTexte(
-                                    'Retirer',
-                                    () => _moderer(e, 'retire'),
-                                  ),
-                                  _actionSupprimer(e),
-                                ]
-                                : const [],
+                        actions: admin
+                            ? [
+                                _actionTexte(
+                                  e.public ? 'Membres' : 'Public',
+                                  () => _visibilite(e),
+                                ),
+                                _actionTexte(
+                                  'Retirer',
+                                  () => _moderer(e, 'retire'),
+                                ),
+                                _actionSupprimer(e),
+                              ]
+                            : const [],
                       ),
                   if (retires.isNotEmpty) ...[
                     TitreSectionEsc(titre: 'Retirés (${retires.length})'),
                     for (final e in retires)
                       _ligne(
                         e,
-                        actions:
-                            admin
-                                ? [
-                                  _actionTexte(
-                                    'Remettre',
-                                    () => _moderer(e, 'publie'),
-                                  ),
-                                  _actionSupprimer(e),
-                                ]
-                                : const [],
+                        actions: admin
+                            ? [
+                                _actionTexte(
+                                  'Remettre',
+                                  () => _moderer(e, 'publie'),
+                                ),
+                                _actionSupprimer(e),
+                              ]
+                            : const [],
                       ),
                   ],
                 ],
@@ -306,24 +352,47 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     );
   }
 
-  Widget _carteQuota(EnseignementsAudioPage donnees, {required bool admin}) {
+  Widget _carteStockage(EnseignementsAudioPage donnees, {required bool admin}) {
     final quota = donnees.quota;
     final couleurJauge = quota.alerte80 ? PaletteEsc.rouge : PaletteEsc.bleu;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Espace enseignements',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: PaletteEsc.texte,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Stockage partagé',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ),
+              if (!_surIos)
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AbonnementScreen(),
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    foregroundColor: PaletteEsc.bleu,
+                  ),
+                  child: const Text('Augmenter'),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
@@ -335,268 +404,88 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${tailleAudioLisible(quota.utiliseOctets)} utilisés sur '
-            '${tailleAudioLisible(quota.quotaOctets)}. '
-            'Reste ${tailleAudioLisible(quota.restantOctets)}.',
+            '${tailleAudioLisible(quota.utiliseOctets)} sur '
+            '${tailleAudioLisible(quota.quotaOctets)}',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
               color: PaletteEsc.texteSecondaire,
             ),
           ),
-          if (quota.packsOctets > 0) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Base ${tailleAudioLisible(quota.baseOctets)}, '
-              'packs ${tailleAudioLisible(quota.packsOctets)}.',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ],
-          if (quota.alerte80) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Espace presque plein.',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: PaletteEsc.rouge,
-              ),
-            ),
-          ],
-          if (quota.limiteEgliseOctets != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Limite de cette église : '
-              '${tailleAudioLisible(quota.limiteEgliseOctets!)}.',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ],
-          for (final pack in quota.packsActifs)
+          for (final eglise in quota.detailEglises)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Pack ${pack.tailleGo} Go actif'
-                '${pack.totalFigeLisible.isEmpty ? '' : ' · ${pack.totalFigeLisible}'}',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-            ),
-          for (final pack in quota.packsEnAttente)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Pack ${pack.tailleGo} Go en attente de paiement. '
-                'Total figé au paiement.',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
-            ),
-          if (admin && quota.cataloguePacks.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'Packs d’espace',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: PaletteEsc.texte,
-              ),
-            ),
-            for (final pack in quota.cataloguePacks)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Pack ${pack.tailleGo} Go',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: PaletteEsc.texte,
-                            ),
-                          ),
-                          Text(
-                            pack.prixLisible,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              color: PaletteEsc.texteSecondaire,
-                            ),
-                          ),
-                        ],
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${eglise.nom} · ${tailleAudioLisible(eglise.utiliseOctets)}',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texte,
                       ),
                     ),
+                  ),
+                  if (admin && quota.estMere && !eglise.estMere)
                     TextButton(
-                      onPressed:
-                          _actionEnCours ? null : () => _commanderPack(pack),
+                      onPressed: _actionEnCours
+                          ? null
+                          : () => _poserLimite(eglise),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(44, 44),
                         foregroundColor: PaletteEsc.bleu,
                       ),
-                      child: const Text('Choisir'),
+                      child: const Text('Limite'),
                     ),
-                  ],
-                ),
-              ),
-          ],
-          if (quota.detailEglises.length > 1) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'Églises du pool',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: PaletteEsc.texte,
+                ],
               ),
             ),
-            for (final eglise in quota.detailEglises)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${eglise.nom}${eglise.estMere ? ' (mère)' : ''} · '
-                        '${tailleAudioLisible(eglise.utiliseOctets)}'
-                        '${eglise.limiteOctets == null ? '' : ' sur limite ${tailleAudioLisible(eglise.limiteOctets!)}'}',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: PaletteEsc.texte,
-                        ),
-                      ),
-                    ),
-                    if (admin && quota.estMere && !eglise.estMere)
-                      TextButton(
-                        onPressed:
-                            _actionEnCours ? null : () => _poserLimite(eglise),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          foregroundColor: PaletteEsc.bleu,
-                        ),
-                        child: const Text('Limite'),
-                      ),
-                  ],
-                ),
-              ),
-          ],
         ],
       ),
     );
   }
 
-  /// Commande d'un pack d'espace, admin de la mère. Le total se
-  /// fige au paiement, tout changement exige un nouveau paiement.
-  /// La commande part en attente de paiement, rien n'est débité ici.
-  Future<void> _commanderPack(PackCatalogue pack) async {
-    final confirmer = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(
-              'Pack ${pack.tailleGo} Go',
-              style: const TextStyle(fontSize: 17),
-            ),
-            content: Text(
-              '${pack.prixLisible}. Le total se fige au paiement. '
-              'Tout changement exige un nouveau paiement.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Commander'),
-              ),
-            ],
-          ),
-    );
-    if (confirmer != true || !mounted) return;
-    setState(() => _actionEnCours = true);
-    try {
-      await context.read<AppState>().api.commanderPackAudio(pack.tailleGo);
-      if (mounted) {
-        showSuccess(
-          context,
-          'Pack ${pack.tailleGo} Go en attente de paiement.',
-        );
-      }
-      _recharger();
-    } catch (erreur) {
-      if (mounted) showApiError(context, erreur);
-    } finally {
-      if (mounted) setState(() => _actionEnCours = false);
-    }
-  }
-
   Future<void> _poserLimite(EglisePoolDetail eglise) async {
     final controller = TextEditingController(
-      text:
-          eglise.limiteOctets == null
-              ? ''
-              : (eglise.limiteOctets! / (1024 * 1024 * 1024))
-                  .toStringAsFixed(1)
-                  .replaceAll('.', ',')
-                  .replaceAll(',0', ''),
+      text: eglise.limiteOctets == null
+          ? ''
+          : (eglise.limiteOctets! / (1024 * 1024 * 1024))
+                .toStringAsFixed(1)
+                .replaceAll('.', ',')
+                .replaceAll(',0', ''),
     );
     final choix = await showDialog<String>(
       context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(
-              'Limite de ${eglise.nom}',
-              style: const TextStyle(fontSize: 17),
-            ),
-            content: TextField(
-              controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Limite en Go',
-                helperText: 'Vide, aucune limite propre.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Annuler'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop('retirer'),
-                child: const Text('Retirer la limite'),
-              ),
-              FilledButton(
-                onPressed:
-                    () => Navigator.of(dialogContext).pop(controller.text),
-                child: const Text('Poser'),
-              ),
-            ],
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Limite de ${eglise.nom}',
+          style: const TextStyle(fontSize: 17),
+        ),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Limite en Go',
+            helperText: 'Vide, aucune limite propre.',
+            border: OutlineInputBorder(),
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('retirer'),
+            child: const Text('Retirer la limite'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Poser'),
+          ),
+        ],
+      ),
     );
     controller.dispose();
     if (choix == null || !mounted) return;
@@ -662,13 +551,14 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: PaletteEsc.blanc,
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
         child: InkWell(
           onTap: () => _ecouter(e),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
           child: Container(
             constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -717,6 +607,47 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                             ),
                           ],
                         ],
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: 'Écouter',
+                      onPressed: () => _ecouter(e),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      icon: const Icon(
+                        Icons.play_arrow,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Télécharger',
+                      onPressed: () => _telecharger(e),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      icon: const Icon(
+                        Icons.download_outlined,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Signaler',
+                      onPressed: () => _signaler(e),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      icon: const Icon(
+                        Icons.flag_outlined,
+                        color: PaletteEsc.texteSecondaire,
                       ),
                     ),
                   ],
@@ -884,15 +815,14 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
       backgroundColor: PaletteEsc.blanc,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 102),
           children: [
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed:
-                    _envoiEnCours
-                        ? null
-                        : () => Navigator.of(context).maybePop(),
+                onPressed: _envoiEnCours
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(44, 44),
                   foregroundColor: PaletteEsc.bleu,
@@ -971,9 +901,9 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
             Text(
               octets == null
                   ? 'MP3, M4A, OGG ou WAV, 50 Mo maximum. '
-                      'Un MP3 voix à 64 kbit/s mono suffit.'
+                        'Un MP3 voix à 64 kbit/s mono suffit.'
                   : '${tailleAudioLisible(octets.length)}'
-                      '${_dureeSecondes == null ? '' : ', durée mesurée'}',
+                        '${_dureeSecondes == null ? '' : ', durée mesurée'}',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
@@ -987,10 +917,9 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
                 ButtonSegment(value: 'public', label: Text('Public')),
               ],
               selected: {_visibilite},
-              onSelectionChanged:
-                  _envoiEnCours
-                      ? null
-                      : (v) => setState(() => _visibilite = v.first),
+              onSelectionChanged: _envoiEnCours
+                  ? null
+                  : (v) => setState(() => _visibilite = v.first),
             ),
             const SizedBox(height: 16),
             SizedBox(

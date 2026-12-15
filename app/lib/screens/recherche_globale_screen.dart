@@ -480,7 +480,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       ),
       _EcranCherchable(
         'credit-card',
-        'Mon abonnement',
+        'Abonnement',
         'État et renouvellement de l’abonnement',
         () => const AbonnementScreen(),
       ),

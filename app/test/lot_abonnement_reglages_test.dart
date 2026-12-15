@@ -115,7 +115,7 @@ void main() {
   testWidgets('abonnement hero bleu, support visible', (tester) async {
     final api = await _api(tester);
     await _pomper(tester, const AbonnementScreen(), _Etat(api), hauteur: 2400);
-    expect(find.text('Mon abonnement'), findsOneWidget);
+    expect(find.text('Abonnement'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Factures'), findsOneWidget);
     expect(find.text('Plan annuel'), findsOneWidget);
@@ -159,25 +159,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('paramètres segments maquette, carte de paiement', (tester) async {
+  testWidgets('paramètres six entrées maquette', (tester) async {
     final api = await _api(tester);
     await _pomper(tester, const SettingsScreen(), _Etat(api), hauteur: 2400);
     expect(find.text('Paramètres'), findsOneWidget);
-    for (final onglet in [
-      'Sécurité',
+    for (final entree in [
+      'Verrouillage de sécurité',
+      'Double authentification',
+      'Carte de paiement',
+      'Sauvegarde',
+      'À propos',
+      'Supprimer mon compte',
+    ]) {
+      expect(find.text(entree), findsOneWidget, reason: entree);
+    }
+    for (final retiree in [
       'Église',
-      'Clés API',
       'Rôles et responsables',
       'Outils',
+      'Mot de passe',
     ]) {
-      expect(find.text(onglet), findsOneWidget, reason: onglet);
+      expect(find.text(retiree), findsNothing, reason: retiree);
     }
-    await tester.scrollUntilVisible(
-      find.text('Carte de paiement'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Carte de paiement'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -225,7 +228,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('paramètres fidèle carte portefeuille', (tester) async {
+  testWidgets('paramètres fidèle six entrées', (tester) async {
     final api = await _api(tester);
     await _pomper(
       tester,
@@ -234,15 +237,17 @@ void main() {
       hauteur: 2400,
     );
     expect(find.text('Paramètres'), findsWidgets);
-    expect(find.text('Carte de paiement'), findsOneWidget);
-    await tester.tap(find.text('Carte de paiement'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Carte portefeuille'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Carte portefeuille'), findsOneWidget);
+    for (final entree in [
+      'Verrouillage de sécurité',
+      'Double authentification',
+      'Carte de paiement',
+      'Sauvegarde',
+      'À propos',
+      'Supprimer mon compte',
+    ]) {
+      expect(find.text(entree), findsOneWidget, reason: entree);
+    }
+    expect(find.text('Rôles et responsables'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

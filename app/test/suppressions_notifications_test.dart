@@ -329,7 +329,7 @@ void main() {
     await tester.ensureVisible(find.text('À propos'));
     expect(find.text('À propos'), findsOneWidget);
     expect(find.text('Biens de l’église'), findsNothing);
-    expect(find.text('Listes configurables'), findsWidgets);
+    expect(find.text('Listes configurables'), findsNothing);
     expect(tester.takeException(), isNull);
 
     final apiMembre = await _apiConnectee(tester, DemoAccounts.membreEmail);

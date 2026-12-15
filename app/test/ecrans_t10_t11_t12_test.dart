@@ -200,15 +200,18 @@ void main() {
   });
 
   group('T11 confiance', () {
-    testWidgets('Paramètres : les 3 cartes Confiance', (tester) async {
+    testWidgets('Paramètres : six entrées', (tester) async {
       await _testerEcran(
         tester,
         const SettingsScreen(),
         titre: 'Paramètres',
         attendus: [
+          'Verrouillage de sécurité',
           'Double authentification',
-          'Journal d’audit',
-          'Mot de passe',
+          'Carte de paiement',
+          'Sauvegarde',
+          'À propos',
+          'Supprimer mon compte',
         ],
       );
     });

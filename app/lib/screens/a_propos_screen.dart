@@ -4,7 +4,6 @@ import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/logo_app.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// À propos : ce qu'est e-System Church, son objectif, son utilité,
@@ -34,20 +33,24 @@ class AProposScreen extends StatelessWidget {
                     horizontal: 18,
                   ),
                   decoration: BoxDecoration(
-                    color: PaletteEsc.texte,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Column(
                     children: [
-                      // Logo de l'application (projection couleurs du
-                      // logo), dans le héros violet.
-                      LogoApp(taille: 88),
+                      // Logo pro intact, fond blanc pur.
+                      Image(
+                        image: AssetImage('assets/logo-e-system-pro.png'),
+                        width: 120,
+                        height: 120,
+                        fit: BoxFit.contain,
+                      ),
                       SizedBox(height: 12),
                       Text(
                         'e-System Church',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: PaletteEsc.texte,
                           fontSize: 19,
                           fontWeight: FontWeight.bold,
                         ),
@@ -112,8 +115,7 @@ class AProposScreen extends StatelessWidget {
                       _UtiliteLigne(
                         icone: Icons.person_outlined,
                         qui: 'Fidèle',
-                        quoi:
-                            'Retrouver sa carte, sa Bible, ses cotisations, son journal et sa messagerie avec son église.',
+                        quoi: 'Retrouver sa carte, sa Bible, ses cotisations, son journal et sa messagerie avec son église.',
                       ),
                     ],
                   ),

@@ -302,7 +302,7 @@ void main() {
       expect(find.text('Mes annexes'), findsOneWidget);
       expect(find.text('Mon église mère'), findsNothing);
       expect(find.text('Paramètres'), findsOneWidget);
-      expect(find.text('Mon abonnement'), findsOneWidget);
+      expect(find.text('Abonnement'), findsOneWidget);
       expect(find.text('À propos'), findsNothing);
       expect(find.text('Se déconnecter'), findsNothing);
       await tester.pump(const Duration(seconds: 2));
