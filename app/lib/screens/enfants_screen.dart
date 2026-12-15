@@ -193,6 +193,7 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
     if (membre == null || !mounted) return;
     try {
       final departementId = await _idDepartement();
+      if (!mounted) return;
       await context.read<AppState>().api.ajouterMembreDepartement(
         memberId: membre.id,
         departementId: departementId,
@@ -307,12 +308,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
     );
     if (!mounted) return;
     if (choix == 'inscrire') await _inscrireMembre();
+    if (!mounted) return;
     if (choix == 'scanner') {
       await Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const CheckinEnfantsScreen()));
       if (mounted) await _charger();
     }
+    if (!mounted) return;
     if (choix == 'historique' && vue.id != null) {
       await ouvrirHistoriqueCorrection(
         context,
@@ -478,11 +481,11 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
     final programme = donnees == null ? null : prochainService(donnees, vue);
     final visibles = _enfants.where(_correspond).toList();
     final classes =
-        [
+        {
           ..._classesEcodim,
           for (final e in visibles)
             if (!_classesEcodim.contains(_classeDe(e))) _classeDe(e),
-        ].toSet().toList();
+        }.toList();
 
     return ZoneBoutonFlottantMaquette(
       tooltip: 'Ajouter un enfant',
@@ -768,11 +771,11 @@ class _FormulaireEnfantScreenState extends State<_FormulaireEnfantScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.surface,
-      appBar: AppBarMaquette(
+      appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: const RetourMotMaquette(),
-        title: const Text('Enfant'),
+        leading: RetourMotMaquette(),
+        title: Text('Enfant'),
       ),
       body: Column(
         children: [

@@ -26,15 +26,15 @@ class CheckinEnfantsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: const RetourMotMaquette(),
-        title: const Text('Scanner enfant'),
+        leading: RetourMotMaquette(),
+        title: Text('Scanner enfant'),
       ),
-      body: const ContenuCheckinEnfants(),
+      body: ContenuCheckinEnfants(),
     );
   }
 }

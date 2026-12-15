@@ -299,10 +299,10 @@ class _CultesScreenState extends State<CultesScreen> {
                 Row(
                   children: [
                     if (widget.afficheRetour) const RetourMotMaquette(),
-                    Expanded(
+                    const Expanded(
                       child: MaquetteNomUneLigne(
                         texte: titre,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 24,
                           fontWeight: FontWeight.bold,

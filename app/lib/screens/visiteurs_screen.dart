@@ -22,14 +22,14 @@ class VisiteursScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: const RetourMotMaquette(),
+        leading: RetourMotMaquette(),
       ),
-      body: const ContenuVisiteursMaquette(),
+      body: ContenuVisiteursMaquette(),
     );
   }
 }
