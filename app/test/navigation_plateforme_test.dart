@@ -90,10 +90,10 @@ Future<void> _soumettre(
   required String motDePasse,
 }) async {
   await tester.enterText(
-    find.byType(TextFormField).at(0),
+    find.byType(TextField).first,
     DemoAccounts.plateformeEmail,
   );
-  await tester.enterText(find.byType(TextFormField).at(1), motDePasse);
+  await tester.enterText(find.byType(TextFormField).first, motDePasse);
   await tester.ensureVisible(find.text('Se connecter'));
   await tester.pump();
   await tester.tap(find.text('Se connecter'));
@@ -189,7 +189,7 @@ void main() {
     expect(accueil, 1);
   });
 
-  testWidgets('logo visiteur nettoie la pile vers l’accueil', (tester) async {
+  testWidgets('Retour visiteur nettoie la pile vers l’accueil', (tester) async {
     _mockStockageSecurise();
     final api = _ApiCompteur();
     final etat = _EtatFaux(api);
@@ -225,7 +225,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(VisiteurPublicScreen), findsOneWidget);
-    await tester.tap(find.byType(LogoAccueilMaquette));
+    await tester.tap(find.text('Retour'));
     await tester.pumpAndSettle();
     expect(find.byType(VisiteurPublicScreen), findsNothing);
     expect(find.text('Ouvrir visiteur'), findsOneWidget);

@@ -37,15 +37,15 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
     // Deux étapes, maquette. Étape 1, le code seul.
-    expect(find.textContaining('Étape 1 sur 2'), findsOneWidget);
-    expect(find.text('Date de naissance, facultatif'), findsNothing);
+    expect(find.text('Code reçu'), findsOneWidget);
+    expect(find.text('Date de naissance'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
     await tester.tap(find.text('Continuer'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Étape 2 sur 2'), findsOneWidget);
-    expect(find.text('Date de naissance, facultatif'), findsOneWidget);
-    expect(find.text('Photo de profil, facultatif'), findsOneWidget);
-    expect(find.textContaining('âge jamais affiché'), findsOneWidget);
+    expect(find.text('Inscription fidèle'), findsOneWidget);
+    expect(find.text('Date de naissance'), findsOneWidget);
+    expect(find.text('Photo de profil'), findsOneWidget);
+    expect(find.text('Masquer l’année'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

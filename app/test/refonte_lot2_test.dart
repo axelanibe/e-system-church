@@ -277,7 +277,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Créer mon église'), findsOneWidget);
-    _controleEcran(tester);
+    _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 1);
     await _demonter(tester);
   });
 
@@ -291,18 +291,18 @@ void main() {
     final code = tester.widget<TextField>(find.byType(TextField).first);
     expect(code.textAlign, TextAlign.center);
     expect(code.style?.fontSize, 24);
-    expect(code.style?.letterSpacing, 4);
-    expect(find.textContaining('Étape 1 sur 2'), findsOneWidget);
+    expect(code.style?.letterSpacing, 5);
+    expect(find.text('Scanner le code'), findsOneWidget);
     expect(find.text('Ton nom'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
     await tester.tap(find.text('Continuer'));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.textContaining('Étape 2 sur 2'), findsOneWidget);
+    expect(find.text('Inscription fidèle'), findsOneWidget);
     expect(find.text('Ton nom'), findsOneWidget);
     expect(find.text('Courriel ou téléphone'), findsOneWidget);
     expect(find.text('Mot de passe'), findsOneWidget);
     expect(find.text('Rejoindre'), findsOneWidget);
-    _controleEcran(tester);
+    _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 1);
     await _demonter(tester);
   });
 }

@@ -372,85 +372,127 @@ class EnTeteMarqueEsc extends StatelessWidget {
   final bool avecBadgeEssai;
   final VoidCallback? onLogo;
 
-  const EnTeteMarqueEsc({
-    super.key,
-    this.avecBadgeEssai = false,
-    this.onLogo,
-  });
+  const EnTeteMarqueEsc({super.key, this.avecBadgeEssai = false, this.onLogo});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Column(
+      child: Stack(
         children: [
-          LogoAccueilMaquette(
-            onTap: onLogo,
-            child: const LogoApp(taille: 88, anime: true),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'e-System Church',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 27,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.7,
-              color: PaletteEsc.texte,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'L’église sans frontière',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 16.5,
-              fontWeight: FontWeight.w600,
-              color: PaletteEsc.bleuFonce,
-            ),
-          ),
-          if (avecBadgeEssai) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: PaletteEsc.bleuPale,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconeLucide(
-                    nom: 'check',
-                    taille: 16,
-                    couleur: PaletteEsc.bleuFonce,
+          Positioned(
+            top: -215,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                width: 330,
+                height: 330,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFDCE9FD),
+                    width: 1.5,
                   ),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'Essai gratuit, 30 jours, sans carte',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: PaletteEsc.bleuFonce,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -150,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                width: 230,
+                height: 230,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFDCE9FD),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
+            child: Column(
+              children: [
+                LogoAccueilMaquette(
+                  onTap: onLogo,
+                  child: const LogoApp(taille: 88, anime: true),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'e-System Church',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 27,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -0.7,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'L’église sans frontière',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                    color: PaletteEsc.bleuFonce,
+                  ),
+                ),
+                if (avecBadgeEssai) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.bleuPale,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconeLucide(
+                          nom: 'check',
+                          taille: 16,
+                          couleur: PaletteEsc.bleuFonce,
                         ),
-                      ),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Essai gratuit, 30 jours, sans carte',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: PaletteEsc.bleuFonce,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -602,7 +644,7 @@ class ChampEsc extends StatelessWidget {
             color: PaletteEsc.texteSecondaire,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         TextFormField(
           controller: controller,
           obscureText: masque,
@@ -635,6 +677,20 @@ class ChampEsc extends StatelessWidget {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: PaletteEsc.bleu, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.rouge),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.rouge, width: 1.5),
+            ),
+            errorStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: PaletteEsc.rouge,
             ),
           ),
         ),

@@ -3,20 +3,18 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
-import '../maquette/composants.dart';
-import '../maquette/tokens.dart';
 import '../models/activites.dart';
 import '../models/enseignement_audio.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../widgets/common_widgets.dart';
-import '../widgets/logo_app.dart';
-import '../maquette/bouton_flottant_maquette.dart';
-import '../widgets/vitrine_esc.dart';
+import '../utils/organes_eglise.dart';
+import 'register_screen.dart';
+import '../config/icones_lucide.dart';
+import 'login_plateforme_screen.dart';
 import 'lecteur_enseignement_screen.dart';
 
-/// Visiteur public, maquette exacte.
-/// Code église, activités publiques, calendrier public,
+/// Découvrir, visiteur public. Code église seul, activités
+/// publiques en une seule liste, aucun doublon calendrier,
 /// enseignements publics. Aucun membre, aucune finance,
 /// aucune carte, aucune messagerie.
 class VisiteurPublicScreen extends StatefulWidget {
@@ -52,9 +50,19 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
   }
 
   Future<void> _ouvrir() async {
-    final code = _codeController.text.trim().toUpperCase();
-    if (code.length < 4) {
-      setState(() => _erreur = 'Code église requis.');
+    final code = normaliserCodeEntree(_codeController.text);
+    _codeController.text = code;
+    final type = typeCodeEntree(code);
+    if (type == TypeCodeEntree.fidele) {
+      setState(() => _erreur = 'Code fidèle. Utilise Rejoindre avec un code.');
+      return;
+    }
+    if (type == TypeCodeEntree.annexe) {
+      setState(() => _erreur = 'Code tutelle. Utilise Rejoindre avec un code.');
+      return;
+    }
+    if (type != TypeCodeEntree.eglise) {
+      setState(() => _erreur = 'Code inconnu, vérifie le code reçu.');
       return;
     }
     setState(() {
@@ -70,8 +78,10 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
         _code = code;
         _donnees = donnees;
       });
-    } catch (e) {
-      if (mounted) setState(() => _erreur = messageErreurSimple(e));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _erreur = 'Code inconnu, vérifie le code reçu.');
+      }
     } finally {
       if (mounted) setState(() => _chargement = false);
     }
@@ -107,6 +117,128 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
     await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
+  Widget _section(String titre, List<Widget> lignes) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
+          child: Text(
+            titre,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: PaletteEsc.blanc,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(children: lignes),
+        ),
+      ],
+    );
+  }
+
+  Widget _ligne({
+    required String icone,
+    required String titre,
+    String? sousTitre,
+    Widget? fin,
+    VoidCallback? onTap,
+    bool separateur = true,
+  }) {
+    return Column(
+      children: [
+        Material(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 60),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: PaletteEsc.bleuPale,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: IconeLucide(
+                        nom: icone,
+                        taille: 20,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          titre,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        if (sousTitre != null && sousTitre.isNotEmpty)
+                          Text(
+                            sousTitre,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (fin != null) fin,
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (separateur)
+          const Padding(
+            padding: EdgeInsets.only(left: 69),
+            child: Divider(height: 1, color: PaletteEsc.ligne),
+          ),
+      ],
+    );
+  }
+
+  Widget _vide(String message) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          message,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 14.5,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final donnees = _donnees;
@@ -117,154 +249,199 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
     final activites = _cartes('activites').map(Activite.fromJson).toList();
     final enseignementsBruts = _cartes('enseignements');
     return Scaffold(
-      backgroundColor: MaquetteTokens.surface,
-      appBar: const AppBarMaquette(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Row(
-          children: [
-            LogoAccueilMaquette(child: LogoApp(taille: 38)),
-            SizedBox(width: 9),
-            Text('Découvrir'),
-          ],
-        ),
-      ),
+      backgroundColor: PaletteEsc.surface,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: Column(
           children: [
-            const MaquetteTitreEcran(titre: 'Découvrir une église'),
-            ChampEsc(
-              controller: _codeController,
-              libelle: 'Code église',
-              aide: 'ESC-0000',
-              capitalisation: TextCapitalization.characters,
-              action: TextInputAction.done,
-              onSubmitted: (_) => _ouvrir(),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _chargement ? null : _ouvrir,
-              style: FilledButton.styleFrom(
-                backgroundColor: MaquetteTokens.bleu,
-                minimumSize: const Size(44, 52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(_chargement ? 'Ouverture…' : 'Ouvrir'),
-            ),
-            if (_erreur != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _erreur!,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: PaletteEsc.rouge,
-                ),
-              ),
-            ],
-            if (donnees != null) ...[
-              const SizedBox(height: 24),
-              MaquetteNomUneLigne(
-                texte: '${eglise['nom'] ?? ''}',
-                style: MaquetteTokens.texte(taille: 22, poids: FontWeight.w800),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  eglise['ville'],
-                  eglise['pays'],
-                  eglise['code'],
-                ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · '),
-                style: MaquetteTokens.texte(
-                  taille: 14,
-                  couleur: MaquetteTokens.gris,
-                ),
-              ),
-              const SizedBox(height: 24),
-              const MaquetteTitreSection(titre: 'Activités publiques'),
-              if (activites.isEmpty)
-                const EtatVideEsc(message: 'Aucune activité publique.')
-              else
-                for (final activite in activites)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.calendar_month_outlined,
-                      color: PaletteEsc.bleu,
-                    ),
-                    title: Text(activite.titre),
-                    subtitle: Text(
-                      [
-                        formatDate(activite.date),
-                        if ((activite.lieu ?? '').isNotEmpty) activite.lieu!,
-                        if ((activite.responsable ?? '').isNotEmpty)
-                          activite.responsable!,
-                      ].join(' · '),
-                    ),
-                  ),
-              const SizedBox(height: 20),
-              const MaquetteTitreSection(titre: 'Calendrier public'),
-              if (activites.isEmpty)
-                const EtatVideEsc(message: 'Aucune date publique.')
-              else
-                for (final activite in activites)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(formatDate(activite.date)),
-                    subtitle: Text(activite.titre),
-                  ),
-              const SizedBox(height: 20),
-              const MaquetteTitreSection(titre: 'Enseignements publics'),
-              if (enseignementsBruts.isEmpty)
-                const EtatVideEsc(message: 'Aucun enseignement public.')
-              else
-                for (final brut in enseignementsBruts)
-                  Builder(
-                    builder: (context) {
-                      final enseignement = EnseignementAudio.fromJson(brut);
-                      final aVideo =
-                          '${brut['url_video'] ?? ''}'.trim().isNotEmpty;
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(
-                          Icons.headphones_outlined,
-                          color: PaletteEsc.bleu,
+            const BarreRetourConnexion(titre: 'Découvrir'),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        CarteConnexionMaquette(
+                          auth: false,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ChampTexteConnexion(
+                                controller: _codeController,
+                                libelle: 'Code église',
+                                aide: 'ESC-0000',
+                                action: TextInputAction.done,
+                                onSubmitted: (_) => _ouvrir(),
+                              ),
+                              if (_erreur != null)
+                                ErreurConnexionMaquette(message: _erreur!),
+                            ],
+                          ),
                         ),
-                        title: Text(enseignement.titre),
-                        subtitle: Text(
-                          [
-                            if ((enseignement.orateur ?? '').isNotEmpty)
-                              enseignement.orateur!,
-                            formatDateSeule(
-                              parseDate(enseignement.datePredication),
+                        const SizedBox(height: 12),
+                        BoutonConnexionMaquette(
+                          libelle: _chargement ? 'Ouverture…' : 'Ouvrir',
+                          onPressed: _chargement ? null : _ouvrir,
+                        ),
+                        if (donnees != null) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
                             ),
-                            if (enseignement.dureeLisible.isNotEmpty)
-                              enseignement.dureeLisible,
-                          ].join(' · '),
-                        ),
-                        trailing:
-                            aVideo
-                                ? IconButton(
-                                  tooltip: 'Vidéo',
-                                  onPressed: () => _ouvrirVideo(brut),
-                                  icon: const Icon(Icons.play_circle_outline),
-                                )
-                                : null,
-                        onTap:
-                            enseignement.aAudio ||
-                                    '${brut['url_audio'] ?? ''}'
-                                        .trim()
-                                        .isNotEmpty
-                                ? () => _ecouter(enseignement, brut)
-                                : null,
-                      );
-                    },
+                            decoration: BoxDecoration(
+                              color: PaletteEsc.blanc,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: PaletteEsc.bleu,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Center(
+                                    child: IconeLucide(
+                                      nom: 'church',
+                                      taille: 22,
+                                      couleur: PaletteEsc.blanc,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${eglise['nom'] ?? ''}',
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: PaletteEsc.texte,
+                                        ),
+                                      ),
+                                      Text(
+                                        [
+                                              eglise['ville'],
+                                              eglise['pays'],
+                                              eglise['code'],
+                                            ]
+                                            .where(
+                                              (v) =>
+                                                  v != null &&
+                                                  '$v'.trim().isNotEmpty,
+                                            )
+                                            .join(' · '),
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12.5,
+                                          color: PaletteEsc.texteSecondaire,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          _section('Activités publiques', [
+                            if (activites.isEmpty)
+                              _vide('Aucune activité publique.')
+                            else
+                              for (var i = 0; i < activites.length; i++)
+                                _ligne(
+                                  icone: 'calendar',
+                                  titre: activites[i].titre,
+                                  sousTitre: [
+                                    formatDate(activites[i].date),
+                                    if ((activites[i].lieu ?? '').isNotEmpty)
+                                      activites[i].lieu!,
+                                    if ((activites[i].responsable ?? '')
+                                        .isNotEmpty)
+                                      activites[i].responsable!,
+                                  ].join(' · '),
+                                  separateur: i < activites.length - 1,
+                                ),
+                          ]),
+                          _section('Enseignements publics', [
+                            if (enseignementsBruts.isEmpty)
+                              _vide('Aucun enseignement public.')
+                            else
+                              for (
+                                var i = 0;
+                                i < enseignementsBruts.length;
+                                i++
+                              )
+                                Builder(
+                                  builder: (context) {
+                                    final brut = enseignementsBruts[i];
+                                    final enseignement =
+                                        EnseignementAudio.fromJson(brut);
+                                    final aVideo =
+                                        '${brut['url_video'] ?? ''}'
+                                            .trim()
+                                            .isNotEmpty;
+                                    final ecoutable =
+                                        enseignement.aAudio ||
+                                        '${brut['url_audio'] ?? ''}'
+                                            .trim()
+                                            .isNotEmpty;
+                                    return _ligne(
+                                      icone: 'headphones',
+                                      titre: enseignement.titre,
+                                      sousTitre: [
+                                        if ((enseignement.orateur ?? '')
+                                            .isNotEmpty)
+                                          enseignement.orateur!,
+                                        formatDateSeule(
+                                          parseDate(
+                                            enseignement.datePredication,
+                                          ),
+                                        ),
+                                        if (enseignement
+                                            .dureeLisible
+                                            .isNotEmpty)
+                                          enseignement.dureeLisible,
+                                      ].join(' · '),
+                                      fin:
+                                          aVideo
+                                              ? IconButton(
+                                                tooltip: 'Vidéo',
+                                                onPressed:
+                                                    () => _ouvrirVideo(brut),
+                                                icon: const IconeLucide(
+                                                  nom: 'play',
+                                                  taille: 22,
+                                                  couleur: PaletteEsc.bleu,
+                                                ),
+                                              )
+                                              : null,
+                                      onTap:
+                                          ecoutable
+                                              ? () =>
+                                                  _ecouter(enseignement, brut)
+                                              : null,
+                                      separateur:
+                                          i < enseignementsBruts.length - 1,
+                                    );
+                                  },
+                                ),
+                          ]),
+                        ],
+                      ],
+                    ),
                   ),
-            ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

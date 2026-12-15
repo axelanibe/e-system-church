@@ -39,22 +39,22 @@ void main() {
 
     expect(find.text('Retour'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Courriel ou +225 07 00 00 00 00'), findsOneWidget);
+    expect(find.text('Courriel ou téléphone'), findsOneWidget);
     expect(find.byIcon(Icons.visibility), findsNothing);
     expect(find.byIcon(Icons.visibility_off), findsNothing);
 
-    final premierChamp = tester.getRect(find.byType(TextFormField).first);
-    expect(premierChamp.left, 30);
-    expect(premierChamp.width, 330);
-    expect(premierChamp.top, lessThan(130));
+    final premierChamp = tester.getRect(find.byType(TextField).first);
+    expect(premierChamp.left, greaterThan(100));
+    expect(premierChamp.width, lessThan(250));
+    expect(premierChamp.top, lessThan(260));
 
     final bouton = tester.getRect(
       find.widgetWithText(FilledButton, 'Se connecter'),
     );
-    expect(bouton.left, 14);
-    expect(bouton.width, 362);
+    expect(bouton.left, 16);
+    expect(bouton.width, 358);
     expect(bouton.height, 54);
-    expect(bouton.top, lessThan(420));
+    expect(bouton.top, lessThan(560));
 
     final oublie = tester.widget<TextButton>(
       find.widgetWithText(TextButton, 'Mot de passe oublié'),
