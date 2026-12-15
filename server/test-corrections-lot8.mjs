@@ -20,6 +20,9 @@ assert.deepEqual([...ENTITES_CORRECTION], [
   "presence",
   "acte",
   "activite",
+  "departement",
+  "famille",
+  "cellule",
 ]);
 
 // Motif obligatoire.

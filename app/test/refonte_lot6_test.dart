@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:esystem_church/config/app_theme.dart';
-import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/models/activites.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/bible.dart';
@@ -427,7 +426,9 @@ void main() {
         _EtatLot6(api, admin: true),
         hauteur: 1600,
       );
-      expect(find.byType(BoutonImprimer), findsOneWidget);
+      expect(find.text('Cartes et impression'), findsOneWidget);
+      expect(find.byTooltip('Imprimer'), findsOneWidget);
+      expect(find.byTooltip('Options, Membres, impression'), findsOneWidget);
       _sansFlottant(tester);
       final sources = Directory('lib').listSync(recursive: true);
       var endroits = 0;
