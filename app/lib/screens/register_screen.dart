@@ -892,7 +892,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                     _annexe
                                                         ? 'Nom de l’annexe'
                                                         : 'Nom du temple',
-                                                    style: TextStyle(
+                                                    style: const TextStyle(
                                                       fontFamily: 'Inter',
                                                       fontSize: 13,
                                                       fontWeight:
