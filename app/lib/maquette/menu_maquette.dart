@@ -29,9 +29,8 @@ class MaquetteMenu extends StatelessWidget {
   const MaquetteMenu({super.key});
 
   void _ouvrir(BuildContext context, Widget ecran) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (context) => ecran));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => ecran));
   }
 
   MaquetteLigneMenu _ligne(
@@ -212,7 +211,7 @@ class MaquetteMenu extends StatelessWidget {
             _ligne(
               context,
               'credit-card',
-              'Mon abonnement',
+              'Abonnement',
               const AbonnementScreen(),
               badgeTexte: jours == null ? null : '$jours j',
             ),

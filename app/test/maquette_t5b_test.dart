@@ -62,26 +62,34 @@ Future<void> _pomper(WidgetTester tester, Widget ecran) async {
 }
 
 void main() {
-  group('Paramètres T5b, 4 onglets', () {
-    testWidgets('Les 4 onglets et la Sécurité par défaut', (tester) async {
+  group('Paramètres maquette, six entrées', () {
+    testWidgets('Six entrées, aucun onglet', (tester) async {
       await _pomper(tester, const SettingsScreen());
-      for (final onglet in ['Sécurité', 'Église', 'Clés API', 'Rôles et responsables']) {
-        expect(find.text(onglet), findsOneWidget);
+      for (final entree in [
+        'Verrouillage de sécurité',
+        'Double authentification',
+        'Carte de paiement',
+        'Sauvegarde',
+        'À propos',
+        'Supprimer mon compte',
+      ]) {
+        expect(find.text(entree), findsOneWidget, reason: entree);
       }
-      expect(find.text('Double authentification'), findsOneWidget);
-      expect(find.text('Journal d’audit'), findsOneWidget);
-      expect(find.text('Mot de passe'), findsOneWidget);
-      // État réel de la 2FA (faux service : désactivée).
-      expect(find.text('Inactif'), findsNWidgets(2));
-      expect(find.text('Listes configurables'), findsNWidgets(2));
-      expect(find.text('Biens de l’église'), findsNothing);
-      expect(find.text('Accès sensibles & sauvegardes'), findsNWidgets(2));
+      for (final retiree in [
+        'Église',
+        'Rôles et responsables',
+        'Outils',
+        'Mot de passe',
+      ]) {
+        expect(find.text(retiree), findsNothing, reason: retiree);
+      }
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Église : le formulaire des paramètres', (tester) async {
-      await _pomper(tester, const SettingsScreen());
-      await tester.tap(find.text('Église'));
+    testWidgets('Accès direct Église : le formulaire des paramètres', (
+      tester,
+    ) async {
+      await _pomper(tester, const SettingsScreen(ongletInitial: 1));
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.text('Paramètres de l’église'), findsOneWidget);
@@ -89,11 +97,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Clés API : accordéons fermés par défaut', (
+    testWidgets('Accès direct Clés API : accordéons fermés par défaut', (
       tester,
     ) async {
-      await _pomper(tester, const SettingsScreen());
-      await tester.tap(find.text('Clés API'));
+      await _pomper(tester, const SettingsScreen(ongletInitial: 2));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
@@ -125,28 +132,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Onglet Rôles et responsables : rôles, application, version', (tester) async {
-      await _pomper(tester, const SettingsScreen());
-      // Segments maquette en deux rangées : « Rôles » est visible
-      // directement, sans défilement de barre.
-      await tester.tap(find.text('Rôles et responsables'));
-      await tester.pump();
-      await tester.pumpAndSettle();
-      expect(find.text('Rôles et responsables'), findsNWidgets(2));
-      expect(find.text('Application'), findsOneWidget);
-      expect(find.text('Langue et données'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'Accès direct Rôles et responsables : rôles, application, version',
+      (tester) async {
+        await _pomper(tester, const SettingsScreen(ongletInitial: 3));
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.text('Rôles et responsables'), findsWidgets);
+        expect(find.text('Application'), findsOneWidget);
+        expect(find.text('Langue et données'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('Accès sensibles & sauvegardes : sauvegardes directes', (
-      tester,
-    ) async {
+    testWidgets('Sauvegarde : sauvegardes directes', (tester) async {
       await _pomper(tester, const SettingsScreen());
-      await tester.ensureVisible(
-        find.text('Accès sensibles & sauvegardes').last,
-      );
+      await tester.ensureVisible(find.text('Sauvegarde'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Accès sensibles & sauvegardes').last);
+      await tester.tap(find.text('Sauvegarde'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       // Consultations débranchées au lot 5, sauvegardes directes.

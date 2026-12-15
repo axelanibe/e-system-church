@@ -1,6 +1,8 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/enseignement_audio.dart';
+import 'package:esystem_church/screens/abonnement_screen.dart';
 import 'package:esystem_church/screens/enseignements_audio_screen.dart';
 import 'package:esystem_church/screens/lecteur_enseignement_screen.dart';
 import 'package:esystem_church/screens/register_screen.dart';
@@ -27,6 +29,16 @@ class _EtatFaux extends AppState {
 
   @override
   bool get canManageMembers => admin;
+  @override
+  Church? get church => const Church(
+    id: 'mere-exemple',
+    code: 'ESC-0001',
+    name: 'Église Exemple',
+    city: 'Abidjan',
+    status: 'active',
+    paysIso: 'CI',
+    devise: 'FCFA',
+  );
 }
 
 const _publie = EnseignementAudio(
@@ -124,14 +136,15 @@ void main() {
     await _pomper(tester, const EnseignementsAudioScreen(), api);
     // Titre sans le mot audio, maquette actuelle.
     expect(find.text('Enseignements audio'), findsNothing);
-    expect(find.text('Enseignements'), findsNWidgets(2));
+    expect(find.text('Enseignements'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.text('La foi qui déplace EXEMPLE'), findsOneWidget);
     expect(find.textContaining('Pasteur EXEMPLE'), findsOneWidget);
     expect(find.textContaining('06/12/2026'), findsOneWidget);
     expect(find.textContaining('42 min'), findsOneWidget);
     // Le membre ne voit ni quota ni publication ni modération.
-    expect(find.text('Espace enseignements'), findsNothing);
-    expect(find.text('Publier un enseignement'), findsNothing);
+    expect(find.text('Stockage partagé'), findsNothing);
+    expect(find.text('Nouvel enseignement'), findsNothing);
     expect(find.text('Retirer'), findsNothing);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(tester.takeException(), isNull);
@@ -147,9 +160,9 @@ void main() {
     final api = await _connecter(tester);
     api.enseignementsAudioTest.addAll([_enAttente, _publie]);
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    expect(find.text('Espace enseignements'), findsOneWidget);
-    expect(find.textContaining('30 Mo utilisés'), findsOneWidget);
-    expect(find.textContaining('Reste'), findsOneWidget);
+    expect(find.text('Stockage partagé'), findsOneWidget);
+    expect(find.textContaining('30 Mo sur'), findsOneWidget);
+    expect(find.text('Augmenter'), findsOneWidget);
     expect(find.text('À modérer (1)'), findsOneWidget);
     expect(find.text('Approuver'), findsOneWidget);
     final bouton = tester.getSize(find.widgetWithText(TextButton, 'Approuver'));
@@ -184,9 +197,9 @@ void main() {
     final api = await _connecter(tester);
     api.stockageAudioTestDisponible = false;
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    expect(find.text('Publication fermée.'), findsOneWidget);
+    expect(find.text('Publication fermée.'), findsNothing);
     final bouton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Publier un enseignement'),
+      find.widgetWithText(FilledButton, 'Nouvel enseignement'),
     );
     expect(bouton.onPressed, isNull);
   });
@@ -223,26 +236,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('jauge alerte à 80 pour cent, packs prix à configurer', (
-    tester,
-  ) async {
+  testWidgets('jauge alerte, aucun pack Enseignements', (tester) async {
     final api = await _connecter(tester);
     api.enseignementsAudioTest.add(_publie);
     // 1,7 Go utilisés sur base 2 Go, au-delà de 80 pour cent.
     api.utilisePoolTestOctets = (1.7 * 1024 * 1024 * 1024).round();
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    expect(find.text('Espace presque plein.'), findsOneWidget);
     final jauge = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
     expect(jauge.color, isNotNull);
-    expect(find.text('Pack 5 Go'), findsOneWidget);
-    expect(find.text('Pack 10 Go'), findsOneWidget);
-    expect(find.text('Pack 25 Go'), findsOneWidget);
-    expect(find.text('Prix à configurer par la plateforme'), findsNWidgets(3));
+    expect(find.text('Stockage partagé'), findsOneWidget);
+    expect(find.textContaining('Pack 5 Go'), findsNothing);
+    expect(find.textContaining('Prix'), findsNothing);
+    expect(find.text('Choisir'), findsNothing);
   });
 
-  testWidgets('pack prix configuré, devise du pays affichée', (tester) async {
+  testWidgets('stockage total packs inclus, aucun prix', (tester) async {
     final api = await _connecter(tester);
     api.cataloguePacksTest = const [
       PackCatalogue(
@@ -257,8 +267,7 @@ void main() {
     ];
     api.packsAudioTestGo = [5];
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    expect(find.text('5000 FCFA'), findsOneWidget);
-    expect(find.textContaining('packs 5 Go'), findsOneWidget);
+    expect(find.text('5000 FCFA'), findsNothing);
     expect(find.textContaining('sur 7 Go'), findsOneWidget);
   });
 
@@ -284,23 +293,26 @@ void main() {
     await tester.tap(find.text('Limite'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Limite de Annexe EXEMPLE'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '1');
+    await tester.enterText(find.byType(TextField).last, '1');
     await tester.tap(find.widgetWithText(FilledButton, 'Poser'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(api.detailPoolTest.last.limiteOctets, 1024 * 1024 * 1024);
-    expect(find.textContaining('sur limite 1 Go'), findsOneWidget);
+    expect(find.text('Stockage partagé'), findsOneWidget);
   });
 
   testWidgets('commande pack au paiement, total figé annoncé', (tester) async {
     final api = await _connecter(tester);
-    await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    await tester.ensureVisible(find.text('Choisir').first);
+    await _pomper(tester, const AbonnementScreen(), api, admin: true);
+    await tester.scrollUntilVisible(
+      find.text('Choisir').first,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Choisir').first);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('total se fige au paiement'), findsOneWidget);
-    expect(find.textContaining('exige un nouveau paiement'), findsOneWidget);
+    expect(find.text('Pack 5 Go'), findsWidgets);
     await tester.tap(find.widgetWithText(FilledButton, 'Commander'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));

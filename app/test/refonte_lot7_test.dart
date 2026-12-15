@@ -89,19 +89,19 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const ParametresFideleScreen(), _EtatLot7(api));
       expect(find.text('Paramètres'), findsWidgets);
-      expect(find.text('Sécurité'), findsOneWidget);
-      expect(find.text('Rôles et responsables'), findsOneWidget);
+      expect(find.text('Verrouillage de sécurité'), findsOneWidget);
+      expect(find.text('Double authentification'), findsOneWidget);
+      expect(find.text('Rôles et responsables'), findsNothing);
       expect(find.text('Carte de paiement'), findsOneWidget);
-      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('Sauvegarde'), findsOneWidget);
+      expect(find.text('Supprimer mon compte'), findsOneWidget);
       expect(find.text('À propos'), findsOneWidget);
-      expect(find.text('Se déconnecter'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsNothing);
       expect(find.text('Modifier mon profil'), findsNothing);
       expect(find.text('Profil'), findsNothing);
-      await tester.tap(find.text('Sécurité'));
+      await tester.tap(find.text('Verrouillage de sécurité'));
       await tester.pumpAndSettle();
-      expect(find.text('Verrouillage'), findsOneWidget);
-      expect(find.text('Utilisateurs bloqués'), findsOneWidget);
-      expect(find.text('Supprimer mon compte'), findsOneWidget);
+      expect(find.text('Mot de passe'), findsOneWidget);
       _sansFlottant(tester);
     });
 

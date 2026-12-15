@@ -568,10 +568,12 @@ void main() {
         hauteur: 1600,
       );
       expect(find.text('Paramètres'), findsWidgets);
-      expect(find.text('Sécurité'), findsOneWidget);
-      expect(find.text('Rôles et responsables'), findsOneWidget);
+      expect(find.text('Verrouillage de sécurité'), findsOneWidget);
+      expect(find.text('Double authentification'), findsOneWidget);
+      expect(find.text('Rôles et responsables'), findsNothing);
       expect(find.text('Carte de paiement'), findsOneWidget);
-      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('Sauvegarde'), findsOneWidget);
+      expect(find.text('Supprimer mon compte'), findsOneWidget);
       expect(find.text('À propos'), findsOneWidget);
       expect(find.text('Modifier mon profil'), findsNothing);
       _sansFlottant(tester);

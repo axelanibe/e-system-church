@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,6 +11,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/devise_verrouillee_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../models/abonnement.dart';
+import '../models/enseignement_audio.dart';
 import '../services/api_service.dart';
 import '../services/taux_change.dart';
 import '../state/app_state.dart';
@@ -50,6 +52,8 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   String _devise = 'FCFA';
   TauxChange? _tauxFige;
   bool _tauxCharge = false;
+
+  bool get _surIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void initState() {
@@ -148,9 +152,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
         appBar: AppBarMaquette(
-          title: const Text('Mon abonnement'),
+          title: const Text('Abonnement'),
           actions: [
-            if (_segment == 1)
+            if (!_surIos && _segment == 1)
               BoutonImprimer(
                 onPressed: () => _feuilleImprimerFactures(context),
               ),
@@ -159,21 +163,22 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: SegmentsMaquette(
-                    libelles: const ['Plan', 'Factures'],
-                    index: _segment,
-                    onChanged: (i) => setState(() => _segment = i),
+            if (!_surIos)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: SegmentsMaquette(
+                      libelles: const ['Plan', 'Factures'],
+                      index: _segment,
+                      onChanged: (i) => setState(() => _segment = i),
+                    ),
                   ),
                 ),
               ),
-            ),
             Expanded(
-              child: _segment == 1
+              child: !_surIos && _segment == 1
                   ? _FacturesAbonnement(
                       key: ValueKey(_facturesFuture),
                       future: _facturesFuture,
@@ -200,7 +205,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                           child: Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 560),
-                              child: vueAnnexe
+                              child: _surIos
+                                  ? _VueIosStatut(abonnement: abonnement)
+                                  : vueAnnexe
                                   ? _VueAnnexe(
                                       egliseMereNom: abonnement.egliseMereNom,
                                     )
@@ -907,6 +914,7 @@ class _VueMere extends StatelessWidget {
         DeviseVerrouilleeLigneMaquette(paysIso: state.church?.paysIso),
         const TitreSectionMaquette(titre: 'Offres', haut: 14),
         for (final duree in [1, 3, 10]) _offre(duree),
+        if (estMere) const _PacksEspaceSection(),
         const SizedBox(height: 4),
         if (promoValidee != null)
           Container(
@@ -1260,6 +1268,167 @@ class _VueMere extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// iOS, statut seulement. Aucun prix, aucun bouton acheter,
+/// aucun lien externe, aucune mention achat ailleurs.
+class _VueIosStatut extends StatelessWidget {
+  final Abonnement abonnement;
+  const _VueIosStatut({required this.abonnement});
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HeroAbonnement(
+          pastilles: [abonnement.statutLibelle],
+          titre: abonnement.statutLibelle,
+          sousTitre: abonnement.dateExpiration == null
+              ? 'Échéance, À compléter'
+              : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+          jours: abonnement.joursRestants,
+          totalJours: abonnement.statut == 'essai'
+              ? abonnement.essaiJours
+              : 365,
+        ),
+        const SizedBox(height: 12),
+        _AnnulationSupportSection(abonnement: abonnement),
+      ],
+    );
+  }
+}
+
+/// Packs espace, Abonnement seulement. Prix monnaie du pays
+/// depuis serveur, total figé au paiement, aucun prix inventé.
+class _PacksEspaceSection extends StatefulWidget {
+  const _PacksEspaceSection();
+  @override
+  State<_PacksEspaceSection> createState() => _PacksEspaceSectionState();
+}
+
+class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
+  late Future<EnseignementsAudioPage> _future;
+  bool _enCours = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getEnseignementsAudio();
+  }
+
+  Future<void> _commander(PackCatalogue pack) async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Pack ${pack.tailleGo} Go'),
+        content: Text(pack.prixLisible),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Commander'),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true || !mounted) return;
+    setState(() => _enCours = true);
+    try {
+      await context.read<AppState>().api.commanderPackAudio(pack.tailleGo);
+      if (mounted) {
+        showSuccess(
+          context,
+          'Pack ${pack.tailleGo} Go en attente de paiement.',
+        );
+        setState(() {
+          _future = context.read<AppState>().api.getEnseignementsAudio();
+        });
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<EnseignementsAudioPage>(
+      future: _future,
+      builder: (context, snapshot) {
+        final quota = snapshot.data?.quota;
+        if (quota == null || quota.cataloguePacks.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const TitreSectionMaquette(titre: 'Packs d’espace', haut: 14),
+            for (final pack in quota.packsActifs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Pack ${pack.tailleGo} Go actif',
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13),
+                ),
+              ),
+            for (final pack in quota.cataloguePacks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pack ${pack.tailleGo} Go',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              pack.prixLisible,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                color: PaletteEsc.texteSecondaire,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _enCours ? null : () => _commander(pack),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                          foregroundColor: PaletteEsc.bleu,
+                        ),
+                        child: const Text('Choisir'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

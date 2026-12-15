@@ -8,6 +8,7 @@ import '../config/icones_lucide.dart';
 import '../maquette/tokens.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
+import '../widgets/change_password_dialog.dart';
 import '../widgets/logo_app.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -237,11 +238,10 @@ class _EcranVerrouillageState extends State<EcranVerrouillage> {
                       _FormulaireSecours(
                         enCours: _secoursEnCours,
                         onValider: _secours,
-                        onRetourCode:
-                            () => setState(() {
-                              _secoursOuvert = false;
-                              _erreur = null;
-                            }),
+                        onRetourCode: () => setState(() {
+                          _secoursOuvert = false;
+                          _erreur = null;
+                        }),
                       )
                     else ...[
                       if (_service.methode == MethodeDeverrouillage.code ||
@@ -265,11 +265,10 @@ class _EcranVerrouillageState extends State<EcranVerrouillage> {
                       ],
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed:
-                            () => setState(() {
-                              _secoursOuvert = true;
-                              _erreur = null;
-                            }),
+                        onPressed: () => setState(() {
+                          _secoursOuvert = true;
+                          _erreur = null;
+                        }),
                         style: TextButton.styleFrom(
                           minimumSize: const Size(220, 48),
                           foregroundColor: PaletteEsc.bleu,
@@ -340,14 +339,13 @@ class _FormulaireSecoursState extends State<_FormulaireSecours> {
         ),
         const SizedBox(height: 16),
         FilledButton(
-          onPressed:
-              widget.enCours
-                  ? null
-                  : () {
-                    if (_controleur.text.isNotEmpty) {
-                      widget.onValider(_controleur.text);
-                    }
-                  },
+          onPressed: widget.enCours
+              ? null
+              : () {
+                  if (_controleur.text.isNotEmpty) {
+                    widget.onValider(_controleur.text);
+                  }
+                },
           style: FilledButton.styleFrom(
             minimumSize: const Size(220, 48),
             backgroundColor: PaletteEsc.bleu,
@@ -413,10 +411,9 @@ class _SaisieCodePinState extends State<SaisieCodePin> {
           foregroundColor: PaletteEsc.texte,
           shape: const CircleBorder(),
         ),
-        child:
-            icone != null
-                ? Icon(icone, size: 24)
-                : Text(libelle, style: const TextStyle(fontSize: 24)),
+        child: icone != null
+            ? Icon(icone, size: 24)
+            : Text(libelle, style: const TextStyle(fontSize: 24)),
       ),
     );
   }
@@ -435,10 +432,9 @@ class _SaisieCodePinState extends State<SaisieCodePin> {
                 margin: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color:
-                      i < _code.length
-                          ? PaletteEsc.bleu
-                          : PaletteEsc.boutonSecondaire,
+                  color: i < _code.length
+                      ? PaletteEsc.bleu
+                      : PaletteEsc.boutonSecondaire,
                 ),
               ),
           ],
@@ -613,18 +609,16 @@ class _ReglagesVerrouillageScreenState
         );
         if (!mounted) return;
         _revenirAccueil();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Sécurité activée.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Sécurité activée.')));
       case _Etape.verifierActuel:
         final resultat = await _service.verifierCode(code);
         if (!mounted) return;
         if (resultat != ResultatCode.correct) {
           setState(() {
-            _erreur =
-                resultat == ResultatCode.bloque
-                    ? 'Trop d’échecs. Réessayez plus tard, ou utilisez le mot de passe du compte.'
-                    : 'Code incorrect.';
+            _erreur = resultat == ResultatCode.bloque
+                ? 'Trop d’échecs. Réessayez plus tard, ou utilisez le mot de passe du compte.'
+                : 'Code incorrect.';
             _saisie++;
           });
           return;
@@ -650,9 +644,8 @@ class _ReglagesVerrouillageScreenState
         await _service.changerCode(code);
         if (!mounted) return;
         _revenirAccueil();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Code changé.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Code changé.')));
       case _Etape.accueil:
         break;
     }
@@ -665,30 +658,29 @@ class _ReglagesVerrouillageScreenState
     final controleur = TextEditingController();
     final motDePasse = await showDialog<String>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Mot de passe du compte'),
-            content: TextField(
-              controller: controleur,
-              obscureText: true,
-              autofillHints: const [AutofillHints.password],
-              decoration: const InputDecoration(
-                labelText: 'Mot de passe du compte',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(controleur.text),
-                style: FilledButton.styleFrom(minimumSize: const Size(44, 44)),
-                child: const Text('Vérifier'),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mot de passe du compte'),
+        content: TextField(
+          controller: controleur,
+          obscureText: true,
+          autofillHints: const [AutofillHints.password],
+          decoration: const InputDecoration(
+            labelText: 'Mot de passe du compte',
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(controleur.text),
+            style: FilledButton.styleFrom(minimumSize: const Size(44, 44)),
+            child: const Text('Vérifier'),
+          ),
+        ],
+      ),
     );
     if (motDePasse == null || motDePasse.isEmpty || !mounted) return;
     try {
@@ -729,51 +721,50 @@ class _ReglagesVerrouillageScreenState
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child:
-                  _etape == _Etape.accueil
-                      ? _accueil(service)
-                      : Column(
-                        children: [
+              child: _etape == _Etape.accueil
+                  ? _accueil(service)
+                  : Column(
+                      children: [
+                        Text(
+                          _titreEtape,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (_erreur != null) ...[
                           Text(
-                            _titreEtape,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: PaletteEsc.texte,
-                            ),
+                            _erreur!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: PaletteEsc.rouge),
                           ),
                           const SizedBox(height: 16),
-                          if (_erreur != null) ...[
-                            Text(
-                              _erreur!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: PaletteEsc.rouge),
-                            ),
-                            const SizedBox(height: 16),
-                          ],
-                          SaisieCodePin(
-                            key: ValueKey(_saisie),
-                            onCodeComplet: _codeSaisi,
-                          ),
-                          if (_etape == _Etape.verifierActuel)
-                            TextButton(
-                              onPressed: _secoursMotDePasse,
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(220, 48),
-                                foregroundColor: PaletteEsc.bleu,
-                              ),
-                              child: const Text('Mot de passe du compte'),
-                            ),
+                        ],
+                        SaisieCodePin(
+                          key: ValueKey(_saisie),
+                          onCodeComplet: _codeSaisi,
+                        ),
+                        if (_etape == _Etape.verifierActuel)
                           TextButton(
-                            onPressed: _revenirAccueil,
+                            onPressed: _secoursMotDePasse,
                             style: TextButton.styleFrom(
                               minimumSize: const Size(220, 48),
                               foregroundColor: PaletteEsc.bleu,
                             ),
-                            child: const Text('Annuler'),
+                            child: const Text('Mot de passe du compte'),
                           ),
-                        ],
-                      ),
+                        TextButton(
+                          onPressed: _revenirAccueil,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(220, 48),
+                            foregroundColor: PaletteEsc.bleu,
+                          ),
+                          child: const Text('Annuler'),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ),
@@ -854,14 +845,15 @@ class _ReglagesVerrouillageScreenState
                         hauteur: 1.28,
                       ),
                     ),
-                    Text(
-                      sousTitre,
-                      style: MaquetteTokens.texte(
-                        taille: 13,
-                        couleur: MaquetteTokens.gris,
-                        hauteur: 1.28,
+                    if (sousTitre.isNotEmpty)
+                      Text(
+                        sousTitre,
+                        style: MaquetteTokens.texte(
+                          taille: 13,
+                          couleur: MaquetteTokens.gris,
+                          hauteur: 1.28,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -931,36 +923,32 @@ class _ReglagesVerrouillageScreenState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder:
-          (sheetContext) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Délai de verrouillage',
-                    style: MaquetteTokens.texte(
-                      taille: 20,
-                      poids: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _carte([
-                    for (final delai in DelaiVerrouillage.values)
-                      _ligne(
-                        icone: 'clock',
-                        titre: delai.libelle,
-                        sousTitre: '',
-                        trailing: delai == actuel ? _coche() : null,
-                        onTap: () => Navigator.of(sheetContext).pop(delai),
-                      ),
-                  ]),
-                ],
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Délai de verrouillage',
+                style: MaquetteTokens.texte(taille: 20, poids: FontWeight.w800),
               ),
-            ),
+              const SizedBox(height: 12),
+              _carte([
+                for (final delai in DelaiVerrouillage.values)
+                  _ligne(
+                    icone: 'clock',
+                    titre: delai.libelle,
+                    sousTitre: '',
+                    trailing: delai == actuel ? _coche() : null,
+                    onTap: () => Navigator.of(sheetContext).pop(delai),
+                  ),
+              ]),
+            ],
           ),
+        ),
+      ),
     );
     if (choisi == null || !mounted || choisi == actuel) return;
     if (!service.actif) {
@@ -974,12 +962,11 @@ class _ReglagesVerrouillageScreenState
   Widget _accueil(VerrouillageSecurite service) {
     final methodeAffichee = service.actif ? service.methode : _methodeChoisie;
     final delaiAffiche = service.actif ? service.delai : _delaiChoisi;
-    final etat =
-        !service.actif
-            ? 'Non activé'
-            : methodeAffichee == MethodeDeverrouillage.code
-            ? 'Code PIN, ${delaiAffiche.libelle}'
-            : '${methodeAffichee.libelle} et code PIN, ${delaiAffiche.libelle}';
+    final etat = !service.actif
+        ? 'Non activé'
+        : methodeAffichee == MethodeDeverrouillage.code
+        ? 'Code PIN, ${delaiAffiche.libelle}'
+        : '${methodeAffichee.libelle} et code PIN, ${delaiAffiche.libelle}';
     Widget interrupteur(bool valeur, ValueChanged<bool> onChanged) {
       return Switch(
         value: valeur,
@@ -1050,29 +1037,28 @@ class _ReglagesVerrouillageScreenState
             icone: 'scan-face',
             titre: 'Face ID',
             sousTitre: "Selon l'appareil",
-            trailing:
-                methodeAffichee == MethodeDeverrouillage.faceId
-                    ? _coche()
-                    : null,
+            trailing: methodeAffichee == MethodeDeverrouillage.faceId
+                ? _coche()
+                : null,
             onTap: () => _choisirMethode(service, MethodeDeverrouillage.faceId),
           ),
           _ligne(
             icone: 'fingerprint',
             titre: 'Empreinte digitale',
             sousTitre: "Selon l'appareil",
-            trailing:
-                methodeAffichee == MethodeDeverrouillage.empreinte
-                    ? _coche()
-                    : null,
-            onTap:
-                () => _choisirMethode(service, MethodeDeverrouillage.empreinte),
+            trailing: methodeAffichee == MethodeDeverrouillage.empreinte
+                ? _coche()
+                : null,
+            onTap: () =>
+                _choisirMethode(service, MethodeDeverrouillage.empreinte),
           ),
           _ligne(
             icone: 'key',
             titre: 'Code PIN seulement',
             sousTitre: 'Sans biométrie',
-            trailing:
-                methodeAffichee == MethodeDeverrouillage.code ? _coche() : null,
+            trailing: methodeAffichee == MethodeDeverrouillage.code
+                ? _coche()
+                : null,
             onTap: () => _choisirMethode(service, MethodeDeverrouillage.code),
           ),
         ]),
@@ -1090,23 +1076,27 @@ class _ReglagesVerrouillageScreenState
                 couleur: MaquetteTokens.bleu,
               ),
             ),
-            onTap:
-                () =>
-                    service.actif
-                        ? _demanderVerification(
-                          _ActionApresVerification.changerCode,
-                        )
-                        : setState(() {
-                          _etape = _Etape.creerCode;
-                          _erreur = null;
-                          _saisie++;
-                        }),
+            onTap: () => service.actif
+                ? _demanderVerification(_ActionApresVerification.changerCode)
+                : setState(() {
+                    _etape = _Etape.creerCode;
+                    _erreur = null;
+                    _saisie++;
+                  }),
           ),
           _ligne(
             icone: 'clock',
             titre: 'Délai de verrouillage',
             sousTitre: delaiAffiche.libelle,
             onTap: () => _choisirDelai(service),
+          ),
+        ]),
+        _carte([
+          _ligne(
+            icone: 'lock',
+            titre: 'Mot de passe',
+            sousTitre: '',
+            onTap: () => showChangePasswordDialog(context),
           ),
         ]),
         _carte([
@@ -1134,13 +1124,12 @@ class _ReglagesVerrouillageScreenState
           borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap:
-                service.actif
-                    ? () {
-                      service.verrouillerMaintenant();
-                      Navigator.of(context).maybePop();
-                    }
-                    : null,
+            onTap: service.actif
+                ? () {
+                    service.verrouillerMaintenant();
+                    Navigator.of(context).maybePop();
+                  }
+                : null,
             child: Container(
               constraints: const BoxConstraints(minHeight: 60),
               alignment: Alignment.center,
@@ -1150,10 +1139,9 @@ class _ReglagesVerrouillageScreenState
                   IconeLucide(
                     nom: 'lock',
                     taille: 21,
-                    couleur:
-                        service.actif
-                            ? MaquetteTokens.bleu
-                            : MaquetteTokens.gris,
+                    couleur: service.actif
+                        ? MaquetteTokens.bleu
+                        : MaquetteTokens.gris,
                   ),
                   const SizedBox(width: 10),
                   Flexible(
@@ -1164,10 +1152,9 @@ class _ReglagesVerrouillageScreenState
                         style: MaquetteTokens.texte(
                           taille: 15.5,
                           poids: FontWeight.w700,
-                          couleur:
-                              service.actif
-                                  ? MaquetteTokens.bleu
-                                  : MaquetteTokens.gris,
+                          couleur: service.actif
+                              ? MaquetteTokens.bleu
+                              : MaquetteTokens.gris,
                         ),
                       ),
                     ),
@@ -1179,9 +1166,8 @@ class _ReglagesVerrouillageScreenState
         ),
         if (service.actif)
           TextButton(
-            onPressed:
-                () =>
-                    _demanderVerification(_ActionApresVerification.desactiver),
+            onPressed: () =>
+                _demanderVerification(_ActionApresVerification.desactiver),
             style: TextButton.styleFrom(
               minimumSize: const Size(220, 48),
               foregroundColor: PaletteEsc.rouge,

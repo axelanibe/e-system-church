@@ -76,7 +76,7 @@ const DELAI_REPONSE_RECOURS_JOURS = 30;
 const STATUTS_FERMES = ["resolved", "dismissed", "escalated", "appealed"] as const;
 
 const signalerSchema = z.object({
-  target_type: z.enum(["message", "conversation"]),
+  target_type: z.enum(["message", "conversation", "enseignement"]),
   target_id: uuid,
   reason: z.enum(MOTIFS_SIGNALEMENT),
   description: z.string().max(500).optional(),
@@ -206,7 +206,7 @@ export function registerMessagerieModerationRoutes(app: FastifyInstance, db: Poo
         return reply.code(400).send({
           error: "invalid_input",
           message:
-            "Signalement invalide : cible (message ou conversation), motif et description de 500 caractères maximum.",
+            "Signalement invalide : cible (message, conversation ou enseignement), motif et description de 500 caractères maximum.",
           details: parsed.error.issues.map((i) => i.message),
         });
       }
@@ -248,6 +248,26 @@ export function registerMessagerieModerationRoutes(app: FastifyInstance, db: Poo
             sender_nom: message.sender_nom ?? null,
             type: message.type,
             created_at: message.created_at,
+          };
+        } else if (parsed.data.target_type === "enseignement") {
+          const { rows } = await db.query(
+            `SELECT id, titre, orateur, date_predication, statut
+               FROM predications WHERE id = $1 AND church_id = $2`,
+            [parsed.data.target_id, churchId],
+          );
+          if (rows.length === 0) {
+            return reply.code(404).send({
+              error: "not_found",
+              message: "Enseignement introuvable.",
+            });
+          }
+          evidence = {
+            target_type: "enseignement",
+            enseignement_id: rows[0].id,
+            titre: rows[0].titre,
+            orateur: rows[0].orateur ?? null,
+            date_predication: rows[0].date_predication,
+            statut: rows[0].statut,
           };
         } else {
           const { rows } = await db.query(

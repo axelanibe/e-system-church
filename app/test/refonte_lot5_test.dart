@@ -386,7 +386,7 @@ void main() {
         'Prière',
         'Assistant',
         'Paramètres',
-        'Mon abonnement',
+        'Abonnement',
       ]) {
         expect(titres, contains(attendu));
       }
@@ -512,7 +512,7 @@ void main() {
         'Bible',
         'Carte',
         'Clavardage',
-        'Mon abonnement',
+        'Abonnement',
         'À traiter',
         'À propos',
         'Transparence financière',

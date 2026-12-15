@@ -12,16 +12,13 @@ import '../models/parametres.dart';
 import '../models/suppression_eglise.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
-import '../widgets/change_password_dialog.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'a_propos_screen.dart';
-import 'audit_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'deux_fa_screen.dart';
 import 'file_hors_ligne_screen.dart';
 import 'langue_donnees_screen.dart';
-import 'listes_configurables_screen.dart';
 import 'paiements_screen.dart';
 import 'sauvegarde_screen.dart';
 import 'verrouillage_screen.dart';
@@ -61,7 +58,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _urlController;
-  late int _onglet = widget.ongletInitial.clamp(0, 4);
   bool _savingUrl = false;
   bool _suppressionEnCours = false;
 
@@ -153,12 +149,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran));
   }
 
-  /// « Accès sensibles & sauvegardes », lot 5. Consultations
-  /// débranchées, il reste les sauvegardes, technique en Réglages.
-  Future<void> _choisirAccesSensible() async {
-    _ouvrir(context, const SauvegardeScreen());
-  }
-
   Future<void> _saveUrl() async {
     final url = _urlController.text.trim();
     if (url.isEmpty || !url.startsWith('http')) {
@@ -200,102 +190,91 @@ class _SettingsScreenState extends State<SettingsScreen> {
     var nomConfirme = false;
     final confirme = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => StatefulBuilder(
-            builder:
-                (ctx, setDialogState) => AlertDialog(
-                  title: const Text(
-                    'Supprimer cette église ?',
-                    style: TextStyle(fontSize: 17),
-                  ),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        const SizedBox(height: 12),
-                        Flexible(
-                          child: ListView(
-                            shrinkWrap: true,
-                            children: [
-                              for (final a in apercu.annexes)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    '• Annexe ${a.nom} (${a.code})',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                              for (final ligne in apercu.lignesComptes)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    '• $ligne',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                              if (apercu.utilisateursSupprimes > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
-                          style: TextStyle(fontSize: 14),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: confirmationController,
-                          decoration: const InputDecoration(
-                            labelText:
-                                'Tapez le nom de l’église pour confirmer',
-                            border: OutlineInputBorder(),
-                          ),
-                          onChanged:
-                              (v) => setDialogState(
-                                () =>
-                                    nomConfirme = v.trim() == apercu.eglise.nom,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text(
-                        'Annuler',
-                        style: TextStyle(fontSize: 13.5),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed:
-                          nomConfirme
-                              ? () => Navigator.of(ctx).pop(true)
-                              : null,
-                      child: Text(
-                        'Supprimer définitivement',
-                        style: TextStyle(
-                          color: Theme.of(ctx).colorScheme.error,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text(
+            'Supprimer cette église ?',
+            style: TextStyle(fontSize: 17),
           ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
+                  style: const TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final a in apercu.annexes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '• Annexe ${a.nom} (${a.code})',
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                      for (final ligne in apercu.lignesComptes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '• $ligne',
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                      if (apercu.utilisateursSupprimes > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
+                  style: TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmationController,
+                  decoration: const InputDecoration(
+                    labelText: 'Tapez le nom de l’église pour confirmer',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) => setDialogState(
+                    () => nomConfirme = v.trim() == apercu.eglise.nom,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+            ),
+            TextButton(
+              onPressed: nomConfirme ? () => Navigator.of(ctx).pop(true) : null,
+              child: Text(
+                'Supprimer définitivement',
+                style: TextStyle(
+                  color: Theme.of(ctx).colorScheme.error,
+                  fontSize: 13.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _suppressionEnCours = true);
@@ -312,22 +291,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // L'église n'existe plus : la session la quitte.
     final partir = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text(
-              'Église supprimée',
-              style: TextStyle(fontSize: 17),
-            ),
-            content: Text(
-              '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('OK', style: TextStyle(fontSize: 13.5)),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Église supprimée', style: TextStyle(fontSize: 17)),
+        content: Text(
+          '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('OK', style: TextStyle(fontSize: 13.5)),
           ),
+        ],
+      ),
     );
     if (partir == true && mounted) {
       await context.read<AppState>().logout();
@@ -500,14 +475,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onRetry: _refresh,
               );
             }
-            final items =
-                snapshot.data!
-                    .where(
-                      (r) =>
-                          _matches(r.fullName ?? '', _queryRoles) ||
-                          _matches(r.email ?? '', _queryRoles),
-                    )
-                    .toList();
+            final items = snapshot.data!
+                .where(
+                  (r) =>
+                      _matches(r.fullName ?? '', _queryRoles) ||
+                      _matches(r.email ?? '', _queryRoles),
+                )
+                .toList();
             if (items.isEmpty) {
               return const EmptyState(
                 icon: Icons.manage_accounts_outlined,
@@ -618,47 +592,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final state = context.watch<AppState>();
     final estEgliseTest =
         state.isAdmin && (state.church?.name.startsWith('TEST') ?? false);
-    // Poussé depuis le tiroir : une route poussée n'hérite pas du
-    // thème local de la coquille, l'écran s'enveloppe lui-même.
+    // Accès direct historique, hors Paramètres : Clés API depuis
+    // Paiements automatiques. Aucune entrée Église, Rôle,
+    // Responsable ou Outils dans Paramètres.
+    if (widget.ongletInitial != 0) {
+      final titre = switch (widget.ongletInitial) {
+        1 => 'Église',
+        2 => 'Clés API',
+        3 => 'Rôles et responsables',
+        _ => 'Outils',
+      };
+      return Theme(
+        data: AppTheme.themeAdmin(Theme.of(context)),
+        child: Scaffold(
+          backgroundColor: PaletteEsc.surface,
+          appBar: AppBarMaquette(title: Text(titre)),
+          body: switch (widget.ongletInitial) {
+            1 => _ongletEglise(),
+            2 => _ongletCles(state),
+            3 => _ongletRoles(context, state, estEgliseTest),
+            _ => _ongletOutils(context),
+          },
+        ),
+      );
+    }
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
         appBar: const AppBarMaquette(title: Text('Paramètres')),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: SegmentsMaquette(
-                    libelles: const [
-                      'Sécurité',
-                      'Église',
-                      'Clés API',
-                      'Rôles et responsables',
-                      'Outils',
-                    ],
-                    rangees: const [3, 2],
-                    index: _onglet,
-                    onChanged: (i) => setState(() => _onglet = i),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: switch (_onglet) {
-                1 => _ongletEglise(),
-                2 => _ongletCles(state),
-                3 => _ongletRoles(context, state, estEgliseTest),
-                4 => _ongletOutils(context),
-                _ => _ongletSecurite(context),
-              },
-            ),
-          ],
-        ),
+        body: _ongletSecurite(context),
       ),
     );
   }
@@ -689,37 +652,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _ongletSecurite(BuildContext context) {
     return _cadreOnglet(
       enfants: [
-        const TitreSectionMaquette(titre: 'Confiance'),
-        // Maquette, écran 14 : les 3 entrées Confiance dans
-        // une seule carte, pas 3 cartes séparées.
         ListeMaquette(
           enfants: [
-            _ligneConfiance(
-              context: context,
-              icone: 'shield',
-              titre: 'Double authentification',
-              sousTitre:
-                  'Un code supplémentaire protège les comptes sensibles.',
-              ecran: const DeuxFaScreen(),
-              pastille:
-                  _deuxFaActif == null ? null : _pastilleEtat(_deuxFaActif!),
-            ),
-            _ligneConfiance(
-              context: context,
-              icone: 'file-text',
-              titre: 'Journal d’audit',
-              sousTitre:
-                  'Actions sensibles tracées, avec auteur et horodatage.',
-              ecran: const AuditScreen(),
-            ),
-            _ligneConfiance(
-              context: context,
-              icone: 'lock',
-              titre: 'Mot de passe',
-              sousTitre:
-                  'Vérifie l’ancien mot de passe. Les autres sessions sont déconnectées.',
-              onTap: () => showChangePasswordDialog(context),
-            ),
             Builder(
               builder: (context) {
                 final verrouillage = context.watch<VerrouillageSecurite?>();
@@ -727,95 +661,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   context: context,
                   icone: 'shield',
                   titre: 'Verrouillage de sécurité',
-                  sousTitre: '${sousTitreVerrouillage(verrouillage)}.',
+                  sousTitre: sousTitreVerrouillage(verrouillage),
                   ecran: ecranReglagesVerrouillage(verrouillage),
                   pastille: _pastilleEtat(verrouillage?.actif ?? false),
                 );
               },
             ),
-          ],
-        ),
-        const TitreSectionMaquette(titre: 'Mon compte'),
-        ListeMaquette(
-          enfants: [
             _ligneConfiance(
               context: context,
-              icone: 'circle-alert',
-              titre: 'Utilisateurs bloqués',
-              sousTitre: 'Voir et débloquer.',
-              ecran: const UtilisateursBloquesScreen(),
+              icone: 'shield',
+              titre: 'Double authentification',
+              sousTitre: '',
+              ecran: const DeuxFaScreen(),
+              pastille: _deuxFaActif == null
+                  ? null
+                  : _pastilleEtat(_deuxFaActif!),
+            ),
+            _ligneConfiance(
+              context: context,
+              icone: 'credit-card',
+              titre: 'Carte de paiement',
+              sousTitre: '',
+              onTap: () => _ouvrir(
+                context,
+                const Scaffold(
+                  backgroundColor: PaletteEsc.surface,
+                  appBar: AppBarMaquette(title: Text('Carte de paiement')),
+                  body: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                    child: CartesPaiementSection(),
+                  ),
+                ),
+              ),
+            ),
+            _ligneConfiance(
+              context: context,
+              icone: 'hard-drive',
+              titre: 'Sauvegarde',
+              sousTitre: '',
+              ecran: Theme(
+                data: AppTheme.themeAdmin(Theme.of(context)),
+                child: const SauvegardeScreen(),
+              ),
+            ),
+            _ligneConfiance(
+              context: context,
+              icone: 'info',
+              titre: 'À propos',
+              sousTitre: '',
+              ecran: const AProposScreen(),
             ),
             _ligneConfiance(
               context: context,
               icone: 'trash-2',
               titre: 'Supprimer mon compte',
-              sousTitre: 'Efface vos données personnelles.',
+              sousTitre: '',
+              separateur: false,
               ecran: const SupprimerCompteScreen(),
-            ),
-          ],
-        ),
-        const TitreSectionMaquette(titre: 'Paiement'),
-        ListeMaquette(
-          enfants: [
-            _ligneConfiance(
-              context: context,
-              icone: 'credit-card',
-              titre: 'Carte de paiement',
-              sousTitre: 'Quatre derniers chiffres seulement.',
-              separateur: false,
-              onTap:
-                  () => _ouvrir(
-                    context,
-                    const Scaffold(
-                      backgroundColor: PaletteEsc.surface,
-                      appBar: AppBarMaquette(title: Text('Carte de paiement')),
-                      body: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                        child: CartesPaiementSection(),
-                      ),
-                    ),
-                  ),
-            ),
-          ],
-        ),
-        const TitreSectionMaquette(titre: 'Listes configurables'),
-        ListeMaquette(
-          enfants: [
-            LigneMaquette(
-              icone: 'settings',
-              titre: 'Listes configurables',
-              separateur: false,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const ListesConfigurablesScreen(),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-        const TitreSectionMaquette(titre: 'Accès sensibles & sauvegardes'),
-        ListeMaquette(
-          enfants: [
-            LigneMaquette(
-              icone: 'eye',
-              titre: 'Accès sensibles & sauvegardes',
-              sousTitre: 'Consultations sensibles et sauvegardes.',
-              separateur: false,
-              onTap: _choisirAccesSensible,
-            ),
-          ],
-        ),
-        const TitreSectionMaquette(titre: 'Aide'),
-        ListeMaquette(
-          enfants: [
-            _ligneConfiance(
-              context: context,
-              icone: 'info',
-              titre: 'À propos',
-              sousTitre: 'À propos de e-System Church.',
-              ecran: const AProposScreen(),
             ),
           ],
         ),
@@ -926,14 +828,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Supprime définitivement votre église TEST, ses annexes et tout ce qu’elles contiennent. L’aperçu s’affiche avant toute suppression.',
                       style: TextStyle(fontSize: 11.5),
                     ),
-                    trailing:
-                        _suppressionEnCours
-                            ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                            : null,
+                    trailing: _suppressionEnCours
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
                     onTap: _suppressionEnCours ? null : _supprimerEglise,
                   ),
                 ],
@@ -1080,37 +981,35 @@ class _ResponsablesGroupesSectionState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder:
-          (sheetContext) => SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-              children: [
-                const TitreSectionMaquette(titre: 'Choisir un responsable'),
-                if (peutRevoquer)
-                  LigneMaquette(
-                    icone: 'x',
-                    titre: 'Révoquer le responsable',
-                    onTap:
-                        () => Navigator.of(sheetContext).pop(
-                          const Member(
-                            id: '__revoquer__',
-                            matricule: '',
-                            fullName: '',
-                            status: 'actif',
-                          ),
-                        ),
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+          children: [
+            const TitreSectionMaquette(titre: 'Choisir un responsable'),
+            if (peutRevoquer)
+              LigneMaquette(
+                icone: 'x',
+                titre: 'Révoquer le responsable',
+                onTap: () => Navigator.of(sheetContext).pop(
+                  const Member(
+                    id: '__revoquer__',
+                    matricule: '',
+                    fullName: '',
+                    status: 'actif',
                   ),
-                for (final membre in membres)
-                  LigneMaquette(
-                    icone: 'user',
-                    titre: membre.fullName,
-                    sousTitre: membre.matricule,
-                    onTap: () => Navigator.of(sheetContext).pop(membre),
-                  ),
-              ],
-            ),
-          ),
+                ),
+              ),
+            for (final membre in membres)
+              LigneMaquette(
+                icone: 'user',
+                titre: membre.fullName,
+                sousTitre: membre.matricule,
+                onTap: () => Navigator.of(sheetContext).pop(membre),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1223,11 +1122,10 @@ class _ResponsablesGroupesSectionState
                         data.departements[i].responsableMemberId,
                       ),
                       separateur: i < data.departements.length - 1,
-                      onTap:
-                          () => _modifierDepartement(
-                            data.departements[i],
-                            data.membres,
-                          ),
+                      onTap: () => _modifierDepartement(
+                        data.departements[i],
+                        data.membres,
+                      ),
                     ),
                 ],
               ),
@@ -1245,9 +1143,8 @@ class _ResponsablesGroupesSectionState
                         data.familles[i].chefFamilleId,
                       ),
                       separateur: i < data.familles.length - 1,
-                      onTap:
-                          () =>
-                              _modifierFamille(data.familles[i], data.membres),
+                      onTap: () =>
+                          _modifierFamille(data.familles[i], data.membres),
                     ),
                 ],
               ),
@@ -1265,9 +1162,8 @@ class _ResponsablesGroupesSectionState
                         data.cellules[i].responsableMemberId,
                       ),
                       separateur: i < data.cellules.length - 1,
-                      onTap:
-                          () =>
-                              _modifierCellule(data.cellules[i], data.membres),
+                      onTap: () =>
+                          _modifierCellule(data.cellules[i], data.membres),
                     ),
                 ],
               ),
@@ -1421,15 +1317,14 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
         if (secrets.isEmpty) continue;
         final config = _configPour(f.code);
         if (config == null) {
-          final manquants =
-              f.champsRequis
-                  .where(
-                    (c) =>
-                        !c.optionnel &&
-                        !secrets.any((s) => s['nom_champ'] == c.nom),
-                  )
-                  .map((c) => c.label)
-                  .toList();
+          final manquants = f.champsRequis
+              .where(
+                (c) =>
+                    !c.optionnel &&
+                    !secrets.any((s) => s['nom_champ'] == c.nom),
+              )
+              .map((c) => c.label)
+              .toList();
           if (manquants.isNotEmpty) {
             if (!mounted) return;
             showApiError(
@@ -1589,10 +1484,9 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
 
   /// Pastille « Configuré » / « Non configuré » d'un accordéon.
   Widget _pastilleCle(bool configure) {
-    final couleur =
-        configure
-            ? PaletteEsc.bleuFonce
-            : Theme.of(context).colorScheme.onSurfaceVariant;
+    final couleur = configure
+        ? PaletteEsc.bleuFonce
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
@@ -1633,16 +1527,14 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
                   ),
                   TextSpan(
                     text: sansNumero ? 'Aucun numéro enregistré' : numero,
-                    style:
-                        sansNumero
-                            ? TextStyle(
-                              color:
-                                  Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                              fontSize: 12.5,
-                            )
-                            : const TextStyle(fontSize: 12.5),
+                    style: sansNumero
+                        ? TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                            fontSize: 12.5,
+                          )
+                        : const TextStyle(fontSize: 12.5),
                   ),
                 ],
               ),
@@ -1692,8 +1584,9 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
             enableSuggestions: !champ.secret,
             autocorrect: !champ.secret,
             decoration: InputDecoration(
-              labelText:
-                  champ.optionnel ? '${champ.label} (facultatif)' : champ.label,
+              labelText: champ.optionnel
+                  ? '${champ.label} (facultatif)'
+                  : champ.label,
               border: const OutlineInputBorder(),
             ),
           ),

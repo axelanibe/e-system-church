@@ -164,7 +164,7 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
         return [
           ElementNotification(
             icone: 'credit-card',
-            titre: 'Mon abonnement',
+            titre: 'Abonnement',
             sousTitre:
                 abonnement.lectureSeule
                     ? 'Abonnement expiré, application en lecture seule.'
