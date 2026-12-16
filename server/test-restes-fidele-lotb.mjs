@@ -238,12 +238,22 @@ async function main() {
       JSON.stringify(r.json),
     );
 
-    // 3) Notifications ciblées : rappel chaîne futur visible,
-    //    annulée exclue, diffusion sans destinataire exclue,
-    //    notification de B invisible pour A.
+    // 3) Notifications ciblées : seul le rappel chaîne échu paraît,
+    //    non lu. Le rappel futur n'est pas encore une notification,
+    //    il ne compte pas dans la cloche avant son heure. Annulée
+    //    exclue, diffusion sans destinataire exclue, notification
+    //    de B invisible pour A.
+    const rappelEchu = (
+      await q(
+        `INSERT INTO notifications (church_id, user_id, canal, titre, message, statut, type, envoyer_le)
+         VALUES ($1, $2, 'push', 'Chaîne de prière', 'Votre créneau commence à 5 h 00.', 'envoyee', 'chaine_priere', now() - interval '5 minutes')
+         RETURNING id`,
+        [a.eglise, a.user],
+      )
+    )[0].id;
     await q(
       `INSERT INTO notifications (church_id, user_id, canal, titre, message, statut, type, envoyer_le)
-       VALUES ($1, $2, 'push', 'Chaîne de prière', 'Votre créneau commence à 5 h 00.', 'en_attente', 'chaine_priere', now() + interval '2 hours')`,
+       VALUES ($1, $2, 'push', 'Chaîne de prière', 'Rappel futur.', 'en_attente', 'chaine_priere', now() + interval '2 hours')`,
       [a.eglise, a.user],
     );
     await q(
@@ -267,6 +277,21 @@ async function main() {
     verifier(
       'notifications : seul mon rappel chaîne',
       titres.length === 1 && titres[0] === 'Chaîne de prière',
+      JSON.stringify(r.json),
+    );
+    verifier(
+      'notifications : rappel échu non lu, futur absent',
+      r.json?.notifications?.[0]?.id === rappelEchu &&
+        r.json?.notifications?.[0]?.lue_at === null,
+      JSON.stringify(r.json),
+    );
+    r = await appel('POST', `/moi/notifications/${rappelEchu}/lue`, a.jeton);
+    verifier('notifications : marquer lue 200', r.statut === 200, r.texte);
+    r = await appel('GET', '/moi/notifications', a.jeton);
+    verifier(
+      'notifications : lue_at posé après ouverture',
+      r.json?.notifications?.length === 1 &&
+        typeof r.json?.notifications?.[0]?.lue_at === 'string',
       JSON.stringify(r.json),
     );
     r = await appel('GET', '/moi/notifications', null);
