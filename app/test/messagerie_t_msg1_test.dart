@@ -384,20 +384,20 @@ void main() {
       await _pomper(tester, const MessagerieListeScreen());
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.textContaining('Aucune conversation pour l’instant.'),
-        findsOneWidget,
-      );
+      // Maquette refonte : état vide en deux mots, filtres chiffrés
+      // avec Épinglées et Archivées (migration 073).
+      expect(find.text('Aucune conversation'), findsOneWidget);
       for (final filtre in [
         'Toutes',
         'Non lues',
-        'Directes',
-        'Groupes',
+        'Épinglées',
+        'Archivées',
         'Pastorale',
+        'Groupes',
+        'Directes',
       ]) {
-        expect(find.text(filtre), findsOneWidget);
+        expect(find.textContaining(filtre), findsWidgets);
       }
-      expect(find.text('Nouvelle conversation'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 

@@ -168,7 +168,8 @@ export async function notifierNouveauMessage(
         WHERE dt.church_id = $1 AND cp.church_id = $1
           AND cp.is_active = true
           AND dt.member_id <> $3 AND dt.is_active = true
-          AND (cp.muted_until IS NULL OR cp.muted_until <= NOW())`,
+          AND (cp.muted_until IS NULL OR cp.muted_until <= NOW())
+          AND cp.notifications_muted = false`,
       [args.churchId, args.conversationId, args.expediteurMemberId],
     );
     const jetons = rows.map((r) => r.token);

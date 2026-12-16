@@ -5379,6 +5379,24 @@ class FauxApiService implements ApiService {
       throw UnimplementedError('Finances complètes non gérées en démo.');
 
   @override
+  Future<MaCotisation> getMaCotisation() async =>
+      const MaCotisation(configuree: false, actif: false);
+
+  @override
+  Future<ConversationMessagerie> setPreferencesConversation(
+    String conversationId, {
+    bool? epingler,
+    bool? archiver,
+    bool? silence,
+  }) async => ConversationMessagerie(
+    id: conversationId,
+    type: 'directe',
+    pinnedAt: epingler == true ? DateTime.now() : null,
+    archivedAt: archiver == true ? DateTime.now() : null,
+    notificationsMuted: silence ?? false,
+  );
+
+  @override
   Future<CotisationConfig> saveCotisationsConfig({
     required int montantFcfa,
     String? periodicite,
