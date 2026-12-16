@@ -274,7 +274,7 @@ void main() {
     expect(find.text('Code de tutelle, facultatif'), findsOneWidget);
     expect(
       find.textContaining('Sans code, ton église reste seule.'),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.text('Créer mon église'), findsOneWidget);
     _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 1);

@@ -311,7 +311,8 @@ class ApiBibleMemoire extends FauxApiService {
     required int chapitre,
     String version = 'lsg1910',
   }) async {
-    final livre = _canon.firstWhere((l) => l.code == code);
+    final livre = _canon.firstWhere((l) => l.code == code,
+        orElse: () => _canon.first);
     return ChapitreBible(
       livre: livre.nom,
       code: code,

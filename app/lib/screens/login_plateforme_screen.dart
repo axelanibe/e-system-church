@@ -37,12 +37,18 @@ ModeIdentifiantConnexion modeIdentifiantConnexion(String saisie) {
 
 String _chiffres(String saisie) => saisie.replaceAll(RegExp(r'\D'), '');
 
-/// Pays détecté depuis la locale et le fuseau de l'appareil.
+/// Pays réel détecté automatiquement, drapeau et indicatif.
+/// Fuseau de l'appareil d'abord, région ensuite seulement.
+/// France de locale en voyage au Canada donne Canada.
 /// Aucune IP, aucun GPS. Côte d'Ivoire en repli, comme la maquette.
-String detecterPaysConnexion({Locale? locale, DateTime? maintenant}) {
+String? detecterPaysConnexionClair({
+  Locale? locale,
+  DateTime? maintenant,
+  String? fuseauNom,
+}) {
   final lieu = locale ?? WidgetsBinding.instance.platformDispatcher.locale;
   final instant = maintenant ?? DateTime.now();
-  final fuseau = instant.timeZoneName.toLowerCase();
+  final fuseau = (fuseauNom ?? instant.timeZoneName).toLowerCase();
   if (fuseau.contains('abidjan')) return 'CI';
   if (fuseau.contains('paris')) return 'FR';
   if (RegExp(
@@ -50,15 +56,10 @@ String detecterPaysConnexion({Locale? locale, DateTime? maintenant}) {
   ).hasMatch(fuseau)) {
     return 'CA';
   }
-  final region = lieu.countryCode?.toUpperCase();
-  if (region != null && indicatifsPays.any((p) => p.iso == region)) {
-    return region;
-  }
   final decalage = instant.timeZoneOffset.inHours;
   if (lieu.languageCode == 'fr') {
-    if (RegExp(
-          r'^(est|edt|ast|adt|cst|cdt|mst|mdt|pst|pdt)',
-        ).hasMatch(fuseau) ||
+    if (RegExp(r'^(est|edt|ast|adt|cst|cdt|mst|mdt|pst|pdt)')
+            .hasMatch(fuseau) ||
         (decalage <= -4 && decalage >= -8)) {
       return 'CA';
     }
@@ -68,7 +69,24 @@ String detecterPaysConnexion({Locale? locale, DateTime? maintenant}) {
       return 'FR';
     }
   }
-  return 'CI';
+  final region = lieu.countryCode?.toUpperCase();
+  if (region != null && indicatifsPays.any((p) => p.iso == region)) {
+    return region;
+  }
+  return null;
+}
+
+String detecterPaysConnexion({
+  Locale? locale,
+  DateTime? maintenant,
+  String? fuseauNom,
+}) {
+  return detecterPaysConnexionClair(
+        locale: locale,
+        maintenant: maintenant,
+        fuseauNom: fuseauNom,
+      ) ??
+      'CI';
 }
 
 String exempleNumeroConnexion(String iso) {
@@ -181,11 +199,6 @@ class ControleurPaysConnexion extends ChangeNotifier {
   String get iso => _iso;
   IndicatifPays get pays => indicatifParIso(_iso);
   SourcePaysConnexion get source => _source;
-  String get sourceLibelle => switch (_source) {
-    SourcePaysConnexion.manuel => 'Choix manuel gardé',
-    SourcePaysConnexion.dernier => 'Dernier pays réussi',
-    SourcePaysConnexion.detecte => 'Pays détecté, sans GPS',
-  };
 
   Future<void> charger() async {
     if (_fige) return;
@@ -228,10 +241,9 @@ class ControleurPaysConnexion extends ChangeNotifier {
   Future<void> marquerSucces(String saisie) async {
     final mode = modeIdentifiantConnexion(saisie);
     if (mode == ModeIdentifiantConnexion.courriel) return;
-    final isoSucces =
-        mode == ModeIdentifiantConnexion.international
-            ? (_paysInternational(saisie, _iso)?.iso ?? _iso)
-            : _iso;
+    final isoSucces = mode == ModeIdentifiantConnexion.international
+        ? (_paysInternational(saisie, _iso)?.iso ?? _iso)
+        : _iso;
     try {
       await _stockage.write(key: _cleDernier, value: isoSucces);
     } catch (_) {
@@ -364,70 +376,6 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
     ].take(60).toList();
   }
 
-  TextSpan _note() {
-    final saisie = widget.controller.text;
-    final mode = modeIdentifiantConnexion(saisie);
-    const normal = TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 12.5,
-      fontWeight: FontWeight.w600,
-      color: PaletteEsc.texteSecondaire,
-      height: 1.45,
-    );
-    const gras = TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 12.5,
-      fontWeight: FontWeight.w700,
-      color: PaletteEsc.bleuFonce,
-      height: 1.45,
-    );
-    if (mode == ModeIdentifiantConnexion.courriel) {
-      return const TextSpan(
-        text: 'Courriel reconnu. Indicatif retiré.',
-        style: normal,
-      );
-    }
-    if (mode == ModeIdentifiantConnexion.international) {
-      return TextSpan(
-        style: normal,
-        children: [
-          const TextSpan(text: 'Indicatif gardé. Numéro complet, '),
-          TextSpan(
-            text: numeroCompletConnexion(widget.pays.iso, saisie),
-            style: gras,
-          ),
-          const TextSpan(text: '.'),
-        ],
-      );
-    }
-    if (_chiffres(saisie).isNotEmpty) {
-      return TextSpan(
-        style: normal,
-        children: [
-          const TextSpan(text: 'Numéro complet, '),
-          TextSpan(
-            text: numeroCompletConnexion(widget.pays.iso, saisie),
-            style: gras,
-          ),
-          const TextSpan(text: '.'),
-        ],
-      );
-    }
-    final pays = widget.pays.pays;
-    return TextSpan(
-      style: normal,
-      children: [
-        TextSpan(
-          text: '${drapeauPays(pays.iso)} ${pays.nom} ${pays.indicatif}',
-          style: gras,
-        ),
-        TextSpan(
-          text: ', ${widget.pays.sourceLibelle}. Numéro local seulement.',
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final saisie = widget.controller.text;
@@ -475,10 +423,8 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
                       button: true,
                       label: 'Changer de pays, ${pays.nom} ${pays.indicatif}',
                       child: InkWell(
-                        onTap:
-                            () => setState(
-                              () => _panneauOuvert = !_panneauOuvert,
-                            ),
+                        onTap: () =>
+                            setState(() => _panneauOuvert = !_panneauOuvert),
                         child: Container(
                           constraints: const BoxConstraints(minHeight: 52),
                           padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
@@ -539,10 +485,9 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
                           horizontal: 12,
                           vertical: 13,
                         ),
-                        hintText:
-                            mode == ModeIdentifiantConnexion.courriel
-                                ? 'courriel@exemple.ci'
-                                : exempleNumeroConnexion(pays.iso),
+                        hintText: mode == ModeIdentifiantConnexion.courriel
+                            ? 'courriel@exemple.ci'
+                            : exempleNumeroConnexion(pays.iso),
                         hintStyle: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 15,
@@ -554,13 +499,7 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(2, 6, 2, 10),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 18),
-                child: Text.rich(_note()),
-              ),
-            ),
+            const SizedBox(height: 12),
             if (_panneauOuvert &&
                 (mode == ModeIdentifiantConnexion.telephone ||
                     widget.telephoneSeul)) ...[
@@ -599,85 +538,80 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
                     const Divider(height: 1, color: PaletteEsc.ligne),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 240),
-                      child:
-                          _paysAffiches.isEmpty
-                              ? const Padding(
-                                padding: EdgeInsets.all(14),
-                                child: Text('Aucun pays'),
-                              )
-                              : ListView.separated(
-                                shrinkWrap: true,
-                                itemCount: _paysAffiches.length,
-                                separatorBuilder:
-                                    (_, _) => const Divider(
-                                      height: 1,
-                                      color: PaletteEsc.ligne,
-                                    ),
-                                itemBuilder: (context, i) {
-                                  final choix = _paysAffiches[i];
-                                  final actif = choix.iso == pays.iso;
-                                  return Material(
-                                    color:
-                                        actif
-                                            ? PaletteEsc.bleuPale
-                                            : PaletteEsc.blanc,
-                                    child: InkWell(
-                                      onTap: () {
-                                        widget.pays.choisir(choix.iso);
-                                        setState(() {
-                                          _panneauOuvert = false;
-                                          _requete = '';
-                                          _rechercheController.clear();
-                                        });
-                                      },
-                                      child: Container(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 48,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 11,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              drapeauPays(choix.iso),
-                                              style: const TextStyle(
-                                                fontSize: 20,
-                                              ),
+                      child: _paysAffiches.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.all(14),
+                              child: Text('Aucun pays'),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: _paysAffiches.length,
+                              separatorBuilder: (_, _) => const Divider(
+                                height: 1,
+                                color: PaletteEsc.ligne,
+                              ),
+                              itemBuilder: (context, i) {
+                                final choix = _paysAffiches[i];
+                                final actif = choix.iso == pays.iso;
+                                return Material(
+                                  color: actif
+                                      ? PaletteEsc.bleuPale
+                                      : PaletteEsc.blanc,
+                                  child: InkWell(
+                                    onTap: () {
+                                      widget.pays.choisir(choix.iso);
+                                      setState(() {
+                                        _panneauOuvert = false;
+                                        _requete = '';
+                                        _rechercheController.clear();
+                                      });
+                                    },
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 11,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            drapeauPays(choix.iso),
+                                            style: const TextStyle(
+                                              fontSize: 20,
                                             ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Text(
-                                                choix.nom,
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w600,
-                                                  color:
-                                                      actif
-                                                          ? PaletteEsc.bleuFonce
-                                                          : PaletteEsc.texte,
-                                                ),
-                                              ),
-                                            ),
-                                            Text(
-                                              choix.indicatif,
-                                              style: const TextStyle(
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              choix.nom,
+                                              style: TextStyle(
                                                 fontFamily: 'Inter',
-                                                fontSize: 12.5,
+                                                fontSize: 15,
                                                 fontWeight: FontWeight.w600,
-                                                color:
-                                                    PaletteEsc.texteSecondaire,
+                                                color: actif
+                                                    ? PaletteEsc.bleuFonce
+                                                    : PaletteEsc.texte,
                                               ),
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                          Text(
+                                            choix.indicatif,
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: PaletteEsc.texteSecondaire,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  );
-                                },
-                              ),
+                                  ),
+                                );
+                              },
+                            ),
                     ),
                   ],
                 ),
@@ -835,16 +769,15 @@ class CarteConnexionMaquette extends StatelessWidget {
         color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(18),
         border: auth ? Border.all(color: PaletteEsc.ligne) : null,
-        boxShadow:
-            auth
-                ? const [
-                  BoxShadow(
-                    color: Color(0x0F050505),
-                    blurRadius: 28,
-                    offset: Offset(0, 10),
-                  ),
-                ]
-                : null,
+        boxShadow: auth
+            ? const [
+                BoxShadow(
+                  color: Color(0x0F050505),
+                  blurRadius: 28,
+                  offset: Offset(0, 10),
+                ),
+              ]
+            : null,
       ),
       child: child,
     );
@@ -871,10 +804,9 @@ class BoutonConnexionMaquette extends StatelessWidget {
         child: FilledButton(
           style: ButtonStyle(
             backgroundColor: WidgetStateProperty.resolveWith(
-              (etats) =>
-                  etats.contains(WidgetState.pressed)
-                      ? PaletteEsc.bleuFonce
-                      : PaletteEsc.bleu,
+              (etats) => etats.contains(WidgetState.pressed)
+                  ? PaletteEsc.bleuFonce
+                  : PaletteEsc.bleu,
             ),
             foregroundColor: const WidgetStatePropertyAll(PaletteEsc.blanc),
             elevation: const WidgetStatePropertyAll(0),

@@ -189,7 +189,7 @@ void main() {
       find.text(
         'Sans code, ton église reste seule. Tu pourras le saisir plus tard, dans le Menu.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.text('Retour'), findsOneWidget);
     expect(tester.takeException(), isNull);

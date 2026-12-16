@@ -353,6 +353,22 @@ abstract final class IconesLucide {
   static const String userPlus =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="10" cy="8" r="3.5" /> <path d="M3.5 20c.8-3.2 3.4-5 6.5-5 1.5 0 2.9.4 4 1.2" /> <path d="M18 14v6M15 17h6" /> </svg>';
 
+  /// Scan maquette, chemins exacts. Accueil dimanche, Scanner.
+  static const String scan =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" /> <path d="M3 12h18" /> </svg>';
+
+  /// Radar maquette, chemins exacts. Accueil, Radar.
+  static const String radar =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="9" /> <circle cx="12" cy="12" r="5" /> <path d="M12 12 18.5 5.5" /> <circle cx="12" cy="12" r="1" fill="currentColor" /> </svg>';
+
+  /// Fichier coché maquette, chemins exacts. Accueil, Actes.
+  static const String file =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M6 2h8l4 4v16H6Z" /> <path d="M14 2v4h4" /> <path d="m9.5 15 2 2 3.5-4" /> </svg>';
+
+  /// Carte maquette, chemins exacts. Accueil, Membres.
+  static const String card =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <rect x="2" y="5" width="20" height="14" rx="2" /> <circle cx="8" cy="11" r="2" /> <path d="M5.5 16.5c.6-1.4 4.4-1.4 5 0M14 10h5M14 14h5" /> </svg>';
+
   static const String coins =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="8" cy="8" r="6" /> <path d="M18.09 10.37A6 6 0 1 1 10.34 18" /> <path d="M7 6h1v4" /> <path d="m16.71 13.88.7.71-2.82 2.82" /> </svg>';
 
@@ -478,6 +494,10 @@ abstract final class IconesLucide {
     'flag': flag,
     'hand': hand,
     'user-plus': userPlus,
+    'scan': scan,
+    'radar': radar,
+    'file': file,
+    'card': card,
     'coins': coins,
     'briefcase': briefcase,
     'table': table,
@@ -518,10 +538,9 @@ class IconeLucide extends StatelessWidget {
       svg,
       width: taille,
       height: taille,
-      colorFilter:
-          couleurFinale == null
-              ? null
-              : ColorFilter.mode(couleurFinale, BlendMode.srcIn),
+      colorFilter: couleurFinale == null
+          ? null
+          : ColorFilter.mode(couleurFinale, BlendMode.srcIn),
     );
   }
 }
