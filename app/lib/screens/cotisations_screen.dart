@@ -30,19 +30,29 @@ class CotisationsScreen extends StatefulWidget {
 
 class _CotisationsScreenState extends State<CotisationsScreen> {
   late Future<List<Contribution>> _future;
-  late Future<CotisationConfig?> _configFuture;
+  late Future<MaCotisation?> _cotisationFuture;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getMesContributions();
-    _configFuture =
-        context.read<AppState>().api.getCotisationsConfig().catchError((_) => null);
+    _cotisationFuture = context
+        .read<AppState>()
+        .api
+        .getMaCotisation()
+        .then<MaCotisation?>((c) => c)
+        .catchError((_) => null);
   }
 
-  void _refresh() => setState(
-    () => _future = context.read<AppState>().api.getMesContributions(),
-  );
+  void _refresh() => setState(() {
+    _future = context.read<AppState>().api.getMesContributions();
+    _cotisationFuture = context
+        .read<AppState>()
+        .api
+        .getMaCotisation()
+        .then<MaCotisation?>((c) => c)
+        .catchError((_) => null);
+  });
 
   Future<void> _payer() async {
     final state = context.read<AppState>();
@@ -173,27 +183,38 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                           ],
                         ),
                       ),
-                      FutureBuilder<CotisationConfig?>(
-                        future: _configFuture,
-                        builder: (context, configSnapshot) {
-                          final config = configSnapshot.data;
-                          if (config == null || !config.actif) {
+                      FutureBuilder<MaCotisation?>(
+                        future: _cotisationFuture,
+                        builder: (context, cotisationSnapshot) {
+                          final cotisation = cotisationSnapshot.data;
+                          if (cotisation == null ||
+                              !cotisation.configuree ||
+                              !cotisation.actif ||
+                              cotisation.montantFcfa == null) {
                             return const SizedBox.shrink();
                           }
-                          return LignePlateEsc(
-                            icone: 'wallet',
-                            titre:
-                                '${formatMontant(config.montantFcfa, state.devise)}'
-                                ' · ${config.periodiciteLabel}',
-                            separateur: false,
+                          final reste = cotisation.resteFcfa ?? 0;
+                          return Column(
+                            children: [
+                              LignePlateEsc(
+                                icone: 'wallet',
+                                titre:
+                                    '${formatMontant(cotisation.montantFcfa!, state.devise)}'
+                                    ' · ${cotisation.periodiciteLabel}'
+                                    ' · ${cotisation.statutLabel}',
+                                sousTitre:
+                                    'Payé ${formatMontant(cotisation.payePeriodeFcfa, state.devise)}'
+                                    ' · Reste ${formatMontant(reste, state.devise)}'
+                                    '${cotisation.echeance == null ? '' : ' · Échéance ${cotisation.echeance}'}',
+                                separateur: false,
+                              ),
+                            ],
                           );
                         },
                       ),
                       const TitreSectionEsc(titre: 'Historique'),
                       if (dons.isEmpty)
-                        const EtatVideEsc(
-                          message: 'Aucune cotisation',
-                        )
+                        const EtatVideEsc(message: 'Aucune cotisation')
                       else
                         for (var i = 0; i < dons.length; i++)
                           LignePlateEsc(

@@ -3091,6 +3091,33 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<MaCotisation> getMaCotisation() async =>
+      MaCotisation.fromJson(await _call('GET', '/moi/cotisation'));
+
+  @override
+  Future<ConversationMessagerie> setPreferencesConversation(
+    String conversationId, {
+    bool? epingler,
+    bool? archiver,
+    bool? silence,
+  }) async {
+    final data = await _call(
+      'PATCH',
+      '/messagerie/conversations/$conversationId/preferences',
+      body: {
+        if (epingler != null) 'epingler': epingler,
+        if (archiver != null) 'archiver': archiver,
+        if (silence != null) 'silence': silence,
+      },
+    );
+    return ConversationMessagerie.fromJson({
+      'id': conversationId,
+      'type': 'directe',
+      ...data,
+    });
+  }
+
+  @override
   Future<CotisationConfig> saveCotisationsConfig({
     required int montantFcfa,
     String? periodicite,

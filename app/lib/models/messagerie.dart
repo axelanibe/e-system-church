@@ -86,6 +86,15 @@ class ConversationMessagerie {
   /// Le blocage de l'autre n'est jamais dit.
   final bool autreBloque;
 
+  /// Préférences par participant (migration 073) : épinglée, archivée,
+  /// silence des notifications — propres à moi, jamais partagées.
+  final DateTime? pinnedAt;
+  final DateTime? archivedAt;
+  final bool notificationsMuted;
+
+  bool get epinglee => pinnedAt != null;
+  bool get archivee => archivedAt != null;
+
   const ConversationMessagerie({
     required this.id,
     required this.type,
@@ -100,6 +109,9 @@ class ConversationMessagerie {
     this.participants = const [],
     this.monMemberId,
     this.autreBloque = false,
+    this.pinnedAt,
+    this.archivedAt,
+    this.notificationsMuted = false,
   });
 
   /// L'autre participant d'une directe, quand le détail est chargé.
@@ -137,6 +149,9 @@ class ConversationMessagerie {
               .toList(),
       monMemberId: json['mon_member_id'] as String?,
       autreBloque: json['autre_bloque'] as bool? ?? false,
+      pinnedAt: lireDate(json['pinned_at']),
+      archivedAt: lireDate(json['archived_at']),
+      notificationsMuted: json['notifications_muted'] as bool? ?? false,
     );
   }
 
@@ -144,6 +159,11 @@ class ConversationMessagerie {
     String? dernierMessage,
     int? nonLus,
     bool? reponsesDesactivees,
+    DateTime? pinnedAt,
+    bool effacerPinned = false,
+    DateTime? archivedAt,
+    bool effacerArchived = false,
+    bool? notificationsMuted,
   }) {
     return ConversationMessagerie(
       id: id,
@@ -156,6 +176,12 @@ class ConversationMessagerie {
       dernierMessage: dernierMessage ?? this.dernierMessage,
       nonLus: nonLus ?? this.nonLus,
       reponsesDesactivees: reponsesDesactivees ?? this.reponsesDesactivees,
+      participants: participants,
+      monMemberId: monMemberId,
+      autreBloque: autreBloque,
+      pinnedAt: effacerPinned ? null : pinnedAt ?? this.pinnedAt,
+      archivedAt: effacerArchived ? null : archivedAt ?? this.archivedAt,
+      notificationsMuted: notificationsMuted ?? this.notificationsMuted,
     );
   }
 

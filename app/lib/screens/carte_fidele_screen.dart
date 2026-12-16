@@ -85,8 +85,8 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
 
   String _qrData(String? codeEglise, String matricule) =>
       codeEglise != null && codeEglise.isNotEmpty
-      ? '$codeEglise:$matricule'
-      : matricule;
+          ? '$codeEglise:$matricule'
+          : matricule;
 
   Future<void> _partager() async {
     if (_enCours) return;
@@ -130,43 +130,44 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   void _scanner(MaCarte carte, String qrData) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          backgroundColor: MaquetteTokens.blanc,
-          appBar: const AppBarMaquette(title: Text('Scanner')),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  QrImageView(
-                    data: qrData,
-                    version: QrVersions.auto,
-                    size: 300,
-                    backgroundColor: MaquetteTokens.blanc,
+        builder:
+            (_) => Scaffold(
+              backgroundColor: MaquetteTokens.blanc,
+              appBar: const AppBarMaquette(title: Text('Scanner')),
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      QrImageView(
+                        data: qrData,
+                        version: QrVersions.auto,
+                        size: 300,
+                        backgroundColor: MaquetteTokens.blanc,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        carte.member.fullName,
+                        textAlign: TextAlign.center,
+                        style: MaquetteTokens.texte(
+                          taille: 17,
+                          poids: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        carte.member.matricule,
+                        style: MaquetteTokens.texte(
+                          taille: 14,
+                          couleur: MaquetteTokens.gris,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    carte.member.fullName,
-                    textAlign: TextAlign.center,
-                    style: MaquetteTokens.texte(
-                      taille: 17,
-                      poids: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    carte.member.matricule,
-                    style: MaquetteTokens.texte(
-                      taille: 14,
-                      couleur: MaquetteTokens.gris,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
       ),
     );
   }
@@ -218,9 +219,10 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         if (snapshot.hasError) {
           return AppError(
             message: snapshot.error.toString(),
-            onRetry: () => setState(
-              () => _future = context.read<AppState>().api.getMaCarte(),
-            ),
+            onRetry:
+                () => setState(
+                  () => _future = context.read<AppState>().api.getMaCarte(),
+                ),
           );
         }
         final carte = snapshot.data!;
@@ -228,9 +230,17 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           context.read<AppState>().church?.code,
           carte.member.matricule,
         );
-        final face = _verso
-            ? _VersoCarte(carte: carte, qrData: qrData)
-            : CarteMembreVisuelle(member: carte.member, qrData: qrData);
+        final face =
+            _verso
+                ? _VersoCarte(carte: carte, qrData: qrData)
+                : CarteMembreVisuelle(
+                  member: carte.member,
+                  qrData: qrData,
+                  statutCotisation:
+                      carte.cotisation != null && carte.cotisation!.configuree
+                          ? carte.cotisation!.statutLabel
+                          : null,
+                );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
           child: Center(
@@ -353,6 +363,9 @@ class _VersoCarte extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           ligne('Matricule', membre.matricule),
+          ligne('Fonction', membre.fonctionAffichee),
+          if (carte.cotisation != null && carte.cotisation!.configuree)
+            ligne('Cotisation', carte.cotisation!.statutLabel),
           ligne('Téléphone', membre.phone),
           ligne('Courriel', membre.email),
           ligne('Église', eglise.name),

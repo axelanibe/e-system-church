@@ -35,6 +35,10 @@ class CarteMembreVisuelle extends StatelessWidget {
   /// membre et l'impression gardent la mise en page horizontale.
   final bool vertical;
 
+  /// Statut cotisation réel du fidèle (tranche serveur fidèle),
+  /// affiché seulement quand le serveur le renvoie.
+  final String? statutCotisation;
+
   const CarteMembreVisuelle({
     super.key,
     required this.member,
@@ -42,6 +46,7 @@ class CarteMembreVisuelle extends StatelessWidget {
     this.avecStatut = false,
     this.couleurStatut = Colors.grey,
     this.vertical = false,
+    this.statutCotisation,
   });
 
   /// Deux initiales (prénom + nom), comme le héros et la maquette.
@@ -172,6 +177,21 @@ class CarteMembreVisuelle extends StatelessWidget {
                   if (estAnnexe)
                     Text(
                       'Annexe : $nomEglise · ${eglise!.code}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  Text(
+                    'Fonction : ${member.fonctionAffichee}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: PaletteEsc.texteSecondaire,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  if (statutCotisation != null)
+                    Text(
+                      'Cotisation : $statutCotisation',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: PaletteEsc.texteSecondaire,
                         fontSize: 12.5,

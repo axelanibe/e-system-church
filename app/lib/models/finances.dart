@@ -77,13 +77,13 @@ class BudgetMensuel {
   });
 
   factory BudgetMensuel.fromJson(Map<String, dynamic> json) => BudgetMensuel(
-        id: json['id'] as String,
-        posteId: json['poste_id'] as String,
-        annee: (json['annee'] as num).toInt(),
-        mois: (json['mois'] as num).toInt(),
-        montantPrevu: (json['montant_prevu'] as num).toInt(),
-        createdAt: parseDate(json['created_at'] as String?),
-      );
+    id: json['id'] as String,
+    posteId: json['poste_id'] as String,
+    annee: (json['annee'] as num).toInt(),
+    mois: (json['mois'] as num).toInt(),
+    montantPrevu: (json['montant_prevu'] as num).toInt(),
+    createdAt: parseDate(json['created_at'] as String?),
+  );
 }
 
 /// Budget annuel d'un poste (`budgets`).
@@ -103,12 +103,12 @@ class Budget {
   });
 
   factory Budget.fromJson(Map<String, dynamic> json) => Budget(
-        id: json['id'] as String,
-        posteId: json['poste_id'] as String,
-        annee: (json['annee'] as num).toInt(),
-        montantPrevu: (json['montant_prevu'] as num).toInt(),
-        createdAt: parseDate(json['created_at'] as String?),
-      );
+    id: json['id'] as String,
+    posteId: json['poste_id'] as String,
+    annee: (json['annee'] as num).toInt(),
+    montantPrevu: (json['montant_prevu'] as num).toInt(),
+    createdAt: parseDate(json['created_at'] as String?),
+  );
 }
 
 /// Dépense (`depenses`) : validation en deux temps
@@ -119,11 +119,13 @@ class Depense {
   final int montantFcfa;
   final String motif;
   final String? justificatifRef;
-  final String statut; // soumise | validee_tresorier | validee_pasteur | payee | refusee
+  final String
+  statut; // soumise | validee_tresorier | validee_pasteur | payee | refusee
   final String? dateDepense; // « AAAA-MM-JJ »
   final String? reference; // DEP-AAAA-NNNN, auto-générée par le serveur
   final String? departementId;
-  final String? modePaiement; // especes | wave | orange_money | mtn_money | virement | cheque
+  final String?
+  modePaiement; // especes | wave | orange_money | mtn_money | virement | cheque
   final String? fournisseurBeneficiaire;
   final String? responsableDepense;
   final String? responsableAutorisation;
@@ -149,24 +151,22 @@ class Depense {
   });
 
   factory Depense.fromJson(Map<String, dynamic> json) => Depense(
-        id: json['id'] as String,
-        posteId: json['poste_id'] as String?,
-        montantFcfa: (json['montant_fcfa'] as num).toInt(),
-        motif: json['motif'] as String,
-        justificatifRef: json['justificatif_ref'] as String?,
-        statut: json['statut'] as String? ?? 'soumise',
-        dateDepense: json['date_depense'] as String?,
-        reference: json['reference'] as String?,
-        departementId: json['departement_id'] as String?,
-        modePaiement: json['mode_paiement'] as String?,
-        fournisseurBeneficiaire:
-            json['fournisseur_beneficiaire'] as String?,
-        responsableDepense: json['responsable_depense'] as String?,
-        responsableAutorisation:
-            json['responsable_autorisation'] as String?,
-        devise: json['devise'] as String?,
-        createdAt: parseDate(json['created_at'] as String?),
-      );
+    id: json['id'] as String,
+    posteId: json['poste_id'] as String?,
+    montantFcfa: (json['montant_fcfa'] as num).toInt(),
+    motif: json['motif'] as String,
+    justificatifRef: json['justificatif_ref'] as String?,
+    statut: json['statut'] as String? ?? 'soumise',
+    dateDepense: json['date_depense'] as String?,
+    reference: json['reference'] as String?,
+    departementId: json['departement_id'] as String?,
+    modePaiement: json['mode_paiement'] as String?,
+    fournisseurBeneficiaire: json['fournisseur_beneficiaire'] as String?,
+    responsableDepense: json['responsable_depense'] as String?,
+    responsableAutorisation: json['responsable_autorisation'] as String?,
+    devise: json['devise'] as String?,
+    createdAt: parseDate(json['created_at'] as String?),
+  );
 
   static String labelForModePaiement(String? mode) {
     switch (mode) {
@@ -273,8 +273,7 @@ class CaisseMouvement {
 
   /// « Manuelle » pour une saisie, « Automatique » pour une écriture
   /// créée par le serveur (contribution confirmée, dépense payée).
-  String get sourceLabel =>
-      source == 'manuelle' ? 'Manuelle' : 'Automatique';
+  String get sourceLabel => source == 'manuelle' ? 'Manuelle' : 'Automatique';
 
   String get canalLabel => labelCanal(canal);
 }
@@ -296,11 +295,11 @@ class CaisseSolde {
   });
 
   factory CaisseSolde.fromJson(Map<String, dynamic> json) => CaisseSolde(
-        entrees: (json['entrees'] as num?)?.toInt() ?? 0,
-        sorties: (json['sorties'] as num?)?.toInt() ?? 0,
-        solde: (json['solde'] as num?)?.toInt() ?? 0,
-        mouvements: (json['mouvements'] as num?)?.toInt() ?? 0,
-      );
+    entrees: (json['entrees'] as num?)?.toInt() ?? 0,
+    sorties: (json['sorties'] as num?)?.toInt() ?? 0,
+    solde: (json['solde'] as num?)?.toInt() ?? 0,
+    mouvements: (json['mouvements'] as num?)?.toInt() ?? 0,
+  );
 }
 
 /// Rapport financier détaillé (`GET /finances/rapport` :
@@ -318,15 +317,18 @@ class RapportFinancier {
 
   factory RapportFinancier.fromJson(Map<String, dynamic> json) =>
       RapportFinancier(
-        parMois: (json['par_mois'] as List<dynamic>? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList(),
-        parPoste: (json['par_poste'] as List<dynamic>? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList(),
-        parBranche: (json['par_branche'] as List<dynamic>? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList(),
+        parMois:
+            (json['par_mois'] as List<dynamic>? ?? [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList(),
+        parPoste:
+            (json['par_poste'] as List<dynamic>? ?? [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList(),
+        parBranche:
+            (json['par_branche'] as List<dynamic>? ?? [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList(),
       );
 }
 
@@ -393,19 +395,27 @@ class SuiviMensuel {
   });
 
   factory SuiviMensuel.fromJson(Map<String, dynamic> json) => SuiviMensuel(
-        annee: (json['annee'] as num).toInt(),
-        mois: (json['mois'] as num).toInt(),
-        parCategories: (json['par_categories'] as List<dynamic>? ?? [])
-            .map((e) =>
-                SuiviMensuelLigne.fromJson(Map<String, dynamic>.from(e as Map)))
+    annee: (json['annee'] as num).toInt(),
+    mois: (json['mois'] as num).toInt(),
+    parCategories:
+        (json['par_categories'] as List<dynamic>? ?? [])
+            .map(
+              (e) => SuiviMensuelLigne.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
             .toList(),
-        parPostes: (json['par_postes'] as List<dynamic>? ?? [])
-            .map((e) =>
-                SuiviMensuelLigne.fromJson(Map<String, dynamic>.from(e as Map)))
+    parPostes:
+        (json['par_postes'] as List<dynamic>? ?? [])
+            .map(
+              (e) => SuiviMensuelLigne.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
             .toList(),
-        totalPrevuFcfa: (json['total_prevu_fcfa'] as num?)?.toInt() ?? 0,
-        totalReelFcfa: (json['total_reel_fcfa'] as num?)?.toInt() ?? 0,
-      );
+    totalPrevuFcfa: (json['total_prevu_fcfa'] as num?)?.toInt() ?? 0,
+    totalReelFcfa: (json['total_reel_fcfa'] as num?)?.toInt() ?? 0,
+  );
 }
 
 /// Rapport des dépenses (`GET /plan-comptable/rapport`) : mêmes chiffres
@@ -433,17 +443,26 @@ class RapportPlanComptable {
       RapportPlanComptable(
         annee: (json['annee'] as num).toInt(),
         mois: (json['mois'] as num?)?.toInt(),
-        parCategories: (json['par_categories'] as List<dynamic>? ?? [])
-            .map((e) =>
-                SuiviMensuelLigne.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        parPostes: (json['par_postes'] as List<dynamic>? ?? [])
-            .map((e) =>
-                SuiviMensuelLigne.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        depenses: (json['depenses'] as List<dynamic>? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList(),
+        parCategories:
+            (json['par_categories'] as List<dynamic>? ?? [])
+                .map(
+                  (e) => SuiviMensuelLigne.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
+        parPostes:
+            (json['par_postes'] as List<dynamic>? ?? [])
+                .map(
+                  (e) => SuiviMensuelLigne.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
+        depenses:
+            (json['depenses'] as List<dynamic>? ?? [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList(),
         totalPrevuFcfa: (json['total_prevu_fcfa'] as num?)?.toInt() ?? 0,
         totalReelFcfa: (json['total_reel_fcfa'] as num?)?.toInt() ?? 0,
       );
@@ -473,6 +492,67 @@ class CotisationConfig {
         periodicite: json['periodicite'] as String? ?? 'mensuelle',
         actif: json['actif'] as bool? ?? true,
       );
+
+  String get periodiciteLabel =>
+      periodicite == 'annuelle' ? 'Annuelle' : 'Mensuelle';
+}
+
+/// Ma cotisation (`GET /moi/cotisation`, tranche serveur fidèle) :
+/// montant, périodicité, payé, reste et échéance du fidèle connecté,
+/// calculés par le serveur depuis les contributions confirmées.
+class MaCotisation {
+  final bool configuree;
+  final bool actif;
+  final int? montantFcfa;
+  final String? periodicite;
+  final String? periode;
+  final String? echeance;
+  final int payePeriodeFcfa;
+  final int totalVerseFcfa;
+  final int? resteFcfa;
+  final int surplusFcfa;
+  final String statut; // payee | partielle | impayee | non_configuree
+
+  const MaCotisation({
+    required this.configuree,
+    required this.actif,
+    this.montantFcfa,
+    this.periodicite,
+    this.periode,
+    this.echeance,
+    this.payePeriodeFcfa = 0,
+    this.totalVerseFcfa = 0,
+    this.resteFcfa,
+    this.surplusFcfa = 0,
+    this.statut = 'non_configuree',
+  });
+
+  factory MaCotisation.fromJson(Map<String, dynamic> json) => MaCotisation(
+    configuree: json['configuree'] as bool? ?? false,
+    actif: json['actif'] as bool? ?? false,
+    montantFcfa: (json['montant_fcfa'] as num?)?.toInt(),
+    periodicite: json['periodicite'] as String?,
+    periode: json['periode'] as String?,
+    echeance: json['echeance'] as String?,
+    payePeriodeFcfa: (json['paye_periode_fcfa'] as num?)?.toInt() ?? 0,
+    totalVerseFcfa: (json['total_verse_fcfa'] as num?)?.toInt() ?? 0,
+    resteFcfa: (json['reste_fcfa'] as num?)?.toInt(),
+    surplusFcfa: (json['surplus_fcfa'] as num?)?.toInt() ?? 0,
+    statut: json['statut'] as String? ?? 'non_configuree',
+  );
+
+  String get statutLabel {
+    switch (statut) {
+      case 'payee':
+        return 'À jour';
+      case 'partielle':
+        return 'Partielle';
+      case 'impayee':
+        return 'Impayée';
+      default:
+        return 'Non configurée';
+    }
+  }
 
   String get periodiciteLabel =>
       periodicite == 'annuelle' ? 'Annuelle' : 'Mensuelle';
@@ -569,18 +649,25 @@ class SuiviCotisations {
 
   factory SuiviCotisations.fromJson(Map<String, dynamic> json) =>
       SuiviCotisations(
-        config: json['config'] == null
-            ? null
-            : CotisationConfig.fromJson(
-                Map<String, dynamic>.from(json['config'] as Map)),
+        config:
+            json['config'] == null
+                ? null
+                : CotisationConfig.fromJson(
+                  Map<String, dynamic>.from(json['config'] as Map),
+                ),
         configAbsente: json['config_absente'] as bool? ?? false,
         periode: json['periode'] as String,
-        membres: (json['membres'] as List<dynamic>? ?? [])
-            .map((e) =>
-                LigneCotisation.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
+        membres:
+            (json['membres'] as List<dynamic>? ?? [])
+                .map(
+                  (e) => LigneCotisation.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
         totaux: TotauxCotisations.fromJson(
-            Map<String, dynamic>.from(json['totaux'] as Map)),
+          Map<String, dynamic>.from(json['totaux'] as Map),
+        ),
       );
 }
 
@@ -606,20 +693,18 @@ class CompteBancaire {
     this.createdAt,
   });
 
-  factory CompteBancaire.fromJson(Map<String, dynamic> json) =>
-      CompteBancaire(
-        id: json['id'] as String,
-        banque: json['banque'] as String,
-        titulaire: json['titulaire'] as String?,
-        numeroCompte: json['numero_compte'] as String?,
-        type: json['type'] as String? ?? 'banque',
-        devise: json['devise'] as String? ?? 'FCFA',
-        actif: json['actif'] as bool? ?? true,
-        createdAt: parseDate(json['created_at'] as String?),
-      );
+  factory CompteBancaire.fromJson(Map<String, dynamic> json) => CompteBancaire(
+    id: json['id'] as String,
+    banque: json['banque'] as String,
+    titulaire: json['titulaire'] as String?,
+    numeroCompte: json['numero_compte'] as String?,
+    type: json['type'] as String? ?? 'banque',
+    devise: json['devise'] as String? ?? 'FCFA',
+    actif: json['actif'] as bool? ?? true,
+    createdAt: parseDate(json['created_at'] as String?),
+  );
 
-  String get typeLabel =>
-      type == 'mobile_money' ? 'Mobile Money' : 'Banque';
+  String get typeLabel => type == 'mobile_money' ? 'Mobile Money' : 'Banque';
 }
 
 /// Une ligne du rapprochement par canal (T7,
@@ -653,13 +738,10 @@ class LigneRapprochement {
         canal: json['canal'] as String,
         entreesConfirmeesFcfa:
             (json['entrees_confirmees_fcfa'] as num?)?.toInt() ?? 0,
-        sortiesPayeesFcfa:
-            (json['sorties_payees_fcfa'] as num?)?.toInt() ?? 0,
+        sortiesPayeesFcfa: (json['sorties_payees_fcfa'] as num?)?.toInt() ?? 0,
         attenduFcfa: (json['attendu_fcfa'] as num?)?.toInt() ?? 0,
-        caisseEntreesFcfa:
-            (json['caisse_entrees_fcfa'] as num?)?.toInt() ?? 0,
-        caisseSortiesFcfa:
-            (json['caisse_sorties_fcfa'] as num?)?.toInt() ?? 0,
+        caisseEntreesFcfa: (json['caisse_entrees_fcfa'] as num?)?.toInt() ?? 0,
+        caisseSortiesFcfa: (json['caisse_sorties_fcfa'] as num?)?.toInt() ?? 0,
         caisseNetFcfa: (json['caisse_net_fcfa'] as num?)?.toInt() ?? 0,
         ecartFcfa: (json['ecart_fcfa'] as num?)?.toInt() ?? 0,
         alerte: json['alerte'] as bool? ?? false,
@@ -688,8 +770,7 @@ class TotauxRapprochement {
       TotauxRapprochement(
         entreesConfirmeesFcfa:
             (json['entrees_confirmees_fcfa'] as num?)?.toInt() ?? 0,
-        sortiesPayeesFcfa:
-            (json['sorties_payees_fcfa'] as num?)?.toInt() ?? 0,
+        sortiesPayeesFcfa: (json['sorties_payees_fcfa'] as num?)?.toInt() ?? 0,
         attenduFcfa: (json['attendu_fcfa'] as num?)?.toInt() ?? 0,
         caisseNetFcfa: (json['caisse_net_fcfa'] as num?)?.toInt() ?? 0,
         ecartFcfa: (json['ecart_fcfa'] as num?)?.toInt() ?? 0,
@@ -714,20 +795,25 @@ class Rapprochement {
     required this.totaux,
   });
 
-  factory Rapprochement.fromJson(Map<String, dynamic> json) =>
-      Rapprochement(
-        annee: (json['annee'] as num).toInt(),
-        mois: (json['mois'] as num).toInt(),
-        periode: json['periode'] as String,
-        canaux: (json['canaux'] as List<dynamic>? ?? [])
-            .map((e) => LigneRapprochement.fromJson(
-                Map<String, dynamic>.from(e as Map)))
+  factory Rapprochement.fromJson(Map<String, dynamic> json) => Rapprochement(
+    annee: (json['annee'] as num).toInt(),
+    mois: (json['mois'] as num).toInt(),
+    periode: json['periode'] as String,
+    canaux:
+        (json['canaux'] as List<dynamic>? ?? [])
+            .map(
+              (e) => LigneRapprochement.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
             .toList(),
-        nonVentile: LigneRapprochement.fromJson(
-            Map<String, dynamic>.from(json['non_ventile'] as Map)),
-        totaux: TotauxRapprochement.fromJson(
-            Map<String, dynamic>.from(json['totaux'] as Map)),
-      );
+    nonVentile: LigneRapprochement.fromJson(
+      Map<String, dynamic>.from(json['non_ventile'] as Map),
+    ),
+    totaux: TotauxRapprochement.fromJson(
+      Map<String, dynamic>.from(json['totaux'] as Map),
+    ),
+  );
 }
 
 /// Clôture de caisse verrouillée (T7, `clotures_caisse`) : un mois
@@ -751,16 +837,15 @@ class ClotureCaisse {
     this.createdAt,
   });
 
-  factory ClotureCaisse.fromJson(Map<String, dynamic> json) =>
-      ClotureCaisse(
-        id: json['id'] as String,
-        periode: json['periode'] as String,
-        soldeCalculeFcfa: (json['solde_calcule_fcfa'] as num).toInt(),
-        soldeCompteFcfa: (json['solde_compte_fcfa'] as num).toInt(),
-        ecartFcfa: (json['ecart_fcfa'] as num).toInt(),
-        commentaire: json['commentaire'] as String?,
-        createdAt: parseDate(json['created_at'] as String?),
-      );
+  factory ClotureCaisse.fromJson(Map<String, dynamic> json) => ClotureCaisse(
+    id: json['id'] as String,
+    periode: json['periode'] as String,
+    soldeCalculeFcfa: (json['solde_calcule_fcfa'] as num).toInt(),
+    soldeCompteFcfa: (json['solde_compte_fcfa'] as num).toInt(),
+    ecartFcfa: (json['ecart_fcfa'] as num).toInt(),
+    commentaire: json['commentaire'] as String?,
+    createdAt: parseDate(json['created_at'] as String?),
+  );
 }
 
 /// Budget mensuel d'un département (T7, `budgets_departements`).
@@ -868,12 +953,17 @@ class SuiviDepartements {
       SuiviDepartements(
         annee: (json['annee'] as num).toInt(),
         mois: (json['mois'] as num).toInt(),
-        parDepartements: (json['par_departements'] as List<dynamic>? ?? [])
-            .map((e) => LigneSuiviDepartement.fromJson(
-                Map<String, dynamic>.from(e as Map)))
-            .toList(),
+        parDepartements:
+            (json['par_departements'] as List<dynamic>? ?? [])
+                .map(
+                  (e) => LigneSuiviDepartement.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
         sansDepartement: TotalSansDepartement.fromJson(
-            Map<String, dynamic>.from(json['sans_departement'] as Map)),
+          Map<String, dynamic>.from(json['sans_departement'] as Map),
+        ),
         totalPrevuFcfa: (json['total_prevu_fcfa'] as num?)?.toInt() ?? 0,
         totalReelFcfa: (json['total_reel_fcfa'] as num?)?.toInt() ?? 0,
       );

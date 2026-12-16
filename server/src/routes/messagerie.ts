@@ -288,12 +288,15 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
         if (!memberId) return reply.send([]);
         const { rows } = await db.query(
           `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at,
-                  c.duree_type, c.date_fin
+                  c.duree_type, c.date_fin,
+                  cp.pinned_at, cp.archived_at, cp.notifications_muted
              FROM conversations c
              JOIN conversation_participants cp ON cp.conversation_id = c.id
             WHERE c.church_id = $1 AND cp.member_id = $2 AND cp.is_active = true
               AND ${FILTRE_NON_EXPIRE}
-            ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`,
+            ORDER BY (cp.archived_at IS NOT NULL) ASC,
+                     (cp.pinned_at IS NOT NULL) DESC,
+                     c.last_message_at DESC NULLS LAST, c.created_at DESC`,
           [req.session.churchId, memberId],
         );
         return reply.send(rows);
@@ -321,10 +324,15 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
         }
         const { rows } = await db.query(
-          `SELECT id, type, title, created_at, last_message_at, duree_type, date_fin
-             FROM conversations WHERE id = $1 AND church_id = $2
-              AND (date_fin IS NULL OR date_fin > now())`,
-          [id, req.session.churchId],
+          `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at,
+                  c.duree_type, c.date_fin,
+                  cp.pinned_at, cp.archived_at, cp.notifications_muted
+             FROM conversations c
+             JOIN conversation_participants cp
+               ON cp.conversation_id = c.id AND cp.member_id = $3
+            WHERE c.id = $1 AND c.church_id = $2
+              AND (c.date_fin IS NULL OR c.date_fin > now())`,
+          [id, req.session.churchId, memberId],
         );
         if (rows.length === 0) {
           return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
@@ -786,6 +794,83 @@ export function registerMessagerieRoutes(app: FastifyInstance, db: Pool) {
           details: { blocked_member_id: cibleId },
         }).catch(() => undefined);
         return reply.send({ bloque: false });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- PATCH /messagerie/conversations/:id/preferences : épingler,
+  //    archiver, silence des notifications — par participant, migration
+  //    073. Isolation : église de la session + participant actif, sinon
+  //    404 sans révéler l'existence. Le silence ne bloque pas l'envoi
+  //    (muted_until de modération reste distinct).
+  const preferencesSchema = z
+    .object({
+      epingler: z.boolean().optional(),
+      archiver: z.boolean().optional(),
+      silence: z.boolean().optional(),
+    })
+    .refine(
+      (v) =>
+        v.epingler !== undefined ||
+        v.archiver !== undefined ||
+        v.silence !== undefined,
+      { message: "Au moins une préférence." },
+    );
+
+  app.patch(
+    "/messagerie/conversations/:id/preferences",
+    { preHandler: [auth, gardeMessagerie] },
+    async (req, reply) => {
+      const id = (req.params as { id: string }).id;
+      if (!uuid.safeParse(id).success) {
+        return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
+      }
+      const parsed = preferencesSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Préférences invalides : epingler, archiver, silence (booléens).",
+        });
+      }
+      try {
+        const memberId = await ficheMembre(db, req.session.userId);
+        if (!memberId) {
+          return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
+        }
+        const { epingler, archiver, silence } = parsed.data;
+        const { rows } = await db.query(
+          `UPDATE conversation_participants cp
+              SET pinned_at = CASE WHEN $4::boolean IS NULL THEN cp.pinned_at
+                                   WHEN $4 THEN now() ELSE NULL END,
+                  archived_at = CASE WHEN $5::boolean IS NULL THEN cp.archived_at
+                                     WHEN $5 THEN now() ELSE NULL END,
+                  notifications_muted = COALESCE($6::boolean, cp.notifications_muted)
+             FROM conversations c
+            WHERE cp.conversation_id = c.id
+              AND c.id = $1 AND c.church_id = $2 AND cp.church_id = $2
+              AND cp.member_id = $3 AND cp.is_active = true
+            RETURNING cp.pinned_at, cp.archived_at, cp.notifications_muted`,
+          [
+            id,
+            req.session.churchId,
+            memberId,
+            epingler ?? null,
+            archiver ?? null,
+            silence ?? null,
+          ],
+        );
+        if (rows.length === 0) {
+          return reply.code(404).send({ error: "not_found", message: "Conversation introuvable." });
+        }
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "messagerie.preferences",
+          details: { conversation_id: id, ...parsed.data },
+        });
+        return reply.send({ id, ...rows[0] });
       } catch (e) {
         return dbError(reply, e);
       }

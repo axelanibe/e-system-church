@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, hashPassword, inscriptionMembreParCode, login } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { calculerCotisationFidele } from "../cotisation_fidele.js";
 
 /**
  * Modules 15-16 — accès fidèle : inscription par matricule (liaison
@@ -849,7 +850,40 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
              FROM churches WHERE id = $1`,
           [req.session.churchId],
         );
-        return reply.send({ member, church: churchRows[0] });
+        // Fonction déjà dans member (colonne members.fonction) ;
+        // statut cotisation calculé réel (maquette refonte, point 86).
+        const cotisation = await calculerCotisationFidele(
+          db,
+          req.session.churchId,
+          memberId,
+        );
+        return reply.send({ member, church: churchRows[0], cotisation });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Ma cotisation : montant, périodicité, payé, reste et échéance
+  //    du fidèle connecté seulement (isolation église + lui-même).
+  app.get(
+    "/moi/cotisation",
+    { preHandler: [requireAuth(db), requireRole("membre")] },
+    async (req, reply) => {
+      try {
+        const memberId = await memberIdDe(req.session.userId);
+        if (!memberId) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Aucun membre lié à ce compte.",
+          });
+        }
+        const cotisation = await calculerCotisationFidele(
+          db,
+          req.session.churchId,
+          memberId,
+        );
+        return reply.send(cotisation);
       } catch (e) {
         return dbError(reply, e);
       }
