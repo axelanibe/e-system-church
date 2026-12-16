@@ -209,15 +209,16 @@ class _State extends State<NotesPredicationScreen> {
   @override
   Widget build(BuildContext context) {
     final requete = _recherche.text.trim().toLowerCase();
-    final visibles = requete.isEmpty
-        ? _notes
-        : _notes
-              .where(
-                (n) =>
-                    n.titre.toLowerCase().contains(requete) ||
-                    n.texte.toLowerCase().contains(requete),
-              )
-              .toList();
+    final visibles =
+        requete.isEmpty
+            ? _notes
+            : _notes
+                .where(
+                  (n) =>
+                      n.titre.toLowerCase().contains(requete) ||
+                      n.texte.toLowerCase().contains(requete),
+                )
+                .toList();
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -235,10 +236,7 @@ class _State extends State<NotesPredicationScreen> {
             ),
           ],
           bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Notes'),
-              Tab(text: 'Journal'),
-            ],
+            tabs: [Tab(text: 'Notes'), Tab(text: 'Journal')],
           ),
         ),
         body: TabBarView(
@@ -250,7 +248,13 @@ class _State extends State<NotesPredicationScreen> {
                   children: [
                     Icon(Icons.check_circle, size: 18, color: PaletteEsc.bleu),
                     SizedBox(width: 6),
-                    Text('Enregistré sur le téléphone'),
+                    Expanded(
+                      child: Text(
+                        'Sermon vivant, enregistré sur le téléphone',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -309,9 +313,10 @@ class _State extends State<NotesPredicationScreen> {
                     for (var i = 0; i < visibles.length; i++)
                       LignePlateEsc(
                         icone: 'note',
-                        titre: visibles[i].titre.isEmpty
-                            ? 'Note'
-                            : visibles[i].titre,
+                        titre:
+                            visibles[i].titre.isEmpty
+                                ? 'Note'
+                                : visibles[i].titre,
                         sousTitre:
                             '${visibles[i].updatedAt.day}/${visibles[i].updatedAt.month}/${visibles[i].updatedAt.year} · ${visibles[i].texte.replaceAll('\n', ' ')}',
                         separateur: i < visibles.length - 1,

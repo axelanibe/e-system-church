@@ -115,7 +115,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                const MaquetteLogo(taille: 40, surBleu: true),
+                MaquetteLogoEglise(logoUrl: church?.logoUrl, taille: 42),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

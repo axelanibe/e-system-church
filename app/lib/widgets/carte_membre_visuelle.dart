@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config/app_theme.dart';
+import '../maquette/composants.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -361,21 +362,10 @@ class CarteMembreVisuelle extends StatelessWidget {
                     color: PaletteEsc.blanc,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: Image.asset(
-                    'assets/logo-e-system-pro-transparent.png',
-                    fit: BoxFit.contain,
-                    errorBuilder:
-                        (context, error, trace) => const Center(
-                          child: Text(
-                            'ESC',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: bleuProfond,
-                            ),
-                          ),
-                        ),
+                  child: MaquetteLogoEglise(
+                    logoUrl: context.read<AppState>().church?.logoUrl,
+                    baseUrl: context.read<AppState>().apiBaseUrl,
+                    taille: 44,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -793,21 +783,10 @@ class CarteMembreVisuelle extends StatelessWidget {
                     color: PaletteEsc.blanc,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Image.asset(
-                    'assets/logo-e-system-pro-transparent.png',
-                    fit: BoxFit.contain,
-                    errorBuilder:
-                        (context, error, trace) => const Center(
-                          child: Text(
-                            'ESC',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: bleuProfond,
-                            ),
-                          ),
-                        ),
+                  child: MaquetteLogoEglise(
+                    logoUrl: context.read<AppState>().church?.logoUrl,
+                    baseUrl: context.read<AppState>().apiBaseUrl,
+                    taille: 34,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1026,26 +1005,10 @@ class CarteMembreVerso extends StatelessWidget {
         children: [
           Row(
             children: [
-              Image.asset(
-                'assets/logo-e-system-pro-transparent.png',
-                width: 44,
-                height: 44,
-                fit: BoxFit.contain,
-                errorBuilder:
-                    (context, error, trace) => const SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Center(
-                        child: Text(
-                          'ESC',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontWeight: FontWeight.w800,
-                            color: PaletteEsc.bleu,
-                          ),
-                        ),
-                      ),
-                    ),
+              MaquetteLogoEglise(
+                logoUrl: eglise?.logoUrl,
+                baseUrl: context.read<AppState>().apiBaseUrl,
+                taille: 44,
               ),
               const SizedBox(width: 12),
               Expanded(
