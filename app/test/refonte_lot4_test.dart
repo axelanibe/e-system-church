@@ -941,7 +941,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.text('Dépense Exemple'), findsOneWidget);
-    expect(find.byTooltip('Nouvelle dépense'), findsOneWidget);
+    expect(find.byTooltip('Nouvelle dépense'), findsNothing);
+    expect(find.text('Nouvelle dépense'), findsOneWidget);
     expect(find.byTooltip('Plus d’actions'), findsNWidgets(2));
     expect(find.text('Budget'), findsNothing);
     expect(find.text('Suivi par poste'), findsNothing);

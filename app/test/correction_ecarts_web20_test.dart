@@ -197,7 +197,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('Publier'), findsWidgets);
-      expect(find.text('Annonces récentes'), findsOneWidget);
+      expect(find.text('Activité'), findsOneWidget);
+      expect(find.text('Changer'), findsOneWidget);
+      expect(find.text('Destinataires'), findsNothing);
       _expectThemeAdmin(tester);
       expect(tester.takeException(), isNull);
     });

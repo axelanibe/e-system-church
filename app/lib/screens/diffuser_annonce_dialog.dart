@@ -4,20 +4,37 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/cultes_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
-import '../models/announcement.dart';
+import '../models/cultes.dart';
 import '../state/app_state.dart';
-import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/dialog_helpers.dart';
+import '../widgets/membres_esc.dart';
 
-/// Publier, maquette exacte. Titre, Message, Destinataires,
-/// Annonces récentes. Aucune écriture explicative.
-/// Même écran mère et tutelle.
+/// Publier, maquette exacte. Carte type Activité, Changer,
+/// feuille Type, Titre, Date, Heure de début, Heure de fin,
+/// durée calculée, Programmation, Thème, Orateur, Dirigeant,
+/// Lieu, bouton Publier collé. Serveur cultes branché dessous,
+/// le programme paraît au calendrier et aux activités.
+/// Même écran mère et tutelle, aucune écriture explicative.
+const List<String> typesPublierMaquette = [
+  'Culte',
+  'Veillée',
+  'Campagne',
+  'Jeunesse',
+  'Cellule',
+  'Formation',
+  'Musical',
+  'Social',
+  'Programme',
+  'Activité',
+  'Annonce',
+];
+
 Future<void> diffuserAnnonce(BuildContext context) async {
-  await Navigator.of(context).push<void>(
-    MaterialPageRoute(builder: (_) => const PublierScreen()),
-  );
+  await Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute(builder: (_) => const PublierScreen()));
 }
 
 class PublierScreen extends StatefulWidget {
@@ -29,34 +46,182 @@ class PublierScreen extends StatefulWidget {
 
 class _PublierScreenState extends State<PublierScreen> {
   final _titre = TextEditingController();
-  final _message = TextEditingController();
-  bool _structure = false;
+  final _theme = TextEditingController();
+  final _orateur = TextEditingController();
+  final _dirigeant = TextEditingController();
+  final _lieu = TextEditingController();
+  String _type = 'Activité';
+  DateTime? _date;
+  TimeOfDay _debut = const TimeOfDay(hour: 9, minute: 0);
+  TimeOfDay _fin = const TimeOfDay(hour: 11, minute: 0);
+  String _programmation = 'date';
   bool _envoi = false;
   String? _erreur;
-  late Future<List<Announcement>> _annonces;
 
-  @override
-  void initState() {
-    super.initState();
-    _annonces = context.read<AppState>().api.getAnnonces();
-  }
+  int get _minutesDebut => _debut.hour * 60 + _debut.minute;
+  int get _minutesFin => _fin.hour * 60 + _fin.minute;
+  bool get _finValide => _minutesFin > _minutesDebut;
 
   @override
   void dispose() {
     _titre.dispose();
-    _message.dispose();
+    _theme.dispose();
+    _orateur.dispose();
+    _dirigeant.dispose();
+    _lieu.dispose();
     super.dispose();
   }
 
-  void _recharger() {
+  String _deux(int v) => v.toString().padLeft(2, '0');
+
+  String _heureTexte(TimeOfDay heure) =>
+      '${_deux(heure.hour)}:${_deux(heure.minute)}';
+
+  String _isoMural(DateTime date, TimeOfDay heure) =>
+      '${date.year}-${_deux(date.month)}-${_deux(date.day)} '
+      '${_heureTexte(heure)}';
+
+  String? _texteOuNull(String valeur) {
+    final texte = valeur.trim();
+    return texte.isEmpty ? null : texte;
+  }
+
+  Widget _cocheBleue() => Container(
+    width: 34,
+    height: 34,
+    decoration: const BoxDecoration(
+      color: PaletteEsc.bleu,
+      shape: BoxShape.circle,
+    ),
+    child: const Center(
+      child: IconeLucide(nom: 'check', taille: 20, couleur: PaletteEsc.blanc),
+    ),
+  );
+
+  Future<void> _choisirType() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Type',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < typesPublierMaquette.length; i++)
+                LigneMaquette(
+                  icone: 'calendar',
+                  titre: typesPublierMaquette[i],
+                  separateur: i < typesPublierMaquette.length - 1,
+                  fin: _type == typesPublierMaquette[i] ? _cocheBleue() : null,
+                  onTap:
+                      () => Navigator.of(
+                        sheetContext,
+                      ).pop(typesPublierMaquette[i]),
+                ),
+            ],
+          ),
+    );
+    if (choix != null && mounted) setState(() => _type = choix);
+  }
+
+  Future<void> _choisirProgrammation() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Programmation',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'calendar',
+                titre: 'Daté, une seule fois',
+                fin: _programmation == 'date' ? _cocheBleue() : null,
+                onTap: () => Navigator.of(sheetContext).pop('date'),
+              ),
+              LigneMaquette(
+                icone: 'calendar',
+                titre: 'Récurrent, chaque semaine',
+                separateur: false,
+                fin: _programmation == 'recurrent' ? _cocheBleue() : null,
+                onTap: () => Navigator.of(sheetContext).pop('recurrent'),
+              ),
+            ],
+          ),
+    );
+    if (choix != null && mounted) {
+      setState(() => _programmation = choix);
+    }
+  }
+
+  Future<void> _choisirDate() async {
+    final maintenant = DateTime.now();
+    final choisie = await showDatePicker(
+      context: context,
+      initialDate: _date ?? maintenant,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      locale: const Locale('fr'),
+      helpText: 'Date',
+    );
+    if (choisie != null && mounted) setState(() => _date = choisie);
+  }
+
+  Future<void> _choisirHeure(bool debut) async {
+    final choisie = await showTimePicker(
+      context: context,
+      initialTime: debut ? _debut : _fin,
+      helpText: debut ? 'Heure de début' : 'Heure de fin',
+    );
+    if (choisie == null || !mounted) return;
     setState(() {
-      _annonces = context.read<AppState>().api.getAnnonces();
+      if (debut) {
+        _debut = choisie;
+      } else {
+        _fin = choisie;
+      }
     });
   }
 
+  Future<bool> _confirmerConflits(List<ConflitCulte> conflits) async {
+    final choix = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Conflit'),
+            content: Text(
+              conflits
+                  .map(
+                    (conflit) =>
+                        '${conflit.titre}, '
+                        '${conflit.raisons.map(raisonConflitLibelle).join(', ')}',
+                  )
+                  .join('\n'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Programmer quand même'),
+              ),
+            ],
+          ),
+    );
+    return choix ?? false;
+  }
+
   Future<void> _publier() async {
-    if (_titre.text.trim().length < 2 || _message.text.trim().length < 2) {
-      setState(() => _erreur = 'Titre et message requis.');
+    if (_envoi) return;
+    if (_titre.text.trim().isEmpty || _date == null || !_finValide) {
+      setState(() {
+        _erreur =
+            _titre.text.trim().isEmpty
+                ? 'Titre requis.'
+                : _date == null
+                ? 'Date requise.'
+                : 'Heure de fin après heure de début.';
+      });
       return;
     }
     setState(() {
@@ -64,16 +229,38 @@ class _PublierScreenState extends State<PublierScreen> {
       _erreur = null;
     });
     try {
-      await context.read<AppState>().api.createAnnonce(
-        title: _titre.text.trim(),
-        body: _message.text.trim(),
-        broadcast: _structure,
+      final api = context.read<AppState>().api;
+      final debut = _isoMural(_date!, _debut);
+      final fin = _isoMural(_date!, _fin);
+      final conflits = await api.getConflitsCulte(
+        debut: debut,
+        fin: fin,
+        lieu: _texteOuNull(_lieu.text),
+        dirigeant: _texteOuNull(_dirigeant.text),
       );
       if (!mounted) return;
-      _titre.clear();
-      _message.clear();
-      showSuccess(context, 'Annonce publiée.');
-      _recharger();
+      if (conflits.isNotEmpty) {
+        final quandMeme = await _confirmerConflits(conflits);
+        if (!mounted) return;
+        if (!quandMeme) {
+          setState(() => _envoi = false);
+          return;
+        }
+      }
+      await api.createCulte(
+        titre: _titre.text.trim(),
+        dateHeure: debut,
+        dateHeureFin: fin,
+        lieu: _texteOuNull(_lieu.text),
+        orateur: _texteOuNull(_orateur.text),
+        theme: _texteOuNull(_theme.text),
+        dirigeant: _texteOuNull(_dirigeant.text),
+        programmation: _programmation,
+        typeLibelle: _type,
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Publié.');
+      Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -81,193 +268,257 @@ class _PublierScreenState extends State<PublierScreen> {
     }
   }
 
-  Future<void> _supprimer(Announcement annonce) async {
-    final confirme = await confirmDelete(
-      context,
-      'Supprimer définitivement l’annonce « ${annonce.title} » ?',
+  Widget _champ({
+    required String libelle,
+    TextEditingController? controller,
+    String? valeur,
+    VoidCallback? onTap,
+    bool centre = false,
+    TextCapitalization textCapitalization = TextCapitalization.sentences,
+  }) {
+    final contenu = Container(
+      constraints: const BoxConstraints(minHeight: 50),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: PaletteEsc.ligne),
+      ),
+      child: Center(
+        child:
+            controller != null
+                ? TextField(
+                  controller: controller,
+                  textCapitalization: textCapitalization,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    color: PaletteEsc.texte,
+                  ),
+                  decoration: const InputDecoration(
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                  ),
+                )
+                : SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    valeur ?? '',
+                    maxLines: 1,
+                    textAlign: centre ? TextAlign.center : TextAlign.left,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+      ),
     );
-    if (!confirme || !mounted) return;
-    try {
-      await context.read<AppState>().api.deleteAnnonce(annonce.id);
-      if (!mounted) return;
-      showSuccess(context, 'Annonce supprimée.');
-      _recharger();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  InputDecoration _decoration() {
-    OutlineInputBorder bordure(Color couleur, [double largeur = 1]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: couleur, width: largeur),
-        );
-    return InputDecoration(
-      filled: true,
-      fillColor: PaletteEsc.blanc,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: bordure(PaletteEsc.ligne),
-      enabledBorder: bordure(PaletteEsc.ligne),
-      focusedBorder: bordure(PaletteEsc.bleu, 1.5),
-    );
-  }
-
-  Widget _champ(String libelle, TextEditingController controleur, int lignes) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-            libelle,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: PaletteEsc.texteSecondaire,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              libelle,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.texteSecondaire,
+              ),
             ),
           ),
-        ),
-        TextField(
-          controller: controleur,
-          maxLines: lignes,
-          textInputAction:
-              lignes == 1 ? TextInputAction.next : TextInputAction.newline,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16,
-            color: PaletteEsc.texte,
-          ),
-          decoration: _decoration(),
-        ),
-      ],
+          if (onTap == null)
+            contenu
+          else
+            Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(onTap: onTap, child: contenu),
+            ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final churchId = context.watch<AppState>().church?.id;
+    final bas = MediaQuery.of(context).padding.bottom;
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
-        appBar: const AppBarMaquette(title: Text('Publier')),
-      body: Stack(
-        children: [
-          ListView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
-            children: [
-              _champ('Titre', _titre, 1),
-              const SizedBox(height: 14),
-              _champ('Message', _message, 4),
-              const SizedBox(height: 14),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: Text(
-                  'Destinataires',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteEsc.texteSecondaire,
+        appBar: AppBarMaquette(
+          title: const Text('Publier'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Material(
+                color: PaletteEsc.surface,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _choisirType,
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Icon(
+                        Icons.more_horiz,
+                        size: 22,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
                   ),
                 ),
               ),
-              SegmentsMaquette(
-                libelles: const ['Mon église', 'Toute la structure'],
-                index: _structure ? 1 : 0,
-                onChanged: (i) => setState(() => _structure = i == 1),
-              ),
-              if (_erreur != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _erreur!,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: PaletteEsc.rouge,
-                  ),
-                ),
-              ],
-              const TitreSectionMaquette(titre: 'Annonces récentes'),
-              FutureBuilder<List<Announcement>>(
-                future: _annonces,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const AppLoading();
-                  }
-                  if (snapshot.hasError) {
-                    return AppError(
-                      message: snapshot.error.toString(),
-                      onRetry: _recharger,
-                    );
-                  }
-                  final annonces = List<Announcement>.of(
-                    snapshot.data ?? const [],
-                  )..sort((a, b) {
-                    final da = a.createdAt;
-                    final db = b.createdAt;
-                    if (da == null && db == null) return 0;
-                    if (da == null) return 1;
-                    if (db == null) return -1;
-                    return db.compareTo(da);
-                  });
-                  if (annonces.isEmpty) {
-                    return const EtatVideMaquette(
-                      message: 'Aucune annonce publiée.',
-                    );
-                  }
-                  final recentes = annonces.take(10).toList();
-                  return ListeMaquette(
-                    bas: 0,
-                    enfants: [
-                      for (var i = 0; i < recentes.length; i++)
-                        LigneMaquette(
-                          icone:
-                              recentes[i].broadcast ? 'radio' : 'megaphone',
-                          titre: recentes[i].title,
-                          sousTitre: [
-                            recentes[i].body,
-                            if ((recentes[i].egliseNom ?? '').isNotEmpty)
-                              recentes[i].egliseNom!,
-                            formatDateTime(recentes[i].createdAt),
-                            recentes[i].broadcast
-                                ? 'Toute la structure'
-                                : 'Mon église',
-                          ].join(' · '),
-                          separateur: i < recentes.length - 1,
-                          fin:
-                              recentes[i].churchId == churchId
-                                  ? IconButton(
-                                    tooltip: 'Supprimer',
-                                    onPressed:
-                                        () => _supprimer(recentes[i]),
-                                    icon: const IconeLucide(
-                                      nom: 'trash-2',
-                                      taille: 20,
-                                      couleur: PaletteEsc.rouge,
-                                    ),
-                                  )
-                                  : null,
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-          Positioned(
-            right: 15,
-            bottom: MediaQuery.of(context).padding.bottom + 16,
-            child: BoutonFlottantMaquette(
-              tooltip: 'Publier',
-              icone: 'send',
-              onPressed: _envoi ? null : _publier,
             ),
-          ),
-        ],
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                children: [
+                  ListeMaquette(
+                    enfants: [
+                      LigneMaquette(
+                        icone: 'calendar',
+                        titre: _type,
+                        separateur: false,
+                        fin: const Text(
+                          'Changer',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.bleu,
+                          ),
+                        ),
+                        onTap: _choisirType,
+                      ),
+                    ],
+                  ),
+                  _champ(libelle: 'Titre', controller: _titre),
+                  _champ(
+                    libelle: 'Date',
+                    valeur:
+                        _date == null
+                            ? ''
+                            : '${_deux(_date!.day)}/${_deux(_date!.month)}/${_date!.year}',
+                    onTap: _choisirDate,
+                  ),
+                  _champ(
+                    libelle: 'Heure de début',
+                    valeur: _heureTexte(_debut),
+                    centre: true,
+                    onTap: () => _choisirHeure(true),
+                  ),
+                  _champ(
+                    libelle: 'Heure de fin',
+                    valeur: _heureTexte(_fin),
+                    centre: true,
+                    onTap: () => _choisirHeure(false),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      _finValide
+                          ? 'Durée calculée, '
+                              '${dureeMinutes(_minutesFin - _minutesDebut)}.'
+                          : 'Heure de fin après heure de début.',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color:
+                            _finValide
+                                ? PaletteEsc.texteSecondaire
+                                : PaletteEsc.rouge,
+                      ),
+                    ),
+                  ),
+                  _champ(
+                    libelle: 'Programmation',
+                    valeur:
+                        _programmation == 'recurrent'
+                            ? 'Récurrent, chaque semaine'
+                            : 'Daté, une seule fois',
+                    onTap: _choisirProgrammation,
+                  ),
+                  _champ(libelle: 'Thème', controller: _theme),
+                  _champ(
+                    libelle: 'Orateur',
+                    controller: _orateur,
+                    textCapitalization: TextCapitalization.words,
+                  ),
+                  _champ(
+                    libelle: 'Dirigeant',
+                    controller: _dirigeant,
+                    textCapitalization: TextCapitalization.words,
+                  ),
+                  _champ(libelle: 'Lieu', controller: _lieu),
+                  if (_erreur != null)
+                    Text(
+                      _erreur!,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.rouge,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(14, 10, 14, bas + 12),
+              child: Material(
+                color: PaletteEsc.bleu,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _envoi ? null : _publier,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 54),
+                    alignment: Alignment.center,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconeLucide(
+                          nom: 'check',
+                          taille: 22,
+                          couleur: PaletteEsc.blanc,
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Publier',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
