@@ -1,3 +1,4 @@
+import 'bouton_smart_fidele.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -202,7 +203,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                           actions: [
                             _ActionMembre(
                               icone: 'note',
-                              libelle: 'Notes',
+                              libelle: 'Sermon vivant',
                               onTap:
                                   () => _ouvrir(const NotesPredicationScreen()),
                             ),
@@ -308,6 +309,8 @@ class _CarteCulteMembre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final nomEglise =
+        context.watch<AppState>().church?.nomAffiche ?? 'e-System Church';
     return FutureBuilder<List<Culte>>(
       future: future,
       builder: (context, snapshot) {
@@ -347,6 +350,24 @@ class _CarteCulteMembre extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      const MaquetteLogo(taille: 32, surBleu: true),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: MaquetteNomUneLigne(
+                          texte: nomEglise,
+                          style: MaquetteTokens.texte(
+                            taille: 15,
+                            poids: FontWeight.w700,
+                            couleur: MaquetteTokens.blanc,
+                            hauteur: 1.15,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   Text(
                     'PROCHAIN CULTE',
                     style: MaquetteTokens.texte(
@@ -480,7 +501,7 @@ class _GrilleActionsMembre extends StatelessWidget {
         mainAxisSpacing: 9,
         crossAxisSpacing: 9,
         mainAxisExtent:
-            84 *
+            80 *
             (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
       ),
       itemBuilder: (context, index) => _tuile(actions[index]),
@@ -622,32 +643,10 @@ class _AfficheQuiz extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: onCommencer,
-              style: FilledButton.styleFrom(
-                backgroundColor: MaquetteTokens.bleu,
-                foregroundColor: MaquetteTokens.blanc,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Commencer',
-                    style: MaquetteTokens.texte(
-                      taille: 16,
-                      poids: FontWeight.w700,
-                      couleur: MaquetteTokens.blanc,
-                      hauteur: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          BoutonSmartFidele(
+            icone: 'play',
+            label: 'Commencer',
+            onPressed: onCommencer,
           ),
         ],
       ),
@@ -707,7 +706,6 @@ class _CarteChainePriere extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if ((programme?.theme ?? '').trim().isNotEmpty)
                   Text(
                     'CHAÎNE DE PRIÈRE',
                     style: MaquetteTokens.texte(
@@ -826,7 +824,7 @@ class _VersetDuJour extends StatelessWidget {
                 )
               else if (verset == null)
                 Text(
-                  'Verset indisponible',
+                  'Verset du jour indisponible pour le moment.',
                   style: MaquetteTokens.texte(
                     taille: 14,
                     couleur: MaquetteTokens.gris,
@@ -918,7 +916,7 @@ class _ActivitesState extends State<_Activites> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Aucune activité',
+              'Aucune activité à venir.',
               style: MaquetteTokens.texte(
                 taille: 14,
                 couleur: MaquetteTokens.gris,

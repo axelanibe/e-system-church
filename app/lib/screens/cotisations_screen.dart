@@ -9,9 +9,9 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/vitrine_esc.dart';
 import 'receipt_screen.dart';
-import 'transparence_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Mes cotisations (tranche P1) : total cotisé réel du serveur,
@@ -31,6 +31,8 @@ class CotisationsScreen extends StatefulWidget {
 class _CotisationsScreenState extends State<CotisationsScreen> {
   late Future<List<Contribution>> _future;
   late Future<MaCotisation?> _cotisationFuture;
+  final _recherche = TextEditingController();
+  String _filtre = 'toutes';
 
   @override
   void initState() {
@@ -42,6 +44,12 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
         .getMaCotisation()
         .then<MaCotisation?>((c) => c)
         .catchError((_) => null);
+  }
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
   }
 
   void _refresh() => setState(() {
@@ -135,8 +143,21 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
               onRetry: _refresh,
             );
           }
-          final dons = snapshot.data ?? [];
-          final confirme = dons
+          final tous = snapshot.data ?? [];
+          final requete = _recherche.text.trim().toLowerCase();
+          final dons =
+              tous.where((c) {
+                if (_filtre != 'toutes' && c.status != _filtre) {
+                  return false;
+                }
+                if (requete.isEmpty) return true;
+                return Contribution.labelForType(
+                      c.type,
+                    ).toLowerCase().contains(requete) ||
+                    '${c.amountFcfa}'.contains(requete) ||
+                    c.statusLabel.toLowerCase().contains(requete);
+              }).toList();
+          final confirme = tous
               .where((c) => c.status == 'confirme')
               .fold<int>(0, (s, c) => s + c.amountFcfa);
           return Column(
@@ -147,8 +168,6 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                     children: [
-                      const TitreListeEsc(titre: 'Mes cotisations'),
-                      const SizedBox(height: 16),
                       BlocGrisEsc(
                         enfant: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,7 +192,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              pluriel(dons.length, 'cotisation'),
+                              pluriel(tous.length, 'cotisation'),
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 14,
@@ -212,9 +231,35 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                           );
                         },
                       ),
-                      const TitreSectionEsc(titre: 'Historique'),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _recherche,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Rechercher',
+                          prefixIcon: Icon(Icons.search),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final (valeur, libelle) in const [
+                            ('toutes', 'Toutes'),
+                            ('confirme', 'Confirmées'),
+                            ('en_attente', 'En attente'),
+                          ])
+                            ChoiceChip(
+                              label: Text(libelle),
+                              selected: _filtre == valeur,
+                              onSelected:
+                                  (_) => setState(() => _filtre = valeur),
+                            ),
+                        ],
+                      ),
+                      TitreSectionEsc(titre: 'Historique (${dons.length})'),
                       if (dons.isEmpty)
-                        const EtatVideEsc(message: 'Aucune cotisation')
+                        const EtatVideEsc(message: 'Aucune cotisation.')
                       else
                         for (var i = 0; i < dons.length; i++)
                           LignePlateEsc(
@@ -237,27 +282,20 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                               );
                             },
                           ),
-                      const TitreSectionEsc(titre: 'Mon église'),
-                      LignePlateEsc(
-                        icone: 'eye',
-                        titre: 'Transparence financière',
-                        sousTitre: 'Les finances de mon église en lecture',
-                        separateur: false,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const TransparenceScreen(),
-                            ),
-                          );
-                        },
-                      ),
                     ],
                   ),
                 ),
               ),
-              BoutonPrincipalBas(
-                label: 'Payer ma cotisation',
-                onPressed: _payer,
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  child: BoutonSmartFidele(
+                    icone: 'wallet',
+                    label: 'Payer ma cotisation',
+                    onPressed: _payer,
+                  ),
+                ),
               ),
             ],
           );

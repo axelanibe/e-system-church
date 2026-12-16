@@ -37,14 +37,17 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
     super.initState();
     final t = widget.temoignage;
     if (t.estVideo && widget.urlMedia.isNotEmpty) {
-      _controleurVideo =
-          VideoPlayerController.networkUrl(Uri.parse(widget.urlMedia))
-            ..initialize().then((_) {
+      _controleurVideo = VideoPlayerController.networkUrl(
+          Uri.parse(widget.urlMedia),
+        )
+        ..initialize()
+            .then((_) {
               if (!mounted) return;
               setState(() {});
               _controleurVideo!.play();
               _controleurVideo!.addListener(_surveillerVideo);
-            }).catchError((_) {
+            })
+            .catchError((_) {
               if (mounted) setState(() => _erreur = true);
             });
     }
@@ -53,9 +56,9 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
       _lecteurAudio!
           .setAudioSource(AudioSource.uri(Uri.parse(widget.urlMedia)))
           .catchError((_) {
-        if (mounted) setState(() => _erreur = true);
-        return null;
-      });
+            if (mounted) setState(() => _erreur = true);
+            return null;
+          });
     }
   }
 
@@ -94,7 +97,25 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
         title: Text(t.auteurNom.isEmpty ? 'Témoignage' : t.auteurNom),
       ),
       body: SafeArea(
-        child: Center(child: _corps()),
+        child: Column(
+          children: [
+            Expanded(child: Center(child: _corps())),
+            if (!t.estTexte && t.texte.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Text(
+                  t.texte,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -117,10 +138,7 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
       }
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: _LecteurAudio(
-          lecteur: lecteur,
-          formaterDuree: _formaterDuree,
-        ),
+        child: _LecteurAudio(lecteur: lecteur, formaterDuree: _formaterDuree),
       );
     }
     if (t.estTexte) {
@@ -128,7 +146,11 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
         padding: const EdgeInsets.all(24),
         child: Text(
           t.texte,
-          style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.5),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            height: 1.5,
+          ),
         ),
       );
     }
@@ -172,8 +194,28 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
     );
   }
 
-  Widget _iconeErreur() =>
-      const Icon(Icons.videocam_off_outlined, color: Colors.white54, size: 48);
+  Widget _iconeErreur() {
+    final t = widget.temoignage;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          t.estAudio
+              ? Icons.mic_off_outlined
+              : t.estPhoto
+              ? Icons.image_not_supported_outlined
+              : Icons.videocam_off_outlined,
+          color: Colors.white54,
+          size: 48,
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Média non lisible.',
+          style: TextStyle(color: Colors.white70, fontSize: 14),
+        ),
+      ],
+    );
+  }
 }
 
 /// Lecteur audio simple : lecture / pause, progression et durées.
@@ -223,15 +265,17 @@ class _LecteurAudio extends StatelessWidget {
                 return Column(
                   children: [
                     Slider(
-                      value: maxMs <= 0
-                          ? 0
-                          : position.inMilliseconds
-                              .clamp(0, maxMs)
-                              .toDouble(),
+                      value:
+                          maxMs <= 0
+                              ? 0
+                              : position.inMilliseconds
+                                  .clamp(0, maxMs)
+                                  .toDouble(),
                       max: maxMs <= 0 ? 1 : maxMs.toDouble(),
-                      onChanged: (valeur) => lecteur.seek(
-                        Duration(milliseconds: valeur.round()),
-                      ),
+                      onChanged:
+                          (valeur) => lecteur.seek(
+                            Duration(milliseconds: valeur.round()),
+                          ),
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -110,7 +110,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _ouvrir(context, const MonEgliseIdentiteScreen()),
+          onTap: null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
@@ -136,7 +136,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
                           if (code.isNotEmpty)
                             Flexible(
                               child: Text(
-                                code,
+                                'Tutelle $code',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: MaquetteTokens.texte(
@@ -153,7 +153,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
                           if (codeFidele.isNotEmpty)
                             Flexible(
                               child: Text(
-                                codeFidele,
+                                'Fidèle $codeFidele',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: MaquetteTokens.texte(
@@ -215,7 +215,13 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Pasteur Principal',
+                        switch (state.role) {
+                          'admin_eglise' => 'Admin d’église',
+                          'tresorier' => 'Trésorier',
+                          'responsable_culte' => 'Responsable de culte',
+                          'membre' => 'Membre',
+                          _ => state.roleLabel,
+                        },
                         maxLines: 1,
                         style: MaquetteTokens.texte(
                           taille: 13,
@@ -302,22 +308,27 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
         _ligneNom(context, state),
         _recherche(context),
         GroupeMenuExactEsc(
-          icone: 'building-2',
+          icone: 'layout-dashboard',
           titre: 'Gouvernance',
           lignes: [
+            _ligne(
+              context,
+              'church',
+              'Mon église',
+              const MonEgliseIdentiteScreen(),
+            ),
             _ligne(
               context,
               'users-round',
               'Conseil',
               const ReunionsConseilScreen(),
             ),
-            _ligne(context, 'building-2', 'Mes annexes', const AnnexesScreen()),
+            _ligne(context, 'network', 'Mes annexes', const AnnexesScreen()),
             _ligne(
               context,
-              'church',
+              'git-branch',
               'Passer sous tutelle',
               const RattachementsScreen(),
-              sousTitre: 'Nom ou code',
               badgeTexte: _tutelleEnAttente ? 'En attente' : null,
             ),
             if (!estMere)
@@ -328,7 +339,12 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
                 const MaquetteEgliseMere(),
                 etiquette: 'Lecture seule',
               ),
-            _ligne(context, 'key', 'Patrimoine', const PatrimoineScreen()),
+            _ligne(
+              context,
+              'building-2',
+              'Patrimoine',
+              const PatrimoineScreen(),
+            ),
           ],
         ),
         GroupeMenuExactEsc(
@@ -343,7 +359,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               badgeTexte:
                   _heuresLibres == null || _heuresLibres == 0
                       ? null
-                      : '$_heuresLibres h libres',
+                      : '$_heuresLibres',
             ),
             _ligne(
               context,
@@ -353,7 +369,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               badgeTexte:
                   _demandesTemoignages == null || _demandesTemoignages == 0
                       ? null
-                      : '$_demandesTemoignages demandes',
+                      : '$_demandesTemoignages',
             ),
             _ligne(
               context,

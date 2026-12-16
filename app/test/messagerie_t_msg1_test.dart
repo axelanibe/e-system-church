@@ -398,6 +398,8 @@ void main() {
       ]) {
         expect(find.textContaining(filtre), findsWidgets);
       }
+      expect(find.text('Nouvelle conversation'), findsNothing);
+      expect(find.byTooltip('Nouveau message'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -438,7 +440,8 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Conversation directe'), findsOneWidget);
+      expect(find.text('Conversation directe'), findsNothing);
+      expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.text('Shalom, bienvenue !'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

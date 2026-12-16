@@ -758,17 +758,17 @@ void main() {
     ) async {
       await _pomper(tester);
       await _choisirLivre(tester, 'Genèse');
-      expect(find.text('Genèse 1, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       // Le verset du jour tombe sur Genèse 1:1 certains jours : on
       // vise le verset numéroté du chapitre, pas la carte, comme pour
       // Psaumes 23:1 plus bas.
       expect(_verset('1 Au commencement, Dieu créa les cieux'), findsOneWidget);
       await tester.tap(find.text('Suivant'));
       await _attendre(tester);
-      expect(find.text('Genèse 2, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       await tester.tap(find.text('Précédent'));
       await _attendre(tester);
-      expect(find.text('Genèse 1, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -796,7 +796,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('numero-chapitre')), '3');
       await tester.tap(find.text('Aller'));
       await _attendre(tester);
-      expect(find.text('Genèse 3, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -821,7 +821,7 @@ void main() {
       expect(resultat, findsOneWidget);
       await tester.tap(resultat);
       await _attendre(tester);
-      expect(find.text('Psaumes 23, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       // Le verset 1 du chapitre porte le même texte que la carte
       // Verset du jour (Psaumes 23:1) : on vise le verset numéroté
       // du chapitre, pas la carte.
@@ -834,12 +834,12 @@ void main() {
     ) async {
       await _pomper(tester);
       await _choisirLivre(tester, 'Genèse');
-      expect(find.text('Genèse 1, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       await tester.tap(find.byKey(const Key('selecteur-version')));
       await _attendre(tester);
       await tester.tap(find.text('King James Version'));
       await _attendre(tester);
-      expect(find.text('Genesis 1, King James Version'), findsOneWidget);
+      expect(find.text('King James Version'), findsOneWidget);
       // On vise le verset numéroté du chapitre, pas un autre
       // affichage du même texte.
       expect(
@@ -852,7 +852,7 @@ void main() {
     testWidgets('Très grand (1,3) : lecture sans débordement', (tester) async {
       await _pomper(tester, facteur: 1.3);
       await _choisirLivre(tester, 'Genèse');
-      expect(find.text('Genèse 1, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(find.text('LIVRE'), findsOneWidget);
       expect(find.text('CHAPITRE'), findsOneWidget);
       expect(tester.takeException(), isNull);

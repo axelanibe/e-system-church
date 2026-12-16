@@ -363,12 +363,14 @@ class MaquetteAvatar extends StatelessWidget {
     this.photoUrl,
     this.taille = 38,
     this.actif = false,
+    this.surBleu = false,
   });
 
   final String nom;
   final String? photoUrl;
   final double taille;
   final bool actif;
+  final bool surBleu;
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +379,10 @@ class MaquetteAvatar extends StatelessWidget {
       width: taille,
       height: taille,
       decoration: BoxDecoration(
-        color: MaquetteTokens.bleu.withValues(alpha: 0.14),
+        color:
+            surBleu
+                ? MaquetteTokens.blanc.withValues(alpha: 0.18)
+                : MaquetteTokens.bleu.withValues(alpha: 0.14),
         shape: BoxShape.circle,
         border: Border.all(
           color:
@@ -408,7 +413,7 @@ class MaquetteAvatar extends StatelessWidget {
       style: MaquetteTokens.texte(
         taille: 13,
         poids: FontWeight.w800,
-        couleur: MaquetteTokens.bleu,
+        couleur: surBleu ? MaquetteTokens.blanc : MaquetteTokens.bleu,
         hauteur: 1,
       ),
     );
@@ -440,7 +445,6 @@ class MaquettePilule extends StatelessWidget {
     required this.onTap,
     required this.avatarNom,
     this.avatarPhotoUrl,
-    this.avatarBadge = 0,
   });
 
   /// Onglets icônes, hors Menu. Le Menu est l'avatar, en dernier.
@@ -451,9 +455,6 @@ class MaquettePilule extends StatelessWidget {
   final ValueChanged<int> onTap;
   final String avatarNom;
   final String? avatarPhotoUrl;
-
-  /// Total à voir dans le Menu, pastille sur l'avatar.
-  final int avatarBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -501,26 +502,14 @@ class MaquettePilule extends StatelessWidget {
                       Expanded(
                         child: _zone(
                           cle: 'onglet-Menu',
-                          libelle: avatarBadge > 0 ? 'Menu, $avatarBadge' : 'Menu',
+                          libelle: 'Menu',
                           actif: menuActif,
                           onTap: () => onTap(onglets.length),
-                          enfant: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.center,
-                            children: [
-                              MaquetteAvatar(
-                                nom: avatarNom,
-                                photoUrl: avatarPhotoUrl,
-                                taille: 36,
-                                actif: menuActif,
-                              ),
-                              if (avatarBadge > 0)
-                                Positioned(
-                                  top: -11,
-                                  right: -16,
-                                  child: MaquettePastille(valeur: avatarBadge),
-                                ),
-                            ],
+                          enfant: MaquetteAvatar(
+                            nom: avatarNom,
+                            photoUrl: avatarPhotoUrl,
+                            taille: 36,
+                            actif: menuActif,
                           ),
                         ),
                       ),
