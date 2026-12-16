@@ -24,6 +24,7 @@ import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
 import '../widgets/vitrine_esc.dart';
+import 'langue_donnees_screen.dart';
 import 'verrouillage_screen.dart';
 
 /// Chiffres globaux de la plateforme e-System Church, accès Plateforme
@@ -174,6 +175,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     final indexMenu = onglets.length;
     final courant = _index.clamp(0, indexMenu);
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       extendBody: true,
       backgroundColor: MaquetteTokens.surface,
       appBar: AppBarMaquette(
@@ -4133,6 +4135,12 @@ class _ParametresPlateformeScreen extends StatelessWidget {
                       context,
                       _ReglagesPlateformeScreen(superAdmin: superAdmin),
                     ),
+              ),
+              _LigneListePlateforme(
+                icone: 'book-open',
+                titre: 'Langue',
+                sousTitre: 'Français, English',
+                onTap: () => _ouvrir(context, const LangueDonneesScreen()),
               ),
               _LigneListePlateforme(
                 icone: 'log-out',

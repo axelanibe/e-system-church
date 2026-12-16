@@ -1157,6 +1157,16 @@ class _VueMere extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Text(
+                'Récapitulatif',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteEsc.texte,
+                ),
+              ),
+              const SizedBox(height: 6),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -1494,67 +1504,160 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
         if (quota == null || quota.cataloguePacks.isEmpty) {
           return const SizedBox.shrink();
         }
+        String go(int octets) =>
+            '${(octets / 1000000000).toStringAsFixed(1).replaceAll('.', ',')} Go';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const TitreSectionMaquette(titre: 'Stockage partagé', haut: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${go(quota.utiliseOctets)} sur ${go(quota.quotaOctets)}',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${(quota.partUtilisee * 100).round()} %',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: PaletteEsc.bleuFonce,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: quota.partUtilisee,
+                      minHeight: 8,
+                      backgroundColor: PaletteEsc.surface,
+                      valueColor: const AlwaysStoppedAnimation(PaletteEsc.bleu),
+                    ),
+                  ),
+                  for (final detail in quota.detailEglises) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            detail.nom,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          go(detail.utiliseOctets),
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
             const TitreSectionMaquette(titre: 'Packs d’espace', haut: 14),
             for (final pack in quota.packsActifs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   'Pack ${pack.tailleGo} Go actif',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 13),
-                ),
-              ),
-            for (final pack in quota.cataloguePacks)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: PaletteEsc.blanc,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pack ${pack.tailleGo} Go',
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              pack.prixLisible,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                color: PaletteEsc.texteSecondaire,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _enCours ? null : () => _commander(pack),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          foregroundColor: PaletteEsc.bleu,
-                        ),
-                        child: const Text('Choisir'),
-                      ),
-                    ],
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.bleuFonce,
                   ),
                 ),
               ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final pack in quota.cataloguePacks)
+                    Container(
+                      width: 150,
+                      margin: const EdgeInsets.only(right: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: PaletteEsc.ligne),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Pack ${pack.tailleGo} Go',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: PaletteEsc.texte,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            pack.prixConfigure
+                                ? pack.prixLisible
+                                : 'Prix à configurer',
+                            maxLines: 2,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed:
+                                _enCours || !pack.prixConfigure
+                                    ? null
+                                    : () => _commander(pack),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: PaletteEsc.bleu,
+                              minimumSize: const Size(44, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Choisir'),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ],
         );
       },

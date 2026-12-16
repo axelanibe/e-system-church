@@ -1,22 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../services/preferences_locales.dart';
 import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 
-/// Langue et données (US15, US16).
-///
-/// US15 : langue des nouveaux écrans seulement (français par défaut,
-/// anglais au choix) ; le reste de l'application reste en français.
-/// US16 : le mode économique coupe le chargement des photos en réseau
-/// (avatars et carte) pour économiser les données. Le repli SMS dépend
-/// d'un fournisseur non choisi : aucun envoi réel, aucun coût.
-/// Taille du texte : quatre choix (Petite, Normale, Grande, Très grande),
-/// persistés sur l'appareil comme la langue, appliqués à tous les textes
-/// de l'application (mise à l'échelle globale, main.dart).
+/// Langue et données smart, même écran mère tutelle fidèle.
+/// Sections compactes Langue Affichage Données Notifications.
+/// Taille segment, Normale défaut, aperçu direct.
 class LangueDonneesScreen extends StatelessWidget {
   const LangueDonneesScreen({super.key});
 
@@ -25,68 +21,132 @@ class LangueDonneesScreen extends StatelessWidget {
     final prefs = context.watch<PreferencesLocales>();
     final t = T12Strings(prefs.estAnglais);
     final estMembre = context.watch<AppState>().isMembre;
+    Widget choixLangue(String code, String libelle, bool dernier) {
+      final actif = prefs.langue == code;
+      return LigneMaquette(
+        titre: libelle,
+        separateur: !dernier,
+        fin:
+            actif
+                ? const IconeLucide(
+                  nom: 'check',
+                  taille: 22,
+                  couleur: PaletteEsc.bleu,
+                )
+                : null,
+        onTap: () => context.read<PreferencesLocales>().definirLangue(code),
+      );
+    }
+
     return Scaffold(
+      backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(title: Text(t.langueEtDonnees)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
         children: [
-          const SectionTitle(title: 'Langue'),
-          Card(
-            child: RadioGroup<String>(
-              groupValue: prefs.langue,
-              onChanged: (v) {
-                if (v != null) {
-                  context.read<PreferencesLocales>().definirLangue(v);
-                }
-              },
-              child: Column(
-                children: [
-                  RadioListTile<String>(title: Text(t.francais), value: 'fr'),
-                  RadioListTile<String>(title: Text(t.anglais), value: 'en'),
-                ],
-              ),
-            ),
+          const TitreSectionMaquette(titre: 'Langue'),
+          ListeMaquette(
+            enfants: [
+              choixLangue('fr', t.francais, false),
+              choixLangue('en', t.anglais, true),
+            ],
           ),
-          const SectionTitle(title: 'Données'),
-          Card(
-            child: SwitchListTile(
-              title: Text(t.modeEconomique),
-              value: prefs.modeEconomique,
-              onChanged:
-                  (v) => context
-                      .read<PreferencesLocales>()
-                      .definirModeEconomique(v),
-            ),
-          ),
-          SectionTitle(title: t.tailleTexte),
-          Card(
-            child: RadioGroup<TailleTexte>(
-              groupValue: prefs.tailleTexte,
-              onChanged: (v) {
-                if (v != null) {
-                  context.read<PreferencesLocales>().definirTailleTexte(v);
-                }
-              },
-              child: Column(
-                children: [
-                  for (final taille in TailleTexte.values)
-                    RadioListTile<TailleTexte>(
-                      title: Text(t.nomTailleTexte(taille)),
-                      value: taille,
+          const TitreSectionMaquette(titre: 'Affichage'),
+          ListeMaquette(
+            enfants: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      t.tailleTexte,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
                     ),
-                ],
+                    const SizedBox(height: 10),
+                    SegmentsMaquette(
+                      libelles: [
+                        for (final taille in TailleTexte.values)
+                          t.nomTailleTexte(taille),
+                      ],
+                      index: prefs.tailleTexte.index,
+                      onChanged:
+                          (i) => context
+                              .read<PreferencesLocales>()
+                              .definirTailleTexte(TailleTexte.values[i]),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Aperçu, ${t.nomTailleTexte(prefs.tailleTexte)}',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16 * prefs.tailleTexte.facteur,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          if (estMembre) ...[const SizedBox(height: 8), _ConsentementsMembre()],
+          const TitreSectionMaquette(titre: 'Données'),
+          ListeMaquette(
+            enfants: [
+              _LigneInterrupteur(
+                titre: t.modeEconomique,
+                valeur: prefs.modeEconomique,
+                separateur: false,
+                onChanged:
+                    (v) => context
+                        .read<PreferencesLocales>()
+                        .definirModeEconomique(v),
+              ),
+            ],
+          ),
+          if (estMembre) ...[
+            const TitreSectionMaquette(titre: 'Notifications'),
+            _ConsentementsMembre(),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Consentements du membre (US10 WhatsApp, US16 repli SMS) et types
-/// d'événements de vie à ne pas rappeler (US7).
+class _LigneInterrupteur extends StatelessWidget {
+  final String titre;
+  final bool valeur;
+  final bool separateur;
+  final ValueChanged<bool> onChanged;
+  const _LigneInterrupteur({
+    required this.titre,
+    required this.valeur,
+    required this.onChanged,
+    this.separateur = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LigneMaquette(
+      titre: titre,
+      separateur: separateur,
+      fin: Switch(
+        value: valeur,
+        activeThumbColor: PaletteEsc.blanc,
+        activeTrackColor: PaletteEsc.bleu,
+        onChanged: onChanged,
+      ),
+      onTap: () => onChanged(!valeur),
+    );
+  }
+}
+
 class _ConsentementsMembre extends StatefulWidget {
   @override
   State<_ConsentementsMembre> createState() => _ConsentementsMembreState();
@@ -140,66 +200,76 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
           );
         }
         final c = snapshot.data!;
-        return Card(
-          child: Column(
-            children: [
-              SwitchListTile(
-                title: Text(t.consentementWhatsapp),
-                value: c.whatsapp,
-                onChanged: (v) async {
-                  setState(() => c.whatsapp = v);
-                  await _sauver(c);
-                  _snack(t.consentementsEnregistres);
-                },
-              ),
-              SwitchListTile(
-                title: Text(t.consentementSms),
-                value: c.smsRepli,
-                onChanged: (v) async {
-                  setState(() => c.smsRepli = v);
-                  await _sauver(c);
-                  _snack(t.consentementsEnregistres);
-                },
-              ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    t.masquer,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
+        const types = ['anniversaire', 'mariage', 'conversion', 'bapteme'];
+        return ListeMaquette(
+          enfants: [
+            _LigneInterrupteur(
+              titre: t.consentementWhatsapp,
+              valeur: c.whatsapp,
+              onChanged: (v) async {
+                setState(() => c.whatsapp = v);
+                await _sauver(c);
+                _snack(t.consentementsEnregistres);
+              },
+            ),
+            _LigneInterrupteur(
+              titre: t.consentementSms,
+              valeur: c.smsRepli,
+              onChanged: (v) async {
+                setState(() => c.smsRepli = v);
+                await _sauver(c);
+                _snack(t.consentementsEnregistres);
+              },
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text(
+                'Ne pas rappeler',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texte,
                 ),
               ),
-              for (final type in [
-                'anniversaire',
-                'mariage',
-                'conversion',
-                'bapteme',
-              ])
-                CheckboxListTile(
-                  title: Text(switch (type) {
-                    'mariage' => t.mariage,
-                    'conversion' => t.conversion,
-                    'bapteme' => t.bapteme,
-                    _ => t.anniversaire,
-                  }),
-                  value: c.masques.contains(type),
+            ),
+            for (var i = 0; i < types.length; i++)
+              LigneMaquette(
+                titre: switch (types[i]) {
+                  'mariage' => t.mariage,
+                  'conversion' => t.conversion,
+                  'bapteme' => t.bapteme,
+                  _ => t.anniversaire,
+                },
+                separateur: i < types.length - 1,
+                fin: Checkbox(
+                  value: c.masques.contains(types[i]),
+                  activeColor: PaletteEsc.bleu,
                   onChanged: (v) async {
                     setState(() {
                       if (v == true) {
-                        c.masques.add(type);
+                        c.masques.add(types[i]);
                       } else {
-                        c.masques.remove(type);
+                        c.masques.remove(types[i]);
                       }
                     });
                     await _sauver(c);
                     _snack(t.masquesEnregistres);
                   },
                 ),
-            ],
-          ),
+                onTap: () async {
+                  setState(() {
+                    if (c.masques.contains(types[i])) {
+                      c.masques.remove(types[i]);
+                    } else {
+                      c.masques.add(types[i]);
+                    }
+                  });
+                  await _sauver(c);
+                  _snack(t.masquesEnregistres);
+                },
+              ),
+          ],
         );
       },
     );

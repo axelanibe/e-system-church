@@ -329,6 +329,17 @@ void main() {
 
   testWidgets('commande pack au paiement, total figé annoncé', (tester) async {
     final api = await _connecter(tester);
+    api.cataloguePacksTest = const [
+      PackCatalogue(
+        tailleGo: 5,
+        prixMontant: 5000,
+        prixDevise: 'FCFA',
+        pays: 'CI',
+        etat: 'configure',
+      ),
+      PackCatalogue(tailleGo: 10),
+      PackCatalogue(tailleGo: 25),
+    ];
     await _pomper(tester, const AbonnementScreen(), api, admin: true);
     await tester.scrollUntilVisible(
       find.text('Choisir').first,

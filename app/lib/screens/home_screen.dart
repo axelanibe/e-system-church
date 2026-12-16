@@ -166,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         extendBody: true,
         // Surface maquette partout, cartes blanches dessus.
         backgroundColor: MaquetteTokens.surface,

@@ -142,7 +142,8 @@ void main() {
     expect(find.byTooltip('Enregistrer'), findsNothing);
     expect(find.byTooltip('Imprimer'), findsNothing);
     expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
-    expect(find.text('Modèle de rapport'), findsNothing);
+    expect(find.text('Modèle de rapport'), findsOneWidget);
+    expect(find.text('Verrouillé'), findsWidgets);
     expect(find.textContaining('Rapport financier'), findsNothing);
     await expectLater(
       find.byType(FinancesScreen),

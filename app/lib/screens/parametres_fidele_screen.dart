@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
-import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/cartes_paiement_section.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
@@ -44,11 +42,14 @@ class ParametresFideleScreen extends StatelessWidget {
           ListeMaquette(
             enfants: [
               LigneMaquette(
-                icone: 'shield',
+                icone: 'lock',
                 titre: 'Verrouillage de sécurité',
                 sousTitre: sousTitreVerrouillage(verrouillage),
-                onTap: () =>
-                    _ouvrir(context, ecranReglagesVerrouillage(verrouillage)),
+                onTap:
+                    () => _ouvrir(
+                      context,
+                      ecranReglagesVerrouillage(verrouillage),
+                    ),
               ),
               LigneMaquette(
                 icone: 'fingerprint',
@@ -56,50 +57,53 @@ class ParametresFideleScreen extends StatelessWidget {
                 onTap: () => _ouvrir(context, const DeuxFaScreen()),
               ),
               LigneMaquette(
-                icone: 'credit-card',
+                icone: 'id-card',
                 titre: 'Carte de paiement',
-                onTap: () => _ouvrir(
-                  context,
-                  const Scaffold(
-                    backgroundColor: PaletteEsc.surface,
-                    appBar: AppBarMaquette(title: Text('Carte de paiement')),
-                    body: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                      child: CartesPaiementSection(),
+                onTap:
+                    () => _ouvrir(
+                      context,
+                      const Scaffold(
+                        backgroundColor: PaletteEsc.surface,
+                        appBar: AppBarMaquette(
+                          title: Text('Carte de paiement'),
+                        ),
+                        body: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                          child: CartesPaiementSection(),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
               ),
               LigneMaquette(
-                icone: 'hard-drive',
+                icone: 'cloud-upload',
                 titre: 'Sauvegarde',
                 onTap: () => _ouvrir(context, const SauvegardeScreen()),
               ),
               LigneMaquette(
-                icone: 'info',
+                icone: 'church',
                 titre: 'À propos',
-                valeur: AppConfig.appVersion,
-                onTap: () => _ouvrir(context, const AProposScreen(fidele: true)),
+                onTap:
+                    () => _ouvrir(context, const AProposScreen(fidele: true)),
               ),
               LigneMaquette(
-                icone: 'languages',
+                icone: 'book-open',
                 titre: 'Langue',
-                valeur: 'Français',
+                sousTitre: 'Français, English',
                 onTap: () => _ouvrir(context, const LangueDonneesScreen()),
+              ),
+              LigneMaquette(
+                icone: 'log-out',
+                titre: 'Se déconnecter',
+                onTap: () => context.read<AppState>().logout(),
               ),
               LigneMaquette(
                 icone: 'trash-2',
                 titre: 'Supprimer mon compte',
+                danger: true,
                 separateur: false,
                 onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
               ),
             ],
-          ),
-          BoutonSmartFidele(
-            icone: 'log-out',
-            label: 'Se déconnecter',
-            style: BoutonSmartStyle.danger,
-            onPressed: () => context.read<AppState>().logout(),
           ),
         ],
       ),
