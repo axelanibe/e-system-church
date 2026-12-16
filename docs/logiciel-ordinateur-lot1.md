@@ -60,3 +60,16 @@ Lot 4 projection double écran, télécommande téléphone.
 Lot 5 synchronisation complète, conflits, sauvegarde, restauration.
 Lot 6 pilote MEC SHILO, un dimanche complet.
 Lot 7 installateurs signés, mise à jour automatique, téléchargement.
+
+## Correction design du 16 décembre 2026
+
+Demandée par Axel sur PR 226 tête 3c49b11, avant fusion.
+Cartes du tableau de bord en colonnes équilibrées, sans grand vide.
+Actions rapides doublées remplacées par Annexes, Communication,
+Documents récents, contenu réel.
+Synchronisation une seule fois, en pied de fenêtre.
+Écritures explicatives retirées, titres courts.
+Montants avec espaces, dates courtes, navigation une ligne.
+Badge PRÊT et avatar initiales retirés, nom et rôle lisibles.
+Logo pro approuvé intact, version transparente identique à la source.
+Icônes binaires bureau au lot lancement, limite inchangée.

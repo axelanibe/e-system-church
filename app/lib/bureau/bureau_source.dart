@@ -22,7 +22,7 @@ abstract class BureauSource {
 /// La base locale complète arrive au lot 5 synchronisation.
 class BureauCache {
   BureauCache([FlutterSecureStorage? stockage])
-    : _stockage = stockage ?? const FlutterSecureStorage();
+      : _stockage = stockage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _stockage;
 
@@ -55,8 +55,8 @@ class BureauCache {
 
 class BureauSourceApi implements BureauSource {
   BureauSourceApi({BureauCache? cache, FileHorsLigneService? file})
-    : _cache = cache ?? BureauCache(),
-      _file = file ?? FileHorsLigneService();
+      : _cache = cache ?? BureauCache(),
+        _file = file ?? FileHorsLigneService();
 
   final BureauCache _cache;
   final FileHorsLigneService _file;
@@ -72,8 +72,23 @@ class BureauSourceApi implements BureauSource {
   String _date(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return iso;
+    const jours = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+    const mois = [
+      'janv.',
+      'févr.',
+      'mars',
+      'avr.',
+      'mai',
+      'juin',
+      'juil.',
+      'août',
+      'sept.',
+      'oct.',
+      'nov.',
+      'déc.',
+    ];
     String deux(int v) => v.toString().padLeft(2, '0');
-    return '${deux(d.day)}/${deux(d.month)}/${d.year} ${deux(d.hour)}:${deux(d.minute)}';
+    return '${jours[d.weekday - 1]} ${d.day} ${mois[d.month - 1]} ${deux(d.hour)}:${deux(d.minute)}';
   }
 
   @override
@@ -96,18 +111,16 @@ class BureauSourceApi implements BureauSource {
       return BureauDonnees(horsLigne: true, fileEnAttente: file);
     }
 
-    final membres =
-        voit(BureauModule.membres)
-            ? await _lire(() => api.getMembers(limit: 50))
-            : null;
+    final membres = voit(BureauModule.membres)
+        ? await _lire(() => api.getMembers(limit: 50))
+        : null;
     final cultes =
         voit(BureauModule.cultes) ? await _lire(api.getCultes) : null;
     final visiteurs =
         voit(BureauModule.visiteurs) ? await _lire(api.getVisiteurs) : null;
-    final departements =
-        voit(BureauModule.departements)
-            ? await _lire(api.getDepartements)
-            : null;
+    final departements = voit(BureauModule.departements)
+        ? await _lire(api.getDepartements)
+        : null;
     final cellules =
         voit(BureauModule.departements) ? await _lire(api.getCellules) : null;
     final activites =
@@ -116,10 +129,9 @@ class BureauSourceApi implements BureauSource {
         voit(BureauModule.communication) ? await _lire(api.getAnnonces) : null;
     final documents =
         voit(BureauModule.documents) ? await _lire(api.getDocuments) : null;
-    final biens =
-        voit(BureauModule.patrimoine)
-            ? await _lire(api.getBiensPatrimoine)
-            : null;
+    final biens = voit(BureauModule.patrimoine)
+        ? await _lire(api.getBiensPatrimoine)
+        : null;
     final annexes =
         voit(BureauModule.annexes) ? await _lire(api.getAnnexes) : null;
     final notifications = await _lire(api.getNotifications);
@@ -202,26 +214,25 @@ class BureauSourceApi implements BureauSource {
               BureauLigne(b.nom, b.categorie, b.codeInventaire ?? ''),
         ],
         BureauModule.annexes: lignesAnnexes,
-        BureauModule.comptabilite:
-            etat.canReadFinances
-                ? [
-                  BureauLigne(
-                    'Recettes du mois',
-                    '',
-                    '${stats.recettesMoisFcfa}',
-                  ),
-                  BureauLigne(
-                    'Dépenses du mois',
-                    '',
-                    '${stats.depensesMoisFcfa}',
-                  ),
-                  BureauLigne(
-                    'Solde du mois',
-                    '',
-                    '${stats.recettesMoisFcfa - stats.depensesMoisFcfa}',
-                  ),
-                ]
-                : const [],
+        BureauModule.comptabilite: etat.canReadFinances
+            ? [
+                BureauLigne(
+                  'Recettes du mois',
+                  '',
+                  formatFcfa(stats.recettesMoisFcfa),
+                ),
+                BureauLigne(
+                  'Dépenses du mois',
+                  '',
+                  formatFcfa(stats.depensesMoisFcfa),
+                ),
+                BureauLigne(
+                  'Solde du mois',
+                  '',
+                  formatFcfa(stats.recettesMoisFcfa - stats.depensesMoisFcfa),
+                ),
+              ]
+            : const [],
         BureauModule.rapports: [
           BureauLigne('Membres actifs', '', '${stats.membresActifs}'),
           BureauLigne('Présences du mois', '', '${stats.presencesMois}'),

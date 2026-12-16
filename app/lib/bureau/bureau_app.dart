@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
 import '../state/app_state.dart';
+import '../utils/format.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
 
@@ -131,7 +132,11 @@ class _BureauConnexionState extends State<BureauConnexion> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Image.asset('assets/logo-e-system-pro-transparent.png', height: 72),
+                  Image.asset(
+                    'assets/logo-e-system-pro-transparent.png',
+                    height: 84,
+                    fit: BoxFit.contain,
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'e-System Church',
@@ -141,11 +146,6 @@ class _BureauConnexionState extends State<BureauConnexion> {
                       fontWeight: FontWeight.w800,
                       color: BureauCouleurs.texte,
                     ),
-                  ),
-                  const Text(
-                    'Logiciel administratif, bureau et régie',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: BureauCouleurs.attenue),
                   ),
                   const SizedBox(height: 28),
                   TextField(
@@ -227,7 +227,7 @@ class BureauAccesReserve extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Rôle actuel : ${etat.roleLabel}. Pasteur, secrétariat, trésorerie et régie seulement.',
+                  '${etat.roleLabel} · bureau seulement',
                   style: const TextStyle(color: BureauCouleurs.attenue),
                 ),
                 const SizedBox(height: 20),
@@ -377,20 +377,16 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       child: Row(
         children: [
-          Image.asset('assets/logo-e-system-pro-transparent.png', height: 42),
-          const SizedBox(width: 12),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'e-System Church',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              Text(
-                'Logiciel administratif, bureau et régie',
-                style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
-              ),
-            ],
+          Image.asset(
+            'assets/logo-e-system-pro-transparent.png',
+            width: 46,
+            height: 46,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(width: 10),
+          const Text(
+            'e-System Church',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(width: 24),
           Flexible(
@@ -457,22 +453,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           const SizedBox(width: 14),
           Text(_heure, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(width: 12),
-          Chip(
-            label: Text(_donnees.horsLigne ? 'HORS LIGNE' : 'PRÊT'),
-            backgroundColor:
-                _donnees.horsLigne
-                    ? const Color(0xFFFFE8E5)
-                    : const Color(0xFFE4F6EE),
-            side: BorderSide.none,
-            labelStyle: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color:
-                  _donnees.horsLigne
-                      ? BureauCouleurs.rouge
-                      : BureauCouleurs.vert,
-            ),
-          ),
           IconButton(
             tooltip: 'Notifications à traiter',
             onPressed: _notifications,
@@ -482,15 +462,21 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               child: const Icon(Icons.notifications_rounded),
             ),
           ),
-          CircleAvatar(
-            backgroundColor: BureauCouleurs.bleu,
-            child: Text(
-              _initiales(etat.user?.fullName ?? ''),
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                etat.user?.fullName ?? '',
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-            ),
+              Text(
+                etat.roleLabel,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: BureauCouleurs.attenue,
+                ),
+              ),
+            ],
           ),
           IconButton(
             tooltip: 'Se déconnecter',
@@ -500,16 +486,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         ],
       ),
     );
-  }
-
-  String _initiales(String nom) {
-    final mots = nom
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((m) => m.isNotEmpty)
-        .take(2);
-    final lettres = mots.map((m) => m[0].toUpperCase()).join();
-    return lettres.isEmpty ? 'BU' : lettres;
   }
 
   Widget _basculeMode() {
@@ -530,32 +506,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             selected: {_projection},
             onSelectionChanged: (s) => setState(() => _projection = s.first),
           ),
-          const SizedBox(width: 16),
-          const Flexible(
-            child: Text(
-              'Réservé au bureau. Pasteur, secrétariat, trésorerie et régie.',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: BureauCouleurs.attenue),
-            ),
-          ),
-          const Spacer(),
-          Icon(
-            Icons.circle,
-            size: 10,
-            color:
-                _donnees.horsLigne
-                    ? BureauCouleurs.rouge
-                    : const Color(0xFF22C07A),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            _donnees.horsLigne
-                ? (_donnees.depuisCache
-                    ? 'Hors ligne, données locales'
-                    : 'Hors ligne')
-                : 'Synchronisé à l’instant',
-            style: const TextStyle(color: BureauCouleurs.attenue),
-          ),
         ],
       ),
     );
@@ -567,7 +517,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       groupes.putIfAbsent(m.groupe, () => []).add(m);
     }
     return Container(
-      width: 268,
+      width: 312,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -613,26 +563,26 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           ),
           Padding(
             padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _encadreNav(
-                  'Accès par rôle',
-                  '${etat.roleLabel} · ${etat.church?.isMere == true ? 'Église mère' : 'Annexe sous tutelle'}',
-                ),
-                const SizedBox(height: 10),
-                _encadreNav(
-                  _donnees.horsLigne
-                      ? 'Hors ligne prêt'
-                      : 'Synchronisation active',
-                  'Même compte église, même API, mêmes données.',
-                ),
-              ],
+            child: _encadreNav(
+              etat.church?.isMere == true
+                  ? 'Église mère'
+                  : 'Annexe sous tutelle',
+              '${_nombre(_donnees.annexes.length)} annexe${_donnees.annexes.length > 1 ? 's' : ''} visible${_donnees.annexes.length > 1 ? 's' : ''}',
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _nombre(int valeur) {
+    final chiffres = valeur.abs().toString();
+    final tampon = StringBuffer(valeur < 0 ? '-' : '');
+    for (var i = 0; i < chiffres.length; i++) {
+      if (i > 0 && (chiffres.length - i) % 3 == 0) tampon.write(' ');
+      tampon.write(chiffres[i]);
+    }
+    return tampon.toString();
   }
 
   Widget _entreeNav(BureauModule m) {
@@ -645,6 +595,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         borderRadius: BorderRadius.circular(12),
         child: ListTile(
           dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          minLeadingWidth: 26,
+          horizontalTitleGap: 8,
           visualDensity: const VisualDensity(vertical: -2),
           minTileHeight: 36,
           shape: RoundedRectangleBorder(
@@ -657,7 +610,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           ),
           title: Text(
             m.libelle,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
+              fontSize: 13.5,
               color: actif ? Colors.white : BureauCouleurs.navTexte,
               fontWeight: actif ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -666,8 +623,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               compteur == null
                   ? null
                   : Chip(
-                    label: Text('$compteur'),
+                    label: Text(_nombre(compteur)),
                     visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                     side: BorderSide.none,
                     color: const WidgetStatePropertyAll(Color(0xFF1D4E89)),
                     labelStyle: const TextStyle(
@@ -725,35 +684,27 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     return _pageModule(etat, _module);
   }
 
-  Widget _entetePage(String titre, String groupe) {
+  Widget _entetePage(String titre, [String? badge]) {
     return Row(
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Administration  ›  $titre',
-                style: const TextStyle(
-                  color: BureauCouleurs.bleu,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                titre,
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                groupe,
-                style: const TextStyle(color: BureauCouleurs.attenue),
-              ),
-            ],
-          ),
+        Text(
+          titre,
+          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
         ),
+        if (badge != null) ...[
+          const SizedBox(width: 12),
+          Chip(
+            label: Text(badge),
+            visualDensity: VisualDensity.compact,
+            side: BorderSide.none,
+            backgroundColor: BureauCouleurs.bleuDoux,
+            labelStyle: const TextStyle(
+              color: BureauCouleurs.bleuFonce,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+        const Spacer(),
         IconButton(
           tooltip: 'Actualiser  Ctrl R',
           onPressed: _charger,
@@ -764,18 +715,32 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   Widget _tableauBord(AppState etat) {
+    List<BureauLigne> lignes(BureauModule m, [int n = 3]) =>
+        (_donnees.lignes[m] ?? const <BureauLigne>[]).take(n).toList();
     return ListView(
       padding: const EdgeInsets.all(26),
       children: [
-        _entetePage('Tableau de bord', 'Chiffres réels de l’église active.'),
-        const SizedBox(height: 20),
+        _entetePage('Tableau de bord'),
+        const SizedBox(height: 18),
         Row(
           children: [
-            _carteChiffre('${_donnees.membresActifs}', 'Membres actifs'),
+            _carteChiffre(
+              _nombre(_donnees.membresActifs),
+              'Membres actifs',
+              Icons.people_alt_rounded,
+            ),
             const SizedBox(width: 16),
-            _carteChiffre('${_donnees.presencesMois}', 'Présences du mois'),
+            _carteChiffre(
+              _nombre(_donnees.presencesMois),
+              'Présences du mois',
+              Icons.event_available_rounded,
+            ),
             const SizedBox(width: 16),
-            _carteChiffre('${_donnees.alertes}', 'Alertes à traiter'),
+            _carteChiffre(
+              _nombre(_donnees.alertes),
+              'Alertes à traiter',
+              Icons.notifications_rounded,
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -784,43 +749,61 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           children: [
             Expanded(
               flex: 5,
-              child: _carteLignes(
-                'À traiter maintenant',
-                _donnees.notifications,
+              child: Column(
+                children: [
+                  _carteLignes(
+                    'À traiter',
+                    _donnees.notifications.take(4).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  _carteLignes(
+                    'Annexes',
+                    lignes(BureauModule.annexes),
+                    module: BureauModule.annexes,
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
               flex: 4,
-              child: _carteLignes('Prochains cultes et événements', [
-                ...?_donnees.lignes[BureauModule.cultes]?.take(4),
-                ...?_donnees.lignes[BureauModule.evenements]?.take(3),
-              ]),
+              child: Column(
+                children: [
+                  _carteLignes('Prochains cultes', [
+                    ...lignes(BureauModule.cultes, 3),
+                    ...lignes(BureauModule.evenements, 2),
+                  ], module: BureauModule.cultes),
+                  const SizedBox(height: 16),
+                  _carteLignes(
+                    'Communication',
+                    lignes(BureauModule.communication),
+                    module: BureauModule.communication,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(width: 16),
-            Expanded(flex: 4, child: _carteComptabilite(etat)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _raccourci(BureauModule.membres, 'Membres', 'Lecture du registre'),
-            _raccourci(
-              BureauModule.comptabilite,
-              'Comptabilité',
-              'Chiffres du mois',
+            Expanded(
+              flex: 4,
+              child: Column(
+                children: [
+                  _carteComptabilite(etat),
+                  const SizedBox(height: 16),
+                  _carteLignes(
+                    'Documents récents',
+                    lignes(BureauModule.documents),
+                    module: BureauModule.documents,
+                  ),
+                ],
+              ),
             ),
-            _raccourci(BureauModule.cultes, 'Cultes', 'Présences et programme'),
-            _raccourci(BureauModule.rapports, 'Rapports', 'Vue consolidée'),
           ],
         ),
       ],
     );
   }
 
-  Widget _carteChiffre(String valeur, String libelle) {
+  Widget _carteChiffre(String valeur, String libelle, IconData icone) {
     return Expanded(
       child: Card(
         color: Colors.white,
@@ -831,6 +814,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Icon(icone, color: BureauCouleurs.bleu, size: 22),
+              const SizedBox(height: 10),
               Text(
                 valeur,
                 style: const TextStyle(
@@ -854,7 +839,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     side: const BorderSide(color: BureauCouleurs.bordure),
   );
 
-  Widget _carteLignes(String titre, List<BureauLigne> lignes) {
+  Widget _carteLignes(
+    String titre,
+    List<BureauLigne> lignes, {
+    BureauModule? module,
+  }) {
     return Card(
       color: Colors.white,
       elevation: 0,
@@ -864,14 +853,32 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              titre,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    titre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (module != null)
+                  IconButton(
+                    tooltip: 'Ouvrir $titre',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _module = module),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
             if (lignes.isEmpty)
               const Text(
-                'Rien à traiter.',
+                'Rien.',
                 style: TextStyle(color: BureauCouleurs.attenue),
               )
             else
@@ -910,8 +917,19 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               ],
             ),
           ),
-          if (l.valeur.isNotEmpty)
-            Text(l.valeur, style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (l.valeur.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Text(
+                l.valeur,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -919,9 +937,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
 
   Widget _carteComptabilite(AppState etat) {
     if (!etat.canReadFinances) {
-      return _carteLignes('Comptabilité', const [
-        BureauLigne('Accès réservé', 'Trésorerie et administration.'),
-      ]);
+      return _carteLignes('Comptabilité', const [BureauLigne('Accès réservé')]);
     }
     final max = [
       _donnees.recettesMois.abs(),
@@ -939,7 +955,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               children: [
                 Expanded(child: Text(libelle)),
                 Text(
-                  '$valeur FCFA',
+                  formatFcfa(valeur),
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ],
@@ -967,7 +983,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Comptabilité, mois en cours',
+              'Comptabilité du mois',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
@@ -975,30 +991,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             barre('Dépenses', _donnees.depensesMois, const Color(0xFFE8A33D)),
             barre('Solde', _donnees.soldeMois, BureauCouleurs.vert),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _raccourci(BureauModule module, String titre, String detail) {
-    final autorise = modulesPourRole(
-      context.read<AppState>().role,
-    ).contains(module);
-    if (!autorise) return const SizedBox.shrink();
-    return SizedBox(
-      width: 230,
-      child: Card(
-        color: Colors.white,
-        elevation: 0,
-        shape: _formeCarte(),
-        child: ListTile(
-          leading: Icon(module.icone, color: BureauCouleurs.bleu),
-          title: Text(
-            titre,
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          subtitle: Text(detail),
-          onTap: () => setState(() => _module = module),
         ),
       ),
     );
@@ -1018,25 +1010,34 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     return ListView(
       padding: const EdgeInsets.all(26),
       children: [
-        _entetePage(
-          module.libelle,
-          '${module.groupe} · lecture réelle, gestion au $lot.',
-        ),
+        _entetePage(module.libelle, 'Lecture · $lot'),
         const SizedBox(height: 20),
-        Card(
-          color: Colors.white,
-          elevation: 0,
-          shape: _formeCarte(),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child:
-                lignes.isEmpty
-                    ? const Text(
-                      'Aucune donnée à afficher pour ce périmètre.',
-                      style: TextStyle(color: BureauCouleurs.attenue),
-                    )
-                    : Column(children: [for (final l in lignes) _ligne(l)]),
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: Card(
+                color: Colors.white,
+                elevation: 0,
+                shape: _formeCarte(),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child:
+                      lignes.isEmpty
+                          ? const Text(
+                            'Aucune donnée.',
+                            style: TextStyle(color: BureauCouleurs.attenue),
+                          )
+                          : Column(
+                            children: [for (final l in lignes) _ligne(l)],
+                          ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            _carteChiffre(_nombre(lignes.length), module.libelle, module.icone),
+          ],
         ),
       ],
     );
@@ -1046,20 +1047,20 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     return ListView(
       padding: const EdgeInsets.all(26),
       children: [
-        _entetePage('Module projection', 'Module secondaire, lot 4.'),
+        _entetePage('Module projection', 'Lot 4'),
         const SizedBox(height: 20),
         Card(
           color: BureauCouleurs.nuit1,
           elevation: 0,
           shape: _formeCarte(),
-          child: const Padding(
-            padding: EdgeInsets.all(28),
+          child: Padding(
+            padding: const EdgeInsets.all(28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.tv_rounded, color: Colors.white, size: 44),
-                SizedBox(height: 16),
-                Text(
+                const Icon(Icons.tv_rounded, color: Colors.white, size: 44),
+                const SizedBox(height: 16),
+                const Text(
                   'Projection télévision',
                   style: TextStyle(
                     color: Colors.white,
@@ -1067,10 +1068,28 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 8),
-                Text(
-                  'Double écran, aperçu, direct, écran noir et déroulé arrivent au lot 4. Rien n’est envoyé à la salle depuis le lot 1.',
+                const SizedBox(height: 8),
+                const Text(
+                  'Double écran · aperçu · direct · écran noir',
                   style: TextStyle(color: BureauCouleurs.navTexte),
+                ),
+                const SizedBox(height: 24),
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: BureauCouleurs.navGroupe),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.tv_rounded,
+                        color: BureauCouleurs.navGroupe,
+                        size: 54,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1095,23 +1114,21 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 _donnees.horsLigne ? BureauCouleurs.rouge : BureauCouleurs.vert,
           ),
           const SizedBox(width: 7),
-          Text(_donnees.horsLigne ? 'Hors ligne' : 'Synchronisé'),
-          const SizedBox(width: 20),
-          Text('Accès ${etat.roleLabel}'),
-          const SizedBox(width: 20),
-          const Text('Sauvegarde locale chiffrée'),
-          const SizedBox(width: 20),
-          Text('File en attente : ${_donnees.fileEnAttente}'),
-          if (_donnees.fileEnAttente > 0 && !_donnees.horsLigne)
-            TextButton(
-              onPressed: _rejouer,
-              child: const Text('Envoyer la file'),
-            ),
-          const Spacer(),
-          const Text(
-            'Hors ligne prêt · Lot 1 socle',
-            style: TextStyle(color: BureauCouleurs.attenue),
+          Text(
+            _donnees.horsLigne
+                ? (_donnees.depuisCache
+                    ? 'Hors ligne · données locales'
+                    : 'Hors ligne')
+                : 'Synchronisé',
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
+          if (_donnees.fileEnAttente > 0) ...[
+            const SizedBox(width: 20),
+            Text('File : ${_nombre(_donnees.fileEnAttente)}'),
+            if (!_donnees.horsLigne)
+              TextButton(onPressed: _rejouer, child: const Text('Envoyer')),
+          ],
+          const Spacer(),
         ],
       ),
     );
@@ -1121,11 +1138,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final envoyees = await widget.source.rejouerFile(context.read<AppState>());
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$envoyees action(s) envoyée(s). Conflits gardés en file.',
-        ),
-      ),
+      SnackBar(content: Text('$envoyees envoyée(s) · conflits gardés en file')),
     );
     await _charger();
   }
@@ -1135,7 +1148,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text('Notifications à traiter'),
+            title: const Text('À traiter'),
             content: SizedBox(
               width: 520,
               child:
@@ -1206,7 +1219,7 @@ class _RechercheGlobaleState extends State<_RechercheGlobale> {
             TextField(
               autofocus: true,
               decoration: const InputDecoration(
-                hintText: 'Membre, culte, événement, annonce, annexe, module',
+                hintText: 'Membre, culte, annexe…',
                 prefixIcon: Icon(Icons.search_rounded),
                 border: OutlineInputBorder(),
               ),
@@ -1218,7 +1231,7 @@ class _RechercheGlobaleState extends State<_RechercheGlobale> {
                   _enCours
                       ? const Center(child: CircularProgressIndicator())
                       : _resultats.isEmpty
-                      ? const Center(child: Text('Tapez pour chercher.'))
+                      ? const Center(child: Text('Tapez pour chercher'))
                       : ListView(
                         children: [
                           for (final r in _resultats)

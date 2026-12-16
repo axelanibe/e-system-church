@@ -31,10 +31,21 @@ class _SourceTest implements BureauSource {
         BureauLigne('Marie Exemple', 'Accueil', 'MEC-001'),
       ],
       BureauModule.cultes: [
-        BureauLigne('Culte du dimanche', 'Temple', '21/12/2026 09:00'),
+        BureauLigne('Culte du dimanche', 'Temple', 'dim. 21 déc. 09:00'),
       ],
       BureauModule.annexes: [
         BureauLigne('Annexe Exemple', 'Abidjan', '42 membres'),
+      ],
+      BureauModule.communication: [
+        BureauLigne('Veillée de prière', 'Vendredi 19:00'),
+      ],
+      BureauModule.comptabilite: [
+        BureauLigne('Recettes du mois', '', '450 000 FCFA'),
+        BureauLigne('Dépenses du mois', '', '180 000 FCFA'),
+        BureauLigne('Solde du mois', '', '270 000 FCFA'),
+      ],
+      BureauModule.documents: [
+        BureauLigne('Acte de baptême', 'Actes', '2026-014'),
       ],
     },
     notifications: [
@@ -156,7 +167,15 @@ void main() {
     expect(find.text('Tableau de bord'), findsWidgets);
     expect(find.text('248'), findsWidgets);
     expect(find.text('Rechercher, agir  Ctrl K'), findsOneWidget);
-    expect(find.textContaining('FCFA'), findsWidgets);
+    expect(find.text('450 000 FCFA'), findsOneWidget);
+    expect(find.text('180 000 FCFA'), findsOneWidget);
+    expect(find.text('270 000 FCFA'), findsOneWidget);
+    expect(find.text('dim. 21 déc. 09:00'), findsOneWidget);
+    expect(find.text('Synchronisé'), findsOneWidget);
+    expect(find.textContaining('Réservé au bureau'), findsNothing);
+    expect(find.text('PRÊT'), findsNothing);
+    expect(find.text('Lecture du registre'), findsNothing);
+    expect(find.text('Bureau Exemple'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Capture comparée à la maquette, régénérée par --update-goldens.
@@ -171,11 +190,26 @@ void main() {
     await tester.tap(find.text('Membres').first);
     await tester.pumpAndSettle();
     expect(find.text('Marie Exemple'), findsOneWidget);
-    expect(find.textContaining('gestion au Lot 2'), findsOneWidget);
+    expect(find.text('Lecture · Lot 2'), findsOneWidget);
+
+    await tester.tap(find.text('Comptabilité').first);
+    await tester.pumpAndSettle();
+    if (File('test/goldens/bureau_comptabilite_1440.png').existsSync()) {
+      await expectLater(
+        find.byType(BureauCoquille),
+        matchesGoldenFile('goldens/bureau_comptabilite_1440.png'),
+      );
+    }
 
     await tester.tap(find.text('Module projection'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('lot 4'), findsWidgets);
+    expect(find.text('Lot 4'), findsOneWidget);
+    if (File('test/goldens/bureau_projection_1440.png').existsSync()) {
+      await expectLater(
+        find.byType(BureauCoquille),
+        matchesGoldenFile('goldens/bureau_projection_1440.png'),
+      );
+    }
     expect(tester.takeException(), isNull);
   });
 
