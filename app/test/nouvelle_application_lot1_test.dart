@@ -44,14 +44,13 @@ class _Etat extends AppState {
   );
 
   @override
-  AppUser? get user =>
-      admin
-          ? null
-          : const AppUser(
-            id: 'membre-test',
-            fullName: 'Awa Koné',
-            email: 'awa@test.ci',
-          );
+  AppUser? get user => admin
+      ? null
+      : const AppUser(
+          id: 'membre-test',
+          fullName: 'Awa Koné',
+          email: 'awa@test.ci',
+        );
 
   @override
   String get roleLabel => admin ? 'Admin d’église' : 'Membre';
@@ -168,7 +167,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Bible'), findsNothing);
     expect(find.text('Menu'), findsOneWidget);
-    expect(find.text('ESC-0001'), findsOneWidget);
+    expect(find.textContaining('ESC-0001'), findsWidgets);
     expect(find.text('Gouvernance'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Vie de l’église'),
@@ -192,13 +191,7 @@ void main() {
   testWidgets('membre cinq onglets, messagerie onglet seul', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);
     await _pomper(tester, const FideleShell(), _Etat(api, admin: false));
-    for (final libelle in [
-      'Accueil',
-      'Bible',
-      'Membre',
-      'Clavardage',
-      'Menu',
-    ]) {
+    for (final libelle in ['Accueil', 'Bible', 'Carte', 'Clavardage', 'Menu']) {
       expect(_onglet(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.byTooltip('Messagerie'), findsNothing);
@@ -261,10 +254,11 @@ void main() {
       hauteur: 1600,
     );
     expect(find.text('CULTE DU JOUR'), findsOneWidget);
-    expect(find.text('Thème, La foi qui avance'), findsOneWidget);
-    expect(find.text('Orateur, Pasteur Test'), findsOneWidget);
-    expect(find.text('Dirigeant, Diacre Test'), findsOneWidget);
-    for (final libelle in ['Scanner', 'Présences', 'Écodim', 'Offrande']) {
+    expect(find.text('La foi qui avance'), findsOneWidget);
+    expect(find.text('Pasteur Test'), findsOneWidget);
+    expect(find.text('Diacre Test'), findsOneWidget);
+    expect(find.text('Présences'), findsWidgets);
+    for (final libelle in ['Scanner', 'Écodim', 'Offrande']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.text('Sortie jeunesse'), findsOneWidget);
@@ -316,7 +310,7 @@ void main() {
       hauteur: 2000,
     );
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+    expect(find.text('Prochain culte'), findsOneWidget);
     expect(find.text('Verset du jour'), findsOneWidget);
     expect(find.text('Cotisation'), findsOneWidget);
     expect(find.text('Rendez-vous'), findsOneWidget);

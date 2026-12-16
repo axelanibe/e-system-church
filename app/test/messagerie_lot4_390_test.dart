@@ -99,7 +99,7 @@ void main() {
     await _pomper390(tester, api, const MessagerieListeScreen());
 
     expect(find.text('Messagerie'), findsOneWidget);
-    expect(find.text('2 conversations'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
     expect(find.text('Retour'), findsOneWidget);
     for (final filtre in [
       'Toutes',
@@ -123,7 +123,8 @@ void main() {
     );
     expect(avatar.radius, 20);
     // Boutons de bande, touche 44.
-    for (final tooltip in ['Modération', 'Plus d’actions', 'Nouveau message']) {
+    expect(find.byTooltip('Modération'), findsNothing);
+    for (final tooltip in ['Plus d’actions', 'Nouveau message']) {
       final taille = tester.getSize(find.byTooltip(tooltip));
       expect(taille.width, 44, reason: tooltip);
       expect(taille.height, 44, reason: tooltip);

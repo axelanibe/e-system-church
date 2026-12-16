@@ -16,11 +16,21 @@ import '../screens/enseignements_audio_screen.dart';
 import '../screens/notes_predication_screen.dart';
 import '../screens/quiz_biblique_screen.dart';
 import '../screens/rendez_vous_screen.dart';
+import '../services/bible_hors_ligne_service.dart';
 import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/mode_dimanche.dart';
 import 'common_widgets.dart';
+
+/// Message d'accueil, texte exact de la maquette (§1, point 21 :
+/// « Tu es un don de Dieu », gardé jour ordinaire comme dimanche).
+/// Aucune source serveur n'existe pour ce message (ni annonce
+/// épinglée, ni texte d'église : ambiguïté §7.9) : le texte de la
+/// maquette est donc affiché tel quel, sans donnée d'église
+/// inventée. À remplacer par la donnée réelle le jour où Bouf
+/// tranche la source.
+const messageAccueilMaquette = 'Tu es un don de Dieu';
 
 /// Accueil membre, maquette exacte, fond blanc.
 /// Bonjour, Tu es un don de Dieu, carte culte bleue.
@@ -82,7 +92,10 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
       }).toList();
     });
     _activitesFuture = api.getMesActivites();
-    _versetFuture = chargerVersetDuJour(api);
+    _versetFuture = chargerVersetDuJour(
+      api,
+      bibleEmbarquee: BibleHorsLigneService(),
+    );
     _rendezVousFuture = api
         .getMesRendezVous()
         .then((liste) => liste.where((r) => r.statut == 'en_attente').length)
@@ -178,7 +191,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(2, 2, 2, 14),
                       child: Text(
-                        'Tu es un don de Dieu',
+                        messageAccueilMaquette,
                         style: MaquetteTokens.texte(
                           taille: 15,
                           couleur: MaquetteTokens.gris,
@@ -203,7 +216,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                           actions: [
                             _ActionMembre(
                               icone: 'note',
-                              libelle: 'Notes',
+                              libelle: 'Sermon vivant',
                               onTap:
                                   () => _ouvrir(const NotesPredicationScreen()),
                             ),
@@ -361,7 +374,7 @@ class _CarteCulteMembre extends StatelessWidget {
                   Text(
                     snapshot.connectionState == ConnectionState.waiting
                         ? 'Chargement'
-                        : culte?.titre ?? 'Aucun culte à venir',
+                        : culte?.titre ?? 'Aucun culte',
                     style: MaquetteTokens.texte(
                       taille: 20,
                       poids: FontWeight.w700,
@@ -671,6 +684,16 @@ class _CarteChainePriere extends StatelessWidget {
         final couvertes = programme?.couverts ?? jour?.heuresCouvertes ?? 0;
         final libres = total > couvertes ? total - couvertes : 0;
         final monCreneau = jour?.monCreneau;
+        final theme = (programme?.theme ?? '').trim();
+        // Surtitre seulement si un thème réel, différent du
+        // titre de la carte, le justifie : sans thème, le
+        // titre « Chaîne de prière » se suffit, pas de redite.
+        final themeNormalise = theme
+            .toLowerCase()
+            .replaceAll('î', 'i')
+            .replaceAll('è', 'e');
+        final afficherSurtitre =
+            theme.isNotEmpty && themeNormalise != 'chaine de priere';
         return Material(
           color: const Color(0xFF0B3D91),
           borderRadius: BorderRadius.circular(20),
@@ -682,20 +705,20 @@ class _CarteChainePriere extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (afficherSurtitre) ...[
+                    Text(
+                      'CHAÎNE DE PRIÈRE',
+                      style: MaquetteTokens.texte(
+                        taille: 13,
+                        poids: FontWeight.w700,
+                        couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                        hauteur: 1.2,
+                      ).copyWith(letterSpacing: 0.78),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   Text(
-                    'CHAÎNE DE PRIÈRE',
-                    style: MaquetteTokens.texte(
-                      taille: 13,
-                      poids: FontWeight.w700,
-                      couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
-                      hauteur: 1.2,
-                    ).copyWith(letterSpacing: 0.78),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    (programme?.theme ?? '').trim().isNotEmpty
-                        ? programme!.theme.trim()
-                        : 'Chaîne de prière',
+                    theme.isNotEmpty ? theme : 'Chaîne de prière',
                     style: MaquetteTokens.texte(
                       taille: 21,
                       poids: FontWeight.w700,
@@ -800,7 +823,7 @@ class _VersetDuJour extends StatelessWidget {
                 )
               else if (verset == null)
                 Text(
-                  'Verset du jour indisponible pour le moment.',
+                  'Verset indisponible',
                   style: MaquetteTokens.texte(
                     taille: 14,
                     couleur: MaquetteTokens.gris,
@@ -889,10 +912,16 @@ class _ActivitesState extends State<_Activites> {
             return da.compareTo(db);
           });
         if (activites.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+          // État vide en deux mots, carte surface comme les
+          // cartes d'activité (maquette §0 et §1).
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.surface,
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Text(
-              'Aucune activité à venir.',
+              'Aucune activité',
               style: MaquetteTokens.texte(
                 taille: 14,
                 couleur: MaquetteTokens.gris,

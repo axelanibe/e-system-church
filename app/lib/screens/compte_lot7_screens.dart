@@ -18,7 +18,6 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// du compte, utilisateurs bloqués. Un seul bleu par écran, le
 /// bouton principal du bas. Retour visible par la barre du haut.
 
-
 /// Modifier mon profil : nom, e-mail, téléphone. La photo n'est
 /// pas modifiable, aucun stockage durable côté serveur, dit
 /// honnêtement. Rend true si le profil a changé.
@@ -66,9 +65,10 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
         fullName: _nom.text.trim(),
         email: _email.text.trim(),
         phone: _phone.text.trim(),
-        birthDate: _naissance == null
-            ? null
-            : '${_naissance!.year.toString().padLeft(4, '0')}-${_naissance!.month.toString().padLeft(2, '0')}-${_naissance!.day.toString().padLeft(2, '0')}',
+        birthDate:
+            _naissance == null
+                ? null
+                : '${_naissance!.year.toString().padLeft(4, '0')}-${_naissance!.month.toString().padLeft(2, '0')}-${_naissance!.day.toString().padLeft(2, '0')}',
         anneeNaissanceVisible: _anneeVisible,
       );
       if (_photoBytes != null) {
@@ -78,8 +78,9 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Profil mis à jour.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profil mis à jour.')));
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -119,13 +120,14 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final initiales = widget.user.fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((m) => m.isNotEmpty)
-        .take(2)
-        .map((m) => m[0].toUpperCase())
-        .join();
+    final initiales =
+        widget.user.fullName
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((m) => m.isNotEmpty)
+            .take(2)
+            .map((m) => m[0].toUpperCase())
+            .join();
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
       appBar: AppBarMaquette(
@@ -144,38 +146,42 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
               child: CircleAvatar(
                 radius: 40,
                 backgroundColor: PaletteEsc.bleuPale,
-                backgroundImage: _photoBytes != null
-                    ? MemoryImage(_photoBytes!)
-                    : (widget.user.photoUrl != null
-                          ? NetworkImage(widget.user.photoUrl!)
-                          : null),
-                child: _photoBytes == null && widget.user.photoUrl == null
-                    ? FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(
-                            initiales,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: PaletteEsc.bleu,
+                backgroundImage:
+                    _photoBytes != null
+                        ? MemoryImage(_photoBytes!)
+                        : (widget.user.photoUrl != null
+                            ? NetworkImage(widget.user.photoUrl!)
+                            : null),
+                child:
+                    _photoBytes == null && widget.user.photoUrl == null
+                        ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Text(
+                              initiales,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                                color: PaletteEsc.bleu,
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : null,
+                        )
+                        : null,
               ),
             ),
           ),
           const SizedBox(height: 8),
           Center(
-            child: TextButton(
+            child: BoutonSmartFidele(
+              icone: 'image',
+              label: 'Photo',
+              style: BoutonSmartStyle.secondaire,
+              pleinLargeur: false,
               onPressed: _choisirPhoto,
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: const Text('Photo'),
             ),
           ),
           const SizedBox(height: 8),
@@ -256,20 +262,21 @@ class _SupprimerCompteScreenState extends State<SupprimerCompteScreen> {
     }
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer définitivement ?'),
-        content: const Text('Cette action ne peut pas être annulée.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Annuler'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Supprimer définitivement ?'),
+            content: const Text('Cette action ne peut pas être annulée.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Supprimer'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _enCours = true);
@@ -294,7 +301,7 @@ class _SupprimerCompteScreenState extends State<SupprimerCompteScreen> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           const Text(
-'Suppression définitive.',
+            'Suppression définitive.',
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 15,
@@ -376,10 +383,7 @@ class _UtilisateursBloquesScreenState extends State<UtilisateursBloquesScreen> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               if (bloques.isEmpty)
-                const EtatVideEsc(
-                  message:
-                      'Aucun utilisateur bloqué',
-                )
+                const EtatVideEsc(message: 'Aucun utilisateur bloqué')
               else
                 for (final bloque in bloques)
                   LignePlateEsc(

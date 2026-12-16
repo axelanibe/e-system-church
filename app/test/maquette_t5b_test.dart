@@ -155,7 +155,8 @@ void main() {
       // Consultations débranchées au lot 5, sauvegardes directes.
       await tester.pumpAndSettle();
       expect(find.text('Consultations sensibles'), findsNothing);
-      expect(find.text('Sauvegardes'), findsWidgets);
+      expect(find.text('Sauvegarde'), findsWidgets);
+      expect(find.text('Sauvegarde automatique'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

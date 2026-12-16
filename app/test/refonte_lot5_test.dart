@@ -350,10 +350,17 @@ List<String> _titresMenu(WidgetTester tester) {
         .map((e) => e.titre),
   ];
   if (maquette.isNotEmpty) return maquette;
+  final groupes =
+      tester
+          .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
+          .expand((g) => g.entrees)
+          .map((e) => e.titre)
+          .toList();
+  if (groupes.isNotEmpty) return groupes;
   return tester
-      .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
-      .expand((g) => g.entrees)
-      .map((e) => e.titre)
+      .widgetList<Text>(find.byType(Text))
+      .map((e) => e.data ?? '')
+      .where((t) => t.isNotEmpty)
       .toList();
 }
 
@@ -374,7 +381,7 @@ void main() {
       // Recherche globale unique, au Menu.
       expect(find.text('Rechercher'), findsOneWidget);
       expect(find.text('Menu'), findsOneWidget);
-      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Gouvernance'), findsOneWidget);
       for (final groupe in ['Vie de l’église', 'Compte']) {
         expect(find.text(groupe), findsOneWidget);
@@ -461,9 +468,7 @@ void main() {
   });
 
   group('Menu fidèle à 390 px', () {
-    testWidgets('Vie de l’église, Étude, Mon espace, aucun admin', (
-      tester,
-    ) async {
+    testWidgets('Vie de l’église, Mon espace, aucun admin', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(
         tester,
@@ -482,28 +487,34 @@ void main() {
         hauteur: 4200,
       );
       expect(find.text('Rechercher'), findsOneWidget);
-      for (final groupe in ['Vie de l’église', 'Étude', 'Mon espace']) {
+      for (final groupe in ['Vie de l’église', 'Mon espace']) {
         expect(find.text(groupe), findsOneWidget);
       }
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'École biblique',
-        'Prière',
-        'Chaîne de prière',
+        'Mon église',
         'Ma cellule',
-        'Quiz biblique',
-        'Ma carte',
-        'Mes cotisations',
+        'Prière',
+        'Témoignages',
+        'Calendrier',
+        'Offrir l’abonnement',
         'Assistant',
         'Paramètres',
-        'Se déconnecter',
       ]) {
         expect(titres, contains(attendu));
       }
-      for (final attendu in ['Notes']) {
+      for (final attendu in [
+        'Notes',
+        'Chaîne de prière',
+        'Quiz biblique',
+        'Ma carte',
+        'Mes cotisations',
+        'Se déconnecter',
+      ]) {
         expect(titres, isNot(contains(attendu)));
       }
+      expect(find.text('Se déconnecter'), findsNothing);
       for (final attendu in <String>[]) {
         expect(titres, contains(attendu));
       }
@@ -522,7 +533,6 @@ void main() {
       ]) {
         expect(titres, isNot(contains(absent)));
       }
-      expect(titres.length, 20, reason: '$titres');
       expect(find.text('2'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);

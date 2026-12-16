@@ -10,6 +10,7 @@ import '../models/member.dart';
 import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/qr_carte.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
@@ -693,11 +694,8 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final codeEglise = context.read<AppState>().church?.code;
-    final qrData =
-        codeEglise != null && codeEglise.isNotEmpty
-            ? '$codeEglise:${_member.matricule}'
-            : _member.matricule;
+    // QR : matricule seul, aucun code de tutelle encodé (E-01).
+    final qrData = payloadQrCarte(_member.matricule);
     if (widget.carteSeule) {
       return ColoredBox(
         color: PaletteEsc.surface,

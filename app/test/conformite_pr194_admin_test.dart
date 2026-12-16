@@ -7,9 +7,9 @@ import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/maquette/bouton_flottant_maquette.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/finances.dart';
-import 'package:esystem_church/maquette/composants.dart';
 import 'package:esystem_church/maquette/cultes_maquette.dart';
 import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
+import 'package:esystem_church/maquette/interieurs_a_maquette.dart';
 import 'package:esystem_church/screens/cultes_screen.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
 import 'package:esystem_church/screens/membres_screen.dart';
@@ -235,7 +235,8 @@ void main() {
     await _ouvrir(tester, const CultesScreen());
     expect(find.byType(CarteProchainCulte), findsOneWidget);
     expect(find.byType(SegmentsMaquette), findsOneWidget);
-    for (final libelle in ['Culte', 'Présences', 'Visiteurs']) {
+    expect(find.text('Culte'), findsWidgets);
+    for (final libelle in ['Présences', 'Visiteurs']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(
@@ -243,7 +244,7 @@ void main() {
           find.text('DERNIER CULTE').evaluate().length,
       1,
     );
-    expect(find.text('Programme'), findsOneWidget);
+    expect(find.text('Programme'), findsNothing);
     expect(find.byTooltip('Programmer un culte'), findsOneWidget);
     await tester.tap(find.text('Présences'));
     await tester.pump();
@@ -251,16 +252,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Pointages'), findsNothing);
     expect(find.textContaining('GD-'), findsNothing);
-    expect(find.byType(FiltreDeroulantMaquette<String>), findsOneWidget);
+    expect(
+      find.byType(PaireFiltresDeroulantsMaquette<String, String?>),
+      findsOneWidget,
+    );
     expect(find.text('Filtrer'), findsOneWidget);
     expect(find.byType(InterrupteurPresence), findsWidgets);
-    expect(find.byType(MaquetteBoutonAction), findsOneWidget);
+    expect(find.byType(BoutonSmartCompact), findsWidgets);
     expect(find.text('Scanner'), findsOneWidget);
     expect(find.byType(ChiffresEsc), findsNothing);
     // Options du filtre, maquette exacte.
-    await tester.tap(find.byType(FiltreDeroulantMaquette<String>));
+    await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
-    for (final libelle in ['Tous', 'Présents', 'Absents']) {
+    for (final libelle in ['Présents', 'Absents', 'Restants']) {
       expect(find.text(libelle), findsWidgets, reason: libelle);
     }
     await tester.tapAt(const Offset(20, 20));

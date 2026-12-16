@@ -12,6 +12,7 @@ import '../models/contribution.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
 import '../models/membres_complement.dart';
+import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
@@ -66,7 +67,18 @@ class _EcranCherchable {
   final String sousTitre;
   final Widget Function() ecran;
 
-  const _EcranCherchable(this.icone, this.titre, this.sousTitre, this.ecran);
+  /// Porte du Menu fidèle correspondante, si l'écran en est
+  /// une des 8 : l'ouverture depuis la recherche l'inscrit
+  /// dans les Récents du Menu (maquette §5).
+  final String? porteMenuFidele;
+
+  const _EcranCherchable(
+    this.icone,
+    this.titre,
+    this.sousTitre,
+    this.ecran, {
+    this.porteMenuFidele,
+  });
 }
 
 /// Recherche globale restaurée, lot 5. Une place par rôle,
@@ -319,18 +331,21 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           'Mon église',
           'Menu',
           () => const MonEgliseScreen(),
+          porteMenuFidele: PortesMenuFidele.monEglise,
         ),
         _EcranCherchable(
           'users-round',
           'Ma cellule',
           'Menu',
           () => const MaCelluleScreen(),
+          porteMenuFidele: PortesMenuFidele.maCellule,
         ),
         _EcranCherchable(
           'flame',
           'Prière',
           'Menu',
           () => const PrieresScreen(),
+          porteMenuFidele: PortesMenuFidele.priere,
         ),
         _EcranCherchable(
           'flame',
@@ -343,12 +358,14 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           'Témoignages',
           'Menu',
           () => const TemoignagesScreen(),
+          porteMenuFidele: PortesMenuFidele.temoignages,
         ),
         _EcranCherchable(
           'calendar-days',
           'Calendrier',
           'Menu',
           () => const CalendrierAnnuelScreen(),
+          porteMenuFidele: PortesMenuFidele.calendrier,
         ),
         _EcranCherchable(
           'graduation-cap',
@@ -373,18 +390,21 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           'Offrir l’abonnement',
           'Menu',
           () => const OffrirAbonnementScreen(),
+          porteMenuFidele: PortesMenuFidele.offrir,
         ),
         _EcranCherchable(
           'sparkles',
           'Assistant',
           'Menu',
           () => const AssistantFideleScreen(),
+          porteMenuFidele: PortesMenuFidele.assistant,
         ),
         _EcranCherchable(
           'settings',
           'Paramètres',
           'Menu',
           () => const ParametresFideleScreen(),
+          porteMenuFidele: PortesMenuFidele.parametres,
         ),
       ];
     }
@@ -654,12 +674,12 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
     return GroupeMenuEsc(
       titre: 'Assistant',
       entrees: [
-        _entree(
-          'message-circle-question',
-          'Assistant',
-          null,
-          () => _ouvrir(const AssistantFideleScreen()),
-        ),
+        _entree('message-circle-question', 'Assistant', null, () {
+          context.read<PreferencesLocales?>()?.enregistrerRecentMenuFidele(
+            PortesMenuFidele.assistant,
+          );
+          _ouvrir(const AssistantFideleScreen());
+        }),
       ],
     );
   }
@@ -814,12 +834,15 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
             titre: 'Écrans et actions',
             entrees: [
               for (final ecran in ecrans)
-                _entree(
-                  ecran.icone,
-                  ecran.titre,
-                  null,
-                  () => _ouvrir(ecran.ecran()),
-                ),
+                _entree(ecran.icone, ecran.titre, null, () {
+                  final porte = ecran.porteMenuFidele;
+                  if (porte != null) {
+                    context
+                        .read<PreferencesLocales?>()
+                        ?.enregistrerRecentMenuFidele(porte);
+                  }
+                  _ouvrir(ecran.ecran());
+                }),
             ],
           ),
         if (_assistantVisible) _groupeAssistant(),

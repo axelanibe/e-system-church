@@ -42,10 +42,9 @@ class _PrieresScreenState extends State<PrieresScreen> {
     _demandesFuture = api.getDemandesPriere();
     _messagesFuture = api.getMessagesInternes();
     _membresFuture = api.getMembers();
-    _heuresLibresFuture = api
-        .getChainePriere()
-        .then((jour) => jour.creneaux.where((c) => c.estLibre).length)
-        .catchError((_) => 0);
+    _heuresLibresFuture = api.getChainePriere().then(
+      (jour) => jour.creneaux.where((c) => c.estLibre).length,
+    );
   }
 
   @override
@@ -59,10 +58,9 @@ class _PrieresScreenState extends State<PrieresScreen> {
     setState(() {
       _demandesFuture = api.getDemandesPriere();
       _messagesFuture = api.getMessagesInternes();
-      _heuresLibresFuture = api
-          .getChainePriere()
-          .then((jour) => jour.creneaux.where((c) => c.estLibre).length)
-          .catchError((_) => 0);
+      _heuresLibresFuture = api.getChainePriere().then(
+        (jour) => jour.creneaux.where((c) => c.estLibre).length,
+      );
     });
   }
 
@@ -354,8 +352,19 @@ class _PrieresScreenState extends State<PrieresScreen> {
                       '${toutes.where((d) => d.statut == 'en_cours').length}',
                       'En cours',
                     ),
-                    ('${heuresSnap.data ?? 0}', 'Heures libres'),
+                    (
+                      '${heuresSnap.hasError ? '—' : (heuresSnap.data ?? 0)}',
+                      'Heures libres',
+                    ),
                   ]),
+                  if (heuresSnap.hasError) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Heures libres indisponibles. '
+                      '${messageErreurSimple(heuresSnap.error!)}',
+                      style: const TextStyle(color: PaletteEsc.texteSecondaire),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   if (peutGerer) const _QuiGereC('Responsable de culte'),
                   RechercheMaquette(
@@ -430,9 +439,10 @@ class _PrieresScreenState extends State<PrieresScreen> {
                                 formatDate(items[i].createdAt),
                               if (items[i].confidentiel) 'Confidentiel',
                             ].join(' · '),
-                            valeur: items[i].statut == 'nouvelle'
-                                ? null
-                                : _demandeLabel(items[i].statut),
+                            valeur:
+                                items[i].statut == 'nouvelle'
+                                    ? null
+                                    : _demandeLabel(items[i].statut),
                             separateur: i < items.length - 1,
                             onTap: () => _detailDemande(items[i], peutGerer),
                             fin:

@@ -217,6 +217,7 @@ void main() {
         church: Church(
           id: 'e1',
           code: 'ESC-TEST',
+          codeFidele: 'ESC-F-TEST',
           name: 'Église Test',
           status: 'active',
         ),
@@ -233,7 +234,9 @@ void main() {
       expect(find.text('Marie Kouassi'), findsOneWidget);
       expect(find.text('ID · ESC-M-0001'), findsOneWidget);
       expect(find.text('Église Test'), findsOneWidget);
-      expect(find.text('Code église · ESC-TEST'), findsOneWidget);
+      // Code fidèle affiché, jamais le code de tutelle (E-01).
+      expect(find.text('Code fidèle · ESC-F-TEST'), findsOneWidget);
+      expect(find.textContaining('ESC-TEST'), findsNothing);
       expect(find.text('Église mère'), findsOneWidget);
       expect(find.text('Membre'), findsWidgets);
       expect(find.text('QR'), findsOneWidget);
@@ -301,7 +304,7 @@ void main() {
       // Lot 1 : groupes Gouvernance, Vie de l’église,
       // Mon espace, Bible dans les onglets.
       expect(find.text('Menu'), findsOneWidget);
-      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Gouvernance'), findsOneWidget);
       expect(find.text('Bible'), findsNothing);
       expect(find.text('Se déconnecter'), findsNothing);

@@ -126,18 +126,21 @@ void main() {
   testWidgets('enseignements 390, stockage, aucun pack prix', (tester) async {
     final api = await _api(tester);
     await _pomper(tester, const EnseignementsAudioScreen(), api);
-    expect(find.text('Stockage partagé'), findsOneWidget);
-    expect(find.text('Augmenter'), findsOneWidget);
-    expect(find.text('Nouvel enseignement'), findsOneWidget);
+    expect(find.text('Stockage partagé'), findsNothing);
+    expect(find.text('Nouvel enseignement'), findsNothing);
+    expect(find.byTooltip('Nouvel enseignement'), findsOneWidget);
     expect(find.textContaining('Pack'), findsNothing);
     expect(find.textContaining('FCFA'), findsNothing);
-    expect(find.byTooltip('Écouter'), findsOneWidget);
-    expect(find.byTooltip('Télécharger'), findsOneWidget);
-    expect(find.byTooltip('Signaler'), findsOneWidget);
+    expect(find.byTooltip('Télécharger'), findsNothing);
+    expect(find.byTooltip('Signaler'), findsNothing);
     await expectLater(
       find.byType(EnseignementsAudioScreen),
       matchesGoldenFile('goldens/enseignements_maquette_390.png'),
     );
+    await tester.tap(find.byTooltip('Plus d’actions').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Télécharger'), findsOneWidget);
+    expect(find.text('Signaler'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

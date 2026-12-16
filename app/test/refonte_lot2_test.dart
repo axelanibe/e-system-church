@@ -147,13 +147,13 @@ void main() {
       _EtatFaux(api, eglise: _mere),
     );
 
-    expect(find.text(_mere.name), findsNWidgets(2));
+    expect(find.text(_mere.name), findsOneWidget);
     // Recherche globale au Menu seulement, entête accueil sans recherche.
     expect(find.text('Rechercher'), findsNothing);
     expect(find.text('PROCHAIN CULTE'), findsOneWidget);
     expect(find.text('Chiffres de mon église'), findsNothing);
     expect(find.byType(ChiffresEsc), findsNothing);
-    expect(find.text('Actions'), findsOneWidget);
+    expect(find.text('Actions'), findsNothing);
     for (final action in ['Nouveau membre', 'Publier', 'Radar', 'Actes']) {
       expect(find.text(action), findsOneWidget, reason: action);
     }
@@ -173,7 +173,7 @@ void main() {
       _EtatFaux(api, eglise: _annexe),
     );
 
-    expect(find.text('Annexe Exemple'), findsNWidgets(2));
+    expect(find.text('Annexe Exemple'), findsOneWidget);
     expect(find.text('Mon église mère'), findsNothing);
     expect(find.text('PROCHAIN CULTE'), findsOneWidget);
     expect(find.text('Rapports'), findsNothing);
@@ -201,7 +201,7 @@ void main() {
 
     expect(find.textContaining('Bonjour'), findsOneWidget);
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+    expect(find.text('Prochain culte'), findsOneWidget);
     expect(find.text('Verset du jour'), findsOneWidget);
     for (final action in ['Cotisation']) {
       await tester.scrollUntilVisible(

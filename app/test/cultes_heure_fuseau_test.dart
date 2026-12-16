@@ -106,7 +106,7 @@ void main() {
       final jour = DateTime.now().toUtc().add(const Duration(days: 1));
       api.definirCultes([_culteServeurUtc(jour)]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Culte du dimanche EXEMPLE'), findsOneWidget);
       expect(find.text('14 h 00'), findsOneWidget);
       expect(find.text('9 h 00'), findsNothing);
@@ -127,11 +127,12 @@ void main() {
       api.definirCultes([_culteServeurUtc(jour)]);
       await _pomper(tester, const CultesScreen(), api, admin: true);
       expect(find.text('Cultes'), findsWidgets);
-      for (final libelle in ['Culte', 'Présences', 'Visiteurs']) {
+      expect(find.text('Culte'), findsWidgets);
+      for (final libelle in ['Présences', 'Visiteurs']) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
       }
       expect(find.text('PROCHAIN CULTE'), findsOneWidget);
-      expect(find.text('Programme'), findsOneWidget);
+      expect(find.text('Programme'), findsNothing);
       // Carte et programme, même culte en double voulu.
       expect(find.text('Culte du dimanche EXEMPLE'), findsNWidgets(2));
       expect(find.textContaining('14:00'), findsNWidgets(2));

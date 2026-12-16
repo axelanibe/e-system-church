@@ -13,12 +13,11 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/tokens.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
-import '../widgets/vitrine_esc.dart';
 import 'biens_screen.dart';
 import 'inventaire_equipement_screen.dart';
 
@@ -49,11 +48,18 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
   late Future<List<MaintenancePatrimoine>> _maintenanceFuture;
   late Future<List<Depense>> _depensesFuture;
 
-  // L'onglet actif est-il vide ? Sert à masquer le FAB quand l'état
-  // vide affiche déjà le bouton de création (motif Serviteurs : un
-  // seul bouton, pas deux).
-  bool _biensVides = false;
-  bool _maintenanceVides = false;
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String? _categorie;
+  String? _assurance;
+  String? _typeMaintenance;
+  String? _periode;
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -303,154 +309,351 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
     }
   }
 
-  Widget _biensTab() {
-    final state = context.watch<AppState>();
-    return FutureBuilder<List<BienPatrimoine>>(
-      future: _biensFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry: _refresh,
-          );
-        }
-        final items = snapshot.data!;
-        if (items.isEmpty != _biensVides) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _biensVides != items.isEmpty) {
-              setState(() => _biensVides = items.isEmpty);
-            }
-          });
-        }
-        if (items.isEmpty) {
-          return EmptyState(
-            icon: Icons.domain_outlined,
-            // État vide de la maquette, écran 8.
-            message: 'Aucun bien.',
-            actionLabel: 'Ajouter un bien',
-            onAction: _createBien,
-          );
-        }
-        return ListeAvecFab(
-          child: RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final b = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.domain_outlined),
+  bool _correspond(String texte) =>
+      _requete.isEmpty ||
+      normaliserSansAccentsMaquette(
+        texte,
+      ).contains(normaliserSansAccentsMaquette(_requete));
+
+  void _detailBien(BienPatrimoine b) {
+    final state = context.read<AppState>();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    b.nom,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
                   ),
-                  title: Text(b.nom, style: const TextStyle(fontSize: 13.5)),
-                  subtitle: Text(
-                    '${b.categorieLabel}'
-                    '${b.valeurFcfa != null ? ' · ${formatMontant(b.valeurFcfa!, state.devise)}' : ''}'
-                    '${b.codeInventaire != null ? ' · ${b.codeInventaire}' : ''}'
-                    '${b.assurance != null ? ' · ${b.assurance}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      LigneMaquette(
+                        icone: 'tag',
+                        titre: 'Catégorie',
+                        sousTitre: b.categorieLabel,
+                      ),
+                      if (b.valeurFcfa != null)
+                        LigneMaquette(
+                          icone: 'coins',
+                          titre: 'Valeur',
+                          sousTitre: formatMontant(b.valeurFcfa!, state.devise),
+                        ),
+                      if ((b.codeInventaire ?? '').isNotEmpty)
+                        LigneMaquette(
+                          icone: 'qr-code',
+                          titre: 'Code d’inventaire',
+                          sousTitre: b.codeInventaire,
+                        ),
+                      if ((b.assurance ?? '').isNotEmpty)
+                        LigneMaquette(
+                          icone: 'shield',
+                          titre: 'Assurance',
+                          sousTitre: b.assurance,
+                        ),
+                      const LigneMaquette(
+                        icone: 'user-check',
+                        titre: 'Qui gère',
+                        sousTitre: 'Admin d’église',
+                        separateur: false,
+                      ),
+                    ],
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Supprimer',
-                    onPressed: () => _supprimerBien(b),
-                  ),
-                );
-              },
+                ],
+              ),
             ),
           ),
-        );
-      },
     );
   }
 
-  Widget _maintenanceTab(Map<String, String> biensNoms) {
+  Widget _biensTab(List<BienPatrimoine> tous) {
     final state = context.watch<AppState>();
-    return FutureBuilder<List<MaintenancePatrimoine>>(
-      future: _maintenanceFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry: _refresh,
-          );
-        }
-        final items = snapshot.data!;
-        if (items.isEmpty != _maintenanceVides) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _maintenanceVides != items.isEmpty) {
-              setState(() => _maintenanceVides = items.isEmpty);
-            }
-          });
-        }
-        if (items.isEmpty) {
-          return EmptyState(
-            icon: Icons.build_outlined,
-            // État vide de la maquette, écran 8.
-            message: 'Aucune maintenance.',
-            actionLabel: 'Enregistrer une maintenance',
-            onAction: () async {
-              try {
-                final biens = await _biensFuture;
-                final depenses = await _depensesFuture;
-                if (mounted) await _createMaintenance(biens, depenses);
-              } catch (e) {
-                if (context.mounted) showApiError(context, e);
-              }
-            },
-          );
-        }
-        return ListeAvecFab(
-          child: RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final m = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.build_outlined),
-                  ),
-                  title: Text(
-                    biensNoms[m.bienId] ?? 'Bien',
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                  subtitle: Text(
-                    '${m.dateMaintenance != null ? '${afficherDate(m.dateMaintenance)} · ' : ''}'
-                    '${m.description}'
-                    '${m.coutFcfa != null ? ' · ${formatMontant(m.coutFcfa!, state.devise)}' : ''}'
-                    '${m.realisePar != null ? ' · ${m.realisePar}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _enregistrer() async {
-    _refresh();
-    try {
-      await _biensFuture;
-      await _maintenanceFuture;
-      if (mounted) showSuccess(context, 'Patrimoine enregistré.');
-    } catch (e) {
-      if (mounted) showApiError(context, e);
+    final categories = <String>[];
+    final assurances = <String>[];
+    for (final b in tous) {
+      if (!categories.contains(b.categorie)) categories.add(b.categorie);
+      final a = (b.assurance ?? '').trim();
+      if (a.isNotEmpty && !assurances.contains(a)) assurances.add(a);
     }
+    final items =
+        tous.where((b) {
+          if (_categorie != null && b.categorie != _categorie) return false;
+          if (_assurance != null && (b.assurance ?? '') != _assurance) {
+            return false;
+          }
+          return _correspond(
+            '${b.nom} ${b.categorieLabel} ${b.codeInventaire ?? ''} ${b.assurance ?? ''}',
+          );
+        }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RechercheMaquette(
+          controller: _recherche,
+          hint: 'Rechercher',
+          libelleAccessible: 'Rechercher un bien',
+          onChanged: (v) => setState(() => _requete = v.trim()),
+        ),
+        const SizedBox(height: 8),
+        PaireFiltresDeroulantsMaquette<String?, String?>(
+          premier: DescripteurFiltreMaquette<String?>(
+            libelle: 'Catégorie',
+            hintRecherche: 'Rechercher une catégorie',
+            valeur: _categorie,
+            valeurParDefaut: null,
+            options: [
+              const OptionFiltreMaquette<String?>(
+                valeur: null,
+                libelle: 'Toutes',
+              ),
+              for (final c in categories)
+                OptionFiltreMaquette<String?>(
+                  valeur: c,
+                  libelle: BienPatrimoine.labelForCategorie(c),
+                ),
+            ],
+            onChanged: (v) => setState(() => _categorie = v),
+          ),
+          second: DescripteurFiltreMaquette<String?>(
+            libelle: 'Assurance',
+            hintRecherche: 'Rechercher une assurance',
+            valeur: _assurance,
+            valeurParDefaut: null,
+            options: [
+              const OptionFiltreMaquette<String?>(
+                valeur: null,
+                libelle: 'Toutes',
+              ),
+              for (final a in assurances)
+                OptionFiltreMaquette<String?>(valeur: a, libelle: a),
+            ],
+            onChanged: (v) => setState(() => _assurance = v),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (items.isEmpty)
+          const EtatVideMaquette(message: 'Aucun bien.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < items.length; i++)
+                LigneMaquette(
+                  icone: 'building-2',
+                  titre: items[i].nom,
+                  sousTitre: [
+                    items[i].categorieLabel,
+                    if ((items[i].codeInventaire ?? '').isNotEmpty)
+                      items[i].codeInventaire!,
+                  ].join(' · '),
+                  valeur:
+                      items[i].valeurFcfa == null
+                          ? null
+                          : formatMontant(items[i].valeurFcfa!, state.devise),
+                  separateur: i < items.length - 1,
+                  onTap: () => _detailBien(items[i]),
+                  fin: _TroisPointsC(
+                    actions: const [
+                      ('detail', 'Détail'),
+                      ('supprimer', 'Supprimer'),
+                    ],
+                    onChoix: (choix) {
+                      if (choix == 'supprimer') _supprimerBien(items[i]);
+                      if (choix == 'detail') _detailBien(items[i]);
+                    },
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
   }
 
-  Future<void> _imprimer() async {
+  void _detailMaintenance(MaintenancePatrimoine m, String nomBien) {
+    final state = context.read<AppState>();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    nomBien,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      LigneMaquette(
+                        icone: 'settings',
+                        titre: 'Type',
+                        sousTitre: m.description,
+                      ),
+                      if (m.dateMaintenance != null)
+                        LigneMaquette(
+                          icone: 'calendar-days',
+                          titre: 'Date',
+                          sousTitre: afficherDate(m.dateMaintenance),
+                        ),
+                      if (m.coutFcfa != null)
+                        LigneMaquette(
+                          icone: 'coins',
+                          titre: 'Coût',
+                          sousTitre: formatMontant(m.coutFcfa!, state.devise),
+                        ),
+                      LigneMaquette(
+                        icone: 'user-check',
+                        titre: 'Qui gère',
+                        sousTitre:
+                            (m.realisePar ?? '').isNotEmpty
+                                ? m.realisePar!
+                                : 'Admin d’église',
+                        separateur: false,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  Widget _maintenanceTab(
+    List<MaintenancePatrimoine> toutes,
+    Map<String, String> biensNoms,
+  ) {
+    final state = context.watch<AppState>();
+    final types = <String>[];
+    for (final m in toutes) {
+      if (!types.contains(m.description)) types.add(m.description);
+    }
+    final maintenant = DateTime.now();
+    final items =
+        toutes.where((m) {
+          if (_typeMaintenance != null && m.description != _typeMaintenance) {
+            return false;
+          }
+          if (_periode != null) {
+            final date = DateTime.tryParse(m.dateMaintenance ?? '');
+            if (date == null) return false;
+            if (_periode == 'mois' &&
+                (date.month != maintenant.month ||
+                    date.year != maintenant.year)) {
+              return false;
+            }
+            if (_periode == 'annee' && date.year != maintenant.year) {
+              return false;
+            }
+          }
+          return _correspond(
+            '${biensNoms[m.bienId] ?? ''} ${m.description} ${m.realisePar ?? ''}',
+          );
+        }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RechercheMaquette(
+          controller: _recherche,
+          hint: 'Rechercher',
+          libelleAccessible: 'Rechercher une maintenance',
+          onChanged: (v) => setState(() => _requete = v.trim()),
+        ),
+        const SizedBox(height: 8),
+        PaireFiltresDeroulantsMaquette<String?, String?>(
+          premier: DescripteurFiltreMaquette<String?>(
+            libelle: 'Type',
+            hintRecherche: 'Rechercher un type',
+            valeur: _typeMaintenance,
+            valeurParDefaut: null,
+            options: [
+              const OptionFiltreMaquette<String?>(
+                valeur: null,
+                libelle: 'Tous',
+              ),
+              for (final t in types)
+                OptionFiltreMaquette<String?>(valeur: t, libelle: t),
+            ],
+            onChanged: (v) => setState(() => _typeMaintenance = v),
+          ),
+          second: DescripteurFiltreMaquette<String?>(
+            libelle: 'Période',
+            hintRecherche: 'Rechercher une période',
+            valeur: _periode,
+            valeurParDefaut: null,
+            options: const [
+              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Toutes'),
+              OptionFiltreMaquette<String?>(valeur: 'mois', libelle: 'Ce mois'),
+              OptionFiltreMaquette<String?>(
+                valeur: 'annee',
+                libelle: 'Cette année',
+              ),
+            ],
+            onChanged: (v) => setState(() => _periode = v),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (items.isEmpty)
+          const EtatVideMaquette(message: 'Aucune maintenance.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < items.length; i++)
+                LigneMaquette(
+                  icone: 'settings',
+                  titre: biensNoms[items[i].bienId] ?? 'Bien',
+                  sousTitre: [
+                    if (items[i].dateMaintenance != null)
+                      afficherDate(items[i].dateMaintenance),
+                    items[i].description,
+                  ].join(' · '),
+                  valeur:
+                      items[i].coutFcfa == null
+                          ? null
+                          : formatMontant(items[i].coutFcfa!, state.devise),
+                  separateur: i < items.length - 1,
+                  onTap:
+                      () => _detailMaintenance(
+                        items[i],
+                        biensNoms[items[i].bienId] ?? 'Bien',
+                      ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _partager() async {
     try {
       final biens = await _biensFuture;
       final maintenances = await _maintenanceFuture;
@@ -475,155 +678,270 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
     }
   }
 
+  Future<void> _ajouter() async {
+    try {
+      if (_tab == 0) {
+        await _createBien();
+      } else {
+        final biens = await _biensFuture;
+        final depenses = await _depensesFuture;
+        if (mounted) await _createMaintenance(biens, depenses);
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
+    final state = context.watch<AppState>();
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
-      child: DefaultTabController(
-        length: 2,
-        child: Scaffold(
-          appBar: AppBarMaquette(
-            automaticallyImplyLeading: false,
-            leadingWidth: 76,
-            leading: const RetourMotMaquette(),
-            title: Text(
-              'Patrimoine',
-              style: MaquetteTokens.texte(taille: 18, poids: FontWeight.w700),
+      child: Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        appBar: AppBarMaquette(
+          automaticallyImplyLeading: false,
+          leadingWidth: 76,
+          leading: const RetourMotMaquette(),
+          title: Text(
+            'Patrimoine',
+            style: MaquetteTokens.texte(taille: 18, poids: FontWeight.w700),
+          ),
+          actions: [
+            BoutonCreationPlus(
+              tooltip:
+                  _tab == 0 ? 'Ajouter un bien' : 'Enregistrer une maintenance',
+              onPressed: _ajouter,
             ),
-            bottom: TabBar(
-              labelStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.bold,
+            const SizedBox(width: 6),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: _TroisPointsC(
+                actions: const [('partager', 'Partager')],
+                onChoix: (choix) {
+                  if (choix == 'partager') _partager();
+                },
               ),
-              unselectedLabelStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-              ),
-              onTap: (i) => setState(() => _tab = i),
-              tabs: const [Tab(text: 'Biens'), Tab(text: 'Maintenance')],
             ),
-
-            actions: [
-              if (!(((_tab == 0 && _biensVides) ||
-                  (_tab == 1 && _maintenanceVides))))
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: BoutonCreationPlus(
-                    tooltip:
-                        _tab == 0
-                            ? 'Ajouter un bien'
-                            : 'Enregistrer une maintenance',
-                    onPressed: () async {
-                      try {
-                        if (_tab == 0) {
-                          await _createBien();
-                        } else {
-                          final biens = await _biensFuture;
-                          final depenses = await _depensesFuture;
-                          if (mounted) {
-                            await _createMaintenance(biens, depenses);
-                          }
-                        }
-                      } catch (e) {
-                        if (context.mounted) showApiError(context, e);
-                      }
-                    },
-                  ),
-                ),
-              const SizedBox(width: 6),
-              BoutonRondGris(
-                icone: 'save',
-                tooltip: 'Enregistrer',
-                onPressed: _enregistrer,
-              ),
-              const SizedBox(width: 6),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Semantics(
-                  button: true,
-                  label: 'Imprimer',
-                  child: Material(
-                    color: MaquetteTokens.bleu,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: _imprimer,
-                      child: const SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: IconeLucide(
-                            nom: 'printer',
-                            taille: 21,
-                            couleur: MaquetteTokens.blanc,
+          ],
+        ),
+        body: FutureBuilder<List<BienPatrimoine>>(
+          future: _biensFuture,
+          builder: (context, biensSnap) {
+            if (biensSnap.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (biensSnap.hasError) {
+              return AppError(
+                message: biensSnap.error.toString(),
+                onRetry: _refresh,
+              );
+            }
+            return FutureBuilder<List<MaintenancePatrimoine>>(
+              future: _maintenanceFuture,
+              builder: (context, maintSnap) {
+                if (maintSnap.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
+                }
+                if (maintSnap.hasError) {
+                  return AppError(
+                    message: maintSnap.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final biens = biensSnap.data!;
+                final maintenances = maintSnap.data!;
+                final valeur = biens.fold<int>(
+                  0,
+                  (somme, b) => somme + (b.valeurFcfa ?? 0),
+                );
+                final noms = {for (final b in biens) b.id: b.nom};
+                return RefreshIndicator(
+                  color: PaletteEsc.bleu,
+                  onRefresh: () async => _refresh(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    children: [
+                      _ChiffresC([
+                        ('${biens.length}', 'Biens'),
+                        (formatMontant(valeur, state.devise), 'Valeur'),
+                        ('${maintenances.length}', 'Maintenance'),
+                      ]),
+                      const SizedBox(height: 12),
+                      const _QuiGereC('Admin d’église'),
+                      ListeMaquette(
+                        enfants: [
+                          LigneMaquette(
+                            icone: 'hard-drive',
+                            titre: 'Équipement',
+                            onTap:
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder:
+                                        (_) =>
+                                            const InventaireEquipementScreen(),
+                                  ),
+                                ),
                           ),
-                        ),
+                          LigneMaquette(
+                            icone: 'building-2',
+                            titre: 'Salles et réservations',
+                            separateur: false,
+                            onTap:
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const BiensScreen(),
+                                  ),
+                                ),
+                          ),
+                        ],
+                      ),
+                      SegmentsMaquette(
+                        libelles: const ['Biens', 'Maintenance'],
+                        index: _tab,
+                        onChanged:
+                            (i) => setState(() {
+                              _tab = i;
+                              _requete = '';
+                              _recherche.clear();
+                            }),
+                      ),
+                      const SizedBox(height: 12),
+                      if (_tab == 0)
+                        _biensTab(biens)
+                      else
+                        _maintenanceTab(maintenances, noms),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
+/// chiffre d'abord, libellé court dessous. Aide locale, aucun
+/// composant partagé créé sans accord.
+class _ChiffresC extends StatelessWidget {
+  const _ChiffresC(this.entrees);
+
+  final List<(String, String)> entrees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < entrees.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$1,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.bleu,
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: LignePlateEsc(
-                  icone: 'building-2',
-                  titre: 'Équipement',
-                  separateur: true,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const InventaireEquipementScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: LignePlateEsc(
-                  icone: 'building-2',
-                  titre: 'Salles et réservations',
-                  separateur: false,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const BiensScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Expanded(
-                child: FutureBuilder<List<BienPatrimoine>>(
-                  future: _biensFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const AppLoading();
-                    }
-                    if (snapshot.hasError) {
-                      return AppError(
-                        message: snapshot.error.toString(),
-                        onRetry: _refresh,
-                      );
-                    }
-                    final noms = {for (final b in snapshot.data!) b.id: b.nom};
-                    return TabBarView(
-                      children: [_biensTab(), _maintenanceTab(noms)],
-                    );
-                  },
-                ),
-              ),
-            ],
+        ],
+      ],
+    );
+  }
+}
+
+/// Trois points du groupe C. Surplus d'actions seulement,
+/// action principale visible hors du menu.
+class _TroisPointsC extends StatelessWidget {
+  const _TroisPointsC({required this.actions, required this.onChoix});
+
+  final List<(String, String)> actions;
+  final ValueChanged<String> onChoix;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Plus d’actions',
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        child: const Center(
+          child: IconeLucide(
+            nom: 'more-horizontal',
+            taille: 22,
+            couleur: PaletteEsc.texte,
           ),
         ),
       ),
+      onSelected: onChoix,
+      itemBuilder:
+          (context) => [
+            for (final action in actions)
+              PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
+          ],
+    );
+  }
+}
+
+/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
+/// aucun nom inventé.
+class _QuiGereC extends StatelessWidget {
+  const _QuiGereC(this.sousTitre);
+
+  final String sousTitre;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListeMaquette(
+      bas: 12,
+      enfants: [
+        LigneMaquette(
+          icone: 'user-check',
+          titre: 'Qui gère',
+          sousTitre: sousTitre,
+          separateur: false,
+        ),
+      ],
     );
   }
 }

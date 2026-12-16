@@ -54,7 +54,7 @@ class DescripteurFiltreMaquette<T> {
     for (final option in options) {
       if (option.valeur == valeurParDefaut) return court(option.libelle);
     }
-    return options.isEmpty ? '' : court(options.first.libelle);
+    return '';
   }
 }
 

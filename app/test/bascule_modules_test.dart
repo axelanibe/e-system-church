@@ -113,7 +113,7 @@ void main() {
     }
     expect(find.text('Gouvernance'), findsOneWidget);
     expect(find.text('Mes annexes'), findsOneWidget);
-    expect(find.text('Mon église'), findsNothing);
+    expect(find.text('Mon église'), findsOneWidget);
     // Départements ne vit pas dans le Menu, il vit dans Membres.
     expect(find.text('Départements'), findsNothing);
     await tester.tap(_onglet('Membres'));

@@ -39,13 +39,14 @@ class CarteMembreVisuelle extends StatelessWidget {
   /// affiché seulement quand le serveur le renvoie.
   final String? statutCotisation;
 
-  /// Ligne statut vivante, par exemple statut membre et cotisation.
-  /// Page Carte fidèle seulement, jamais à l'impression par défaut.
+  /// Ligne statut vivante du membre, page Carte fidèle seulement.
+  /// Jamais à l'impression ni sur la fiche par défaut.
   final String? ligneStatut;
 
   /// Recto fidèle paysage bleu profond, maquette point 86.
+  /// Sans ce drapeau, une ligne statut non vide choisit le
+  /// recto paysage vivant, même bleu profond.
   final bool fidele;
-
   const CarteMembreVisuelle({
     super.key,
     required this.member,
@@ -74,10 +75,22 @@ class CarteMembreVisuelle extends StatelessWidget {
     // la ligne « Annexe » s'affiche alors, sans migration.
     final estAnnexe = eglise?.parentChurchId != null;
     if (fidele) {
-      return _rectoFidele(context, nomEglise, eglise?.commune ?? eglise?.city);
+      // Même recto bleu profond point 86, deux clés gardées :
+      // carte-recto-fidele dedans, bleu profond dehors.
+      return KeyedSubtree(
+        key: const Key('carte-recto-bleu-profond'),
+        child: _rectoFidele(
+          context,
+          nomEglise,
+          eglise?.commune ?? eglise?.city,
+        ),
+      );
     }
     if (vertical) {
       return _passVertical(context, nomEglise, eglise?.codeFidele);
+    }
+    if ((ligneStatut ?? '').isNotEmpty) {
+      return _rectoPaysageVivant(context, nomEglise, estAnnexe);
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -209,6 +222,21 @@ class CarteMembreVisuelle extends StatelessWidget {
                         fontSize: 12.5,
                       ),
                     ),
+                  Text(
+                    'Fonction : ${member.fonctionAffichee}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: PaletteEsc.texteSecondaire,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  if (statutCotisation != null)
+                    Text(
+                      'Cotisation : $statutCotisation',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                      ),
+                    ),
                   if (member.createdAt != null)
                     Text(
                       'Membre depuis : ${formatDate(member.createdAt)}',
@@ -283,6 +311,225 @@ class CarteMembreVisuelle extends StatelessWidget {
               ),
             ),
             Container(height: 1, color: PaletteEsc.bordure),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Recto paysage vivant, point 86. Bleu profond contraste fort,
+  /// logo, église, photo, nom, matricule, fonction, statut,
+  /// cotisation réelle si le serveur la renvoie, QR noir sur blanc.
+  Widget _rectoPaysageVivant(
+    BuildContext context,
+    String? nomEglise,
+    bool estAnnexe,
+  ) {
+    final church = context.read<AppState>().church;
+    const blancDoux = Color(0xFFD6E4F8);
+    return Container(
+      key: const Key('carte-recto-bleu-profond'),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [bleuProfond, bleuProfondClair],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: bleuProfond.withValues(alpha: 0.32),
+            blurRadius: 36,
+            offset: const Offset(0, 18),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Image.asset(
+                    'assets/logo-e-system-pro-transparent.png',
+                    fit: BoxFit.contain,
+                    errorBuilder:
+                        (context, error, trace) => const Center(
+                          child: Text(
+                            'ESC',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: bleuProfond,
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          nomEglise ?? 'e-System Church',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: PaletteEsc.blanc,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'Carte de membre',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: blancDoux,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: PaletteEsc.blanc, width: 2.5),
+                    color: PaletteEsc.blanc.withValues(alpha: 0.16),
+                    image:
+                        member.photoUrl != null
+                            ? DecorationImage(
+                              image: NetworkImage(member.photoUrl!),
+                              fit: BoxFit.cover,
+                            )
+                            : null,
+                  ),
+                  alignment: Alignment.center,
+                  child:
+                      member.photoUrl == null
+                          ? Text(
+                            _initiales(member.fullName),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 21,
+                              color: PaletteEsc.blanc,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                          : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          member.fullName,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            color: PaletteEsc.blanc,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 19,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${member.matricule}'
+                        '${church?.isMere == true ? ' · Église mère' : ''}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          color: blancDoux,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (nomEglise != null) _lignePass(context, 'Église', nomEglise),
+            if (estAnnexe && nomEglise != null)
+              _lignePass(context, 'Annexe', '$nomEglise · ${church!.code}'),
+            _lignePass(context, 'Fonction', member.fonctionAffichee),
+            _lignePass(context, 'Statut', ligneStatut!),
+            if (statutCotisation != null)
+              _lignePass(context, 'Cotisation', statutCotisation!),
+            if (member.createdAt != null)
+              _lignePass(
+                context,
+                'Membre depuis',
+                formatDate(member.createdAt),
+              ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: QrImageView(
+                    data: qrData,
+                    version: QrVersions.auto,
+                    size: 104,
+                    backgroundColor: PaletteEsc.blanc,
+                    eyeStyle: const QrEyeStyle(
+                      eyeShape: QrEyeShape.square,
+                      color: PaletteEsc.texte,
+                    ),
+                    dataModuleStyle: const QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    'Code de vérification\n$qrData',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      color: PaletteEsc.blanc,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -496,6 +743,8 @@ class CarteMembreVisuelle extends StatelessWidget {
                   enRetard ? 'Cotisation en retard' : 'Cotisation à jour',
                   enRetard ? const Color(0xFFF59E0B) : const Color(0xFF22C55E),
                 ),
+              if ((ligneStatut ?? '').isNotEmpty)
+                pastille(ligneStatut!, PaletteEsc.blanc),
               pastille('Valide hors ligne', PaletteEsc.blanc),
             ],
           ),
@@ -650,16 +899,21 @@ class CarteMembreVisuelle extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (church != null && church.code.isNotEmpty)
+              _lignePass(context, 'Code église', church.code),
             if (codeEglise != null && codeEglise.isNotEmpty)
               _lignePass(context, 'Code fidèle', codeEglise),
+            _lignePass(context, 'Fonction', member.fonctionAffichee),
+            if ((ligneStatut ?? '').isNotEmpty)
+              _lignePass(context, 'Statut', ligneStatut!),
+            if (statutCotisation != null)
+              _lignePass(context, 'Cotisation', statutCotisation!),
             if (member.createdAt != null)
               _lignePass(
                 context,
                 'Membre depuis',
                 formatDate(member.createdAt),
               ),
-            if ((ligneStatut ?? '').isNotEmpty)
-              _lignePass(context, 'Statut', ligneStatut!),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),

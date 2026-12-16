@@ -20,7 +20,9 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// le fidèle paie par Wave, Orange Money ou MTN sur le numéro de son
 /// église, la cotisation apparaît ici une fois confirmée par la
 /// structure. Aucun paiement n'est créé depuis cet écran (la création
-/// de contribution reste admin et trésorier).
+/// de contribution reste admin et trésorier). Montant, périodicité,
+/// statut, payé, reste et échéance réels de GET /moi/cotisation,
+/// affichés seulement quand la cotisation est configurée et active.
 class CotisationsScreen extends StatefulWidget {
   const CotisationsScreen({super.key});
 
@@ -30,7 +32,7 @@ class CotisationsScreen extends StatefulWidget {
 
 class _CotisationsScreenState extends State<CotisationsScreen> {
   late Future<List<Contribution>> _future;
-  late Future<MaCotisation?> _cotisationFuture;
+  late Future<MaCotisation> _cotisationFuture;
   final _recherche = TextEditingController();
   String _filtre = 'toutes';
 
@@ -38,12 +40,9 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getMesContributions();
-    _cotisationFuture = context
-        .read<AppState>()
-        .api
-        .getMaCotisation()
-        .then<MaCotisation?>((c) => c)
-        .catchError((_) => null);
+    // Erreur gardée telle quelle : un échec de lecture ne doit pas
+    // ressembler à une cotisation non configurée (diagnostic 16/12).
+    _cotisationFuture = context.read<AppState>().api.getMaCotisation();
   }
 
   @override
@@ -54,12 +53,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
 
   void _refresh() => setState(() {
     _future = context.read<AppState>().api.getMesContributions();
-    _cotisationFuture = context
-        .read<AppState>()
-        .api
-        .getMaCotisation()
-        .then<MaCotisation?>((c) => c)
-        .catchError((_) => null);
+    _cotisationFuture = context.read<AppState>().api.getMaCotisation();
   });
 
   Future<void> _payer() async {
@@ -202,15 +196,35 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                           ],
                         ),
                       ),
-                      FutureBuilder<MaCotisation?>(
+                      const SizedBox(height: 16),
+                      FutureBuilder<MaCotisation>(
                         future: _cotisationFuture,
                         builder: (context, cotisationSnapshot) {
+                          if (cotisationSnapshot.hasError) {
+                            return LignePlateEsc(
+                              icone: 'wallet',
+                              titre: 'Cotisation indisponible',
+                              sousTitre: 'Toucher pour réessayer',
+                              separateur: false,
+                              onTap: _refresh,
+                            );
+                          }
                           final cotisation = cotisationSnapshot.data;
-                          if (cotisation == null ||
-                              !cotisation.configuree ||
+                          if (cotisation == null) {
+                            return const SizedBox.shrink();
+                          }
+                          // Config absente ou inactive dans mon église :
+                          // état vide court de la maquette, jamais un
+                          // montant inventé ni une section disparue.
+                          if (!cotisation.configuree ||
                               !cotisation.actif ||
                               cotisation.montantFcfa == null) {
-                            return const SizedBox.shrink();
+                            return const LignePlateEsc(
+                              icone: 'wallet',
+                              titre: 'Ma cotisation',
+                              sousTitre: 'Non configurée',
+                              separateur: false,
+                            );
                           }
                           final reste = cotisation.resteFcfa ?? 0;
                           return Column(

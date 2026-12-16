@@ -8,6 +8,7 @@ import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/impression.dart';
+import '../utils/qr_carte.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/en_tete_esc.dart';
 
@@ -49,12 +50,8 @@ class _ImpressionCartesScreenState extends State<ImpressionCartesScreen> {
     });
   }
 
-  String _qrData(Member membre) {
-    final code = context.read<AppState>().church?.code;
-    return code != null && code.isNotEmpty
-        ? '$code:${membre.matricule}'
-        : membre.matricule;
-  }
+  // QR : matricule seul, aucun code de tutelle encodé (E-01).
+  String _qrData(Member membre) => payloadQrCarte(membre.matricule);
 
   @override
   Widget build(BuildContext context) {

@@ -1,16 +1,77 @@
+import '../models/bible.dart';
 import 'api_service.dart';
+import 'bible_hors_ligne_service.dart';
 
 /// Les 66 codes du canon, dans l'ordre (Genèse à Apocalypse).
 /// L'index d'un livre dans cette liste est celui de la liste CP
 /// des versets du jour.
 const codesCanonBible = <String>[
-  'GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA',
-  '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSA', 'PRO',
-  'ECC', 'SNG', 'ISA', 'JER', 'LAM', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO',
-  'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL', 'MAT',
-  'MRK', 'LUK', 'JHN', 'ACT', 'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP',
-  'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE',
-  '2PE', '1JN', '2JN', '3JN', 'JUD', 'REV',
+  'GEN',
+  'EXO',
+  'LEV',
+  'NUM',
+  'DEU',
+  'JOS',
+  'JDG',
+  'RUT',
+  '1SA',
+  '2SA',
+  '1KI',
+  '2KI',
+  '1CH',
+  '2CH',
+  'EZR',
+  'NEH',
+  'EST',
+  'JOB',
+  'PSA',
+  'PRO',
+  'ECC',
+  'SNG',
+  'ISA',
+  'JER',
+  'LAM',
+  'EZK',
+  'DAN',
+  'HOS',
+  'JOL',
+  'AMO',
+  'OBA',
+  'JON',
+  'MIC',
+  'NAM',
+  'HAB',
+  'ZEP',
+  'HAG',
+  'ZEC',
+  'MAL',
+  'MAT',
+  'MRK',
+  'LUK',
+  'JHN',
+  'ACT',
+  'ROM',
+  '1CO',
+  '2CO',
+  'GAL',
+  'EPH',
+  'PHP',
+  'COL',
+  '1TH',
+  '2TH',
+  '1TI',
+  '2TI',
+  'TIT',
+  'PHM',
+  'HEB',
+  'JAS',
+  '1PE',
+  '2PE',
+  '1JN',
+  '2JN',
+  '3JN',
+  'JUD',
+  'REV',
 ];
 
 /// Versets du jour (liste CP, 26 références, Proverbes 3:5 inclus) :
@@ -69,32 +130,67 @@ class VersetDuJour {
 
 /// Référence du verset du jour pour une date donnée (aujourd'hui
 /// par défaut) : jour de l'année modulo 26.
-({String code, int chapitre, int verset}) referenceVersetDuJour(
-    {DateTime? date}) {
+({String code, int chapitre, int verset}) referenceVersetDuJour({
+  DateTime? date,
+}) {
   final maintenant = date ?? DateTime.now();
   final jourAnnee =
       maintenant.difference(DateTime(maintenant.year, 1, 1)).inDays;
   final ref = versetsDuJour[jourAnnee % versetsDuJour.length];
-  return (
-    code: codesCanonBible[ref[0]],
-    chapitre: ref[1],
-    verset: ref[2],
-  );
+  return (code: codesCanonBible[ref[0]], chapitre: ref[1], verset: ref[2]);
 }
 
 /// Charge le verset du jour dans la version demandée (LSG 1910 par
 /// défaut) : nom du livre depuis le canon, texte depuis le chapitre.
+///
+/// Source : la Bible embarquée ([bibleEmbarquee], assets LSG 1910 /
+/// KJV) quand elle est fournie — c'est le cas en production, à
+/// l'accueil et dans l'onglet Bible : aucun appel serveur, aucun
+/// verset inventé. L'API ne sert que de repli si l'embarqué échoue
+/// ou dépasse 800 ms (appareil lent, asset illisible),
+/// ou de source directe quand aucun embarqué n'est fourni (tests).
 /// Si le verset est absent des données, secours Psaume 23:1,
-/// toujours présent dans les deux versions. Le texte n'est jamais
-/// inventé : si même le secours est absent, une erreur est levée
-/// et l'appelant masque la carte.
+/// toujours présent dans les deux versions. Si même le secours est
+/// absent, une erreur est levée et l'appelant affiche un message
+/// simple au lieu d'un texte fabriqué.
 Future<VersetDuJour> chargerVersetDuJour(
   ApiService api, {
   String version = 'lsg1910',
   DateTime? date,
+  BibleHorsLigneService? bibleEmbarquee,
 }) async {
   final ref = referenceVersetDuJour(date: date);
-  final livres = await api.getLivresBible(version: version);
+  Future<List<LivreBible>> livresDepuis() async {
+    if (bibleEmbarquee != null) {
+      try {
+        return await bibleEmbarquee
+            .getLivresBible(version: version)
+            .timeout(const Duration(milliseconds: 800));
+      } catch (_) {
+        // Repli API ci-dessous.
+      }
+    }
+    return api.getLivresBible(version: version);
+  }
+
+  Future<ChapitreBible> chapitreDepuis(String code, int chapitre) async {
+    if (bibleEmbarquee != null) {
+      try {
+        return await bibleEmbarquee
+            .getChapitreBible(code: code, chapitre: chapitre, version: version)
+            .timeout(const Duration(milliseconds: 800));
+      } catch (_) {
+        // Repli API ci-dessous.
+      }
+    }
+    return api.getChapitreBible(
+      code: code,
+      chapitre: chapitre,
+      version: version,
+    );
+  }
+
+  final livres = await livresDepuis();
   String nomLivre(String code) {
     for (final livre in livres) {
       if (livre.code == code) return livre.nom;
@@ -102,10 +198,8 @@ Future<VersetDuJour> chargerVersetDuJour(
     return code;
   }
 
-  Future<VersetDuJour?> charger(
-      String code, int chapitre, int verset) async {
-    final chapitreCharge = await api.getChapitreBible(
-        code: code, chapitre: chapitre, version: version);
+  Future<VersetDuJour?> charger(String code, int chapitre, int verset) async {
+    final chapitreCharge = await chapitreDepuis(code, chapitre);
     for (final v in chapitreCharge.versets) {
       if (v.numero == verset && v.texte.trim().isNotEmpty) {
         return VersetDuJour(

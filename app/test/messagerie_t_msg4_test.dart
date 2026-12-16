@@ -384,7 +384,7 @@ void main() {
     testWidgets('Mes sanctions : état vide, puis contester', (tester) async {
       final api = await _connecter(tester);
       await _pomper(tester, const MesSanctionsScreen(), api);
-      expect(find.text('Aucune sanction ne vous concerne.'), findsOneWidget);
+      expect(find.text('Aucune sanction'), findsOneWidget);
       await tester.runAsync(() async {
         final conversation = await api.creerConversationMessagerie(
           type: 'directe',

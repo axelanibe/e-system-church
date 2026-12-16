@@ -25,21 +25,53 @@ import 'package:provider/provider.dart';
 class _ApiBibleT3 extends FauxApiService {
   static const _canon = <LivreBible>[
     LivreBible(code: 'GEN', nom: 'Genèse', testament: 'ancien', chapitres: 50),
-    LivreBible(code: 'PSA', nom: 'Psaumes', testament: 'ancien', chapitres: 150),
-    LivreBible(code: 'PRO', nom: 'Proverbes', testament: 'ancien', chapitres: 31),
+    LivreBible(
+      code: 'PSA',
+      nom: 'Psaumes',
+      testament: 'ancien',
+      chapitres: 150,
+    ),
+    LivreBible(
+      code: 'PRO',
+      nom: 'Proverbes',
+      testament: 'ancien',
+      chapitres: 31,
+    ),
     LivreBible(code: 'JHN', nom: 'Jean', testament: 'nouveau', chapitres: 21),
-    LivreBible(code: 'MAT', nom: 'Matthieu', testament: 'nouveau', chapitres: 28),
+    LivreBible(
+      code: 'MAT',
+      nom: 'Matthieu',
+      testament: 'nouveau',
+      chapitres: 28,
+    ),
     LivreBible(code: 'MRK', nom: 'Marc', testament: 'nouveau', chapitres: 16),
-    LivreBible(code: 'PHP', nom: 'Philippiens', testament: 'nouveau', chapitres: 4),
+    LivreBible(
+      code: 'PHP',
+      nom: 'Philippiens',
+      testament: 'nouveau',
+      chapitres: 4,
+    ),
     LivreBible(code: 'JER', nom: 'Jérémie', testament: 'ancien', chapitres: 52),
     LivreBible(code: 'ISA', nom: 'Ésaïe', testament: 'ancien', chapitres: 66),
-    LivreBible(code: 'ROM', nom: 'Romains', testament: 'nouveau', chapitres: 16),
-    LivreBible(code: '1CO', nom: '1 Corinthiens', testament: 'nouveau', chapitres: 16),
-    LivreBible(code: '2CO', nom: '2 Corinthiens', testament: 'nouveau', chapitres: 13),
+    LivreBible(
+      code: 'ROM',
+      nom: 'Romains',
+      testament: 'nouveau',
+      chapitres: 16,
+    ),
+    LivreBible(
+      code: '1CO',
+      nom: '1 Corinthiens',
+      testament: 'nouveau',
+      chapitres: 16,
+    ),
+    LivreBible(
+      code: '2CO',
+      nom: '2 Corinthiens',
+      testament: 'nouveau',
+      chapitres: 13,
+    ),
   ];
-
-  static String nomLivre(String code) =>
-      _canon.firstWhere((l) => l.code == code).nom;
 
   /// Quand vrai, Proverbes 3 n'a que 4 versets : le verset 5 est
   /// absent et le service doit retomber sur Psaume 23:1.
@@ -47,23 +79,24 @@ class _ApiBibleT3 extends FauxApiService {
 
   @override
   Future<List<VersionBible>> getVersionsBible() async => const [
-        VersionBible(
-            id: 'lsg1910',
-            nom: 'Louis Segond 1910',
-            langue: 'fr',
-            livres: 66,
-            versets: 31170),
-        VersionBible(
-            id: 'kjv',
-            nom: 'King James Version',
-            langue: 'en',
-            livres: 66,
-            versets: 31102),
-      ];
+    VersionBible(
+      id: 'lsg1910',
+      nom: 'Louis Segond 1910',
+      langue: 'fr',
+      livres: 66,
+      versets: 31170,
+    ),
+    VersionBible(
+      id: 'kjv',
+      nom: 'King James Version',
+      langue: 'en',
+      livres: 66,
+      versets: 31102,
+    ),
+  ];
 
   @override
-  Future<List<LivreBible>> getLivresBible(
-          {String version = 'lsg1910'}) async =>
+  Future<List<LivreBible>> getLivresBible({String version = 'lsg1910'}) async =>
       List.unmodifiable(_canon);
 
   @override
@@ -98,8 +131,7 @@ class _ApiBibleT3 extends FauxApiService {
   Future<List<InscriptionEcole>> getInscriptionsEcole({
     String? coursId,
     String? memberId,
-  }) async =>
-      const [];
+  }) async => const [];
 }
 
 /// Stockage sécurisé en mémoire, branché sur le canal de
@@ -164,7 +196,8 @@ Future<void> _pomperBible(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(
-            value: _EtatFaux(api ?? _ApiBibleT3())),
+          value: _EtatFaux(api ?? _ApiBibleT3()),
+        ),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: preferences ?? PreferencesLocales(),
         ),
@@ -182,8 +215,9 @@ Future<_ApiBibleT3> _connecterAccueil(WidgetTester tester) async {
   final api = _ApiBibleT3();
   await tester.runAsync(
     () => api.login(
-        identifiant: DemoAccounts.membreEmail,
-        password: DemoAccounts.password),
+      identifiant: DemoAccounts.membreEmail,
+      password: DemoAccounts.password,
+    ),
   );
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1.0;
@@ -192,16 +226,11 @@ Future<_ApiBibleT3> _connecterAccueil(WidgetTester tester) async {
   return api;
 }
 
-Future<void> _pomperAccueil(
-  WidgetTester tester,
-  _ApiBibleT3 api,
-) async {
+Future<void> _pomperAccueil(WidgetTester tester, _ApiBibleT3 api) async {
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(
-          value: _EtatFaux(api),
-        ),
+        ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -221,9 +250,8 @@ Future<void> _demonter(WidgetTester tester) async {
 
 /// Un verset est rendu en RichText : find.text ne le voit pas.
 Finder _verset(String texte) => find.byWidgetPredicate(
-      (widget) =>
-          widget is RichText && widget.text.toPlainText().contains(texte),
-    );
+  (widget) => widget is RichText && widget.text.toPlainText().contains(texte),
+);
 
 /// Choisit un livre dans le sélecteur. Le dialogue s'ouvre sur le
 /// testament du livre chargé seul au départ (chapitre du jour), pas
@@ -255,23 +283,37 @@ void main() {
 
   group('Verset du jour : référence calendaire', () {
     test('1er janvier : Genèse 1:1, 10 janvier : Proverbes 3:5', () {
-      expect(referenceVersetDuJour(date: DateTime(2026, 1, 1)),
-          (code: 'GEN', chapitre: 1, verset: 1));
-      expect(referenceVersetDuJour(date: DateTime(2026, 1, 10)),
-          (code: 'PRO', chapitre: 3, verset: 5));
+      expect(referenceVersetDuJour(date: DateTime(2026, 1, 1)), (
+        code: 'GEN',
+        chapitre: 1,
+        verset: 1,
+      ));
+      expect(referenceVersetDuJour(date: DateTime(2026, 1, 10)), (
+        code: 'PRO',
+        chapitre: 3,
+        verset: 5,
+      ));
     });
 
-    test('la liste tourne : 26 janvier Marc 4:4, 27 janvier Genèse 1:1',
-        () {
-      expect(referenceVersetDuJour(date: DateTime(2026, 1, 26)),
-          (code: 'MRK', chapitre: 4, verset: 4));
-      expect(referenceVersetDuJour(date: DateTime(2026, 1, 27)),
-          (code: 'GEN', chapitre: 1, verset: 1));
+    test('la liste tourne : 26 janvier Marc 4:4, 27 janvier Genèse 1:1', () {
+      expect(referenceVersetDuJour(date: DateTime(2026, 1, 26)), (
+        code: 'MRK',
+        chapitre: 4,
+        verset: 4,
+      ));
+      expect(referenceVersetDuJour(date: DateTime(2026, 1, 27)), (
+        code: 'GEN',
+        chapitre: 1,
+        verset: 1,
+      ));
     });
 
     test('31 décembre : Genèse 1:1 (364 jours, 364 modulo 26 = 0)', () {
-      expect(referenceVersetDuJour(date: DateTime(2026, 12, 31)),
-          (code: 'GEN', chapitre: 1, verset: 1));
+      expect(referenceVersetDuJour(date: DateTime(2026, 12, 31)), (
+        code: 'GEN',
+        chapitre: 1,
+        verset: 1,
+      ));
     });
   });
 
@@ -282,8 +324,7 @@ void main() {
         date: DateTime(2026, 1, 1),
       );
       expect(verset.reference, 'Genèse 1:1');
-      expect(verset.texte,
-          'Au commencement, Dieu créa les cieux et la terre.');
+      expect(verset.texte, 'Au commencement, Dieu créa les cieux et la terre.');
     });
 
     test('10 janvier : Proverbes 3:5', () async {
@@ -309,8 +350,7 @@ void main() {
     test('definirLecture puis init : la position est relue', () async {
       final prefs = PreferencesLocales();
       await prefs.init();
-      await prefs.definirLecture(
-          code: 'GEN', chapitre: 3, version: 'lsg1910');
+      await prefs.definirLecture(code: 'GEN', chapitre: 3, version: 'lsg1910');
       final relues = PreferencesLocales();
       await relues.init();
       expect(relues.derniereLecture?.code, 'GEN');
@@ -333,15 +373,13 @@ void main() {
   });
 
   group('Écran Bible : Reprendre ma lecture', () {
-    testWidgets('sans position : pas de carte Reprendre',
-        (tester) async {
+    testWidgets('sans position : pas de carte Reprendre', (tester) async {
       await _pomperBible(tester);
       expect(find.text('Reprendre ma lecture'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('avec position : carte, progression, reprise',
-        (tester) async {
+    testWidgets('avec position : carte, progression, reprise', (tester) async {
       stockage.valeurs['lecture_bible'] = 'GEN|3|lsg1910';
       final prefs = PreferencesLocales();
       await prefs.init();
@@ -350,26 +388,26 @@ void main() {
       expect(find.text('Genèse — Chapitre 3 sur 50'), findsOneWidget);
       await tester.tap(find.text('Reprendre'));
       await _attendre(tester);
-      expect(find.text('Genèse 3, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(_verset('Verset EXEMPLE GEN 3:1.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   group('Écran Bible : chapitre du jour chargé seul au départ', () {
-    testWidgets('le chapitre du jour est affiché, sans carte Verset du jour',
-        (tester) async {
+    testWidgets('le chapitre du jour est affiché, sans carte Verset du jour', (
+      tester,
+    ) async {
       await _pomperBible(tester);
-      final ref = referenceVersetDuJour();
-      final attendu =
-          '${_ApiBibleT3.nomLivre(ref.code)} ${ref.chapitre}, Louis Segond 1910';
+      const attendu = 'Louis Segond 1910';
       expect(find.text('Verset du jour'), findsNothing);
       expect(find.text(attendu), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('le sélecteur chapitre saute au chapitre touché',
-        (tester) async {
+    testWidgets('le sélecteur chapitre saute au chapitre touché', (
+      tester,
+    ) async {
       await _pomperBible(tester);
       await _choisirLivre(tester, 'Genèse');
       expect(find.text('Précédent'), findsOneWidget);
@@ -378,13 +416,12 @@ void main() {
       await _attendre(tester);
       await tester.tap(find.text('Chapitre 3'));
       await _attendre(tester);
-      expect(find.text('Genèse 3, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(_verset('Verset EXEMPLE GEN 3:1.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ouvrir un chapitre mémorise la position',
-        (tester) async {
+    testWidgets('ouvrir un chapitre mémorise la position', (tester) async {
       final prefs = PreferencesLocales();
       await prefs.init();
       await _pomperBible(tester, preferences: prefs);
@@ -401,16 +438,22 @@ void main() {
   });
 
   group('Accueil fidèle : verset du jour calendaire', () {
-    testWidgets('le verset du jour remplace le Psaume 118:24 fixe',
-        (tester) async {
+    testWidgets('le verset du jour remplace le Psaume 118:24 fixe', (
+      tester,
+    ) async {
       final api = await _connecterAccueil(tester);
       await _pomperAccueil(tester, api);
       final ref = referenceVersetDuJour();
-      final attendu =
-          '${_ApiBibleT3.nomLivre(ref.code)} ${ref.chapitre}:${ref.verset}';
       expect(find.text('Psaume 118, 24'), findsNothing);
-      // Référence suivie de « · Louis Segond 1910 » depuis la refonte.
-      expect(find.textContaining(attendu), findsOneWidget);
+      // Source Bible embarquée (lot D) : le nom du livre vient du
+      // canon embarqué, pas du faux API. Référence chapitre:verset
+      // suivie de « , Louis Segond 1910 ».
+      expect(
+        find.textContaining(
+          '${ref.chapitre}:${ref.verset}, Louis Segond 1910',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });

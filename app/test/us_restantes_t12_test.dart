@@ -88,13 +88,14 @@ void main() {
         'fonction': null,
         'telephone': null,
         'eglise_nom': 'Mère Test',
-        'eglise_code': 'ESC-T12',
-        'qr_donnees': '{"type":"carte_membre"}',
+        'qr_donnees': 'M-001',
         'compte_wallet': null,
         'note': 'Aucun compte.',
       });
       expect(c.compteWallet, isNull);
       expect(c.matricule, 'M-001');
+      // QR portefeuille : matricule seul, aucun code de tutelle.
+      expect(c.qrDonnees, 'M-001');
     });
   });
 

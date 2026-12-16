@@ -193,9 +193,9 @@ void main() {
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
       expect(find.text('Matin'), findsNothing);
-      expect(find.text('2 h'), findsOneWidget);
-      expect(find.text('8 h'), findsOneWidget);
-      expect(find.text('20 h'), findsOneWidget);
+      expect(find.text('2 h 00'), findsOneWidget);
+      expect(find.text('8 h 00'), findsOneWidget);
+      expect(find.text('20 h 00'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

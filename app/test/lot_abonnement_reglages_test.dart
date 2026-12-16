@@ -119,7 +119,12 @@ void main() {
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Factures'), findsOneWidget);
     expect(find.text('Plan annuel'), findsOneWidget);
+    expect(find.text('Avantages'), findsOneWidget);
+    await tester.tap(find.text('Avantages'));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Enseignements'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Enseignements'))).pop();
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.scrollUntilVisible(
       find.text('Nous joindre'),
       300,
@@ -264,7 +269,7 @@ void main() {
       "'Serviteurs'",
       "'Documents'",
       "'Messages admin'",
-      "'Carte portefeuille'",
+      "'Membre'",
     ]) {
       expect(recherche, contains(porte), reason: porte);
     }

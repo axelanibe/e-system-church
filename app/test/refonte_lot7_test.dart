@@ -96,7 +96,8 @@ void main() {
       expect(find.text('Sauvegarde'), findsOneWidget);
       expect(find.text('Supprimer mon compte'), findsOneWidget);
       expect(find.text('À propos'), findsOneWidget);
-      expect(find.text('Se déconnecter'), findsNothing);
+      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsOneWidget);
       expect(find.text('Modifier mon profil'), findsNothing);
       expect(find.text('Profil'), findsNothing);
       await tester.tap(find.text('Verrouillage de sécurité'));
@@ -108,10 +109,7 @@ void main() {
     testWidgets('suppression visible, mot de passe exigé', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const SupprimerCompteScreen(), _EtatLot7(api));
-      expect(
-        find.textContaining('contributions restent dans la'),
-        findsOneWidget,
-      );
+      expect(find.text('Suppression définitive.'), findsOneWidget);
       await tester.tap(find.text('Supprimer mon compte').last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Entrez votre mot de passe.'), findsOneWidget);

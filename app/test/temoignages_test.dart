@@ -226,12 +226,12 @@ void main() {
   });
 
   group('Compositeur', () {
-    testWidgets('Enregistrer désactivé à vide, actif avec demandeur seul', (
+    testWidgets('Envoyer désactivé à vide, actif avec demandeur seul', (
       tester,
     ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const CreationTemoignageScreen(), api);
-      final bouton = find.widgetWithText(FilledButton, 'Enregistrer');
+      final bouton = find.widgetWithText(FilledButton, 'Envoyer ma demande');
       expect(bouton, findsOneWidget);
       expect(tester.widget<FilledButton>(bouton).onPressed, isNull);
       expect(find.text('Photo'), findsOneWidget);
