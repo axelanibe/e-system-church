@@ -31,6 +31,10 @@ class _DonneesAccueil {
     required this.cellules,
     required this.rendezVous,
     required this.radar,
+    required this.scanner,
+    required this.presencesCulte,
+    required this.ecodim,
+    required this.actes,
   });
 
   final List<Culte> cultes;
@@ -42,6 +46,18 @@ class _DonneesAccueil {
   final int? cellules;
   final int rendezVous;
   final int radar;
+
+  /// Pointages en attente de synchronisation, badge Scanner.
+  final int scanner;
+
+  /// Présents au culte affiché, badge Présences du dimanche.
+  final int presencesCulte;
+
+  /// Enfants présents à l'Écodim, badge Écodim du dimanche.
+  final int ecodim;
+
+  /// Actes d'événement émis de l'année, badge Actes.
+  final int actes;
 }
 
 /// Accueil mère et annexe, maquette exacte.
@@ -122,7 +138,18 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     }
     var rendezVous = 0;
     try {
-      rendezVous = (await api.getRendezVousAdmin(statut: 'en_attente')).length;
+      final jour =
+          '${_maintenant.year.toString().padLeft(4, '0')}-'
+          '${_maintenant.month.toString().padLeft(2, '0')}-'
+          '${_maintenant.day.toString().padLeft(2, '0')}';
+      rendezVous =
+          (await api.getRendezVousAdmin())
+              .where(
+                (r) =>
+                    r.dateSouhaitee == jour &&
+                    (r.statut == 'en_attente' || r.statut == 'confirme'),
+              )
+              .length;
     } catch (_) {
       rendezVous = 0;
     }
@@ -132,6 +159,55 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     } catch (_) {
       radar = 0;
     }
+    var actes = 0;
+    try {
+      actes =
+          (await api.getAttestations(annee: _maintenant.year))
+              .where(
+                (a) =>
+                    a.estEmise &&
+                    const {'bapteme', 'naissance', 'mariage'}.contains(a.type),
+              )
+              .length;
+    } catch (_) {
+      actes = 0;
+    }
+    var scanner = 0;
+    var presencesCulte = 0;
+    var ecodim = 0;
+    if (_dimanche) {
+      final culte = _culteAffiche(cultes);
+      try {
+        scanner =
+            (await api.getActionsHorsLigne(
+              statut: 'en_attente',
+            )).where((a) => a.typeAction == 'presence.pointer').length;
+      } catch (_) {
+        scanner = 0;
+      }
+      if (culte != null) {
+        try {
+          presencesCulte =
+              (await api.getPresences(
+                culteId: culte.id,
+              )).where((p) => p.statut == 'present').length;
+        } catch (_) {
+          presencesCulte = 0;
+        }
+      }
+      try {
+        ecodim =
+            (await api.getEnfantsEcodim())
+                .where(
+                  (e) =>
+                      e.present &&
+                      (e.culteId == null || e.culteId == culte?.id),
+                )
+                .length;
+      } catch (_) {
+        ecodim = 0;
+      }
+    }
     return _DonneesAccueil(
       cultes: cultes,
       activites: activites,
@@ -140,6 +216,10 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       cellules: cellules,
       rendezVous: rendezVous,
       radar: radar,
+      scanner: scanner,
+      presencesCulte: presencesCulte,
+      ecodim: ecodim,
+      actes: actes,
     );
   }
 
@@ -244,7 +324,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
               Row(
                 children: [
                   const MaquetteLogo(taille: 32, surBleu: true),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: MaquetteNomUneLigne(
                       texte: nom,
@@ -341,25 +421,26 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     final morceaux = <String>[
       '${stats.membresActifs} membres',
       '${stats.presencesMois} présences',
-      if (donnees.compteReseau != null)
-        '${donnees.compteReseau} annexes',
+      if (donnees.compteReseau != null) '${donnees.compteReseau} annexes',
       if (donnees.cellules != null) '${donnees.cellules} cellules',
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 2, 0, 4),
-      child: Center(child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          morceaux.join(' · '),
-          maxLines: 1,
-          softWrap: false,
-          style: MaquetteTokens.texte(
-            taille: 13,
-            couleur: MaquetteTokens.gris,
-            hauteur: 1.3,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            morceaux.join(' · '),
+            maxLines: 1,
+            softWrap: false,
+            style: MaquetteTokens.texte(
+              taille: 13,
+              couleur: MaquetteTokens.gris,
+              hauteur: 1.3,
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 
@@ -407,6 +488,10 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 cellules: null,
                 rendezVous: 0,
                 radar: 0,
+                scanner: 0,
+                presencesCulte: 0,
+                ecodim: 0,
+                actes: 0,
               );
           final activites = _activitesAVenir(donnees.activites);
           final bas = MediaQuery.of(context).padding.bottom;
@@ -429,48 +514,51 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 ),
                 _carteCulte(donnees, state),
                 _ligneChiffres(donnees, true),
-                if (_dimanche) ...[
-                  const SizedBox(height: 8),
+                if (_dimanche)
                   _GrilleActionsAccueil(
                     colonnes: 2,
                     hauteur: 96,
                     tailleLibelle: 14.5,
                     actions: [
                       _ActionAccueil(
-                        icone: 'scan-line',
+                        icone: 'scan',
                         libelle: 'Scanner',
+                        badge: donnees.scanner,
                         onTap:
                             widget.onScanner ?? () => widget.onAllerCultes(1),
                       ),
                       _ActionAccueil(
                         icone: 'users',
                         libelle: 'Présences',
-                        badge: donnees.stats?.presencesMois ?? 0,
+                        badge: donnees.presencesCulte,
                         onTap: () => widget.onAllerCultes(1),
                       ),
                       _ActionAccueil(
                         icone: 'baby',
                         libelle: 'Écodim',
+                        badge: donnees.ecodim,
                         onTap: () => _ouvrir(const EnfantsScreen()),
                       ),
                       _ActionAccueil(
-                        icone: 'hand-coins',
+                        icone: 'hand',
                         libelle: 'Offrande',
-                        onTap: () => _ouvrir(
-                          const ContributionFormScreen(initialType: 'offrande'),
-                        ),
+                        onTap:
+                            () => _ouvrir(
+                              const ContributionFormScreen(
+                                initialType: 'offrande',
+                              ),
+                            ),
                       ),
                     ],
                   ),
-                ],
                 _titreSection('Actions'),
                 _GrilleActionsAccueil(
                   colonnes: 3,
-                  hauteur: 94,
+                  hauteur: 88.5,
                   tailleLibelle: 13,
                   actions: [
                     _ActionAccueil(
-                      icone: 'user-check',
+                      icone: 'user-plus',
                       libelle: 'Nouveau membre',
                       onTap: () => _ouvrir(const MemberFormScreen()),
                     ),
@@ -480,24 +568,25 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       onTap: () => diffuserAnnonce(context),
                     ),
                     _ActionAccueil(
-                      icone: 'scan-line',
+                      icone: 'radar',
                       libelle: 'Radar',
                       badge: donnees.radar,
                       onTap: () => _ouvrir(const PastoralScreen()),
                     ),
                     _ActionAccueil(
-                      icone: 'calendar-clock',
+                      icone: 'clock',
                       libelle: 'Rendez-vous',
                       badge: donnees.rendezVous,
                       onTap: () => _ouvrir(const RendezVousAdminScreen()),
                     ),
                     _ActionAccueil(
-                      icone: 'file-text',
+                      icone: 'file',
                       libelle: 'Actes',
+                      badge: donnees.actes,
                       onTap: () => _ouvrir(const AttestationsScreen()),
                     ),
                     _ActionAccueil(
-                      icone: 'id-card',
+                      icone: 'card',
                       libelle: 'Membres',
                       onTap: () => _ouvrir(const CartesMembresScreen()),
                     ),
@@ -520,7 +609,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
 }
 
 /// Action verticale de l'accueil, proportions maquette.
-/// Tuile blanche sur surface, cercle surface 42, icône 22.
+/// Tuile blanche sur surface, cercle surface 44, icône 24.
 /// Libellé entier, deux lignes au plus, badge sur l'icône.
 class _ActionAccueil {
   const _ActionAccueil({
@@ -551,20 +640,31 @@ class _GrilleActionsAccueil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: actions.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: colonnes,
-        mainAxisSpacing: 9,
-        crossAxisSpacing: 9,
-        mainAxisExtent:
-            hauteur *
-            (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
-      ),
-      itemBuilder: (context, index) => _tuile(actions[index]),
-    );
+    // Rangées comme la grille maquette. Hauteur minimale, puis le
+    // libellé entier décide, jamais coupé ni débordant.
+    final rangees = <Widget>[];
+    for (var debut = 0; debut < actions.length; debut += colonnes) {
+      if (debut > 0) rangees.add(const SizedBox(height: 10));
+      final fin = (debut + colonnes).clamp(0, actions.length);
+      rangees.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = debut; i < fin; i++) ...[
+                if (i > debut) const SizedBox(width: 10),
+                Expanded(child: _tuile(actions[i])),
+              ],
+              for (var i = fin; i < debut + colonnes; i++) ...[
+                const SizedBox(width: 10),
+                const Expanded(child: SizedBox.shrink()),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(children: rangees);
   }
 
   Widget _tuile(_ActionAccueil action) {
@@ -580,49 +680,51 @@ class _GrilleActionsAccueil extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: action.onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: const BoxDecoration(
-                        color: MaquetteTokens.surface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: IconeLucide(
-                          nom: action.icone,
-                          taille: 22,
-                          couleur: MaquetteTokens.bleu,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: hauteur),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+              child: Column(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: MaquetteTokens.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: IconeLucide(
+                            nom: action.icone,
+                            taille: 24,
+                            couleur: MaquetteTokens.bleu,
+                          ),
                         ),
                       ),
-                    ),
-                    if (action.badge > 0)
-                      Positioned(
-                        top: -5,
-                        right: -9,
-                        child: MaquettePastille(valeur: action.badge),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  action.libelle,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: MaquetteTokens.texte(
-                    taille: tailleLibelle,
-                    poids: FontWeight.w600,
-                    hauteur: 1.25,
+                      if (action.badge > 0)
+                        Positioned(
+                          top: -5,
+                          right: -9,
+                          child: MaquettePastille(valeur: action.badge),
+                        ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    action.libelle,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: MaquetteTokens.texte(
+                      taille: tailleLibelle,
+                      poids: FontWeight.w600,
+                      hauteur: 1.25,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

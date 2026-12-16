@@ -63,6 +63,20 @@ void main() {
     expect(detecterPaysConnexion(locale: const Locale('fr', 'CI')), 'CI');
     expect(detecterPaysConnexion(locale: const Locale('fr', 'FR')), 'FR');
     expect(
+      detecterPaysConnexion(
+        locale: const Locale('fr', 'CA'),
+        fuseauNom: 'Europe/Paris',
+      ),
+      'FR',
+    );
+    expect(
+      detecterPaysConnexion(
+        locale: const Locale('fr', 'FR'),
+        fuseauNom: 'America/Toronto',
+      ),
+      'CA',
+    );
+    expect(
       modeIdentifiantConnexion('axel@exemple.ci'),
       ModeIdentifiantConnexion.courriel,
     );
@@ -109,23 +123,25 @@ void main() {
     expect(find.text('Retour'), findsOneWidget);
     expect(find.text('🇨🇮'), findsWidgets);
     expect(find.text('+225'), findsOneWidget);
-    expect(find.textContaining('Numéro local seulement'), findsOneWidget);
+    expect(find.textContaining('Numéro local seulement'), findsNothing);
+    expect(find.textContaining('Pays détecté'), findsNothing);
+    expect(find.textContaining('Choix manuel'), findsNothing);
     expect(find.byIcon(Icons.visibility), findsNothing);
     expect(find.byIcon(Icons.visibility_off), findsNothing);
 
     final champ = find.byType(TextField).first;
     await tester.enterText(champ, '0700000000');
     await tester.pump();
-    expect(find.textContaining('+225 07 00 00 00 00'), findsOneWidget);
+    expect(find.textContaining('Numéro complet'), findsNothing);
 
     await tester.enterText(champ, 'a');
     await tester.pump();
-    expect(find.text('Courriel reconnu. Indicatif retiré.'), findsOneWidget);
+    expect(find.textContaining('Courriel reconnu'), findsNothing);
     expect(find.text('+225'), findsNothing);
 
     await tester.enterText(champ, '+1 514 000 0000');
     await tester.pump();
-    expect(find.textContaining('Indicatif gardé'), findsOneWidget);
+    expect(find.textContaining('Indicatif gardé'), findsNothing);
 
     await tester.enterText(champ, '');
     await tester.pump();
@@ -147,7 +163,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('+1'), findsOneWidget);
-    expect(find.textContaining('Choix manuel gardé'), findsOneWidget);
+    expect(find.textContaining('Choix manuel gardé'), findsNothing);
 
     await tester.enterText(champ, '5140000000');
     await tester.enterText(find.byType(TextFormField).last, 'secret123');
@@ -184,7 +200,26 @@ void main() {
     expect(find.text('Créer une église'), findsOneWidget);
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Nom complet du ministère'), findsOneWidget);
+    expect(find.textContaining('Sans code'), findsNothing);
+    expect(find.textContaining('Pays détecté'), findsNothing);
     expect(find.byIcon(Icons.visibility), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Code de tutelle, facultatif'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find
+          .ancestor(
+            of: find.text('Code de tutelle, facultatif'),
+            matching: find.byType(Column),
+          )
+          .first,
+      'ESC-T-1234',
+    );
+    await tester.pump();
+    expect(find.text('Nom complet du ministère'), findsNothing);
+    expect(find.text('Nom du temple'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _pomper(tester, const RegisterFideleScreen());

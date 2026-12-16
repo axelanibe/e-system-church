@@ -81,7 +81,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Pays de l’église et indicatif du téléphone. Le pays propose
   // l’indicatif, un choix manuel de l’indicatif reste prioritaire
   // quand le pays change ensuite.
-  String _paysIso = 'CI';
+  String _paysIso = detecterPaysConnexion();
 
   Uint8List? _logoBytes;
   String? _logoName;
@@ -93,7 +93,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _bienvenueCodeFidele;
   String? _bienvenueTutelle;
 
-  bool get _annexe => (widget.codeTutelleInitial?.trim().isNotEmpty ?? false);
+  bool get _annexeInitiale =>
+      (widget.codeTutelleInitial?.trim().isNotEmpty ?? false);
+
+  /// Code tutelle saisi, annexe, nom ministère non rempli.
+  bool get _avecTutelle {
+    final code = normaliserCodeEntree(_parentCodeController.text);
+    return code.isNotEmpty && typeCodeEntree(code) == TypeCodeEntree.annexe;
+  }
+
+  bool get _annexe => _annexeInitiale || _avecTutelle;
 
   @override
   void initState() {
@@ -102,7 +111,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (code != null && code.trim().isNotEmpty) {
       _parentCodeController.text = normaliserCodeEntree(code);
     }
-    _paysTelephone = ControleurPaysConnexion(isoInitial: 'CI');
+    _paysTelephone = ControleurPaysConnexion();
+    _paysTelephone.charger();
+    _paysNomController.text = indicatifParIso(_paysIso).nom;
+    _deviseController.text = deviseParPays[_paysIso] ?? 'FCFA';
+    _parentCodeController.addListener(_rafraichirApercu);
     _cityController.addListener(_suivreVille);
     for (final c in [
       _churchNameController,
@@ -219,7 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // avant l’envoi de la demande seulement.
       final result = await etat.register(
         churchName:
-            _ministereController.text.trim().isEmpty
+            _avecTutelle || _ministereController.text.trim().isEmpty
                 ? _churchNameController.text.trim()
                 : _ministereController.text.trim(),
         city: _cityController.text.trim(),
@@ -244,7 +257,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         await etat.api.updateProfil(
           churchId: result.church.id,
           name:
-              _ministereController.text.trim().isEmpty
+              _avecTutelle || _ministereController.text.trim().isEmpty
                   ? null
                   : _ministereController.text.trim(),
           nomTemple: _churchNameController.text.trim(),
@@ -887,12 +900,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           children: [
                                             Row(
                                               children: [
-                                                Expanded(
+                                                const Expanded(
                                                   child: Text(
-                                                    _annexe
-                                                        ? 'Nom de l’annexe'
-                                                        : 'Nom du temple',
-                                                    style: const TextStyle(
+                                                    'Nom du temple',
+                                                    style: TextStyle(
                                                       fontFamily: 'Inter',
                                                       fontSize: 13,
                                                       fontWeight:
@@ -953,10 +964,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 color: PaletteEsc.texte,
                                               ),
                                               decoration: InputDecoration(
-                                                hintText:
-                                                    _annexe
-                                                        ? 'Annexe Nord'
-                                                        : 'Temple Shalom',
+                                                hintText: 'Temple Shalom',
                                                 filled: true,
                                                 fillColor: PaletteEsc.blanc,
                                                 contentPadding:
@@ -1148,7 +1156,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                       ? '8 caractères minimum.'
                                                       : null,
                                         ),
-                                        if (_annexe)
+                                        if (_annexeInitiale)
                                           const Padding(
                                             padding: EdgeInsets.symmetric(
                                               vertical: 11,
@@ -1179,7 +1187,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               ],
                                             ),
                                           ),
-                                        if (!_annexe)
+                                        if (!_annexeInitiale)
                                           ChampTexteConnexion(
                                             controller: _parentCodeController,
                                             libelle:
@@ -1187,25 +1195,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             aide: 'ESC-T-0000',
                                             action: TextInputAction.done,
                                             onSubmitted: (_) => _register(),
-                                          ),
-                                        if (!_annexe)
-                                          const Padding(
-                                            padding: EdgeInsets.fromLTRB(
-                                              2,
-                                              0,
-                                              2,
-                                              10,
-                                            ),
-                                            child: Text(
-                                              'Sans code, ton église reste seule. Tu pourras le saisir plus tard, dans le Menu.',
-                                              style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                                color:
-                                                    PaletteEsc.texteSecondaire,
-                                              ),
-                                            ),
                                           ),
                                         if (_error != null)
                                           ErreurConnexionMaquette(
