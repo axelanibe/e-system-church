@@ -16,6 +16,16 @@ List<OptionFiltreMaquette<String>> optionsPeriodeFinancesMaquette(
 ) {
   final annees = <String>{};
   final moisParAnnee = <String, Set<String>>{};
+  // Mois et années toujours proposés, même sans écriture.
+  final maintenant = DateTime.now();
+  for (var decalage = 0; decalage < 3; decalage++) {
+    final annee = '${maintenant.year - decalage}';
+    annees.add(annee);
+    moisParAnnee[annee] = {
+      for (var mois = 1; mois <= 12; mois++)
+        '$annee-${mois.toString().padLeft(2, '0')}',
+    };
+  }
   for (final contribution in contributions) {
     final date = contribution.dateAffichee?.toLocal();
     if (date == null) continue;

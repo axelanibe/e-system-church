@@ -1120,7 +1120,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
               ),
               const SizedBox(height: 10),
               CarteValeursFinancesMaquette(
-                titre: '',
+                titre: 'Dépenses par catégorie',
                 action:
                     gestion
                         ? IconButton(

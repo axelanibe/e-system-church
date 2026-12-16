@@ -178,6 +178,7 @@ class _FideleShellState extends State<FideleShell> {
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         extendBody: true,
         backgroundColor: PaletteEsc.surface,
         body: Row(

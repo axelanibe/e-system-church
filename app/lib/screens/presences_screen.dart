@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
 import '../widgets/membres_esc.dart';
+import 'cultes_screen.dart';
 import 'qr_scan_screen.dart';
 
 /// Présences, segment de Cultes, maquette exacte.
@@ -179,17 +180,73 @@ class _ContenuPresencesState extends State<ContenuPresences> {
       }
     }
     if (culteDuJour == null) {
-      showApiError(context, 'Aucun culte aujourd’hui.');
+      await _feuilleSansCulte();
       return;
     }
     if (_culteId != culteDuJour.id) await _choisirCulte(culteDuJour.id);
     if (mounted) await _scanner();
   }
 
+  Future<void> _feuilleSansCulte() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Scanner',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const EtatVideMaquette(
+                message: 'Aucun culte aujourd’hui.',
+                compact: true,
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.of(sheetContext).pop('creer'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: PaletteEsc.bleu,
+                  minimumSize: const Size(44, 52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('Créer un culte'),
+              ),
+              for (final culte in _cultes) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed:
+                      () => Navigator.of(sheetContext).pop('culte:${culte.id}'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(44, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    'Choisir, ${dateCourteCulte(dateMuraleCulte(culte.dateHeure))} '
+                    '${horaireCulte(culte)}',
+                  ),
+                ),
+              ],
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'creer') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const FormulaireCulteScreen()),
+      );
+      if (mounted) await _charger();
+    } else if (choix.startsWith('culte:')) {
+      await _choisirCulte(choix.substring(6));
+      if (mounted) await _scanner();
+    }
+  }
+
   Future<void> _scanner() async {
     if (!_peutPointer) return;
     if (_culteId == null) {
-      showApiError(context, 'Choisissez d’abord un culte.');
+      await _feuilleSansCulte();
       return;
     }
     await Navigator.of(context).push(
@@ -468,7 +525,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
               child: BoutonSmartCompact(
                 icone: 'scan-line',
                 libelle: 'Scanner',
-                onTap: _culteId == null ? null : _scanner,
+                onTap: _scanner,
               ),
             ),
           ),

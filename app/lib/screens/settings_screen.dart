@@ -368,27 +368,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// Pastille d'état (ex. « Actif » de la double authentification,
-  /// maquette, onglet Sécurité).
-  Widget _pastilleEtat(bool actif) {
-    final couleur = actif ? PaletteEsc.bleuFonce : PaletteEsc.texteSecondaire;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: actif ? PaletteEsc.bleuPale : PaletteEsc.surface,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        actif ? 'Actif' : 'Inactif',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: couleur,
-        ),
-      ),
-    );
-  }
-
   Widget _formulaireParametres() {
     return FutureBuilder<EgliseParametres>(
       future: _parametresFuture,
@@ -643,6 +622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Onglet Sécurité (maquette, vue 7) : confiance, biens & listes,
   /// accès sensibles & sauvegardes.
   Widget _ongletSecurite(BuildContext context) {
+    // Copie maquette exacte, une seule liste, ordre maquette.
     return _cadreOnglet(
       enfants: [
         ListeMaquette(
@@ -652,11 +632,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final verrouillage = context.watch<VerrouillageSecurite?>();
                 return _ligneConfiance(
                   context: context,
-                  icone: 'shield',
+                  icone: 'lock',
                   titre: 'Verrouillage de sécurité',
                   sousTitre: sousTitreVerrouillage(verrouillage),
                   ecran: ecranReglagesVerrouillage(verrouillage),
-                  pastille: _pastilleEtat(verrouillage?.actif ?? false),
                 );
               },
             ),
@@ -664,14 +643,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context: context,
               icone: 'fingerprint',
               titre: 'Double authentification',
-              sousTitre: '',
+              sousTitre:
+                  _deuxFaActif == null
+                      ? ''
+                      : (_deuxFaActif! ? 'Activée' : 'Désactivée'),
               ecran: const DeuxFaScreen(),
-              pastille:
-                  _deuxFaActif == null ? null : _pastilleEtat(_deuxFaActif!),
             ),
             _ligneConfiance(
               context: context,
-              icone: 'credit-card',
+              icone: 'id-card',
               titre: 'Carte de paiement',
               sousTitre: '',
               onTap:
@@ -689,7 +669,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             _ligneConfiance(
               context: context,
-              icone: 'hard-drive',
+              icone: 'cloud-upload',
               titre: 'Sauvegarde',
               sousTitre: '',
               ecran: Theme(
@@ -699,37 +679,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             _ligneConfiance(
               context: context,
-              icone: 'info',
+              icone: 'church',
               titre: 'À propos',
               sousTitre: '',
-              pastille: const Text(
-                AppConfig.appVersion,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
               ecran: const AProposScreen(),
             ),
             _ligneConfiance(
               context: context,
-              icone: 'trash-2',
-              titre: 'Supprimer mon compte',
-              sousTitre: '',
-              separateur: false,
-              ecran: const SupprimerCompteScreen(),
+              icone: 'book-open',
+              titre: 'Langue',
+              sousTitre: 'Français, English',
+              ecran: const LangueDonneesScreen(),
             ),
-          ],
-        ),
-        ListeMaquette(
-          enfants: [
-            LigneMaquette(
+            _ligneConfiance(
+              context: context,
               icone: 'log-out',
               titre: 'Se déconnecter',
-              separateur: false,
+              sousTitre: '',
               onTap: () => context.read<AppState>().logout(),
+            ),
+            LigneMaquette(
+              icone: 'trash-2',
+              titre: 'Supprimer mon compte',
+              danger: true,
+              separateur: false,
+              onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
             ),
           ],
         ),
@@ -1653,10 +1627,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
                 style: TextStyle(fontSize: 12.5),
               );
             }
-            return const Text(
-              '••••••••',
-              style: TextStyle(fontSize: 12.5),
-            );
+            return const Text('••••••••', style: TextStyle(fontSize: 12.5));
           },
         ),
         const SizedBox(height: 8),
