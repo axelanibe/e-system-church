@@ -16,12 +16,21 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
-/// Mon journal, lot 6 : notes privées du fidèle, sur l'appareil
-/// seulement, jamais envoyées. Liste plate, recherche, plus gris
-/// pour créer, édition directe en un clic. Catégories : notes,
-/// rêves, messages préparés. Export et import JSON par fusion.
+/// Mon journal : notes privées du fidèle, sur l'appareil
+/// seulement, jamais envoyées. Liste plate, recherche, édition
+/// directe en un clic. Catégories : notes, rêves, messages
+/// préparés. Sauvegarde et restauration dans le menu trois
+/// points, aucun libellé technique visible.
+/// Intégré sous l'onglet Journal de Notes, aucun en-tête propre.
+/// Seul, son en-tête unique porte le même menu trois points.
 class JournalScreen extends StatefulWidget {
-  const JournalScreen({super.key});
+  const JournalScreen({super.key, this.integre = false, this.revision = 0});
+
+  /// Vrai dans l'onglet Journal de Notes. En-tête unique du parent.
+  final bool integre;
+
+  /// Change après une restauration depuis l'en-tête du parent.
+  final int revision;
 
   @override
   State<JournalScreen> createState() => _JournalScreenState();
@@ -66,6 +75,12 @@ class _JournalScreenState extends State<JournalScreen> {
   void _refresh() => setState(() => _future = _charger());
 
   @override
+  void didUpdateWidget(JournalScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.revision != oldWidget.revision) _refresh();
+  }
+
+  @override
   void dispose() {
     _recherche.dispose();
     super.dispose();
@@ -88,96 +103,45 @@ class _JournalScreenState extends State<JournalScreen> {
     if (userId == null) return;
     final change = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder:
-            (_) => _EditeurNote(
-              service: _service,
-              userId: userId,
-              note: note,
-              categorieInitiale:
-                  note?.categorie ??
-                  (_categorie == 'toutes' ? 'note' : _categorie),
-            ),
+        builder: (_) => _EditeurNote(
+          service: _service,
+          userId: userId,
+          note: note,
+          categorieInitiale:
+              note?.categorie ?? (_categorie == 'toutes' ? 'note' : _categorie),
+        ),
       ),
     );
     if (change == true && mounted) _refresh();
   }
 
-  Future<void> _exporter() async {
-    final userId = _userId;
-    if (userId == null) return;
-    try {
-      final octets = await _service.exporterJson(userId);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(
-              Uint8List.fromList(octets),
-              name: 'journal-e-system-church.json',
-              mimeType: 'application/json',
-            ),
-          ],
-          subject: 'Mon journal — e-System Church',
-        ),
-      );
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  Future<void> _importer() async {
-    final userId = _userId;
-    if (userId == null) return;
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['json'],
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty) return;
-      final bytes = result.files.single.bytes;
-      if (bytes == null) return;
-      final nombre = await _service.importerJson(userId, bytes);
-      if (mounted) {
-        showSuccess(
-          context,
-          nombre == 0
-              ? 'Rien à importer : vos notes sont déjà là.'
-              : '$nombre note${nombre > 1 ? 's' : ''} importée${nombre > 1 ? 's' : ''}.',
-        );
-        _refresh();
-      }
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Journal')),
-      body: FutureBuilder<List<NoteJournal>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: messageErreurSimple(snapshot.error!),
-              onRetry: _refresh,
-            );
-          }
-          final notes = _filtrees(snapshot.data ?? []);
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-              children: [
-                BoutonSmartFidele(
-                  icone: 'plus',
-                  label: 'Nouvelle entrée',
-                  onPressed: () => _ouvrirEditeur(),
-                ),
+    final corps = FutureBuilder<List<NoteJournal>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: messageErreurSimple(snapshot.error!),
+            onRetry: _refresh,
+          );
+        }
+        final toutes = snapshot.data ?? [];
+        final notes = _filtrees(toutes);
+        return RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              BoutonSmartFidele(
+                icone: 'plus',
+                label: 'Nouvelle entrée',
+                onPressed: () => _ouvrirEditeur(),
+              ),
+              if (toutes.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 ChampRechercheEsc(
                   controller: _recherche,
@@ -195,59 +159,148 @@ class _JournalScreenState extends State<JournalScreen> {
                           child: ChoiceChip(
                             label: Text(libelle),
                             selected: _categorie == valeur,
-                            selectedColor: PaletteEsc.boutonSecondaire,
+                            selectedColor: PaletteEsc.bleu,
                             backgroundColor: PaletteEsc.surface,
                             side: BorderSide.none,
+                            showCheckmark: false,
                             labelStyle: TextStyle(
-                              fontWeight:
-                                  _categorie == valeur
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                              color: PaletteEsc.texte,
+                              fontWeight: _categorie == valeur
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: _categorie == valeur
+                                  ? PaletteEsc.blanc
+                                  : PaletteEsc.texte,
                             ),
-                            onSelected:
-                                (_) => setState(() => _categorie = valeur),
+                            onSelected: (_) =>
+                                setState(() => _categorie = valeur),
                           ),
                         ),
                     ],
                   ),
                 ),
-                const TitreSectionEsc(titre: 'Journal'),
-                if (notes.isEmpty)
-                  const EtatVideEsc(message: 'Rien ici')
-                else
-                  for (var i = 0; i < notes.length; i++)
-                    LignePlateEsc(
-                      icone: 'pencil',
-                      titre:
-                          notes[i].titre.isEmpty
-                              ? 'Sans titre'
-                              : notes[i].titre,
-                      sousTitre:
-                          '${libelleCategorie(notes[i].categorie)} · '
-                          '${formatDate(notes[i].updatedAt)}'
-                          '${notes[i].texte.isEmpty ? '' : ' · ${notes[i].texte}'}',
-                      separateur: i < notes.length - 1,
-                      onTap: () => _ouvrirEditeur(notes[i]),
-                    ),
-                const TitreSectionEsc(titre: 'Export et import'),
-                LignePlateEsc(
-                  icone: 'download',
-                  titre: 'Exporter en JSON',
-                  
-                  onTap: _exporter,
-                ),
-                LignePlateEsc(
-                  icone: 'file-text',
-                  titre: 'Importer en JSON',
-                  
-                  separateur: false,
-                  onTap: _importer,
-                ),
               ],
+              const SizedBox(height: 8),
+              if (notes.isEmpty)
+                const EtatVideEsc(message: 'Aucune entrée.')
+              else
+                for (var i = 0; i < notes.length; i++)
+                  LignePlateEsc(
+                    icone: 'pencil',
+                    titre: notes[i].titre.isEmpty
+                        ? 'Sans titre'
+                        : notes[i].titre,
+                    sousTitre:
+                        '${libelleCategorie(notes[i].categorie)} · '
+                        '${formatDate(notes[i].updatedAt)}'
+                        '${notes[i].texte.isEmpty ? '' : ' · ${notes[i].texte}'}',
+                    separateur: i < notes.length - 1,
+                    onTap: () => _ouvrirEditeur(notes[i]),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
+    if (widget.integre) return corps;
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      appBar: AppBarMaquette(
+        title: const Text('Journal'),
+        actions: [MenuSauvegardeNotes(apresRestauration: _refresh)],
+      ),
+      body: corps,
+    );
+  }
+}
+
+/// Menu trois points. Sauvegarder et restaurer mes notes.
+/// Fonction gardée, aucun libellé technique visible.
+class MenuSauvegardeNotes extends StatelessWidget {
+  const MenuSauvegardeNotes({super.key, this.apresRestauration});
+
+  final VoidCallback? apresRestauration;
+
+  Future<void> _sauvegarder(BuildContext context) async {
+    final userId = context.read<AppState>().user?.id;
+    if (userId == null) return;
+    try {
+      final octets = await JournalService().exporterJson(userId);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              Uint8List.fromList(octets),
+              name: 'mes-notes-e-system-church.json',
+              mimeType: 'application/json',
             ),
-          );
+          ],
+          subject: 'Mes notes',
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _restaurer(BuildContext context) async {
+    final userId = context.read<AppState>().user?.id;
+    if (userId == null) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final bytes = result.files.single.bytes;
+      if (bytes == null) return;
+      final nombre = await JournalService().importerJson(userId, bytes);
+      if (!context.mounted) return;
+      showSuccess(
+        context,
+        nombre == 0
+            ? 'Rien à restaurer, vos notes sont déjà là.'
+            : '$nombre note${nombre > 1 ? 's' : ''} restaurée${nombre > 1 ? 's' : ''}.',
+      );
+      apresRestauration?.call();
+    } catch (e) {
+      if (context.mounted) showApiError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: PopupMenuButton<String>(
+        tooltip: 'Plus d’actions',
+        color: PaletteEsc.blanc,
+        padding: EdgeInsets.zero,
+        icon: Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(
+            color: PaletteEsc.boutonSecondaire,
+            shape: BoxShape.circle,
+          ),
+          child: const Center(
+            child: Icon(Icons.more_horiz, size: 22, color: PaletteEsc.texte),
+          ),
+        ),
+        onSelected: (choix) {
+          if (choix == 'sauvegarder') {
+            _sauvegarder(context);
+          } else if (choix == 'restaurer') {
+            _restaurer(context);
+          }
         },
+        itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: 'sauvegarder',
+            child: Text('Sauvegarder mes notes'),
+          ),
+          PopupMenuItem(value: 'restaurer', child: Text('Restaurer mes notes')),
+        ],
       ),
     );
   }
@@ -358,33 +411,39 @@ class _EditeurNoteState extends State<_EditeurNote> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (valeur, libelle) in const [
-                ('note', 'Note'),
-                ('reve', 'Rêve'),
-                ('message_prepare', 'Message préparé'),
-              ])
-                ChoiceChip(
-                  label: Text(libelle),
-                  selected: _categorie == valeur,
-                  selectedColor: PaletteEsc.boutonSecondaire,
-                  backgroundColor: PaletteEsc.surface,
-                  side: BorderSide.none,
-                  labelStyle: TextStyle(
-                    fontWeight:
-                        _categorie == valeur
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (valeur, libelle) in const [
+                  ('note', 'Note'),
+                  ('reve', 'Rêve'),
+                  ('message_prepare', 'Message préparé'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(libelle),
+                      selected: _categorie == valeur,
+                      selectedColor: PaletteEsc.bleu,
+                      backgroundColor: PaletteEsc.surface,
+                      side: BorderSide.none,
+                      showCheckmark: false,
+                      labelStyle: TextStyle(
+                        fontWeight: _categorie == valeur
                             ? FontWeight.bold
                             : FontWeight.normal,
-                    color: PaletteEsc.texte,
+                        color: _categorie == valeur
+                            ? PaletteEsc.blanc
+                            : PaletteEsc.texte,
+                      ),
+                      onSelected: (_) => setState(() => _categorie = valeur),
+                    ),
                   ),
-                  onSelected: (_) => setState(() => _categorie = valeur),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           ChampEsc(controller: _titreController, libelle: 'Titre'),

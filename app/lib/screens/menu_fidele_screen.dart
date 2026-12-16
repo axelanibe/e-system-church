@@ -22,22 +22,17 @@ import 'parametres_fidele_screen.dart';
 import 'recherche_globale_screen.dart';
 import 'temoignages_screen.dart';
 
-/// Menu fidèle, maquette exacte. Titre Menu, bandeau identité
-/// de l'église, ligne du membre, recherche, Favoris et Récents
-/// en tête si présents, puis les deux groupes, Vie de l'église
-/// et Mon espace. Huit portes seulement, chacune une seule
-/// fois : une porte en Favoris ou en Récents est déplacée,
-/// jamais doublée, un groupe vide est masqué. Étoile à droite
-/// de chaque porte. Lignes titre seul, aucun sous-titre,
-/// aucune écriture explicative. Les portes déjà présentes à
-/// l'accueil ou dans la pilule (Notes, Enseignements,
-/// Cotisation, Rendez-vous, Quiz, carte) ne reparaissent pas
-/// ici. Une seule porte Prière, vers la chaîne de prière,
-/// badge des heures libres, badge Témoignages des demandes en
-/// attente. École biblique, Mes camps, Journal et Mes
-/// attestations restent par la recherche globale. Se
-/// déconnecter vit en bas de Paramètres, bouton smart danger,
-/// jamais doublé ici.
+/// Menu fidèle smart. Titre Menu, carte identité compacte,
+/// recherche, Favoris et Récents en tête si présents, puis
+/// Vie de l'église et Mon espace. Huit portes seulement,
+/// chacune une seule fois. Une porte en Favoris ou en Récents
+/// est déplacée, jamais doublée. Groupe vide masqué. Étoile
+/// à droite de chaque porte. Titres courts seuls. Aucun badge
+/// de groupe, aucun compteur de groupe, aucun compte entre
+/// parenthèses. Le badge vit sur sa ligne, Prière ou
+/// Témoignages, et en total réel sur l'avatar de la pilule.
+/// Codes église, matricule et fidèle en une ligne compacte,
+/// jamais répétés. Se déconnecter vit dans Paramètres.
 class MenuFideleScreen extends StatefulWidget {
   const MenuFideleScreen({super.key});
 
@@ -165,14 +160,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     );
   }
 
-  /// Sections Favoris, Récents et groupes, zéro doublon :
-  /// chaque porte paraît une seule fois, dans la première
-  /// section qui la prend, avec son badge. Récents : 3
-  /// dernières portes ouvertes hors favoris. L'en-tête de
-  /// chaque section porte la somme des badges de ses portes
-  /// (visible fermée, 99+) : le total du Menu reste entier,
-  /// sans double compte, même si Prière ou Témoignages est
-  /// en Favoris ou en Récents.
+  /// Sections Favoris, Récents et groupes, zéro doublon.
+  /// Chaque porte paraît une seule fois, avec son badge de
+  /// ligne. Récents : 3 dernières portes hors favoris.
+  /// Aucun badge ni compteur sur les en-têtes de section.
+  /// Le total réel reste sur l'avatar de la pilule.
   List<Widget> _sections(
     PreferencesLocales? preferences,
     BadgeMenuFidele? badge,
@@ -191,8 +183,6 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     List<MaquetteLigneMenu> lignes(List<_PorteMenu> portes) => [
       for (final porte in portes) _ligne(porte, preferences, badge),
     ];
-    int badgeSection(List<_PorteMenu> portes) =>
-        portes.fold(0, (total, p) => total + _badgePorte(p, badge));
     final vieEglise = _portes
         .where(
           (p) => p.groupe == _GroupeMenu.vieEglise && !prises.contains(p.id),
@@ -207,31 +197,25 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
       if (favoris.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'star',
-          titre: 'Favoris (${favoris.length})',
-          badge: badgeSection(favoris),
+          titre: 'Favoris',
           lignes: lignes(favoris),
         ),
       if (recents.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'clock',
-          titre: 'Récents (${recents.length})',
-          badge: badgeSection(recents),
+          titre: 'Récents',
           lignes: lignes(recents),
         ),
       if (vieEglise.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'church',
           titre: 'Vie de l’église',
-          compteur: vieEglise.length,
-          badge: badgeSection(vieEglise),
           lignes: lignes(vieEglise),
         ),
       if (monEspace.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'user',
           titre: 'Mon espace',
-          compteur: monEspace.length,
-          badge: badgeSection(monEspace),
           lignes: lignes(monEspace),
         ),
     ];
@@ -263,139 +247,135 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     );
   }
 
-  /// Bandeau identité de l'église, toucher ouvre Mon église.
-  Widget _bandeauEglise({
+  /// Carte identité compacte, une seule carte, deux zones.
+  /// Haut bleu, église, toucher ouvre Mon église.
+  /// Bas blanc, membre, toucher le nom modifie le profil.
+  /// Codes en une ligne, dédupliqués, sans libellés lourds.
+  Widget _carteIdentite({
     required String nomEglise,
-    required String sousTitre,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: MaquetteTokens.bleu,
-        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _ouvrir(const MonEgliseScreen()),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                MaquetteAvatar(
-                  nom: nomEglise.isEmpty ? 'e-System Church' : nomEglise,
-                  taille: 44,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MaquetteNomUneLigne(
-                        texte: nomEglise.isEmpty ? 'e-System Church' : nomEglise,
-                        style: MaquetteTokens.texte(
-                          taille: 15,
-                          poids: FontWeight.w700,
-                          couleur: MaquetteTokens.blanc,
-                        ),
-                      ),
-                      if (sousTitre.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          sousTitre,
-                          style: MaquetteTokens.texte(
-                            taille: 12.5,
-                            couleur: MaquetteTokens.blanc.withValues(
-                              alpha: 0.85,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Ligne du membre, toucher le nom modifie le profil.
-  Widget _ligneMembre({
+    required String? commune,
     required String nom,
     required String? photoUrl,
+    required String? codeEglise,
     required String? matricule,
     required String? codeFidele,
     required VoidCallback? onNom,
   }) {
+    final codes = <String>[];
+    for (final code in [codeEglise, matricule, codeFidele]) {
+      final valeur = (code ?? '').trim();
+      if (valeur.isNotEmpty && !codes.contains(valeur)) codes.add(valeur);
+    }
+    final eglise = nomEglise.isEmpty ? 'e-System Church' : nomEglise;
+    final lieu = (commune ?? '').trim();
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: MaquetteTokens.blanc,
-        child: InkWell(
-          onTap: onNom,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 44),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MaquetteNomUneLigne(
-                        texte: nom,
-                        style: MaquetteTokens.texte(
-                          taille: 15.5,
-                          poids: FontWeight.w700,
-                        ),
-                      ),
-                      if ((matricule ?? '').isNotEmpty ||
-                          (codeFidele ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Wrap(
-                          spacing: 14,
-                          children: [
-                            if ((matricule ?? '').isNotEmpty)
-                              Text(
-                                'Matricule $matricule',
-                                style: MaquetteTokens.texte(
-                                  taille: 12.5,
-                                  poids: FontWeight.w700,
-                                  couleur: MaquetteTokens.gris,
-                                ),
-                              ),
-                            if ((codeFidele ?? '').isNotEmpty)
-                              Text(
-                                'Code fidèle $codeFidele',
-                                style: MaquetteTokens.texte(
-                                  taille: 12.5,
-                                  poids: FontWeight.w700,
-                                  couleur: MaquetteTokens.gris,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
+      child: Column(
+        children: [
+          Material(
+            color: MaquetteTokens.bleu,
+            child: InkWell(
+              onTap: () => _ouvrir(const MonEgliseScreen()),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
                 ),
-                if (onNom != null)
-                  const IconeLucide(
-                    nom: 'pencil',
-                    taille: 18,
-                    couleur: MaquetteTokens.bleu,
-                  ),
-              ],
+                child: Row(
+                  children: [
+                    MaquetteAvatar(nom: eglise, taille: 40),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MaquetteNomUneLigne(
+                            texte: eglise,
+                            style: MaquetteTokens.texte(
+                              taille: 15,
+                              poids: FontWeight.w700,
+                              couleur: MaquetteTokens.blanc,
+                              hauteur: 1.2,
+                            ),
+                          ),
+                          if (lieu.isNotEmpty)
+                            Text(
+                              lieu,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MaquetteTokens.texte(
+                                taille: 12.5,
+                                couleur: MaquetteTokens.blanc.withValues(
+                                  alpha: 0.85,
+                                ),
+                                hauteur: 1.25,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+          Material(
+            color: MaquetteTokens.blanc,
+            child: InkWell(
+              onTap: onNom,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 40),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MaquetteNomUneLigne(
+                            texte: nom,
+                            style: MaquetteTokens.texte(
+                              taille: 15.5,
+                              poids: FontWeight.w700,
+                              hauteur: 1.2,
+                            ),
+                          ),
+                          if (codes.isNotEmpty)
+                            Text(
+                              codes.join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MaquetteTokens.texte(
+                                taille: 12,
+                                poids: FontWeight.w600,
+                                couleur: MaquetteTokens.gris,
+                                hauteur: 1.3,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (onNom != null)
+                      const IconeLucide(
+                        nom: 'pencil',
+                        taille: 18,
+                        couleur: MaquetteTokens.bleu,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -412,10 +392,6 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
         final nomEglise = profil?.church.name ?? state.church?.name ?? '';
         final commune = profil?.church.commune ?? state.church?.commune;
         final code = profil?.church.code ?? state.church?.code;
-        final sousTitre = [
-          if (commune != null && commune.isNotEmpty) commune,
-          if (code != null && code.isNotEmpty) code,
-        ].join(' · ');
         return FutureBuilder<MaCarte>(
           future: _carteFuture,
           builder: (context, carteSnapshot) {
@@ -426,7 +402,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
               builder: (context, badgeSnapshot) {
                 final badge = badgeSnapshot.data;
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 102),
                   children: [
                     const MaquetteTitreEcran(titre: 'Menu'),
                     if (snapshot.hasError)
@@ -435,10 +411,12 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       _erreurSimple('Carte indisponible.'),
                     if (badgeSnapshot.hasError)
                       _erreurSimple('Compteurs indisponibles.'),
-                    _bandeauEglise(nomEglise: nomEglise, sousTitre: sousTitre),
-                    _ligneMembre(
+                    _carteIdentite(
+                      nomEglise: nomEglise,
+                      commune: commune,
                       nom: nom,
                       photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
+                      codeEglise: code,
                       matricule: matricule,
                       codeFidele:
                           profil?.church.codeFidele ?? state.church?.codeFidele,
@@ -458,7 +436,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                             },
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: MaquetteRecherche(
                         onTap: () => _ouvrir(const RechercheGlobaleScreen()),
                       ),

@@ -4,6 +4,7 @@ import 'package:esystem_church/screens/prieres_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/widgets/fidele_home_sections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -156,9 +157,16 @@ void main() {
     ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const ChainePriereScreen(), api);
-      expect(find.text('0 / 24 créneaux couverts'), findsOneWidget);
+      expect(find.text('0/24 couvertes'), findsOneWidget);
       expect(find.text('24 libres'), findsOneWidget);
       expect(find.text('Aujourd’hui'), findsOneWidget);
+      // Titre une seule fois, barre seule, carte sans redite.
+      expect(find.text('Chaîne de prière'), findsOneWidget);
+      // Segments une ligne, aucune recherche doublée.
+      expect(find.text('Tous'), findsOneWidget);
+      expect(find.text('Libres'), findsOneWidget);
+      expect(find.text('Couvertes'), findsOneWidget);
+      expect(find.text('Rechercher'), findsNothing);
       expect(find.text('Libre'), findsNWidgets(24));
       expect(find.text('Prendre'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -174,11 +182,13 @@ void main() {
         CreneauPriere(heure: 20, memberId: 'demo-m-012', prenom: 'Yao'),
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
-      expect(find.text('3 / 24 créneaux couverts'), findsOneWidget);
+      expect(find.text('3/24 couvertes'), findsOneWidget);
       expect(find.text('21 libres'), findsOneWidget);
       expect(find.text('Kofi'), findsOneWidget);
       expect(find.text('Yao'), findsOneWidget);
-      expect(find.text('Mon heure'), findsOneWidget);
+      // Tuile mon heure et segment Mon heure.
+      expect(find.text('Mon heure'), findsNWidgets(2));
+      expect(find.text('Mon heure, 8 h – 9 h'), findsOneWidget);
       expect(find.text('Couvert'), findsNothing);
       expect(find.text('Libérer'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -207,8 +217,8 @@ void main() {
       await tester.tap(find.byKey(const Key('prendre-8-0')));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('1 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Mon heure'), findsOneWidget);
+      expect(find.text('1/24 couvertes'), findsOneWidget);
+      expect(find.text('Mon heure'), findsNWidgets(2));
       expect(find.text('Créneau pris. Merci !'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -223,11 +233,22 @@ void main() {
         CreneauPriere(heure: 20, memberId: 'demo-m-012', prenom: 'Yao'),
       ]);
       await _pomper(tester, const ChainePriereScreen(), api);
+      // Annuler la confirmation garde la réservation.
       await tester.tap(find.byKey(const Key('liberer-8-0')));
       await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Libérer mon heure'), findsOneWidget);
+      await tester.tap(find.text('Annuler'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('2 / 24 créneaux couverts'), findsOneWidget);
-      expect(find.text('Mon heure'), findsNothing);
+      expect(find.text('3/24 couvertes'), findsOneWidget);
+      // Confirmer libère.
+      await tester.tap(find.byKey(const Key('liberer-8-0')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('confirmer-chaine-priere')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('2/24 couvertes'), findsOneWidget);
+      // Segment Mon heure seul, plus de tuile ni de carte.
+      expect(find.text('Mon heure'), findsOneWidget);
       expect(find.text('Créneau libéré.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -242,10 +263,100 @@ void main() {
         aujourdHui: _jourIso(aujourdHui),
       );
       await _pomper(tester, ChainePriereScreen(jourInitial: hier), api);
-      expect(find.text('Jour passé, lecture seule'), findsOneWidget);
+      expect(find.text('Jour passé'), findsOneWidget);
       expect(find.text('Kofi'), findsOneWidget);
       expect(find.text('Prendre'), findsNothing);
       expect(find.text('Libérer'), findsNothing);
+      expect(find.text('Déplacer ici'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Smart : segments, déplacement confirmé, accueil', () {
+    testWidgets('segment Libres masque les heures couvertes', (tester) async {
+      final api = await _connecter(tester);
+      api.definirChainePriere([
+        CreneauPriere(heure: 2, memberId: 'demo-m-007', prenom: 'Kofi'),
+        CreneauPriere(heure: 8, memberId: 'demo-m-001', prenom: 'Awa'),
+      ]);
+      await _pomper(tester, const ChainePriereScreen(), api);
+      await tester.tap(find.text('Libres'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Kofi'), findsNothing);
+      expect(find.text('Déplacer ici'), findsNWidgets(22));
+      await tester.tap(find.text('Mon heure'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('8 h 00'), findsOneWidget);
+      expect(find.text('2 h 00'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('toucher une heure libre avec réservation déplace '
+        'après confirmation', (tester) async {
+      final api = await _connecter(tester);
+      api.definirChainePriere([
+        CreneauPriere(heure: 8, memberId: 'demo-m-001', prenom: 'Awa'),
+      ]);
+      await _pomper(tester, const ChainePriereScreen(), api);
+      await tester.tap(find.byKey(const Key('prendre-9-0')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Déplacer mon heure'), findsOneWidget);
+      await tester.tap(find.text('Annuler'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Mon heure, 8 h – 9 h'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('prendre-9-0')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('confirmer-chaine-priere')));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Mon heure, 9 h – 10 h'), findsOneWidget);
+      expect(find.text('Créneau déplacé.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('carte accueil sans thème serveur, 24 libres '
+        'en pastille, carte entière touchable', (tester) async {
+      final api = await _connecter(tester);
+      await _pomper(
+        tester,
+        const FideleHomeContenu(titreOutils: 'Outils'),
+        api,
+      );
+      expect(find.text('Chaîne de prière'), findsOneWidget);
+      expect(find.text('24 libres'), findsOneWidget);
+      expect(find.text('0/24 couvertes'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('carte-chaine-priere-accueil')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Tous'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('carte accueil thème et but réels en titre', (tester) async {
+      final api = await _connecter(tester);
+      final aujourdhui = DateTime.now();
+      await tester.runAsync(
+        () => api.creerProgrammeChainePriere(
+          theme: 'Intercession',
+          but: 'Pour les familles',
+          dateDebut: _jourIso(aujourdhui),
+          dateFin: _jourIso(aujourdhui),
+          heureDebut: 6,
+          heureFin: 8,
+          dureeMinutes: 30,
+          publie: true,
+        ),
+      );
+      await _pomper(
+        tester,
+        const FideleHomeContenu(titreOutils: 'Outils'),
+        api,
+      );
+      expect(find.text('CHAÎNE DE PRIÈRE'), findsOneWidget);
+      expect(find.text('Intercession'), findsOneWidget);
+      expect(find.text('Pour les familles'), findsOneWidget);
+      expect(find.text('6 h à 8 h'), findsOneWidget);
+      expect(find.text('4 libres'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -265,7 +376,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('0 / 24 créneaux couverts'), findsOneWidget);
+      expect(find.text('0/24 couvertes'), findsOneWidget);
       expect(find.text('24 libres'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
