@@ -6,7 +6,10 @@ import '../maquette/composants.dart';
 import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../config/icones_lucide.dart';
+import '../services/badge_menu_fidele.dart';
+import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
+import '../widgets/common_widgets.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import 'assistant_fidele_screen.dart';
 import 'compte_lot7_screens.dart';
@@ -20,8 +23,11 @@ import 'parametres_fidele_screen.dart';
 import 'temoignages_screen.dart';
 
 /// Menu fidèle, maquette exacte. Titre Menu, carte bleue,
-/// groupes, lignes titre seul. Aucun sous-titre.
-/// Aucun signe de navigation à droite.
+/// recherche, Favoris et Récents en tête si présents, puis
+/// les deux groupes. 8 portes, chacune une seule fois :
+/// une porte en Favoris ou en Récents est retirée de son
+/// groupe, un groupe vide est masqué. Étoile à droite de
+/// chaque porte. Lignes titre seul, aucun sous-titre.
 class MenuFideleScreen extends StatefulWidget {
   const MenuFideleScreen({super.key});
 
@@ -31,36 +37,219 @@ class MenuFideleScreen extends StatefulWidget {
 
 class _MenuFideleScreenState extends State<MenuFideleScreen> {
   late Future<FideleProfil> _profilFuture;
-  late Future<MaCarte?> _carteFuture;
+  late Future<MaCarte> _carteFuture;
+  late Future<BadgeMenuFidele> _badgeFuture;
 
   @override
   void initState() {
     super.initState();
+    _charger();
+  }
+
+  void _charger() {
     final api = context.read<AppState>().api;
     _profilFuture = api.getMoi();
-    _carteFuture = api
-        .getMaCarte()
-        .then<MaCarte?>((carte) => carte)
-        .catchError((_) => null);
+    _carteFuture = api.getMaCarte();
+    _badgeFuture = chargerBadgeMenuFidele(api);
   }
+
+  void _recharger() => setState(_charger);
 
   Future<void> _ouvrir(Widget ecran) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder:
-            (_) => Theme(
-              data: AppTheme.themeMembre(Theme.of(context)),
-              child: ecran,
-            ),
+        builder: (_) =>
+            Theme(data: AppTheme.themeMembre(Theme.of(context)), child: ecran),
       ),
     );
   }
 
-  MaquetteLigneMenu _ligne(String icone, String titre, Widget ecran) {
+  /// Les 8 portes du Menu fidèle, dans l'ordre maquette.
+  static const _portes = <_PorteMenu>[
+    _PorteMenu(
+      PortesMenuFidele.monEglise,
+      'building-2',
+      'Mon église',
+      _GroupeMenu.vieEglise,
+      MonEgliseScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.maCellule,
+      'users-round',
+      'Ma cellule',
+      _GroupeMenu.vieEglise,
+      MaCelluleScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.priere,
+      'flame',
+      'Prière',
+      _GroupeMenu.vieEglise,
+      PrieresScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.temoignages,
+      'message-square-heart',
+      'Témoignages',
+      _GroupeMenu.vieEglise,
+      TemoignagesScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.calendrier,
+      'calendar-days',
+      'Calendrier',
+      _GroupeMenu.vieEglise,
+      CalendrierAnnuelScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.offrir,
+      'heart',
+      'Offrir l’abonnement',
+      _GroupeMenu.monEspace,
+      OffrirAbonnementScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.assistant,
+      'sparkles',
+      'Assistant',
+      _GroupeMenu.monEspace,
+      AssistantFideleScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.parametres,
+      'settings',
+      'Paramètres',
+      _GroupeMenu.monEspace,
+      ParametresFideleScreen.new,
+    ),
+  ];
+
+  /// Badge réel d'une porte (lot D) : Prière = heures libres
+  /// de la chaîne du jour, Témoignages = demandes en attente.
+  /// Aucune autre porte n'a de compteur dans la maquette.
+  int _badgePorte(_PorteMenu porte, BadgeMenuFidele? badge) {
+    if (badge == null) return 0;
+    return switch (porte.id) {
+      PortesMenuFidele.priere => badge.heuresLibres,
+      PortesMenuFidele.temoignages => badge.temoignagesEnAttente,
+      _ => 0,
+    };
+  }
+
+  MaquetteLigneMenu _ligne(
+    _PorteMenu porte,
+    PreferencesLocales? preferences,
+    BadgeMenuFidele? badge,
+  ) {
+    final badgePorte = _badgePorte(porte, badge);
     return MaquetteLigneMenu(
-      icone: icone,
-      titre: titre,
-      onTap: () => _ouvrir(ecran),
+      icone: porte.icone,
+      titre: porte.titre,
+      badgeTexte: badgePorte > 0 ? maquetteBadge(badgePorte) : null,
+      favori: preferences?.estFavoriMenuFidele(porte.id) ?? false,
+      onFavori: () => preferences?.basculerFavoriMenuFidele(porte.id),
+      onTap: () {
+        preferences?.enregistrerRecentMenuFidele(porte.id);
+        _ouvrir(porte.ecran());
+      },
+    );
+  }
+
+  /// Sections Favoris, Récents et groupes, zéro doublon :
+  /// chaque porte paraît une seule fois, dans la première
+  /// section qui la prend, avec son badge. Récents : 3
+  /// dernières portes ouvertes hors favoris. L'en-tête de
+  /// chaque section porte la somme des badges de ses portes
+  /// (visible fermée, 99+) : le total du Menu reste entier,
+  /// sans double compte, même si Prière ou Témoignages est
+  /// en Favoris ou en Récents.
+  List<Widget> _sections(
+    PreferencesLocales? preferences,
+    BadgeMenuFidele? badge,
+  ) {
+    final parId = {for (final porte in _portes) porte.id: porte};
+    final favoris = <_PorteMenu>[
+      for (final id in preferences?.menuFavorisFidele ?? const <String>[])
+        if (parId[id] != null) parId[id]!,
+    ];
+    final idsFavoris = favoris.map((p) => p.id).toSet();
+    final recents = <_PorteMenu>[
+      for (final id in preferences?.menuRecentsFidele ?? const <String>[])
+        if (parId[id] != null && !idsFavoris.contains(id)) parId[id]!,
+    ].take(3).toList();
+    final prises = {...idsFavoris, ...recents.map((p) => p.id)};
+    List<MaquetteLigneMenu> lignes(List<_PorteMenu> portes) => [
+      for (final porte in portes) _ligne(porte, preferences, badge),
+    ];
+    int badgeSection(List<_PorteMenu> portes) =>
+        portes.fold(0, (total, p) => total + _badgePorte(p, badge));
+    final vieEglise = _portes
+        .where(
+          (p) => p.groupe == _GroupeMenu.vieEglise && !prises.contains(p.id),
+        )
+        .toList();
+    final monEspace = _portes
+        .where(
+          (p) => p.groupe == _GroupeMenu.monEspace && !prises.contains(p.id),
+        )
+        .toList();
+    return [
+      if (favoris.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'star',
+          titre: 'Favoris (${favoris.length})',
+          badge: badgeSection(favoris),
+          lignes: lignes(favoris),
+        ),
+      if (recents.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'clock',
+          titre: 'Récents (${recents.length})',
+          badge: badgeSection(recents),
+          lignes: lignes(recents),
+        ),
+      if (vieEglise.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'church',
+          titre: 'Vie de l’église',
+          compteur: vieEglise.length,
+          badge: badgeSection(vieEglise),
+          lignes: lignes(vieEglise),
+        ),
+      if (monEspace.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'user',
+          titre: 'Mon espace',
+          compteur: monEspace.length,
+          badge: badgeSection(monEspace),
+          lignes: lignes(monEspace),
+        ),
+    ];
+  }
+
+  /// Erreur simple, jamais avalée : message court + Réessayer.
+  Widget _erreurSimple(String message) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            message,
+            style: MaquetteTokens.texte(
+              taille: 14,
+              couleur: MaquetteTokens.gris,
+            ),
+          ),
+          const SizedBox(height: 8),
+          BoutonSmartFidele(
+            icone: 'refresh-cw',
+            label: 'Réessayer',
+            style: BoutonSmartStyle.secondaire,
+            onPressed: _recharger,
+          ),
+        ],
+      ),
     );
   }
 
@@ -180,102 +369,86 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final preferences = context.watch<PreferencesLocales?>();
     return FutureBuilder<FideleProfil>(
       future: _profilFuture,
       builder: (context, snapshot) {
         final profil = snapshot.data;
         final nom = profil?.user.fullName ?? state.user?.fullName ?? 'Membre';
-        return FutureBuilder<MaCarte?>(
+        return FutureBuilder<MaCarte>(
           future: _carteFuture,
           builder: (context, carteSnapshot) {
             final matricule =
                 carteSnapshot.data?.member.matricule ?? profil?.matricule;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
-              children: [
-                const MaquetteTitreEcran(titre: 'Menu'),
-                _carteCode(
-                  nom: nom,
-                  photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
-                  matricule: matricule,
-                  code: profil?.church.codeFidele ?? state.church?.codeFidele,
-                  nomEglise: profil?.church.name ?? state.church?.name,
-                  onNom:
-                      profil == null
+            return FutureBuilder<BadgeMenuFidele>(
+              future: _badgeFuture,
+              builder: (context, badgeSnapshot) {
+                final badge = badgeSnapshot.data;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
+                  children: [
+                    const MaquetteTitreEcran(titre: 'Menu'),
+                    if (snapshot.hasError)
+                      _erreurSimple(messageErreurSimple(snapshot.error!)),
+                    if (carteSnapshot.hasError)
+                      _erreurSimple('Carte indisponible.'),
+                    if (badgeSnapshot.hasError)
+                      _erreurSimple('Compteurs indisponibles.'),
+                    _carteCode(
+                      nom: nom,
+                      photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
+                      matricule: matricule,
+                      code:
+                          profil?.church.codeFidele ?? state.church?.codeFidele,
+                      nomEglise: profil?.church.name ?? state.church?.name,
+                      onNom: profil == null
                           ? null
                           : () async {
-                            await _ouvrir(
-                              ModifierProfilScreen(user: profil.user),
-                            );
-                            if (!mounted) return;
-                            setState(() {
-                              _profilFuture =
-                                  context.read<AppState>().api.getMoi();
-                            });
-                          },
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: MaquetteRecherche(
-                    onTap: () => _ouvrir(const RechercheGlobaleScreen()),
-                  ),
-                ),
-                MaquetteGroupeMenu(
-                  icone: 'church',
-                  titre: 'Vie de l’église',
-                  lignes: [
-                    _ligne('building-2', 'Mon église', const MonEgliseScreen()),
-                    _ligne(
-                      'users-round',
-                      'Ma cellule',
-                      const MaCelluleScreen(),
+                              await _ouvrir(
+                                ModifierProfilScreen(user: profil.user),
+                              );
+                              if (!mounted) return;
+                              setState(() {
+                                _profilFuture = context
+                                    .read<AppState>()
+                                    .api
+                                    .getMoi();
+                              });
+                            },
                     ),
-                    _ligne('flame', 'Prière', const PrieresScreen()),
-                    _ligne(
-                      'message-square-heart',
-                      'Témoignages',
-                      const TemoignagesScreen(),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: MaquetteRecherche(
+                        onTap: () => _ouvrir(const RechercheGlobaleScreen()),
+                      ),
                     ),
-                    _ligne(
-                      'calendar-days',
-                      'Calendrier',
-                      const CalendrierAnnuelScreen(),
+                    ..._sections(preferences, badge),
+                    const SizedBox(height: 12),
+                    BoutonSmartFidele(
+                      icone: 'log-out',
+                      label: 'Se déconnecter',
+                      style: BoutonSmartStyle.danger,
+                      onPressed: () => context.read<AppState>().logout(),
                     ),
                   ],
-                ),
-                MaquetteGroupeMenu(
-                  icone: 'user',
-                  titre: 'Mon espace',
-                  lignes: [
-                    _ligne(
-                      'heart',
-                      'Offrir l’abonnement',
-                      const OffrirAbonnementScreen(),
-                    ),
-                    _ligne(
-                      'sparkles',
-                      'Assistant',
-                      const AssistantFideleScreen(),
-                    ),
-                    _ligne(
-                      'settings',
-                      'Paramètres',
-                      const ParametresFideleScreen(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                BoutonSmartFidele(
-                  icone: 'log-out',
-                  label: 'Se déconnecter',
-                  style: BoutonSmartStyle.danger,
-                  onPressed: () => context.read<AppState>().logout(),
-                ),
-              ],
+                );
+              },
             );
           },
         );
       },
     );
   }
+}
+
+enum _GroupeMenu { vieEglise, monEspace }
+
+class _PorteMenu {
+  const _PorteMenu(this.id, this.icone, this.titre, this.groupe, this.ecran);
+
+  final String id;
+  final String icone;
+  final String titre;
+  final _GroupeMenu groupe;
+  final Widget Function() ecran;
 }

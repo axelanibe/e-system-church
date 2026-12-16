@@ -12,10 +12,12 @@ import '../maquette/bouton_flottant_maquette.dart';
 
 /// Scan réel de la carte de membre par la caméra.
 ///
-/// Le QR de la carte contient `CODE_EGLISE:MATRICULE`. Le code est vérifié
-/// ici avant l'appel, puis le serveur vérifie à nouveau que le membre
-/// appartient à l'église de la session : une carte d'une autre église est
-/// refusée avec un message clair, jamais pointée.
+/// Le QR de la carte contient le matricule seul (aucun code de
+/// tutelle encodé, écart E-01). Les anciennes cartes
+/// `CODE_EGLISE:MATRICULE` restent lues : leur code est vérifié ici
+/// avant l'appel, puis le serveur vérifie à nouveau que le membre
+/// appartient à l'église de la session. Une carte d'une autre
+/// église est refusée avec un message clair, jamais pointée.
 ///
 /// Après chaque pointage réussi, le scan reprend tout seul pour la
 /// personne suivante, sans quitter l'écran : c'est ce qui sert à l'entrée

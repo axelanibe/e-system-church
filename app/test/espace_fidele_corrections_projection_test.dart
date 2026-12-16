@@ -119,9 +119,9 @@ void main() {
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
       // Titre de section toujours présent, état vide honnête.
-      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Je serai présent'), findsNothing);
-      expect(find.text('Aucun culte à venir'), findsOneWidget);
+      expect(find.text('Aucun culte'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -138,9 +138,9 @@ void main() {
         ),
       ]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Culte sans date EXEMPLE'), findsNothing);
-      expect(find.text('Aucun culte à venir'), findsOneWidget);
+      expect(find.text('Aucun culte'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });

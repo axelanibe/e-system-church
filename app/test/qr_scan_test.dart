@@ -5,6 +5,10 @@ import 'package:esystem_church/utils/qr_carte.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Scan QR réel : lecture du QR de la carte et pointage en mode démo.
+/// Nouveau format (E-01) : matricule seul, aucun code de tutelle
+/// encodé. Anciennes cartes `CODE:MATRICULE` et ancien JSON
+/// portefeuille restent lus, autre église refusée sans réafficher
+/// son code.
 /// La caméra elle-même n'est pas testable ici : aucun test sur un vrai
 /// téléphone, le test décisif reste le téléphone d'Axel.
 void main() {
@@ -15,14 +19,14 @@ void main() {
       expect(r.matricule, 'GD-002');
     });
 
-    test('QR d’une autre église refusé avec un message clair', () {
+    test('QR d’une autre église refusé, code jamais réaffiché', () {
       final r = lireQrCarte('GD-YOP:GY-001', codeEglise: 'GD-PLAT');
       expect(r.ok, isFalse);
       expect(r.erreur, contains('autre église'));
-      expect(r.erreur, contains('GD-YOP'));
+      expect(r.erreur, isNot(contains('GD-YOP')));
     });
 
-    test('ancienne carte sans code, matricule seul accepté', () {
+    test('nouveau QR, matricule seul accepté', () {
       final r = lireQrCarte('GD-002', codeEglise: 'GD-PLAT');
       expect(r.ok, isTrue);
       expect(r.matricule, 'GD-002');
@@ -48,6 +52,40 @@ void main() {
       final r = lireQrCarte('GD-YOP:GY-001');
       expect(r.ok, isTrue);
       expect(r.matricule, 'GY-001');
+    });
+
+    test('ancien JSON portefeuille de la même église accepté', () {
+      final r = lireQrCarte(
+        '{"type":"carte_membre","matricule":"GD-002","eglise":"GD-PLAT"}',
+        codeEglise: 'GD-PLAT',
+      );
+      expect(r.ok, isTrue);
+      expect(r.matricule, 'GD-002');
+    });
+
+    test('ancien JSON portefeuille d’une autre église refusé', () {
+      final r = lireQrCarte(
+        '{"type":"carte_membre","matricule":"GY-001","eglise":"GD-YOP"}',
+        codeEglise: 'GD-PLAT',
+      );
+      expect(r.ok, isFalse);
+      expect(r.erreur, isNot(contains('GD-YOP')));
+    });
+
+    test('JSON illisible ou autre type refusé', () {
+      expect(lireQrCarte('{pas du json').ok, isFalse);
+      expect(
+        lireQrCarte('{"type":"autre","matricule":"GD-002"}').ok,
+        isFalse,
+      );
+    });
+  });
+
+  group('payloadQrCarte', () {
+    test('matricule seul, aucun code d’église encodé', () {
+      expect(payloadQrCarte('GD-002'), 'GD-002');
+      expect(payloadQrCarte(' gd-002 '), 'GD-002');
+      expect(payloadQrCarte('GD-002'), isNot(contains(':')));
     });
   });
 

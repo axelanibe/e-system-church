@@ -18,6 +18,9 @@ import 'prieres_screen.dart';
 import 'rendez_vous_admin_screen.dart';
 import 'transferts_screen.dart';
 import 'notifications_screen.dart';
+import 'chaine_priere_screen.dart';
+import 'cotisations_screen.dart';
+import 'rendez_vous_screen.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Une notification réelle. Le poids est sa part du compteur
@@ -43,7 +46,10 @@ class ElementNotification {
 
 /// Charge les notifications depuis les API réelles lisibles
 /// pour le rôle. Chaque source échoue seule, sans inventer.
-/// Fidèle : annonces non lues, compteur réel du serveur.
+/// Fidèle (maquette §5.1) : annonces non lues, notifications
+/// ciblées réelles (rappel chaîne de prière, message de l'église),
+/// rendez-vous à venir, cotisation impayée ou partielle. Chaque
+/// source est un événement réel déjà émis, rien d'inventé.
 /// Admin mère et annexe : transferts à décider, rattachements
 /// reçus en attente pour la mère, demandes de liaison en attente,
 /// prières nouvelles, rendez-vous en attente, abonnement proche
@@ -65,22 +71,89 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
   }
 
   if (state.isMembre) {
-    return source(() async {
-      final nonLues = await api.getAnnoncesNonLues();
-      if (nonLues <= 0) return const [];
-      return [
-        ElementNotification(
-          icone: 'megaphone',
-          titre: 'Annonces non lues',
-          sousTitre:
-              nonLues == 1
-                  ? '1 annonce non lue.'
-                  : '$nonLues annonces non lues.',
-          poids: nonLues,
-          ecran: () => const _AnnoncesFideleScreen(),
-        ),
-      ];
-    });
+    final sourcesFidele = <Future<List<ElementNotification>>>[
+      source(() async {
+        final nonLues = await api.getAnnoncesNonLues();
+        if (nonLues <= 0) return const [];
+        return [
+          ElementNotification(
+            icone: 'megaphone',
+            titre: 'Annonces non lues',
+            sousTitre:
+                nonLues == 1
+                    ? '1 annonce non lue.'
+                    : '$nonLues annonces non lues.',
+            poids: nonLues,
+            ecran: () => const _AnnoncesFideleScreen(),
+          ),
+        ];
+      }),
+      // Notifications ciblées du serveur : rappel de mon heure de
+      // chaîne de prière, message adressé à mon compte.
+      source(() async {
+        final notifications = await api.getMesNotifications();
+        return [
+          for (final n in notifications)
+            ElementNotification(
+              icone: n.type == 'chaine_priere' ? 'flame' : 'bell',
+              titre: n.titre,
+              sousTitre: n.message,
+              ecran:
+                  () =>
+                      n.type == 'chaine_priere'
+                          ? const ChainePriereScreen()
+                          : const _AnnoncesFideleScreen(),
+            ),
+        ];
+      }),
+      // Mes rendez-vous réels à venir, en attente ou confirmés.
+      source(() async {
+        final rendezVous = await api.getMesRendezVous();
+        final maintenant = DateTime.now();
+        final aujourdHui = DateTime(
+          maintenant.year,
+          maintenant.month,
+          maintenant.day,
+        );
+        return [
+          for (final r in rendezVous)
+            if ((r.statut == 'en_attente' || r.statut == 'confirme') &&
+                r.date != null &&
+                !r.date!.isBefore(aujourdHui))
+              ElementNotification(
+                icone: 'calendar-clock',
+                titre: 'Rendez-vous',
+                sousTitre:
+                    '${r.dateSouhaitee}'
+                    '${(r.creneau ?? '').isEmpty ? '' : ', ${r.creneau}'}'
+                    ', ${r.statut == 'confirme' ? 'confirmé' : 'en attente'}',
+                ecran: () => const RendezVousScreen(),
+              ),
+        ];
+      }),
+      // Ma cotisation réelle, seulement si configurée et due.
+      source(() async {
+        final cotisation = await api.getMaCotisation();
+        if (!cotisation.configuree ||
+            !cotisation.actif ||
+            (cotisation.statut != 'impayee' &&
+                cotisation.statut != 'partielle')) {
+          return const [];
+        }
+        return [
+          ElementNotification(
+            icone: 'wallet',
+            titre: 'Ma cotisation',
+            sousTitre:
+                'Reste ${formatMontant(cotisation.resteFcfa ?? 0, state.devise)}'
+                '${cotisation.echeance == null ? '' : ', échéance ${cotisation.echeance}'}',
+            ecran: () => const CotisationsScreen(),
+          ),
+        ];
+      }),
+    ];
+    final resultats = await Future.wait(sourcesFidele);
+    return [for (final liste in resultats) ...liste];
   }
 
   final sources = <Future<List<ElementNotification>>>[];

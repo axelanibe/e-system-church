@@ -12,6 +12,7 @@ import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/impression.dart';
+import '../utils/qr_carte.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
@@ -84,11 +85,6 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
     super.initState();
     _future = context.read<AppState>().api.getMaCarte();
   }
-
-  String _qrData(String? codeEglise, String matricule) =>
-      codeEglise != null && codeEglise.isNotEmpty
-          ? '$codeEglise:$matricule'
-          : matricule;
 
   Future<XFile?> _capturer(GlobalKey cle, String nom) async {
     final boundary =
@@ -216,16 +212,16 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           );
         }
         final carte = snapshot.data!;
-        final qrData = _qrData(
-          context.read<AppState>().church?.code,
-          carte.member.matricule,
-        );
+        // QR : matricule seul, aucun code de tutelle encodé (E-01).
+        final qrData = payloadQrCarte(carte.member.matricule);
         final recto = CarteMembreVisuelle(
           member: carte.member,
           qrData: qrData,
           fidele: true,
           statutCotisation:
-              carte.cotisation != null && carte.cotisation!.configuree
+              carte.cotisation != null &&
+                      carte.cotisation!.configuree &&
+                      carte.cotisation!.actif
                   ? carte.cotisation!.statutLabel
                   : null,
         );

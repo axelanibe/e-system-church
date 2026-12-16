@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../utils/devise_abonnement.dart';
 import '../utils/format.dart';
 import '../widgets/cartes_paiement_section.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -20,8 +21,7 @@ class OffrirAbonnementScreen extends StatefulWidget {
   const OffrirAbonnementScreen({super.key});
 
   @override
-  State<OffrirAbonnementScreen> createState() =>
-      _OffrirAbonnementScreenState();
+  State<OffrirAbonnementScreen> createState() => _OffrirAbonnementScreenState();
 }
 
 class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
@@ -45,10 +45,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
       } else {
         TauxChangeService()
             .tauxDuJour(
-              codeBase: codeIsoDevise(
-                'FCFA',
-                paysIso: data['pays'] as String?,
-              ),
+              codeBase: codeIsoDevise('FCFA', paysIso: data['pays'] as String?),
               codeCible: codeIsoDevise(
                 devise,
                 paysIso: data['pays'] as String?,
@@ -58,7 +55,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
               if (mounted) {
                 setState(() {
                   _tauxFige = taux;
-                          });
+                });
               }
             });
       }
@@ -75,31 +72,24 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   Future<void> _creerRecu(String devise) async {
     final montantFcfa = tarifsAbonnement[_duree]!;
     if (!estFcfa(devise) && _tauxFige == null) {
-      showApiError(
-        context,
-        'Taux du jour indisponible, aucun taux inventé.',
-      );
+      showApiError(context, 'Taux du jour indisponible, aucun taux inventé.');
       return;
     }
     setState(() => _envoi = true);
     try {
-      final resultat = await context
-          .read<AppState>()
-          .api
-          .offrirAbonnementMere(
-            dureeAnnees: _duree,
-            montantDevise: estFcfa(devise)
+      final resultat = await context.read<AppState>().api.offrirAbonnementMere(
+        dureeAnnees: _duree,
+        montantDevise:
+            estFcfa(devise)
                 ? null
                 : convertirFcfa(montantFcfa, _tauxFige!.taux),
-            tauxChange: estFcfa(devise) ? null : _tauxFige!.taux,
-            tauxDate: estFcfa(devise) ? null : _tauxFige!.dateTaux,
-            tauxSource: estFcfa(devise) ? null : _tauxFige!.source,
-          );
+        tauxChange: estFcfa(devise) ? null : _tauxFige!.taux,
+        tauxDate: estFcfa(devise) ? null : _tauxFige!.dateTaux,
+        tauxSource: estFcfa(devise) ? null : _tauxFige!.source,
+      );
       if (!mounted) return;
       setState(() {
-        _recu = Map<String, dynamic>.from(
-          resultat['recu_donateur'] as Map,
-        );
+        _recu = Map<String, dynamic>.from(resultat['recu_donateur'] as Map);
       });
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -151,15 +141,17 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: duree == _duree
-                        ? PaletteEsc.bleuPale
-                        : PaletteEsc.blanc,
+                    color:
+                        duree == _duree
+                            ? PaletteEsc.bleuPale
+                            : PaletteEsc.blanc,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                       side: BorderSide(
-                        color: duree == _duree
-                            ? PaletteEsc.bleu
-                            : PaletteEsc.ligne,
+                        color:
+                            duree == _duree
+                                ? PaletteEsc.bleu
+                                : PaletteEsc.ligne,
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -221,20 +213,11 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
               ),
               const SizedBox(height: 16),
               if (_recu == null)
-                FilledButton(
+                BoutonSmartFidele(
+                  icone: 'wallet',
+                  label: 'Payer',
+                  chargement: _envoi,
                   onPressed: _envoi ? null : () => _creerRecu(devise),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteEsc.bleu,
-                    foregroundColor: PaletteEsc.blanc,
-                    minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    _envoi ? 'Paiement…' : 'Payer',
-                    style: const TextStyle(fontSize: 16),
-                  ),
                 )
               else ...[
                 Container(
@@ -261,12 +244,8 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                         'Montant : ${ligneFactureDevise(_recu!) ?? formatFcfa((_recu!['montant_fcfa'] as num).toInt())}',
                       ),
                       Text('Durée : ${_recu!['duree_annees']} an(s)'),
-                      const Text(
-                        'Statut : en attente de paiement vérifié.',
-                      ),
-                      const Text(
-                        'En attente de paiement.',
-                      ),
+                      const Text('Statut : en attente de paiement vérifié.'),
+                      const Text('En attente de paiement.'),
                     ],
                   ),
                 ),

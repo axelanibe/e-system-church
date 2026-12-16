@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
 import {
+  ErreurMetier,
   READ_ALL,
   WRITE_STD,
   existsInChurch,
@@ -11,6 +12,7 @@ import {
   registerCrud,
 } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { matriculeDepuisQrCarte } from "../qr_carte.js";
 
 /**
  * Module 8 — Enfants et jeunesse : école du dimanche (classes par âge,
@@ -159,11 +161,14 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
   const ecriture = [requireAuth(db), requireRole(...WRITE_STD)];
   const codeEnfantRe = /^KIDS-[A-Z0-9]{4}$/;
 
-  /** Matricule parent depuis un QR de bracelet : `CODE_EGLISE:MATRICULE` ou matricule seul. */
-  function matriculeParent(codeParent: string): string {
-    const brut = codeParent.trim().toUpperCase();
-    const deuxPoints = brut.indexOf(":");
-    return (deuxPoints < 0 ? brut : brut.slice(deuxPoints + 1).trim());
+  /**
+   * Matricule parent depuis le QR de sa carte : matricule seul
+   * (nouveau format, aucun code de tutelle encodé) ou ancienne carte
+   * `CODE_EGLISE:MATRICULE`, vérifiée contre l'église de la session
+   * (un QR parent d'une autre église est refusé, E-01).
+   */
+  async function matriculeParent(churchId: string, codeParent: string): Promise<string> {
+    return matriculeDepuisQrCarte(db, churchId, codeParent);
   }
 
   const checkinSchema = z.object({
@@ -195,7 +200,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
         `SELECT matricule FROM members WHERE id = $1 AND church_id = $2`,
         [parent_member_id, churchId],
       );
-      if (parent.rows[0].matricule !== matriculeParent(code_parent)) {
+      if (parent.rows[0].matricule !== (await matriculeParent(churchId, code_parent))) {
         return reply.code(403).send({ error: "forbidden", message: "Le code parent ne correspond pas à ce parent." });
       }
       const lien = await db.query(
@@ -225,6 +230,9 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       });
       return reply.code(201).send(rows[0]);
     } catch (e) {
+      if (e instanceof ErreurMetier) {
+        return reply.code(e.statut).send({ error: e.code, message: e.message });
+      }
       return dbError(reply, e);
     }
   });
@@ -258,7 +266,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       }
       if (
         checkin.code_enfant !== parsed.data.code_enfant ||
-        checkin.parent_matricule !== matriculeParent(parsed.data.code_parent)
+        checkin.parent_matricule !== (await matriculeParent(churchId, parsed.data.code_parent))
       ) {
         return reply.code(403).send({ error: "forbidden", message: "Code enfant ou code parent incorrect." });
       }
@@ -280,6 +288,9 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       });
       return reply.send(sortis.rows[0]);
     } catch (e) {
+      if (e instanceof ErreurMetier) {
+        return reply.code(e.statut).send({ error: e.code, message: e.message });
+      }
       return dbError(reply, e);
     }
   });

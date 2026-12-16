@@ -11,7 +11,8 @@ import '../services/preferences_locales.dart';
 /// une seule carte en dégradé violet royal, initiales ou photo dans
 /// un cercle bordure or, badge « Église mère », nom en gras, matricule
 /// lisible, bouton QR blanc à droite, et en bas le nom de l'église
-/// avec son code et le lien doré « Ma carte ». Rien d'inventé : que
+/// avec son code fidèle (jamais le code de tutelle, E-01) et le
+/// lien doré « Ma carte ». Rien d'inventé : que
 /// des données réelles du profil. La photo n'apparaît que si elle a
 /// été fournie (migration 018), sinon les initiales. Le bouton QR et
 /// le lien ouvrent la vraie carte de membre, ils ne la reconstruisent
@@ -200,17 +201,21 @@ class CarteMembreVedette extends StatelessWidget {
                                     fontSize: AppFontSizes.s13,
                                   ),
                             ),
-                            const SizedBox(height: 1),
-                            Text(
-                              'Code église · ${church.code}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: PaletteEsc.texteSecondaire,
-                                    fontSize: AppFontSizes.s11_5,
-                                  ),
-                            ),
+                            if ((church.codeFidele ?? '')
+                                .trim()
+                                .isNotEmpty) ...[
+                              const SizedBox(height: 1),
+                              Text(
+                                'Code fidèle · ${church.codeFidele!.trim()}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: PaletteEsc.texteSecondaire,
+                                      fontSize: AppFontSizes.s11_5,
+                                    ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

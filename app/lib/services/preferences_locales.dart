@@ -65,6 +65,31 @@ class VersetFavori {
   String get cle => '$code|$chapitre|$verset|$version';
 }
 
+/// Identifiants stables des 8 portes du Menu fidèle (maquette
+/// §5) : Favoris et Récents ne gardent que ces identifiants,
+/// jamais un titre affiché ni une porte inventée.
+abstract final class PortesMenuFidele {
+  static const monEglise = 'mon-eglise';
+  static const maCellule = 'ma-cellule';
+  static const priere = 'priere';
+  static const temoignages = 'temoignages';
+  static const calendrier = 'calendrier';
+  static const offrir = 'offrir-abonnement';
+  static const assistant = 'assistant';
+  static const parametres = 'parametres';
+
+  static const toutes = <String>[
+    monEglise,
+    maCellule,
+    priere,
+    temoignages,
+    calendrier,
+    offrir,
+    assistant,
+    parametres,
+  ];
+}
+
 class PreferencesLocales extends ChangeNotifier {
   static const _cleLangue = 'langue';
   static const _cleFavorisBible = 'favoris_bible';
@@ -72,8 +97,8 @@ class PreferencesLocales extends ChangeNotifier {
   static const _cleTailleTexte = 'taille_texte';
   static const _cleLecture = 'lecture_bible';
   static const _cleSelectionCartes = 'selection_cartes';
-  static const _cleMenuFideleFavoris = 'menu_fidele_favoris';
-  static const _cleMenuFideleRecents = 'menu_fidele_recents';
+  static const _cleMenuFavoris = 'menu_fidele_favoris';
+  static const _cleMenuRecents = 'menu_fidele_recents';
 
   final FlutterSecureStorage _stockage;
   String _langue = 'fr';
@@ -83,14 +108,20 @@ class PreferencesLocales extends ChangeNotifier {
   PositionLecture? _derniereLecture;
   List<VersetFavori> _favorisBible = const [];
   Set<String> _selectionCartes = const {};
-  List<String> _menuFideleFavoris = const [];
-  List<String> _menuFideleRecents = const [];
+  List<String> _menuFavoris = const [];
+  List<String> _menuRecents = const [];
 
-  /// Portes favorites du Menu fidèle, sur l'appareil seulement.
-  List<String> get menuFideleFavoris => _menuFideleFavoris;
+  /// Portes du Menu fidèle mises en favori (étoile), dans
+  /// l'ordre où elles ont été étoilées. Appareil seulement.
+  List<String> get menuFavorisFidele => _menuFavoris;
 
-  /// Trois dernières portes ouvertes du Menu fidèle.
-  List<String> get menuFideleRecents => _menuFideleRecents;
+  bool estFavoriMenuFidele(String porte) => _menuFavoris.contains(porte);
+
+  /// Portes du Menu fidèle ouvertes, la plus récente d'abord.
+  /// L'écran n'en affiche que 3 hors favoris ; la liste gardée
+  /// couvre les 8 portes pour que ces 3 restent affichables
+  /// même si une porte récente est aussi en favori.
+  List<String> get menuRecentsFidele => _menuRecents;
 
   /// Sélection de cartes enregistrée sur l'appareil.
   Set<String> get selectionCartes => _selectionCartes;
@@ -128,15 +159,16 @@ class PreferencesLocales extends ChangeNotifier {
       await _stockage.read(key: _cleFavorisBible),
     );
     final selection = await _stockage.read(key: _cleSelectionCartes);
-    _selectionCartes = selection == null || selection.isEmpty
-        ? const {}
-        : selection.split(';').where((e) => e.isNotEmpty).toSet();
-    _menuFideleFavoris = _listeDepuisValeur(
-      await _stockage.read(key: _cleMenuFideleFavoris),
+    _selectionCartes =
+        selection == null || selection.isEmpty
+            ? const {}
+            : selection.split(';').where((e) => e.isNotEmpty).toSet();
+    _menuFavoris = _portesDepuisValeur(
+      await _stockage.read(key: _cleMenuFavoris),
     );
-    _menuFideleRecents = _listeDepuisValeur(
-      await _stockage.read(key: _cleMenuFideleRecents),
-    ).take(3).toList();
+    _menuRecents = _portesDepuisValeur(
+      await _stockage.read(key: _cleMenuRecents),
+    );
     _initialise = true;
     notifyListeners();
   }
@@ -214,41 +246,49 @@ class PreferencesLocales extends ChangeNotifier {
     return i < 0;
   }
 
+  static List<String> _portesDepuisValeur(String? valeur) {
+    if (valeur == null || valeur.isEmpty) return const [];
+    final portes = <String>[];
+    for (final porte in valeur.split(';')) {
+      if (PortesMenuFidele.toutes.contains(porte) && !portes.contains(porte)) {
+        portes.add(porte);
+      }
+    }
+    return portes;
+  }
+
+  /// Étoile du Menu fidèle : ajoute la porte aux Favoris, ou
+  /// l'en retire si elle y est déjà. Renvoie vrai si la porte
+  /// est en favori après le geste. Porte inconnue : rien.
+  Future<bool> basculerFavoriMenuFidele(String porte) async {
+    if (!PortesMenuFidele.toutes.contains(porte)) return false;
+    final liste = [..._menuFavoris];
+    final i = liste.indexOf(porte);
+    if (i >= 0) {
+      liste.removeAt(i);
+    } else {
+      liste.add(porte);
+    }
+    _menuFavoris = liste;
+    await _stockage.write(key: _cleMenuFavoris, value: liste.join(';'));
+    notifyListeners();
+    return i < 0;
+  }
+
+  /// Porte du Menu fidèle ouverte (Menu ou recherche) : elle
+  /// passe en tête des Récents, sans doublon.
+  Future<void> enregistrerRecentMenuFidele(String porte) async {
+    if (!PortesMenuFidele.toutes.contains(porte)) return;
+    final liste = [porte, ..._menuRecents.where((p) => p != porte)];
+    _menuRecents = liste.take(PortesMenuFidele.toutes.length).toList();
+    await _stockage.write(key: _cleMenuRecents, value: _menuRecents.join(';'));
+    notifyListeners();
+  }
+
   /// Enregistre la sélection de cartes sur l'appareil.
   Future<void> definirSelectionCartes(Set<String> ids) async {
     _selectionCartes = {...ids};
     await _stockage.write(key: _cleSelectionCartes, value: ids.join(';'));
-    notifyListeners();
-  }
-
-  static List<String> _listeDepuisValeur(String? valeur) =>
-      valeur == null || valeur.isEmpty
-      ? const []
-      : valeur.split(';').where((e) => e.isNotEmpty).toList();
-
-  /// Ajoute ou retire une porte des favoris du Menu fidèle.
-  Future<void> basculerMenuFideleFavori(String id) async {
-    final liste = [..._menuFideleFavoris];
-    if (liste.contains(id)) {
-      liste.remove(id);
-    } else {
-      liste.add(id);
-    }
-    _menuFideleFavoris = liste;
-    await _stockage.write(key: _cleMenuFideleFavoris, value: liste.join(';'));
-    notifyListeners();
-  }
-
-  /// Mémorise une porte ouverte, trois récentes maximum.
-  Future<void> toucherMenuFidele(String id) async {
-    _menuFideleRecents = [
-      id,
-      ..._menuFideleRecents.where((e) => e != id),
-    ].take(3).toList();
-    await _stockage.write(
-      key: _cleMenuFideleRecents,
-      value: _menuFideleRecents.join(';'),
-    );
     notifyListeners();
   }
 
