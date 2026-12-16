@@ -93,13 +93,14 @@ class _SourceTest implements BureauSource {
   Future<int> rejouerFile(AppState etat) async => 0;
 }
 
-AppState _etat(String role) {
-  const eglise = Church(
+AppState _etat(String role, {bool mere = true}) {
+  final eglise = Church(
     id: 'eglise-test',
     code: 'ESC-TEST',
     name: 'Église Exemple',
     status: 'active',
     nomTemple: 'Temple Exemple',
+    parentChurchId: mere ? null : 'eglise-mere-test',
   );
   return AppState.pourTests(
     api: FauxApiService(),
@@ -110,13 +111,13 @@ AppState _etat(String role) {
     ),
     church: eglise,
     role: role,
-    eglises: const [Membership(church: eglise, role: 'admin_eglise')],
+    eglises: [Membership(church: eglise, role: 'admin_eglise')],
   );
 }
 
-Widget _app(String role) {
+Widget _app(String role, {bool mere = true}) {
   return ChangeNotifierProvider<AppState>.value(
-    value: _etat(role),
+    value: _etat(role, mere: mere),
     child: MaterialApp(
       theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
       home: BureauCoquille(
@@ -333,5 +334,31 @@ void main() {
     expect(find.text('Membres'), findsNothing);
     // Centre filtré par rôle, documents hors périmètre trésorier.
     expect(find.text('Acte de baptême'), findsNothing);
+  });
+
+  testWidgets('tutelle, mêmes interfaces et paramètres que la mère', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app('admin_eglise', mere: false));
+    await tester.pumpAndSettle();
+    // Même tableau de bord, même navigation, périmètre annexe seul.
+    expect(find.text('Tableau de bord'), findsWidgets);
+    expect(find.textContaining('Vue : Annexe'), findsOneWidget);
+    expect(find.text('Membres'), findsWidgets);
+    expect(find.text('Comptabilité'), findsWidgets);
+    expect(find.text('Paramètres'), findsWidgets);
+    await tester.tap(find.text('Paramètres').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Annexe sous tutelle'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    if (File('test/goldens/bureau_tutelle_1440.png').existsSync()) {
+      await expectLater(
+        find.byType(BureauCoquille),
+        matchesGoldenFile('goldens/bureau_tutelle_1440.png'),
+      );
+    }
   });
 }
