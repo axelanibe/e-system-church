@@ -342,20 +342,16 @@ void main() {
       );
       expect(find.text('Bible'), findsNothing);
       expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
-      expect(find.text('Écouter'), findsOneWidget);
-      expect(find.text('Arrêter'), findsNothing);
       expect(find.byKey(const Key('outil-bible-ecouter')), findsOneWidget);
-      await tester.tap(find.text('Écouter'));
+      await tester.tap(find.byKey(const Key('outil-bible-ecouter')));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Arrêter'), findsOneWidget);
       expect(find.text('Verset 1 sur 2'), findsOneWidget);
       expect(audio.textes.single, contains('fr-FR'));
       audio.onFin?.call();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Verset 2 sur 2'), findsOneWidget);
-      await tester.tap(find.text('Arrêter'));
+      await tester.tap(find.byKey(const Key('outil-bible-ecouter')));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Écouter'), findsOneWidget);
       expect(audio.arrete, isTrue);
       final verset = find.byWidgetPredicate(
         (w) => w is RichText && w.text.toPlainText().contains('premier verset'),
@@ -400,17 +396,15 @@ void main() {
       );
       expect(find.text('Membre'), findsWidgets);
       // Recto bleu profond, carte affichée sans blocage ni paiement.
-      expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
-      expect(find.text('Carte de membre'), findsOneWidget);
-      expect(find.text('Télécharger ma carte'), findsOneWidget);
-      expect(find.text('Copier mon code'), findsOneWidget);
-      await tester.tap(find.text('Verso'));
+      expect(find.text('Retourner'), findsOneWidget);
+      expect(find.text('Scanner'), findsOneWidget);
+      expect(find.text('Partager'), findsOneWidget);
+      expect(find.text('Imprimer'), findsOneWidget);
+      await tester.tap(find.text('Retourner'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('carte-verso-coordonnees')), findsOneWidget);
-      expect(find.text('ESC'), findsOneWidget);
-      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Matricule'), findsOneWidget);
-      await tester.tap(find.text('Plein écran'));
+      await tester.tap(find.text('Scanner'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Membre'), findsWidgets);
       _sansFlottant(tester);
@@ -582,7 +576,7 @@ void main() {
 
   group('Onglets fidèle à 390 px', () {
     for (final (onglet, titre) in [
-      (1, 'Recherche'),
+      (1, 'LIVRE'),
       (2, 'Membre'),
       (3, 'Clavardage'),
       (4, 'Mon espace'),
@@ -612,7 +606,8 @@ void main() {
         _EtatLot6(api),
         hauteur: 2400,
       );
-      expect(find.text('Mes camps'), findsOneWidget);
+      expect(find.text('Mon église'), findsWidgets);
+      expect(find.text('Mes camps'), findsNothing);
       expect(find.text('Transparence financière'), findsNothing);
       // Prière est une entrée du Menu actuel, une seule fois.
       expect(find.text('Prière'), findsOneWidget);

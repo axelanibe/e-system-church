@@ -72,6 +72,8 @@ class PreferencesLocales extends ChangeNotifier {
   static const _cleTailleTexte = 'taille_texte';
   static const _cleLecture = 'lecture_bible';
   static const _cleSelectionCartes = 'selection_cartes';
+  static const _cleMenuFideleFavoris = 'menu_fidele_favoris';
+  static const _cleMenuFideleRecents = 'menu_fidele_recents';
 
   final FlutterSecureStorage _stockage;
   String _langue = 'fr';
@@ -81,6 +83,14 @@ class PreferencesLocales extends ChangeNotifier {
   PositionLecture? _derniereLecture;
   List<VersetFavori> _favorisBible = const [];
   Set<String> _selectionCartes = const {};
+  List<String> _menuFideleFavoris = const [];
+  List<String> _menuFideleRecents = const [];
+
+  /// Portes favorites du Menu fidèle, sur l'appareil seulement.
+  List<String> get menuFideleFavoris => _menuFideleFavoris;
+
+  /// Trois dernières portes ouvertes du Menu fidèle.
+  List<String> get menuFideleRecents => _menuFideleRecents;
 
   /// Sélection de cartes enregistrée sur l'appareil.
   Set<String> get selectionCartes => _selectionCartes;
@@ -121,6 +131,12 @@ class PreferencesLocales extends ChangeNotifier {
     _selectionCartes = selection == null || selection.isEmpty
         ? const {}
         : selection.split(';').where((e) => e.isNotEmpty).toSet();
+    _menuFideleFavoris = _listeDepuisValeur(
+      await _stockage.read(key: _cleMenuFideleFavoris),
+    );
+    _menuFideleRecents = _listeDepuisValeur(
+      await _stockage.read(key: _cleMenuFideleRecents),
+    ).take(3).toList();
     _initialise = true;
     notifyListeners();
   }
@@ -202,6 +218,37 @@ class PreferencesLocales extends ChangeNotifier {
   Future<void> definirSelectionCartes(Set<String> ids) async {
     _selectionCartes = {...ids};
     await _stockage.write(key: _cleSelectionCartes, value: ids.join(';'));
+    notifyListeners();
+  }
+
+  static List<String> _listeDepuisValeur(String? valeur) =>
+      valeur == null || valeur.isEmpty
+      ? const []
+      : valeur.split(';').where((e) => e.isNotEmpty).toList();
+
+  /// Ajoute ou retire une porte des favoris du Menu fidèle.
+  Future<void> basculerMenuFideleFavori(String id) async {
+    final liste = [..._menuFideleFavoris];
+    if (liste.contains(id)) {
+      liste.remove(id);
+    } else {
+      liste.add(id);
+    }
+    _menuFideleFavoris = liste;
+    await _stockage.write(key: _cleMenuFideleFavoris, value: liste.join(';'));
+    notifyListeners();
+  }
+
+  /// Mémorise une porte ouverte, trois récentes maximum.
+  Future<void> toucherMenuFidele(String id) async {
+    _menuFideleRecents = [
+      id,
+      ..._menuFideleRecents.where((e) => e != id),
+    ].take(3).toList();
+    await _stockage.write(
+      key: _cleMenuFideleRecents,
+      value: _menuFideleRecents.join(';'),
+    );
     notifyListeners();
   }
 

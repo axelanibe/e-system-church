@@ -5,14 +5,18 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/tokens.dart';
 import '../services/verrouillage_securite.dart';
+import '../state/app_state.dart';
 import '../widgets/cartes_paiement_section.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'deux_fa_screen.dart';
+import 'langue_donnees_screen.dart';
 import 'sauvegarde_screen.dart';
 import 'verrouillage_screen.dart';
 
-/// Paramètres fidèle. Six entrées seulement, maquette validée.
+/// Paramètres fidèle, maquette refonte : verrouillage, double
+/// authentification, carte de paiement, sauvegarde, à propos,
+/// langue, se déconnecter, supprimer mon compte.
 /// Mot de passe dans Verrouillage de sécurité.
 class ParametresFideleScreen extends StatelessWidget {
   const ParametresFideleScreen({super.key});
@@ -75,6 +79,16 @@ class ParametresFideleScreen extends StatelessWidget {
                 icone: 'info',
                 titre: 'À propos',
                 onTap: () => _ouvrir(context, const AProposScreen()),
+              ),
+              MaquetteLigneMenu(
+                icone: 'languages',
+                titre: 'Langue',
+                onTap: () => _ouvrir(context, const LangueDonneesScreen()),
+              ),
+              MaquetteLigneMenu(
+                icone: 'log-out',
+                titre: 'Se déconnecter',
+                onTap: () => context.read<AppState>().logout(),
               ),
               MaquetteLigneMenu(
                 icone: 'trash-2',

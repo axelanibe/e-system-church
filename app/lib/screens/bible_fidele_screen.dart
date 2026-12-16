@@ -16,6 +16,8 @@ import '../widgets/vitrine_esc.dart';
 import 'concordance_screen.dart';
 import 'dictionnaire_screen.dart';
 import 'ecole_biblique_screen.dart';
+import 'notes_predication_screen.dart';
+import 'quiz_biblique_screen.dart';
 
 /// Ma Bible (tranches P1 + T9, refonte design écran 40) : la carte
 /// Lecture porte seule la lecture, le chapitre du jour est chargé
@@ -967,6 +969,36 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                         _livreChoisi == null ? null : _ouvrirSelecteurChapitre,
                   ),
                 ),
+                const SizedBox(width: 10),
+                Semantics(
+                  button: true,
+                  label: 'Recherche',
+                  child: InkWell(
+                    key: const Key('outil-bible-recherche'),
+                    onTap: () => setState(() => _outilActif =
+                        _outilActif == 'recherche' ? null : 'recherche'),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: 52,
+                      constraints: const BoxConstraints(minHeight: 52),
+                      decoration: BoxDecoration(
+                        color: _outilActif == 'recherche'
+                            ? PaletteEsc.bleu
+                            : PaletteEsc.surface,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: IconeLucide(
+                          nom: 'search',
+                          taille: 22,
+                          couleur: _outilActif == 'recherche'
+                              ? PaletteEsc.blanc
+                              : PaletteEsc.bleu,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -1006,7 +1038,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             onTap: onTap,
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 62),
+              constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1026,26 +1058,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 5),
-                  // Libellé entier, réduit à la largeur de la
-                  // colonne, jamais tronqué ni coupé.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      libelle,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color:
-                            actif
-                                ? PaletteEsc.bleu
-                                : PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ),
+
                 ],
               ),
             ),
@@ -1054,62 +1067,47 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       );
     }
 
-    void basculer(String cle) =>
-        setState(() => _outilActif = _outilActif == cle ? null : cle);
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              outil(
-                'recherche',
-                'search',
-                'Recherche',
-                () => basculer('recherche'),
-                actif: _outilActif == 'recherche',
-              ),
-              outil(
-                'favoris',
-                'star',
-                'Favoris',
-                () => basculer('favoris'),
-                actif: _outilActif == 'favoris',
-              ),
-              outil(
-                'ecouter',
-                _lectureAudio ? 'pause' : 'play',
-                _lectureAudio ? 'Arrêter' : 'Écouter',
-                () => _basculerAudio(_versetsChapitre),
-                actif: _lectureAudio,
-              ),
-              outil(
-                'plan',
-                'calendar',
-                'Plan',
-                () => basculer('plan'),
-                actif: _outilActif == 'plan',
-              ),
-            ],
+          outil(
+            'ecouter',
+            _lectureAudio ? 'pause' : 'headphones',
+            _lectureAudio ? 'Arrêter' : 'Audio',
+            () => _basculerAudio(_versetsChapitre),
+            actif: _lectureAudio,
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              outil('strong', 'languages', 'Strong', () => _ouvrirOutil(0)),
-              outil('dico', 'book', 'Dictionnaire', () => _ouvrirOutil(1)),
-              outil(
-                'ecole',
-                'graduation-cap',
-                'École biblique',
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const EcoleBibliqueScreen(),
-                  ),
-                ),
+          outil('dico', 'book', 'Dictionnaire', () => _ouvrirOutil(1)),
+          outil(
+            'ecole',
+            'graduation-cap',
+            'École',
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const EcoleBibliqueScreen(),
               ),
-              const Expanded(child: SizedBox.shrink()),
-            ],
+            ),
+          ),
+          outil(
+            'quiz',
+            'sparkles',
+            'Quiz',
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const QuizBibliqueScreen(),
+              ),
+            ),
+          ),
+          outil(
+            'notes',
+            'note',
+            'Notes',
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const NotesPredicationScreen(),
+              ),
+            ),
           ),
         ],
       ),

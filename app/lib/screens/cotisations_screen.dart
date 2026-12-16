@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../models/contribution.dart';
+import '../models/finances.dart';
 import '../models/paiements.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -29,11 +30,14 @@ class CotisationsScreen extends StatefulWidget {
 
 class _CotisationsScreenState extends State<CotisationsScreen> {
   late Future<List<Contribution>> _future;
+  late Future<CotisationConfig?> _configFuture;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getMesContributions();
+    _configFuture =
+        context.read<AppState>().api.getCotisationsConfig().catchError((_) => null);
   }
 
   void _refresh() => setState(
@@ -169,13 +173,26 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                           ],
                         ),
                       ),
+                      FutureBuilder<CotisationConfig?>(
+                        future: _configFuture,
+                        builder: (context, configSnapshot) {
+                          final config = configSnapshot.data;
+                          if (config == null || !config.actif) {
+                            return const SizedBox.shrink();
+                          }
+                          return LignePlateEsc(
+                            icone: 'wallet',
+                            titre:
+                                '${formatMontant(config.montantFcfa, state.devise)}'
+                                ' · ${config.periodiciteLabel}',
+                            separateur: false,
+                          );
+                        },
+                      ),
                       const TitreSectionEsc(titre: 'Historique'),
                       if (dons.isEmpty)
                         const EtatVideEsc(
-                          message:
-                              'Aucune cotisation pour le moment. '
-                              'Vos cotisations apparaîtront ici dès le '
-                              'premier paiement, avec leur reçu.',
+                          message: 'Aucune cotisation',
                         )
                       else
                         for (var i = 0; i < dons.length; i++)

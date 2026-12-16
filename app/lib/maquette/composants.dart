@@ -440,6 +440,7 @@ class MaquettePilule extends StatelessWidget {
     required this.onTap,
     required this.avatarNom,
     this.avatarPhotoUrl,
+    this.avatarBadge = 0,
   });
 
   /// Onglets icônes, hors Menu. Le Menu est l'avatar, en dernier.
@@ -450,6 +451,9 @@ class MaquettePilule extends StatelessWidget {
   final ValueChanged<int> onTap;
   final String avatarNom;
   final String? avatarPhotoUrl;
+
+  /// Total à voir dans le Menu, pastille sur l'avatar.
+  final int avatarBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -497,14 +501,26 @@ class MaquettePilule extends StatelessWidget {
                       Expanded(
                         child: _zone(
                           cle: 'onglet-Menu',
-                          libelle: 'Menu',
+                          libelle: avatarBadge > 0 ? 'Menu, $avatarBadge' : 'Menu',
                           actif: menuActif,
                           onTap: () => onTap(onglets.length),
-                          enfant: MaquetteAvatar(
-                            nom: avatarNom,
-                            photoUrl: avatarPhotoUrl,
-                            taille: 36,
-                            actif: menuActif,
+                          enfant: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              MaquetteAvatar(
+                                nom: avatarNom,
+                                photoUrl: avatarPhotoUrl,
+                                taille: 36,
+                                actif: menuActif,
+                              ),
+                              if (avatarBadge > 0)
+                                Positioned(
+                                  top: -11,
+                                  right: -16,
+                                  child: MaquettePastille(valeur: avatarBadge),
+                                ),
+                            ],
                           ),
                         ),
                       ),

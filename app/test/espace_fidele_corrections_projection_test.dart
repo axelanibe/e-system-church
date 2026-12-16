@@ -179,12 +179,11 @@ void main() {
       final api = await _connecter(tester);
       await _pomper(tester, const CarteFideleScreen(), api);
       expect(find.textContaining('Présentez ce QR'), findsNothing);
-      expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
-      expect(find.text('Télécharger ma carte'), findsOneWidget);
-      expect(find.text('Copier mon code'), findsOneWidget);
+      expect(find.text('Retourner'), findsOneWidget);
+      expect(find.text('Scanner'), findsOneWidget);
+      expect(find.text('Partager'), findsOneWidget);
+      expect(find.text('Imprimer'), findsOneWidget);
       expect(find.text('Membre'), findsWidgets);
-      expect(find.text('Recto'), findsOneWidget);
-      expect(find.text('Verso'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

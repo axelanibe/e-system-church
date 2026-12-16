@@ -91,7 +91,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
-    expect(find.text('Recherche'), findsOneWidget);
+    expect(find.byKey(const Key('outil-bible-recherche')), findsOneWidget);
     expect(find.text('Modules de l’église'), findsNothing);
     expect(_onglet('Menu'), findsOneWidget);
     for (
@@ -112,7 +112,6 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('outil-bible-ecole')), findsOneWidget);
-    expect(find.text('École biblique'), findsOneWidget);
     await tester.tap(find.byKey(const Key('outil-bible-ecole')));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
