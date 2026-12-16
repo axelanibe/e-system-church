@@ -130,7 +130,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Mes cotisations')),
+      appBar: const AppBarMaquette(title: Text('Ma cotisation')),
       body: FutureBuilder<List<Contribution>>(
         future: _future,
         builder: (context, snapshot) {
@@ -139,7 +139,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _refresh,
             );
           }
@@ -292,7 +292,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                   child: BoutonSmartFidele(
                     icone: 'wallet',
-                    label: 'Payer ma cotisation',
+                    label: 'Payer',
                     onPressed: _payer,
                   ),
                 ),

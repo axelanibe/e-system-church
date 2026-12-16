@@ -340,18 +340,20 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
     final corps = ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        TextField(
-          controller: _demandeurControleur,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: 'Demandeur',
-            hintText: 'Nom du demandeur',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: PaletteEsc.blanc,
+        if (!context.read<AppState>().isMembre) ...[
+          TextField(
+            controller: _demandeurControleur,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Demandeur',
+              hintText: 'Nom du demandeur',
+              border: OutlineInputBorder(),
+              filled: true,
+              fillColor: PaletteEsc.blanc,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
         TextField(
           controller: _texteControleur,
           maxLines: 6,
@@ -359,7 +361,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
           maxLength: longueurMaxTexteTemoignage,
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
-            labelText: 'Témoignage, facultatif',
+            labelText: 'Contenu du témoignage, facultatif',
             hintText: 'Écris le témoignage',
             border: OutlineInputBorder(),
             filled: true,
@@ -455,7 +457,7 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
               ),
             ),
             child: Text(
-              _publicationEnCours ? 'Enregistrement…' : 'Enregistrer',
+              _publicationEnCours ? 'Envoi…' : 'Envoyer ma demande',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 15,

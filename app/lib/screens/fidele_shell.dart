@@ -141,7 +141,6 @@ class _FideleShellState extends State<FideleShell> {
     final sousTitre = [
       if ((eglise?.commune ?? eglise?.city ?? '').isNotEmpty)
         eglise?.commune ?? eglise?.city,
-      if ((eglise?.code ?? '').isNotEmpty) eglise?.code,
     ].join(' · ');
 
     return Theme(

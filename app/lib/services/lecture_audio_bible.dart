@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Lecture audio de la Bible par la voix du téléphone, lot 6.
@@ -13,6 +12,7 @@ abstract class LecteurAudioBible {
     String texte, {
     required String langue,
     required void Function() onFin,
+    double vitesse = 1,
   });
 
   /// Arrête la voix tout de suite.
@@ -38,8 +38,10 @@ class VoixTelephoneBible implements LecteurAudioBible {
     String texte, {
     required String langue,
     required void Function() onFin,
+    double vitesse = 1,
   }) async {
     await _configurer();
+    await _tts.setSpeechRate(0.5 * vitesse);
     await _tts.setLanguage(langue);
     _tts.setCompletionHandler(onFin);
     _tts.setCancelHandler(() {});
@@ -49,10 +51,6 @@ class VoixTelephoneBible implements LecteurAudioBible {
 
   @override
   Future<void> arreter() async {
-    try {
-      await _tts.stop();
-    } on MissingPluginException {
-      // Voix absente sur cette plateforme, rien à arrêter.
-    }
+    await _tts.stop();
   }
 }

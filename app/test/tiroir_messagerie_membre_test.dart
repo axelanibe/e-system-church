@@ -140,7 +140,7 @@ void main() {
       await _ouvrirMenu(tester);
       expect(find.text('Awa Koné'), findsWidgets);
       expect(find.text('Notes'), findsNothing);
-      for (final entree in ['Mes attestations', 'Mes camps', 'Témoignages']) {
+      for (final entree in ['Mon église', 'Ma cellule', 'Témoignages']) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
       await tester.scrollUntilVisible(
@@ -150,7 +150,7 @@ void main() {
       );
       await tester.pump();
       for (final entree in [
-        'École biblique',
+        'Calendrier',
         'Assistant',
         'Paramètres',
         'Se déconnecter',
@@ -159,7 +159,7 @@ void main() {
       }
       // Prière, Chaîne de prière et Mes cotisations sont des
       // entrées du Menu actuel, chacune une seule fois.
-      for (final present in ['Prière', 'Chaîne de prière', 'Mes cotisations']) {
+      for (final present in ['Prière', 'Offrir l’abonnement']) {
         expect(find.text(present), findsOneWidget, reason: present);
       }
       for (final absent in [
@@ -240,8 +240,8 @@ void main() {
       expect(find.textContaining('Temple EXEMPLE'), findsOneWidget);
       await tester.tap(find.text('Comment avoir ma carte de membre ?'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('s’affiche librement'), findsOneWidget);
-      expect(find.textContaining('sans paiement'), findsOneWidget);
+      expect(find.textContaining('onglet Membre'), findsOneWidget);
+      expect(find.textContaining('onglet Membre'), findsWidgets);
       final champ = find.byWidgetPredicate(
         (w) =>
             w is TextField && w.decoration?.hintText == 'Écrire une question…',

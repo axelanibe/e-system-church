@@ -108,7 +108,7 @@ Future<void> _capture(WidgetTester tester, String nom) async {
 }
 
 void main() {
-  testWidgets('bible sélecteurs six outils audio flottant 390', (tester) async {
+  testWidgets('bible sélecteurs cinq outils audio flottant 390', (tester) async {
     final api = await _apiMembre(tester);
     await _monter(
       tester,
@@ -121,11 +121,11 @@ void main() {
     expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
     for (final cle in [
       'recherche',
-      'favoris',
-      'plan',
-      'strong',
+      'audio',
       'dico',
       'ecole',
+      'quiz',
+      'notes',
     ]) {
       expect(find.byKey(Key('outil-bible-$cle')), findsOneWidget, reason: cle);
     }
@@ -197,17 +197,19 @@ void main() {
     expect(find.text('Menu'), findsOneWidget);
     expect(find.text('Rechercher'), findsOneWidget);
     expect(find.textContaining('Grâce Divine'), findsWidgets);
-    expect(find.text('École biblique'), findsOneWidget);
+    expect(find.text('Mon église'), findsOneWidget);
+    expect(find.text('École biblique'), findsNothing);
     await _capture(tester, 'menu_390');
     // Doublons Accueil et onglets retirés du Menu, groupe D.
     expect(find.text('Quiz biblique'), findsNothing);
     expect(find.text('Ma carte'), findsNothing);
     expect(find.text('Mes cotisations'), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Journal'),
+      find.text('Paramètres'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Journal'), findsNothing);
   });
 }

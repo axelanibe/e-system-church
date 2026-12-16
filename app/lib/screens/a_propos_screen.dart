@@ -13,7 +13,10 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// (écran 18) dit « Contact à ajouter une fois un numéro public
 /// confirmé ».
 class AProposScreen extends StatelessWidget {
-  const AProposScreen({super.key});
+  const AProposScreen({super.key, this.fidele = false});
+
+  /// Fidèle : logo, nom, slogan, version seulement.
+  final bool fidele;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +70,7 @@ class AProposScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (!fidele) ...[
                 const SectionTitle(title: 'C’est quoi'),
                 // Maquette, écran 18 : les deux paragraphes (c'est
                 // quoi, puis l'objectif) dans une seule carte, sans
@@ -120,7 +124,8 @@ class AProposScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SectionTitle(title: 'Version et contact'),
+                ],
+                const SectionTitle(title: 'Version'),
                 // Maquette, écran 18 : Version, Fondateur et contact
                 // dans la même carte, sans section « Son créateur »
                 // séparée.

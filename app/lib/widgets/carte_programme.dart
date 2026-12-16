@@ -163,7 +163,7 @@ class CarteProgramme extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: PaletteAdmin.violetFonce,
+        color: const Color(0xFF0B3D91),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

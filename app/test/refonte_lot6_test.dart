@@ -199,6 +199,7 @@ class _AudioFaux implements LecteurAudioBible {
     String texte, {
     required String langue,
     required void Function() onFin,
+    double vitesse = 1,
   }) async {
     textes.add('$langue $texte');
     this.onFin = onFin;
@@ -413,7 +414,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('carte-verso-coordonnees')), findsWidgets);
       expect(find.text('Carte de membre'), findsWidgets);
-      expect(find.text('Matricule'), findsWidgets);
+      expect(find.text('Commune'), findsWidgets);
       _sansFlottant(tester);
     });
 
@@ -479,8 +480,8 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const CotisationsScreen(), _EtatLot6(api));
       expect(find.text('Total cotisé'), findsOneWidget);
-      expect(find.text('Payer ma cotisation'), findsOneWidget);
-      await tester.tap(find.text('Payer ma cotisation'));
+      expect(find.text('Payer'), findsOneWidget);
+      await tester.tap(find.text('Payer'));
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.text('Wave'), findsOneWidget);
       _sansFlottant(tester);
@@ -492,10 +493,10 @@ void main() {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const JournalScreen(), _EtatLot6(api));
       expect(find.text('Notes'), findsWidgets);
-      expect(find.byTooltip('Nouvelle note'), findsOneWidget);
+      expect(find.text('Nouvelle entrée'), findsOneWidget);
       expect(find.text('Rêves'), findsOneWidget);
       expect(find.text('Messages préparés'), findsOneWidget);
-      await tester.tap(find.byTooltip('Nouvelle note'));
+      await tester.tap(find.text('Nouvelle entrée'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Nouvelle note'), findsOneWidget);
@@ -524,7 +525,7 @@ void main() {
       );
       expect(find.text('Mes rendez-vous'), findsOneWidget);
       expect(find.textContaining('Confirmé'), findsOneWidget);
-      expect(find.text('Demander ce rendez-vous'), findsOneWidget);
+      expect(find.text('Envoyer la demande'), findsOneWidget);
       _sansFlottant(tester);
     });
 
@@ -559,7 +560,7 @@ void main() {
         hauteur: 2400,
       );
       expect(find.text('Chaîne de prière'), findsWidgets);
-      expect(find.text('Envoyer un sujet de prière privé'), findsOneWidget);
+      expect(find.text('Sujet de prière'), findsWidgets);
       _sansFlottant(tester);
     });
 
@@ -586,7 +587,7 @@ void main() {
 
   group('Onglets fidèle à 390 px', () {
     for (final (onglet, titre) in [
-      (1, 'Recherche'),
+      (1, 'Écouter'),
       (2, 'Membre'),
       (3, 'Clavardage'),
       (4, 'Mon espace'),
@@ -616,7 +617,8 @@ void main() {
         _EtatLot6(api),
         hauteur: 2400,
       );
-      expect(find.text('Mes camps'), findsOneWidget);
+      expect(find.text('Mes camps'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Transparence financière'), findsNothing);
       // Prière est une entrée du Menu actuel, une seule fois.
       expect(find.text('Prière'), findsOneWidget);

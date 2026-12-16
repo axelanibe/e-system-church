@@ -55,7 +55,7 @@ class _CarteFideleScreenState extends State<CarteFideleScreen> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry: () => setState(() => _future = _charger()),
           );
         }
@@ -180,7 +180,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                         ),
                       ),
                       Text(
-                        qrData,
+                        carte.member.matricule,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: 'Inter',
@@ -208,7 +208,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry:
                 () => setState(
                   () => _future = context.read<AppState>().api.getMaCarte(),
@@ -223,6 +223,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         final recto = CarteMembreVisuelle(
           member: carte.member,
           qrData: qrData,
+          fidele: true,
           statutCotisation:
               carte.cotisation != null && carte.cotisation!.configuree
                   ? carte.cotisation!.statutLabel
@@ -267,27 +268,26 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                         child: BoutonSmartFidele(
                           icone: 'refresh-cw',
                           label: 'Retourner',
+                          compact: true,
                           style: BoutonSmartStyle.secondaire,
                           onPressed: () => setState(() => _verso = !_verso),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: BoutonSmartFidele(
                           icone: 'scan-line',
                           label: 'Scanner',
+                          compact: true,
                           onPressed: () => _scanner(carte, qrData),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
+                      const SizedBox(width: 8),
                       Expanded(
                         child: BoutonSmartFidele(
                           icone: 'send',
                           label: 'Partager',
+                          compact: true,
                           chargement: _enCours,
                           onPressed:
                               _enCours
@@ -295,11 +295,12 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                                   : () => _partager(impression: false),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: BoutonSmartFidele(
                           icone: 'printer',
                           label: 'Imprimer',
+                          compact: true,
                           style: BoutonSmartStyle.secondaire,
                           chargement: _enCours,
                           onPressed: _enCours ? null : _imprimer,
@@ -340,11 +341,6 @@ class _VersoCarte extends StatelessWidget {
   Widget build(BuildContext context) {
     final membre = carte.member;
     final eglise = carte.church;
-    final lieu = [
-      eglise.commune,
-      eglise.city,
-      eglise.country,
-    ].where((v) => v != null && v.trim().isNotEmpty).join(', ');
     Widget ligne(String titre, String? valeur) {
       if (valeur == null || valeur.trim().isEmpty) {
         return const SizedBox.shrink();
@@ -478,11 +474,11 @@ class _VersoCarte extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            qrData,
+            membre.matricule,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
               color: PaletteEsc.blanc,
             ),
@@ -499,16 +495,9 @@ class _VersoCarte extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ligne('Matricule', membre.matricule),
-          ligne('Fonction', membre.fonctionAffichee),
-          if (carte.cotisation != null && carte.cotisation!.configuree)
-            ligne('Cotisation', carte.cotisation!.statutLabel),
-          ligne('Téléphone', membre.phone),
-          ligne('Courriel', membre.email),
-          ligne('Code église', eglise.code),
-          ligne('Adresse', lieu),
-          ligne('Téléphone église', eglise.phone),
-          ligne('Courriel église', eglise.email),
+          ligne('Commune', eglise.commune ?? eglise.city),
+          ligne('Pays', eglise.country),
+          ligne('Code fidèle', eglise.codeFidele),
         ],
       ),
     );

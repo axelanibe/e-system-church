@@ -23,7 +23,6 @@ import '../widgets/dialog_helpers.dart';
 import '../widgets/flux_logo.dart';
 import '../widgets/membres_esc.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
-import 'calendrier_annuel_screen.dart';
 import 'identite_institutionnelle_screen.dart';
 import 'identite_temple_screen.dart';
 import 'ma_cellule_transfert_screen.dart';
@@ -143,88 +142,94 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     String? memberId;
     final saisie = await showDialog<_InviteSaisie>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Inviter une personne'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                dialogTextField(
-                  controller: emailController,
-                  label: 'E-mail *',
-                  keyboardType: TextInputType.emailAddress,
-                  aide: 'Ex. membre@eglise.ci',
-                ),
-                dialogDropdown<String>(
-                  value: role,
-                  label: 'Rôle dans l’église',
-                  options: const {
-                    'membre': 'Membre (fidèle)',
-                    'tresorier': 'Trésorier',
-                    'responsable_culte': 'Responsable de culte',
-                    'admin_eglise': 'Admin d’église',
-                  },
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => role = v);
-                  },
-                ),
-                ChampMembreChoisirCreer(
-                  membres: membres,
-                  valeur: memberId,
-                  onChanged: (v) => memberId = v,
-                  onCreerMembre: creerMembreSurPlace(api),
-                  onMembreCree: (m) => membres.add(m),
-                  label: 'Fiche membre à lier',
-                ),
-                const SizedBox(height: 12),
-                dialogTextField(
-                  controller: nomController,
-                  label: 'Nom complet (optionnel)',
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (emailController.text.trim().isEmpty ||
-                    !emailController.text.contains('@')) {
-                  // Tranche Formulaires : jamais de refus silencieux.
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Entrez un e-mail valide '
-                        '(ex. membre@eglise.ci).',
+      builder:
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (context, setDialogState) => AlertDialog(
+                  title: const Text('Inviter une personne'),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        dialogTextField(
+                          controller: emailController,
+                          label: 'E-mail *',
+                          keyboardType: TextInputType.emailAddress,
+                          aide: 'Ex. membre@eglise.ci',
+                        ),
+                        dialogDropdown<String>(
+                          value: role,
+                          label: 'Rôle dans l’église',
+                          options: const {
+                            'membre': 'Membre (fidèle)',
+                            'tresorier': 'Trésorier',
+                            'responsable_culte': 'Responsable de culte',
+                            'admin_eglise': 'Admin d’église',
+                          },
+                          onChanged: (v) {
+                            if (v != null) setDialogState(() => role = v);
+                          },
+                        ),
+                        ChampMembreChoisirCreer(
+                          membres: membres,
+                          valeur: memberId,
+                          onChanged: (v) => memberId = v,
+                          onCreerMembre: creerMembreSurPlace(api),
+                          onMembreCree: (m) => membres.add(m),
+                          label: 'Fiche membre à lier',
+                        ),
+                        const SizedBox(height: 12),
+                        dialogTextField(
+                          controller: nomController,
+                          label: 'Nom complet (optionnel)',
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text(
+                        'Annuler',
+                        style: TextStyle(fontSize: 13.5),
                       ),
                     ),
-                  );
-                  return;
-                }
-                Navigator.of(dialogContext).pop(
-                  _InviteSaisie(
-                    email: emailController.text.trim(),
-                    role: role,
-                    memberId: memberId,
-                    fullName: nomController.text.trim().isEmpty
-                        ? null
-                        : nomController.text.trim(),
-                  ),
-                );
-              },
-              child: const Text(
-                'Créer l’invitation',
-                style: TextStyle(fontSize: 13.5),
-              ),
-            ),
-          ],
-        ),
-      ),
+                    FilledButton(
+                      onPressed: () {
+                        if (emailController.text.trim().isEmpty ||
+                            !emailController.text.contains('@')) {
+                          // Tranche Formulaires : jamais de refus silencieux.
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Entrez un e-mail valide '
+                                '(ex. membre@eglise.ci).',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        Navigator.of(dialogContext).pop(
+                          _InviteSaisie(
+                            email: emailController.text.trim(),
+                            role: role,
+                            memberId: memberId,
+                            fullName:
+                                nomController.text.trim().isEmpty
+                                    ? null
+                                    : nomController.text.trim(),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Créer l’invitation',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
+                    ),
+                  ],
+                ),
+          ),
     );
     if (saisie == null) return;
     if (!mounted) return;
@@ -250,44 +255,45 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     final emailController = TextEditingController();
     final saisie = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Lien de réinitialisation'),
-        content: dialogTextField(
-          controller: emailController,
-          label: 'E-mail du compte *',
-          keyboardType: TextInputType.emailAddress,
-          hintText: 'Ex. membre@eglise.ci',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-          ),
-          FilledButton(
-            onPressed: () {
-              final email = emailController.text.trim();
-              if (email.isEmpty || !email.contains('@')) {
-                // Tranche Formulaires : jamais de refus silencieux —
-                // dire ce qui manque.
-                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Entrez l’e-mail du compte '
-                      '(ex. membre@eglise.ci).',
-                    ),
-                  ),
-                );
-                return;
-              }
-              Navigator.of(dialogContext).pop(email);
-            },
-            child: const Text(
-              'Générer le lien',
-              style: TextStyle(fontSize: 13.5),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Lien de réinitialisation'),
+            content: dialogTextField(
+              controller: emailController,
+              label: 'E-mail du compte *',
+              keyboardType: TextInputType.emailAddress,
+              hintText: 'Ex. membre@eglise.ci',
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final email = emailController.text.trim();
+                  if (email.isEmpty || !email.contains('@')) {
+                    // Tranche Formulaires : jamais de refus silencieux —
+                    // dire ce qui manque.
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Entrez l’e-mail du compte '
+                          '(ex. membre@eglise.ci).',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop(email);
+                },
+                child: const Text(
+                  'Générer le lien',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (saisie == null) return;
     if (!mounted) return;
@@ -312,35 +318,36 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   void _afficherLienReinitialisation(String lien) {
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Lien de réinitialisation'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Expire dans 24 heures.'),
-            const SizedBox(height: 12),
-            SelectableText(lien),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: lien));
-              Navigator.of(dialogContext).pop();
-              showSuccess(context, 'Lien copié.');
-            },
-            child: const Text(
-              'Copier le lien',
-              style: TextStyle(fontSize: 13.5),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Lien de réinitialisation'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Expire dans 24 heures.'),
+                const SizedBox(height: 12),
+                SelectableText(lien),
+              ],
             ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: lien));
+                  Navigator.of(dialogContext).pop();
+                  showSuccess(context, 'Lien copié.');
+                },
+                child: const Text(
+                  'Copier le lien',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
-          ),
-        ],
-      ),
     );
   }
 
@@ -348,35 +355,36 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   void _afficherLienInvitation(String lien) {
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Invitation créée'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Expire dans 7 jours.'),
-            const SizedBox(height: 12),
-            SelectableText(lien),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: lien));
-              Navigator.of(dialogContext).pop();
-              showSuccess(context, 'Lien copié.');
-            },
-            child: const Text(
-              'Copier le lien',
-              style: TextStyle(fontSize: 13.5),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Invitation créée'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Expire dans 7 jours.'),
+                const SizedBox(height: 12),
+                SelectableText(lien),
+              ],
             ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: lien));
+                  Navigator.of(dialogContext).pop();
+                  showSuccess(context, 'Lien copié.');
+                },
+                child: const Text(
+                  'Copier le lien',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
-          ),
-        ],
-      ),
     );
   }
 
@@ -396,20 +404,24 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   Future<void> _regenererCodeTutelle() async {
     final confirmer = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Régénérer le code de tutelle ?'),
-        content: const Text('L’ancien code cessera de fonctionner.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Régénérer le code de tutelle ?'),
+            content: const Text('L’ancien code cessera de fonctionner.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text(
+                  'Régénérer',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Régénérer', style: TextStyle(fontSize: 13.5)),
-          ),
-        ],
-      ),
     );
     if (confirmer != true) return;
     if (!mounted) return;
@@ -561,12 +573,13 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           if (parts.length < 2) continue;
           final jour = parts[0];
           final heure = parts[1];
-          final titre = parts.length > 2
-              ? parts
-                    .sublist(2)
-                    .join(' ')
-                    .replaceFirst(RegExp(r'^[—\-]\s*'), '')
-              : '';
+          final titre =
+              parts.length > 2
+                  ? parts
+                      .sublist(2)
+                      .join(' ')
+                      .replaceFirst(RegExp(r'^[—\-]\s*'), '')
+                  : '';
           horaires.add(HoraireCulte(jour: jour, heure: heure, titre: titre));
         }
         final appState = context.read<AppState>();
@@ -575,31 +588,39 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           await api.updateProfil(
             churchId: eglise.id,
             name: nomController.text.trim(),
-            description: descriptionController.text.trim().isEmpty
-                ? null
-                : descriptionController.text.trim(),
+            description:
+                descriptionController.text.trim().isEmpty
+                    ? null
+                    : descriptionController.text.trim(),
             horaires: horaires,
-            couleurPrincipale: couleurController.text.trim().isEmpty
-                ? null
-                : couleurController.text.trim(),
-            devise: deviseController.text.trim().isEmpty
-                ? null
-                : deviseController.text.trim(),
-            fuseauHoraire: fuseauController.text.trim().isEmpty
-                ? null
-                : fuseauController.text.trim(),
-            address: addressController.text.trim().isEmpty
-                ? null
-                : addressController.text.trim(),
-            phone: phoneController.text.trim().isEmpty
-                ? null
-                : phoneController.text.trim(),
-            email: emailController.text.trim().isEmpty
-                ? null
-                : emailController.text.trim(),
-            city: cityController.text.trim().isEmpty
-                ? null
-                : cityController.text.trim(),
+            couleurPrincipale:
+                couleurController.text.trim().isEmpty
+                    ? null
+                    : couleurController.text.trim(),
+            devise:
+                deviseController.text.trim().isEmpty
+                    ? null
+                    : deviseController.text.trim(),
+            fuseauHoraire:
+                fuseauController.text.trim().isEmpty
+                    ? null
+                    : fuseauController.text.trim(),
+            address:
+                addressController.text.trim().isEmpty
+                    ? null
+                    : addressController.text.trim(),
+            phone:
+                phoneController.text.trim().isEmpty
+                    ? null
+                    : phoneController.text.trim(),
+            email:
+                emailController.text.trim().isEmpty
+                    ? null
+                    : emailController.text.trim(),
+            city:
+                cityController.text.trim().isEmpty
+                    ? null
+                    : cityController.text.trim(),
           );
           // L'URL du logo n'entre pas dans updateProfil : elle est
           // enregistrée dans les paramètres de l'église.
@@ -632,9 +653,8 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   String _pays(Church eglise) {
     final iso = (eglise.paysIso ?? '').trim().toUpperCase();
     final nom = (eglise.country ?? '').trim();
-    final libelle = nom.isNotEmpty
-        ? nom
-        : (iso.isEmpty ? '' : indicatifParIso(iso).nom);
+    final libelle =
+        nom.isNotEmpty ? nom : (iso.isEmpty ? '' : indicatifParIso(iso).nom);
     if (libelle.isEmpty) return '';
     final drapeau = iso.isEmpty ? '' : drapeauPays(iso);
     return drapeau.isEmpty ? libelle : '$drapeau $libelle';
@@ -650,8 +670,8 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         width: taille,
         height: taille,
         fit: BoxFit.contain,
-        errorBuilder: (_, _, _) =>
-            MaquetteLogo(taille: taille, surBleu: surBleu),
+        errorBuilder:
+            (_, _, _) => MaquetteLogo(taille: taille, surBleu: surBleu),
       ),
     );
     if (!surBleu) return image;
@@ -722,37 +742,12 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: pleineLargeur
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      libelle,
-                      softWrap: true,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      valeur,
-                      softWrap: true,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
+          child:
+              pleineLargeur
+                  ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
                         libelle,
                         softWrap: true,
                         style: const TextStyle(
@@ -761,14 +756,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                           color: PaletteEsc.texteSecondaire,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
+                      const SizedBox(height: 4),
+                      Text(
                         valeur,
                         softWrap: true,
-                        textAlign: TextAlign.right,
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 14.5,
@@ -776,9 +767,39 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                           color: PaletteEsc.texte,
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  )
+                  : Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          libelle,
+                          softWrap: true,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          valeur,
+                          softWrap: true,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
         ),
         if (separateur)
           const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
@@ -851,6 +872,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ('Commune ou ville', _commune(eglise)),
                     ('Pays', _pays(eglise)),
                     ('Devise', state.devise),
+                    ('Code fidèle', eglise.codeFidele ?? ''),
                     ('Matricule', matricule ?? ''),
                   ]),
                   if (enAttente) ...[
@@ -861,9 +883,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       ('Motif', transfert.motif ?? ''),
                     ]),
                     OutlinedButton(
-                      onPressed: _annulationTransfert
-                          ? null
-                          : () => _annulerTransfert(transfert),
+                      onPressed:
+                          _annulationTransfert
+                              ? null
+                              : () => _annulerTransfert(transfert),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                         foregroundColor: PaletteEsc.bleu,
@@ -901,16 +924,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                             if (mounted) setState(_refreshFidele);
                           },
                         ),
-                      LigneMaquette(
-                        icone: 'calendar-days',
-                        titre: 'Calendrier',
-                        separateur: false,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CalendrierAnnuelScreen(),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ],
@@ -923,10 +936,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   }
 
   Widget _carteCodeQr(AppState state, Church eglise) {
-    final code = eglise.code.trim();
-    final codeFidele = (state.church?.codeFidele ?? eglise.codeFidele ?? '')
-        .trim();
-    final qrData = codeFidele.isNotEmpty ? codeFidele : code;
+    final codeFidele =
+        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
+    final qrData = codeFidele;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -937,13 +949,14 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
       child: Material(
         color: PaletteEsc.bleu,
         child: InkWell(
-          onTap: state.isAdmin
-              ? () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const IdentiteTempleScreen(),
-                  ),
-                )
-              : null,
+          onTap:
+              state.isAdmin
+                  ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const IdentiteTempleScreen(),
+                    ),
+                  )
+                  : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
@@ -1007,70 +1020,71 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
 
   Future<void> _feuilleCodes(AppState state, Church eglise) async {
     final code = eglise.code.trim();
-    final codeFidele = (state.church?.codeFidele ?? eglise.codeFidele ?? '')
-        .trim();
+    final codeFidele =
+        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
     await montrerFeuilleEsc<void>(
       context: context,
       titre: 'Codes',
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (codeFidele.isNotEmpty) ...[
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: PaletteEsc.blanc,
-                  border: Border.all(color: PaletteEsc.ligne),
-                  borderRadius: BorderRadius.circular(16),
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (codeFidele.isNotEmpty) ...[
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      border: Border.all(color: PaletteEsc.ligne),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: QrImageView(data: codeFidele, size: 180),
+                  ),
                 ),
-                child: QrImageView(data: codeFidele, size: 180),
+                const SizedBox(height: 12),
+              ],
+              ListeMaquette(
+                bas: 0,
+                enfants: [
+                  if (codeFidele.isNotEmpty)
+                    LigneMaquette(
+                      icone: 'qr-code',
+                      titre: 'Code fidèle',
+                      sousTitre: codeFidele,
+                      fin: const IconeLucide(
+                        nom: 'copy',
+                        taille: 20,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                      onTap: () => _copierCode(codeFidele),
+                    ),
+                  if (state.isAdmin && code.isNotEmpty)
+                    LigneMaquette(
+                      icone: 'key',
+                      titre: 'Code de tutelle',
+                      sousTitre: code,
+                      separateur: state.isAdmin,
+                      fin: const IconeLucide(
+                        nom: 'copy',
+                        taille: 20,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                      onTap: () => _copierCode(code),
+                    ),
+                  if (state.isAdmin)
+                    LigneMaquette(
+                      icone: 'refresh-cw',
+                      titre: 'Régénérer le code de tutelle',
+                      separateur: false,
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+                        await _regenererCodeTutelle();
+                      },
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          ListeMaquette(
-            bas: 0,
-            enfants: [
-              if (codeFidele.isNotEmpty)
-                LigneMaquette(
-                  icone: 'qr-code',
-                  titre: 'Code fidèle',
-                  sousTitre: codeFidele,
-                  fin: const IconeLucide(
-                    nom: 'copy',
-                    taille: 20,
-                    couleur: PaletteEsc.bleu,
-                  ),
-                  onTap: () => _copierCode(codeFidele),
-                ),
-              if (code.isNotEmpty)
-                LigneMaquette(
-                  icone: 'key',
-                  titre: 'Code de tutelle',
-                  sousTitre: code,
-                  separateur: state.isAdmin,
-                  fin: const IconeLucide(
-                    nom: 'copy',
-                    taille: 20,
-                    couleur: PaletteEsc.bleu,
-                  ),
-                  onTap: () => _copierCode(code),
-                ),
-              if (state.isAdmin)
-                LigneMaquette(
-                  icone: 'refresh-cw',
-                  titre: 'Régénérer le code de tutelle',
-                  separateur: false,
-                  onTap: () async {
-                    Navigator.of(sheetContext).pop();
-                    await _regenererCodeTutelle();
-                  },
-                ),
             ],
           ),
-        ],
-      ),
     );
   }
 
@@ -1083,46 +1097,48 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     await montrerFeuilleEsc<void>(
       context: context,
       titre: 'Horaires',
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (horaires.isEmpty)
-            const EtatVideMaquette(message: 'Aucun horaire.')
-          else
-            ListeMaquette(
-              bas: 0,
-              enfants: [
-                for (var i = 0; i < horaires.length; i++)
-                  LigneMaquette(
-                    icone: 'clock',
-                    titre: horaires[i].titre.isEmpty
-                        ? 'Culte'
-                        : horaires[i].titre,
-                    sousTitre: '${horaires[i].jour} à ${horaires[i].heure}',
-                    separateur: i < horaires.length - 1,
-                  ),
-              ],
-            ),
-          if (state.isAdmin && parametres != null) ...[
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () async {
-                Navigator.of(sheetContext).pop();
-                await _editProfil(profil, parametres);
-              },
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                backgroundColor: PaletteEsc.bleu,
-                foregroundColor: PaletteEsc.blanc,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (horaires.isEmpty)
+                const EtatVideMaquette(message: 'Aucun horaire.')
+              else
+                ListeMaquette(
+                  bas: 0,
+                  enfants: [
+                    for (var i = 0; i < horaires.length; i++)
+                      LigneMaquette(
+                        icone: 'clock',
+                        titre:
+                            horaires[i].titre.isEmpty
+                                ? 'Culte'
+                                : horaires[i].titre,
+                        sousTitre: '${horaires[i].jour} à ${horaires[i].heure}',
+                        separateur: i < horaires.length - 1,
+                      ),
+                  ],
                 ),
-              ),
-              child: const Text('Modifier'),
-            ),
-          ],
-        ],
-      ),
+              if (state.isAdmin && parametres != null) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    await _editProfil(profil, parametres);
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text('Modifier'),
+                ),
+              ],
+            ],
+          ),
     );
   }
 
@@ -1138,55 +1154,56 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     await montrerFeuilleEsc<void>(
       context: context,
       titre: 'Contacts',
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (telephone.isEmpty && email.isEmpty && adresse.isEmpty)
-            const EtatVideMaquette(message: 'Aucun contact.')
-          else
-            ListeMaquette(
-              bas: 0,
-              enfants: [
-                if (telephone.isNotEmpty)
-                  LigneMaquette(
-                    icone: 'phone',
-                    titre: telephone,
-                    separateur: email.isNotEmpty || adresse.isNotEmpty,
-                  ),
-                if (email.isNotEmpty)
-                  LigneMaquette(
-                    icone: 'mail',
-                    titre: email,
-                    separateur: adresse.isNotEmpty,
-                  ),
-                if (adresse.isNotEmpty)
-                  LigneMaquette(
-                    icone: 'map-pin',
-                    titre: adresse,
-                    separateur: false,
-                  ),
-              ],
-            ),
-          if (state.isAdmin && parametres != null) ...[
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () async {
-                Navigator.of(sheetContext).pop();
-                await _editProfil(profil, parametres);
-              },
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                backgroundColor: PaletteEsc.bleu,
-                foregroundColor: PaletteEsc.blanc,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (telephone.isEmpty && email.isEmpty && adresse.isEmpty)
+                const EtatVideMaquette(message: 'Aucun contact.')
+              else
+                ListeMaquette(
+                  bas: 0,
+                  enfants: [
+                    if (telephone.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'phone',
+                        titre: telephone,
+                        separateur: email.isNotEmpty || adresse.isNotEmpty,
+                      ),
+                    if (email.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'mail',
+                        titre: email,
+                        separateur: adresse.isNotEmpty,
+                      ),
+                    if (adresse.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'map-pin',
+                        titre: adresse,
+                        separateur: false,
+                      ),
+                  ],
                 ),
-              ),
-              child: const Text('Modifier'),
-            ),
-          ],
-        ],
-      ),
+              if (state.isAdmin && parametres != null) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    await _editProfil(profil, parametres);
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text('Modifier'),
+                ),
+              ],
+            ],
+          ),
     );
   }
 
@@ -1194,97 +1211,102 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     await montrerFeuilleEsc<void>(
       context: context,
       titre: 'Invitations',
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListeMaquette(
-            bas: 12,
-            enfants: [
-              LigneMaquette(
-                icone: 'user-plus',
-                titre: 'Inviter une personne',
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await _inviter();
-                },
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListeMaquette(
+                bas: 12,
+                enfants: [
+                  LigneMaquette(
+                    icone: 'user-plus',
+                    titre: 'Inviter une personne',
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await _inviter();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'key',
+                    titre: 'Lien de réinitialisation',
+                    separateur: false,
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await _lienReinitialisation();
+                    },
+                  ),
+                ],
               ),
-              LigneMaquette(
-                icone: 'key',
-                titre: 'Lien de réinitialisation',
-                separateur: false,
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await _lienReinitialisation();
+              FutureBuilder<List<DemandeLiaison>>(
+                future: _demandesFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: PaletteEsc.bleu,
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return EtatVideMaquette(
+                      message: messageErreurSimple(snapshot.error!),
+                    );
+                  }
+                  final demandes = snapshot.data ?? const <DemandeLiaison>[];
+                  if (demandes.isEmpty) {
+                    return const EtatVideMaquette(
+                      message: 'Aucune demande de liaison.',
+                    );
+                  }
+                  return ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      for (var i = 0; i < demandes.length; i++)
+                        LigneMaquette(
+                          icone: 'user',
+                          titre: demandes[i].membreNom,
+                          sousTitre:
+                              '${demandes[i].matricule} · ${demandes[i].userEmail}',
+                          separateur: i < demandes.length - 1,
+                          fin: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const IconeLucide(
+                                  nom: 'check',
+                                  taille: 20,
+                                  couleur: PaletteEsc.bleu,
+                                ),
+                                tooltip: 'Valider',
+                                onPressed: () async {
+                                  Navigator.of(sheetContext).pop();
+                                  await _decider(demandes[i], true);
+                                },
+                              ),
+                              IconButton(
+                                icon: const IconeLucide(
+                                  nom: 'x',
+                                  taille: 20,
+                                  couleur: PaletteEsc.rouge,
+                                ),
+                                tooltip: 'Refuser',
+                                onPressed: () async {
+                                  Navigator.of(sheetContext).pop();
+                                  await _decider(demandes[i], false);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
                 },
               ),
             ],
           ),
-          FutureBuilder<List<DemandeLiaison>>(
-            future: _demandesFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: CircularProgressIndicator(color: PaletteEsc.bleu),
-                  ),
-                );
-              }
-              if (snapshot.hasError) {
-                return EtatVideMaquette(message: snapshot.error.toString());
-              }
-              final demandes = snapshot.data ?? const <DemandeLiaison>[];
-              if (demandes.isEmpty) {
-                return const EtatVideMaquette(
-                  message: 'Aucune demande de liaison.',
-                );
-              }
-              return ListeMaquette(
-                bas: 0,
-                enfants: [
-                  for (var i = 0; i < demandes.length; i++)
-                    LigneMaquette(
-                      icone: 'user',
-                      titre: demandes[i].membreNom,
-                      sousTitre:
-                          '${demandes[i].matricule} · ${demandes[i].userEmail}',
-                      separateur: i < demandes.length - 1,
-                      fin: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const IconeLucide(
-                              nom: 'check',
-                              taille: 20,
-                              couleur: PaletteEsc.bleu,
-                            ),
-                            tooltip: 'Valider',
-                            onPressed: () async {
-                              Navigator.of(sheetContext).pop();
-                              await _decider(demandes[i], true);
-                            },
-                          ),
-                          IconButton(
-                            icon: const IconeLucide(
-                              nom: 'x',
-                              taille: 20,
-                              couleur: PaletteEsc.rouge,
-                            ),
-                            tooltip: 'Refuser',
-                            onPressed: () async {
-                              Navigator.of(sheetContext).pop();
-                              await _decider(demandes[i], false);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
     );
   }
 
@@ -1330,21 +1352,25 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 LigneMaquette(
                   icone: 'shield',
                   titre: 'Rôles',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SettingsScreen(ongletInitial: 3),
-                    ),
-                  ),
+                  onTap:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => const SettingsScreen(ongletInitial: 3),
+                        ),
+                      ),
                 ),
                 LigneMaquette(
                   icone: 'file-text',
                   titre: 'Identité institutionnelle',
                   separateur: false,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const IdentiteInstitutionnelleScreen(),
-                    ),
-                  ),
+                  onTap:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => const IdentiteInstitutionnelleScreen(),
+                        ),
+                      ),
                 ),
               ],
             ],
@@ -1358,19 +1384,21 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Theme(
-      data: state.isMembre
-          ? AppTheme.themeMembre(Theme.of(context))
-          : AppTheme.themeAdmin(Theme.of(context)),
+      data:
+          state.isMembre
+              ? AppTheme.themeMembre(Theme.of(context))
+              : AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
-        appBar: widget.sansAppBar
-            ? null
-            : const AppBarMaquette(
-                automaticallyImplyLeading: false,
-                leadingWidth: 84,
-                leading: RetourMotMaquette(),
-                title: Text('Mon église'),
-              ),
+        appBar:
+            widget.sansAppBar
+                ? null
+                : const AppBarMaquette(
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 84,
+                  leading: RetourMotMaquette(),
+                  title: Text('Mon église'),
+                ),
         body: FutureBuilder<ProfilEglise>(
           future: _future,
           builder: (context, snapshot) {
@@ -1380,7 +1408,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
             if (snapshot.hasError || snapshot.data == null) {
               return AppError(
                 message:
-                    snapshot.error?.toString() ?? 'Mon église non lisible.',
+                    snapshot.hasError
+                        ? messageErreurSimple(snapshot.error!)
+                        : 'Mon église non lisible.',
                 onRetry: _refresh,
               );
             }
