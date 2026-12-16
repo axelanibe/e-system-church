@@ -2134,7 +2134,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// envoi simulé, aucune porte morte.
   Widget _pageProjection(double marge) {
     const sources = [
-      (Icons.menu_book_rounded, 'Bible'),
+      (Icons.auto_stories_rounded, 'Bible'),
       (Icons.music_note_rounded, 'Chants'),
       (Icons.campaign_rounded, 'Annonces'),
       (Icons.perm_media_rounded, 'Médias'),
