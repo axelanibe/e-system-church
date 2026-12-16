@@ -530,3 +530,206 @@ class CarteCodeEglise extends StatelessWidget {
     );
   }
 }
+
+/// Ligne du Menu église, maquette exacte. Icône bleue 20 dans
+/// un cercle gris 36, titre seul, badge bleu à droite. Le
+/// sous-titre reste réservé aux lignes nommées par la maquette.
+class LigneMenuExactEsc extends StatelessWidget {
+  final String icone;
+  final String titre;
+  final String? sousTitre;
+  final String? badgeTexte;
+  final String? etiquette;
+  final VoidCallback onTap;
+
+  const LigneMenuExactEsc({
+    super.key,
+    required this.icone,
+    required this.titre,
+    this.sousTitre,
+    this.badgeTexte,
+    this.etiquette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: PaletteEsc.blanc,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: PaletteEsc.surface,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: IconeLucide(
+                    nom: icone,
+                    taille: 20,
+                    couleur: PaletteEsc.bleu,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      titre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    if (sousTitre != null && sousTitre!.trim().isNotEmpty)
+                      Text(
+                        sousTitre!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (badgeTexte != null && badgeTexte!.trim().isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.bleu,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badgeTexte!,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      color: PaletteEsc.blanc,
+                    ),
+                  ),
+                ),
+              ],
+              if (etiquette != null && etiquette!.trim().isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.surface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const IconeLucide(
+                        nom: 'lock',
+                        taille: 14,
+                        couleur: PaletteEsc.texteSecondaire,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        etiquette!,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Groupe du Menu église, maquette exacte. Toujours ouvert,
+/// en-tête blanc, icône bleue, titre gras, aucun chevron.
+class GroupeMenuExactEsc extends StatelessWidget {
+  final String icone;
+  final String titre;
+  final List<LigneMenuExactEsc> lignes;
+
+  const GroupeMenuExactEsc({
+    super.key,
+    required this.icone,
+    required this.titre,
+    required this.lignes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                IconeLucide(nom: icone, taille: 20, couleur: PaletteEsc.bleu),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    titre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final ligne in lignes) ...[
+            const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+            ligne,
+          ],
+        ],
+      ),
+    );
+  }
+}

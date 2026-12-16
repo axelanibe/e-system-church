@@ -16,6 +16,7 @@ import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/utils/mode_dimanche.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
+import 'package:esystem_church/widgets/menu_esc.dart';
 import 'package:esystem_church/widgets/vitrine_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -221,8 +222,8 @@ void main() {
       _Etat(api),
       hauteur: 3000,
     );
-    final groupesAdmin = tester.widgetList<MaquetteGroupeMenu>(
-      find.byType(MaquetteGroupeMenu),
+    final groupesAdmin = tester.widgetList<GroupeMenuExactEsc>(
+      find.byType(GroupeMenuExactEsc),
     );
     expect(
       groupesAdmin.map((g) => g.titre),

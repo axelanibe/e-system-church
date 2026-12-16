@@ -4017,6 +4017,15 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<void> ajouterMembreFamille({
+    required String memberId,
+    required String familleId,
+  }) async {
+    await _latence();
+    _requireAuth();
+  }
+
+  @override
   Future<void> retirerMembreCellule(String id) async {
     await _latence();
     _requireAuth();

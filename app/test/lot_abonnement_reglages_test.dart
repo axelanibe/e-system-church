@@ -184,7 +184,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mon église segments et lignes maquette', (tester) async {
+  testWidgets('mon église sans segments, lignes maquette', (tester) async {
     final api = await _api(tester);
     await _pomper(
       tester,
@@ -193,8 +193,8 @@ void main() {
       hauteur: 2400,
     );
     expect(find.text('Mon église'), findsOneWidget);
-    expect(find.text('Présentation'), findsOneWidget);
-    expect(find.text('Identité'), findsOneWidget);
+    expect(find.text('Présentation'), findsNothing);
+    expect(find.text('Identité'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

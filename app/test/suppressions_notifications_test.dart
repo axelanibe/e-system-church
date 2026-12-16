@@ -112,11 +112,14 @@ Future<void> _pomper(
 }
 
 List<String> _titresMenu(WidgetTester tester) {
-  final maquette =
-      tester
-          .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
-          .map((e) => e.titre)
-          .toList();
+  final maquette = [
+    ...tester
+        .widgetList<LigneMenuExactEsc>(find.byType(LigneMenuExactEsc))
+        .map((e) => e.titre),
+    ...tester
+        .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
+        .map((e) => e.titre),
+  ];
   if (maquette.isNotEmpty) return maquette;
   return tester
       .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
@@ -137,7 +140,7 @@ void main() {
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 12, reason: '$titres');
+    expect(titres.length, 11, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',
@@ -303,6 +306,11 @@ void main() {
     await _pomper(tester, const AttestationsScreen(), _Etat(api));
     await tester.tap(find.text('Attestations'));
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(
+      find.text('Attestations annuelles de dons'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Attestations annuelles de dons'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

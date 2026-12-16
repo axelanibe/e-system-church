@@ -79,6 +79,7 @@ void main() {
       findsNothing,
     );
     expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('Bible : onglet admin, École biblique en outil', (tester) async {
