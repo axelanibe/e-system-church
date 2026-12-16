@@ -51,7 +51,8 @@ class _ApiTutelle extends FauxApiService {
 
   @override
   Future<Rattachement> requestRattachement({
-    required String parentCode,
+    String? parentCode,
+    String? parentChurchId,
     String? codeTutelle,
     String? message,
   }) async {
@@ -184,7 +185,7 @@ void main() {
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.byType(Radio<bool>), findsNothing);
     expect(find.text('Église sous tutelle d’une mère'), findsNothing);
-    expect(find.text('Code de tutelle, facultatif'), findsOneWidget);
+    expect(find.text('Code ou ministère'), findsWidgets);
     expect(
       find.text(
         'Sans code, ton église reste seule. Tu pourras le saisir plus tard, dans le Menu.',

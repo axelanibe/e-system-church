@@ -218,8 +218,10 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
     }
   });
 
-  // -- Inscription membre par code fidèle, sans validation : le code
-  // fait foi (décision de Bouf, 11 nov. 2026). Matricule attribué
+  // -- Inscription membre par code fidèle ou eglise_id choisi dans la
+  // recherche publique, sans validation : le code fait foi (décision
+  // de Bouf, 11 nov. 2026). Église notifiée « Nouveau membre ».
+  // Matricule attribué
   // automatiquement, fiche membre et carte créées tout de suite, compte
   // lié immédiatement et session démarrée. L'ancien parcours par
   // matricule (/auth/inscription-fidele, ci-dessous) est conservé pour
@@ -236,9 +238,9 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
               : 409;
         const message =
           result.reason === "invalid_input"
-            ? "Nom, e-mail ou téléphone, mot de passe (8 caractères minimum) ou code fidèle invalide."
+            ? "Nom, e-mail ou téléphone, mot de passe (8 caractères minimum), code fidèle ou église choisie invalide."
             : result.reason === "invalid_code"
-              ? "Code fidèle invalide. Vérifiez le code fidèle donné par votre église."
+              ? "Église introuvable. Vérifiez le code fidèle ou choisissez votre église dans la recherche."
               : result.reason === "phone_taken"
                 ? "Ce numéro de téléphone est déjà utilisé."
                 : "Cet e-mail est déjà utilisé.";

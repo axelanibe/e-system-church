@@ -171,6 +171,7 @@ abstract class ApiService {
     String? telephone,
     required String password,
     String? codeEglise,
+    String? egliseId,
     String? invitationCode,
     String? birthDate,
     bool? anneeNaissanceVisible,
@@ -342,6 +343,9 @@ abstract class ApiService {
     String reponse,
   );
   Future<Map<String, dynamic>> getVisiteurPublic(String code);
+
+  /// Recherche smart église puis temple, nom ou code.
+  Future<List<Map<String, dynamic>>> rechercherEglises(String q);
   String urlAudioPublic(String code, String enseignementId);
   Future<Map<String, dynamic>> getCartesPaiement();
   Future<Map<String, dynamic>> ajouterCartePaiement();
@@ -453,7 +457,8 @@ abstract class ApiService {
   Future<Map<String, dynamic>> resoudreMereTutelle(String code);
 
   Future<Rattachement> requestRattachement({
-    required String parentCode,
+    String? parentCode,
+    String? parentChurchId,
     String? codeTutelle,
     String? message,
   });
