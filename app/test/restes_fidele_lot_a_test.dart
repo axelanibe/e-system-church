@@ -235,8 +235,8 @@ void main() {
         await prefs.enregistrerRecentMenuFidele(porte);
       }
       await _monter(tester, const MenuFideleScreen(), api, preferences: prefs);
-      expect(find.text('Favoris (1)'), findsOneWidget);
-      expect(find.text('Récents (3)'), findsOneWidget);
+      expect(find.text('Favoris'), findsOneWidget);
+      expect(find.text('Récents'), findsOneWidget);
       // 8 portes, chacune une seule fois.
       for (final titre in [
         'Mon église',
@@ -250,32 +250,32 @@ void main() {
       ]) {
         expect(find.text(titre), findsOneWidget, reason: titre);
       }
-      // Groupes restants : Vie 3 (Mon église, Ma cellule,
-      // Témoignages), Mon espace 1 (Offrir).
+      // Groupes restants, aucun compteur ni badge de groupe.
+      // Seul le badge de ligne Prière peut porter un nombre.
       expect(find.text('Vie de l’église'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
+      expect(find.text('3'), findsNothing);
       expect(find.text('Mon espace'), findsOneWidget);
-      expect(find.text('1'), findsOneWidget);
+      expect(find.text('1'), findsNothing);
       expect(
         find.bySemanticsLabel('Retirer Prière des favoris'),
         findsOneWidget,
       );
 
       // Étoiler Mon église : il passe en Favoris, Récents
-      // garde 3 portes, Vie tombe à 2.
+      // garde ses portes, aucun compteur ne paraît.
       await tester.tap(find.bySemanticsLabel('Ajouter Mon église aux favoris'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Favoris (2)'), findsOneWidget);
-      expect(find.text('Récents (3)'), findsOneWidget);
+      expect(find.text('Favoris'), findsOneWidget);
+      expect(find.text('Récents'), findsOneWidget);
       expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('2'), findsNothing);
 
       // Désétoiler Prière : il revient dans son groupe.
       await tester.tap(find.bySemanticsLabel('Retirer Prière des favoris'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Favoris (1)'), findsOneWidget);
+      expect(find.text('Favoris'), findsOneWidget);
       expect(find.text('Prière'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
+      expect(find.text('3'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     });
@@ -287,7 +287,7 @@ void main() {
       await _monter(tester, const MenuFideleScreen(), api);
       expect(find.textContaining('Favoris'), findsNothing);
       expect(find.textContaining('Récents'), findsNothing);
-      expect(find.text('5'), findsOneWidget);
+      expect(find.text('5'), findsNothing);
       expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Paramètres'), findsOneWidget);
       expect(tester.takeException(), isNull);

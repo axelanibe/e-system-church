@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/composants.dart';
 import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
@@ -420,21 +421,10 @@ class _VersoCarte extends StatelessWidget {
                   color: PaletteEsc.blanc,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Image.asset(
-                  'assets/logo-e-system-pro-transparent.png',
-                  fit: BoxFit.contain,
-                  errorBuilder:
-                      (context, error, trace) => const Center(
-                        child: Text(
-                          'ESC',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0B2A5B),
-                          ),
-                        ),
-                      ),
+                child: MaquetteLogoEglise(
+                  logoUrl: eglise.logoUrl,
+                  baseUrl: context.read<AppState>().apiBaseUrl,
+                  taille: 44,
                 ),
               ),
               const SizedBox(width: 12),

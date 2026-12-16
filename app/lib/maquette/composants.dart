@@ -48,9 +48,8 @@ class MaquettePastille extends StatelessWidget {
       decoration: BoxDecoration(
         color: MaquetteTokens.bleu,
         borderRadius: BorderRadius.circular(99),
-        border: bordure
-            ? Border.all(color: MaquetteTokens.blanc, width: 2)
-            : null,
+        border:
+            bordure ? Border.all(color: MaquetteTokens.blanc, width: 2) : null,
       ),
       alignment: Alignment.center,
       child: Text(
@@ -90,9 +89,10 @@ class MaquetteBoutonEntete extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: action.badge > 0
-          ? '${action.libelle}, ${maquetteBadge(action.badge)}'
-          : action.libelle,
+      label:
+          action.badge > 0
+              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+              : action.libelle,
       child: Tooltip(
         message: action.libelle,
         child: SizedBox(
@@ -171,6 +171,71 @@ class MaquetteLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
       ),
       child: image,
+    );
+  }
+}
+
+/// Logo église, règle deux niveaux point 88.
+/// Niveau église, en-tête, Menu, profil, publications,
+/// carte. Logo réel église si présent, sinon logo pro
+/// e-System. Niveau marque, entrée, Plateforme, logo
+/// e-System seul. Jamais cercle vide, erreur réseau
+/// comprise, repli logo pro puis icône église.
+class MaquetteLogoEglise extends StatelessWidget {
+  const MaquetteLogoEglise({
+    super.key,
+    this.logoUrl,
+    this.baseUrl,
+    this.taille = 40,
+  });
+
+  final String? logoUrl;
+  final String? baseUrl;
+  final double taille;
+
+  String get _url {
+    final brut = (logoUrl ?? '').trim();
+    if (brut.isEmpty || brut.startsWith('http')) return brut;
+    final base = (baseUrl ?? '').trim();
+    return base.isEmpty ? brut : '$base$brut';
+  }
+
+  Widget _repli() {
+    return Image.asset(
+      MaquetteTokens.logoAsset,
+      fit: BoxFit.contain,
+      errorBuilder:
+          (_, _, _) => const Center(
+            child: IconeLucide(
+              nom: 'church',
+              taille: 20,
+              couleur: MaquetteTokens.bleu,
+            ),
+          ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = _url;
+    return Container(
+      key: const Key('logo-eglise'),
+      width: taille,
+      height: taille,
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        color: MaquetteTokens.blanc,
+        shape: BoxShape.circle,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child:
+          url.isEmpty
+              ? _repli()
+              : Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => _repli(),
+              ),
     );
   }
 }
@@ -265,6 +330,7 @@ class MaquetteEntete extends StatelessWidget {
     required this.onRecherche,
     this.afficherRecherche = true,
     this.logoUrl,
+    this.logoBaseUrl,
     this.onLogo,
   }) : assert(actions.length <= 4);
 
@@ -274,6 +340,7 @@ class MaquetteEntete extends StatelessWidget {
   final VoidCallback onRecherche;
   final bool afficherRecherche;
   final String? logoUrl;
+  final String? logoBaseUrl;
   final VoidCallback? onLogo;
 
   @override
@@ -295,19 +362,11 @@ class MaquetteEntete extends StatelessWidget {
                 children: [
                   LogoAccueilMaquette(
                     onTap: onLogo,
-                    child: logoUrl != null && logoUrl!.isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.network(
-                              logoUrl!,
-                              width: 38,
-                              height: 38,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) =>
-                                  const MaquetteLogo(taille: 38),
-                            ),
-                          )
-                        : const MaquetteLogo(taille: 38),
+                    child: MaquetteLogoEglise(
+                      logoUrl: logoUrl,
+                      baseUrl: logoBaseUrl,
+                      taille: 40,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -378,28 +437,31 @@ class MaquetteAvatar extends StatelessWidget {
       width: taille,
       height: taille,
       decoration: BoxDecoration(
-        color: surBleu
-            ? MaquetteTokens.blanc.withValues(alpha: 0.18)
-            : MaquetteTokens.bleu.withValues(alpha: 0.14),
+        color:
+            surBleu
+                ? MaquetteTokens.blanc.withValues(alpha: 0.18)
+                : MaquetteTokens.bleu.withValues(alpha: 0.14),
         shape: BoxShape.circle,
         border: Border.all(
-          color: actif
-              ? MaquetteTokens.bleu
-              : MaquetteTokens.blanc.withValues(alpha: 0.8),
+          color:
+              actif
+                  ? MaquetteTokens.bleu
+                  : MaquetteTokens.blanc.withValues(alpha: 0.8),
           width: 2,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child: photo != null && photo.isNotEmpty
-          ? Image.network(
-              photo,
-              width: taille,
-              height: taille,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, trace) => _lettres(),
-            )
-          : _lettres(),
+      child:
+          photo != null && photo.isNotEmpty
+              ? Image.network(
+                photo,
+                width: taille,
+                height: taille,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, trace) => _lettres(),
+              )
+              : _lettres(),
     );
   }
 
@@ -429,7 +491,10 @@ class MaquetteOnglet {
   final int badge;
 }
 
-/// Pilule basse en verre transparent seulement.
+/// Pilule basse fixe, même disposition tous rôles,
+/// fidèle comme églises, point 87. Hauteur identique
+/// partout, aucun changement selon écran ou badge.
+/// Verre transparent seulement.
 /// Aucun fond gris derrière. Aucun second arrière plan.
 /// Le contenu reste visible derrière le verre.
 /// Ombre douce. Actif bleu. Avatar rond en dernier.
@@ -461,6 +526,7 @@ class MaquettePilule extends StatelessWidget {
   Widget build(BuildContext context) {
     final menuActif = indexActif == onglets.length;
     return Container(
+      key: const Key('pilule-fixe'),
       color: Colors.transparent,
       child: SafeArea(
         top: false,
@@ -487,6 +553,7 @@ class MaquettePilule extends StatelessWidget {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                 child: Container(
+                  height: 60,
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     color: MaquetteTokens.blanc.withValues(alpha: 0.42),
@@ -503,9 +570,10 @@ class MaquettePilule extends StatelessWidget {
                       Expanded(
                         child: _zone(
                           cle: 'onglet-Menu',
-                          libelle: avatarBadge > 0
-                              ? 'Menu, ${maquetteBadge(avatarBadge)}'
-                              : 'Menu',
+                          libelle:
+                              avatarBadge > 0
+                                  ? 'Menu, ${maquetteBadge(avatarBadge)}'
+                                  : 'Menu',
                           actif: menuActif,
                           onTap: () => onTap(onglets.length),
                           enfant: Stack(
@@ -544,9 +612,10 @@ class MaquettePilule extends StatelessWidget {
     final actif = indexActif == index;
     return _zone(
       cle: 'onglet-${onglet.libelle}',
-      libelle: onglet.badge > 0
-          ? '${onglet.libelle}, ${onglet.badge}'
-          : onglet.libelle,
+      libelle:
+          onglet.badge > 0
+              ? '${onglet.libelle}, ${onglet.badge}'
+              : onglet.libelle,
       actif: actif,
       onTap: () => onTap(index),
       enfant: Stack(
@@ -594,9 +663,10 @@ class MaquettePilule extends StatelessWidget {
                 width: 58,
                 height: 50,
                 decoration: BoxDecoration(
-                  color: actif
-                      ? MaquetteTokens.bleu.withValues(alpha: 0.16)
-                      : Colors.transparent,
+                  color:
+                      actif
+                          ? MaquetteTokens.bleu.withValues(alpha: 0.16)
+                          : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Center(child: enfant),
@@ -726,9 +796,10 @@ class MaquetteGrilleActions extends StatelessWidget {
   Widget _tuile(MaquetteActionTuile action) {
     return Semantics(
       button: true,
-      label: action.badge > 0
-          ? '${action.libelle}, ${maquetteBadge(action.badge)}'
-          : action.libelle,
+      label:
+          action.badge > 0
+              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+              : action.libelle,
       child: Material(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
@@ -908,9 +979,10 @@ class MaquetteLigneMenu extends StatelessWidget {
               if (favori != null)
                 Semantics(
                   button: true,
-                  label: favori!
-                      ? 'Retirer $titre des favoris'
-                      : 'Ajouter $titre aux favoris',
+                  label:
+                      favori!
+                          ? 'Retirer $titre des favoris'
+                          : 'Ajouter $titre aux favoris',
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -923,9 +995,10 @@ class MaquetteLigneMenu extends StatelessWidget {
                           child: IconeLucide(
                             nom: favori! ? 'star-pleine' : 'star',
                             taille: 20,
-                            couleur: favori!
-                                ? MaquetteTokens.bleu
-                                : MaquetteTokens.gris,
+                            couleur:
+                                favori!
+                                    ? MaquetteTokens.bleu
+                                    : MaquetteTokens.gris,
                           ),
                         ),
                       ),
@@ -1181,9 +1254,10 @@ class _MaquetteActivitesHorizontalesState
               builder: (context, contraintes) {
                 final largeurUtile = contraintes.maxWidth;
                 final largeurCarte = (largeurUtile - 16) * 0.82 + 12;
-                final fraction = largeurUtile > 0
-                    ? (largeurCarte / largeurUtile).clamp(0.5, 1.0)
-                    : 0.82;
+                final fraction =
+                    largeurUtile > 0
+                        ? (largeurCarte / largeurUtile).clamp(0.5, 1.0)
+                        : 0.82;
                 if (_controleur == null ||
                     (_fraction - fraction).abs() > 0.001) {
                   _controleur?.dispose();
@@ -1282,9 +1356,8 @@ class _MaquetteActivitesHorizontalesState
                 width: i == _page ? 20 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  color: i == _page
-                      ? MaquetteTokens.bleu
-                      : MaquetteTokens.ligne,
+                  color:
+                      i == _page ? MaquetteTokens.bleu : MaquetteTokens.ligne,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),

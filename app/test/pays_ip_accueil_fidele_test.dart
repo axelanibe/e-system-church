@@ -228,8 +228,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(seconds: 3));
 
-    expect(find.text('0 h 00 à 24 h 00'), findsOneWidget);
-    expect(find.textContaining('${aujourdHui.year}'), findsWidgets);
+    expect(find.text('0 h à 24 h'), findsOneWidget);
+    expect(find.textContaining('libres'), findsWidgets);
     final theme = tester.widget<Text>(
       find.text('Thème EXEMPLE très long qui reste sur une seule ligne'),
     );

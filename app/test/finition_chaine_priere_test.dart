@@ -121,20 +121,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Intercession'), findsOneWidget);
     expect(find.text('Pour les familles'), findsOneWidget);
-    expect(find.text('1 / 4 créneaux couverts'), findsOneWidget);
+    expect(find.text('1/4 couvertes'), findsOneWidget);
     expect(find.text('3 libres'), findsOneWidget);
     expect(find.byKey(Key('jour-chaine-${iso(aujourdhui)}')), findsOneWidget);
     // Rappel 15 minutes, un toucher.
     await tester.tap(find.text('15 min'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    // Déplacement vers 6 h 30.
+    // Déplacement vers 6 h 30, confirmation requise.
     await tester.tap(find.byKey(const Key('deplacer-creneau')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('prendre-6-30')));
     await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Déplacer mon heure'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmer-chaine-priere')));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Mon heure'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    // Tuile mon heure et segment Mon heure.
+    expect(find.text('Mon heure'), findsNWidgets(2));
+    expect(find.text('Mon heure, 6 h 30 – 7 h'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

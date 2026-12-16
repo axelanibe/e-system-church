@@ -37,6 +37,9 @@ class _State extends State<NotesPredicationScreen> {
   List<NoteJournal> _notes = [];
   bool _enCours = false;
 
+  /// Change après une restauration, le Journal intégré se relit.
+  int _revisionJournal = 0;
+
   static const _sections = [
     ('Versets', 'versets'),
     ('Note', 'note'),
@@ -179,10 +182,7 @@ class _State extends State<NotesPredicationScreen> {
 
   void _dictee() {
     _focusNote.requestFocus();
-    showSuccess(
-      context,
-      'Dictée, micro du clavier.',
-    );
+    showSuccess(context, 'Dictée, micro du clavier.');
   }
 
   Widget _champ(
@@ -209,38 +209,52 @@ class _State extends State<NotesPredicationScreen> {
   @override
   Widget build(BuildContext context) {
     final requete = _recherche.text.trim().toLowerCase();
-    final visibles = requete.isEmpty
-        ? _notes
-        : _notes
-              .where(
-                (n) =>
-                    n.titre.toLowerCase().contains(requete) ||
-                    n.texte.toLowerCase().contains(requete),
-              )
-              .toList();
+    final visibles =
+        requete.isEmpty
+            ? _notes
+            : _notes
+                .where(
+                  (n) =>
+                      n.titre.toLowerCase().contains(requete) ||
+                      n.texte.toLowerCase().contains(requete),
+                )
+                .toList();
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        appBar: const AppBarMaquette(
-          title: Text('Notes'),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: 'Notes'),
-              Tab(text: 'Journal'),
-            ],
+        // En-tête unique. Onglets Notes et Journal gardés.
+        // Menu trois points, sauvegarder et restaurer mes notes.
+        appBar: AppBarMaquette(
+          title: const Text('Notes'),
+          actions: [
+            MenuSauvegardeNotes(
+              apresRestauration: () {
+                setState(() => _revisionJournal++);
+                _charger();
+              },
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [Tab(text: 'Notes'), Tab(text: 'Journal')],
           ),
         ),
         body: TabBarView(
           children: [
             ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 const Row(
                   children: [
                     Icon(Icons.check_circle, size: 18, color: PaletteEsc.bleu),
                     SizedBox(width: 6),
-                    Text('Enregistré sur le téléphone'),
+                    Expanded(
+                      child: Text(
+                        'Sermon vivant, enregistré sur le téléphone',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -282,33 +296,36 @@ class _State extends State<NotesPredicationScreen> {
                   chargement: _enCours,
                   onPressed: _enCours ? null : _enregistrer,
                 ),
-                TitreSectionEsc(titre: 'Notes (${_notes.length})'),
-                TextField(
-                  controller: _recherche,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Rechercher',
-                    prefixIcon: Icon(Icons.search),
+                if (_notes.isEmpty) ...[
+                  const SizedBox(height: 16),
+                  const EtatVideEsc(message: 'Aucune note.'),
+                ] else ...[
+                  const TitreSectionEsc(titre: 'Mes notes'),
+                  ChampRechercheEsc(
+                    controller: _recherche,
+                    aide: 'Rechercher',
+                    onChanged: (_) => setState(() {}),
                   ),
-                ),
-                const SizedBox(height: 8),
-                if (visibles.isEmpty)
-                  const EtatVideEsc(message: 'Aucune note')
-                else
-                  for (var i = 0; i < visibles.length; i++)
-                    LignePlateEsc(
-                      icone: 'note',
-                      titre: visibles[i].titre.isEmpty
-                          ? 'Note'
-                          : visibles[i].titre,
-                      sousTitre:
-                          '${visibles[i].updatedAt.day}/${visibles[i].updatedAt.month}/${visibles[i].updatedAt.year} · ${visibles[i].texte.replaceAll('\n', ' ')}',
-                      separateur: i < visibles.length - 1,
-                      onTap: () => _ouvrirNote(visibles[i]),
-                    ),
+                  const SizedBox(height: 8),
+                  if (visibles.isEmpty)
+                    const EtatVideEsc(message: 'Aucune note.')
+                  else
+                    for (var i = 0; i < visibles.length; i++)
+                      LignePlateEsc(
+                        icone: 'note',
+                        titre:
+                            visibles[i].titre.isEmpty
+                                ? 'Note'
+                                : visibles[i].titre,
+                        sousTitre:
+                            '${visibles[i].updatedAt.day}/${visibles[i].updatedAt.month}/${visibles[i].updatedAt.year} · ${visibles[i].texte.replaceAll('\n', ' ')}',
+                        separateur: i < visibles.length - 1,
+                        onTap: () => _ouvrirNote(visibles[i]),
+                      ),
+                ],
               ],
             ),
-            const JournalScreen(),
+            JournalScreen(integre: true, revision: _revisionJournal),
           ],
         ),
       ),
