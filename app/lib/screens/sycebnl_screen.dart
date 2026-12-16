@@ -33,8 +33,8 @@ class SycebnlScreen extends StatelessWidget {
   }
 }
 
-/// Rapports SYCEBNL, maquette. Modèle pays verrouillé,
-/// états réels chargés, détail au toucher, impression réelle.
+/// Rapports SYCEBNL compacts. Exercice en filtre, modèle pays
+/// verrouillé en une ligne, avion papier flottant gardé.
 class ContenuSycebnl extends StatefulWidget {
   final List<Widget> enfantsApres;
   const ContenuSycebnl({super.key, this.enfantsApres = const []});
@@ -70,6 +70,11 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
 
   int get _annee =>
       int.tryParse(_anneeController.text.trim()) ?? DateTime.now().year;
+
+  List<int> get _annees {
+    final courant = DateTime.now().year;
+    return [courant - 2, courant - 1, courant];
+  }
 
   Future<void> _generer() async {
     final annee = _annee;
@@ -244,7 +249,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     final sousTitre = [
       if ((eglise?.nomTemple ?? '').trim().isNotEmpty) eglise!.nomTemple!,
       if ((eglise?.commune ?? '').trim().isNotEmpty) eglise!.commune!,
-      pays,
     ].join(', ');
     final sycebnl =
         RapportVerrouilleMaquette.codeModelePourPays(eglise?.paysIso) ==
@@ -350,23 +354,35 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            sycebnl ? 'Rapport financier, SYCEBNL' : 'Rapport financier',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: PaletteEsc.texte,
-            ),
-          ),
-          Text(
-            'Exercice $_annee',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: PaletteEsc.texteSecondaire,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Exercice $_annee',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ),
+              const IconeLucide(
+                nom: 'lock',
+                taille: 16,
+                couleur: PaletteEsc.bleu,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                sycebnl ? '$pays, SYCEBNL' : pays,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.bleuFonce,
+                ),
+              ),
+            ],
           ),
           _titreRapport('Recettes'),
           for (var i = 0; i < recettes.length; i++)
@@ -435,24 +451,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
           _ligneRapport('Reçus', '$_nombreRecus', true),
           _ligneRapport('Factures', '$_nombreFactures', true),
           _ligneRapport('Relevés', '—', false),
-          _titreRapport(pays),
-          _ligneRapport(
-            sycebnl ? 'États SYCEBNL' : 'Rapport',
-            _etats == null ? '—' : 'Prêts',
-            false,
-          ),
-          if (sycebnl) ...[
-            const SizedBox(height: 10),
-            const Text(
-              'Source, SYCEBNL, référentiel OHADA des entités à but non '
-              'lucratif. Vérifié le 13 décembre 2026.',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11.5,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -465,28 +463,30 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       children: [
         ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 176),
-      children: [
-        Builder(
-          builder: (context) {
-            final eglise = context.watch<AppState>().church;
-            return RapportVerrouilleMaquette(paysIso: eglise?.paysIso);
-          },
-        ),
-        if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),
-        if (etats != null) _feuilleRapport(context),
-        const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
-        LigneValeurEsc(
-          icone: 'send',
-          titre: 'Dépôt SYCEBNL',
-          onTap: () => _ouvrir(const DepotSycebnlScreen()),
-        ),
-        LigneValeurEsc(
-          icone: 'file-text',
-          titre: 'Registres SYCEBNL',
-          separateur: false,
-          onTap: () => _ouvrir(const RegistresSycebnlScreen()),
-        ),
-          ...widget.enfantsApres,
+          children: [
+            SegmentsMaquette(
+              libelles: [for (final a in _annees) '$a'],
+              index: _annees.indexOf(_annee).clamp(0, _annees.length - 1),
+              onChanged: (i) {
+                _anneeController.text = '${_annees[i]}';
+                _generer();
+              },
+            ),
+            if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),
+            if (etats != null) _feuilleRapport(context),
+            const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
+            LigneValeurEsc(
+              icone: 'scroll-text',
+              titre: 'Dépôt SYCEBNL',
+              onTap: () => _ouvrir(const DepotSycebnlScreen()),
+            ),
+            LigneValeurEsc(
+              icone: 'folder',
+              titre: 'Registres SYCEBNL',
+              separateur: false,
+              onTap: () => _ouvrir(const RegistresSycebnlScreen()),
+            ),
+            ...widget.enfantsApres,
           ],
         ),
         Positioned(

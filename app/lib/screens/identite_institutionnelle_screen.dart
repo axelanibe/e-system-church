@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
@@ -209,11 +207,6 @@ class _IdentiteInstitutionnelleScreenState
 
   /// Copie un code dans le presse-papiers (même motif que
   /// « Mon église » : presse-papiers + confirmation).
-  void _copierCode(String code) {
-    Clipboard.setData(ClipboardData(text: code));
-    showSuccess(context, 'Code copié : $code');
-  }
-
   static Color? _couleurHex(String? hex) {
     final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex ?? '');
     if (m == null) return null;
@@ -288,27 +281,30 @@ class _IdentiteInstitutionnelleScreenState
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
-        appBar: widget.sansAppBar
-            ? null
-            : const AppBarMaquette(
-                automaticallyImplyLeading: false,
-                leadingWidth: 84,
-                leading: RetourMotMaquette(),
-                title: Text('Identité institutionnelle'),
-              ),
+        appBar:
+            widget.sansAppBar
+                ? null
+                : const AppBarMaquette(
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 84,
+                  leading: RetourMotMaquette(),
+                  title: Text('Identité institutionnelle'),
+                ),
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        floatingActionButton: modifiable
-            ? Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).padding.bottom,
-                ),
-                child: BoutonFlottantMaquette(
-                  tooltip: _enregistrement ? 'Enregistrement…' : 'Enregistrer',
-                  icone: 'check',
-                  onPressed: _enregistrement ? null : _enregistrer,
-                ),
-              )
-            : null,
+        floatingActionButton:
+            modifiable
+                ? Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).padding.bottom,
+                  ),
+                  child: BoutonFlottantMaquette(
+                    tooltip:
+                        _enregistrement ? 'Enregistrement…' : 'Enregistrer',
+                    icone: 'check',
+                    onPressed: _enregistrement ? null : _enregistrer,
+                  ),
+                )
+                : null,
         body: FutureBuilder<IdentiteInstitutionnelle>(
           future: _future,
           builder: (context, snapshot) {
@@ -382,11 +378,12 @@ class _IdentiteInstitutionnelleScreenState
                 SegmentsMaquette(
                   libelles: const ['Brouillon', 'Publié'],
                   index: _statut == 'publié' ? 1 : 0,
-                  onChanged: peutModifier
-                      ? (index) => setState(
-                          () => _statut = index == 1 ? 'publié' : 'brouillon',
-                        )
-                      : (_) {},
+                  onChanged:
+                      peutModifier
+                          ? (index) => setState(
+                            () => _statut = index == 1 ? 'publié' : 'brouillon',
+                          )
+                          : (_) {},
                 ),
                 const SizedBox(height: 16),
                 _section('Informations', [
@@ -396,13 +393,14 @@ class _IdentiteInstitutionnelleScreenState
                       label,
                       peutModifier,
                       maxLines: cle == 'description' ? 3 : 1,
-                      clavier: cle == 'email'
-                          ? TextInputType.emailAddress
-                          : cle == 'telephone'
-                          ? TextInputType.phone
-                          : cle == 'site_web'
-                          ? TextInputType.url
-                          : null,
+                      clavier:
+                          cle == 'email'
+                              ? TextInputType.emailAddress
+                              : cle == 'telephone'
+                              ? TextInputType.phone
+                              : cle == 'site_web'
+                              ? TextInputType.url
+                              : null,
                     ),
                 ]),
                 const SizedBox(height: 16),
@@ -415,11 +413,11 @@ class _IdentiteInstitutionnelleScreenState
                           borderRadius: BorderRadius.circular(16),
                           child: Image.network(
                             identite.logoUrl!,
-                            width: 72,
-                            height: 72,
+                            width: 48,
+                            height: 48,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
-                                _avatarInitiale(initiale),
+                            errorBuilder:
+                                (_, __, ___) => _avatarInitiale(initiale),
                           ),
                         )
                       else
@@ -474,49 +472,6 @@ class _IdentiteInstitutionnelleScreenState
                       ),
                     ),
                 ]),
-                const SizedBox(height: 16),
-                const Text(
-                  'Codes',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: PaletteEsc.texte,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ListeMaquette(
-                  bas: 0,
-                  enfants: [
-                    if (identite.egliseCode.isNotEmpty)
-                      LigneMaquette(
-                        icone: 'key',
-                        titre: 'Code',
-                        sousTitre: identite.egliseCode,
-                        separateur:
-                            (identite.egliseCodeFidele ?? '').isNotEmpty,
-                        fin: const IconeLucide(
-                          nom: 'copy',
-                          taille: 20,
-                          couleur: PaletteEsc.bleu,
-                        ),
-                        onTap: () => _copierCode(identite.egliseCode),
-                      ),
-                    if ((identite.egliseCodeFidele ?? '').isNotEmpty)
-                      LigneMaquette(
-                        icone: 'qr-code',
-                        titre: 'Code fidèle',
-                        sousTitre: identite.egliseCodeFidele,
-                        separateur: false,
-                        fin: const IconeLucide(
-                          nom: 'copy',
-                          taille: 20,
-                          couleur: PaletteEsc.bleu,
-                        ),
-                        onTap: () => _copierCode(identite.egliseCodeFidele!),
-                      ),
-                  ],
-                ),
               ],
             );
           },
@@ -526,11 +481,11 @@ class _IdentiteInstitutionnelleScreenState
   }
 
   Widget _avatarInitiale(String initiale) => CircleAvatar(
-    radius: 36,
+    radius: 24,
     backgroundColor: PaletteEsc.bleu,
     child: Text(
       initiale,
-      style: const TextStyle(fontSize: 28, color: Colors.white),
+      style: const TextStyle(fontSize: 20, color: Colors.white),
     ),
   );
 

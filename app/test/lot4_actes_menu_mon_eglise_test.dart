@@ -401,10 +401,10 @@ void main() {
     await _pomper(tester, const Scaffold(body: MaquetteMenu()));
     expect(find.text('Menu'), findsOneWidget);
     expect(find.text('Temple Exemple'), findsOneWidget);
-    expect(find.text('ESC-0001'), findsOneWidget);
-    expect(find.text('ESC-F-EXEMPLE'), findsOneWidget);
+    expect(find.textContaining('Tutelle ESC-0001'), findsOneWidget);
+    expect(find.textContaining('Fidèle ESC-F-EXEMPLE'), findsOneWidget);
     expect(find.text('Pasteur Exemple'), findsOneWidget);
-    expect(find.text('Pasteur Principal'), findsOneWidget);
+    expect(find.text('Pasteur Principal'), findsNothing);
     expect(find.text('Rechercher'), findsOneWidget);
     for (final titre in [
       'Gouvernance',
@@ -424,10 +424,10 @@ void main() {
     ]) {
       expect(find.text(titre), findsOneWidget, reason: titre);
     }
-    expect(find.text('Nom ou code'), findsOneWidget);
+    expect(find.text('Nom ou code'), findsNothing);
     expect(find.text('En attente'), findsOneWidget);
-    expect(find.text('3 h libres'), findsOneWidget);
-    expect(find.text('2 demandes'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     expect(find.text('42 j'), findsOneWidget);
     expect(find.text('Mon église mère'), findsNothing);
     expect(find.text('Abonnement'), findsNothing);
@@ -501,14 +501,16 @@ void main() {
       'Commune ou ville',
       'Pays',
       'Devise',
-      'Matricule',
-      'EX-001',
       'Demander un transfert',
-      'Changement de localité, destination accepte',
-      'Calendrier',
     ]) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
+    expect(find.text('Matricule'), findsNothing);
+    expect(find.text('Calendrier'), findsNothing);
+    expect(
+      find.text('Changement de localité, destination accepte'),
+      findsNothing,
+    );
     expect(find.textContaining('Côte d’Ivoire'), findsOneWidget);
     expect(find.text('Modifier le profil'), findsNothing);
     expect(find.text('Présentation'), findsNothing);
@@ -543,7 +545,7 @@ void main() {
     expect(find.text('Membre'), findsOneWidget);
     expect(find.text('Déménagement Exemple'), findsOneWidget);
     expect(find.text('Annuler la demande'), findsOneWidget);
-    expect(find.text('Calendrier'), findsOneWidget);
+    expect(find.text('Calendrier'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -554,18 +556,21 @@ void main() {
     expect(find.text('Mon église'), findsOneWidget);
     expect(find.text('Présentation'), findsNothing);
     expect(find.text('Identité'), findsNothing);
-    expect(find.text('ESC-0001'), findsNothing);
-    expect(find.text('ESC-F-EXEMPLE'), findsNothing);
-    for (final titre in [
-      'Horaires',
-      'Contacts',
-      'Invitations',
-      'Rôles',
-      'Identité institutionnelle',
-    ]) {
+    expect(find.text('Informations'), findsOneWidget);
+    expect(find.text('Codes et QR'), findsOneWidget);
+    expect(find.text('ESC-0001'), findsOneWidget);
+    expect(find.text('ESC-F-EXEMPLE'), findsOneWidget);
+    expect(find.text('Invitations'), findsNothing);
+    expect(find.text('Rôles'), findsNothing);
+    expect(find.text('Rôles et responsables'), findsNothing);
+    for (final titre in ['Horaires', 'Contacts', 'Identité institutionnelle']) {
       expect(find.text(titre), findsOneWidget, reason: titre);
     }
     expect(find.byTooltip('Codes et QR'), findsOneWidget);
+    await tester.tap(find.byTooltip('Plus d’actions').first);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Invitations'), findsOneWidget);
+    expect(find.text('Rôles et responsables'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -620,14 +625,15 @@ void main() {
       matchesGoldenFile('goldens/correction_modifier_membre_390.png'),
     );
     await _pomper(tester, const PastoralScreen());
-    expect(find.text('Nouvelle visite'), findsOneWidget);
+    expect(find.text('Visite'), findsWidgets);
     await expectLater(
       find.byType(PastoralScreen),
       matchesGoldenFile('goldens/correction_radar_390.png'),
     );
     await _pomper(tester, const PublierScreen());
     expect(find.text('Publier'), findsWidgets);
-    expect(find.text('Activité'), findsOneWidget);
+    expect(find.text('Activité'), findsNWidgets(2));
+    expect(find.text('Annonce'), findsOneWidget);
     expect(find.text('Changer'), findsOneWidget);
     expect(find.text('Titre'), findsOneWidget);
     expect(find.text('Date'), findsOneWidget);

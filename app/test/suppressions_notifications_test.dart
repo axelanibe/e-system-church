@@ -50,14 +50,13 @@ class _Etat extends AppState {
   );
 
   @override
-  AppUser? get user =>
-      membre
-          ? const AppUser(
-            id: 'fidele-exemple',
-            fullName: 'Awa Exemple',
-            email: 'awa@example.ci',
-          )
-          : null;
+  AppUser? get user => membre
+      ? const AppUser(
+          id: 'fidele-exemple',
+          fullName: 'Awa Exemple',
+          email: 'awa@example.ci',
+        )
+      : null;
 
   @override
   String get roleLabel => admin ? 'Admin d’église' : 'Membre';
@@ -140,7 +139,7 @@ void main() {
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 11, reason: '$titres');
+    expect(titres.length, 12, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',
@@ -169,6 +168,9 @@ void main() {
       hauteur: 3000,
     );
     // Menu fidèle maquette refonte : huit portes, deux groupes.
+    // École biblique, Mes camps, Journal et Mes attestations
+    // restent par la recherche globale, Se déconnecter en
+    // Paramètres.
     for (final present in [
       'Mon église',
       'Ma cellule',
@@ -184,6 +186,8 @@ void main() {
     for (final absent in [
       'École biblique',
       'Mes camps',
+      'Journal',
+      'Mes attestations',
       'Enseignements',
       'Chaîne de prière',
       'Quiz biblique',
@@ -236,15 +240,10 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
-    for (final libelle in [
-      'Nouveau membre',
-      'Publier',
-      'Radar',
-      'Actes',
-      'Membres',
-    ]) {
+    for (final libelle in ['Nouveau membre', 'Publier', 'Radar', 'Actes']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
+    expect(find.text('Membres'), findsNWidgets(2));
     for (final absent in ['Cartes', 'Scanner les présences']) {
       expect(find.text(absent), findsNothing, reason: absent);
     }
@@ -282,7 +281,7 @@ void main() {
     await tester.tap(find.text('Salles et réservations'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Biens de l’église'), findsOneWidget);
+    expect(find.text('Salles et réservations'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -343,8 +342,8 @@ void main() {
   });
 
   test('recherche alignée et rapport de culte depuis le culte', () {
-    final recherche =
-        File('lib/screens/recherche_globale_screen.dart').readAsStringSync();
+    final recherche = File('lib/screens/recherche_globale_screen.dart')
+        .readAsStringSync();
     for (final absent in [
       "'À traiter'",
       "'À propos'",
@@ -356,10 +355,10 @@ void main() {
     }
     expect(recherche, contains("'Comptes'"));
     expect(recherche, contains("'Prière'"));
-    final menuAdmin =
-        File('lib/maquette/menu_maquette.dart').readAsStringSync();
-    final menuFidele =
-        File('lib/screens/menu_fidele_screen.dart').readAsStringSync();
+    final menuAdmin = File('lib/maquette/menu_maquette.dart')
+        .readAsStringSync();
+    final menuFidele = File('lib/screens/menu_fidele_screen.dart')
+        .readAsStringSync();
     for (final menu in [menuAdmin, menuFidele]) {
       expect(menu, isNot(contains('LoginScreen')));
       expect(menu, isNot(contains('RegisterScreen')));

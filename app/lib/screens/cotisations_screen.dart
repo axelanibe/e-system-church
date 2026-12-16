@@ -20,7 +20,9 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// le fidèle paie par Wave, Orange Money ou MTN sur le numéro de son
 /// église, la cotisation apparaît ici une fois confirmée par la
 /// structure. Aucun paiement n'est créé depuis cet écran (la création
-/// de contribution reste admin et trésorier).
+/// de contribution reste admin et trésorier). Montant, périodicité,
+/// statut, payé, reste et échéance réels de GET /moi/cotisation,
+/// affichés seulement quand la cotisation est configurée et active.
 class CotisationsScreen extends StatefulWidget {
   const CotisationsScreen({super.key});
 
@@ -202,6 +204,7 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 16),
                       FutureBuilder<MaCotisation?>(
                         future: _cotisationFuture,
                         builder: (context, cotisationSnapshot) {
@@ -227,11 +230,11 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                                     '${cotisation.echeance == null ? '' : ' · Échéance ${cotisation.echeance}'}',
                                 separateur: false,
                               ),
+                              const SizedBox(height: 16),
                             ],
                           );
                         },
                       ),
-                      const SizedBox(height: 16),
                       TextField(
                         controller: _recherche,
                         onChanged: (_) => setState(() {}),

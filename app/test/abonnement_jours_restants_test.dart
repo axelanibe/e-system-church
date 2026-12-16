@@ -45,22 +45,22 @@ void main() {
             value: _EtatFaux(_ApiAbonnement(abonnement)),
           ),
         ],
-        child: const MaterialApp(
-          home: AbonnementScreen(),
-        ),
+        child: const MaterialApp(home: AbonnementScreen()),
       ),
     );
     await tester.pumpAndSettle();
   }
 
   group('Jours restants affichés', () {
-    testWidgets('essai commencé il y a 10 jours : 20 restants',
-        (tester) async {
+    testWidgets('essai commencé il y a 10 jours : 20 restants', (tester) async {
       // dateDebut = aujourd'hui - 10 jours : passé en jour relatif
       // via le paramètre jour (-10).
       final jour = DateTime.now();
-      final debut = DateTime(jour.year, jour.month, jour.day)
-          .subtract(const Duration(days: 10));
+      final debut = DateTime(
+        jour.year,
+        jour.month,
+        jour.day,
+      ).subtract(const Duration(days: 10));
       await pomper(
         tester,
         Abonnement(
@@ -73,7 +73,8 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('20 jours restants'), findsOneWidget);
+      expect(find.text('20'), findsOneWidget);
+      expect(find.text('jours'), findsOneWidget);
       expect(find.text('Essai gratuit'), findsOneWidget);
       expect(find.text('30 jours gratuits'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -81,8 +82,11 @@ void main() {
 
     testWidgets('expiration dans 45 jours : 45', (tester) async {
       final jour = DateTime.now();
-      final expiration = DateTime(jour.year, jour.month, jour.day)
-          .add(const Duration(days: 45));
+      final expiration = DateTime(
+        jour.year,
+        jour.month,
+        jour.day,
+      ).add(const Duration(days: 45));
       await pomper(
         tester,
         Abonnement(
@@ -95,15 +99,20 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('45 jours restants'), findsOneWidget);
+      expect(find.text('45'), findsOneWidget);
+      expect(find.text('jours'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('grâce, expiration passée de 5 jours : 25 restants',
-        (tester) async {
+    testWidgets('grâce, expiration passée de 5 jours : 25 restants', (
+      tester,
+    ) async {
       final jour = DateTime.now();
-      final expiration = DateTime(jour.year, jour.month, jour.day)
-          .subtract(const Duration(days: 5));
+      final expiration = DateTime(
+        jour.year,
+        jour.month,
+        jour.day,
+      ).subtract(const Duration(days: 5));
       await pomper(
         tester,
         Abonnement(
@@ -116,12 +125,12 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('25 jours restants'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
+      expect(find.text('jours'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('aucune date : aucune ligne Jours restants',
-        (tester) async {
+    testWidgets('aucune date : aucune ligne Jours restants', (tester) async {
       await pomper(
         tester,
         const Abonnement(

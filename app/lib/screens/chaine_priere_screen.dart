@@ -65,7 +65,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   List<ProgrammeChainePriere> _programmes = const [];
   bool _modeDeplacement = false;
   final _recherche = TextEditingController();
-  final String _requete = '';
+  String _requete = '';
   String? _filtreCreneau;
 
   @override
@@ -861,6 +861,38 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
           const SizedBox(height: 12),
           _enTete(jour),
           _monHeure(jour),
+          const SizedBox(height: 12),
+          RechercheMaquette(
+            controller: _recherche,
+            hint: 'Rechercher',
+            libelleAccessible: 'Rechercher un créneau',
+            onChanged: (v) => setState(() => _requete = v.trim()),
+          ),
+          const SizedBox(height: 8),
+          FiltreDeroulantMaquette<String?>(
+            descripteur: DescripteurFiltreMaquette<String?>(
+              libelle: 'Créneaux',
+              hintRecherche: 'Rechercher',
+              valeur: _filtreCreneau,
+              valeurParDefaut: null,
+              options: const [
+                OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+                OptionFiltreMaquette<String?>(
+                  valeur: 'libres',
+                  libelle: 'Libres',
+                ),
+                OptionFiltreMaquette<String?>(
+                  valeur: 'couverts',
+                  libelle: 'Couverts',
+                ),
+                OptionFiltreMaquette<String?>(
+                  valeur: 'miens',
+                  libelle: 'Mon heure',
+                ),
+              ],
+              onChanged: (v) => setState(() => _filtreCreneau = v),
+            ),
+          ),
           const TitreSectionEsc(titre: 'Heures'),
           _grille(creneaux, jour),
           const TitreSectionEsc(titre: 'Sujet de prière'),

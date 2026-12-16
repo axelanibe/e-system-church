@@ -8,6 +8,7 @@ import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../models/church.dart';
 import '../models/fidele.dart';
 import '../models/member.dart';
@@ -29,9 +30,10 @@ import 'ma_cellule_transfert_screen.dart';
 import 'settings_screen.dart';
 
 /// Mon église, maquette exacte. Fidèle en lecture seule avec
-/// transfert et calendrier. Côté église, identité réelle,
-/// codes et QR, portes sobres horaires, contacts, invitations
-/// et rôles. Aucune écriture explicative.
+/// transfert, calendrier dans le Menu seulement. Côté église,
+/// identité réelle, codes et QR, horaires et contacts visibles,
+/// invitations et rôles et responsables dans le surplus.
+/// Aucune écriture explicative.
 class MonEgliseScreen extends StatefulWidget {
   const MonEgliseScreen({super.key, this.sansAppBar = false});
 
@@ -853,8 +855,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     final eglise = profil.eglise;
     return FutureBuilder<FideleProfil?>(
       future: _moiFuture,
-      builder: (context, moiSnapshot) {
-        final matricule = moiSnapshot.data?.matricule;
+      builder: (context, _) {
         return FutureBuilder<TransfertMembre?>(
           future: _transfertFuture,
           builder: (context, transfertSnapshot) {
@@ -873,7 +874,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ('Pays', _pays(eglise)),
                     ('Devise', state.devise),
                     ('Code fidèle', eglise.codeFidele ?? ''),
-                    ('Matricule', matricule ?? ''),
                   ]),
                   if (enAttente) ...[
                     _carteValeurs([
@@ -907,14 +907,13 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  ListeMaquette(
-                    enfants: [
-                      if (!enAttente)
+                  if (!enAttente)
+                    ListeMaquette(
+                      enfants: [
                         LigneMaquette(
                           icone: 'send',
                           titre: 'Demander un transfert',
-                          sousTitre:
-                              'Changement de localité, destination accepte',
+                          separateur: false,
                           onTap: () async {
                             await Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -924,8 +923,8 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                             if (mounted) setState(_refreshFidele);
                           },
                         ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             );
@@ -936,9 +935,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   }
 
   Widget _carteCodeQr(AppState state, Church eglise) {
-    final codeFidele =
-        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
-    final qrData = codeFidele;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -958,10 +954,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                   )
                   : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                _logo(eglise, taille: 40, surBleu: true),
+                _logo(eglise, taille: 38, surBleu: true),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -971,7 +967,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                         texte: _temple(eglise),
                         style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 15,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: PaletteEsc.blanc,
                         ),
@@ -992,30 +988,197 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ],
                   ),
                 ),
-                if (qrData.isNotEmpty) ...[
-                  const SizedBox(width: 12),
-                  Tooltip(
-                    message: 'Codes et QR',
-                    child: Material(
-                      color: PaletteEsc.blanc,
-                      borderRadius: BorderRadius.circular(12),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _feuilleCodes(state, eglise),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: QrImageView(data: qrData, size: 64),
-                        ),
-                      ),
-                    ),
+                if (state.isAdmin)
+                  const IconeLucide(
+                    nom: 'pencil',
+                    taille: 19,
+                    couleur: PaletteEsc.blanc,
                   ),
-                ],
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _titreCompact(String titre, {Widget? fin}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              titre,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: PaletteEsc.texte,
+              ),
+            ),
+          ),
+          if (fin != null) fin,
+        ],
+      ),
+    );
+  }
+
+  Widget _codesQrCompacts(AppState state, Church eglise) {
+    final code = eglise.code.trim();
+    final codeFidele =
+        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
+    final qrData = codeFidele.isNotEmpty ? codeFidele : code;
+    if (qrData.isEmpty && code.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _titreCompact('Codes et QR'),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: PaletteEsc.blanc,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              if (qrData.isNotEmpty)
+                Tooltip(
+                  message: 'Codes et QR',
+                  child: Material(
+                    color: PaletteEsc.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _feuilleCodes(state, eglise),
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: QrImageView(data: qrData, size: 56),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (codeFidele.isNotEmpty)
+                      _ligneCodeCompact(
+                        'Code fidèle',
+                        codeFidele,
+                        separateur: code.isNotEmpty,
+                      ),
+                    if (code.isNotEmpty)
+                      _ligneCodeCompact(
+                        'Code de tutelle',
+                        code,
+                        separateur: false,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _ligneCodeCompact(
+    String libelle,
+    String code, {
+    required bool separateur,
+  }) {
+    return Column(
+      children: [
+        InkWell(
+          onTap: () => _copierCode(code),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        libelle,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                      Text(
+                        code,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const IconeLucide(
+                  nom: 'copy',
+                  taille: 19,
+                  couleur: PaletteEsc.bleu,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+
+  Future<void> _surplusEglise() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Mon église',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FutureBuilder<List<DemandeLiaison>>(
+                future: _demandesFuture,
+                builder:
+                    (context, snapshot) => LigneMaquette(
+                      icone: 'user-plus',
+                      titre: 'Invitations',
+                      valeur:
+                          snapshot.hasData ? '${snapshot.data!.length}' : null,
+                      onTap:
+                          () => Navigator.of(sheetContext).pop('invitations'),
+                    ),
+              ),
+              LigneMaquette(
+                icone: 'users-round',
+                titre: 'Rôles et responsables',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('roles'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'invitations') await _feuilleInvitations();
+    if (choix == 'roles' && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const SettingsScreen(ongletInitial: 3),
+        ),
+      );
+    }
   }
 
   Future<void> _feuilleCodes(AppState state, Church eglise) async {
@@ -1319,12 +1482,19 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     return RefreshIndicator(
       onRefresh: () async => _refresh(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 40),
         children: [
           _carteCodeQr(state, eglise),
+          _titreCompact(
+            'Informations',
+            fin:
+                state.isAdmin
+                    ? BoutonSurplusCompact(onTap: _surplusEglise)
+                    : null,
+          ),
           _carteValeurs([
-            ('Nom complet', eglise.name),
-            ('Nom du temple', _temple(eglise)),
+            if (eglise.name.trim() != _temple(eglise))
+              ('Nom complet', eglise.name),
             ('Commune ou ville', _commune(eglise)),
             ('Pays', _pays(eglise)),
             ('Devise', state.devise),
@@ -1332,34 +1502,27 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           ]),
           ListeMaquette(
             enfants: [
+              if (state.isAdmin && parametres != null)
+                LigneMaquette(
+                  icone: 'pencil',
+                  titre: 'Modifier',
+                  onTap: () => _editProfil(profil, parametres),
+                ),
               LigneMaquette(
                 icone: 'clock',
                 titre: 'Horaires',
+                valeur: '${eglise.horairesCultes.length}',
                 onTap: () => _feuilleHoraires(state, profil, parametres),
               ),
               LigneMaquette(
                 icone: 'phone',
                 titre: 'Contacts',
+                valeur:
+                    '${[parametres?.telephone ?? eglise.phone, parametres?.email ?? eglise.email, parametres?.adresse].where((v) => (v ?? '').trim().isNotEmpty).length}',
                 separateur: state.isAdmin,
                 onTap: () => _feuilleContacts(state, profil, parametres),
               ),
-              if (state.isAdmin) ...[
-                LigneMaquette(
-                  icone: 'user-plus',
-                  titre: 'Invitations',
-                  onTap: _feuilleInvitations,
-                ),
-                LigneMaquette(
-                  icone: 'shield',
-                  titre: 'Rôles',
-                  onTap:
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder:
-                              (_) => const SettingsScreen(ongletInitial: 3),
-                        ),
-                      ),
-                ),
+              if (state.isAdmin)
                 LigneMaquette(
                   icone: 'file-text',
                   titre: 'Identité institutionnelle',
@@ -1372,9 +1535,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                         ),
                       ),
                 ),
-              ],
             ],
           ),
+          _codesQrCompacts(state, eglise),
         ],
       ),
     );

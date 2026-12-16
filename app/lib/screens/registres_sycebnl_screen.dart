@@ -9,6 +9,8 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../config/icones_lucide.dart';
 
 /// Écran « Registres SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
 /// quatre onglets pour saisir et gérer les registres qui rendent les
@@ -46,10 +48,271 @@ class RegistresSycebnlScreen extends StatelessWidget {
             ],
           ),
         ),
-    ),
+      ),
     );
   }
 }
+
+bool _correspondRegistre(String requete, String texte) {
+  final q = normaliserSansAccentsMaquette(requete.trim());
+  if (q.isEmpty) return true;
+  return normaliserSansAccentsMaquette(texte).contains(q);
+}
+
+/// Recherche et plus, avant toute liste de registre.
+class _EnteteRegistre extends StatelessWidget {
+  final TextEditingController controller;
+  final String libelle;
+  final ValueChanged<String> onChanged;
+  final String tooltipPlus;
+  final VoidCallback onPlus;
+  const _EnteteRegistre({
+    required this.controller,
+    required this.libelle,
+    required this.onChanged,
+    required this.tooltipPlus,
+    required this.onPlus,
+  });
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: RechercheMaquette(
+              controller: controller,
+              libelleAccessible: libelle,
+              onChanged: onChanged,
+            ),
+          ),
+          const SizedBox(width: 8),
+          BoutonCreationPlus(tooltip: tooltipPlus, onPressed: onPlus),
+        ],
+      ),
+    );
+  }
+}
+
+/// Filtres compacts avec compteurs, avant la liste.
+class _PucesRegistre extends StatelessWidget {
+  final List<(String, String, int)> options;
+  final String valeur;
+  final ValueChanged<String> onChanged;
+  const _PucesRegistre({
+    required this.options,
+    required this.valeur,
+    required this.onChanged,
+  });
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final o in options)
+          Material(
+            color: valeur == o.$1 ? PaletteEsc.bleu : PaletteEsc.blanc,
+            borderRadius: BorderRadius.circular(999),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onChanged(o.$1),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Text(
+                  '${o.$2} · ${o.$3}',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color:
+                        valeur == o.$1
+                            ? PaletteEsc.blanc
+                            : PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Chiffres d'abord. Nombre et total en deux cartes compactes.
+class _ChiffresRegistre extends StatelessWidget {
+  final int nombre;
+  final String totalLibelle;
+  final String total;
+  const _ChiffresRegistre({
+    required this.nombre,
+    required this.totalLibelle,
+    required this.total,
+  });
+  Widget _carte(String valeur, String libelle) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valeur,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.texte,
+              ),
+            ),
+          ),
+          Text(
+            libelle,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11.5,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _carte('$nombre', 'Lignes'),
+        const SizedBox(width: 8),
+        _carte(total, totalLibelle),
+      ],
+    );
+  }
+}
+
+/// Ligne compacte. Modifier et Supprimer en trois points.
+class _LigneRegistre extends StatelessWidget {
+  final String titre;
+  final String sousTitre;
+  final String valeur;
+  final VoidCallback onModifier;
+  final VoidCallback onSupprimer;
+  const _LigneRegistre({
+    required this.titre,
+    required this.sousTitre,
+    required this.valeur,
+    required this.onModifier,
+    required this.onSupprimer,
+  });
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    titre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  if (sousTitre.isNotEmpty)
+                    Text(
+                      sousTitre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              valeur,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.texte,
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Plus d’actions',
+              icon: const IconeLucide(
+                nom: 'more-horizontal',
+                taille: 22,
+                couleur: PaletteEsc.texteSecondaire,
+              ),
+              onSelected: (v) {
+                if (v == 'modifier') {
+                  onModifier();
+                } else {
+                  onSupprimer();
+                }
+              },
+              itemBuilder:
+                  (_) => const [
+                    PopupMenuItem(value: 'modifier', child: Text('Modifier')),
+                    PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
+                  ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _rienRegistre() => Container(
+  padding: const EdgeInsets.symmetric(vertical: 28),
+  decoration: BoxDecoration(
+    color: PaletteEsc.blanc,
+    borderRadius: BorderRadius.circular(16),
+  ),
+  child: const Text(
+    'Rien ici',
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: PaletteEsc.texte,
+    ),
+  ),
+);
 
 int? _entier(String texte) {
   final v = int.tryParse(texte.trim().replaceAll(' ', ''));
@@ -65,26 +328,30 @@ Future<void> _ouvrirImmobilisation(
   VoidCallback? onEnregistre,
 }) async {
   final api = context.read<AppState>().api;
-  final libelleController =
-      TextEditingController(text: immobilisation?.libelle ?? '');
+  final libelleController = TextEditingController(
+    text: immobilisation?.libelle ?? '',
+  );
   final dateController = TextEditingController(
     text: immobilisation?.dateAcquisition ?? '',
   );
   final valeurController = TextEditingController(
-    text: immobilisation == null
-        ? ''
-        : immobilisation.valeurAcquisition.toString(),
+    text:
+        immobilisation == null
+            ? ''
+            : immobilisation.valeurAcquisition.toString(),
   );
   final amortissementController = TextEditingController(
-    text: immobilisation == null
-        ? '0'
-        : immobilisation.amortissementCumule.toString(),
+    text:
+        immobilisation == null
+            ? '0'
+            : immobilisation.amortissementCumule.toString(),
   );
   await showCreateDialog(
     context: context,
-    title: immobilisation == null
-        ? 'Nouvelle immobilisation'
-        : 'Modifier l’immobilisation',
+    title:
+        immobilisation == null
+            ? 'Nouvelle immobilisation'
+            : 'Modifier l’immobilisation',
     saveLabel:
         immobilisation == null ? 'Créer l’immobilisation' : 'Enregistrer',
     fields: [
@@ -162,13 +429,20 @@ class _OngletImmobilisations extends StatefulWidget {
   const _OngletImmobilisations();
 
   @override
-  State<_OngletImmobilisations> createState() =>
-      _OngletImmobilisationsState();
+  State<_OngletImmobilisations> createState() => _OngletImmobilisationsState();
 }
 
 class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
   late Future<List<Immobilisation>> _future;
-  bool _listeVide = false;
+  final _rechercheController = TextEditingController();
+  String _requete = '';
+  String _filtre = 'toutes';
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -201,105 +475,118 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
 
   @override
   Widget build(BuildContext context) {
-    final devise =
-        context.read<AppState>().devise;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!_listeVide)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Row(
-              children: [
-                const Spacer(),
-                BoutonCreationPlus(
-                  tooltip: 'Nouvelle immobilisation',
-                  onPressed: () => _ouvrirImmobilisation(context, onEnregistre: _refresh),
-                ),
-              ],
-            ),
+    final devise = context.read<AppState>().devise;
+    return Container(
+      color: PaletteEsc.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _EnteteRegistre(
+            controller: _rechercheController,
+            libelle: 'Rechercher une immobilisation',
+            onChanged: (v) => setState(() => _requete = v),
+            tooltipPlus: 'Nouvelle immobilisation',
+            onPlus:
+                () => _ouvrirImmobilisation(context, onEnregistre: _refresh),
           ),
-        Expanded(
-          child: FutureBuilder<List<Immobilisation>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final immobilisations = snapshot.data ?? [];
-            if (immobilisations.isEmpty != _listeVide) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _listeVide != immobilisations.isEmpty) {
-                  setState(() => _listeVide = immobilisations.isEmpty);
+          Expanded(
+            child: FutureBuilder<List<Immobilisation>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
                 }
-              });
-            }
-            if (immobilisations.isEmpty) {
-              return EmptyState(
-                icon: Icons.home_work_outlined,
-                message: 'Aucune immobilisation enregistrée',
-                actionLabel: 'Nouvelle immobilisation',
-                onAction: () => _ouvrirImmobilisation(
-                  context,
-                  onEnregistre: _refresh,
-                ),
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: ListView.builder(
-                itemCount: immobilisations.length,
-                itemBuilder: (context, index) {
-                  final immo = immobilisations[index];
-                  return Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.home_work_outlined),
-                      title: Text(
-                        immo.libelle,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                      subtitle: Text(
-                        [
-                          immo.dateAffichee,
-                          'Valeur nette : ${formatMontant(immo.valeurNette, devise)}',
-                          'Amortissement : ${formatMontant(immo.amortissementCumule, devise)}',
-                        ].join(' · '),
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            tooltip: 'Modifier',
-                            onPressed: () => _ouvrirImmobilisation(
-                              context,
-                              immobilisation: immo,
-                              onEnregistre: _refresh,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Supprimer',
-                            onPressed: () => _supprimer(immo),
+                if (snapshot.hasError) {
+                  return AppError(
+                    message: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final toutes = snapshot.data ?? [];
+                if (toutes.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.home_work_outlined,
+                    message: 'Aucune immobilisation enregistrée',
+                    actionLabel: 'Nouvelle immobilisation',
+                    onAction:
+                        () => _ouvrirImmobilisation(
+                          context,
+                          onEnregistre: _refresh,
+                        ),
+                  );
+                }
+                final amorties =
+                    toutes.where((i) => i.amortissementCumule > 0).length;
+                final affichees =
+                    toutes.where((i) {
+                      if (_filtre == 'amorties' && i.amortissementCumule == 0) {
+                        return false;
+                      }
+                      if (_filtre == 'non_amorties' &&
+                          i.amortissementCumule > 0) {
+                        return false;
+                      }
+                      return _correspondRegistre(
+                        _requete,
+                        '${i.libelle} ${i.dateAffichee}',
+                      );
+                    }).toList();
+                final totalNet = affichees.fold<int>(
+                  0,
+                  (t, i) => t + i.valeurNette,
+                );
+                return RefreshIndicator(
+                  onRefresh: () async => _refresh(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    children: [
+                      _PucesRegistre(
+                        valeur: _filtre,
+                        onChanged: (v) => setState(() => _filtre = v),
+                        options: [
+                          ('toutes', 'Toutes', toutes.length),
+                          ('amorties', 'Amorties', amorties),
+                          (
+                            'non_amorties',
+                            'Non amorties',
+                            toutes.length - amorties,
                           ),
                         ],
                       ),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+                      const SizedBox(height: 12),
+                      _ChiffresRegistre(
+                        nombre: affichees.length,
+                        totalLibelle: 'Valeur nette',
+                        total: formatMontant(totalNet, devise),
+                      ),
+                      const SizedBox(height: 12),
+                      if (affichees.isEmpty)
+                        _rienRegistre()
+                      else
+                        for (final immo in affichees)
+                          _LigneRegistre(
+                            titre: immo.libelle,
+                            sousTitre:
+                                immo.amortissementCumule > 0
+                                    ? '${immo.dateAffichee}, amorti'
+                                    : immo.dateAffichee,
+                            valeur: formatMontant(immo.valeurNette, devise),
+                            onModifier:
+                                () => _ouvrirImmobilisation(
+                                  context,
+                                  immobilisation: immo,
+                                  onEnregistre: _refresh,
+                                ),
+                            onSupprimer: () => _supprimer(immo),
+                          ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -312,14 +599,11 @@ Future<void> _ouvrirDette(
   VoidCallback? onEnregistre,
 }) async {
   final api = context.read<AppState>().api;
-  final libelleController =
-      TextEditingController(text: dette?.libelle ?? '');
+  final libelleController = TextEditingController(text: dette?.libelle ?? '');
   final montantController = TextEditingController(
     text: dette == null ? '' : dette.montant.toString(),
   );
-  final echeanceController = TextEditingController(
-    text: dette?.echeance ?? '',
-  );
+  final echeanceController = TextEditingController(text: dette?.echeance ?? '');
   String statut = dette?.statut ?? 'en_cours';
   await showCreateDialog(
     context: context,
@@ -397,7 +681,15 @@ class _OngletDettes extends StatefulWidget {
 
 class _OngletDettesState extends State<_OngletDettes> {
   late Future<List<Dette>> _future;
-  bool _listeVide = false;
+  final _rechercheController = TextEditingController();
+  String _requete = '';
+  String _filtre = 'toutes';
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -428,103 +720,109 @@ class _OngletDettesState extends State<_OngletDettes> {
 
   @override
   Widget build(BuildContext context) {
-    final devise =
-        context.read<AppState>().devise;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!_listeVide)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Row(
-              children: [
-                const Spacer(),
-                BoutonCreationPlus(
-                  tooltip: 'Nouvelle dette',
-                  onPressed: () => _ouvrirDette(context, onEnregistre: _refresh),
-                ),
-              ],
-            ),
+    final devise = context.read<AppState>().devise;
+    return Container(
+      color: PaletteEsc.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _EnteteRegistre(
+            controller: _rechercheController,
+            libelle: 'Rechercher une dette',
+            onChanged: (v) => setState(() => _requete = v),
+            tooltipPlus: 'Nouvelle dette',
+            onPlus: () => _ouvrirDette(context, onEnregistre: _refresh),
           ),
-        Expanded(
-          child: FutureBuilder<List<Dette>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final dettes = snapshot.data ?? [];
-            if (dettes.isEmpty != _listeVide) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _listeVide != dettes.isEmpty) {
-                  setState(() => _listeVide = dettes.isEmpty);
+          Expanded(
+            child: FutureBuilder<List<Dette>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
                 }
-              });
-            }
-            if (dettes.isEmpty) {
-              return EmptyState(
-                icon: Icons.credit_card_outlined,
-                message: 'Aucune dette enregistrée',
-                actionLabel: 'Nouvelle dette',
-                onAction: () =>
-                    _ouvrirDette(context, onEnregistre: _refresh),
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: ListView.builder(
-                itemCount: dettes.length,
-                itemBuilder: (context, index) {
-                  final dette = dettes[index];
-                  return Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.credit_card_outlined),
-                      title: Text(
-                        dette.libelle,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                      subtitle: Text(
-                        [
-                          formatMontant(dette.montant, devise),
-                          dette.echeanceAffichee,
-                          dette.statutLibelle,
-                        ].join(' · '),
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            tooltip: 'Modifier',
-                            onPressed: () => _ouvrirDette(
-                              context,
-                              dette: dette,
-                              onEnregistre: _refresh,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Supprimer',
-                            onPressed: () => _supprimer(dette),
-                          ),
+                if (snapshot.hasError) {
+                  return AppError(
+                    message: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final toutes = snapshot.data ?? [];
+                if (toutes.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.credit_card_outlined,
+                    message: 'Aucune dette enregistrée',
+                    actionLabel: 'Nouvelle dette',
+                    onAction:
+                        () => _ouvrirDette(context, onEnregistre: _refresh),
+                  );
+                }
+                final enCours = toutes.where((d) => !d.estSoldee).length;
+                final affichees =
+                    toutes.where((d) {
+                        if (_filtre == 'en_cours' && d.estSoldee) return false;
+                        if (_filtre == 'soldees' && !d.estSoldee) return false;
+                        return _correspondRegistre(
+                          _requete,
+                          '${d.libelle} ${d.statutLibelle} ${d.echeanceAffichee}',
+                        );
+                      }).toList()
+                      ..sort((a, b) {
+                        if (a.estSoldee != b.estSoldee) {
+                          return a.estSoldee ? 1 : -1;
+                        }
+                        final ea = a.echeance ?? '9999';
+                        final eb = b.echeance ?? '9999';
+                        return ea.compareTo(eb);
+                      });
+                final total = affichees
+                    .where((d) => !d.estSoldee)
+                    .fold<int>(0, (t, d) => t + d.montant);
+                return RefreshIndicator(
+                  onRefresh: () async => _refresh(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    children: [
+                      _PucesRegistre(
+                        valeur: _filtre,
+                        onChanged: (v) => setState(() => _filtre = v),
+                        options: [
+                          ('toutes', 'Toutes', toutes.length),
+                          ('en_cours', 'En cours', enCours),
+                          ('soldees', 'Soldées', toutes.length - enCours),
                         ],
                       ),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+                      const SizedBox(height: 12),
+                      _ChiffresRegistre(
+                        nombre: affichees.length,
+                        totalLibelle: 'Total en cours',
+                        total: formatMontant(total, devise),
+                      ),
+                      const SizedBox(height: 12),
+                      if (affichees.isEmpty)
+                        _rienRegistre()
+                      else
+                        for (final d in affichees)
+                          _LigneRegistre(
+                            titre: d.libelle,
+                            sousTitre:
+                                '${d.echeanceAffichee}, ${d.statutLibelle}',
+                            valeur: formatMontant(d.montant, devise),
+                            onModifier:
+                                () => _ouvrirDette(
+                                  context,
+                                  dette: d,
+                                  onEnregistre: _refresh,
+                                ),
+                            onSupprimer: () => _supprimer(d),
+                          ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -537,8 +835,7 @@ Future<void> _ouvrirCreance(
   VoidCallback? onEnregistre,
 }) async {
   final api = context.read<AppState>().api;
-  final libelleController =
-      TextEditingController(text: creance?.libelle ?? '');
+  final libelleController = TextEditingController(text: creance?.libelle ?? '');
   final montantController = TextEditingController(
     text: creance == null ? '' : creance.montant.toString(),
   );
@@ -624,7 +921,15 @@ class _OngletCreances extends StatefulWidget {
 
 class _OngletCreancesState extends State<_OngletCreances> {
   late Future<List<Creance>> _future;
-  bool _listeVide = false;
+  final _rechercheController = TextEditingController();
+  String _requete = '';
+  String _filtre = 'toutes';
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -655,103 +960,109 @@ class _OngletCreancesState extends State<_OngletCreances> {
 
   @override
   Widget build(BuildContext context) {
-    final devise =
-        context.read<AppState>().devise;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!_listeVide)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Row(
-              children: [
-                const Spacer(),
-                BoutonCreationPlus(
-                  tooltip: 'Nouvelle créance',
-                  onPressed: () => _ouvrirCreance(context, onEnregistre: _refresh),
-                ),
-              ],
-            ),
+    final devise = context.read<AppState>().devise;
+    return Container(
+      color: PaletteEsc.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _EnteteRegistre(
+            controller: _rechercheController,
+            libelle: 'Rechercher une créance',
+            onChanged: (v) => setState(() => _requete = v),
+            tooltipPlus: 'Nouvelle créance',
+            onPlus: () => _ouvrirCreance(context, onEnregistre: _refresh),
           ),
-        Expanded(
-          child: FutureBuilder<List<Creance>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final creances = snapshot.data ?? [];
-            if (creances.isEmpty != _listeVide) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _listeVide != creances.isEmpty) {
-                  setState(() => _listeVide = creances.isEmpty);
+          Expanded(
+            child: FutureBuilder<List<Creance>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
                 }
-              });
-            }
-            if (creances.isEmpty) {
-              return EmptyState(
-                icon: Icons.receipt_long_outlined,
-                message: 'Aucune créance enregistrée',
-                actionLabel: 'Nouvelle créance',
-                onAction: () =>
-                    _ouvrirCreance(context, onEnregistre: _refresh),
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: ListView.builder(
-                itemCount: creances.length,
-                itemBuilder: (context, index) {
-                  final creance = creances[index];
-                  return Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined),
-                      title: Text(
-                        creance.libelle,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                      subtitle: Text(
-                        [
-                          formatMontant(creance.montant, devise),
-                          creance.echeanceAffichee,
-                          creance.statutLibelle,
-                        ].join(' · '),
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            tooltip: 'Modifier',
-                            onPressed: () => _ouvrirCreance(
-                              context,
-                              creance: creance,
-                              onEnregistre: _refresh,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Supprimer',
-                            onPressed: () => _supprimer(creance),
-                          ),
+                if (snapshot.hasError) {
+                  return AppError(
+                    message: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final toutes = snapshot.data ?? [];
+                if (toutes.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    message: 'Aucune créance enregistrée',
+                    actionLabel: 'Nouvelle créance',
+                    onAction:
+                        () => _ouvrirCreance(context, onEnregistre: _refresh),
+                  );
+                }
+                final enCours = toutes.where((d) => !d.estSoldee).length;
+                final affichees =
+                    toutes.where((d) {
+                        if (_filtre == 'en_cours' && d.estSoldee) return false;
+                        if (_filtre == 'soldees' && !d.estSoldee) return false;
+                        return _correspondRegistre(
+                          _requete,
+                          '${d.libelle} ${d.statutLibelle} ${d.echeanceAffichee}',
+                        );
+                      }).toList()
+                      ..sort((a, b) {
+                        if (a.estSoldee != b.estSoldee) {
+                          return a.estSoldee ? 1 : -1;
+                        }
+                        final ea = a.echeance ?? '9999';
+                        final eb = b.echeance ?? '9999';
+                        return ea.compareTo(eb);
+                      });
+                final total = affichees
+                    .where((d) => !d.estSoldee)
+                    .fold<int>(0, (t, d) => t + d.montant);
+                return RefreshIndicator(
+                  onRefresh: () async => _refresh(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    children: [
+                      _PucesRegistre(
+                        valeur: _filtre,
+                        onChanged: (v) => setState(() => _filtre = v),
+                        options: [
+                          ('toutes', 'Toutes', toutes.length),
+                          ('en_cours', 'En cours', enCours),
+                          ('soldees', 'Soldées', toutes.length - enCours),
                         ],
                       ),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+                      const SizedBox(height: 12),
+                      _ChiffresRegistre(
+                        nombre: affichees.length,
+                        totalLibelle: 'Total en cours',
+                        total: formatMontant(total, devise),
+                      ),
+                      const SizedBox(height: 12),
+                      if (affichees.isEmpty)
+                        _rienRegistre()
+                      else
+                        for (final d in affichees)
+                          _LigneRegistre(
+                            titre: d.libelle,
+                            sousTitre:
+                                '${d.echeanceAffichee}, ${d.statutLibelle}',
+                            valeur: formatMontant(d.montant, devise),
+                            onModifier:
+                                () => _ouvrirCreance(
+                                  context,
+                                  creance: d,
+                                  onEnregistre: _refresh,
+                                ),
+                            onSupprimer: () => _supprimer(d),
+                          ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -765,8 +1076,7 @@ Future<void> _ouvrirNoteAnnexe(
 }) async {
   final api = context.read<AppState>().api;
   final titreController = TextEditingController(text: note?.titre ?? '');
-  final contenuController =
-      TextEditingController(text: note?.contenu ?? '');
+  final contenuController = TextEditingController(text: note?.contenu ?? '');
   final exerciceController = TextEditingController(
     text: (note?.exercice ?? DateTime.now().year).toString(),
   );
@@ -840,7 +1150,15 @@ class _OngletNotesAnnexes extends StatefulWidget {
 
 class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
   late Future<List<NoteAnnexe>> _future;
-  bool _listeVide = false;
+  final _rechercheController = TextEditingController();
+  String _requete = '';
+  String _filtre = 'toutes';
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -871,99 +1189,105 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!_listeVide)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Row(
-              children: [
-                const Spacer(),
-                BoutonCreationPlus(
-                  tooltip: 'Nouvelle note annexe',
-                  onPressed: () => _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
-                ),
-              ],
-            ),
+    return Container(
+      color: PaletteEsc.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _EnteteRegistre(
+            controller: _rechercheController,
+            libelle: 'Rechercher une note annexe',
+            onChanged: (v) => setState(() => _requete = v),
+            tooltipPlus: 'Nouvelle note annexe',
+            onPlus: () => _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
           ),
-        Expanded(
-          child: FutureBuilder<List<NoteAnnexe>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final notes = snapshot.data ?? [];
-            if (notes.isEmpty != _listeVide) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _listeVide != notes.isEmpty) {
-                  setState(() => _listeVide = notes.isEmpty);
+          Expanded(
+            child: FutureBuilder<List<NoteAnnexe>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const AppLoading();
                 }
-              });
-            }
-            if (notes.isEmpty) {
-              return EmptyState(
-                icon: Icons.note_alt_outlined,
-                message: 'Aucune note annexe rédigée',
-                actionLabel: 'Nouvelle note annexe',
-                onAction: () =>
-                    _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: () async => _refresh(),
-              child: ListView.builder(
-                itemCount: notes.length,
-                itemBuilder: (context, index) {
-                  final note = notes[index];
-                  return Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.note_alt_outlined),
-                      title: Text(
-                        note.titre,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                      subtitle: Text(
-                        'Exercice ${note.exercice} · ${note.contenu}',
-                        style: const TextStyle(fontSize: 11.5),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            tooltip: 'Modifier',
-                            onPressed: () => _ouvrirNoteAnnexe(
-                              context,
-                              note: note,
-                              onEnregistre: _refresh,
+                if (snapshot.hasError) {
+                  return AppError(
+                    message: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final toutes = snapshot.data ?? [];
+                if (toutes.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.note_alt_outlined,
+                    message: 'Aucune note annexe rédigée',
+                    actionLabel: 'Nouvelle note annexe',
+                    onAction:
+                        () =>
+                            _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
+                  );
+                }
+                final exercices =
+                    toutes.map((n) => n.exercice).toSet().toList()
+                      ..sort((a, b) => b.compareTo(a));
+                final affichees =
+                    toutes.where((n) {
+                        if (_filtre != 'toutes' && '${n.exercice}' != _filtre) {
+                          return false;
+                        }
+                        return _correspondRegistre(
+                          _requete,
+                          '${n.titre} ${n.contenu} ${n.exercice}',
+                        );
+                      }).toList()
+                      ..sort((a, b) => b.exercice.compareTo(a.exercice));
+                return RefreshIndicator(
+                  onRefresh: () async => _refresh(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    children: [
+                      _PucesRegistre(
+                        valeur: _filtre,
+                        onChanged: (v) => setState(() => _filtre = v),
+                        options: [
+                          ('toutes', 'Toutes', toutes.length),
+                          for (final e in exercices)
+                            (
+                              '$e',
+                              '$e',
+                              toutes.where((n) => n.exercice == e).length,
                             ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Supprimer',
-                            onPressed: () => _supprimer(note),
-                          ),
                         ],
                       ),
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+                      const SizedBox(height: 12),
+                      _ChiffresRegistre(
+                        nombre: affichees.length,
+                        totalLibelle: 'Exercices',
+                        total: '${exercices.length}',
+                      ),
+                      const SizedBox(height: 12),
+                      if (affichees.isEmpty)
+                        _rienRegistre()
+                      else
+                        for (final note in affichees)
+                          _LigneRegistre(
+                            titre: note.titre,
+                            sousTitre: note.contenu,
+                            valeur: '${note.exercice}',
+                            onModifier:
+                                () => _ouvrirNoteAnnexe(
+                                  context,
+                                  note: note,
+                                  onEnregistre: _refresh,
+                                ),
+                            onSupprimer: () => _supprimer(note),
+                          ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

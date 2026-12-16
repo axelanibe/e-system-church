@@ -190,91 +190,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
     var nomConfirme = false;
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text(
-            'Supprimer cette église ?',
-            style: TextStyle(fontSize: 17),
+      builder:
+          (ctx) => StatefulBuilder(
+            builder:
+                (ctx, setDialogState) => AlertDialog(
+                  title: const Text(
+                    'Supprimer cette église ?',
+                    style: TextStyle(fontSize: 17),
+                  ),
+                  content: SizedBox(
+                    width: double.maxFinite,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        const SizedBox(height: 12),
+                        Flexible(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final a in apercu.annexes)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• Annexe ${a.nom} (${a.code})',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              for (final ligne in apercu.lignesComptes)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• $ligne',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              if (apercu.utilisateursSupprimes > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
+                          style: TextStyle(fontSize: 14),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: confirmationController,
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Tapez le nom de l’église pour confirmer',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged:
+                              (v) => setDialogState(
+                                () =>
+                                    nomConfirme = v.trim() == apercu.eglise.nom,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text(
+                        'Annuler',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          nomConfirme
+                              ? () => Navigator.of(ctx).pop(true)
+                              : null,
+                      child: Text(
+                        'Supprimer définitivement',
+                        style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.error,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
           ),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
-                  style: const TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final a in apercu.annexes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• Annexe ${a.nom} (${a.code})',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      for (final ligne in apercu.lignesComptes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• $ligne',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      if (apercu.utilisateursSupprimes > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
-                  style: TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: confirmationController,
-                  decoration: const InputDecoration(
-                    labelText: 'Tapez le nom de l’église pour confirmer',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (v) => setDialogState(
-                    () => nomConfirme = v.trim() == apercu.eglise.nom,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-            ),
-            TextButton(
-              onPressed: nomConfirme ? () => Navigator.of(ctx).pop(true) : null,
-              child: Text(
-                'Supprimer définitivement',
-                style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.error,
-                  fontSize: 13.5,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _suppressionEnCours = true);
@@ -291,18 +302,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // L'église n'existe plus : la session la quitte.
     final partir = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Église supprimée', style: TextStyle(fontSize: 17)),
-        content: Text(
-          '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('OK', style: TextStyle(fontSize: 13.5)),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text(
+              'Église supprimée',
+              style: TextStyle(fontSize: 17),
+            ),
+            content: Text(
+              '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('OK', style: TextStyle(fontSize: 13.5)),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (partir == true && mounted) {
       await context.read<AppState>().logout();
@@ -453,16 +468,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  String? _filtreRole;
+
   Widget _sectionRoles() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        searchField(
+        RechercheMaquette(
           controller: _rechercheRolesController,
+          hint: 'Rechercher',
+          libelleAccessible: 'Rechercher un utilisateur',
           onChanged: (v) => setState(() => _queryRoles = v.trim()),
-          label: 'Rechercher un utilisateur',
-          // Maquette ESC (T2 icônes) : SVG recherche, 16 px.
-          iconePrefixe: const IconeLucide(nom: 'search', taille: 16),
         ),
+        const SizedBox(height: 8),
+        FiltreDeroulantMaquette<String?>(
+          descripteur: DescripteurFiltreMaquette<String?>(
+            libelle: 'Rôle',
+            hintRecherche: 'Rechercher un rôle',
+            valeur: _filtreRole,
+            valeurParDefaut: null,
+            options: const [
+              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+              OptionFiltreMaquette<String?>(
+                valeur: 'admin_eglise',
+                libelle: 'Admin d’église',
+              ),
+              OptionFiltreMaquette<String?>(
+                valeur: 'tresorier',
+                libelle: 'Trésorier',
+              ),
+              OptionFiltreMaquette<String?>(
+                valeur: 'responsable_culte',
+                libelle: 'Responsable de culte',
+              ),
+              OptionFiltreMaquette<String?>(
+                valeur: 'membre',
+                libelle: 'Membre',
+              ),
+            ],
+            onChanged: (v) => setState(() => _filtreRole = v),
+          ),
+        ),
+        const SizedBox(height: 12),
         FutureBuilder<List<RoleEglise>>(
           future: _rolesFuture,
           builder: (context, snapshot) {
@@ -475,111 +522,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onRetry: _refresh,
               );
             }
-            final items = snapshot.data!
-                .where(
-                  (r) =>
-                      _matches(r.fullName ?? '', _queryRoles) ||
-                      _matches(r.email ?? '', _queryRoles),
-                )
-                .toList();
+            final items =
+                snapshot.data!
+                    .where(
+                      (r) =>
+                          (_filtreRole == null || r.role == _filtreRole) &&
+                          (_matches(r.fullName ?? '', _queryRoles) ||
+                              _matches(r.email ?? '', _queryRoles)),
+                    )
+                    .toList();
             if (items.isEmpty) {
-              return const EmptyState(
-                icon: Icons.manage_accounts_outlined,
-                message: 'Aucun utilisateur.',
-              );
+              return const EtatVideMaquette(message: 'Aucun utilisateur.');
             }
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final r = items[index];
-                // Nom et rôle sur deux lignes : le menu déroulant en
-                // trailing d'un ListTile débordait à 390 px, la largeur
-                // du menu dépassant la place restante dans la tuile.
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const CircleAvatar(child: Icon(Icons.person_outline)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              r.fullName ?? 'Utilisateur sans nom',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                            Text(
-                              r.email ?? '',
-                              style: const TextStyle(fontSize: 11.5),
-                            ),
-                            const SizedBox(height: 4),
-                            DropdownButton<String>(
-                              value: r.role,
-                              isExpanded: true,
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'admin_eglise',
-                                  child: Text(
-                                    'Admin d’église',
-                                    style: TextStyle(fontSize: 13.5),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'tresorier',
-                                  child: Text(
-                                    'Trésorier',
-                                    style: TextStyle(fontSize: 13.5),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'responsable_culte',
-                                  child: Text(
-                                    'Responsable de culte',
-                                    style: TextStyle(fontSize: 13.5),
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'membre',
-                                  child: Text(
-                                    'Membre',
-                                    style: TextStyle(fontSize: 13.5),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (value) async {
-                                if (value == null || value == r.role) {
-                                  return;
-                                }
-                                try {
-                                  await context.read<AppState>().api.setRole(
-                                    r.userId,
-                                    value,
-                                  );
-                                  if (context.mounted) {
-                                    showSuccess(context, 'Rôle mis à jour.');
-                                  }
-                                  _refresh();
-                                } catch (e) {
-                                  if (context.mounted) {
-                                    showApiError(context, e);
-                                  }
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+            String libelleRole(String role) => switch (role) {
+              'admin_eglise' => 'Admin d’église',
+              'tresorier' => 'Trésorier',
+              'responsable_culte' => 'Responsable de culte',
+              _ => 'Membre',
+            };
+            Future<void> changerRole(RoleEglise r, String value) async {
+              if (value == r.role) return;
+              try {
+                await context.read<AppState>().api.setRole(r.userId, value);
+                if (context.mounted) {
+                  showSuccess(context, 'Rôle mis à jour.');
+                }
+                _refresh();
+              } catch (e) {
+                if (context.mounted) showApiError(context, e);
+              }
+            }
+
+            return ListeMaquette(
+              enfants: [
+                for (var i = 0; i < items.length; i++)
+                  LigneMaquette(
+                    icone: 'user',
+                    titre: items[i].fullName ?? 'Utilisateur sans nom',
+                    sousTitre: items[i].email,
+                    valeur: libelleRole(items[i].role),
+                    separateur: i < items.length - 1,
+                    fin: _TroisPointsC(
+                      actions: const [
+                        ('admin_eglise', 'Admin d’église'),
+                        ('tresorier', 'Trésorier'),
+                        ('responsable_culte', 'Responsable de culte'),
+                        ('membre', 'Membre'),
+                      ],
+                      onChoix: (choix) => changerRole(items[i], choix),
+                    ),
                   ),
-                );
-              },
+              ],
             );
           },
         ),
@@ -669,30 +662,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             _ligneConfiance(
               context: context,
-              icone: 'shield',
+              icone: 'fingerprint',
               titre: 'Double authentification',
               sousTitre: '',
               ecran: const DeuxFaScreen(),
-              pastille: _deuxFaActif == null
-                  ? null
-                  : _pastilleEtat(_deuxFaActif!),
+              pastille:
+                  _deuxFaActif == null ? null : _pastilleEtat(_deuxFaActif!),
             ),
             _ligneConfiance(
               context: context,
               icone: 'credit-card',
               titre: 'Carte de paiement',
               sousTitre: '',
-              onTap: () => _ouvrir(
-                context,
-                const Scaffold(
-                  backgroundColor: PaletteEsc.surface,
-                  appBar: AppBarMaquette(title: Text('Carte de paiement')),
-                  body: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                    child: CartesPaiementSection(),
+              onTap:
+                  () => _ouvrir(
+                    context,
+                    const Scaffold(
+                      backgroundColor: PaletteEsc.surface,
+                      appBar: AppBarMaquette(title: Text('Carte de paiement')),
+                      body: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                        child: CartesPaiementSection(),
+                      ),
+                    ),
                   ),
-                ),
-              ),
             ),
             _ligneConfiance(
               context: context,
@@ -709,6 +702,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icone: 'info',
               titre: 'À propos',
               sousTitre: '',
+              pastille: const Text(
+                AppConfig.appVersion,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
               ecran: const AProposScreen(),
             ),
             _ligneConfiance(
@@ -718,6 +720,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               sousTitre: '',
               separateur: false,
               ecran: const SupprimerCompteScreen(),
+            ),
+          ],
+        ),
+        ListeMaquette(
+          enfants: [
+            LigneMaquette(
+              icone: 'log-out',
+              titre: 'Se déconnecter',
+              separateur: false,
+              onTap: () => context.read<AppState>().logout(),
             ),
           ],
         ),
@@ -806,45 +818,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const TitreSectionMaquette(titre: 'Avertissements'),
         if (estEgliseTest) ...[
           const TitreSectionMaquette(titre: 'Supprimer cette église'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.delete_forever_outlined,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      'Supprimer cette église',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'Supprime définitivement votre église TEST, ses annexes et tout ce qu’elles contiennent. L’aperçu s’affiche avant toute suppression.',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                    trailing: _suppressionEnCours
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : null,
-                    onTap: _suppressionEnCours ? null : _supprimerEglise,
-                  ),
-                ],
+          ListeMaquette(
+            enfants: [
+              LigneMaquette(
+                icone: 'trash-2',
+                titre: 'Supprimer cette église',
+                separateur: false,
+                onTap: _suppressionEnCours ? null : _supprimerEglise,
               ),
-            ),
+            ],
           ),
         ],
         if (state.isSuperAdmin) ...[
           const TitreSectionMaquette(titre: 'API réelle'),
-          Card(
+          Container(
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -868,11 +859,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(fontSize: 13.5),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Changer l’URL déconnecte la session en cours : reconnectez-vous ensuite avec votre compte réel.',
-                    style: TextStyle(fontSize: 13),
                   ),
                 ],
               ),
@@ -919,6 +905,22 @@ class _ResponsablesGroupesSection extends StatefulWidget {
 
 class _ResponsablesGroupesSectionState
     extends State<_ResponsablesGroupesSection> {
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String? _typeGroupe;
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  bool _correspond(String texte) =>
+      _requete.isEmpty ||
+      normaliserSansAccentsMaquette(
+        texte,
+      ).contains(normaliserSansAccentsMaquette(_requete));
+
   late Future<
     ({
       List<Departement> departements,
@@ -981,35 +983,37 @@ class _ResponsablesGroupesSectionState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-          children: [
-            const TitreSectionMaquette(titre: 'Choisir un responsable'),
-            if (peutRevoquer)
-              LigneMaquette(
-                icone: 'x',
-                titre: 'Révoquer le responsable',
-                onTap: () => Navigator.of(sheetContext).pop(
-                  const Member(
-                    id: '__revoquer__',
-                    matricule: '',
-                    fullName: '',
-                    status: 'actif',
+      builder:
+          (sheetContext) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              children: [
+                const TitreSectionMaquette(titre: 'Choisir un responsable'),
+                if (peutRevoquer)
+                  LigneMaquette(
+                    icone: 'x',
+                    titre: 'Révoquer le responsable',
+                    onTap:
+                        () => Navigator.of(sheetContext).pop(
+                          const Member(
+                            id: '__revoquer__',
+                            matricule: '',
+                            fullName: '',
+                            status: 'actif',
+                          ),
+                        ),
                   ),
-                ),
-              ),
-            for (final membre in membres)
-              LigneMaquette(
-                icone: 'user',
-                titre: membre.fullName,
-                sousTitre: membre.matricule,
-                onTap: () => Navigator.of(sheetContext).pop(membre),
-              ),
-          ],
-        ),
-      ),
+                for (final membre in membres)
+                  LigneMaquette(
+                    icone: 'user',
+                    titre: membre.fullName,
+                    sousTitre: membre.matricule,
+                    onTap: () => Navigator.of(sheetContext).pop(membre),
+                  ),
+              ],
+            ),
+          ),
     );
   }
 
@@ -1101,69 +1105,166 @@ class _ResponsablesGroupesSectionState
           );
         }
         final data = snapshot.data!;
-        if (data.departements.isEmpty &&
-            data.familles.isEmpty &&
-            data.cellules.isEmpty) {
-          return const EtatVideMaquette(message: 'Aucun groupe.');
-        }
+        final departements =
+            _typeGroupe != null && _typeGroupe != 'departement'
+                ? const <Departement>[]
+                : data.departements
+                    .where(
+                      (d) => _correspond(
+                        '${d.nom} ${_nomMembre(data.membres, d.responsableMemberId)}',
+                      ),
+                    )
+                    .toList();
+        final familles =
+            _typeGroupe != null && _typeGroupe != 'famille'
+                ? const <Famille>[]
+                : data.familles
+                    .where(
+                      (f) => _correspond(
+                        '${f.nom} ${_nomMembre(data.membres, f.chefFamilleId)}',
+                      ),
+                    )
+                    .toList();
+        final cellules =
+            _typeGroupe != null && _typeGroupe != 'cellule'
+                ? const <Cellule>[]
+                : data.cellules
+                    .where(
+                      (c) => _correspond(
+                        '${c.nom} ${_nomMembre(data.membres, c.responsableMemberId)}',
+                      ),
+                    )
+                    .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (data.departements.isNotEmpty) ...[
-              const TitreSectionMaquette(titre: 'Départements'),
+            _ChiffresC([
+              ('${data.departements.length}', 'Départements'),
+              ('${data.familles.length}', 'Familles'),
+              ('${data.cellules.length}', 'Cellules'),
+            ]),
+            const SizedBox(height: 12),
+            RechercheMaquette(
+              controller: _recherche,
+              hint: 'Rechercher',
+              libelleAccessible: 'Rechercher un groupe',
+              onChanged: (v) => setState(() => _requete = v.trim()),
+            ),
+            const SizedBox(height: 8),
+            FiltreDeroulantMaquette<String?>(
+              descripteur: DescripteurFiltreMaquette<String?>(
+                libelle: 'Type',
+                hintRecherche: 'Rechercher un type',
+                valeur: _typeGroupe,
+                valeurParDefaut: null,
+                options: const [
+                  OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+                  OptionFiltreMaquette<String?>(
+                    valeur: 'departement',
+                    libelle: 'Départements',
+                  ),
+                  OptionFiltreMaquette<String?>(
+                    valeur: 'famille',
+                    libelle: 'Familles',
+                  ),
+                  OptionFiltreMaquette<String?>(
+                    valeur: 'cellule',
+                    libelle: 'Cellules',
+                  ),
+                ],
+                onChanged: (v) => setState(() => _typeGroupe = v),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (departements.isEmpty && familles.isEmpty && cellules.isEmpty)
+              const EtatVideMaquette(message: 'Aucun groupe.'),
+            if (departements.isNotEmpty) ...[
+              const TitreSectionMaquette(titre: 'Départements', haut: 0),
               ListeMaquette(
                 enfants: [
-                  for (var i = 0; i < data.departements.length; i++)
+                  for (var i = 0; i < departements.length; i++)
                     LigneMaquette(
                       icone: 'users-round',
-                      titre: data.departements[i].nom,
-                      sousTitre: _nomMembre(
-                        data.membres,
-                        data.departements[i].responsableMemberId,
+                      titre: departements[i].nom,
+                      sousTitre:
+                          'Qui gère · ${_nomMembre(data.membres, departements[i].responsableMemberId)}',
+                      separateur: i < departements.length - 1,
+                      fin: _TroisPointsC(
+                        actions: [
+                          (
+                            'modifier',
+                            departements[i].responsableMemberId == null
+                                ? 'Nommer'
+                                : 'Remplacer',
+                          ),
+                        ],
+                        onChoix:
+                            (_) => _modifierDepartement(
+                              departements[i],
+                              data.membres,
+                            ),
                       ),
-                      separateur: i < data.departements.length - 1,
-                      onTap: () => _modifierDepartement(
-                        data.departements[i],
-                        data.membres,
-                      ),
+                      onTap:
+                          () => _modifierDepartement(
+                            departements[i],
+                            data.membres,
+                          ),
                     ),
                 ],
               ),
             ],
-            if (data.familles.isNotEmpty) ...[
+            if (familles.isNotEmpty) ...[
               const TitreSectionMaquette(titre: 'Familles'),
               ListeMaquette(
                 enfants: [
-                  for (var i = 0; i < data.familles.length; i++)
+                  for (var i = 0; i < familles.length; i++)
                     LigneMaquette(
                       icone: 'users',
-                      titre: data.familles[i].nom,
-                      sousTitre: _nomMembre(
-                        data.membres,
-                        data.familles[i].chefFamilleId,
+                      titre: familles[i].nom,
+                      sousTitre:
+                          'Qui gère · ${_nomMembre(data.membres, familles[i].chefFamilleId)}',
+                      separateur: i < familles.length - 1,
+                      fin: _TroisPointsC(
+                        actions: [
+                          (
+                            'modifier',
+                            familles[i].chefFamilleId == null
+                                ? 'Nommer'
+                                : 'Remplacer',
+                          ),
+                        ],
+                        onChoix:
+                            (_) => _modifierFamille(familles[i], data.membres),
                       ),
-                      separateur: i < data.familles.length - 1,
-                      onTap: () =>
-                          _modifierFamille(data.familles[i], data.membres),
+                      onTap: () => _modifierFamille(familles[i], data.membres),
                     ),
                 ],
               ),
             ],
-            if (data.cellules.isNotEmpty) ...[
+            if (cellules.isNotEmpty) ...[
               const TitreSectionMaquette(titre: 'Cellules'),
               ListeMaquette(
                 enfants: [
-                  for (var i = 0; i < data.cellules.length; i++)
+                  for (var i = 0; i < cellules.length; i++)
                     LigneMaquette(
-                      icone: 'users-round',
-                      titre: data.cellules[i].nom,
-                      sousTitre: _nomMembre(
-                        data.membres,
-                        data.cellules[i].responsableMemberId,
+                      icone: 'home',
+                      titre: cellules[i].nom,
+                      sousTitre:
+                          'Qui gère · ${_nomMembre(data.membres, cellules[i].responsableMemberId)}',
+                      separateur: i < cellules.length - 1,
+                      fin: _TroisPointsC(
+                        actions: [
+                          (
+                            'modifier',
+                            cellules[i].responsableMemberId == null
+                                ? 'Nommer'
+                                : 'Remplacer',
+                          ),
+                        ],
+                        onChoix:
+                            (_) => _modifierCellule(cellules[i], data.membres),
                       ),
-                      separateur: i < data.cellules.length - 1,
-                      onTap: () =>
-                          _modifierCellule(data.cellules[i], data.membres),
+                      onTap: () => _modifierCellule(cellules[i], data.membres),
                     ),
                 ],
               ),
@@ -1317,14 +1418,15 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
         if (secrets.isEmpty) continue;
         final config = _configPour(f.code);
         if (config == null) {
-          final manquants = f.champsRequis
-              .where(
-                (c) =>
-                    !c.optionnel &&
-                    !secrets.any((s) => s['nom_champ'] == c.nom),
-              )
-              .map((c) => c.label)
-              .toList();
+          final manquants =
+              f.champsRequis
+                  .where(
+                    (c) =>
+                        !c.optionnel &&
+                        !secrets.any((s) => s['nom_champ'] == c.nom),
+                  )
+                  .map((c) => c.label)
+                  .toList();
           if (manquants.isNotEmpty) {
             if (!mounted) return;
             showApiError(
@@ -1484,9 +1586,10 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
 
   /// Pastille « Configuré » / « Non configuré » d'un accordéon.
   Widget _pastilleCle(bool configure) {
-    final couleur = configure
-        ? PaletteEsc.bleuFonce
-        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final couleur =
+        configure
+            ? PaletteEsc.bleuFonce
+            : Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
@@ -1527,14 +1630,16 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
                   ),
                   TextSpan(
                     text: sansNumero ? 'Aucun numéro enregistré' : numero,
-                    style: sansNumero
-                        ? TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                            fontSize: 12.5,
-                          )
-                        : const TextStyle(fontSize: 12.5),
+                    style:
+                        sansNumero
+                            ? TextStyle(
+                              color:
+                                  Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                            )
+                            : const TextStyle(fontSize: 12.5),
                   ),
                 ],
               ),
@@ -1584,9 +1689,8 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
             enableSuggestions: !champ.secret,
             autocorrect: !champ.secret,
             decoration: InputDecoration(
-              labelText: champ.optionnel
-                  ? '${champ.label} (facultatif)'
-                  : champ.label,
+              labelText:
+                  champ.optionnel ? '${champ.label} (facultatif)' : champ.label,
               border: const OutlineInputBorder(),
             ),
           ),
@@ -1619,6 +1723,106 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
+/// chiffre d'abord, libellé court dessous. Aide locale, aucun
+/// composant partagé créé sans accord.
+class _ChiffresC extends StatelessWidget {
+  const _ChiffresC(this.entrees);
+
+  final List<(String, String)> entrees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < entrees.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$1,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Trois points du groupe C. Surplus d'actions seulement,
+/// action principale visible hors du menu.
+class _TroisPointsC extends StatelessWidget {
+  const _TroisPointsC({required this.actions, required this.onChoix});
+
+  final List<(String, String)> actions;
+  final ValueChanged<String> onChoix;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Plus d’actions',
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        child: const Center(
+          child: IconeLucide(
+            nom: 'more-horizontal',
+            taille: 22,
+            couleur: PaletteEsc.texte,
+          ),
+        ),
+      ),
+      onSelected: onChoix,
+      itemBuilder:
+          (context) => [
+            for (final action in actions)
+              PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
+          ],
     );
   }
 }

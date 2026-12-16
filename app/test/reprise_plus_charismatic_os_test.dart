@@ -145,10 +145,10 @@ void main() {
         'Radar',
         'Rendez-vous',
         'Actes',
-        'Membres',
       ]) {
         expect(find.text(action), findsOneWidget, reason: action);
       }
+      expect(find.text('Membres'), findsNWidgets(2));
       expect(find.text('Nouveau culte'), findsNothing);
       expect(find.text('Annonce'), findsNothing);
       expect(find.text('Dîme / Don'), findsNothing);
@@ -189,14 +189,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('24 % du seuil'), findsOneWidget);
+      expect(find.text('24 %'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(
-        find.text('Reste 38 000 000 FCFA avant le seuil de dépôt.'),
-        findsOneWidget,
-      );
-      // Le seuil, l'échéance et l'alerte NCC restent en place.
-      expect(find.text('Seuil de dépôt : 50 000 000 FCFA'), findsOneWidget);
+      expect(find.text('Reste avant seuil'), findsOneWidget);
+      expect(find.text('38 000 000 FCFA'), findsOneWidget);
+      expect(find.text('Seuil'), findsOneWidget);
+      expect(find.text('50 000 000 FCFA'), findsOneWidget);
       expect(find.text('Renseigner le NCC'), findsOneWidget);
     });
   });

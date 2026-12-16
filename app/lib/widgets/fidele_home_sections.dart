@@ -203,7 +203,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                           actions: [
                             _ActionMembre(
                               icone: 'note',
-                              libelle: 'Notes',
+                              libelle: 'Sermon vivant',
                               onTap:
                                   () => _ouvrir(const NotesPredicationScreen()),
                             ),
@@ -682,6 +682,7 @@ class _CarteChainePriere extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if ((programme?.theme ?? '').trim().isNotEmpty)
                   Text(
                     'CHAÎNE DE PRIÈRE',
                     style: MaquetteTokens.texte(
@@ -800,7 +801,7 @@ class _VersetDuJour extends StatelessWidget {
                 )
               else if (verset == null)
                 Text(
-                  'Verset du jour indisponible pour le moment.',
+                  'Verset indisponible',
                   style: MaquetteTokens.texte(
                     taille: 14,
                     couleur: MaquetteTokens.gris,
@@ -892,7 +893,7 @@ class _ActivitesState extends State<_Activites> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Aucune activité à venir.',
+              'Aucune activité',
               style: MaquetteTokens.texte(
                 taille: 14,
                 couleur: MaquetteTokens.gris,

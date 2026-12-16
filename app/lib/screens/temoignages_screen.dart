@@ -30,7 +30,7 @@ class TemoignagesScreen extends StatefulWidget {
 class _TemoignagesScreenState extends State<TemoignagesScreen> {
   late Future<TemoignagesPageData> _donneesFuture;
   bool _actionEnCours = false;
-  int _onglet = 1;
+  int _onglet = 0;
   final _recherche = TextEditingController();
   String _requete = '';
   String? _typeMedia;

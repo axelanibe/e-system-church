@@ -119,7 +119,7 @@ void main() {
       api.definirActivites([]);
       await _pomper(tester, const FideleHomeScreen(), api);
       // Titre de section toujours présent, état vide honnête.
-      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Je serai présent'), findsNothing);
       expect(find.text('Aucun culte à venir'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -138,7 +138,7 @@ void main() {
         ),
       ]);
       await _pomper(tester, const FideleHomeScreen(), api);
-      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Culte sans date EXEMPLE'), findsNothing);
       expect(find.text('Aucun culte à venir'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -180,7 +180,8 @@ void main() {
       await _pomper(tester, const CarteFideleScreen(), api);
       expect(find.textContaining('Présentez ce QR'), findsNothing);
       expect(find.byKey(const Key('carte-retournement')), findsOneWidget);
-      expect(find.text('Membre'), findsWidgets);
+      expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
+      expect(find.text('Carte'), findsWidgets);
       expect(find.text('Retourner'), findsOneWidget);
       expect(find.text('Scanner'), findsOneWidget);
       expect(find.text('Partager'), findsOneWidget);
@@ -257,20 +258,18 @@ void main() {
           ],
           child: MaterialApp(
             home: Builder(
-              builder:
-                  (context) => Scaffold(
-                    body: Center(
-                      child: FilledButton(
-                        onPressed:
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RendezVousScreen(),
-                              ),
-                            ),
-                        child: const Text('Ouvrir l’écran'),
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const RendezVousScreen(),
                       ),
                     ),
+                    child: const Text('Ouvrir l’écran'),
                   ),
+                ),
+              ),
             ),
           ),
         ),
@@ -278,7 +277,7 @@ void main() {
       await tester.tap(find.text('Ouvrir l’écran'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Prendre rendez-vous'), findsOneWidget);
+      expect(find.text('Rendez-vous'), findsOneWidget);
       expect(find.text('Mes rendez-vous'), findsOneWidget);
       expect(find.text('Pasteur de mon église'), findsOneWidget);
       expect(find.text('Pasteur Emmanuel Aka'), findsOneWidget);

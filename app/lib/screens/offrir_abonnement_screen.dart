@@ -264,9 +264,6 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                       const Text(
                         'Statut : en attente de paiement vérifié.',
                       ),
-                      const Text(
-                        'En attente de paiement.',
-                      ),
                     ],
                   ),
                 ),

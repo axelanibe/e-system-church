@@ -1,7 +1,6 @@
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/checkin_enfant.dart';
 import 'package:esystem_church/models/church.dart';
-import 'package:esystem_church/maquette/composants.dart';
 import 'package:esystem_church/maquette/cultes_maquette.dart';
 import 'package:esystem_church/models/contribution.dart';
 import 'package:esystem_church/models/enfants.dart';
@@ -650,18 +649,20 @@ void main() {
     await _pomper(tester, const CultesScreen(), api);
 
     expect(find.text('Cultes'), findsOneWidget);
-    for (final libelle in ['Culte', 'Présences', 'Visiteurs']) {
+    expect(find.text('Culte'), findsWidgets);
+    for (final libelle in ['Présences', 'Visiteurs']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.text('Enfants'), findsNothing);
     expect(find.byType(CarteProchainCulte), findsOneWidget);
     expect(find.text('PROCHAIN CULTE'), findsOneWidget);
     expect(find.text('DERNIER CULTE'), findsNothing);
-    // Carte et programme montrent le même culte, doublon voulu.
+    // Carte et liste montrent le même culte, doublon voulu.
     expect(find.text('Culte du dimanche'), findsNWidgets(2));
-    expect(find.text('Dirigeant, Koffi Exemple'), findsNWidgets(2));
-    expect(find.text('Programme'), findsOneWidget);
-    expect(find.text('1 culte'), findsOneWidget);
+    expect(find.text('Koffi Exemple'), findsWidgets);
+    expect(find.text('Programme'), findsNothing);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('Affichés'), findsOneWidget);
     expect(find.byTooltip('Programmer un culte'), findsOneWidget);
     expect(find.byTooltip('Nouveau culte'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
@@ -731,7 +732,10 @@ void main() {
     expect(find.text('Pointages'), findsNothing);
     expect(find.text('EX-001'), findsNothing);
     expect(find.text('EX-002'), findsNothing);
-    expect(find.byType(FiltreDeroulantMaquette<String>), findsOneWidget);
+    expect(
+      find.byType(PaireFiltresDeroulantsMaquette<String, String?>),
+      findsOneWidget,
+    );
     expect(find.text('Filtrer'), findsOneWidget);
     expect(find.text('Awa Exemple'), findsOneWidget);
     expect(find.text('Koffi Exemple'), findsOneWidget);
@@ -739,16 +743,15 @@ void main() {
     expect(find.text('Présent'), findsNWidgets(2));
     expect(find.text('Absent'), findsOneWidget);
     expect(find.byType(InterrupteurPresence), findsNWidgets(3));
-    expect(find.byType(MaquetteBoutonAction), findsOneWidget);
     expect(find.text('Scanner'), findsOneWidget);
     final basScanner = tester.getBottomLeft(find.text('Scanner')).dy;
     expect(basScanner, greaterThan(650));
     _controle(tester);
 
     // Filtre Présents, puis Absents, puis Tous.
-    await tester.tap(find.byType(FiltreDeroulantMaquette<String>));
+    await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
-    for (final libelle in ['Tous', 'Présents', 'Absents']) {
+    for (final libelle in ['Présents', 'Absents', 'Restants']) {
       expect(find.text(libelle), findsWidgets, reason: libelle);
     }
     await tester.tap(find.text('Présents').last);
@@ -756,7 +759,7 @@ void main() {
     expect(find.text('Koffi Exemple'), findsNothing);
     expect(find.byType(InterrupteurPresence), findsNWidgets(2));
 
-    await tester.tap(find.byType(FiltreDeroulantMaquette<String>));
+    await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Absents').last);
     await tester.pumpAndSettle();
@@ -772,9 +775,7 @@ void main() {
     expect(api.pointages, 1);
     expect(find.text('Aucun membre'), findsOneWidget);
 
-    await tester.tap(find.byType(FiltreDeroulantMaquette<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tous').last);
+    await tester.tap(find.byTooltip('Retirer le filtre Absents'));
     await tester.pumpAndSettle();
     expect(find.text('Présent'), findsNWidgets(3));
     expect(find.text('Scanner'), findsOneWidget);
@@ -788,35 +789,24 @@ void main() {
     await _pomper(tester, const CultesScreen(segmentInitial: 2), api);
 
     expect(find.text('Visiteurs'), findsWidgets);
-    for (final libelle in [
-      'Nom du visiteur',
-      'Contact',
-      "Lieu d'habitation",
-      'Ajouter le visiteur',
-    ]) {
-      expect(find.text(libelle), findsOneWidget, reason: libelle);
-    }
-    await tester.scrollUntilVisible(
-      find.text('Liste du culte'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    expect(find.text('Liste du culte'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('À saluer'), findsWidgets);
     expect(find.text('Visiteur Exemple'), findsOneWidget);
+    expect(find.text('Nom du visiteur'), findsNothing);
     _controle(tester);
 
-    await tester.scrollUntilVisible(
-      find.text('Nom du visiteur'),
-      -300,
-      scrollable: _scrollVertical.first,
-    );
-    final champs = find.byType(TextField);
-    await tester.enterText(champs.at(0), 'Nouveau Visiteur');
-    await tester.enterText(champs.at(1), '0711111111');
-    await tester.enterText(champs.at(2), 'Cocody Exemple');
-    await tester.ensureVisible(find.text('Ajouter le visiteur'));
+    await tester.tap(find.byTooltip('Ajouter le visiteur'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ajouter le visiteur'));
+    for (final libelle in ['Nom du visiteur', 'Contact', "Lieu d'habitation"]) {
+      expect(find.text(libelle), findsOneWidget, reason: libelle);
+    }
+    final champs = find.byType(TextField);
+    await tester.enterText(champs.at(1), 'Nouveau Visiteur');
+    await tester.enterText(champs.at(2), '0711111111');
+    await tester.enterText(champs.at(3), 'Cocody Exemple');
+    await tester.ensureVisible(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajouter'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -842,11 +832,11 @@ void main() {
     expect(find.text('Enfants & jeunesse'), findsNothing);
     expect(find.byTooltip('Ajouter un enfant'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('4 à 6 ans'),
+      find.text('4 à 6 ans').first,
       300,
       scrollable: _scrollVertical.first,
     );
-    expect(find.text('4 à 6 ans'), findsOneWidget);
+    expect(find.text('4 à 6 ans'), findsWidgets);
     expect(find.text('Enfant Exemple'), findsOneWidget);
     _controle(tester);
 
@@ -943,7 +933,7 @@ void main() {
     expect(find.text('Dépense Exemple'), findsOneWidget);
     expect(find.byTooltip('Nouvelle dépense'), findsNothing);
     expect(find.text('Nouvelle dépense'), findsOneWidget);
-    expect(find.byTooltip('Plus d’actions'), findsNWidgets(2));
+    expect(find.byTooltip('Plus d’actions'), findsNWidgets(3));
     expect(find.text('Budget'), findsNothing);
     expect(find.text('Suivi par poste'), findsNothing);
     expect(find.text('Exports'), findsNothing);
@@ -955,7 +945,8 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Modèle de rapport'), findsOneWidget);
+    expect(find.text('Modèle de rapport'), findsNothing);
+    expect(find.textContaining('Exercice'), findsWidgets);
     expect(find.text('Cadre de l’export'), findsNothing);
     for (
       var i = 0;
@@ -992,10 +983,10 @@ void main() {
     _controle(tester);
 
     await _pomper(tester, const CultesScreen(), api, eglise: _annexe);
-    // Carte et programme, même culte en double voulu.
+    // Carte et liste, même culte en double voulu.
     expect(find.text('Culte du dimanche'), findsNWidgets(2));
     expect(find.byType(CarteProchainCulte), findsOneWidget);
-    expect(find.text('Programme'), findsOneWidget);
+    expect(find.text('Programme'), findsNothing);
     expect(find.byTooltip('Programmer un culte'), findsOneWidget);
     _controle(tester);
   });
@@ -1007,7 +998,7 @@ void main() {
     await _pomper(tester, const CultesScreen(), api, lectureSeule: true);
     expect(find.byTooltip('Programmer un culte'), findsNothing);
     expect(find.byType(CarteProchainCulte), findsOneWidget);
-    expect(find.text('Programme'), findsOneWidget);
+    expect(find.text('Programme'), findsNothing);
     _controle(tester);
 
     await _pomper(
@@ -1019,7 +1010,7 @@ void main() {
     expect(find.text('Filtrer'), findsOneWidget);
     expect(find.text('Pointages'), findsNothing);
     expect(find.text('Scanner'), findsNothing);
-    expect(find.byType(MaquetteBoutonAction), findsNothing);
+    expect(find.text('Scanner'), findsNothing);
     expect(find.byType(InterrupteurPresence), findsNothing);
     expect(find.text('Awa Exemple'), findsOneWidget);
     _controle(tester);
@@ -1031,7 +1022,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.byTooltip('Nouvelle dépense'), findsNothing);
-    expect(find.byTooltip('Plus d’actions'), findsNothing);
+    // Imprimer seul rangé en trois points, aucune écriture.
+    expect(find.byTooltip('Plus d’actions'), findsOneWidget);
     _controle(tester);
   });
 }

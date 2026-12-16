@@ -24,7 +24,6 @@ class BoutonSmartFidele extends StatelessWidget {
 
   /// Rangée de 4 boutons (carte) : libellé et marges réduits.
   final bool compact;
-
   const BoutonSmartFidele({
     super.key,
     required this.label,

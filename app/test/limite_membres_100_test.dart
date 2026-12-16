@@ -76,10 +76,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       _verifierLimites(api);
       // La liste s'affiche sans bannière d'erreur.
-      expect(
-        find.textContaining('Aucune conversation pour l’instant.'),
-        findsOneWidget,
-      );
+      expect(find.text('Aucune conversation'), findsOneWidget);
       // « + Nouveau » ouvre le choix des membres.
       await tester.tap(find.byTooltip('Nouveau message'));
       await tester.pump();

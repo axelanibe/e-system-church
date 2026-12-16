@@ -39,6 +39,7 @@ class _FideleShellState extends State<FideleShell> {
   late int _index;
   int _messagesNonLus = 0;
   int _notifications = 0;
+  int _menuBadge = 0;
 
   @override
   void initState() {
@@ -67,6 +68,16 @@ class _FideleShellState extends State<FideleShell> {
       setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
+    }
+    try {
+      final jour = await api.getChainePriere();
+      if (!mounted) return;
+      final libres = jour.totalCreneaux > jour.heuresCouvertes
+          ? jour.totalCreneaux - jour.heuresCouvertes
+          : 0;
+      setState(() => _menuBadge = libres);
+    } catch (_) {
+      // Sans chaîne lisible, pas de pastille Menu.
     }
   }
 
@@ -156,11 +167,24 @@ class _FideleShellState extends State<FideleShell> {
                 onDestinationSelected: _aller,
                 labelType: NavigationRailLabelType.selected,
                 destinations: [
-                  for (final d in destinations)
+                  for (var i = 0; i < destinations.length; i++)
                     NavigationRailDestination(
-                      icon: d.icon,
-                      selectedIcon: d.selectedIcon,
-                      label: Text(d.label),
+                      icon: i == destinations.length - 1
+                          ? MaquetteAvatar(
+                              nom: nom,
+                              photoUrl: state.user?.photoUrl,
+                              taille: 36,
+                            )
+                          : destinations[i].icon,
+                      selectedIcon: i == destinations.length - 1
+                          ? MaquetteAvatar(
+                              nom: nom,
+                              photoUrl: state.user?.photoUrl,
+                              taille: 36,
+                              actif: true,
+                            )
+                          : destinations[i].selectedIcon,
+                      label: Text(destinations[i].label),
                     ),
                 ],
               ),
@@ -208,6 +232,7 @@ class _FideleShellState extends State<FideleShell> {
                   onTap: _aller,
                   avatarNom: nom,
                   avatarPhotoUrl: state.user?.photoUrl,
+                  avatarBadge: _menuBadge,
                 ),
       ),
     );

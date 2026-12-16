@@ -152,7 +152,7 @@ void main() {
       expect(find.text('Assistant'), findsWidgets);
       // Une requête trouve un écran du catalogue admin.
       await tester.enterText(
-        find.widgetWithText(TextField, 'Rechercher dans l’application'),
+        find.widgetWithText(TextField, 'Rechercher'),
         'gouvernance',
       );
       await tester.pump(const Duration(milliseconds: 500));
@@ -161,12 +161,12 @@ void main() {
       expect(find.text('Gouvernance'), findsOneWidget);
       // Sans résultat : le message le dit.
       await tester.enterText(
-        find.widgetWithText(TextField, 'Rechercher dans l’application'),
+        find.widgetWithText(TextField, 'Rechercher'),
         'zzzz',
       );
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Aucun résultat pour « zzzz ».'), findsOneWidget);
+      expect(find.text('Rien trouvé'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -217,10 +217,7 @@ void main() {
         'zzzz',
       );
       await tester.pump();
-      expect(
-        find.text('Aucune conversation trouvée pour « zzzz ».'),
-        findsOneWidget,
-      );
+      expect(find.text('Aucun résultat'), findsOneWidget);
       expect(find.text('Chorale'), findsNothing);
       expect(tester.takeException(), isNull);
     });

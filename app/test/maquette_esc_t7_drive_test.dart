@@ -97,9 +97,8 @@ void main() {
       expect(find.text('Connecter mon compte Google'), findsOneWidget);
       expect(find.text('Déconnecter'), findsNothing);
       expect(
-          find.text(
-              'Les identifiants Google se saisissent dans Render par la structure. Aucun secret n’est demandé ici.'),
-          findsOneWidget);
+          find.textContaining('Les identifiants Google'),
+          findsNothing);
       expect(find.text('Envoyer sur Drive'), findsNothing);
       expect(tester.takeException(), isNull);
     });

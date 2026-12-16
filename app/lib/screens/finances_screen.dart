@@ -31,7 +31,7 @@ import 'recus_screen.dart';
 import 'sycebnl_screen.dart';
 
 /// Finances, maquette. Historique, Caisse, Dépenses, Rapports.
-/// Entête plus, enregistrer, imprimer. Qui gère réel.
+/// Entête plus seul, enregistrer et imprimer en trois points.
 /// Serveur branché dessous, aucun montant inventé.
 class FinancesScreen extends StatefulWidget {
   final int? sectionInitiale;
@@ -222,6 +222,38 @@ class _FinancesScreenState extends State<FinancesScreen> {
     }
   }
 
+  /// Surplus en trois points. Enregistrer et Imprimer rangés.
+  Future<void> _menuEntete(bool gestion) async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Finances',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (gestion)
+                LigneMaquette(
+                  icone: 'save',
+                  titre: 'Enregistrer',
+                  onTap: () => Navigator.of(sheetContext).pop('enregistrer'),
+                ),
+              LigneMaquette(
+                icone: 'printer',
+                titre: 'Imprimer',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('imprimer'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'enregistrer') {
+      await _enregistrerEntete();
+    } else {
+      await _imprimer();
+    }
+  }
+
   Widget _titreFinances(bool gestion) {
     return Row(
       children: [
@@ -253,17 +285,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
         ],
         const SizedBox(width: 8),
         BoutonIconeEnteteMaquette(
-          icone: 'save',
-          tooltip: 'Enregistrer',
+          icone: 'more-horizontal',
+          tooltip: 'Plus d’actions',
           fondBlanc: true,
-          onPressed: _enregistrerEntete,
-        ),
-        const SizedBox(width: 8),
-        BoutonIconeEnteteMaquette(
-          icone: 'printer',
-          tooltip: 'Imprimer',
-          fondBlanc: true,
-          onPressed: _imprimer,
+          onPressed: () => _menuEntete(gestion),
         ),
       ],
     );

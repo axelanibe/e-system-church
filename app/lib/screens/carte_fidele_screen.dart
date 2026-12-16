@@ -19,9 +19,12 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 
 /// Onglet Membre, carte membre vivante, maquette refonte point 86.
-/// Format organisme paysage, toucher retourne la carte, verso QR
-/// grand et coordonnées réelles. Quatre boutons smart seulement :
-/// Retourner, Scanner, Partager, Imprimer. Aucun sous-titre.
+/// Format organisme paysage, toucher retourne la carte.
+/// Recto photo, nom, matricule, église, logo, QR, fonction,
+/// statut et cotisation réels de GET /moi/carte.
+/// Verso net contraste fort, QR grand et coordonnées réelles.
+/// Quatre boutons smart seulement : Retourner, Scanner,
+/// Partager, Imprimer. Aucun sous-titre.
 class CarteFideleScreen extends StatefulWidget {
   const CarteFideleScreen({super.key});
 
@@ -65,6 +68,7 @@ class _CarteFideleScreenState extends State<CarteFideleScreen> {
   }
 }
 
+/// Carte du fidèle, chargée depuis le serveur, format paysage.
 class _CarteMembreSeule extends StatefulWidget {
   const _CarteMembreSeule();
 
@@ -103,7 +107,8 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
 
   /// Partage et impression passent par la feuille système, recto
   /// et verso en PNG haute définition. Sur le web, Imprimer passe
-  /// par la page du navigateur (voir _imprimer).
+  /// par la page du navigateur (voir _imprimer). Aucune imprimante
+  /// directe dans l'application, le système propose Imprimer.
   Future<void> _partager({required bool impression}) async {
     if (_enCours) return;
     setState(() => _enCours = true);
@@ -131,6 +136,8 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
     }
   }
 
+  /// Imprimer, page web si disponible, sinon feuille système
+  /// avec recto et verso en PNG, comme Partager.
   void _imprimer() {
     if (impressionWebDisponible) {
       imprimerPage();
@@ -220,16 +227,20 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           context.read<AppState>().church?.code,
           carte.member.matricule,
         );
+        // Statut membre réel, cotisation réelle du serveur
+        // seulement quand GET /moi/carte la renvoie configurée.
+        final statut = carte.member.statutAffiche;
         final recto = CarteMembreVisuelle(
           member: carte.member,
           qrData: qrData,
           fidele: true,
+          ligneStatut: statut,
           statutCotisation:
               carte.cotisation != null && carte.cotisation!.configuree
                   ? carte.cotisation!.statutLabel
                   : null,
         );
-        final verso = _VersoCarte(carte: carte, qrData: qrData);
+        final verso = _VersoCarte(carte: carte, statut: statut, qrData: qrData);
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
           child: Center(
@@ -238,12 +249,12 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const TitreListeEsc(titre: 'Membre'),
+                  const TitreListeEsc(titre: 'Carte'),
                   const SizedBox(height: 16),
                   // Toucher la carte la retourne, recto et verso.
                   Semantics(
                     button: true,
-                    label: _verso ? 'Retourner, recto' : 'Retourner, verso',
+                    label: _verso ? 'Voir le recto' : 'Voir le verso',
                     child: GestureDetector(
                       key: const Key('carte-retournement'),
                       onTap: () => setState(() => _verso = !_verso),
@@ -330,17 +341,27 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
 
 /// Verso net, contraste fort, maquette point 86.
 /// Bleu profond, logo sur tuile blanche, QR noir sur blanc,
-/// coordonnées réelles seulement, rien d'inventé.
+/// coordonnées blanches grasses, réelles seulement. Rien d'inventé.
 class _VersoCarte extends StatelessWidget {
-  const _VersoCarte({required this.carte, required this.qrData});
-
   final MaCarte carte;
+  final String statut;
   final String qrData;
+
+  const _VersoCarte({
+    required this.carte,
+    required this.statut,
+    required this.qrData,
+  });
 
   @override
   Widget build(BuildContext context) {
     final membre = carte.member;
     final eglise = carte.church;
+    final lieu = [
+      eglise.commune,
+      eglise.city,
+      eglise.country,
+    ].where((v) => v != null && v.trim().isNotEmpty).join(', ');
     Widget ligne(String titre, String? valeur) {
       if (valeur == null || valeur.trim().isEmpty) {
         return const SizedBox.shrink();
@@ -495,8 +516,17 @@ class _VersoCarte extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ligne('Commune', eglise.commune ?? eglise.city),
-          ligne('Pays', eglise.country),
+          ligne('Matricule', membre.matricule),
+          ligne('Fonction', membre.fonctionAffichee),
+          ligne('Statut', statut),
+          if (carte.cotisation != null && carte.cotisation!.configuree)
+            ligne('Cotisation', carte.cotisation!.statutLabel),
+          ligne('Téléphone', membre.phone),
+          ligne('Courriel', membre.email),
+          ligne('Code église', eglise.code),
+          ligne('Adresse', lieu),
+          ligne('Téléphone église', eglise.phone),
+          ligne('Courriel église', eglise.email),
           ligne('Code fidèle', eglise.codeFidele),
         ],
       ),

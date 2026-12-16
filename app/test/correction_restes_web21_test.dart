@@ -98,7 +98,7 @@ void main() {
                     : AppTheme.themeMembre(AppTheme.theme),
           );
           expect(find.text('Messagerie'), findsWidgets);
-          expect(find.textContaining('conversations'), findsOneWidget);
+          expect(find.text('Toutes'), findsOneWidget);
           expect(find.byTooltip('Nouveau message'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
@@ -130,7 +130,7 @@ void main() {
       expect(find.text('Gouvernance'), findsOneWidget);
       expect(find.text('Conseil'), findsOneWidget);
       expect(find.text('Mes annexes'), findsOneWidget);
-      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('À traiter'), findsNothing);
       expect(find.text('Messages admin'), findsNothing);
       expect(find.text('Serviteurs'), findsNothing);
@@ -143,7 +143,7 @@ void main() {
       await _pomper(tester, const AbonnementScreen());
       expect(find.text('IMPORTANT'), findsNothing);
       expect(find.text('1 an'), findsOneWidget);
-      expect(find.text('Enseignements'), findsOneWidget);
+      expect(find.text('Avantages'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (w) =>

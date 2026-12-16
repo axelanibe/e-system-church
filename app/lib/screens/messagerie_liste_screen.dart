@@ -422,9 +422,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
 
   Widget _puceFiltre(String valeur, String libelle, String? icone) {
     final choisi = _filtre == valeur;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
+    return Material(
         color:
             choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(
@@ -474,7 +472,6 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -574,27 +571,18 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 ),
                               ),
                             const SizedBox(height: 12),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  _puceFiltre('toutes', 'Toutes', null),
-                                  _puceFiltre(
-                                    'nonLues',
-                                    'Non lues',
-                                    'messenger',
-                                  ),
-                                  _puceFiltre('epinglees', 'Épinglées', null),
-                                  _puceFiltre('archivees', 'Archivées', null),
-                                  _puceFiltre(
-                                    'directe',
-                                    'Directes',
-                                    'messenger',
-                                  ),
-                                  _puceFiltre('groupes', 'Groupes', 'users'),
-                                  _puceFiltre('pastorale', 'Pastorale', null),
-                                ],
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _puceFiltre('toutes', 'Toutes', null),
+                                _puceFiltre('nonLues', 'Non lues', 'messenger'),
+                                _puceFiltre('epinglees', 'Épinglées', null),
+                                _puceFiltre('archivees', 'Archivées', null),
+                                _puceFiltre('directe', 'Directes', 'messenger'),
+                                _puceFiltre('groupes', 'Groupes', 'users'),
+                                _puceFiltre('pastorale', 'Pastorale', null),
+                              ],
                             ),
                             const SizedBox(height: 16),
                             if (_filtrees.isEmpty) ...[

@@ -532,12 +532,11 @@ class _CanalFaux extends StreamChannelMixin<dynamic>
   final List<String> envoyes = [];
 
   _CanalFaux({bool erreurConnexion = false})
-    : _ready =
-          erreurConnexion
-              ? Future<void>.error(
-                WebSocketChannelException('Failed host lookup: faux.local'),
-              )
-              : Future<void>.value() {
+    : _ready = erreurConnexion
+          ? Future<void>.error(
+              WebSocketChannelException('Failed host lookup: faux.local'),
+            )
+          : Future<void>.value() {
     _sortant.stream.listen(envoyes.add);
   }
 

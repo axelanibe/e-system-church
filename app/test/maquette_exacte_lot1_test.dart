@@ -286,11 +286,11 @@ void main() {
     expect(find.byType(MaquetteEntete), findsOneWidget);
     expect(find.byType(MaquettePilule), findsOneWidget);
     expect(find.byType(MaquetteAccueil), findsOneWidget);
-    expect(find.text('Bonjour'), findsOneWidget);
-    expect(find.text('Actions'), findsOneWidget);
+    expect(find.text('Bonjour'), findsNothing);
+    expect(find.text('Actions'), findsNothing);
     expect(find.text('Radar'), findsOneWidget);
     expect(find.text('Actes'), findsOneWidget);
-    expect(find.text('Membres'), findsOneWidget);
+    expect(find.text('Membres'), findsNWidgets(2));
     expect(find.text('Cartes'), findsNothing);
     expect(find.text('Nouveau membre'), findsOneWidget);
     expect(find.text('Publier'), findsOneWidget);
@@ -300,7 +300,7 @@ void main() {
     final rendezVousY = tester.getTopLeft(find.text('Rendez-vous')).dy;
     expect(radarY, lessThan(actesY));
     expect((rendezVousY - actesY).abs(), lessThanOrEqualTo(8));
-    expect(find.text('Activités'), findsOneWidget);
+    expect(find.text('Activités'), findsNothing);
 
     await tester.tap(find.byType(MaquetteAvatar));
     await tester.pumpAndSettle();

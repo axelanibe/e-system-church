@@ -311,10 +311,6 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                                       '${formatDateTime(_drive!.derniereSynchroAt)}.',
                             ),
                           ],
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Non connecté.',
-                          ),
                           const SizedBox(height: 12),
                           if (_drive?.connecte == true)
                             OutlinedButton.icon(

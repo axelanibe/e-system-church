@@ -163,7 +163,7 @@ void main() {
     await tester.tap(find.text('Rôles et responsables'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Ajouter une personne pour aider'), findsOneWidget);
+    expect(find.text('Nommer une personne'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

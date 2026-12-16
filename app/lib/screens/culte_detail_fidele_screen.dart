@@ -6,8 +6,8 @@ import '../utils/format.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Détail du culte (refonte validée le 24 novembre 2026) : date,
-/// heure, lieu, orateur, compte à rebours calculé en direct depuis
-/// la date réelle du culte, et retour. Aucune donnée inventée : le
+/// heure, lieu et orateur. Retour en mot dans la barre haute.
+/// Aucune donnée inventée : le
 /// culte vient de l'accueil fidèle.
 class CulteDetailFideleScreen extends StatelessWidget {
   final Culte culte;

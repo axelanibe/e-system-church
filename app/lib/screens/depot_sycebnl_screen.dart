@@ -12,6 +12,8 @@ import 'identite_institutionnelle_screen.dart';
 import 'registres_sycebnl_screen.dart';
 import 'sycebnl_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
+import '../config/icones_lucide.dart';
 
 /// Écran « Dépôt SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
 /// ressources annuelles de l'exercice civil, seuil de 50 000 000
@@ -39,6 +41,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   final _dateDepotController = TextEditingController();
   final _referenceController = TextEditingController();
   bool _enregistrement = false;
+  bool _detailVisible = false;
 
   @override
   void initState() {
@@ -85,12 +88,14 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
       await context.read<AppState>().api.updateDepotSycebnl(
         annee: _annee,
         statut: _statut,
-        dateDepot: _dateDepotController.text.trim().isEmpty
-            ? null
-            : _dateDepotController.text.trim(),
-        reference: _referenceController.text.trim().isEmpty
-            ? null
-            : _referenceController.text.trim(),
+        dateDepot:
+            _dateDepotController.text.trim().isEmpty
+                ? null
+                : _dateDepotController.text.trim(),
+        reference:
+            _referenceController.text.trim().isEmpty
+                ? null
+                : _referenceController.text.trim(),
       );
       if (mounted) showSuccess(context, 'Suivi du dépôt enregistré.');
       _refresh();
@@ -101,264 +106,323 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
     }
   }
 
+  Widget _chiffre(String valeur, String libelle) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                valeur,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texte,
+                ),
+              ),
+            ),
+            Text(
+              libelle,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ligne(String libelle, String valeur, {bool separateur = true}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(
+        border:
+            separateur
+                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+                : null,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              libelle,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+          Text(
+            valeur,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _menuDepot() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Dépôt SYCEBNL',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  LigneMaquette(
+                    icone: 'file-text',
+                    titre: 'États SYCEBNL',
+                    onTap: () => Navigator.of(ctx).pop('etats'),
+                  ),
+                  LigneMaquette(
+                    icone: 'folder',
+                    titre: 'Registres',
+                    separateur: false,
+                    onTap: () => Navigator.of(ctx).pop('registres'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (!mounted || choix == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                choix == 'etats'
+                    ? const SycebnlScreen()
+                    : const RegistresSycebnlScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final devise = context.read<AppState>().devise;
     final anneeCourante = DateTime.now().year;
-    // Poussé : une route poussée n’hérite pas du thème local de la
-    // coquille, l’écran s’enveloppe lui-même dans le thème admin
-    // (correction écarts web25).
+    final annees = [anneeCourante - 2, anneeCourante - 1, anneeCourante];
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-      appBar: const AppBarMaquette(title: Text('Dépôt SYCEBNL')),
-      body: FutureBuilder<(DepotSycebnl, IdentiteInstitutionnelle)>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return AppError(
-              message: snapshot.error.toString(),
-              onRetry: _refresh,
-            );
-          }
-          final depot = snapshot.data!.$1;
-          final identite = snapshot.data!.$2;
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      'Exercice',
-                      style: TextStyle(fontSize: 13.5),
+        backgroundColor: PaletteEsc.surface,
+        appBar: AppBarMaquette(
+          title: const Text('Dépôt SYCEBNL'),
+          actions: [
+            IconButton(
+              tooltip: 'Plus d’actions',
+              onPressed: _menuDepot,
+              icon: const IconeLucide(
+                nom: 'more-horizontal',
+                taille: 22,
+                couleur: PaletteEsc.texte,
+              ),
+            ),
+          ],
+        ),
+        body: FutureBuilder<(DepotSycebnl, IdentiteInstitutionnelle)>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry: _refresh,
+              );
+            }
+            final depot = snapshot.data!.$1;
+            final identite = snapshot.data!.$2;
+            final ncc = (identite.ncc ?? '').trim();
+            return RefreshIndicator(
+              onRefresh: () async => _refresh(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                children: [
+                  SegmentsMaquette(
+                    libelles: [for (final a in annees) '$a'],
+                    index: annees.indexOf(_annee).clamp(0, annees.length - 1),
+                    onChanged: (i) {
+                      setState(() => _annee = annees[i]);
+                      _refresh();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _chiffre(
+                        formatMontant(depot.ressources, devise),
+                        'Ressources $_annee',
+                      ),
+                      const SizedBox(width: 8),
+                      _chiffre(
+                        '${depot.pourcentageSeuil} %',
+                        depot.requis ? 'Seuil atteint' : 'Du seuil',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const SizedBox(width: 8),
-                    DropdownButton<int>(
-                      value: _annee,
-                      items: [
-                        for (final a in [
-                          anneeCourante - 2,
-                          anneeCourante - 1,
-                          anneeCourante,
-                        ])
-                          DropdownMenuItem(value: a, child: Text('$a')),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ligne('Seuil', formatMontant(depot.seuil, devise)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: LinearProgressIndicator(
+                            value: depot.progressionSeuil,
+                            minHeight: 8,
+                            backgroundColor: PaletteEsc.surface,
+                            color: PaletteEsc.bleu,
+                            borderRadius: BorderRadius.circular(999),
+                            semanticsLabel:
+                                'Progression vers le seuil de dépôt SYCEBNL',
+                            semanticsValue: '${depot.pourcentageSeuil}',
+                          ),
+                        ),
+                        _ligne(
+                          depot.requis ? 'Dépôt' : 'Reste avant seuil',
+                          depot.requis
+                              ? 'Requis'
+                              : formatMontant(depot.resteAvantSeuil, devise),
+                        ),
+                        _ligne('Échéance', depot.echeanceAffichee),
+                        _ligne(
+                          'Statut',
+                          depot.suivi?.statutLibelle ?? 'À préparer',
+                        ),
+                        _ligne(
+                          'NCC',
+                          ncc.isEmpty ? 'À renseigner' : ncc,
+                          separateur: false,
+                        ),
                       ],
-                      onChanged: (a) {
-                        if (a == null) return;
-                        setState(() => _annee = a);
-                        _refresh();
-                      },
+                    ),
+                  ),
+                  if (ncc.isEmpty) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed:
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder:
+                                  (_) => const IdentiteInstitutionnelleScreen(),
+                            ),
+                          ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(44, 48),
+                        foregroundColor: PaletteEsc.bleu,
+                      ),
+                      child: const Text('Renseigner le NCC'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                const Card(
-                  color: PaletteEsc.surface,
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Le dépôt se fait par l’église sur e-impots.gouv.ci '
-                      'avec son NCC. L’application prépare, exporte et '
-                      'suit, elle ne dépose pas elle-même.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: PaletteEsc.texte,
+                  const SizedBox(height: 10),
+                  Material(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap:
+                          () =>
+                              setState(() => _detailVisible = !_detailVisible),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Détail du dépôt',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: PaletteEsc.texte,
+                                ),
+                              ),
+                            ),
+                            IconeLucide(
+                              nom:
+                                  _detailVisible
+                                      ? 'chevron-up'
+                                      : 'chevron-down',
+                              taille: 20,
+                              couleur: PaletteEsc.texteSecondaire,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Ressources annuelles',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                          ),
+                  if (_detailVisible)
+                    Container(
+                      margin: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Text(
+                        'Le dépôt se fait par l’église sur e-impots.gouv.ci '
+                        'avec son NCC. L’application prépare, exporte et '
+                        'suit, elle ne dépose pas elle-même.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: PaletteEsc.texteSecondaire,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          formatMontant(depot.ressources, devise),
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Dîmes, offrandes, dons et cotisations confirmés '
-                          'de l’exercice $_annee.',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Seuil de dépôt : ${formatMontant(depot.seuil, devise)}',
-                          style: const TextStyle(fontSize: 13.5),
-                        ),
-                        const SizedBox(height: 12),
-                        // Barre de progression vers le seuil (maquette
-                        // Charismatic OS, écran Dépôt SYCEBNL) : les
-                        // ressources annuelles réelles face au seuil
-                        // réel de l'écran, palette admin validée.
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                formatMontant(depot.ressources, devise),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: PaletteEsc.texte,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${depot.pourcentageSeuil} % du seuil',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12.5),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        LinearProgressIndicator(
-                          value: depot.progressionSeuil,
-                          minHeight: 10,
-                          backgroundColor: PaletteEsc.bordure,
-                          color: PaletteEsc.bleu,
-                          borderRadius: BorderRadius.circular(5),
-                          semanticsLabel:
-                              'Progression vers le seuil de dépôt SYCEBNL',
-                          // Valeur sémantique numérique (0 à 100) : le
-                          // lecteur d'écran annonce le pourcentage.
-                          semanticsValue: '${depot.pourcentageSeuil}',
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          depot.resteAvantSeuil > 0
-                              ? 'Reste ${formatMontant(depot.resteAvantSeuil, devise)} avant le seuil de dépôt.'
-                              : 'Seuil atteint : le dépôt est requis.',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          depot.requis
-                              ? 'Dépôt requis : vos ressources atteignent le seuil.'
-                              : 'Aucun dépôt fiscal SYCEBNL n’est imposé pour cet exercice : vos ressources sont en dessous du seuil.',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: depot.requis
-                                ? PaletteEsc.texte
-                                : null,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
+                  const TitreSectionMaquette(titre: 'Suivi', haut: 16),
+                  Container(
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Échéance',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'À déposer avant le ${depot.echeanceAffichee}.',
-                          style: const TextStyle(fontSize: 13.5),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          identite.ncc == null || identite.ncc!.isEmpty
-                              ? 'NCC non renseigné : ajoutez-le dans l’identité institutionnelle, il sert au dépôt sur e-impots.'
-                              : 'NCC : ${identite.ncc}',
-                          style: const TextStyle(fontSize: 13.5),
-                        ),
-                        if (identite.ncc == null || identite.ncc!.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: OutlinedButton.icon(
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      const IdentiteInstitutionnelleScreen(),
-                                ),
-                              ),
-                              icon: const Icon(Icons.badge_outlined),
-                              label: const Text(
-                                'Renseigner le NCC',
-                                style: TextStyle(fontSize: 13.5),
-                              ),
-                            ),
-                          ),
-                      ],
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            const Flexible(
-                              child: Text(
-                                'Suivi du dépôt',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: PaletteEsc.bleu,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                depot.suivi?.statutLibelle ?? 'À préparer',
-                                style: const TextStyle(
-                                  color: PaletteEsc.texte,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
                         dialogDropdown<String>(
                           value: _statut,
                           label: 'Statut',
@@ -367,8 +431,9 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                             'pret': 'Prêt',
                             'depose': 'Déposé',
                           },
-                          onChanged: (v) =>
-                              setState(() => _statut = v ?? 'a_preparer'),
+                          onChanged:
+                              (v) =>
+                                  setState(() => _statut = v ?? 'a_preparer'),
                         ),
                         dialogDateField(
                           context: context,
@@ -378,55 +443,25 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                         dialogTextField(
                           controller: _referenceController,
                           label: 'Référence',
-                          aide:
-                              'Ex. numéro de reçu e-impots, si le dépôt est fait.',
                         ),
-                        const SizedBox(height: 4),
-                        FilledButton.icon(
-                          onPressed: _enregistrement
-                              ? null
-                              : _enregistrerSuivi,
-                          icon: const Icon(Icons.save_outlined),
-                          label: const Text(
-                            'Enregistrer le suivi',
-                            style: TextStyle(fontSize: 13.5),
+                        const SizedBox(height: 8),
+                        FilledButton(
+                          onPressed: _enregistrement ? null : _enregistrerSuivi,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: PaletteEsc.bleu,
+                            foregroundColor: PaletteEsc.blanc,
+                            minimumSize: const Size(44, 52),
                           ),
+                          child: const Text('Enregistrer'),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const SycebnlScreen(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.description_outlined),
-                  label: const Text(
-                    'Ouvrir les états SYCEBNL',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const RegistresSycebnlScreen(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.folder_outlined),
-                  label: const Text(
-                    'Gérer les registres',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
