@@ -250,7 +250,7 @@ class _MessagerieConversationScreenState
       if (!mounted) return;
       setState(() {
         _chargement = false;
-        _erreur = e.toString();
+        _erreur = messageErreurSimple(e);
       });
     }
   }
@@ -560,8 +560,7 @@ class _MessagerieConversationScreenState
                       : _messages.isEmpty
                       ? const EmptyState(
                         icon: Icons.chat_bubble_outline,
-                        message:
-                            'Aucun message',
+                        message: 'Aucun message',
                       )
                       : ListView.builder(
                         controller: _defilementController,

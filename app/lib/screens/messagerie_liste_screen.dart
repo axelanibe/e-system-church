@@ -5,9 +5,11 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/member.dart';
 import '../models/messagerie.dart';
+import '../services/membres_pagination.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/messagerie_esc.dart';
@@ -63,6 +65,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   String? _monMembreId;
   bool _chargement = true;
   String? _erreur;
+  String? _avertissement;
 
   @override
   void initState() {
@@ -91,13 +94,17 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
       // contient que les membres de mon église.
       var membresParId = <String, Member>{};
       String? monMembreId;
+      String? avertissementMembres;
       try {
-        final page = await api.getMembers(limit: 100);
-        membresParId = {for (final membre in page.membres) membre.id: membre};
-        monMembreId = trouverMonMembreId(page.membres, monEmail);
-      } catch (_) {
-        // Sans la liste des membres, les noms s'affichent par défaut
-        // et les non lus comptent tous les messages récents.
+        // Tous les membres, page par page : aucun plafond à 100.
+        final tous = await chargerTousLesMembres(api);
+        membresParId = {for (final membre in tous) membre.id: membre};
+        monMembreId = trouverMonMembreId(tous, monEmail);
+      } catch (e) {
+        // Les conversations restent affichées, mais l'échec n'est
+        // plus avalé : message simple en tête de liste.
+        avertissementMembres =
+            'Membres indisponibles. ${messageErreurSimple(e)}';
       }
       // Aperçu et non lus, conversation par conversation : un échec
       // sur l'une n'empêche pas les autres de s'afficher.
@@ -139,13 +146,14 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
         _membresParId = membresParId;
         _nomParConversation = noms;
         _monMembreId = monMembreId;
+        _avertissement = avertissementMembres;
         _chargement = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _chargement = false;
-        _erreur = e.toString();
+        _erreur = messageErreurSimple(e);
       });
     }
   }
@@ -413,8 +421,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
     'archivees' => _conversations.where((c) => c.archivee).length,
     'directe' =>
       _conversations.where((c) => !c.archivee && c.type == 'directe').length,
-    'groupes' =>
-      _conversations.where((c) => !c.archivee && c.estGroupe).length,
+    'groupes' => _conversations.where((c) => !c.archivee && c.estGroupe).length,
     'pastorale' =>
       _conversations.where((c) => !c.archivee && c.type == 'pastorale').length,
     _ => _conversations.where((c) => !c.archivee).length,
@@ -532,6 +539,15 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                     _limiteAffichee = 100000;
                                   }),
                             ),
+                            if (_avertissement != null) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                _avertissement!,
+                                style: const TextStyle(
+                                  color: PaletteEsc.texteSecondaire,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             if (widget.avecFilEglise)
                               VerreMessagerie(
@@ -599,8 +615,9 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                             const SizedBox(height: 16),
                             if (_filtrees.isEmpty) ...[
                               Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 32),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 32,
+                                ),
                                 child: Center(
                                   child: Text(
                                     _recherche.trim().isNotEmpty
@@ -626,32 +643,16 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 children: [
                                   const Spacer(),
                                   if (_affichees.length < _filtrees.length)
-                                    OutlinedButton(
+                                    BoutonSmartFidele(
+                                      label: 'Afficher plus',
+                                      style: BoutonSmartStyle.secondaire,
+                                      pleinLargeur: false,
+                                      chiffre:
+                                          _filtrees.length - _affichees.length,
                                       onPressed:
                                           () => setState(
                                             () => _limiteAffichee += 4,
                                           ),
-                                      style: OutlinedButton.styleFrom(
-                                        minimumSize: const Size(64, 44),
-                                        foregroundColor: PaletteEsc.bleu,
-                                        side: const BorderSide(
-                                          color: PaletteEsc.bordure,
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                      ),
-                                      child: const Text('Afficher plus'),
                                     ),
                                 ],
                               ),
@@ -719,7 +720,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
     final api = context.read<AppState>().api;
     List<Member> membres;
     try {
-      membres = (await api.getMembers(limit: 100)).membres;
+      membres = await chargerTousLesMembres(api);
     } catch (e) {
       if (mounted) showApiError(context, e);
       return;
@@ -986,27 +987,10 @@ class _FeuilleNouvelleConversationState
                     ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteEsc.bleu,
-                foregroundColor: PaletteEsc.blanc,
-              ),
-              onPressed: _valide && !_enCours ? _creer : null,
-              child:
-                  _enCours
-                      ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: PaletteEsc.blanc,
-                        ),
-                      )
-                      : const Text('Créer la conversation'),
-            ),
+          BoutonSmartFidele(
+            label: 'Créer la conversation',
+            chargement: _enCours,
+            onPressed: _valide && !_enCours ? _creer : null,
           ),
         ],
       ),

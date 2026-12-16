@@ -844,7 +844,10 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(404).send({ error: "not_found", message: "Membre introuvable." });
         }
         const { rows: churchRows } = await db.query(
-          `SELECT id, code, name, parent_church_id, city, country, phone,
+          // Route membre seulement : le code de tutelle (`code`)
+          // n'est pas renvoyé au fidèle (écart E-01) ; le verso de
+          // la carte affiche le code fidèle, jamais la tutelle.
+          `SELECT id, code_fidele, name, parent_church_id, city, commune, country, phone,
                   email, status, logo_url, banniere_url, couleur_principale, devise,
                   fuseau_horaire, description, horaires_cultes
              FROM churches WHERE id = $1`,
@@ -965,6 +968,34 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
           [req.session.churchId, memberId, parsed.data.corps.trim()],
         );
         return reply.code(201).send({ message: rows[0] });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Mes notifications ciblées (maquette §5.1) : lignes réelles de
+  //    la table notifications adressées à MON compte, dans MON
+  //    église (rappel chaîne de prière inséré à la réservation,
+  //    message ciblé de l'église). Annulées et échecs d'envoi exclus ;
+  //    un rappel programmé (envoyer_le futur) reste visible, c'est
+  //    mon heure réservée. Aucune notification inventée.
+  app.get(
+    "/moi/notifications",
+    { preHandler: [requireAuth(db), requireRole("membre")] },
+    async (req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT id, canal, titre, message, statut, type, reference_id,
+                  envoyer_le, created_at
+             FROM notifications
+            WHERE church_id = $1 AND user_id = $2
+              AND statut IN ('en_attente', 'envoyee')
+            ORDER BY coalesce(envoyer_le, created_at) DESC
+            LIMIT 50`,
+          [req.session.churchId, req.session.userId],
+        );
+        return reply.send({ notifications: rows });
       } catch (e) {
         return dbError(reply, e);
       }

@@ -406,11 +406,16 @@ void main() {
       final api = await _connecterAccueil(tester);
       await _pomperAccueil(tester, api);
       final ref = referenceVersetDuJour();
-      final attendu =
-          '${_ApiBibleT3.nomLivre(ref.code)} ${ref.chapitre}:${ref.verset}';
       expect(find.text('Psaume 118, 24'), findsNothing);
-      // Référence suivie de « · Louis Segond 1910 » depuis la refonte.
-      expect(find.textContaining(attendu), findsOneWidget);
+      // Source Bible embarquée (lot D) : le nom du livre vient du
+      // canon embarqué, pas du faux API. Référence chapitre:verset
+      // suivie de « , Louis Segond 1910 ».
+      expect(
+        find.textContaining(
+          '${ref.chapitre}:${ref.verset}, Louis Segond 1910',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });

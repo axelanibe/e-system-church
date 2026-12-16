@@ -426,16 +426,12 @@ class _QuestionEnCours extends StatelessWidget {
             const SizedBox(height: 20),
             _RevelationVerset(session: session),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: onSuivante,
-                child: Text(
+            BoutonSmartFidele(
+              label:
                   session.derniereQuestion
                       ? 'Voir le score'
                       : 'Question suivante',
-                ),
-              ),
+              onPressed: onSuivante,
             ),
           ],
         ],
@@ -795,20 +791,7 @@ class _ScoreFinal extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 16),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: onRecommencer,
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteEsc.bleu,
-                foregroundColor: PaletteEsc.blanc,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              child: const Text('Rejouer'),
-            ),
-          ),
+          BoutonSmartFidele(label: 'Rejouer', onPressed: onRecommencer),
           const SizedBox(height: 12),
           BoutonSecondaireEsc(label: 'Retour', onPressed: onRetour),
         ],

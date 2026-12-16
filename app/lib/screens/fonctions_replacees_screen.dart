@@ -846,7 +846,7 @@ class _CartePortefeuilleScreenState extends State<CartePortefeuilleScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${c.egliseNom} · ${c.egliseCode}',
+                    c.egliseNom,
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13.5,

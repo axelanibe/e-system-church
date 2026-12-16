@@ -325,14 +325,14 @@ class DepenseParPoste {
 
 /// Carte exportable vers le portefeuille du téléphone (US9). Aucun
 /// compte Apple Wallet ni Google Wallet n'est branché : `compteWallet`
-/// est null tant qu'Axel n'a pas choisi.
+/// est null tant qu'Axel n'a pas choisi. Aucun code de tutelle :
+/// ni dans le modèle, ni dans `qrDonnees` (matricule seul, E-01).
 class CartePortefeuille {
   final String nom;
   final String? matricule;
   final String? fonction;
   final String? telephone;
   final String egliseNom;
-  final String egliseCode;
   final String qrDonnees;
   final String? compteWallet;
   final String note;
@@ -343,7 +343,6 @@ class CartePortefeuille {
     this.fonction,
     this.telephone,
     required this.egliseNom,
-    required this.egliseCode,
     required this.qrDonnees,
     this.compteWallet,
     required this.note,
@@ -356,7 +355,6 @@ class CartePortefeuille {
         fonction: json['fonction'] as String?,
         telephone: json['telephone'] as String?,
         egliseNom: _texte(json['eglise_nom']),
-        egliseCode: _texte(json['eglise_code']),
         qrDonnees: _texte(json['qr_donnees']),
         compteWallet: json['compte_wallet'] as String?,
         note: _texte(json['note']),

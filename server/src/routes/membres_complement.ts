@@ -54,7 +54,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
         );
         const compte = comptes[0];
         if (!compte?.member_id) {
-          return reply.send({ cellule: null, responsable_nom: null, membres: 0, cell_group: null });
+          return reply.send({ cellule: null, responsable_nom: null, membres: 0, membres_liste: [], cell_group: null });
         }
         const { rows } = await db.query(
           `SELECT c.id, c.church_id, c.nom, c.quartier,
@@ -98,14 +98,45 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
             cellule: null,
             responsable_nom: null,
             membres: 0,
+            membres_liste: [],
             cell_group: compte.cell_group,
           });
         }
-        const { responsable_nom, membres, ...cellulePublique } = cellule;
+        // Membres réels de SA cellule, dans SON église seulement
+        // (maquette §5.4) : affectations membre_cellules, plus les
+        // fiches dont cell_group nomme cette cellule (même source
+        // que le repli par nom ci-dessus). Nom, fonction et photo
+        // seulement : ni téléphone, ni courriel, ni naissance.
+        const { rows: membresListe } = await db.query(
+          `SELECT m.id, m.full_name, m.fonction, m.photo_url,
+                  (m.id = $3) AS est_moi,
+                  (m.id = $4) AS est_responsable
+             FROM members m
+            WHERE m.church_id = $2
+              AND (
+                EXISTS (SELECT 1 FROM membre_cellules mc
+                         WHERE mc.member_id = m.id
+                           AND mc.cellule_id = $1
+                           AND mc.church_id = $2)
+                OR (trim(coalesce(m.cell_group, '')) <> ''
+                    AND lower(trim(m.cell_group)) IN (lower($5), lower($6)))
+              )
+            ORDER BY (m.id = $4) DESC, m.full_name`,
+          [
+            cellule.id,
+            req.session.churchId,
+            compte.member_id,
+            cellule.responsable_member_id,
+            cellule.nom,
+            cellule.quartier?.trim() ? cellule.quartier : cellule.nom,
+          ],
+        );
+        const { responsable_nom, membres: _compteur, ...cellulePublique } = cellule;
         return reply.send({
           cellule: cellulePublique,
           responsable_nom: responsable_nom ?? null,
-          membres: membres ?? 0,
+          membres: membresListe.length,
+          membres_liste: membresListe,
           cell_group: compte.cell_group,
         });
       } catch (e) {

@@ -12,6 +12,7 @@ import {
   registerCrud,
 } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { matriculeDepuisQrCarte } from "../qr_carte.js";
 
 /**
  * Module 3 — Présences : pointage aux cultes et réunions (manuel, liste,
@@ -22,7 +23,10 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 const uuid = z.string().uuid();
 
 export const pointerSchema = z.object({
-  matricule: z.string().min(1).max(30).optional(),
+  // Matricule seul (nouveau QR), ou payload complet d'une ancienne
+  // carte (`CODE_EGLISE:MATRICULE`, JSON portefeuille) : normalisé
+  // et vérifié contre l'église de la session dans pointerPresence.
+  matricule: z.string().min(1).max(200).optional(),
   member_id: uuid.optional(),
   event_id: uuid.optional(),
   culte_id: uuid.optional(),
@@ -66,9 +70,12 @@ export async function pointerPresence(
   let memberId = data.member_id ?? null;
   let membreNom: string | null = null;
   if (!memberId && data.matricule) {
+    // Nouveau QR (matricule seul) et anciens QR acceptés ; un ancien
+    // QR d'une autre église est refusé avant toute recherche.
+    const matricule = await matriculeDepuisQrCarte(db, churchId, data.matricule);
     const { rows } = await db.query(
       `SELECT id, full_name FROM members WHERE matricule = $1 AND church_id = $2`,
-      [data.matricule, churchId],
+      [matricule, churchId],
     );
     if (rows.length === 0) {
       throw new ErreurMetier("not_found", "Aucun membre avec ce matricule.", 404);
