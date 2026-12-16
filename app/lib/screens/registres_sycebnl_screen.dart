@@ -10,6 +10,7 @@ import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/finances_maquette.dart';
 import '../config/icones_lucide.dart';
 
 /// Écran « Registres SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
@@ -76,7 +77,7 @@ class _EnteteRegistre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Row(
         children: [
           Expanded(
@@ -94,7 +95,7 @@ class _EnteteRegistre extends StatelessWidget {
   }
 }
 
-/// Filtres compacts avec compteurs, avant la liste.
+/// Filtres compacts avec compteurs, une seule ligne défilante.
 class _PucesRegistre extends StatelessWidget {
   final List<(String, String, int)> options;
   final String valeur;
@@ -106,44 +107,51 @@ class _PucesRegistre extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final o in options)
-          Material(
-            color: valeur == o.$1 ? PaletteEsc.bleu : PaletteEsc.blanc,
-            borderRadius: BorderRadius.circular(999),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => onChanged(o.$1),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Text(
-                  '${o.$2} · ${o.$3}',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color:
-                        valeur == o.$1
-                            ? PaletteEsc.blanc
-                            : PaletteEsc.texteSecondaire,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Material(
+              color:
+                  valeur == options[i].$1 ? PaletteEsc.bleu : PaletteEsc.blanc,
+              borderRadius: BorderRadius.circular(999),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onChanged(options[i].$1),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Text(
+                    '${options[i].$2} · ${options[i].$3}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color:
+                          valeur == options[i].$1
+                              ? PaletteEsc.blanc
+                              : PaletteEsc.texteSecondaire,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// Chiffres d'abord. Nombre et total en deux cartes compactes.
+/// Chiffres/// Chiffres d'abord. Nombre et total dans une seule carte
+/// compacte, séparés par un trait fin.
 class _ChiffresRegistre extends StatelessWidget {
   final int nombre;
   final String totalLibelle;
@@ -153,80 +161,90 @@ class _ChiffresRegistre extends StatelessWidget {
     required this.totalLibelle,
     required this.total,
   });
-  Widget _carte(String valeur, String libelle) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              valeur,
-              maxLines: 1,
-              softWrap: false,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: PaletteEsc.texte,
-              ),
-            ),
-          ),
-          Text(
-            libelle,
+  Widget _valeur(String valeur, String libelle) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            valeur,
+            maxLines: 1,
+            softWrap: false,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11.5,
-              color: PaletteEsc.texteSecondaire,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
             ),
           ),
-        ],
-      ),
+        ),
+        Text(
+          libelle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 11.5,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+      ],
     ),
   );
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _carte('$nombre', 'Lignes'),
-        const SizedBox(width: 8),
-        _carte(total, totalLibelle),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          _valeur('$nombre', 'Lignes'),
+          Container(
+            width: 1,
+            height: 36,
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            color: PaletteEsc.ligne,
+          ),
+          _valeur(total, totalLibelle),
+        ],
+      ),
     );
   }
 }
 
-/// Ligne compacte. Modifier et Supprimer en trois points.
+/// Ligne compacte/// Ligne compacte. Modifier et Supprimer en trois points.
 class _LigneRegistre extends StatelessWidget {
   final String titre;
   final String sousTitre;
   final String valeur;
+  final bool separateur;
   final VoidCallback onModifier;
   final VoidCallback onSupprimer;
   const _LigneRegistre({
     required this.titre,
     required this.sousTitre,
     required this.valeur,
+    this.separateur = true,
     required this.onModifier,
     required this.onSupprimer,
   });
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(16),
+        border:
+            separateur
+                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+                : null,
       ),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 60),
-        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        constraints: const BoxConstraints(minHeight: 58),
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
         child: Row(
           children: [
             Expanded(
@@ -236,7 +254,7 @@ class _LigneRegistre extends StatelessWidget {
                 children: [
                   Text(
                     titre,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Inter',
@@ -260,13 +278,21 @@ class _LigneRegistre extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              valeur,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: PaletteEsc.texte,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 124),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  valeur,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
               ),
             ),
             PopupMenuButton<String>(
@@ -296,23 +322,72 @@ class _LigneRegistre extends StatelessWidget {
   }
 }
 
-Widget _rienRegistre() => Container(
-  padding: const EdgeInsets.symmetric(vertical: 28),
+/// Vide compact, message et création directe, aucun grand blanc.
+Widget _rienRegistre({
+  String message = 'Rien ici',
+  String? actionLabel,
+  VoidCallback? onAction,
+}) => Container(
+  padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
   decoration: BoxDecoration(
     color: PaletteEsc.blanc,
     borderRadius: BorderRadius.circular(16),
   ),
-  child: const Text(
-    'Rien ici',
-    textAlign: TextAlign.center,
-    style: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 16,
-      fontWeight: FontWeight.w700,
-      color: PaletteEsc.texte,
-    ),
+  child: Column(
+    children: [
+      Text(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: PaletteEsc.texteSecondaire,
+        ),
+      ),
+      if (actionLabel != null && onAction != null)
+        TextButton(
+          onPressed: onAction,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 44),
+            foregroundColor: PaletteEsc.bleu,
+          ),
+          child: Text(
+            actionLabel,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+    ],
   ),
 );
+
+/// Lignes groupées dans une seule carte blanche, traits fins.
+Widget _groupeRegistre(List<Widget> lignes) => Container(
+  decoration: BoxDecoration(
+    color: PaletteEsc.blanc,
+    borderRadius: BorderRadius.circular(16),
+  ),
+  clipBehavior: Clip.antiAlias,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: lignes,
+  ),
+);
+
+/// Responsable des registres, même Qui gère que Finances,
+/// mère et tutelle identiques, en bas de chaque onglet.
+class _ResponsableRegistre extends StatelessWidget {
+  const _ResponsableRegistre();
+
+  @override
+  Widget build(BuildContext context) {
+    return const QuiGereFinancesMaquette();
+  }
+}
 
 int? _entier(String texte) {
   final v = int.tryParse(texte.trim().replaceAll(' ', ''));
@@ -504,15 +579,20 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
                 }
                 final toutes = snapshot.data ?? [];
                 if (toutes.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.home_work_outlined,
-                    message: 'Aucune immobilisation enregistrée',
-                    actionLabel: 'Nouvelle immobilisation',
-                    onAction:
-                        () => _ouvrirImmobilisation(
-                          context,
-                          onEnregistre: _refresh,
-                        ),
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
+                    children: [
+                      _rienRegistre(
+                        message: 'Aucune immobilisation enregistrée',
+                        actionLabel: 'Nouvelle immobilisation',
+                        onAction:
+                            () => _ouvrirImmobilisation(
+                              context,
+                              onEnregistre: _refresh,
+                            ),
+                      ),
+                      const _ResponsableRegistre(),
+                    ],
                   );
                 }
                 final amorties =
@@ -538,7 +618,7 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
                     children: [
                       _PucesRegistre(
                         valeur: _filtre,
@@ -553,32 +633,37 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _ChiffresRegistre(
                         nombre: affichees.length,
                         totalLibelle: 'Valeur nette',
                         total: formatMontant(totalNet, devise),
                       ),
-                      const SizedBox(height: 12),
-                      if (affichees.isEmpty)
-                        _rienRegistre()
-                      else
-                        for (final immo in affichees)
-                          _LigneRegistre(
-                            titre: immo.libelle,
-                            sousTitre:
-                                immo.amortissementCumule > 0
-                                    ? '${immo.dateAffichee}, amorti'
-                                    : immo.dateAffichee,
-                            valeur: formatMontant(immo.valeurNette, devise),
-                            onModifier:
-                                () => _ouvrirImmobilisation(
-                                  context,
-                                  immobilisation: immo,
-                                  onEnregistre: _refresh,
-                                ),
-                            onSupprimer: () => _supprimer(immo),
-                          ),
+                      const SizedBox(height: 10),
+                      if (affichees.isEmpty) ...[
+                        _rienRegistre(),
+                        const _ResponsableRegistre(),
+                      ] else
+                        _groupeRegistre([
+                          for (final (i, immo) in affichees.indexed)
+                            _LigneRegistre(
+                              separateur: i < affichees.length - 1,
+                              titre: immo.libelle,
+                              sousTitre:
+                                  immo.amortissementCumule > 0
+                                      ? '${immo.dateAffichee}, amorti'
+                                      : immo.dateAffichee,
+                              valeur: formatMontant(immo.valeurNette, devise),
+                              onModifier:
+                                  () => _ouvrirImmobilisation(
+                                    context,
+                                    immobilisation: immo,
+                                    onEnregistre: _refresh,
+                                  ),
+                              onSupprimer: () => _supprimer(immo),
+                            ),
+                        ]),
+                      const _ResponsableRegistre(),
                     ],
                   ),
                 );
@@ -748,12 +833,17 @@ class _OngletDettesState extends State<_OngletDettes> {
                 }
                 final toutes = snapshot.data ?? [];
                 if (toutes.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.credit_card_outlined,
-                    message: 'Aucune dette enregistrée',
-                    actionLabel: 'Nouvelle dette',
-                    onAction:
-                        () => _ouvrirDette(context, onEnregistre: _refresh),
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
+                    children: [
+                      _rienRegistre(
+                        message: 'Aucune dette enregistrée',
+                        actionLabel: 'Nouvelle dette',
+                        onAction:
+                            () => _ouvrirDette(context, onEnregistre: _refresh),
+                      ),
+                      const _ResponsableRegistre(),
+                    ],
                   );
                 }
                 final enCours = toutes.where((d) => !d.estSoldee).length;
@@ -780,7 +870,7 @@ class _OngletDettesState extends State<_OngletDettes> {
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
                     children: [
                       _PucesRegistre(
                         valeur: _filtre,
@@ -791,30 +881,35 @@ class _OngletDettesState extends State<_OngletDettes> {
                           ('soldees', 'Soldées', toutes.length - enCours),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _ChiffresRegistre(
                         nombre: affichees.length,
                         totalLibelle: 'Total en cours',
                         total: formatMontant(total, devise),
                       ),
-                      const SizedBox(height: 12),
-                      if (affichees.isEmpty)
-                        _rienRegistre()
-                      else
-                        for (final d in affichees)
-                          _LigneRegistre(
-                            titre: d.libelle,
-                            sousTitre:
-                                '${d.echeanceAffichee}, ${d.statutLibelle}',
-                            valeur: formatMontant(d.montant, devise),
-                            onModifier:
-                                () => _ouvrirDette(
-                                  context,
-                                  dette: d,
-                                  onEnregistre: _refresh,
-                                ),
-                            onSupprimer: () => _supprimer(d),
-                          ),
+                      const SizedBox(height: 10),
+                      if (affichees.isEmpty) ...[
+                        _rienRegistre(),
+                        const _ResponsableRegistre(),
+                      ] else
+                        _groupeRegistre([
+                          for (final (i, d) in affichees.indexed)
+                            _LigneRegistre(
+                              separateur: i < affichees.length - 1,
+                              titre: d.libelle,
+                              sousTitre:
+                                  '${d.echeanceAffichee}, ${d.statutLibelle}',
+                              valeur: formatMontant(d.montant, devise),
+                              onModifier:
+                                  () => _ouvrirDette(
+                                    context,
+                                    dette: d,
+                                    onEnregistre: _refresh,
+                                  ),
+                              onSupprimer: () => _supprimer(d),
+                            ),
+                        ]),
+                      const _ResponsableRegistre(),
                     ],
                   ),
                 );
@@ -988,12 +1083,18 @@ class _OngletCreancesState extends State<_OngletCreances> {
                 }
                 final toutes = snapshot.data ?? [];
                 if (toutes.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    message: 'Aucune créance enregistrée',
-                    actionLabel: 'Nouvelle créance',
-                    onAction:
-                        () => _ouvrirCreance(context, onEnregistre: _refresh),
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
+                    children: [
+                      _rienRegistre(
+                        message: 'Aucune créance enregistrée',
+                        actionLabel: 'Nouvelle créance',
+                        onAction:
+                            () =>
+                                _ouvrirCreance(context, onEnregistre: _refresh),
+                      ),
+                      const _ResponsableRegistre(),
+                    ],
                   );
                 }
                 final enCours = toutes.where((d) => !d.estSoldee).length;
@@ -1020,7 +1121,7 @@ class _OngletCreancesState extends State<_OngletCreances> {
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
                     children: [
                       _PucesRegistre(
                         valeur: _filtre,
@@ -1031,30 +1132,35 @@ class _OngletCreancesState extends State<_OngletCreances> {
                           ('soldees', 'Soldées', toutes.length - enCours),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _ChiffresRegistre(
                         nombre: affichees.length,
                         totalLibelle: 'Total en cours',
                         total: formatMontant(total, devise),
                       ),
-                      const SizedBox(height: 12),
-                      if (affichees.isEmpty)
-                        _rienRegistre()
-                      else
-                        for (final d in affichees)
-                          _LigneRegistre(
-                            titre: d.libelle,
-                            sousTitre:
-                                '${d.echeanceAffichee}, ${d.statutLibelle}',
-                            valeur: formatMontant(d.montant, devise),
-                            onModifier:
-                                () => _ouvrirCreance(
-                                  context,
-                                  creance: d,
-                                  onEnregistre: _refresh,
-                                ),
-                            onSupprimer: () => _supprimer(d),
-                          ),
+                      const SizedBox(height: 10),
+                      if (affichees.isEmpty) ...[
+                        _rienRegistre(),
+                        const _ResponsableRegistre(),
+                      ] else
+                        _groupeRegistre([
+                          for (final (i, d) in affichees.indexed)
+                            _LigneRegistre(
+                              separateur: i < affichees.length - 1,
+                              titre: d.libelle,
+                              sousTitre:
+                                  '${d.echeanceAffichee}, ${d.statutLibelle}',
+                              valeur: formatMontant(d.montant, devise),
+                              onModifier:
+                                  () => _ouvrirCreance(
+                                    context,
+                                    creance: d,
+                                    onEnregistre: _refresh,
+                                  ),
+                              onSupprimer: () => _supprimer(d),
+                            ),
+                        ]),
+                      const _ResponsableRegistre(),
                     ],
                   ),
                 );
@@ -1216,13 +1322,20 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
                 }
                 final toutes = snapshot.data ?? [];
                 if (toutes.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.note_alt_outlined,
-                    message: 'Aucune note annexe rédigée',
-                    actionLabel: 'Nouvelle note annexe',
-                    onAction:
-                        () =>
-                            _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
+                    children: [
+                      _rienRegistre(
+                        message: 'Aucune note annexe rédigée',
+                        actionLabel: 'Nouvelle note annexe',
+                        onAction:
+                            () => _ouvrirNoteAnnexe(
+                              context,
+                              onEnregistre: _refresh,
+                            ),
+                      ),
+                      const _ResponsableRegistre(),
+                    ],
                   );
                 }
                 final exercices =
@@ -1242,7 +1355,7 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
                     children: [
                       _PucesRegistre(
                         valeur: _filtre,
@@ -1257,29 +1370,34 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _ChiffresRegistre(
                         nombre: affichees.length,
                         totalLibelle: 'Exercices',
                         total: '${exercices.length}',
                       ),
-                      const SizedBox(height: 12),
-                      if (affichees.isEmpty)
-                        _rienRegistre()
-                      else
-                        for (final note in affichees)
-                          _LigneRegistre(
-                            titre: note.titre,
-                            sousTitre: note.contenu,
-                            valeur: '${note.exercice}',
-                            onModifier:
-                                () => _ouvrirNoteAnnexe(
-                                  context,
-                                  note: note,
-                                  onEnregistre: _refresh,
-                                ),
-                            onSupprimer: () => _supprimer(note),
-                          ),
+                      const SizedBox(height: 10),
+                      if (affichees.isEmpty) ...[
+                        _rienRegistre(),
+                        const _ResponsableRegistre(),
+                      ] else
+                        _groupeRegistre([
+                          for (final (i, note) in affichees.indexed)
+                            _LigneRegistre(
+                              separateur: i < affichees.length - 1,
+                              titre: note.titre,
+                              sousTitre: note.contenu,
+                              valeur: '${note.exercice}',
+                              onModifier:
+                                  () => _ouvrirNoteAnnexe(
+                                    context,
+                                    note: note,
+                                    onEnregistre: _refresh,
+                                  ),
+                              onSupprimer: () => _supprimer(note),
+                            ),
+                        ]),
+                      const _ResponsableRegistre(),
                     ],
                   ),
                 );

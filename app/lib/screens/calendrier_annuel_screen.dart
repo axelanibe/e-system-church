@@ -200,7 +200,6 @@ class _State extends State<CalendrierAnnuelScreen> {
             );
           }
           final tous = snap.data ?? const <_Evenement>[];
-          final maintenant = DateTime.now();
           final visibles =
               tous.where((e) {
                 if (_mois != null && e.date.month != _mois) return false;
@@ -231,28 +230,16 @@ class _State extends State<CalendrierAnnuelScreen> {
             color: PaletteEsc.bleu,
             onRefresh: () async => _recharger(),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
               children: [
-                _ChiffresC([
-                  (
-                    '${tous.where((e) => e.date.month == maintenant.month && e.date.year == maintenant.year).length}',
-                    'Ce mois',
-                  ),
-                  ('${tous.where((e) => e.type == 'Culte').length}', 'Cultes'),
-                  (
-                    '${tous.where((e) => e.type == 'Activité').length}',
-                    'Activités',
-                  ),
-                ]),
-                const SizedBox(height: 12),
                 RechercheMaquette(
                   controller: _recherche,
                   hint: 'Rechercher',
                   libelleAccessible: 'Rechercher un événement',
                   onChanged: (v) => setState(() => _requete = v.trim()),
                 ),
-                const SizedBox(height: 12),
-                PaireFiltresDeroulantsMaquette<int?, String?>(
+                const SizedBox(height: 8),
+                TrioFiltresDeroulantsMaquette<int?, String?, int?>(
                   premier: DescripteurFiltreMaquette<int?>(
                     libelle: 'Mois',
                     hintRecherche: 'Rechercher un mois',
@@ -289,10 +276,7 @@ class _State extends State<CalendrierAnnuelScreen> {
                     ],
                     onChanged: (v) => setState(() => _type = v),
                   ),
-                ),
-                const SizedBox(height: 8),
-                FiltreDeroulantMaquette<int?>(
-                  descripteur: DescripteurFiltreMaquette<int?>(
+                  troisieme: DescripteurFiltreMaquette<int?>(
                     libelle: 'Année',
                     hintRecherche: 'Rechercher une année',
                     valeur: _annee,
@@ -311,9 +295,9 @@ class _State extends State<CalendrierAnnuelScreen> {
                     onChanged: (v) => setState(() => _annee = v),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 if (visibles.isEmpty)
-                  const EtatVideMaquette(message: 'Aucun événement.')
+                  const EtatVideMaquette(compact: true, message: 'Aucun événement.')
                 else
                   ListeMaquette(
                     enfants: [
@@ -324,7 +308,7 @@ class _State extends State<CalendrierAnnuelScreen> {
                             visibles[i].date.year !=
                                 visibles[i - 1].date.year)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                             child: Text(
                               '${_moisNoms[visibles[i].date.month - 1]} '
                               '${visibles[i].date.year}',
@@ -374,68 +358,6 @@ class _State extends State<CalendrierAnnuelScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
-/// chiffre d'abord, libellé court dessous. Aide locale, aucun
-/// composant partagé créé sans accord.
-class _ChiffresC extends StatelessWidget {
-  const _ChiffresC(this.entrees);
-
-  final List<(String, String)> entrees;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < entrees.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                color: PaletteEsc.blanc,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$1,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$2,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

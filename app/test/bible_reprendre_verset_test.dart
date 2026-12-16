@@ -341,7 +341,7 @@ void main() {
         api,
         date: DateTime(2026, 1, 10),
       );
-      expect(verset.reference, 'Psaumes 23:1');
+      expect(verset.reference, 'Psaume 23:1');
       expect(verset.texte, contains('L’Éternel est mon berger'));
     });
   });
@@ -372,22 +372,27 @@ void main() {
     });
   });
 
-  group('Écran Bible : Reprendre ma lecture', () {
+  group('Écran Bible : reprise sans en-tête', () {
     testWidgets('sans position : pas de carte Reprendre', (tester) async {
       await _pomperBible(tester);
       expect(find.text('Reprendre ma lecture'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('avec position : carte, progression, reprise', (tester) async {
+    testWidgets('avec position : chapitre repris seul, aucune carte', (
+      tester,
+    ) async {
       stockage.valeurs['lecture_bible'] = 'GEN|3|lsg1910';
       final prefs = PreferencesLocales();
       await prefs.init();
       await _pomperBible(tester, preferences: prefs);
-      expect(find.text('Reprendre ma lecture'), findsOneWidget);
-      expect(find.text('Genèse — Chapitre 3 sur 50'), findsOneWidget);
-      await tester.tap(find.text('Reprendre'));
-      await _attendre(tester);
+      // En-tête retiré, la position mémorisée s'ouvre seule.
+      expect(find.text('Reprendre ma lecture'), findsNothing);
+      expect(find.textContaining('Chapitre 3 sur 50'), findsNothing);
+      expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
+      expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-recherche')), findsOneWidget);
+      expect(find.byKey(const Key('audio-flottant-bible')), findsOneWidget);
       expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(_verset('Verset EXEMPLE GEN 3:1.'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -449,11 +454,10 @@ void main() {
       // canon embarqué, pas du faux API. Référence chapitre:verset
       // suivie de « , Louis Segond 1910 ».
       expect(
-        find.textContaining(
-          '${ref.chapitre}:${ref.verset}, Louis Segond 1910',
-        ),
+        find.textContaining('${ref.chapitre}:${ref.verset}'),
         findsOneWidget,
       );
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });

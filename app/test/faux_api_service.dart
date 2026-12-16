@@ -355,10 +355,9 @@ class FauxApiService implements ApiService {
   }
 
   AuthResult _buildAuth(AppUser user, Church church, String role) {
-    final memberships =
-        _eglises.isEmpty
-            ? [Membership(church: _withRole(church, role), role: role)]
-            : _eglises;
+    final memberships = _eglises.isEmpty
+        ? [Membership(church: _withRole(church, role), role: role)]
+        : _eglises;
     return AuthResult(
       token: 'demo-token-${user.id}',
       user: user,
@@ -384,10 +383,9 @@ class FauxApiService implements ApiService {
   }
 
   Member? _findMemberByMatricule(String matricule, {String? churchId}) {
-    final lists =
-        churchId == null
-            ? _data.membersByChurch.values
-            : [_data.membersOf(churchId)];
+    final lists = churchId == null
+        ? _data.membersByChurch.values
+        : [_data.membersOf(churchId)];
     for (final list in lists) {
       for (final m in list) {
         if (m.matricule == matricule) return m;
@@ -396,15 +394,16 @@ class FauxApiService implements ApiService {
     return null;
   }
 
-  List<Contribution> _confirmedOf(String churchId) =>
-      _data
-          .contributionsOf(churchId)
-          .where((c) => c.status == 'confirme')
-          .toList();
+  List<Contribution> _confirmedOf(String churchId) => _data
+      .contributionsOf(churchId)
+      .where((c) => c.status == 'confirme')
+      .toList();
 
   RapportChiffres _chiffres(String churchId) {
-    final membres =
-        _data.membersOf(churchId).where((m) => m.status != 'inactif').length;
+    final membres = _data
+        .membersOf(churchId)
+        .where((m) => m.status != 'inactif')
+        .length;
     final contributions = _confirmedOf(churchId);
     return RapportChiffres(
       membresActifs: membres,
@@ -852,10 +851,9 @@ class FauxApiService implements ApiService {
     final eglise = _data.plateau;
     // Comme le serveur : seul le code fidèle enregistré est accepté.
     final codeSaisi = (codeEglise ?? '').trim().toUpperCase();
-    final invitation =
-        invitationCode == null
-            ? null
-            : _invitationsGroupe[invitationCode.trim().toUpperCase()];
+    final invitation = invitationCode == null
+        ? null
+        : _invitationsGroupe[invitationCode.trim().toUpperCase()];
     if (invitationCode != null && invitation == null) {
       throw const ApiException('Invitation introuvable.');
     }
@@ -976,14 +974,12 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final actuel = _user!;
-    final nouvelEmail =
-        email == null
-            ? actuel.email
-            : (email.trim().isEmpty ? null : email.trim().toLowerCase());
-    final nouveauPhone =
-        phone == null
-            ? actuel.phone
-            : (phone.trim().isEmpty ? null : phone.trim());
+    final nouvelEmail = email == null
+        ? actuel.email
+        : (email.trim().isEmpty ? null : email.trim().toLowerCase());
+    final nouveauPhone = phone == null
+        ? actuel.phone
+        : (phone.trim().isEmpty ? null : phone.trim());
     if (nouvelEmail == null && nouveauPhone == null) {
       throw const ApiException(
         'Gardez au moins un e-mail ou un téléphone pour vous connecter.',
@@ -1049,6 +1045,9 @@ class FauxApiService implements ApiService {
 
   @override
   Future<List<NotificationFidele>> getMesNotifications() async => const [];
+
+  @override
+  Future<void> marquerNotificationLue(String id) async {}
 
   @override
   Future<void> marquerAnnonceLue(String id) async {}
@@ -1245,10 +1244,9 @@ class FauxApiService implements ApiService {
       ],
       monMemberId: moi,
       dureeType: dureeType,
-      dateFin:
-          dureeType == 'temporaire' && dureeMois != null
-              ? DateTime.now().add(Duration(days: dureeMois * 30))
-              : null,
+      dateFin: dureeType == 'temporaire' && dureeMois != null
+          ? DateTime.now().add(Duration(days: dureeMois * 30))
+          : null,
     );
     _conversationsMessagerie.add(conversation);
     _messagesMessagerie[conversation.id] = [];
@@ -1298,10 +1296,9 @@ class FauxApiService implements ApiService {
         }
       }
     }
-    final moi =
-        _data.membersOf(_churchId).isEmpty
-            ? 'demo-m-001'
-            : _data.membersOf(_churchId).first.id;
+    final moi = _data.membersOf(_churchId).isEmpty
+        ? 'demo-m-001'
+        : _data.membersOf(_churchId).first.id;
     final message = MessageMessagerie(
       id: 'demo-msg-${DateTime.now().millisecondsSinceEpoch}',
       conversationId: conversationId,
@@ -1332,10 +1329,9 @@ class FauxApiService implements ApiService {
   final List<Signalement> _signalements = [];
   final List<RecoursMessagerie> _recours = [];
 
-  String _moiMembreId() =>
-      _data.membersOf(_churchId).isEmpty
-          ? 'demo-m-001'
-          : _data.membersOf(_churchId).first.id;
+  String _moiMembreId() => _data.membersOf(_churchId).isEmpty
+      ? 'demo-m-001'
+      : _data.membersOf(_churchId).first.id;
 
   MessageMessagerie _messageDemo(String conversationId, String messageId) {
     final messages = _messagesMessagerie[conversationId];
@@ -1447,8 +1443,9 @@ class FauxApiService implements ApiService {
         'created_at': cible.createdAt?.toIso8601String(),
       };
     } else if (targetType == 'conversation') {
-      final conversation =
-          _conversationsMessagerie.where((c) => c.id == targetId).firstOrNull;
+      final conversation = _conversationsMessagerie
+          .where((c) => c.id == targetId)
+          .firstOrNull;
       if (conversation == null) {
         throw const ApiException('Conversation introuvable (démo).', 404);
       }
@@ -1461,8 +1458,9 @@ class FauxApiService implements ApiService {
     } else {
       throw const ApiException('Cible inconnue (démo).');
     }
-    final route =
-        motif == 'child_safety' ? 'child_safety_referent' : destinataire;
+    final route = motif == 'child_safety'
+        ? 'child_safety_referent'
+        : destinataire;
     final signalement = Signalement(
       id: 'demo-report-${DateTime.now().millisecondsSinceEpoch}',
       targetType: targetType,
@@ -1680,8 +1678,9 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final signalement = await getSignalement(signalementId);
-    final sanctions =
-        signalement.actions.where((a) => a.action != 'rejeter').toList();
+    final sanctions = signalement.actions
+        .where((a) => a.action != 'rejeter')
+        .toList();
     if (sanctions.isEmpty) {
       throw const ApiException('Aucune sanction à contester (démo).', 409);
     }
@@ -1781,8 +1780,9 @@ class FauxApiService implements ApiService {
         rapporteurNom: signalement.rapporteurNom,
         escalade: signalement.escalade,
         actions: signalement.actions,
-        recours:
-            signalement.recours.map((r) => r.id == id ? traite : r).toList(),
+        recours: signalement.recours
+            .map((r) => r.id == id ? traite : r)
+            .toList(),
       ),
     );
     return traite;
@@ -1854,14 +1854,13 @@ class FauxApiService implements ApiService {
         'Texte trop long : 2000 caractères au plus (démo).',
       );
     }
-    final typeMedia =
-        mediaOctets == null
-            ? 'texte'
-            : (mediaMime ?? '').startsWith('image/')
-            ? 'photo'
-            : (mediaMime ?? '').startsWith('video/')
-            ? 'video'
-            : 'audio';
+    final typeMedia = mediaOctets == null
+        ? 'texte'
+        : (mediaMime ?? '').startsWith('image/')
+        ? 'photo'
+        : (mediaMime ?? '').startsWith('video/')
+        ? 'video'
+        : 'audio';
     final temoignage = Temoignage(
       id: 'demo-tem-${DateTime.now().millisecondsSinceEpoch}',
       auteurNom: 'Membre EXEMPLE',
@@ -2248,29 +2247,26 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
-    final promo =
-        _codesPromo
-            .where(
-              (p) =>
-                  p['code'] == code.trim().toUpperCase() &&
-                  p['actif'] == true &&
-                  (p['date_fin'] as String).compareTo(
-                        DateTime.now().toIso8601String().substring(0, 10),
-                      ) >=
-                      0 &&
-                  (p['utilisations_max'] == null ||
-                      (p['utilisations'] as int) <
-                          (p['utilisations_max'] as int)),
-            )
-            .firstOrNull;
+    final promo = _codesPromo
+        .where(
+          (p) =>
+              p['code'] == code.trim().toUpperCase() &&
+              p['actif'] == true &&
+              (p['date_fin'] as String).compareTo(
+                    DateTime.now().toIso8601String().substring(0, 10),
+                  ) >=
+                  0 &&
+              (p['utilisations_max'] == null ||
+                  (p['utilisations'] as int) < (p['utilisations_max'] as int)),
+        )
+        .firstOrNull;
     if (promo == null) throw const ApiException('Code promo invalide.');
     const tarifs = {1: 200000, 3: 540000, 10: 1600000};
     final avant = tarifs[dureeAnnees] ?? 200000;
     final valeur = promo['valeur'] as int;
-    final apres =
-        promo['type_reduction'] == 'pourcentage'
-            ? (avant * (1 - valeur / 100)).round()
-            : (avant - valeur).clamp(0, avant);
+    final apres = promo['type_reduction'] == 'pourcentage'
+        ? (avant * (1 - valeur / 100)).round()
+        : (avant - valeur).clamp(0, avant);
     return ValidationCodePromo(
       valide: true,
       code: promo['code'] as String,
@@ -2363,10 +2359,9 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
-    final liste =
-        _rapportsCulteActivite
-            .where((r) => type == null || r.type == type)
-            .toList();
+    final liste = _rapportsCulteActivite
+        .where((r) => type == null || r.type == type)
+        .toList();
     liste.sort(
       (a, b) => (b.createdAt ?? DateTime(1970)).compareTo(
         a.createdAt ?? DateTime(1970),
@@ -2404,8 +2399,9 @@ class FauxApiService implements ApiService {
         );
       }
     } else if (type == 'activite' && activiteId != null) {
-      final activite =
-          _data.activites.where((a) => a.id == activiteId).firstOrNull;
+      final activite = _data.activites
+          .where((a) => a.id == activiteId)
+          .firstOrNull;
       if (activite != null) {
         evenement = EvenementRapport(
           id: activite.id,
@@ -2548,34 +2544,29 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final membre = _findMember('demo-m-001');
-    final affectations =
-        membre == null
-            ? const <MembreCellule>[]
-            : _membreCellules.where((a) => a.memberId == membre.id).toList();
+    final affectations = membre == null
+        ? const <MembreCellule>[]
+        : _membreCellules.where((a) => a.memberId == membre.id).toList();
     Cellule? cellule;
     if (affectations.isNotEmpty) {
-      cellule =
-          _visible(
-            _data.cellules,
-            (e) => e.id,
-          ).where((c) => c.id == affectations.first.celluleId).firstOrNull;
+      cellule = _visible(
+        _data.cellules,
+        (e) => e.id,
+      ).where((c) => c.id == affectations.first.celluleId).firstOrNull;
     }
-    cellule ??=
-        _visible(_data.cellules, (e) => e.id)
-            .where(
-              (c) =>
-                  membre?.cellGroup != null &&
-                  (c.nom == membre!.cellGroup ||
-                      c.quartier == membre.cellGroup),
-            )
-            .firstOrNull;
+    cellule ??= _visible(_data.cellules, (e) => e.id)
+        .where(
+          (c) =>
+              membre?.cellGroup != null &&
+              (c.nom == membre!.cellGroup || c.quartier == membre.cellGroup),
+        )
+        .firstOrNull;
     if (cellule == null) {
       return MaCellule(cellGroup: membre?.cellGroup);
     }
-    final responsable =
-        cellule.responsableMemberId == null
-            ? null
-            : _findMember(cellule.responsableMemberId!)?.fullName;
+    final responsable = cellule.responsableMemberId == null
+        ? null
+        : _findMember(cellule.responsableMemberId!)?.fullName;
     return MaCellule(
       cellule: cellule,
       responsableNom: responsable,
@@ -2587,13 +2578,14 @@ class FauxApiService implements ApiService {
   // -- Églises et arborescence ----------------------------------------------
 
   ChurchNode _nodeOf(Church eglise) {
-    final enfants =
-        _data.churches
-            .where((e) => e.parentChurchId == eglise.id)
-            .map(_nodeOf)
-            .toList();
-    final membresActifs =
-        _data.membersOf(eglise.id).where((m) => m.status != 'inactif').length;
+    final enfants = _data.churches
+        .where((e) => e.parentChurchId == eglise.id)
+        .map(_nodeOf)
+        .toList();
+    final membresActifs = _data
+        .membersOf(eglise.id)
+        .where((m) => m.status != 'inactif')
+        .length;
     return ChurchNode(
       id: eglise.id,
       code: eglise.code,
@@ -2731,10 +2723,9 @@ class FauxApiService implements ApiService {
       );
     }
     final code = (codeTutelle ?? parentCode ?? '').trim().toUpperCase();
-    final parent =
-        parentChurchId != null
-            ? _data.churches.where((c) => c.id == parentChurchId).firstOrNull
-            : _data.churchByCode(code);
+    final parent = parentChurchId != null
+        ? _data.churches.where((c) => c.id == parentChurchId).firstOrNull
+        : _data.churchByCode(code);
     if (parent == null) {
       throw const ApiException('Code d’église introuvable (démo).');
     }
@@ -2987,22 +2978,18 @@ class FauxApiService implements ApiService {
     return TransfertsResult(
       aTraiter: list.where((t) => t.aTraiterPour(_churchId)).toList(),
       emises: list.where((t) => t.estDepartDe(_churchId)).toList(),
-      recues:
-          list
-              .where(
-                (t) =>
-                    t.egliseArriveeId == _churchId && !t.estDepartDe(_churchId),
-              )
-              .toList(),
-      historique:
-          list
-              .where(
-                (t) =>
-                    t.status != 'en_attente' &&
-                    (t.estDepartDe(_churchId) ||
-                        t.egliseArriveeId == _churchId),
-              )
-              .toList(),
+      recues: list
+          .where(
+            (t) => t.egliseArriveeId == _churchId && !t.estDepartDe(_churchId),
+          )
+          .toList(),
+      historique: list
+          .where(
+            (t) =>
+                t.status != 'en_attente' &&
+                (t.estDepartDe(_churchId) || t.egliseArriveeId == _churchId),
+          )
+          .toList(),
     );
   }
 
@@ -3260,14 +3247,13 @@ class FauxApiService implements ApiService {
     var list = _data.membersOf(_churchId);
     if (q != null && q.trim().isNotEmpty) {
       final needle = q.trim().toLowerCase();
-      list =
-          list
-              .where(
-                (m) =>
-                    m.fullName.toLowerCase().contains(needle) ||
-                    m.matricule.toLowerCase().contains(needle),
-              )
-              .toList();
+      list = list
+          .where(
+            (m) =>
+                m.fullName.toLowerCase().contains(needle) ||
+                m.matricule.toLowerCase().contains(needle),
+          )
+          .toList();
     }
     if (department != null && department.isNotEmpty) {
       list = list.where((m) => m.department == department).toList();
@@ -3276,29 +3262,26 @@ class FauxApiService implements ApiService {
       list = list.where((m) => m.status == status).toList();
     }
     // Filtre par date de création (« AAAA-MM-JJ »), comme le serveur.
-    String? dateSeule(DateTime? d) =>
-        d == null
-            ? null
-            : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String? dateSeule(DateTime? d) => d == null
+        ? null
+        : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     if (createdFrom != null) {
-      list =
-          list
-              .where(
-                (m) =>
-                    dateSeule(m.createdAt) != null &&
-                    dateSeule(m.createdAt)!.compareTo(createdFrom) >= 0,
-              )
-              .toList();
+      list = list
+          .where(
+            (m) =>
+                dateSeule(m.createdAt) != null &&
+                dateSeule(m.createdAt)!.compareTo(createdFrom) >= 0,
+          )
+          .toList();
     }
     if (createdTo != null) {
-      list =
-          list
-              .where(
-                (m) =>
-                    dateSeule(m.createdAt) != null &&
-                    dateSeule(m.createdAt)!.compareTo(createdTo) <= 0,
-              )
-              .toList();
+      list = list
+          .where(
+            (m) =>
+                dateSeule(m.createdAt) != null &&
+                dateSeule(m.createdAt)!.compareTo(createdTo) <= 0,
+          )
+          .toList();
     }
     final total = list.length;
     final debut = (offset ?? 0).clamp(0, total);
@@ -3485,29 +3468,28 @@ class FauxApiService implements ApiService {
     final evenements = {for (final e in _data.evenements) e.id: e};
     final items =
         _data.presences.where((p) => p.memberId == memberId).map((p) {
-            final culte = p.culteId == null ? null : cultes[p.culteId];
-            final evenement = p.eventId == null ? null : evenements[p.eventId];
-            final dateEvenement =
-                culte?.date ??
-                (evenement == null
-                    ? null
-                    : DateTime.tryParse(evenement.dateDebut)) ??
-                p.pointeAt;
-            return FrequentationItem(
-              id: p.id,
-              statut: p.statut,
-              mode: p.mode,
-              pointeAt: p.pointeAt,
-              titre: culte?.titre ?? evenement?.titre,
-              dateEvenement: dateEvenement,
-              type: p.culteId != null ? 'culte' : 'evenement',
-            );
-          }).toList()
-          ..sort(
-            (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
-              a.dateEvenement ?? DateTime(1900),
-            ),
+          final culte = p.culteId == null ? null : cultes[p.culteId];
+          final evenement = p.eventId == null ? null : evenements[p.eventId];
+          final dateEvenement =
+              culte?.date ??
+              (evenement == null
+                  ? null
+                  : DateTime.tryParse(evenement.dateDebut)) ??
+              p.pointeAt;
+          return FrequentationItem(
+            id: p.id,
+            statut: p.statut,
+            mode: p.mode,
+            pointeAt: p.pointeAt,
+            titre: culte?.titre ?? evenement?.titre,
+            dateEvenement: dateEvenement,
+            type: p.culteId != null ? 'culte' : 'evenement',
           );
+        }).toList()..sort(
+          (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
+            a.dateEvenement ?? DateTime(1900),
+          ),
+        );
     return Frequentation(
       total: items.length,
       presents: items.where((i) => i.statut == 'present').length,
@@ -3636,12 +3618,11 @@ class FauxApiService implements ApiService {
     _tag(entree.id);
     // Statut riche -> statut simple, comme le serveur : suspendu, parti et
     // ancien deviennent « inactif », le détail reste dans statutRiche.
-    final nouveauStatut =
-        statut == 'nouveau_converti'
-            ? 'nouveau_converti'
-            : (statut == 'suspendu' || statut == 'parti' || statut == 'ancien')
-            ? 'inactif'
-            : 'actif';
+    final nouveauStatut = statut == 'nouveau_converti'
+        ? 'nouveau_converti'
+        : (statut == 'suspendu' || statut == 'parti' || statut == 'ancien')
+        ? 'inactif'
+        : 'actif';
     final maj = Member(
       id: membre.id,
       matricule: membre.matricule,
@@ -3799,10 +3780,9 @@ class FauxApiService implements ApiService {
       id: ancien.id,
       nom: nom,
       description: ancien.description,
-      responsableMemberId:
-          effacerResponsable
-              ? null
-              : responsableMemberId ?? ancien.responsableMemberId,
+      responsableMemberId: effacerResponsable
+          ? null
+          : responsableMemberId ?? ancien.responsableMemberId,
       createdAt: ancien.createdAt,
     );
     _data.departements[index] = maj;
@@ -3932,10 +3912,9 @@ class FauxApiService implements ApiService {
       id: ancien.id,
       nom: nom,
       quartier: ancien.quartier,
-      responsableMemberId:
-          effacerResponsable
-              ? null
-              : responsableMemberId ?? ancien.responsableMemberId,
+      responsableMemberId: effacerResponsable
+          ? null
+          : responsableMemberId ?? ancien.responsableMemberId,
       jourReunion: ancien.jourReunion,
       heureReunion: ancien.heureReunion,
       createdAt: ancien.createdAt,
@@ -4055,95 +4034,90 @@ class FauxApiService implements ApiService {
     final membre = _findMember(memberId);
     if (membre == null) throw const ApiException('Membre introuvable (démo).');
     final statuts = _data.statuts.where((s) => s.memberId == memberId).toList();
-    final bapteme =
-        _data.baptemes.where((b) => b.memberId == memberId).firstOrNull;
+    final bapteme = _data.baptemes
+        .where((b) => b.memberId == memberId)
+        .firstOrNull;
     return {
       'membre': _memberJson(membre),
-      'historique_statuts':
-          statuts
-              .map(
-                (s) => {
-                  'id': s.id,
-                  'member_id': s.memberId,
-                  'statut': s.statut,
-                  'ancien_statut': s.ancienStatut,
-                  'motif': s.motif,
-                  'created_at': s.createdAt?.toIso8601String(),
-                },
-              )
-              .toList(),
-      'bapteme':
-          bapteme == null
-              ? null
-              : {
-                'id': bapteme.id,
-                'member_id': bapteme.memberId,
-                'date_bapteme': bapteme.dateBapteme,
-                'lieu': bapteme.lieu,
-                'pasteur': bapteme.pasteur,
-                'certificat_numero': bapteme.certificatNumero,
-                'created_at': bapteme.createdAt?.toIso8601String(),
-              },
-      'departements':
-          _data.departements
-              .where(
-                (d) => _membreDepartements.any(
-                  (a) => a.memberId == memberId && a.departementId == d.id,
-                ),
-              )
-              .map(
-                (d) => {
-                  'id': d.id,
-                  'nom': d.nom,
-                  'description': d.description,
-                  'responsable_member_id': d.responsableMemberId,
-                },
-              )
-              .toList(),
-      'cellules':
-          _data.cellules
-              .where(
-                (c) => _membreCellules.any(
-                  (a) => a.memberId == memberId && a.celluleId == c.id,
-                ),
-              )
-              .map(
-                (c) => {
-                  'id': c.id,
-                  'nom': c.nom,
-                  'quartier': c.quartier,
-                  'responsable_member_id': c.responsableMemberId,
-                  'jour_reunion': c.jourReunion,
-                  'heure_reunion': c.heureReunion,
-                },
-              )
-              .toList(),
-      'enfants':
-          _data.liens
-              .where((l) => l.parentMemberId == memberId)
-              .map(
-                (l) => {
-                  'id': l.id,
-                  'parent_member_id': l.parentMemberId,
-                  'enfant_member_id': l.enfantMemberId,
-                  'lien': l.lien,
-                  'statut': l.statut,
-                },
-              )
-              .toList(),
-      'parents':
-          _data.liens
-              .where((l) => l.enfantMemberId == memberId)
-              .map(
-                (l) => {
-                  'id': l.id,
-                  'parent_member_id': l.parentMemberId,
-                  'enfant_member_id': l.enfantMemberId,
-                  'lien': l.lien,
-                  'statut': l.statut,
-                },
-              )
-              .toList(),
+      'historique_statuts': statuts
+          .map(
+            (s) => {
+              'id': s.id,
+              'member_id': s.memberId,
+              'statut': s.statut,
+              'ancien_statut': s.ancienStatut,
+              'motif': s.motif,
+              'created_at': s.createdAt?.toIso8601String(),
+            },
+          )
+          .toList(),
+      'bapteme': bapteme == null
+          ? null
+          : {
+              'id': bapteme.id,
+              'member_id': bapteme.memberId,
+              'date_bapteme': bapteme.dateBapteme,
+              'lieu': bapteme.lieu,
+              'pasteur': bapteme.pasteur,
+              'certificat_numero': bapteme.certificatNumero,
+              'created_at': bapteme.createdAt?.toIso8601String(),
+            },
+      'departements': _data.departements
+          .where(
+            (d) => _membreDepartements.any(
+              (a) => a.memberId == memberId && a.departementId == d.id,
+            ),
+          )
+          .map(
+            (d) => {
+              'id': d.id,
+              'nom': d.nom,
+              'description': d.description,
+              'responsable_member_id': d.responsableMemberId,
+            },
+          )
+          .toList(),
+      'cellules': _data.cellules
+          .where(
+            (c) => _membreCellules.any(
+              (a) => a.memberId == memberId && a.celluleId == c.id,
+            ),
+          )
+          .map(
+            (c) => {
+              'id': c.id,
+              'nom': c.nom,
+              'quartier': c.quartier,
+              'responsable_member_id': c.responsableMemberId,
+              'jour_reunion': c.jourReunion,
+              'heure_reunion': c.heureReunion,
+            },
+          )
+          .toList(),
+      'enfants': _data.liens
+          .where((l) => l.parentMemberId == memberId)
+          .map(
+            (l) => {
+              'id': l.id,
+              'parent_member_id': l.parentMemberId,
+              'enfant_member_id': l.enfantMemberId,
+              'lien': l.lien,
+              'statut': l.statut,
+            },
+          )
+          .toList(),
+      'parents': _data.liens
+          .where((l) => l.enfantMemberId == memberId)
+          .map(
+            (l) => {
+              'id': l.id,
+              'parent_member_id': l.parentMemberId,
+              'enfant_member_id': l.enfantMemberId,
+              'lien': l.lien,
+              'statut': l.statut,
+            },
+          )
+          .toList(),
     };
   }
 
@@ -4315,8 +4289,9 @@ class FauxApiService implements ApiService {
       final cDebut = c.date;
       if (cDebut == null || !cDebut.isBefore(finDt)) continue;
       final cFin = c.dateFin;
-      final chevauche =
-          cFin != null ? cFin.isAfter(debutDt) : !cDebut.isBefore(debutDt);
+      final chevauche = cFin != null
+          ? cFin.isAfter(debutDt)
+          : !cDebut.isBefore(debutDt);
       if (!chevauche) continue;
       conflits.add(
         ConflitCulte(
@@ -4950,29 +4925,26 @@ class FauxApiService implements ApiService {
     // fenêtre, tout l'historique ; avec, seuls les pointages datés
     // dans la fenêtre comptent.
     var list = _data.presences;
-    String? dateSeule(DateTime? d) =>
-        d == null
-            ? null
-            : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String? dateSeule(DateTime? d) => d == null
+        ? null
+        : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     if (from != null) {
-      list =
-          list
-              .where(
-                (p) =>
-                    dateSeule(p.pointeAt) != null &&
-                    dateSeule(p.pointeAt)!.compareTo(from) >= 0,
-              )
-              .toList();
+      list = list
+          .where(
+            (p) =>
+                dateSeule(p.pointeAt) != null &&
+                dateSeule(p.pointeAt)!.compareTo(from) >= 0,
+          )
+          .toList();
     }
     if (to != null) {
-      list =
-          list
-              .where(
-                (p) =>
-                    dateSeule(p.pointeAt) != null &&
-                    dateSeule(p.pointeAt)!.compareTo(to) <= 0,
-              )
-              .toList();
+      list = list
+          .where(
+            (p) =>
+                dateSeule(p.pointeAt) != null &&
+                dateSeule(p.pointeAt)!.compareTo(to) <= 0,
+          )
+          .toList();
     }
     final presents = list.where((p) => p.statut == 'present').length;
     final absents = list.where((p) => p.statut == 'absent').length;
@@ -5233,10 +5205,9 @@ class FauxApiService implements ApiService {
       final finA = finMois > 12 ? anneeDemandee + 1 : anneeDemandee;
       final finM = finMois > 12 ? 1 : finMois;
       final fin = '$finA-${finM.toString().padLeft(2, '0')}-01';
-      final contributionsMois =
-          _confirmedOf(
-            _churchId,
-          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
+      final contributionsMois = _confirmedOf(_churchId)
+          .where((c) => _dansPeriode(c.createdAt, debut, fin))
+          .toList();
       parMois.add({
         'mois': '$anneeDemandee-${m.toString().padLeft(2, '0')}',
         'entrees': contributionsMois
@@ -5245,27 +5216,25 @@ class FauxApiService implements ApiService {
         'depenses': _depensesConfirmees(_churchId, debut: debut, fin: fin),
       });
     }
-    final parPoste =
-        _visible(_data.postes, (p) => p.id)
-            .map(
-              (p) => {
-                'poste': p.nom,
-                'montant': _visible(_data.depenses, (d) => d.id)
-                    .where((d) => d.posteId == p.id)
-                    .fold<int>(0, (s, d) => s + d.montantFcfa),
-              },
-            )
-            .toList();
-    final parBranche =
-        _data.churches
-            .where((e) => e.parentChurchId == _churchId || e.id == _churchId)
-            .map(
-              (e) => {
-                'eglise_nom': e.name,
-                'total_fcfa': _chiffres(e.id).totalFcfa,
-              },
-            )
-            .toList();
+    final parPoste = _visible(_data.postes, (p) => p.id)
+        .map(
+          (p) => {
+            'poste': p.nom,
+            'montant': _visible(_data.depenses, (d) => d.id)
+                .where((d) => d.posteId == p.id)
+                .fold<int>(0, (s, d) => s + d.montantFcfa),
+          },
+        )
+        .toList();
+    final parBranche = _data.churches
+        .where((e) => e.parentChurchId == _churchId || e.id == _churchId)
+        .map(
+          (e) => {
+            'eglise_nom': e.name,
+            'total_fcfa': _chiffres(e.id).totalFcfa,
+          },
+        )
+        .toList();
     return RapportFinancier(
       parMois: parMois,
       parPoste: parPoste,
@@ -5303,8 +5272,10 @@ class FauxApiService implements ApiService {
   Future<Contribution> getReceipt(String id) async {
     await _latence();
     _requireAuth();
-    final contribution =
-        _data.contributionsOf(_churchId).where((c) => c.id == id).firstOrNull;
+    final contribution = _data
+        .contributionsOf(_churchId)
+        .where((c) => c.id == id)
+        .firstOrNull;
     if (contribution == null) {
       throw const ApiException('Reçu introuvable (démo).');
     }
@@ -5619,16 +5590,18 @@ class FauxApiService implements ApiService {
         m += programme.dureeMinutes
       ) {
         final h = m ~/ 60, min = m % 60;
-        final p =
-            pris.where((c) => c.heure == h && c.minute == min).firstOrNull;
+        final p = pris
+            .where((c) => c.heure == h && c.minute == min)
+            .firstOrNull;
         ouverts.add({
           'heure': h,
           'minute': min,
           'duree_minutes': programme.dureeMinutes,
           'member_id': p?.memberId,
           'prenom': p?.prenom ?? '',
-          'rappel_minutes':
-              p?.memberId == 'demo-m-001' ? p?.rappelMinutes : null,
+          'rappel_minutes': p?.memberId == 'demo-m-001'
+              ? p?.rappelMinutes
+              : null,
         });
       }
     }
@@ -5654,19 +5627,18 @@ class FauxApiService implements ApiService {
           0,
         ),
       },
-      'creneaux':
-          programme != null
-              ? ouverts
-              : [
-                for (final c in pris)
-                  {
-                    'heure': c.heure,
-                    'minute': c.minute,
-                    'member_id': c.memberId,
-                    'prenom': c.prenom,
-                    'rappel_minutes': c.rappelMinutes,
-                  },
-              ],
+      'creneaux': programme != null
+          ? ouverts
+          : [
+              for (final c in pris)
+                {
+                  'heure': c.heure,
+                  'minute': c.minute,
+                  'member_id': c.memberId,
+                  'prenom': c.prenom,
+                  'rappel_minutes': c.rappelMinutes,
+                },
+            ],
     });
   }
 
@@ -5736,8 +5708,9 @@ class FauxApiService implements ApiService {
         404,
       );
     }
-    _chainePriereParJour[cle] =
-        pris.where((c) => !(c.heure == heure && c.minute == minute)).toList();
+    _chainePriereParJour[cle] = pris
+        .where((c) => !(c.heure == heure && c.minute == minute))
+        .toList();
   }
 
   @override
@@ -6041,8 +6014,9 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     const ordre = {'urgente': 0, 'haute': 1, 'normale': 2, 'basse': 3};
-    var list =
-        _data.accompagnements.where((a) => a.statut == 'en_cours').toList();
+    var list = _data.accompagnements
+        .where((a) => a.statut == 'en_cours')
+        .toList();
     list = _visible(list, (e) => e.id);
     if (type != 'tous') {
       list = list.where((a) => a.type == type).toList();
@@ -6911,10 +6885,9 @@ class FauxApiService implements ApiService {
     final brut = await rootBundle.loadString(
       'assets/bible/$version/livres.json',
     );
-    final liste =
-        (jsonDecode(brut) as List)
-            .map((e) => LivreBible.fromJson(e as Map<String, dynamic>))
-            .toList();
+    final liste = (jsonDecode(brut) as List)
+        .map((e) => LivreBible.fromJson(e as Map<String, dynamic>))
+        .toList();
     _canonBible[version] = liste;
     return liste;
   }
@@ -6938,8 +6911,9 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> _lexiqueStrong(String langue) async {
     final enCache = _lexiquesStrong[langue];
     if (enCache != null) return enCache;
-    final fichier =
-        langue == 'hebreu' ? 'strong-hébreu.json' : 'strong-grec.json';
+    final fichier = langue == 'hebreu'
+        ? 'strong-hébreu.json'
+        : 'strong-grec.json';
     final brut = await rootBundle.loadString('assets/bible/strong/$fichier');
     final lexique = Map<String, dynamic>.from(
       jsonDecode(brut) as Map<String, dynamic>,
@@ -6958,14 +6932,13 @@ class FauxApiService implements ApiService {
     );
     // Le JSON bundlé est compact (clés « t » / « c ») ; l'API renvoie
     // « titre » / « texte » — on traduit ici.
-    final articles =
-        (jsonDecode(brut) as List).map((e) {
-          final entree = e as Map<String, dynamic>;
-          return ArticleDictionnaire(
-            titre: entree['t'] as String,
-            texte: entree['c'] as String,
-          );
-        }).toList();
+    final articles = (jsonDecode(brut) as List).map((e) {
+      final entree = e as Map<String, dynamic>;
+      return ArticleDictionnaire(
+        titre: entree['t'] as String,
+        texte: entree['c'] as String,
+      );
+    }).toList();
     _dictionnaires[langue] = articles;
     return articles;
   }
@@ -7282,9 +7255,8 @@ class FauxApiService implements ApiService {
   Future<List<LeconEcole>> getLeconsEcole({required String coursId}) async {
     await _latence();
     _requireAuth();
-    final lecons =
-        _data.leconsEcole.where((l) => l.coursId == coursId).toList()
-          ..sort((a, b) => a.ordre.compareTo(b.ordre));
+    final lecons = _data.leconsEcole.where((l) => l.coursId == coursId).toList()
+      ..sort((a, b) => a.ordre.compareTo(b.ordre));
     return List.unmodifiable(_visible(lecons, (e) => e.id));
   }
 
@@ -7458,18 +7430,17 @@ class FauxApiService implements ApiService {
             .where((l) => l.coursId == inscription.coursId)
             .toList()
           ..sort((a, b) => a.ordre.compareTo(b.ordre));
-    final lignes =
-        lecons
-            .map(
-              (l) => ProgressionLecon(
-                id: l.id,
-                ordre: l.ordre,
-                titre: l.titre,
-                referenceBiblique: l.referenceBiblique,
-                termine: terminees.contains(l.id),
-              ),
-            )
-            .toList();
+    final lignes = lecons
+        .map(
+          (l) => ProgressionLecon(
+            id: l.id,
+            ordre: l.ordre,
+            titre: l.titre,
+            referenceBiblique: l.referenceBiblique,
+            termine: terminees.contains(l.id),
+          ),
+        )
+        .toList();
     final total = lignes.length;
     final fait = lignes.where((l) => l.termine).length;
     return ProgressionCours(
@@ -7506,8 +7477,9 @@ class FauxApiService implements ApiService {
       () => [],
     );
     if (!terminees.contains(leconId)) terminees.add(leconId);
-    final total =
-        _data.leconsEcole.where((l) => l.coursId == inscription.coursId).length;
+    final total = _data.leconsEcole
+        .where((l) => l.coursId == inscription.coursId)
+        .length;
     if (total > 0 &&
         terminees.length >= total &&
         inscription.statut != 'termine') {
@@ -7948,46 +7920,42 @@ class FauxApiService implements ApiService {
         )
         .fold<int>(0, (s, c) => s + c.amountFcfa);
     final depenses = _depensesConfirmees(_churchId, debut: debut, fin: fin);
-    final reseau =
-        _data.churches
-            .where((e) => e.parentChurchId == _churchId)
-            .map(
-              (e) => RapportSousEglise(
-                egliseId: e.id,
-                egliseNom: e.name,
-                niveau: 1,
-                membresActifs: _chiffres(e.id).membresActifs,
-                nombreContributions: _chiffres(e.id).nombreContributions,
-                totalFcfa: _chiffres(e.id).totalFcfa,
-              ),
-            )
-            .toList();
+    final reseau = _data.churches
+        .where((e) => e.parentChurchId == _churchId)
+        .map(
+          (e) => RapportSousEglise(
+            egliseId: e.id,
+            egliseNom: e.name,
+            niveau: 1,
+            membresActifs: _chiffres(e.id).membresActifs,
+            nombreContributions: _chiffres(e.id).nombreContributions,
+            totalFcfa: _chiffres(e.id).totalFcfa,
+          ),
+        )
+        .toList();
     return StatsGlobales(
       membresActifs: membres.where((m) => m.status != 'inactif').length,
-      nouveauxConvertis:
-          membres.where((m) => m.status == 'nouveau_converti').length,
-      baptemes:
-          _visible(_data.baptemes, (b) => b.id)
-              .where(
-                (b) =>
-                    b.dateBapteme.compareTo(debut) >= 0 &&
-                    b.dateBapteme.compareTo(fin) < 0,
-              )
-              .length,
-      cultesMois:
-          _visible(_data.cultes, (c) => c.id)
-              .where(
-                (c) => _dansPeriode(DateTime.tryParse(c.dateHeure), debut, fin),
-              )
-              .length,
-      presencesMois:
-          _visible(_data.presences, (p) => p.id)
-              .where(
-                (p) =>
-                    p.statut == 'present' &&
-                    _dansPeriode(p.pointeAt, debut, fin),
-              )
-              .length,
+      nouveauxConvertis: membres
+          .where((m) => m.status == 'nouveau_converti')
+          .length,
+      baptemes: _visible(_data.baptemes, (b) => b.id)
+          .where(
+            (b) =>
+                b.dateBapteme.compareTo(debut) >= 0 &&
+                b.dateBapteme.compareTo(fin) < 0,
+          )
+          .length,
+      cultesMois: _visible(_data.cultes, (c) => c.id)
+          .where(
+            (c) => _dansPeriode(DateTime.tryParse(c.dateHeure), debut, fin),
+          )
+          .length,
+      presencesMois: _visible(_data.presences, (p) => p.id)
+          .where(
+            (p) =>
+                p.statut == 'present' && _dansPeriode(p.pointeAt, debut, fin),
+          )
+          .length,
       recettesMoisFcfa: recettes,
       depensesMoisFcfa: depenses,
       reseau: reseau,
@@ -8382,15 +8350,17 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final eglise = _data.churchByCode(code.toUpperCase()) ?? _data.plateau;
-    final antennes =
-        _data.churches.where((e) => e.parentChurchId == eglise.id).toList();
+    final antennes = _data.churches
+        .where((e) => e.parentChurchId == eglise.id)
+        .toList();
     return ProfilEglise(
       eglise: _withRole(
         eglise,
         eglise.id == _churchId ? _role! : 'admin_eglise',
       ),
-      pasteurPrincipal:
-          eglise.id == DemoIds.plateau ? 'Pasteur Emmanuel Aka' : null,
+      pasteurPrincipal: eglise.id == DemoIds.plateau
+          ? 'Pasteur Emmanuel Aka'
+          : null,
       antennes: antennes,
     );
   }
@@ -8551,18 +8521,18 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     final q = recherche?.trim().toLowerCase() ?? '';
-    final toutes =
-        _eglises.where((m) {
-          if (q.isEmpty) return true;
-          final c = m.church;
-          return c.name.toLowerCase().contains(q) ||
-              c.code.toLowerCase().contains(q) ||
-              (c.city ?? '').toLowerCase().contains(q);
-        }).toList();
+    final toutes = _eglises.where((m) {
+      if (q.isEmpty) return true;
+      final c = m.church;
+      return c.name.toLowerCase().contains(q) ||
+          c.code.toLowerCase().contains(q) ||
+          (c.city ?? '').toLowerCase().contains(q);
+    }).toList();
     final debut = (page - 1) * limite;
     final fin = (debut + limite).clamp(0, toutes.length);
-    final tranche =
-        debut >= toutes.length ? <Membership>[] : toutes.sublist(debut, fin);
+    final tranche = debut >= toutes.length
+        ? <Membership>[]
+        : toutes.sublist(debut, fin);
     return MesEglisesPage(
       eglises: tranche,
       total: toutes.length,
@@ -8712,17 +8682,16 @@ class FauxApiService implements ApiService {
       libelle: libelle,
       apercu: '•••• démo',
       actif: actif ?? true,
-      champs:
-          fournisseur.champsRequis
-              .map(
-                (c) => ChampPaiementConfigure(
-                  nom: c.nom,
-                  label: c.label,
-                  secret: c.secret,
-                  configure: true,
-                ),
-              )
-              .toList(),
+      champs: fournisseur.champsRequis
+          .map(
+            (c) => ChampPaiementConfigure(
+              nom: c.nom,
+              label: c.label,
+              secret: c.secret,
+              configure: true,
+            ),
+          )
+          .toList(),
     );
     if (existant >= 0) {
       _data.paiements[existant] = config;
@@ -8803,8 +8772,9 @@ class FauxApiService implements ApiService {
         'Rapport consolidé réservé à l’église mère (démo).',
       );
     }
-    final sousEglises =
-        _data.churches.where((e) => e.parentChurchId == _churchId).map((e) {
+    final sousEglises = _data.churches
+        .where((e) => e.parentChurchId == _churchId)
+        .map((e) {
           final c = _chiffres(e.id);
           return RapportSousEglise(
             egliseId: e.id,
@@ -8814,7 +8784,8 @@ class FauxApiService implements ApiService {
             nombreContributions: c.nombreContributions,
             totalFcfa: c.totalFcfa,
           );
-        }).toList();
+        })
+        .toList();
     final propre = _chiffres(_churchId);
     var totalMembres = propre.membresActifs;
     var totalContributions = propre.nombreContributions;
@@ -8866,10 +8837,9 @@ class FauxApiService implements ApiService {
     final totaux = <String, ContributionTotals>{};
     for (var niveau = 0; niveau < eglises.length; niveau++) {
       final eglise = eglises[niveau];
-      final contributions =
-          _confirmedOf(
-            eglise.id,
-          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
+      final contributions = _confirmedOf(eglise.id)
+          .where((c) => _dansPeriode(c.createdAt, debut, fin))
+          .toList();
       final depensesBudget = _depensesBudget(eglise.id, debut: debut, fin: fin);
       final nombreDepensesBudget = _nombreDepensesBudget(
         eglise.id,
@@ -8993,29 +8963,28 @@ class FauxApiService implements ApiService {
       nombreContributions: contributions,
       totalContributionsFcfa: total,
       depensesFcfa: _data.depenses.fold<int>(0, (s, d) => s + d.montantFcfa),
-      eglisesClientes:
-          eglisesPlateformeTest.isEmpty ? meres : eglisesPlateformeTest.length,
-      essaisEnCours:
-          eglisesPlateformeTest
-              .where((e) => e['abonnement_statut'] == 'essai')
-              .length,
-      abonnementsActifs:
-          eglisesPlateformeTest
-              .where((e) => e['abonnement_statut'] == 'actif')
-              .length,
+      eglisesClientes: eglisesPlateformeTest.isEmpty
+          ? meres
+          : eglisesPlateformeTest.length,
+      essaisEnCours: eglisesPlateformeTest
+          .where((e) => e['abonnement_statut'] == 'essai')
+          .length,
+      abonnementsActifs: eglisesPlateformeTest
+          .where((e) => e['abonnement_statut'] == 'actif')
+          .length,
       revenus12MoisFcfa: facturesPlateforme
           .where((f) => f['statut'] == 'payee')
           .fold<int>(
             0,
             (somme, f) => somme + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
           ),
-      assistanceOuvertes:
-          supportPlateformeTest.where((d) => d['statut'] == 'ouverte').length,
-      expirationsProches:
-          eglisesPlateformeTest.where((e) {
-            final jours = (e['jours_restants'] as num?)?.toInt();
-            return jours != null && jours <= 30;
-          }).length,
+      assistanceOuvertes: supportPlateformeTest
+          .where((d) => d['statut'] == 'ouverte')
+          .length,
+      expirationsProches: eglisesPlateformeTest.where((e) {
+        final jours = (e['jours_restants'] as num?)?.toInt();
+        return jours != null && jours <= 30;
+      }).length,
     );
   }
 

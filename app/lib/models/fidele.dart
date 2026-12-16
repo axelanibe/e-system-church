@@ -66,10 +66,9 @@ class DemandeLiaison {
     userId: json['user_id'] as String,
     userEmail: json['user_email'] as String,
     userNom: json['user_nom'] as String,
-    createdAt:
-        json['created_at'] == null
-            ? null
-            : DateTime.tryParse(json['created_at'] as String),
+    createdAt: json['created_at'] == null
+        ? null
+        : DateTime.tryParse(json['created_at'] as String),
   );
 }
 
@@ -119,12 +118,11 @@ class MaCarte {
   factory MaCarte.fromJson(Map<String, dynamic> json) => MaCarte(
     member: Member.fromJson(json['member'] as Map<String, dynamic>),
     church: Church.fromJson(json['church'] as Map<String, dynamic>),
-    cotisation:
-        json['cotisation'] == null
-            ? null
-            : MaCotisation.fromJson(
-              Map<String, dynamic>.from(json['cotisation'] as Map),
-            ),
+    cotisation: json['cotisation'] == null
+        ? null
+        : MaCotisation.fromJson(
+            Map<String, dynamic>.from(json['cotisation'] as Map),
+          ),
   );
 }
 
@@ -167,10 +165,9 @@ class RendezVous {
       creneau: json['creneau'] as String?,
       motif: json['motif'] as String? ?? '',
       statut: json['statut'] as String? ?? 'en_attente',
-      createdAt:
-          json['created_at'] == null
-              ? null
-              : DateTime.tryParse(json['created_at'] as String),
+      createdAt: json['created_at'] == null
+          ? null
+          : DateTime.tryParse(json['created_at'] as String),
     );
   }
 
@@ -201,10 +198,9 @@ class CreneauPasteur {
     periode: json['periode'] as String? ?? '',
     libelle: json['libelle'] as String? ?? '',
     actif: json['actif'] as bool? ?? true,
-    createdAt:
-        json['created_at'] == null
-            ? null
-            : DateTime.tryParse(json['created_at'] as String),
+    createdAt: json['created_at'] == null
+        ? null
+        : DateTime.tryParse(json['created_at'] as String),
   );
 }
 
@@ -228,10 +224,9 @@ class MessageFidele {
     id: json['id'] as String,
     auteur: json['auteur'] as String? ?? 'membre',
     corps: json['corps'] as String? ?? '',
-    createdAt:
-        json['created_at'] == null
-            ? null
-            : DateTime.tryParse(json['created_at'] as String),
+    createdAt: json['created_at'] == null
+        ? null
+        : DateTime.tryParse(json['created_at'] as String),
   );
 
   bool get deMoi => auteur == 'membre';
@@ -247,10 +242,9 @@ class FilMessages {
 
   factory FilMessages.fromJson(Map<String, dynamic> json) => FilMessages(
     destinataireNom: json['destinataire_nom'] as String?,
-    messages:
-        (json['messages'] as List<dynamic>? ?? [])
-            .map((e) => MessageFidele.fromJson(e as Map<String, dynamic>))
-            .toList(),
+    messages: (json['messages'] as List<dynamic>? ?? [])
+        .map((e) => MessageFidele.fromJson(e as Map<String, dynamic>))
+        .toList(),
   );
 }
 
@@ -273,14 +267,15 @@ class MembreMaCellule {
     this.estResponsable = false,
   });
 
-  factory MembreMaCellule.fromJson(Map<String, dynamic> json) => MembreMaCellule(
-    id: json['id'] as String,
-    nom: json['full_name'] as String? ?? '',
-    fonction: json['fonction'] as String?,
-    photoUrl: json['photo_url'] as String?,
-    estMoi: json['est_moi'] as bool? ?? false,
-    estResponsable: json['est_responsable'] as bool? ?? false,
-  );
+  factory MembreMaCellule.fromJson(Map<String, dynamic> json) =>
+      MembreMaCellule(
+        id: json['id'] as String,
+        nom: json['full_name'] as String? ?? '',
+        fonction: json['fonction'] as String?,
+        photoUrl: json['photo_url'] as String?,
+        estMoi: json['est_moi'] as bool? ?? false,
+        estResponsable: json['est_responsable'] as bool? ?? false,
+      );
 }
 
 /// Ma cellule du fidèle connecté (`GET /moi/cellule`).
@@ -301,21 +296,16 @@ class MaCellule {
   });
 
   factory MaCellule.fromJson(Map<String, dynamic> json) => MaCellule(
-    cellule:
-        json['cellule'] == null
-            ? null
-            : Cellule.fromJson(
-              Map<String, dynamic>.from(json['cellule'] as Map),
-            ),
+    cellule: json['cellule'] == null
+        ? null
+        : Cellule.fromJson(Map<String, dynamic>.from(json['cellule'] as Map)),
     responsableNom: json['responsable_nom'] as String?,
     membres: (json['membres'] as num?)?.toInt() ?? 0,
-    membresListe:
-        (json['membres_liste'] as List<dynamic>? ?? [])
-            .map(
-              (e) =>
-                  MembreMaCellule.fromJson(Map<String, dynamic>.from(e as Map)),
-            )
-            .toList(),
+    membresListe: (json['membres_liste'] as List<dynamic>? ?? [])
+        .map(
+          (e) => MembreMaCellule.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList(),
     cellGroup: json['cell_group'] as String?,
   );
 }
@@ -329,6 +319,7 @@ class NotificationFidele {
   final String? type;
   final DateTime? envoyerLe;
   final DateTime? createdAt;
+  final DateTime? lueAt;
 
   const NotificationFidele({
     required this.id,
@@ -337,7 +328,10 @@ class NotificationFidele {
     this.type,
     this.envoyerLe,
     this.createdAt,
+    this.lueAt,
   });
+
+  bool get lue => lueAt != null;
 
   factory NotificationFidele.fromJson(Map<String, dynamic> json) =>
       NotificationFidele(
@@ -345,13 +339,14 @@ class NotificationFidele {
         titre: json['titre'] as String? ?? '',
         message: json['message'] as String? ?? '',
         type: json['type'] as String?,
-        envoyerLe:
-            json['envoyer_le'] == null
-                ? null
-                : DateTime.tryParse(json['envoyer_le'] as String),
-        createdAt:
-            json['created_at'] == null
-                ? null
-                : DateTime.tryParse(json['created_at'] as String),
+        envoyerLe: json['envoyer_le'] == null
+            ? null
+            : DateTime.tryParse(json['envoyer_le'].toString()),
+        createdAt: json['created_at'] == null
+            ? null
+            : DateTime.tryParse(json['created_at'].toString()),
+        lueAt: json['lue_at'] == null
+            ? null
+            : DateTime.tryParse(json['lue_at'].toString()),
       );
 }

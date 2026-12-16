@@ -977,9 +977,11 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
   // -- Mes notifications ciblées (maquette §5.1) : lignes réelles de
   //    la table notifications adressées à MON compte, dans MON
   //    église (rappel chaîne de prière inséré à la réservation,
-  //    message ciblé de l'église). Annulées et échecs d'envoi exclus ;
-  //    un rappel programmé (envoyer_le futur) reste visible, c'est
-  //    mon heure réservée. Aucune notification inventée.
+  //    message ciblé de l'église). Annulées et échecs d'envoi exclus.
+  //    Un rappel programmé dans le futur n'est pas encore une
+  //    notification : il paraît à son heure, pas avant. lue_at dit
+  //    l'état lu, la cloche ne compte que les non lues.
+  //    Aucune notification inventée, aucune écriture à la lecture.
   app.get(
     "/moi/notifications",
     { preHandler: [requireAuth(db), requireRole("membre")] },
@@ -987,15 +989,45 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
       try {
         const { rows } = await db.query(
           `SELECT id, canal, titre, message, statut, type, reference_id,
-                  envoyer_le, created_at
+                  envoyer_le, created_at, lue_at
              FROM notifications
             WHERE church_id = $1 AND user_id = $2
               AND statut IN ('en_attente', 'envoyee')
+              AND (envoyer_le IS NULL OR envoyer_le <= now())
             ORDER BY coalesce(envoyer_le, created_at) DESC
             LIMIT 50`,
           [req.session.churchId, req.session.userId],
         );
         return reply.send({ notifications: rows });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Marquer une de mes notifications lue, à son ouverture.
+  //    Idempotent, limité à mon compte et mon église.
+  app.post(
+    "/moi/notifications/:id/lue",
+    { preHandler: [requireAuth(db), requireRole("membre")] },
+    async (req, reply) => {
+      try {
+        const { rowCount } = await db.query(
+          `UPDATE notifications
+              SET lue_at = coalesce(lue_at, now())
+            WHERE id = $1 AND church_id = $2 AND user_id = $3`,
+          [
+            (req.params as { id: string }).id,
+            req.session.churchId,
+            req.session.userId,
+          ],
+        );
+        if (!rowCount) {
+          return reply
+            .code(404)
+            .send({ error: "not_found", message: "Notification introuvable." });
+        }
+        return reply.send({ ok: true });
       } catch (e) {
         return dbError(reply, e);
       }

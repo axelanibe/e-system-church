@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
@@ -17,14 +21,16 @@ import '../widgets/selecteur_indicatif_pays.dart';
 /// Même modèle mère, tutelle, fidèle et Plateforme.
 /// Aucun œil mot de passe.
 ///
-/// Indicatif automatique sans GPS. Locale et fuseau de l'appareil
-/// seulement, aucune détection IP inventée. Choix manuel cherchable,
-/// prioritaire et mémorisé. Dernier pays réussi ensuite.
+/// Indicatif automatique sans GPS, aucune autorisation.
+/// Ordre validé : choix manuel mémorisé d'abord, pays IP du
+/// serveur ensuite, locale et fuseau de l'appareil en repli,
+/// dernier pays réussi ensuite, Côte d'Ivoire en dernier repli.
+/// Aucune écriture explicative à l'écran.
 /// Lettre tapée, courriel, indicatif retiré. Plus tapé, indicatif
 /// international gardé. Numéro local seulement sinon.
 enum ModeIdentifiantConnexion { telephone, courriel, international }
 
-enum SourcePaysConnexion { detecte, manuel, dernier }
+enum SourcePaysConnexion { ip, detecte, manuel, dernier }
 
 ModeIdentifiantConnexion modeIdentifiantConnexion(String saisie) {
   final texte = saisie.trim();
@@ -37,10 +43,10 @@ ModeIdentifiantConnexion modeIdentifiantConnexion(String saisie) {
 
 String _chiffres(String saisie) => saisie.replaceAll(RegExp(r'\D'), '');
 
-/// Pays réel détecté automatiquement, drapeau et indicatif.
-/// Fuseau de l'appareil d'abord, région ensuite seulement.
+/// Pays de l'appareil, repli après le pays IP du serveur.
+/// Fuseau de l'appareil d'abord, région de locale ensuite.
 /// France de locale en voyage au Canada donne Canada.
-/// Aucune IP, aucun GPS. Côte d'Ivoire en repli, comme la maquette.
+/// Aucun GPS, aucune autorisation. Null si rien de sûr.
 String? detecterPaysConnexionClair({
   Locale? locale,
   DateTime? maintenant,
@@ -87,6 +93,68 @@ String detecterPaysConnexion({
         fuseauNom: fuseauNom,
       ) ??
       'CI';
+}
+
+/// Code pays propre et connu de la liste, sinon null.
+/// Canada inclus, comme tous les pays de la liste partagée.
+String? paysConnuConnexion(String? iso) {
+  final code = (iso ?? '').trim().toUpperCase();
+  if (code.length != 2) return null;
+  return indicatifsPays.any((p) => p.iso == code) ? code : null;
+}
+
+/// Résolution pure, ordre validé : manuel, IP serveur, locale
+/// appareil, dernier réussi, Côte d'Ivoire. Testée sans réseau.
+({String iso, SourcePaysConnexion source}) resoudrePaysConnexion({
+  String? manuel,
+  String? ip,
+  String? locale,
+  String? dernier,
+}) {
+  final choixManuel = paysConnuConnexion(manuel);
+  if (choixManuel != null) {
+    return (iso: choixManuel, source: SourcePaysConnexion.manuel);
+  }
+  final paysIp = paysConnuConnexion(ip);
+  if (paysIp != null) return (iso: paysIp, source: SourcePaysConnexion.ip);
+  final paysLocale = paysConnuConnexion(locale);
+  if (paysLocale != null) {
+    return (iso: paysLocale, source: SourcePaysConnexion.detecte);
+  }
+  final paysDernier = paysConnuConnexion(dernier);
+  if (paysDernier != null) {
+    return (iso: paysDernier, source: SourcePaysConnexion.dernier);
+  }
+  return (iso: 'CI', source: SourcePaysConnexion.detecte);
+}
+
+/// Pays IP lu chez le serveur, route publique sans compte.
+/// Null si le serveur ne connaît pas le pays, si le réseau
+/// échoue ou si la réponse dépasse le délai court. Jamais
+/// bloquant, jamais d'autorisation demandée.
+Future<String?> recupererPaysIpServeur(String baseUrl) async {
+  try {
+    final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (base.isEmpty) return null;
+    final reponse = await http
+        .get(Uri.parse('$base/public/pays'))
+        .timeout(const Duration(milliseconds: 2500));
+    if (reponse.statusCode != 200) return null;
+    final corps = jsonDecode(reponse.body);
+    if (corps is! Map) return null;
+    return paysConnuConnexion(corps['pays']?.toString());
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Base API du contexte, défaut si aucun état n'est monté.
+String baseUrlPaysDepuisContexte(BuildContext context) {
+  try {
+    return context.read<AppState>().apiBaseUrl;
+  } catch (_) {
+    return AppConfig.defaultApiBaseUrl;
+  }
 }
 
 String exempleNumeroConnexion(String iso) {
@@ -181,59 +249,100 @@ String? validerIdentifiantConnexion(String? valeur) {
 }
 
 /// Pays de connexion gardé sur l'appareil.
-/// Manuel d'abord, dernier réussi ensuite, détecté sinon.
+/// Manuel mémorisé, IP serveur, locale, dernier réussi.
+/// Le pays IP reste lisible même sous choix manuel, pour le
+/// sélecteur Pays de Créer une église.
 class ControleurPaysConnexion extends ChangeNotifier {
-  ControleurPaysConnexion({String? isoInitial})
-    : _iso = isoInitial ?? detecterPaysConnexion(),
-      _fige = isoInitial != null;
+  ControleurPaysConnexion({
+    String? isoInitial,
+    String? baseUrl,
+    Future<String?> Function()? recupererPaysIp,
+    FlutterSecureStorage? stockage,
+    String? localeIso,
+  }) : _iso = paysConnuConnexion(isoInitial) ?? detecterPaysConnexion(),
+       _fige = isoInitial != null,
+       _baseUrl = baseUrl ?? AppConfig.defaultApiBaseUrl,
+       _recupererPaysIp = recupererPaysIp,
+       _stockage = stockage ?? const FlutterSecureStorage(),
+       _localeIso = localeIso;
 
-  static const _stockage = FlutterSecureStorage();
   static const _cleManuelle = 'esc_connexion_pays_manuel';
   static const _cleDernier = 'esc_connexion_pays_dernier';
+
+  final FlutterSecureStorage _stockage;
+  final String _baseUrl;
+  final Future<String?> Function()? _recupererPaysIp;
+  final String? _localeIso;
 
   String _iso;
   final bool _fige;
   SourcePaysConnexion _source = SourcePaysConnexion.detecte;
+  String? _paysIp;
+  bool _choixExplicite = false;
   bool _dispose = false;
 
   String get iso => _iso;
   IndicatifPays get pays => indicatifParIso(_iso);
   SourcePaysConnexion get source => _source;
 
+  /// Pays IP serveur, null tant qu'il n'est pas lu ou inconnu.
+  String? get paysIp => _paysIp;
+
   Future<void> charger() async {
     if (_fige) return;
+    String? manuel;
+    String? dernier;
     try {
-      final manuel = await _stockage.read(key: _cleManuelle);
-      final dernier = await _stockage.read(key: _cleDernier);
-      if (manuel != null && indicatifsPays.any((p) => p.iso == manuel)) {
-        _iso = manuel;
-        _source = SourcePaysConnexion.manuel;
-      } else if (dernier != null &&
-          indicatifsPays.any((p) => p.iso == dernier)) {
-        _iso = dernier;
-        _source = SourcePaysConnexion.dernier;
-      }
-      if (!_dispose) notifyListeners();
+      manuel = await _stockage.read(key: _cleManuelle);
+      dernier = await _stockage.read(key: _cleDernier);
     } catch (_) {
-      // Stockage indisponible, pays détecté gardé.
+      // Stockage indisponible, détection gardée.
     }
+    String? ip;
+    try {
+      ip = await (_recupererPaysIp?.call() ?? recupererPaysIpServeur(_baseUrl));
+    } catch (_) {
+      ip = null;
+    }
+    _paysIp = paysConnuConnexion(ip);
+    // Choix fait pendant la lecture, jamais écrasé.
+    if (_choixExplicite) {
+      if (!_dispose) notifyListeners();
+      return;
+    }
+    final resolu = resoudrePaysConnexion(
+      manuel: manuel,
+      ip: _paysIp,
+      locale: _localeIso ?? detecterPaysConnexionClair(),
+      dernier: dernier,
+    );
+    _iso = resolu.iso;
+    _source = resolu.source;
+    if (!_dispose) notifyListeners();
   }
 
   Future<void> choisir(String iso) async {
-    _iso = iso;
+    final code = paysConnuConnexion(iso);
+    if (code == null) return;
+    _iso = code;
     _source = SourcePaysConnexion.manuel;
+    _choixExplicite = true;
     if (!_dispose) notifyListeners();
     try {
-      await _stockage.write(key: _cleManuelle, value: iso);
+      await _stockage.write(key: _cleManuelle, value: code);
     } catch (_) {
       // Choix gardé pour la session si le stockage refuse.
     }
   }
 
   /// Pays de l'église choisi dans le formulaire, indicatif suivi.
+  /// Explicite pour la session, jamais mémorisé comme manuel.
   void definirDepuisPays(String iso) {
-    _iso = iso;
+    final code = paysConnuConnexion(iso);
+    if (code == null) return;
+    _iso = code;
     _source = SourcePaysConnexion.detecte;
+    _choixExplicite = true;
     if (!_dispose) notifyListeners();
   }
 
@@ -244,10 +353,17 @@ class ControleurPaysConnexion extends ChangeNotifier {
     final isoSucces = mode == ModeIdentifiantConnexion.international
         ? (_paysInternational(saisie, _iso)?.iso ?? _iso)
         : _iso;
+    await marquerSuccesPays(isoSucces);
+  }
+
+  /// Dernier pays réussi, création sans téléphone par exemple.
+  Future<void> marquerSuccesPays(String iso) async {
+    final code = paysConnuConnexion(iso);
+    if (code == null) return;
     try {
-      await _stockage.write(key: _cleDernier, value: isoSucces);
+      await _stockage.write(key: _cleDernier, value: code);
     } catch (_) {
-      // Connexion déjà réussie, rien à bloquer.
+      // Succès déjà acquis, rien à bloquer.
     }
   }
 
@@ -967,7 +1083,10 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
   @override
   void initState() {
     super.initState();
-    _pays = ControleurPaysConnexion(isoInitial: widget.paysInitial);
+    _pays = ControleurPaysConnexion(
+      isoInitial: widget.paysInitial,
+      baseUrl: baseUrlPaysDepuisContexte(context),
+    );
     _pays.charger();
   }
 

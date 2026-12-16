@@ -148,7 +148,10 @@ void main() {
     await _pomper(tester, const EnseignementsAudioScreen(), api);
     // Titre sans le mot audio, maquette actuelle.
     expect(find.text('Enseignements audio'), findsNothing);
-    expect(find.text('Enseignements (1)'), findsOneWidget);
+    expect(find.text('Enseignements'), findsOneWidget);
+    expect(find.text('Enseignements (1)'), findsNothing);
+    // Compteur une seule fois, dans la puce filtre.
+    expect(find.text('Publiés · 1'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('La foi qui déplace EXEMPLE'), findsOneWidget);
     expect(find.textContaining('Pasteur EXEMPLE'), findsOneWidget);
@@ -178,7 +181,7 @@ void main() {
     expect(find.textContaining('30 Mo sur'), findsOneWidget);
     expect(find.text('Augmenter'), findsOneWidget);
     await _fermerFeuille(tester);
-    expect(find.text('À modérer · 1'), findsWidgets);
+    expect(find.text('À modérer · 1'), findsOneWidget);
     await tester.tap(find.byTooltip('Plus d’actions').at(1));
     await tester.pumpAndSettle();
     expect(find.text('Approuver'), findsOneWidget);
@@ -186,7 +189,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(api.enseignementsAudioTest.first.statut, 'publie');
-    expect(find.text('À modérer · 0'), findsWidgets);
+    expect(find.text('À modérer · 0'), findsOneWidget);
   });
 
   testWidgets('admin, suppression confirmée retire la ligne', (tester) async {
@@ -225,9 +228,7 @@ void main() {
     expect(bouton.onPressed, isNull);
   });
 
-  testWidgets('lecteur 390 px, métadonnées, télécharger', (
-    tester,
-  ) async {
+  testWidgets('lecteur 390 px, métadonnées, télécharger', (tester) async {
     await _connecter(tester);
     await tester.pumpWidget(
       const MaterialApp(

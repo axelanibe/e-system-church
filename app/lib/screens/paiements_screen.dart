@@ -106,9 +106,7 @@ class _PaiementsScreenState extends State<PaiementsScreen> {
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               SizedBox(height: 8),
-                              Text(
-                                'État des comptes : voir Réglages, onglet Clés API. Aucune clé ne se saisit ici.',
-                              ),
+                              Text('Voir Paramètres, Comptes marchands.'),
                             ],
                           ),
                         ),
@@ -129,32 +127,19 @@ class _PaiementsScreenState extends State<PaiementsScreen> {
                             );
                           },
                           child: const Text(
-                            'Aller aux Clés marchandes & API',
+                            'Comptes marchands',
                             style: TextStyle(fontSize: 13.5),
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Un prélèvement ne se programme qu’avec un compte marchand actif. Les clés marchandes et API se saisissent uniquement dans Réglages et confidentialité, section « Clés marchandes et API » — cet écran ne gère que les échéances : montant, fréquence, membre concerné.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      const SizedBox(height: 12),
                       // Maquette, écran 35 : le bouton est en bas et
                       // désactivé — aucune échéance n'existe côté
                       // serveur, la programmation n'est pas branchée.
-                      const FilledButton(
-                        onPressed: null,
-                        child: Text('Programmer un prélèvement',
-                            style: TextStyle(fontSize: 13.5)),
-                      ),
                       if (!_configs.any((c) => c.actif))
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            'La programmation d’un prélèvement exige un compte marchand actif.',
-                            textAlign: TextAlign.center,
-                          ),
+                        const Text(
+                          'Aucun compte marchand actif.',
+                          textAlign: TextAlign.center,
                         ),
                     ],
                   ),

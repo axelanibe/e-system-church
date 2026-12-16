@@ -177,7 +177,7 @@ void main() {
   });
 
   group('Accueil fidèle', () {
-    testWidgets('sans thème : pas de surtitre redite, vides deux mots', (
+    testWidgets('sans thème : pas de surtitre, activités masquées', (
       tester,
     ) async {
       final api = await _apiMembre(tester);
@@ -185,8 +185,8 @@ void main() {
       await _monter(tester, const FideleHomeScreen(), api);
       expect(find.text('CHAÎNE DE PRIÈRE'), findsNothing);
       expect(find.text('Chaîne de prière'), findsOneWidget);
-      expect(find.text('Activités'), findsOneWidget);
-      expect(find.text('Aucune activité'), findsOneWidget);
+      expect(find.text('Activités'), findsNothing);
+      expect(find.text('Aucune activité'), findsNothing);
       expect(find.text('Aucune activité à venir.'), findsNothing);
       expect(find.text('Aucun culte'), findsOneWidget);
       expect(tester.takeException(), isNull);

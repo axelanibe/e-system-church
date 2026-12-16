@@ -187,7 +187,7 @@ export async function testWaveConnection(
     if (status === 401 || status === 403) {
       return {
         ok: false,
-        message: "Clé API Wave refusée (vérifiez la clé saisie).",
+        message: "Compte Wave refusé. Vérifiez la saisie.",
       };
     }
     if (status === 404) {

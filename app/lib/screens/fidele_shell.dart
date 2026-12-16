@@ -59,9 +59,8 @@ class _FideleShellState extends State<FideleShell> {
       final conversations = await api.getConversationsMessagerie();
       if (!mounted) return;
       setState(
-        () =>
-            _messagesNonLus = MessagerieLectureService.instance
-                .compterConversationsNonLues(conversations),
+        () => _messagesNonLus = MessagerieLectureService.instance
+            .compterConversationsNonLues(conversations),
       );
     } catch (_) {
       // Sans messagerie lisible, pas de pastille.
@@ -103,6 +102,22 @@ class _FideleShellState extends State<FideleShell> {
           ),
         )
         .then((_) => _chargerCompteurs());
+  }
+
+  /// Avatar Menu du rail large, même badge total que la pilule.
+  Widget _avatarMenu(String nom, String? photoUrl, bool actif) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 36, actif: actif),
+        if (_badgeMenu > 0)
+          Positioned(
+            top: -6,
+            right: -10,
+            child: MaquettePastille(valeur: _badgeMenu),
+          ),
+      ],
+    );
   }
 
   @override
@@ -173,19 +188,10 @@ class _FideleShellState extends State<FideleShell> {
                   for (var i = 0; i < destinations.length; i++)
                     NavigationRailDestination(
                       icon: i == destinations.length - 1
-                          ? MaquetteAvatar(
-                              nom: nom,
-                              photoUrl: state.user?.photoUrl,
-                              taille: 36,
-                            )
+                          ? _avatarMenu(nom, state.user?.photoUrl, false)
                           : destinations[i].icon,
                       selectedIcon: i == destinations.length - 1
-                          ? MaquetteAvatar(
-                              nom: nom,
-                              photoUrl: state.user?.photoUrl,
-                              taille: 36,
-                              actif: true,
-                            )
+                          ? _avatarMenu(nom, state.user?.photoUrl, true)
                           : destinations[i].selectedIcon,
                       label: Text(destinations[i].label),
                     ),
@@ -217,26 +223,25 @@ class _FideleShellState extends State<FideleShell> {
             ),
           ],
         ),
-        bottomNavigationBar:
-            wide
-                ? null
-                : MaquettePilule(
-                  onglets: [
-                    const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
-                    const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
-                    MaquetteOnglet(
-                      icone: 'messenger',
-                      libelle: 'Clavardage',
-                      badge: _messagesNonLus,
-                    ),
-                  ],
-                  indexActif: courant,
-                  onTap: _aller,
-                  avatarNom: nom,
-                  avatarPhotoUrl: state.user?.photoUrl,
-                  avatarBadge: _badgeMenu,
-                ),
+        bottomNavigationBar: wide
+            ? null
+            : MaquettePilule(
+                onglets: [
+                  const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                  const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                  const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
+                  MaquetteOnglet(
+                    icone: 'messenger',
+                    libelle: 'Clavardage',
+                    badge: _messagesNonLus,
+                  ),
+                ],
+                indexActif: courant,
+                onTap: _aller,
+                avatarNom: nom,
+                avatarPhotoUrl: state.user?.photoUrl,
+                avatarBadge: _badgeMenu,
+              ),
       ),
     );
   }

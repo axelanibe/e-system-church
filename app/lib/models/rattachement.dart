@@ -108,9 +108,16 @@ class Rattachement {
     _ => 'Code de l’église mère',
   };
 
-  String get transfertResume =>
-      '$membres membres, $contributions contributions, '
-      '$depenses dépenses, $historique lignes d’historique gardés.';
+  /// Résumé court, accord singulier et pluriel.
+  /// Historique gardé, dit une seule fois.
+  String get transfertResume {
+    String nombre(int n, String singulier, String pluriel) =>
+        '$n ${n <= 1 ? singulier : pluriel}';
+    return '${nombre(membres, 'membre', 'membres')} · '
+        '${nombre(contributions, 'contribution', 'contributions')} · '
+        '${nombre(depenses, 'dépense', 'dépenses')} · '
+        'historique gardé';
+  }
 }
 
 /// Résultat de `GET /rattachements`, demandes reçues et émises.

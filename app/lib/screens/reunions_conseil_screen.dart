@@ -254,6 +254,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
         ),
         const SizedBox(height: 8),
         PaireFiltresDeroulantsMaquette<String?, String?>(
+          compact: true,
           premier: DescripteurFiltreMaquette<String?>(
             libelle: 'Statut',
             hintRecherche: 'Rechercher un statut',
@@ -288,7 +289,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
             onChanged: (v) => setState(() => _periode = v),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
       ],
     );
   }
@@ -311,7 +312,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
           ('annulee', 'Annulée'),
         ]),
         if (items.isEmpty)
-          const EtatVideMaquette(message: 'Aucune réunion.')
+          const EtatVideMaquette(compact: true, message: 'Aucune réunion.')
         else
           ListeMaquette(
             enfants: [
@@ -376,7 +377,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
           ('reportee', 'Reportée'),
         ]),
         if (items.isEmpty)
-          const EtatVideMaquette(message: 'Aucune décision.')
+          const EtatVideMaquette(compact: true, message: 'Aucune décision.')
         else
           ListeMaquette(
             enfants: [
@@ -493,25 +494,21 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
               }
               final reunions = reunionsSnap.data!;
               final decisions = decisionsSnap.data!;
-              final enAttente =
-                  reunions.where((r) => r.statut == 'prevue').length +
-                  decisions.where((d) => d.statut == 'reportee').length;
               final reunionsNoms = {for (final r in reunions) r.id: r.titre};
               return RefreshIndicator(
                 color: PaletteEsc.bleu,
                 onRefresh: () async => _refresh(),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
                   children: [
-                    _ChiffresC([
-                      ('${reunions.length}', 'Réunions'),
-                      ('${decisions.length}', 'Décisions'),
-                      ('$enAttente', 'En attente'),
-                    ]),
-                    const SizedBox(height: 12),
-                    const _QuiGereC('Admin d’église'),
+                    const QuiGereCompactMaquette(
+                      responsable: 'Admin d’église',
+                    ),
                     SegmentsMaquette(
-                      libelles: const ['Réunions', 'Décisions'],
+                      libelles: [
+                        'Réunions · ${reunions.length}',
+                        'Décisions · ${decisions.length}',
+                      ],
                       index: _tab,
                       onChanged:
                           (i) => setState(() {
@@ -521,7 +518,7 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
                             _recherche.clear();
                           }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     if (_tab == 0)
                       _reunionsTab(reunions)
                     else
@@ -533,68 +530,6 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
-/// chiffre d'abord, libellé court dessous. Aide locale, aucun
-/// composant partagé créé sans accord.
-class _ChiffresC extends StatelessWidget {
-  const _ChiffresC(this.entrees);
-
-  final List<(String, String)> entrees;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < entrees.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                color: PaletteEsc.blanc,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$1,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$2,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -633,29 +568,6 @@ class _TroisPointsC extends StatelessWidget {
             for (final action in actions)
               PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
           ],
-    );
-  }
-}
-
-/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
-/// aucun nom inventé.
-class _QuiGereC extends StatelessWidget {
-  const _QuiGereC(this.sousTitre);
-
-  final String sousTitre;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListeMaquette(
-      bas: 12,
-      enfants: [
-        LigneMaquette(
-          icone: 'user-check',
-          titre: 'Qui gère',
-          sousTitre: sousTitre,
-          separateur: false,
-        ),
-      ],
     );
   }
 }

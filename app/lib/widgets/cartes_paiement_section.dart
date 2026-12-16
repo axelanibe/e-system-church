@@ -54,14 +54,14 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
           .ajouterCartePaiement();
       final url = data['url_prestataire'] as String?;
       if (url == null || url.isEmpty) {
-        throw Exception('Page prestataire indisponible.');
+        throw Exception('Indisponible pour le moment.');
       }
       final ouvert = await launchUrl(
         Uri.parse(url),
         mode: LaunchMode.externalApplication,
       );
       if (!ouvert && mounted) {
-        showApiError(context, 'Page prestataire impossible à ouvrir.');
+        showApiError(context, 'Indisponible pour le moment.');
       }
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -96,7 +96,7 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Supprimer cette carte ?'),
         content: Text(
-          '${carte['marque']} •••• ${carte['derniers_quatre']} sera retirée chez le prestataire.',
+          '${carte['marque']} •••• ${carte['derniers_quatre']} sera retirée.',
         ),
         actions: [
           TextButton(
@@ -130,31 +130,14 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Carte de crédit',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: PaletteEsc.texte,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Carte enregistrée.',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 13,
-            color: PaletteEsc.texteSecondaire,
-          ),
-        ),
-        const SizedBox(height: 12),
         if (!_charge)
           const Center(child: CircularProgressIndicator())
         else if (_cartes.isEmpty)
-          const Text(
-            'Aucune carte enregistrée.',
-            style: TextStyle(
+          Text(
+            _configure
+                ? 'Aucune carte enregistrée.'
+                : 'Indisponible pour le moment.',
+            style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 14,
               color: PaletteEsc.texteSecondaire,
@@ -211,8 +194,9 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
                 ],
               ),
             ),
-        const SizedBox(height: 8),
-        Row(
+        if (_charge && _configure) ...[
+          const SizedBox(height: 8),
+          Row(
           children: [
             Expanded(
               child: OutlinedButton(
@@ -240,16 +224,6 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
               ),
             ),
           ],
-        ),
-        if (_charge && !_configure) ...[
-          const SizedBox(height: 8),
-          const Text(
-            'Prestataire carte non configuré pour le moment. Aucune carte ne peut être enregistrée.',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: PaletteEsc.texteSecondaire,
-            ),
           ),
         ],
       ],

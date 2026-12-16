@@ -283,9 +283,10 @@ async function main() {
         statut.texte,
       );
       verifier(
-        'statut non configuré : message clair présent',
-        typeof statut.json?.message === 'string' &&
-          statut.json.message.includes('GOOGLE_CLIENT_ID'),
+        'statut non configuré : message court Indisponible',
+        statut.json?.message === 'Indisponible pour le moment.' &&
+          !statut.texte.includes('GOOGLE_CLIENT_ID') &&
+          !statut.texte.includes('GOOGLE_CLIENT_SECRET'),
         statut.texte,
       );
       const autoriser = await appel(
@@ -297,7 +298,8 @@ async function main() {
       verifier(
         'autoriser sans configuration : 503, pas 500',
         autoriser.statut === 503 &&
-          autoriser.json?.error === 'drive_non_configure',
+          autoriser.json?.error === 'drive_non_configure' &&
+          autoriser.json?.message === 'Indisponible pour le moment.',
         autoriser.texte,
       );
       const envoyer = await appel(
@@ -309,7 +311,8 @@ async function main() {
       verifier(
         'envoyer sans configuration : 503, pas 500',
         envoyer.statut === 503 &&
-          envoyer.json?.error === 'drive_non_configure',
+          envoyer.json?.error === 'drive_non_configure' &&
+          envoyer.json?.message === 'Indisponible pour le moment.',
         envoyer.texte,
       );
       const retour = await appel(

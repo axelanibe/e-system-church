@@ -748,8 +748,8 @@ void main() {
       await tester.tap(find.text('Nouveau'));
       await _attendre(tester);
       expect(find.text('150 chapitres'), findsNothing);
-      expect(find.text('Évangile selon Jean'), findsOneWidget);
-      expect(find.text('21 chapitres'), findsOneWidget);
+      expect(find.text('Jean'), findsOneWidget);
+      expect(find.textContaining('21 chapitres'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

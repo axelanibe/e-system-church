@@ -33,8 +33,8 @@ enum TailleTexte {
 /// dépend d'un fournisseur non choisi : aucun envoi réel, aucun coût.
 /// Dernière position de lecture de la Bible (livre, chapitre,
 /// version), persistée sur l'appareil comme les autres réglages.
-/// Sert la carte « Reprendre ma lecture » : absente tant que rien
-/// n'a été lu.
+/// Reprise seule à l'ouverture de la Bible, sans carte en-tête.
+/// Absente tant que rien n'a été lu.
 class PositionLecture {
   final String code;
   final int chapitre;

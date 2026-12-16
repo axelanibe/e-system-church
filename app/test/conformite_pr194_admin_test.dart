@@ -280,6 +280,12 @@ void main() {
     expect(find.text('Comptes'), findsOneWidget);
     expect(find.text('Dîmes'), findsOneWidget);
     expect(find.text('Charges et social'), findsOneWidget);
+    // Qui gère en bas de Caisse, recherche et mouvements d'abord.
+    await tester.scrollUntilVisible(
+      find.text('Qui gère'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Qui gère'), findsOneWidget);
     await tester.tap(find.text('Rapports'));
     await tester.pump();

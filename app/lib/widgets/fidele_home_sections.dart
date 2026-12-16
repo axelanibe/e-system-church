@@ -1,4 +1,5 @@
 import 'bouton_smart_fidele.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -251,7 +252,6 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                       onTap: () => _ouvrir(const ChainePriereScreen()),
                     ),
                     _VersetDuJour(future: _versetFuture),
-                    _titreSection('Activités'),
                     _Activites(
                       future: _activitesFuture,
                       rsvpParActivite: _rsvpParActivite,
@@ -663,6 +663,8 @@ class _CarteChainePriere extends StatelessWidget {
       ),
       child: Text(
         texte,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: MaquetteTokens.texte(
           taille: 13,
           poids: FontWeight.w600,
@@ -680,8 +682,16 @@ class _CarteChainePriere extends StatelessWidget {
       builder: (context, snapshot) {
         final jour = snapshot.data;
         final programme = jour?.programme;
-        final total = programme?.total ?? jour?.totalCreneaux ?? 0;
-        final couvertes = programme?.couverts ?? jour?.heuresCouvertes ?? 0;
+        // Programme sans total servi, créneaux réels comptés.
+        final total =
+            (programme?.total ?? 0) > 0
+                ? programme!.total
+                : (jour?.totalCreneaux ?? 0);
+        final couvertesBrutes =
+            (programme?.couverts ?? 0) > (jour?.heuresCouvertes ?? 0)
+                ? programme!.couverts
+                : (jour?.heuresCouvertes ?? 0);
+        final couvertes = couvertesBrutes.clamp(0, total);
         final libres = total > couvertes ? total - couvertes : 0;
         final monCreneau = jour?.monCreneau;
         final theme = (programme?.theme ?? '').trim();
@@ -694,6 +704,22 @@ class _CarteChainePriere extends StatelessWidget {
             .replaceAll('è', 'e');
         final afficherSurtitre =
             theme.isNotEmpty && themeNormalise != 'chaine de priere';
+        final dateIso =
+            (programme?.dateJour.isNotEmpty ?? false)
+                ? programme!.dateJour
+                : (jour?.jour ?? '');
+        final partiesDate = dateIso.split('-');
+        final date =
+            partiesDate.length == 3
+                ? DateTime.tryParse(
+                  '${partiesDate[0]}-${partiesDate[1]}-${partiesDate[2]}',
+                )
+                : null;
+        String heurePleine(int heure) =>
+            '$heure h ${0.toString().padLeft(2, '0')}';
+        final plage =
+            '${heurePleine(programme?.heureDebut ?? 0)} à '
+            '${heurePleine(programme?.heureFin ?? 24)}';
         return Material(
           color: const Color(0xFF0B3D91),
           borderRadius: BorderRadius.circular(20),
@@ -719,6 +745,8 @@ class _CarteChainePriere extends StatelessWidget {
                   ],
                   Text(
                     theme.isNotEmpty ? theme : 'Chaîne de prière',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: MaquetteTokens.texte(
                       taille: 21,
                       poids: FontWeight.w700,
@@ -730,6 +758,8 @@ class _CarteChainePriere extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       programme!.but!.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: MaquetteTokens.texte(
                         taille: 14.5,
                         couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
@@ -743,10 +773,8 @@ class _CarteChainePriere extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (programme != null)
-                          _pastille(
-                            '${programme.heureDebut} h à ${programme.heureFin} h',
-                          ),
+                        if (date != null) _pastille(libelleDateChaine(date)),
+                        _pastille(plage),
                         _pastille('$couvertes sur $total couvertes'),
                         if (libres > 0)
                           _pastille('$libres libres', claire: true),
@@ -841,11 +869,23 @@ class _VersetDuJour extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${verset.reference}, Louis Segond 1910',
+                  verset.reference,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: MaquetteTokens.texte(
                     taille: 13.5,
                     poids: FontWeight.w700,
                     couleur: MaquetteTokens.bleu,
+                    hauteur: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Louis Segond 1910',
+                  maxLines: 1,
+                  style: MaquetteTokens.texte(
+                    taille: 12.5,
+                    couleur: MaquetteTokens.gris,
                     hauteur: 1.3,
                   ),
                 ),
@@ -895,12 +935,7 @@ class _ActivitesState extends State<_Activites> {
       future: widget.future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: CircularProgressIndicator(color: MaquetteTokens.bleu),
-            ),
-          );
+          return const SizedBox.shrink();
         }
         final activites = [...(snapshot.data ?? const <Activite>[])]
           ..sort((a, b) {
@@ -912,25 +947,23 @@ class _ActivitesState extends State<_Activites> {
             return da.compareTo(db);
           });
         if (activites.isEmpty) {
-          // État vide en deux mots, carte surface comme les
-          // cartes d'activité (maquette §0 et §1).
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: MaquetteTokens.surface,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Text(
-              'Aucune activité',
-              style: MaquetteTokens.texte(
-                taille: 14,
-                couleur: MaquetteTokens.gris,
-              ),
-            ),
-          );
+          // Vide masqué, aucun grand espace sous le verset.
+          return const SizedBox.shrink();
         }
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+              child: Text(
+                'Activités',
+                style: MaquetteTokens.texte(
+                  taille: 16.5,
+                  poids: FontWeight.w700,
+                  hauteur: 1.2,
+                ),
+              ),
+            ),
             SizedBox(
               height: 232,
               child: LayoutBuilder(

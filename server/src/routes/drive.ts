@@ -46,7 +46,7 @@ const DOSSIER_NOM = "e-System Church";
 const DOSSIER_MIME = "application/vnd.google-apps.folder";
 
 export const MESSAGE_DRIVE_NON_CONFIGURE =
-  "La synchronisation Google Drive n’est pas configurée. La structure saisit l’identifiant client et le secret OAuth Google dans Render (GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET), puis redéploie l’API.";
+  "Indisponible pour le moment.";
 
 export interface ConfigGoogleDrive {
   clientId: string;
@@ -542,7 +542,7 @@ export function registerDriveRoutes(app: FastifyInstance, db: Pool) {
     const config = configGoogleDrive();
     if (!config) {
       reply.type("text/html").code(503);
-      return reply.send(pageRetour("Drive non configuré", MESSAGE_DRIVE_NON_CONFIGURE));
+      return reply.send(pageRetour("Google Drive", MESSAGE_DRIVE_NON_CONFIGURE));
     }
     try {
       const jetons = await echangerCode(config, query.code);

@@ -9,6 +9,7 @@ import '../widgets/code_input_formatter.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/confirmation_tutelle.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Demandes de rattachement : reçues (je suis la mère sollicitée) et
 /// émises (mon église demande à rejoindre une mère), + formulaire de
@@ -52,9 +53,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
           builder:
               (dialogContext) => AlertDialog(
                 title: const Text('Rattachée'),
-                content: const Text(
-                  'Tutelle acceptée. Membres, finances et historique gardés.',
-                ),
+                content: const Text('Historique gardé.'),
                 actions: [
                   FilledButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
@@ -124,8 +123,13 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       'refusee' => PaletteAdmin.rouge,
       _ => PaletteEsc.texteSecondaire,
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -143,20 +147,26 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
               StatusChip(label: r.statusLabel, color: color),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
-            '${r.egliseCode} · ${r.egliseVille ?? ''} · '
-            '${formatDate(r.createdAt)} · ${r.origineLabel}',
-            style: const TextStyle(fontSize: 12.5),
+            [
+              if (r.egliseCode.isNotEmpty) r.egliseCode,
+              if ((r.egliseVille ?? '').isNotEmpty) r.egliseVille!,
+              formatDate(r.createdAt),
+            ].join(' · '),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: PaletteEsc.texteSecondaire,
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(r.transfertResume, style: const TextStyle(fontSize: 12.5)),
           if (r.message != null && r.message!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(r.message!, style: const TextStyle(fontSize: 12.5)),
           ],
           if (r.status == 'en_attente' && isRecue) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -165,7 +175,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                     child: const Text('Refuser'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton(
                     onPressed: () => _decide(r.id, true),
@@ -192,6 +202,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
     final state = context.watch<AppState>();
 
     return Scaffold(
+      backgroundColor: PaletteEsc.surface,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -214,42 +225,56 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
               children: [
                 if (state.isAdmin &&
                     (state.church?.parentChurchId == null) &&
                     !result.emises.any((r) => r.status == 'en_attente')) ...[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextField(
-                        controller: _codeController,
-                        textCapitalization: TextCapitalization.characters,
-                        inputFormatters: [
-                          CodeInputFormatter(expectedPrefix: 'ESC-'),
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Code de tutelle',
-                          hintText: 'ESC-T-…',
-                          border: OutlineInputBorder(),
+                      Expanded(
+                        child: TextField(
+                          controller: _codeController,
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: [
+                            CodeInputFormatter(expectedPrefix: 'ESC-'),
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'Code de tutelle',
+                            hintText: 'ESC-T-…',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(width: 8),
                       FilledButton(
                         onPressed: _sending ? null : _request,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(44, 52),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                         child: const Text('Envoyer la demande'),
                       ),
                     ],
                   ),
                 ],
                 if (result.recues.isNotEmpty) ...[
-                  const SectionTitle(title: 'Demandes reçues'),
+                  const TitreSectionMaquette(titre: 'Reçues', haut: 10),
                   ...result.recues.map(
                     (r) => _rattachementTile(r, isRecue: true),
                   ),
                 ],
+                if (result.recues.isEmpty && result.emises.isEmpty)
+                  const EtatVideMaquette(
+                    compact: true,
+                    message: 'Aucune demande.',
+                  ),
                 if (result.emises.isNotEmpty) ...[
-                  const SectionTitle(title: 'Demandes émises'),
+                  const TitreSectionMaquette(titre: 'Émises', haut: 10),
                   ...result.emises.map(
                     (r) => _rattachementTile(r, isRecue: false),
                   ),

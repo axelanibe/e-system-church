@@ -28,6 +28,7 @@ class _BiensScreenState extends State<BiensScreen> {
   final _searchController = TextEditingController();
   String _query = '';
   String? _statutReservation;
+  String? _periodeReservation;
   String? _categorieMateriel;
   String? _etatMateriel;
 
@@ -350,6 +351,20 @@ class _BiensScreenState extends State<BiensScreen> {
           if (_statutReservation != null && r.statut != _statutReservation) {
             return false;
           }
+          if (_periodeReservation != null) {
+            final debut = DateTime.tryParse(r.debut);
+            final maintenant = DateTime.now();
+            if (debut == null) return false;
+            if (_periodeReservation == 'mois' &&
+                (debut.month != maintenant.month ||
+                    debut.year != maintenant.year)) {
+              return false;
+            }
+            if (_periodeReservation == 'annee' &&
+                debut.year != maintenant.year) {
+              return false;
+            }
+          }
           return _matches('${r.titre} ${r.reservePar ?? ''}');
         }).toList();
     final sallesNoms = {for (final s in toutesSalles) s.id: s.nom};
@@ -358,8 +373,9 @@ class _BiensScreenState extends State<BiensScreen> {
       children: [
         _recherche('Rechercher une salle ou une réservation'),
         const SizedBox(height: 8),
-        FiltreDeroulantMaquette<String?>(
-          descripteur: DescripteurFiltreMaquette<String?>(
+        PaireFiltresDeroulantsMaquette<String?, String?>(
+          compact: true,
+          premier: DescripteurFiltreMaquette<String?>(
             libelle: 'Statut',
             hintRecherche: 'Rechercher un statut',
             valeur: _statutReservation,
@@ -377,11 +393,25 @@ class _BiensScreenState extends State<BiensScreen> {
             ],
             onChanged: (v) => setState(() => _statutReservation = v),
           ),
+          second: DescripteurFiltreMaquette<String?>(
+            libelle: 'Période',
+            hintRecherche: 'Rechercher une période',
+            valeur: _periodeReservation,
+            valeurParDefaut: null,
+            options: const [
+              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Toutes'),
+              OptionFiltreMaquette<String?>(valeur: 'mois', libelle: 'Ce mois'),
+              OptionFiltreMaquette<String?>(
+                valeur: 'annee',
+                libelle: 'Cette année',
+              ),
+            ],
+            onChanged: (v) => setState(() => _periodeReservation = v),
+          ),
         ),
-        const SizedBox(height: 12),
-        const TitreSectionMaquette(titre: 'Salles', haut: 0),
+        const SizedBox(height: 10),
         if (salles.isEmpty)
-          const EtatVideMaquette(message: 'Aucune salle.')
+          const EtatVideMaquette(compact: true, message: 'Aucune salle.')
         else
           ListeMaquette(
             enfants: [
@@ -410,9 +440,9 @@ class _BiensScreenState extends State<BiensScreen> {
                 ),
             ],
           ),
-        const TitreSectionMaquette(titre: 'Réservations'),
+        const TitreSectionMaquette(titre: 'Réservations', haut: 6),
         if (reservations.isEmpty)
-          const EtatVideMaquette(message: 'Aucune réservation.')
+          const EtatVideMaquette(compact: true, message: 'Aucune réservation.')
         else
           ListeMaquette(
             enfants: [
@@ -483,6 +513,7 @@ class _BiensScreenState extends State<BiensScreen> {
         _recherche('Rechercher du matériel'),
         const SizedBox(height: 8),
         PaireFiltresDeroulantsMaquette<String?, String?>(
+          compact: true,
           premier: DescripteurFiltreMaquette<String?>(
             libelle: 'Catégorie',
             hintRecherche: 'Rechercher une catégorie',
@@ -518,10 +549,9 @@ class _BiensScreenState extends State<BiensScreen> {
             onChanged: (v) => setState(() => _etatMateriel = v),
           ),
         ),
-        const SizedBox(height: 12),
-        const TitreSectionMaquette(titre: 'Matériel', haut: 0),
+        const SizedBox(height: 10),
         if (items.isEmpty)
-          const EtatVideMaquette(message: 'Aucun matériel.')
+          const EtatVideMaquette(compact: true, message: 'Aucun matériel.')
         else
           ListeMaquette(
             enfants: [
@@ -550,9 +580,9 @@ class _BiensScreenState extends State<BiensScreen> {
                 ),
             ],
           ),
-        const TitreSectionMaquette(titre: 'Maintenance'),
+        const TitreSectionMaquette(titre: 'Maintenance', haut: 6),
         if (maintenances.isEmpty)
-          const EtatVideMaquette(message: 'Aucune maintenance.')
+          const EtatVideMaquette(compact: true, message: 'Aucune maintenance.')
         else
           ListeMaquette(
             enfants: [
@@ -744,31 +774,29 @@ class _BiensScreenState extends State<BiensScreen> {
                             color: PaletteEsc.bleu,
                             onRefresh: () async => _refresh(),
                             child: ListView(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                12,
-                                16,
-                                32,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
                               children: [
-                                _ChiffresC([
-                                  ('${sallesSnap.data!.length}', 'Salles'),
-                                  ('${resSnap.data!.length}', 'Réservations'),
-                                  ('${matSnap.data!.length}', 'Matériel'),
-                                ]),
-                                const SizedBox(height: 12),
-                                const _QuiGereC('Admin d’église'),
+                                const QuiGereCompactMaquette(
+                                  responsable: 'Admin d’église',
+                                ),
                                 SegmentsMaquette(
-                                  libelles: const ['Salles', 'Matériel'],
+                                  libelles: [
+                                    'Salles · ${sallesSnap.data!.length}',
+                                    'Matériel · ${matSnap.data!.length}',
+                                  ],
                                   index: _tab,
                                   onChanged:
                                       (i) => setState(() {
                                         _tab = i;
                                         _query = '';
                                         _searchController.clear();
+                                        _statutReservation = null;
+                                        _periodeReservation = null;
+                                        _categorieMateriel = null;
+                                        _etatMateriel = null;
                                       }),
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 if (_tab == 0)
                                   _sallesTab(sallesSnap.data!, resSnap.data!)
                                 else
@@ -790,68 +818,6 @@ class _BiensScreenState extends State<BiensScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
-/// chiffre d'abord, libellé court dessous. Aide locale, aucun
-/// composant partagé créé sans accord.
-class _ChiffresC extends StatelessWidget {
-  const _ChiffresC(this.entrees);
-
-  final List<(String, String)> entrees;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < entrees.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                color: PaletteEsc.blanc,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$1,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$2,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -890,29 +856,6 @@ class _TroisPointsC extends StatelessWidget {
             for (final action in actions)
               PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
           ],
-    );
-  }
-}
-
-/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
-/// aucun nom inventé.
-class _QuiGereC extends StatelessWidget {
-  const _QuiGereC(this.sousTitre);
-
-  final String sousTitre;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListeMaquette(
-      bas: 12,
-      enfants: [
-        LigneMaquette(
-          icone: 'user-check',
-          titre: 'Qui gère',
-          sousTitre: sousTitre,
-          separateur: false,
-        ),
-      ],
     );
   }
 }

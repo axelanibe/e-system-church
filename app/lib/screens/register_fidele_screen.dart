@@ -18,9 +18,8 @@ import 'register_screen.dart';
 /// Extrait un code ESC d’un texte scanné, code seul ou lien qui le
 /// contient. Null si aucun code lisible.
 String? extraireCodeScanne(String brut) {
-  final m = RegExp(
-    r'ESC-?[FT]?-?[A-Z0-9]{4,}',
-  ).firstMatch(brut.trim().toUpperCase());
+  final m = RegExp(r'ESC-?[FT]?-?[A-Z0-9]{4,}')
+      .firstMatch(brut.trim().toUpperCase());
   if (m == null) return null;
   return normaliserCodeEntree(m.group(0)!);
 }
@@ -66,7 +65,9 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   @override
   void initState() {
     super.initState();
-    _pays = ControleurPaysConnexion();
+    _pays = ControleurPaysConnexion(
+      baseUrl: baseUrlPaysDepuisContexte(context),
+    );
     _pays.charger();
     if (widget.invitationCode != null) _etape = 2;
     final code = widget.invitationCode;
@@ -140,10 +141,9 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
           if (!mounted) return;
           final eglise = donnees['eglise'];
           setState(() {
-            _egliseReconnue =
-                eglise is Map
-                    ? Map<String, dynamic>.from(eglise)
-                    : <String, dynamic>{'code': code};
+            _egliseReconnue = eglise is Map
+                ? Map<String, dynamic>.from(eglise)
+                : <String, dynamic>{'code': code};
             _etape = 3;
           });
         } catch (_) {
@@ -209,18 +209,19 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       final result = await context.read<AppState>().registerMembreParCode(
         nomPrenom: _nomController.text.trim(),
         email: estEmail ? contact : null,
-        telephone:
-            estEmail ? null : identifiantConnexionCompose(_pays.iso, contact),
+        telephone: estEmail
+            ? null
+            : identifiantConnexionCompose(_pays.iso, contact),
         password: _passwordController.text,
-        codeEglise:
-            widget.invitationCode == null && _templeChoisi == null
-                ? normaliserCodeEntree(_codeController.text)
-                : null,
+        codeEglise: widget.invitationCode == null && _templeChoisi == null
+            ? normaliserCodeEntree(_codeController.text)
+            : null,
         egliseId: _templeChoisi?['id'] as String?,
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
         anneeNaissanceVisible: !_masquerAnnee,
       );
+      await _pays.marquerSucces(contact);
       String? avertissement;
       if (_photoBytes != null && mounted) {
         try {
@@ -278,16 +279,16 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                 child: CircleAvatar(
                   radius: 34,
                   backgroundColor: PaletteEsc.bleuPale,
-                  backgroundImage:
-                      _photoBytes == null ? null : MemoryImage(_photoBytes!),
-                  child:
-                      _photoBytes == null
-                          ? const IconeLucide(
-                            nom: 'user',
-                            taille: 32,
-                            couleur: PaletteEsc.bleu,
-                          )
-                          : null,
+                  backgroundImage: _photoBytes == null
+                      ? null
+                      : MemoryImage(_photoBytes!),
+                  child: _photoBytes == null
+                      ? const IconeLucide(
+                          nom: 'user',
+                          taille: 32,
+                          couleur: PaletteEsc.bleu,
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(height: 14),
@@ -344,8 +345,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
           libelle: 'Ouvrir mon espace',
-          onPressed:
-              () => Navigator.of(context).popUntil((route) => route.isFirst),
+          onPressed: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       ],
     );
@@ -354,29 +355,27 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   Widget _bandeauCode() {
     final invitation = _invitation;
     final reconnue = _egliseReconnue;
-    final titre =
-        _templeChoisi != null
-            ? '${_templeChoisi!['nom'] ?? ''}'
-            : reconnue != null
-            ? '${reconnue['nom'] ?? 'Code église'}'
-            : invitation == null
-            ? 'Code fidèle'
-            : '${invitation['eglise_nom'] ?? 'Code fidèle'}';
-    final sousTitre =
-        _templeChoisi != null
-            ? [
-              _templeChoisi!['ville'],
-              _templeChoisi!['pays'],
-            ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
-            : reconnue != null
-            ? [
-              reconnue['ville'],
-              reconnue['pays'],
-              reconnue['code'] ?? _codeController.text.trim().toUpperCase(),
-            ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
-            : invitation == null
-            ? _codeController.text.trim().toUpperCase()
-            : '${invitation['nom_groupe'] ?? ''}';
+    final titre = _templeChoisi != null
+        ? '${_templeChoisi!['nom'] ?? ''}'
+        : reconnue != null
+        ? '${reconnue['nom'] ?? 'Code église'}'
+        : invitation == null
+        ? 'Code fidèle'
+        : '${invitation['eglise_nom'] ?? 'Code fidèle'}';
+    final sousTitre = _templeChoisi != null
+        ? [
+            _templeChoisi!['ville'],
+            _templeChoisi!['pays'],
+          ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
+        : reconnue != null
+        ? [
+            reconnue['ville'],
+            reconnue['pays'],
+            reconnue['code'] ?? _codeController.text.trim().toUpperCase(),
+          ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
+        : invitation == null
+        ? _codeController.text.trim().toUpperCase()
+        : '${invitation['nom_groupe'] ?? ''}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       margin: const EdgeInsets.only(bottom: 12),
@@ -444,8 +443,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
               if (codeTutelle != null && codeTutelle.isNotEmpty) {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder:
-                        (_) => RegisterScreen(codeTutelleInitial: codeTutelle),
+                    builder: (_) =>
+                        RegisterScreen(codeTutelleInitial: codeTutelle),
                   ),
                 );
                 return;
@@ -512,12 +511,11 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
           libelle: 'Connexion admin',
-          onPressed:
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const LoginScreen(formulaireInitial: true),
-                ),
-              ),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const LoginScreen(formulaireInitial: true),
+            ),
+          ),
         ),
       ],
     );
@@ -587,19 +585,15 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                             color: PaletteEsc.bleuPale,
                             shape: BoxShape.circle,
                           ),
-                          child:
-                              _photoBytes == null
-                                  ? const Center(
-                                    child: IconeLucide(
-                                      nom: 'user',
-                                      taille: 22,
-                                      couleur: PaletteEsc.bleu,
-                                    ),
-                                  )
-                                  : Image.memory(
-                                    _photoBytes!,
-                                    fit: BoxFit.cover,
+                          child: _photoBytes == null
+                              ? const Center(
+                                  child: IconeLucide(
+                                    nom: 'user',
+                                    taille: 22,
+                                    couleur: PaletteEsc.bleu,
                                   ),
+                                )
+                              : Image.memory(_photoBytes!, fit: BoxFit.cover),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -681,10 +675,9 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 16,
-                            color:
-                                naissance == null
-                                    ? PaletteEsc.texteSecondaire
-                                    : PaletteEsc.texte,
+                            color: naissance == null
+                                ? PaletteEsc.texteSecondaire
+                                : PaletteEsc.texte,
                           ),
                         ),
                       ),
@@ -808,22 +801,21 @@ class _ScanCodeEntreeState extends State<_ScanCodeEntree> {
                     }
                   }
                 },
-                errorBuilder:
-                    (context, erreur) => const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'Caméra indisponible. Écris le code reçu.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
+                errorBuilder: (context, erreur) => const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Caméra indisponible. Écris le code reçu.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
                       ),
                     ),
+                  ),
+                ),
               ),
             ),
           ],

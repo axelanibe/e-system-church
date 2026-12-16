@@ -143,7 +143,10 @@ export function registerChainePriereRoutes(app: FastifyInstance, db: Pool) {
       });
       const suivi = suiviChaine(programme, rows);
       return reply.send({
-        jour, aujourd_hui: aujourdHui, programme,
+        jour, aujourd_hui: aujourdHui,
+        programme: programme
+          ? { ...programme, couverts: suivi.couverts, total: suivi.total, trous: suivi.trous.length }
+          : null,
         heures_couvertes: suivi.couverts, heures_totales: suivi.total,
         suivi, mon_member_id: memberId, creneaux,
       });

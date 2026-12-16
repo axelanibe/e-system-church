@@ -96,6 +96,30 @@ String messageErreurSimple(Object error) {
       bas.contains('connection refused')) {
     return 'Pas de connexion internet. Vérifiez votre connexion et réessayez.';
   }
+  // Écritures techniques serveur, jamais visibles client.
+  // État simple court seulement, aucun nom de variable, hébergeur,
+  // protocole ni prestataire.
+  const marqueursTechniques = [
+    'payment_secrets_key',
+    'google_client',
+    'oauth',
+    'render',
+    'prestataire',
+    'fournisseur non configuré',
+    'non configuré',
+    'non configurée',
+    'smtp',
+    'webhook',
+    'chiffrement des secrets',
+    'secret de signature',
+    'clé api',
+    'stripe',
+    'firebase',
+    'vapid',
+  ];
+  if (marqueursTechniques.any(bas.contains)) {
+    return 'Indisponible pour le moment.';
+  }
   if (bas.contains('invalid_code') || bas.contains('code inconnu')) {
     return 'Code d’église inconnu. Demandez-le à votre pasteur.';
   }

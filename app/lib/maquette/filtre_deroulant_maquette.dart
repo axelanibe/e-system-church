@@ -489,19 +489,29 @@ class LigneMaquette extends StatelessWidget {
 class EtatVideMaquette extends StatelessWidget {
   final String message;
 
-  const EtatVideMaquette({super.key, required this.message});
+  /// Vide compact, une ligne courte sans grande zone morte.
+  final bool compact;
+
+  const EtatVideMaquette({
+    super.key,
+    required this.message,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+      padding: EdgeInsets.symmetric(
+        horizontal: 18,
+        vertical: compact ? 10 : 22,
+      ),
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 14.5,
-          height: 1.5,
+          fontSize: compact ? 14 : 14.5,
+          height: compact ? 1.3 : 1.5,
           color: PaletteEsc.texteSecondaire,
         ),
       ),
@@ -565,11 +575,15 @@ class PaireFiltresDeroulantsMaquette<A, B> extends StatefulWidget {
   final DescripteurFiltreMaquette<B> second;
   final bool fondBlanc;
 
+  /// Filtres compacts alignés, hauteur réduite.
+  final bool compact;
+
   const PaireFiltresDeroulantsMaquette({
     super.key,
     required this.premier,
     required this.second,
     this.fondBlanc = false,
+    this.compact = false,
   });
 
   @override
@@ -594,6 +608,7 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
                 child: _ChampFiltreMaquette<A>(
                   descripteur: widget.premier,
                   fondBlanc: widget.fondBlanc,
+                  compact: widget.compact,
                   ouvert: _ouvert == 0,
                   onBasculer: () =>
                       setState(() => _ouvert = _ouvert == 0 ? null : 0),
@@ -608,6 +623,7 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
                 child: _ChampFiltreMaquette<B>(
                   descripteur: widget.second,
                   fondBlanc: widget.fondBlanc,
+                  compact: widget.compact,
                   ouvert: _ouvert == 1,
                   onBasculer: () =>
                       setState(() => _ouvert = _ouvert == 1 ? null : 1),
@@ -641,9 +657,123 @@ class _PaireFiltresDeroulantsMaquetteState<A, B>
   }
 }
 
+
+/// Trois filtres compacts sur une seule ligne alignée.
+/// Aucun filtre pleine largeur seul. Panneau pleine largeur
+/// dessous, un seul ouvert à la fois.
+class TrioFiltresDeroulantsMaquette<A, B, C> extends StatefulWidget {
+  final DescripteurFiltreMaquette<A> premier;
+  final DescripteurFiltreMaquette<B> second;
+  final DescripteurFiltreMaquette<C> troisieme;
+  final bool fondBlanc;
+
+  const TrioFiltresDeroulantsMaquette({
+    super.key,
+    required this.premier,
+    required this.second,
+    required this.troisieme,
+    this.fondBlanc = false,
+  });
+
+  @override
+  State<TrioFiltresDeroulantsMaquette<A, B, C>> createState() =>
+      _TrioFiltresDeroulantsMaquetteState<A, B, C>();
+}
+
+class _TrioFiltresDeroulantsMaquetteState<A, B, C>
+    extends State<TrioFiltresDeroulantsMaquette<A, B, C>> {
+  int? _ouvert;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _ChampFiltreMaquette<A>(
+                  descripteur: widget.premier,
+                  fondBlanc: widget.fondBlanc,
+                  compact: true,
+                  ouvert: _ouvert == 0,
+                  onBasculer: () =>
+                      setState(() => _ouvert = _ouvert == 0 ? null : 0),
+                  onRetirer: () {
+                    setState(() => _ouvert = null);
+                    widget.premier.onChanged(widget.premier.valeurParDefaut);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ChampFiltreMaquette<B>(
+                  descripteur: widget.second,
+                  fondBlanc: widget.fondBlanc,
+                  compact: true,
+                  ouvert: _ouvert == 1,
+                  onBasculer: () =>
+                      setState(() => _ouvert = _ouvert == 1 ? null : 1),
+                  onRetirer: () {
+                    setState(() => _ouvert = null);
+                    widget.second.onChanged(widget.second.valeurParDefaut);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ChampFiltreMaquette<C>(
+                  descripteur: widget.troisieme,
+                  fondBlanc: widget.fondBlanc,
+                  compact: true,
+                  ouvert: _ouvert == 2,
+                  onBasculer: () =>
+                      setState(() => _ouvert = _ouvert == 2 ? null : 2),
+                  onRetirer: () {
+                    setState(() => _ouvert = null);
+                    widget.troisieme
+                        .onChanged(widget.troisieme.valeurParDefaut);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_ouvert == 0)
+          _PanneauFiltreMaquette<A>(
+            descripteur: widget.premier,
+            onChoisir: (valeur) {
+              setState(() => _ouvert = null);
+              widget.premier.onChanged(valeur);
+            },
+          ),
+        if (_ouvert == 1)
+          _PanneauFiltreMaquette<B>(
+            descripteur: widget.second,
+            onChoisir: (valeur) {
+              setState(() => _ouvert = null);
+              widget.second.onChanged(valeur);
+            },
+          ),
+        if (_ouvert == 2)
+          _PanneauFiltreMaquette<C>(
+            descripteur: widget.troisieme,
+            onChoisir: (valeur) {
+              setState(() => _ouvert = null);
+              widget.troisieme.onChanged(valeur);
+            },
+          ),
+      ],
+    );
+  }
+}
+
 class _ChampFiltreMaquette<T> extends StatelessWidget {
   final DescripteurFiltreMaquette<T> descripteur;
   final bool fondBlanc;
+  final bool compact;
   final bool ouvert;
   final VoidCallback onBasculer;
   final VoidCallback onRetirer;
@@ -651,6 +781,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
   const _ChampFiltreMaquette({
     required this.descripteur,
     this.fondBlanc = false,
+    this.compact = false,
     required this.ouvert,
     required this.onBasculer,
     required this.onRetirer,
@@ -673,8 +804,13 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
             child: InkWell(
               onTap: onBasculer,
               child: Container(
-                constraints: const BoxConstraints(minHeight: 56),
-                padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
+                constraints: BoxConstraints(minHeight: compact ? 48 : 56),
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 12 : 18,
+                  compact ? 4 : 6,
+                  6,
+                  compact ? 4 : 6,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
@@ -691,9 +827,12 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                         children: [
                           Text(
                             descripteur.libelle,
-                            style: const TextStyle(
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 12.5,
+                              fontSize: compact ? 11 : 12.5,
                               fontWeight: FontWeight.w700,
                               height: 1.2,
                               color: PaletteEsc.texteSecondaire,
@@ -701,9 +840,12 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                           ),
                           Text(
                             choisi,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 15,
+                              fontSize: compact ? 13.5 : 15,
                               fontWeight: FontWeight.w700,
                               height: 1.25,
                               color: actif
@@ -714,10 +856,10 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: compact ? 4 : 10),
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: compact ? 32 : 42,
+                      height: compact ? 32 : 42,
                       decoration: BoxDecoration(
                         color: ouvert
                             ? PaletteEsc.bleu
@@ -729,7 +871,7 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                       child: Center(
                         child: IconeLucide(
                           nom: 'sliders-horizontal',
-                          taille: 18,
+                          taille: compact ? 16 : 18,
                           couleur: ouvert ? PaletteEsc.blanc : PaletteEsc.bleu,
                         ),
                       ),
@@ -757,13 +899,13 @@ class _ChampFiltreMaquette<T> extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: onRetirer,
-                      child: const SizedBox(
-                        width: 42,
-                        height: 42,
+                      child: SizedBox(
+                        width: compact ? 32 : 42,
+                        height: compact ? 32 : 42,
                         child: Center(
                           child: IconeLucide(
                             nom: 'x',
-                            taille: 19,
+                            taille: compact ? 16 : 19,
                             couleur: PaletteEsc.blanc,
                           ),
                         ),
@@ -980,6 +1122,89 @@ class _PanneauFiltreMaquetteState<T> extends State<_PanneauFiltreMaquette<T>> {
         ),
       ),
       child: panneau,
+    );
+  }
+}
+
+/// Qui gère compact, une seule ligne basse. Nom réel si connu,
+/// rôle sinon, aucun nom inventé. Valeur utile à droite, par
+/// exemple le total du patrimoine, sans carte compteur séparée.
+class QuiGereCompactMaquette extends StatelessWidget {
+  final String responsable;
+  final String? valeur;
+
+  const QuiGereCompactMaquette({
+    super.key,
+    required this.responsable,
+    this.valeur,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              color: PaletteEsc.surface,
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: IconeLucide(
+                nom: 'user-check',
+                taille: 18,
+                couleur: PaletteEsc.bleu,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Text(
+            'Qui gère',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texte,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              responsable,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13.5,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+          if (valeur != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              valeur!,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: PaletteEsc.bleu,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
