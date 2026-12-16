@@ -98,10 +98,9 @@ class BoutonIconeEnteteMaquette extends StatelessWidget {
         button: true,
         label: tooltip,
         child: Material(
-          color:
-              bleu
-                  ? PaletteEsc.bleu
-                  : (fondBlanc ? PaletteEsc.blanc : PaletteEsc.surface),
+          color: bleu
+              ? PaletteEsc.bleu
+              : (fondBlanc ? PaletteEsc.blanc : PaletteEsc.surface),
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -157,51 +156,50 @@ class QuiGereMaquette extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder:
-          (sheetContext) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                  child: Text(
-                    responsableNom ?? entiteNom,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.texte,
-                    ),
-                  ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              child: Text(
+                responsableNom ?? entiteNom,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texte,
                 ),
-                if (peutGerer && onRemplacer != null)
-                  LigneMaquette(
-                    icone: 'flag',
-                    titre: 'Remplacer',
-                    separateur: false,
-                    onTap: () => Navigator.of(sheetContext).pop('remplacer'),
-                  ),
-                if (peutGerer && onRevoquer != null)
-                  LigneMaquette(
-                    icone: 'x',
-                    titre: 'Révoquer',
-                    separateur: false,
-                    onTap: () => Navigator.of(sheetContext).pop('revoquer'),
-                  ),
-                if (onHistorique != null)
-                  LigneMaquette(
-                    icone: 'clock',
-                    titre: 'Historique',
-                    separateur: false,
-                    onTap: () => Navigator.of(sheetContext).pop('historique'),
-                  ),
-                const SizedBox(height: 12),
-              ],
+              ),
             ),
-          ),
+            if (peutGerer && onRemplacer != null)
+              LigneMaquette(
+                icone: 'flag',
+                titre: 'Remplacer',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('remplacer'),
+              ),
+            if (peutGerer && onRevoquer != null)
+              LigneMaquette(
+                icone: 'x',
+                titre: 'Révoquer',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('revoquer'),
+              ),
+            if (onHistorique != null)
+              LigneMaquette(
+                icone: 'clock',
+                titre: 'Historique',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('historique'),
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
     );
     if (choix == 'remplacer') onRemplacer?.call();
     if (choix == 'revoquer') onRevoquer?.call();
@@ -215,7 +213,7 @@ class QuiGereMaquette extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+          padding: const EdgeInsets.fromLTRB(2, 12, 2, 8),
           child: Row(
             children: [
               const Expanded(

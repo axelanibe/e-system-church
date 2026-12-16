@@ -173,7 +173,8 @@ void main() {
         tester,
         const ReunionsConseilScreen(),
         titre: 'Conseil',
-        attendus: ['Réunions', 'Décisions', 'En attente', 'Aucune réunion.'],
+        attendus: ['Aucune réunion.'],
+        contenus: ['Réunions ·', 'Décisions ·'],
       );
     });
 
@@ -191,8 +192,7 @@ void main() {
         tester,
         const PatrimoineScreen(),
         titre: 'Patrimoine',
-        attendus: ['Biens', 'Maintenance'],
-        contenus: ['Aucun bien'],
+        contenus: ['Biens ·', 'Maintenance ·', 'Aucun bien'],
       );
     });
   });
@@ -239,7 +239,7 @@ void main() {
         tester,
         const DeuxFaScreen(),
         titre: 'Double authentification',
-        attendus: ['Activer la double authentification'],
+        attendus: ['Activer', 'Désactivée'],
       );
     });
 

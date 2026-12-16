@@ -105,7 +105,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Clés marchandes et API'), findsOneWidget);
+      expect(find.text('Comptes marchands'), findsOneWidget);
       expect(find.text('Enregistrer les clés'), findsOneWidget);
       // Les 4 accordéons, dans l'ordre de la maquette.
       for (final nom in [

@@ -52,7 +52,10 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _formulaire = widget.formulaireInitial;
-    _pays = ControleurPaysConnexion(isoInitial: widget.paysInitial);
+    _pays = ControleurPaysConnexion(
+      isoInitial: widget.paysInitial,
+      baseUrl: baseUrlPaysDepuisContexte(context),
+    );
     _pays.charger();
   }
 
@@ -116,8 +119,9 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _vueEntrees() {
     return LayoutBuilder(
       builder: (context, contraintes) {
-        final hauteur =
-            contraintes.maxHeight < 660 ? 660.0 : contraintes.maxHeight;
+        final hauteur = contraintes.maxHeight < 660
+            ? 660.0
+            : contraintes.maxHeight;
         return SingleChildScrollView(
           child: Center(
             child: ConstrainedBox(
@@ -143,36 +147,33 @@ class _LoginScreenState extends State<LoginScreen> {
                         icone: 'church',
                         titre: 'Créer une église',
                         sousTitre: 'Nouvelle église',
-                        onTap:
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RegisterScreen(),
-                              ),
-                            ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterScreen(),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       BoutonEntreeEsc(
                         icone: 'qr-code',
                         titre: 'Rejoindre avec un code',
                         sousTitre: 'Fidèle ou annexe, selon le code',
-                        onTap:
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RegisterFideleScreen(),
-                              ),
-                            ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterFideleScreen(),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       BoutonEntreeEsc(
                         icone: 'eye',
                         titre: 'Découvrir',
                         sousTitre: 'Activités et enseignements publics',
-                        onTap:
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const VisiteurPublicScreen(),
-                              ),
-                            ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const VisiteurPublicScreen(),
+                          ),
+                        ),
                       ),
                       const Spacer(),
                       const SizedBox(height: 18),
@@ -187,12 +188,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          onPressed:
-                              () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const LoginPlateformeScreen(),
-                                ),
-                              ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LoginPlateformeScreen(),
+                            ),
+                          ),
                           child: const Text('Plateforme'),
                         ),
                       ),
@@ -214,17 +214,16 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         BarreRetourConnexion(
           titre: 'Connexion',
-          onRetour:
-              _loading
-                  ? () {}
-                  : () {
-                    if (widget.formulaireInitial &&
-                        Navigator.of(context).canPop()) {
-                      Navigator.of(context).pop();
-                    } else {
-                      setState(() => _formulaire = false);
-                    }
-                  },
+          onRetour: _loading
+              ? () {}
+              : () {
+                  if (widget.formulaireInitial &&
+                      Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    setState(() => _formulaire = false);
+                  }
+                },
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -298,27 +297,24 @@ class _LoginScreenState extends State<LoginScreen> {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  onPressed:
-                                      _loading
-                                          ? null
-                                          : () => Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder:
-                                                  (_) => ForgotPasswordScreen(
-                                                    emailInitial:
-                                                        modeIdentifiantConnexion(
-                                                                  _identifiantController
-                                                                      .text,
-                                                                ) ==
-                                                                ModeIdentifiantConnexion
-                                                                    .courriel
-                                                            ? _identifiantController
-                                                                .text
-                                                                .trim()
-                                                            : null,
-                                                  ),
+                                  onPressed: _loading
+                                      ? null
+                                      : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => ForgotPasswordScreen(
+                                              emailInitial:
+                                                  modeIdentifiantConnexion(
+                                                        _identifiantController
+                                                            .text,
+                                                      ) ==
+                                                      ModeIdentifiantConnexion
+                                                          .courriel
+                                                  ? _identifiantController.text
+                                                        .trim()
+                                                  : null,
                                             ),
                                           ),
+                                        ),
                                   child: const Text('Mot de passe oublié'),
                                 ),
                               ),

@@ -977,7 +977,7 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
         // reste en file avec la raison.
         const params = await lireParametres(db, req.session.churchId);
         const raison = !params.notification_fournisseur
-          ? "Fournisseur de notifications non configuré."
+          ? "Indisponible pour le moment."
           : `Fournisseur « ${params.notification_fournisseur} » sans adaptateur pour le moment.`;
         await db.query(
           `UPDATE notifications SET statut = 'non_configurée', erreur = $2 WHERE id = $1`,

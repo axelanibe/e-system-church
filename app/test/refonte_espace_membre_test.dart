@@ -407,7 +407,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('retraits accueil, Quiz et Activités présents', (tester) async {
+    testWidgets('retraits accueil, Quiz présent, Activités vides masquées', (tester) async {
       final api = await _connecter(tester);
       api.definirCultes([_culteAvenir]);
       api.definirActivites([]);
@@ -423,7 +423,7 @@ void main() {
       expect(find.text('Mon église'), findsNothing);
       expect(find.text('Annonces'), findsNothing);
       expect(find.text('Quiz biblique'), findsOneWidget);
-      expect(find.text('Activités'), findsOneWidget);
+      expect(find.text('Activités'), findsNothing);
       expect(find.byType(ExpansionTile), findsNothing);
       await _demonter(tester);
       expect(tester.takeException(), isNull);

@@ -242,6 +242,9 @@ abstract class ApiService {
   /// Mes notifications ciblées (`GET /moi/notifications`).
   Future<List<NotificationFidele>> getMesNotifications();
 
+  /// Marquer une de mes notifications lue à son ouverture.
+  Future<void> marquerNotificationLue(String id);
+
   /// Mon fil de messages avec mon église mère ou ma tutelle
   /// (migration 020) : conversation privée, dans l'application.
   Future<FilMessages> getMesMessages();

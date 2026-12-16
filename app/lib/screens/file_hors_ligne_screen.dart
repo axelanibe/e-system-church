@@ -113,7 +113,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
         title: Text(action.typeLabel, style: const TextStyle(fontSize: 13.5)),
         subtitle: Text(
           '${action.statutLabel} · ${formatDateTime(action.createdAt)}'
-          '${action.erreur == null ? '' : '\n${action.erreur}'}',
+          '${action.erreur == null ? '' : '\n${messageErreurSimple(action.erreur!)}'}',
           style: const TextStyle(fontSize: 11.5),
         ),
         isThreeLine: action.erreur != null,
@@ -133,7 +133,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
             style: const TextStyle(fontSize: 13.5)),
         subtitle: Text(
           '${formatDateTime(action.createdAt)}'
-          '${action.erreur == null ? '' : '\n${action.erreur}'}',
+          '${action.erreur == null ? '' : '\n${messageErreurSimple(action.erreur!)}'}',
           style: const TextStyle(fontSize: 11.5),
         ),
         isThreeLine: action.erreur != null,
@@ -158,15 +158,6 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   // Maquette, écran 17 : phrase d'intro.
-                  Text(
-                    'Les actions faites sans connexion, en attente de '
-                    'synchronisation.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   if (_erreur != null)
                     Card(
                       color: PaletteAdmin.rouge.withValues(alpha: 0.08),
@@ -189,7 +180,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                         child: FilledButton.icon(
                           onPressed: _rejouerServeur,
                           icon: const Icon(Icons.replay_outlined),
-                          label: const Text('Rejouer la file', style: TextStyle(fontSize: 13.5)),
+                          label: const Text('Envoyer', style: TextStyle(fontSize: 13.5)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -197,7 +188,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _rejouerLocale,
                           icon: const Icon(Icons.smartphone_outlined),
-                          label: const Text('Rejouer le téléphone', style: TextStyle(fontSize: 13.5)),
+                          label: const Text('Envoyer du téléphone', style: TextStyle(fontSize: 13.5)),
                         ),
                       ),
                     ],
@@ -230,7 +221,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                   if (_actionsServeur.isEmpty && _actionsLocales.isEmpty)
                     const SizedBox(height: 16),
                   Text(
-                    'File du serveur · ${_actionsServeur.length} en attente',
+                    'En attente · ${_actionsServeur.length}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
@@ -239,7 +230,7 @@ class _FileHorsLigneScreenState extends State<FileHorsLigneScreen> {
                   for (final action in _actionsServeur) _carteAction(action),
                   const SizedBox(height: 16),
                   Text(
-                    'File de cet appareil · ${_actionsLocales.length} en attente',
+                    'Sur cet appareil · ${_actionsLocales.length}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),

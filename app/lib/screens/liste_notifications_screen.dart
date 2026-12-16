@@ -19,8 +19,6 @@ import 'rendez_vous_admin_screen.dart';
 import 'transferts_screen.dart';
 import 'notifications_screen.dart';
 import 'chaine_priere_screen.dart';
-import 'cotisations_screen.dart';
-import 'rendez_vous_screen.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Une notification réelle. Le poids est sa part du compteur
@@ -34,6 +32,9 @@ class ElementNotification {
   final Widget Function() ecran;
   final String? rattachementId;
 
+  /// Notification ciblée à marquer lue à l'ouverture.
+  final String? notificationId;
+
   const ElementNotification({
     required this.icone,
     required this.titre,
@@ -41,15 +42,16 @@ class ElementNotification {
     this.poids = 1,
     required this.ecran,
     this.rattachementId,
+    this.notificationId,
   });
 }
 
 /// Charge les notifications depuis les API réelles lisibles
 /// pour le rôle. Chaque source échoue seule, sans inventer.
-/// Fidèle (maquette §5.1) : annonces non lues, notifications
-/// ciblées réelles (rappel chaîne de prière, message de l'église),
-/// rendez-vous à venir, cotisation impayée ou partielle. Chaque
-/// source est un événement réel déjà émis, rien d'inventé.
+/// Fidèle (maquette §5.1) : annonces et notifications ciblées
+/// réelles seulement. La cloche ne compte que les non lues.
+/// Rendez-vous et cotisation vivent sur l'accueil, pas ici.
+/// Rien d'inventé.
 /// Admin mère et annexe : transferts à décider, rattachements
 /// reçus en attente pour la mère, demandes de liaison en attente,
 /// prières nouvelles, rendez-vous en attente, abonnement proche
@@ -79,10 +81,9 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
           ElementNotification(
             icone: 'megaphone',
             titre: 'Annonces non lues',
-            sousTitre:
-                nonLues == 1
-                    ? '1 annonce non lue.'
-                    : '$nonLues annonces non lues.',
+            sousTitre: nonLues == 1
+                ? '1 annonce non lue.'
+                : '$nonLues annonces non lues.',
             poids: nonLues,
             ecran: () => const _AnnoncesFideleScreen(),
           ),
@@ -92,63 +93,20 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
       // chaîne de prière, message adressé à mon compte.
       source(() async {
         final notifications = await api.getMesNotifications();
+        final maintenant = DateTime.now();
         return [
           for (final n in notifications)
-            ElementNotification(
-              icone: n.type == 'chaine_priere' ? 'flame' : 'bell',
-              titre: n.titre,
-              sousTitre: n.message,
-              ecran:
-                  () =>
-                      n.type == 'chaine_priere'
-                          ? const ChainePriereScreen()
-                          : const _AnnoncesFideleScreen(),
-            ),
-        ];
-      }),
-      // Mes rendez-vous réels à venir, en attente ou confirmés.
-      source(() async {
-        final rendezVous = await api.getMesRendezVous();
-        final maintenant = DateTime.now();
-        final aujourdHui = DateTime(
-          maintenant.year,
-          maintenant.month,
-          maintenant.day,
-        );
-        return [
-          for (final r in rendezVous)
-            if ((r.statut == 'en_attente' || r.statut == 'confirme') &&
-                r.date != null &&
-                !r.date!.isBefore(aujourdHui))
+            if (n.envoyerLe == null || !n.envoyerLe!.isAfter(maintenant))
               ElementNotification(
-                icone: 'calendar-clock',
-                titre: 'Rendez-vous',
-                sousTitre:
-                    '${r.dateSouhaitee}'
-                    '${(r.creneau ?? '').isEmpty ? '' : ', ${r.creneau}'}'
-                    ', ${r.statut == 'confirme' ? 'confirmé' : 'en attente'}',
-                ecran: () => const RendezVousScreen(),
+                icone: n.type == 'chaine_priere' ? 'flame' : 'bell',
+                titre: n.titre,
+                sousTitre: n.message,
+                poids: n.lue ? 0 : 1,
+                notificationId: n.lue ? null : n.id,
+                ecran: () => n.type == 'chaine_priere'
+                    ? const ChainePriereScreen()
+                    : const _AnnoncesFideleScreen(),
               ),
-        ];
-      }),
-      // Ma cotisation réelle, seulement si configurée et due.
-      source(() async {
-        final cotisation = await api.getMaCotisation();
-        if (!cotisation.configuree ||
-            !cotisation.actif ||
-            (cotisation.statut != 'impayee' &&
-                cotisation.statut != 'partielle')) {
-          return const [];
-        }
-        return [
-          ElementNotification(
-            icone: 'wallet',
-            titre: 'Ma cotisation',
-            sousTitre:
-                'Reste ${formatMontant(cotisation.resteFcfa ?? 0, state.devise)}'
-                '${cotisation.echeance == null ? '' : ', échéance ${cotisation.echeance}'}',
-            ecran: () => const CotisationsScreen(),
-          ),
         ];
       }),
     ];
@@ -238,11 +196,10 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
           ElementNotification(
             icone: 'credit-card',
             titre: 'Abonnement',
-            sousTitre:
-                abonnement.lectureSeule
-                    ? 'Abonnement expiré, application en lecture seule.'
-                    : 'Plus que $jours ${jours == 1 ? 'jour' : 'jours'} '
-                        'avant expiration.',
+            sousTitre: abonnement.lectureSeule
+                ? 'Abonnement expiré, application en lecture seule.'
+                : 'Plus que $jours ${jours == 1 ? 'jour' : 'jours'} '
+                      'avant expiration.',
             ecran: () => const AbonnementScreen(),
           ),
         ];
@@ -260,10 +217,9 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
               ElementNotification(
                 icone: 'flame',
                 titre: 'Prière de ${p.demandeurNom ?? 'un membre'}',
-                sousTitre:
-                    p.confidentiel
-                        ? 'Sujet confidentiel, nouvelle demande.'
-                        : '${p.sujet}, nouvelle demande.',
+                sousTitre: p.confidentiel
+                    ? 'Sujet confidentiel, nouvelle demande.'
+                    : '${p.sujet}, nouvelle demande.',
                 ecran: () => const PrieresScreen(),
               ),
         ];
@@ -278,15 +234,13 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
           maintenant.day,
         );
         final cultes = await api.getCultes();
-        final passes =
-            cultes.where((c) {
-                final date = c.date;
-                if (date == null) return false;
-                final jour = DateTime(date.year, date.month, date.day);
-                final ecart = aujourdHui.difference(jour).inDays;
-                return ecart >= 1 && ecart <= 7;
-              }).toList()
-              ..sort((a, b) => b.date!.compareTo(a.date!));
+        final passes = cultes.where((c) {
+          final date = c.date;
+          if (date == null) return false;
+          final jour = DateTime(date.year, date.month, date.day);
+          final ecart = aujourdHui.difference(jour).inDays;
+          return ecart >= 1 && ecart <= 7;
+        }).toList()..sort((a, b) => b.date!.compareTo(a.date!));
         final elements = <ElementNotification>[];
         for (final culte in passes.take(3)) {
           try {
@@ -299,11 +253,10 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
                   sousTitre:
                       '${culte.titre}, ${formatDate(culte.date)}, '
                       'aucun pointage.',
-                  ecran:
-                      () => const CultesScreen(
-                        segmentInitial: 1,
-                        afficheRetour: true,
-                      ),
+                  ecran: () => const CultesScreen(
+                    segmentInitial: 1,
+                    afficheRetour: true,
+                  ),
                 ),
               );
             }
@@ -376,6 +329,22 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
 
   final Set<String> _decisionsEnCours = {};
 
+  /// Ouvre l'écran réel, marque la notification lue au passage.
+  Future<void> _ouvrir(ElementNotification element) async {
+    final id = element.notificationId;
+    if (id != null) {
+      try {
+        await context.read<AppState>().api.marquerNotificationLue(id);
+      } catch (_) {
+        // Ouverture gardée, badge recalculé au retour.
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => element.ecran()));
+    if (mounted) _rafraichir();
+  }
+
   Future<void> _deciderTutelle(
     ElementNotification element,
     bool accepter,
@@ -429,12 +398,11 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                     titre: 'Messages admin',
                     sousTitre: 'Envois et file des notifications',
                     separateur: false,
-                    onTap:
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const NotificationsScreen(),
-                          ),
-                        ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsScreen(),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -483,15 +451,7 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     InkWell(
-                                      onTap:
-                                          () => Navigator.of(context)
-                                              .push(
-                                                MaterialPageRoute<void>(
-                                                  builder:
-                                                      (_) => element.ecran(),
-                                                ),
-                                              )
-                                              .then((_) => _rafraichir()),
+                                      onTap: () => _ouvrir(element),
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
@@ -524,13 +484,13 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                                           child: OutlinedButton(
                                             onPressed:
                                                 _decisionsEnCours.contains(
-                                                      element.rattachementId,
-                                                    )
-                                                    ? null
-                                                    : () => _deciderTutelle(
-                                                      element,
-                                                      false,
-                                                    ),
+                                                  element.rattachementId,
+                                                )
+                                                ? null
+                                                : () => _deciderTutelle(
+                                                    element,
+                                                    false,
+                                                  ),
                                             child: const Text('Refuser'),
                                           ),
                                         ),
@@ -539,13 +499,13 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                                           child: FilledButton(
                                             onPressed:
                                                 _decisionsEnCours.contains(
-                                                      element.rattachementId,
-                                                    )
-                                                    ? null
-                                                    : () => _deciderTutelle(
-                                                      element,
-                                                      true,
-                                                    ),
+                                                  element.rattachementId,
+                                                )
+                                                ? null
+                                                : () => _deciderTutelle(
+                                                    element,
+                                                    true,
+                                                  ),
                                             child: const Text('Accepter'),
                                           ),
                                         ),
@@ -563,16 +523,10 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                                 icone: element.icone,
                                 titre: element.titre,
                                 sousTitre: element.sousTitre,
-                                compteur:
-                                    element.poids > 1 ? element.poids : null,
-                                onTap:
-                                    () => Navigator.of(context)
-                                        .push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) => element.ecran(),
-                                          ),
-                                        )
-                                        .then((_) => _rafraichir()),
+                                compteur: element.poids > 1
+                                    ? element.poids
+                                    : null,
+                                onTap: () => _ouvrir(element),
                               ),
                             ],
                           ),
@@ -615,22 +569,21 @@ class _AnnoncesFideleScreenState extends State<_AnnoncesFideleScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text(annonce.title),
-            content: Text(
-              [
-                if (annonce.createdAt != null) formatDate(annonce.createdAt),
-                annonce.body,
-              ].join('\n\n'),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Fermer'),
-              ),
-            ],
+      builder: (context) => AlertDialog(
+        title: Text(annonce.title),
+        content: Text(
+          [
+            if (annonce.createdAt != null) formatDate(annonce.createdAt),
+            annonce.body,
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Fermer'),
           ),
+        ],
+      ),
     );
   }
 

@@ -98,7 +98,7 @@ export function registerCartesPaiementRoutes(app: FastifyInstance, db: Pool) {
         return reply.code(501).send({
           error: "prestataire_non_configure",
           message:
-            "Prestataire carte non configuré. Aucune carte ne peut être enregistrée pour le moment.",
+            "Indisponible pour le moment.",
         });
       }
       try {
@@ -135,7 +135,7 @@ export function registerCartesPaiementRoutes(app: FastifyInstance, db: Pool) {
       if (!cleStripe()) {
         return reply.code(501).send({
           error: "prestataire_non_configure",
-          message: "Prestataire carte non configuré.",
+          message: "Indisponible pour le moment.",
         });
       }
       try {
@@ -201,7 +201,7 @@ export function registerCartesPaiementRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(501).send({
             error: "prestataire_non_configure",
             message:
-              "Prestataire non configuré, suppression chez le prestataire impossible pour le moment.",
+              "Indisponible pour le moment.",
           });
         }
         await stripe(

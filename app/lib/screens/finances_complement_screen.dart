@@ -262,10 +262,10 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
             children: [
               CarteValeursFinancesMaquette(
-                titre: 'Caisse',
+                titre: '',
                 lignes: [
                   (
                     'Dîmes',
@@ -303,60 +303,6 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   ('Solde', formatMontant(d.solde.solde, state.devise)),
                 ],
               ),
-              ListeMaquette(
-                enfants: [
-                  LigneMaquette(
-                    icone: 'wallet',
-                    titre: 'Comptes',
-                    separateur: false,
-                    onTap: () async {
-                      await _ouvrirEcran(context, const ComptesScreen());
-                      if (mounted) _refresh();
-                    },
-                  ),
-                ],
-              ),
-              QuiGereFinancesMaquette(
-                departementsInitiaux: d.departements,
-                membresInitiaux: d.membres,
-              ),
-              const SizedBox(height: 16),
-              ListeMaquette(
-                enfants: [
-                  LigneMaquette(
-                    icone: 'refresh-cw',
-                    titre: 'Rapprochement',
-                    valeur: formatMontant(
-                      d.rapprochement.totaux.ecartFcfa,
-                      state.devise,
-                    ),
-                    onTap: () async {
-                      await _ouvrirEcran(context, const RapprochementScreen());
-                      if (mounted) _refresh();
-                    },
-                  ),
-                  LigneMaquette(
-                    icone: 'lock',
-                    titre: 'Clôture de période',
-                    sousTitre: libellePeriodeMois(aCloturer),
-                    valeur: cloturee ? 'Clôturé' : 'Ouvert',
-                    onTap: () async {
-                      await _ouvrirEcran(context, const ClotureCaisseScreen());
-                      if (mounted) _refresh();
-                    },
-                  ),
-                  LigneMaquette(
-                    icone: 'receipt',
-                    titre: 'Reçus numérotés',
-                    sousTitre: pluriel(d.nombreRecus, 'reçu'),
-                    separateur: false,
-                    onTap: () async {
-                      await _ouvrirEcran(context, const RecusScreen());
-                      if (mounted) _refresh();
-                    },
-                  ),
-                ],
-              ),
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher un mouvement',
@@ -367,20 +313,31 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                     }),
               ),
               if (mouvements.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: EtatVideMaquette(
-                    message:
-                        d.mouvements.isEmpty
-                            ? 'Aucun mouvement de caisse.'
-                            : 'Aucun mouvement ne correspond à la recherche.',
+                Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    d.mouvements.isEmpty
+                        ? 'Aucun mouvement de caisse.'
+                        : 'Aucun mouvement ne correspond à la recherche.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
                   ),
                 )
               else ...[
                 TitreSectionMaquette(
                   titre: 'Mouvements',
                   etiquette: pluriel(mouvements.length, 'mouvement'),
-                  haut: 8,
+                  haut: 4,
                 ),
                 ListeMaquette(
                   enfants: [
@@ -417,6 +374,54 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   onPlus: () => setState(() => _affichees += _page),
                 ),
               ],
+              ListeMaquette(
+                enfants: [
+                  LigneMaquette(
+                    icone: 'wallet',
+                    titre: 'Comptes',
+                    onTap: () async {
+                      await _ouvrirEcran(context, const ComptesScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'refresh-cw',
+                    titre: 'Rapprochement',
+                    valeur: formatMontant(
+                      d.rapprochement.totaux.ecartFcfa,
+                      state.devise,
+                    ),
+                    onTap: () async {
+                      await _ouvrirEcran(context, const RapprochementScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'lock',
+                    titre: 'Clôture de période',
+                    sousTitre: libellePeriodeMois(aCloturer),
+                    valeur: cloturee ? 'Clôturé' : 'Ouvert',
+                    onTap: () async {
+                      await _ouvrirEcran(context, const ClotureCaisseScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'receipt',
+                    titre: 'Reçus numérotés',
+                    sousTitre: pluriel(d.nombreRecus, 'reçu'),
+                    separateur: false,
+                    onTap: () async {
+                      await _ouvrirEcran(context, const RecusScreen());
+                      if (mounted) _refresh();
+                    },
+                  ),
+                ],
+              ),
+              QuiGereFinancesMaquette(
+                departementsInitiaux: d.departements,
+                membresInitiaux: d.membres,
+              ),
             ],
           ),
         );
@@ -1060,7 +1065,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
             children: [
               RechercheMaquette(
                 controller: _rechercheController,
@@ -1071,7 +1076,7 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                       _affichees = _page;
                     }),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               FiltreDeroulantMaquette<String?>(
                 fondBlanc: true,
                 descripteur: DescripteurFiltreMaquette<String?>(
@@ -1113,14 +1118,20 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                       }),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               CarteValeursFinancesMaquette(
-                titre: 'Dépenses',
+                titre: '',
                 action:
                     gestion
                         ? IconButton(
                           tooltip: 'Plus d’actions',
                           onPressed: _actionsBudget,
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.more_horiz, size: 22),
                         )
                         : null,
@@ -1138,25 +1149,29 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
               ),
               if (gestion) ...[
                 BoutonNouvelleDepenseMaquette(onPressed: _nouvelleDepense),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
               ],
-              const SizedBox(height: 12),
               if (depenses.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: EtatVideMaquette(
-                    message:
-                        d.depenses.isEmpty
-                            ? 'Aucune dépense'
-                            : 'Aucune dépense trouvée',
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    d.depenses.isEmpty
+                        ? 'Aucune dépense'
+                        : 'Aucune dépense trouvée',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
                   ),
                 )
               else ...[
-                TitreSectionMaquette(
-                  titre: 'Dépenses',
-                  etiquette: pluriel(depenses.length, 'dépense'),
-                  haut: 8,
-                ),
                 ListeMaquette(
                   enfants: [
                     for (var i = 0; i < affichees.length; i++)
@@ -1310,7 +1325,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
             style: const TextStyle(fontSize: 16),
             decoration: const InputDecoration(labelText: 'Année'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           BoutonSecondaireEsc(label: 'Afficher', onPressed: _afficher),
           LigneValeurEsc(
             icone: 'eye',
@@ -1325,7 +1340,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
             },
           ),
           if (state.canManageFinances) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             LigneValeurEsc(
               icone: 'download',
               titre: 'Détail des finances, PDF',

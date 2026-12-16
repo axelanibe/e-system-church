@@ -82,10 +82,10 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Restaurer cette sauvegarde ?'),
         content: Text(
-          'Les données de l’église reviennent à l’état du '
+          'Retour à l’état du '
           '${formatDateTime(sauvegarde.createdAt)}. '
-          'Les données ajoutées depuis seront perdues. '
-          'Le journal d’audit n’est pas modifié.',
+          'Les ajouts depuis seront perdus. '
+          'Historique gardé.',
         ),
         actions: [
           TextButton(
@@ -126,8 +126,8 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
       if (!mounted) return;
       setState(() {
         _message = ouvert
-            ? 'L’autorisation Google est ouverte dans le navigateur. Revenez ici après avoir accepté, puis tirez pour actualiser.'
-            : 'Le lien d’autorisation n’a pas pu s’ouvrir : $url';
+            ? 'Autorisation ouverte. Revenez ici après acceptation.'
+            : 'Indisponible pour le moment.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -159,8 +159,8 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Déconnecter Google Drive ?'),
         content: const Text(
-          'Les sauvegardes déjà envoyées restent sur le Drive. '
-          'Les prochaines sauvegardes ne seront plus envoyées.',
+          'Les sauvegardes envoyées restent sur le Drive. '
+          'Les prochaines ne seront plus envoyées.',
         ),
         actions: [
           TextButton(
@@ -212,7 +212,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
           : RefreshIndicator(
               onRefresh: _charger,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
                 children: [
                   if (_erreur != null)
                     Card(
@@ -291,17 +291,13 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _drive == null
-                                ? 'État de la synchronisation inconnu.'
+                                ? 'Indisponible pour le moment.'
                                 : _drive!.connecte
                                     ? 'Connecté : ${_drive!.email ?? ''}'
                                     : _drive!.configure
                                         ? 'Non connecté.'
-                                        : 'Non configurée.',
+                                        : 'Indisponible pour le moment.',
                           ),
-                          if (_drive?.message != null) ...[
-                            const SizedBox(height: 4),
-                            Text(_drive!.message!),
-                          ],
                           if (_drive?.connecte == true) ...[
                             const SizedBox(height: 4),
                             Text(
@@ -318,10 +314,9 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                               icon: const Icon(Icons.link_off_outlined),
                               label: const Text('Déconnecter'),
                             )
-                          else
+                          else if (_drive?.configure == true)
                             FilledButton.icon(
-                              onPressed:
-                                  _drive?.configure == true ? _connecterDrive : null,
+                              onPressed: _connecterDrive,
                               icon: const Icon(Icons.cloud_outlined),
                               label: const Text(
                                   'Connecter mon compte Google'),
@@ -332,7 +327,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (_sauvegardes.isEmpty)
-                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucune sauvegarde.')),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Aucune sauvegarde.')),
                   for (final sauvegarde in _sauvegardes)
                     Card(
                       child: Column(

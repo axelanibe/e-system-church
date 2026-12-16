@@ -224,20 +224,26 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               color: PaletteEsc.bleu,
               onRefresh: () async => _recharger(),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 102),
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 102),
                 children: [
-                  _retour(context),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Enseignements (${publies.length})',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: PaletteEsc.texte,
+                      _retour(context),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Enseignements',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: PaletteEsc.texte,
+                            ),
                           ),
                         ),
                       ),
@@ -272,42 +278,58 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
                   RechercheMaquette(
                     controller: _rechercheController,
                     libelleAccessible: 'Rechercher un enseignement',
                     onChanged: (v) => setState(() => _recherche = v),
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _puce('tous', 'Tous', donnees.items.length),
-                      _puce('publies', 'Publiés', publies.length),
-                      if (gestionnaire)
-                        _puce('a_moderer', 'À modérer', enAttente.length),
-                      if (gestionnaire)
-                        _puce('retires', 'Retirés', retires.length),
-                    ],
+                  const SizedBox(height: 10),
+                  // Filtres sur une seule ligne défilante, compteurs
+                  // ici seulement, jamais répétés en titre de section.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _puce('tous', 'Tous', donnees.items.length),
+                        const SizedBox(width: 8),
+                        _puce('publies', 'Publiés', publies.length),
+                        if (gestionnaire) ...[
+                          const SizedBox(width: 8),
+                          _puce('a_moderer', 'À modérer', enAttente.length),
+                          const SizedBox(width: 8),
+                          _puce('retires', 'Retirés', retires.length),
+                        ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
+                  // Titre de section seulement en vue Tous, sans
+                  // compteur. Filtre choisi, la puce dit déjà tout.
                   if ((_filtre == 'tous' || _filtre == 'a_moderer') &&
-                      enAttente.isNotEmpty) ...[
-                    TitreSectionEsc(titre: 'À modérer · ${enAttente.length}'),
+                      (enAttente.isNotEmpty || _filtre == 'a_moderer')) ...[
+                    if (_filtre == 'tous' && enAttente.isNotEmpty)
+                      const _TitreSectionCompact(titre: 'À modérer'),
+                    if (enAttente.isEmpty)
+                      const _VideCompact(message: 'Aucun enseignement.'),
                     for (final e in enAttente)
                       _ligne(e, section: 'a_moderer', admin: admin),
                   ],
                   if (_filtre == 'tous' || _filtre == 'publies') ...[
-                    TitreSectionEsc(titre: 'Publiés · ${publies.length}'),
+                    if (_filtre == 'tous' &&
+                        (enAttente.isNotEmpty || retires.isNotEmpty))
+                      const _TitreSectionCompact(titre: 'Publiés'),
                     if (publies.isEmpty)
-                      const EtatVideEsc(message: 'Aucun enseignement.'),
+                      const _VideCompact(message: 'Aucun enseignement.'),
                     for (final e in publies)
                       _ligne(e, section: 'publies', admin: admin),
                   ],
                   if ((_filtre == 'tous' || _filtre == 'retires') &&
-                      retires.isNotEmpty) ...[
-                    TitreSectionEsc(titre: 'Retirés · ${retires.length}'),
+                      (retires.isNotEmpty || _filtre == 'retires')) ...[
+                    if (_filtre == 'tous' && retires.isNotEmpty)
+                      const _TitreSectionCompact(titre: 'Retirés'),
+                    if (retires.isEmpty)
+                      const _VideCompact(message: 'Aucun enseignement.'),
                     for (final e in retires)
                       _ligne(e, section: 'retires', admin: admin),
                   ],
@@ -330,7 +352,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
         onTap: () => setState(() => _filtre = valeur),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Text(
             '$libelle · $nombre',
             style: TextStyle(
@@ -613,7 +635,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
       if (e.audioTailleOctets != null) tailleAudioLisible(e.audioTailleOctets!),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
@@ -621,13 +643,13 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
         child: InkWell(
           onTap: () => _ecouter(e),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 44,
+                  height: 44,
                   decoration: const BoxDecoration(
                     color: PaletteEsc.surface,
                     shape: BoxShape.circle,
@@ -735,6 +757,56 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre de section compact, sans compteur doublé.
+class _TitreSectionCompact extends StatelessWidget {
+  final String titre;
+  const _TitreSectionCompact({required this.titre});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
+      child: Text(
+        titre,
+        maxLines: 1,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.texte,
+        ),
+      ),
+    );
+  }
+}
+
+/// Vide compact, une carte basse, aucun grand blanc.
+class _VideCompact extends StatelessWidget {
+  final String message;
+  const _VideCompact({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+      ),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: PaletteEsc.texteSecondaire,
         ),
       ),
     );

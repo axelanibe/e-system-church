@@ -111,7 +111,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             .toList();
         _message = miseAJour.statut == 'envoyee'
             ? 'Notification envoyée.'
-            : 'Envoi impossible : ${miseAJour.erreur ?? 'fournisseur non configuré'}.';
+            : 'Envoi impossible pour le moment.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -136,14 +136,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   // Maquette, écran 16 : phrase d'intro.
-                  Text(
-                    'Envoyer des notifications aux membres, via le '
-                    'fournisseur configuré.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   if (_erreur != null)
                     Card(
                       color: PaletteAdmin.rouge.withValues(alpha: 0.08),
@@ -163,7 +155,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   // Maquette, écran 16 : ligne Fournisseur cliquable
                   // vers Réglages, où se saisit la clé API. Aucune
                   // clé ne se saisit ici.
-                  const SectionTitle(title: 'Fournisseur'),
+                  const SectionTitle(title: 'Envoi'),
                   Card(
                     child: ListTile(
                       leading: const CircleAvatar(
@@ -172,14 +164,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             couleur: PaletteAdmin.ambre),
                       ),
                       title: const Text(
-                        'Fournisseur',
+                        'Envoi aux membres',
                         style: TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                       subtitle: Text(
                         _parametres?.notificationsConfigurees == true
-                            ? 'Fournisseur configuré : ${_parametres!.notificationFournisseur ?? ''}.\n•••••••• — chiffrée, jamais affichée en clair.'
-                            : 'Aucun fournisseur configuré — clé API dans Réglages',
+                            ? 'Actif.'
+                            : 'Indisponible pour le moment.',
                         style: const TextStyle(fontSize: 11.5),
                       ),
                       onTap: () {

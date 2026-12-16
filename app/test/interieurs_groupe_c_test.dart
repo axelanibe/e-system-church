@@ -127,8 +127,8 @@ void main() {
       (tester) async {
     final etat = await _etat(tester);
     await _pomper(tester, const PatrimoineScreen(), etat);
-    expect(find.text('Biens'), findsWidgets);
-    expect(find.text('Valeur'), findsOneWidget);
+    expect(find.textContaining('Biens ·'), findsOneWidget);
+    expect(find.text('Valeur'), findsNothing);
     expect(find.text('Qui gère'), findsOneWidget);
     expect(find.text('Équipement'), findsOneWidget);
     expect(find.text('Salles et réservations'), findsOneWidget);
@@ -164,7 +164,8 @@ void main() {
     await _pomper(tester, const ReunionsConseilScreen(), etat);
     expect(find.text('Conseil'), findsOneWidget);
     expect(find.text('Conseil et décisions'), findsNothing);
-    expect(find.text('En attente'), findsOneWidget);
+    expect(find.textContaining('Réunions ·'), findsOneWidget);
+    expect(find.text('En attente'), findsNothing);
     expect(find.text('Qui gère'), findsOneWidget);
     expect(find.text('Supprimer'), findsNothing);
     await _golden(tester, 'conseil_390');
@@ -174,9 +175,10 @@ void main() {
       (tester) async {
     final etat = await _etat(tester, admin: false);
     await _pomper(tester, const CalendrierAnnuelScreen(), etat);
-    expect(find.text('Ce mois'), findsOneWidget);
-    expect(find.text('Cultes'), findsOneWidget);
-    expect(find.text('Activités'), findsOneWidget);
+    expect(find.text('Mois'), findsOneWidget);
+    expect(find.text('Type'), findsOneWidget);
+    expect(find.text('Année'), findsOneWidget);
+    expect(find.text('Ce mois'), findsNothing);
     await _golden(tester, 'calendrier_390');
   });
 

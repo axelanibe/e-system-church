@@ -141,7 +141,7 @@ function cryptoConfigError(reply: FastifyReply, e: unknown): boolean {
     reply.code(500).send({
       error: "server_misconfigured",
       message:
-        "Chiffrement des secrets non configuré sur le serveur (PAYMENT_SECRETS_KEY).",
+        "Indisponible pour le moment.",
     });
     return true;
   }
@@ -343,14 +343,14 @@ export function registerPaiementsRoutes(app: FastifyInstance, db: Pool): void {
         if (fRows.length === 0) {
           return reply.code(404).send({
             error: "not_found",
-            message: "Fournisseur inconnu ou inactif.",
+            message: "Compte marchand inconnu ou inactif.",
           });
         }
         const fournisseur = fRows[0];
         if (!fournisseur.pays.includes(data.pays) && !fournisseur.pays.includes("*")) {
           return reply.code(400).send({
             error: "invalid_input",
-            message: "Ce fournisseur n'est pas disponible pour ce pays.",
+            message: "Indisponible pour ce pays.",
           });
         }
         const champs = parseChamps(fournisseur.champs_requis);
@@ -359,7 +359,7 @@ export function registerPaiementsRoutes(app: FastifyInstance, db: Pool): void {
           if (!nomsConnus.has(s.nom_champ)) {
             return reply.code(400).send({
               error: "invalid_input",
-              message: `Champ inconnu pour ce fournisseur : ${s.nom_champ}.`,
+              message: "Champ inconnu.",
             });
           }
         }
@@ -517,7 +517,7 @@ export function registerPaiementsRoutes(app: FastifyInstance, db: Pool): void {
         if (!apiKeyRow) {
           return reply.code(400).send({
             error: "invalid_input",
-            message: "Clé API Wave non configurée pour cette église.",
+            message: "Compte Wave inactif.",
           });
         }
         const apiKey = decryptSecret(apiKeyRow);
@@ -585,7 +585,7 @@ export function registerPaiementsRoutes(app: FastifyInstance, db: Pool): void {
           if (!apiKeyRow) {
             return reply.code(400).send({
               error: "invalid_input",
-              message: "Clé API Wave non configurée pour cette église.",
+              message: "Compte Wave inactif.",
             });
           }
           const apiKey = decryptSecret(apiKeyRow);

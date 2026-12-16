@@ -186,10 +186,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Non configurée.'), findsOneWidget);
-      final bouton = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, 'Connecter mon compte Google'));
-      expect(bouton.onPressed, isNull);
+      expect(find.text('Indisponible pour le moment.'), findsOneWidget);
+      expect(find.text('Non configurée.'), findsNothing);
+      expect(
+        find.widgetWithText(FilledButton, 'Connecter mon compte Google'),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     });
   });

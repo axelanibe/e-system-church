@@ -368,7 +368,7 @@ export function registerWebhooksPaiementsRoutes(app: FastifyInstance, db: Pool):
       if (e instanceof Error && e.message.startsWith("PAYMENT_SECRETS_KEY")) {
         return reply.code(500).send({
           error: "server_misconfigured",
-          message: "Chiffrement des secrets non configuré sur le serveur (PAYMENT_SECRETS_KEY).",
+          message: "Indisponible pour le moment.",
         });
       }
       throw e;
@@ -388,7 +388,7 @@ export function registerWebhooksPaiementsRoutes(app: FastifyInstance, db: Pool):
       });
       return reply.code(401).send({
         error: "unauthorized",
-        message: "Secret de signature du webhook Wave non configuré pour cette église.",
+        message: "Indisponible pour le moment.",
       });
     }
     if (!verifierSignatureWebhookWave(webhookSecret, req.headers["wave-signature"], brut)) {
@@ -400,7 +400,7 @@ export function registerWebhooksPaiementsRoutes(app: FastifyInstance, db: Pool):
       });
       return reply.code(401).send({
         error: "unauthorized",
-        message: "Signature du webhook Wave invalide.",
+        message: "Requête invalide.",
       });
     }
     // La notification n'est pas crue sur parole : la session doit être
@@ -661,7 +661,7 @@ export function registerWebhooksPaiementsRoutes(app: FastifyInstance, db: Pool):
       if (e instanceof Error && e.message.startsWith("PAYMENT_SECRETS_KEY")) {
         return reply.code(500).send({
           error: "server_misconfigured",
-          message: "Chiffrement des secrets non configuré sur le serveur (PAYMENT_SECRETS_KEY).",
+          message: "Indisponible pour le moment.",
         });
       }
       throw e;

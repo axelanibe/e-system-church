@@ -147,7 +147,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
               children: [
                 if (_erreur != null)
                   Card(
@@ -189,10 +189,6 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Désactivée.',
-                        ),
                       ],
                     ),
                   ),
@@ -202,7 +198,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                   FilledButton.icon(
                     onPressed: _enCours ? null : _demarrer,
                     icon: const Icon(Icons.qr_code_2_outlined),
-                    label: const Text('Activer la double authentification'),
+                    label: const Text('Activer'),
                   ),
                 if (_demarrage != null) ...[
                   Card(
@@ -211,7 +207,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                       child: Column(
                         children: [
                           const Text(
-                            'Scannez ce code avec votre application d’authentification, puis saisissez le code à 6 chiffres.',
+                            'Scannez ce code, puis saisissez le code à 6 chiffres.',
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
@@ -228,7 +224,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Gardez ce secret : il ne sera plus affiché.',
+                            'Gardez ce code. Il ne sera plus affiché.',
                             style: TextStyle(fontSize: 12),
                           ),
                         ],
@@ -266,7 +262,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                   const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: _enCours ? null : _desactiver,
-                    child: const Text('Désactiver la double authentification'),
+                    child: const Text('Désactiver'),
                   ),
                 ],
               ],

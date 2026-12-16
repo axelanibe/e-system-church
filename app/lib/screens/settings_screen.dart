@@ -752,7 +752,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _ongletCles(AppState state) {
     return _cadreOnglet(
       enfants: [
-        const TitreSectionMaquette(titre: 'Clés marchandes et API'),
+        const TitreSectionMaquette(titre: 'Comptes marchands'),
         if (state.church != null)
           _ClesMarchandesSection(churchId: state.church!.id),
       ],
@@ -782,14 +782,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context: context,
               icone: 'wifi-off',
               titre: 'File hors ligne',
-              sousTitre: 'Actions en attente de synchronisation.',
+              sousTitre: 'En attente.',
               ecran: const FileHorsLigneScreen(),
             ),
             _ligneConfiance(
               context: context,
               icone: 'hard-drive',
               titre: 'Sauvegarde et Drive',
-              sousTitre: 'Sauvegarde locale et Google Drive.',
+              sousTitre: 'Google Drive.',
               ecran: Theme(
                 data: AppTheme.themeAdmin(Theme.of(context)),
                 child: const SauvegardeScreen(),
@@ -830,7 +830,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
         if (state.isSuperAdmin) ...[
-          const TitreSectionMaquette(titre: 'API réelle'),
+          const TitreSectionMaquette(titre: 'Connexion'),
           Container(
             decoration: BoxDecoration(
               color: PaletteEsc.blanc,
@@ -845,7 +845,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     controller: _urlController,
                     keyboardType: TextInputType.url,
                     decoration: const InputDecoration(
-                      labelText: 'URL de l’API',
+                      labelText: 'Adresse du service',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -855,7 +855,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: FilledButton(
                       onPressed: _savingUrl ? null : _saveUrl,
                       child: const Text(
-                        'Enregistrer l’URL',
+                        'Enregistrer',
                         style: TextStyle(fontSize: 13.5),
                       ),
                     ),
@@ -1471,10 +1471,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
       }
       _vider();
       if (mounted) {
-        showSuccess(
-          context,
-          'Clés enregistrées. Elles ne sont jamais affichées.',
-        );
+        showSuccess(context, 'Enregistré.');
       }
       await _charger();
     } catch (e) {
@@ -1492,11 +1489,6 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Tout ce qui se rapporte à la sécurité se saisit ici, dans Paramètres, nulle part ailleurs. Les clés restent chiffrées et masquées : elles ne s’affichent jamais en clair.',
-          style: TextStyle(fontSize: 12),
-        ),
-        const SizedBox(height: 16),
         for (final f in _fournisseurs)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -1565,11 +1557,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
         // Maquette, écran 14 : les paiements automatiques
         // réutilisent ces comptes, aucune clé ne se ressaisit
         // dans leur écran.
-        const Text(
-          'Les paiements automatiques utilisent ces mêmes comptes marchands : aucune clé ne se ressaisit dans leur écran.',
-          style: TextStyle(fontSize: 12),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
         SizedBox(
           width: double.infinity,
           child: FilledButton(
@@ -1597,7 +1585,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        configure ? 'Configuré' : 'Non configuré',
+        configure ? 'Actif' : 'Inactif',
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
@@ -1665,19 +1653,9 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
                 style: TextStyle(fontSize: 12.5),
               );
             }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '•••••••• — chiffrée, jamais affichée en clair.',
-                  style: TextStyle(fontSize: 12.5),
-                ),
-                for (final champ in config.champs)
-                  Text(
-                    '${champ.label} : ${champ.configure ? 'configuré' : 'non configuré'}',
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-              ],
+            return const Text(
+              '••••••••',
+              style: TextStyle(fontSize: 12.5),
             );
           },
         ),
@@ -1707,7 +1685,7 @@ class _ClesMarchandesSectionState extends State<_ClesMarchandesSection> {
       children: [
         Text(
           _confiance?.notificationsConfigurees == true
-              ? '•••••••• — chiffrée, jamais affichée en clair.'
+              ? '••••••••'
               : 'Aucune clé enregistrée.',
           style: const TextStyle(fontSize: 12.5),
         ),

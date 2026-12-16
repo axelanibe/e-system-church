@@ -180,12 +180,31 @@ class _QuiGereFinancesMaquetteState extends State<QuiGereFinancesMaquette> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Container(
-            height: 96,
-            decoration: BoxDecoration(
-              color: PaletteEsc.blanc,
-              borderRadius: BorderRadius.circular(16),
-            ),
+          // Titre déjà là, aucun saut quand le responsable arrive.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(2, 12, 2, 8),
+                child: Text(
+                  'Qui gère',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.17,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ),
+              Container(
+                height: 68,
+                decoration: BoxDecoration(
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ],
           );
         }
         if (snapshot.hasError) {
@@ -295,8 +314,8 @@ class CarteValeursFinancesMaquette extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 5),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.fromLTRB(16, titre.isEmpty ? 8 : 14, 16, 4),
       decoration: BoxDecoration(
         color: PaletteEsc.blanc,
         borderRadius: BorderRadius.circular(16),
@@ -304,28 +323,30 @@ class CarteValeursFinancesMaquette extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  titre,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteEsc.texte,
+          // Titre vide, aucun doublon avec l'onglet déjà choisi.
+          if (titre.isNotEmpty || action != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    titre,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
                   ),
                 ),
-              ),
-              if (action != null) action!,
-            ],
-          ),
+                if (action != null) action!,
+              ],
+            ),
           for (var i = 0; i < lignes.length; i++)
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 11),
+              padding: const EdgeInsets.symmetric(vertical: 9),
               decoration: BoxDecoration(
                 border:
                     i < lignes.length - 1

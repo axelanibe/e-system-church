@@ -412,6 +412,7 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
         ),
         const SizedBox(height: 8),
         PaireFiltresDeroulantsMaquette<String?, String?>(
+          compact: true,
           premier: DescripteurFiltreMaquette<String?>(
             libelle: 'Catégorie',
             hintRecherche: 'Rechercher une catégorie',
@@ -446,9 +447,9 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
             onChanged: (v) => setState(() => _assurance = v),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (items.isEmpty)
-          const EtatVideMaquette(message: 'Aucun bien.')
+          const EtatVideMaquette(compact: true, message: 'Aucun bien.')
         else
           ListeMaquette(
             enfants: [
@@ -590,6 +591,7 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
         ),
         const SizedBox(height: 8),
         PaireFiltresDeroulantsMaquette<String?, String?>(
+          compact: true,
           premier: DescripteurFiltreMaquette<String?>(
             libelle: 'Type',
             hintRecherche: 'Rechercher un type',
@@ -621,9 +623,9 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
             onChanged: (v) => setState(() => _periode = v),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (items.isEmpty)
-          const EtatVideMaquette(message: 'Aucune maintenance.')
+          const EtatVideMaquette(compact: true, message: 'Aucune maintenance.')
         else
           ListeMaquette(
             enfants: [
@@ -760,44 +762,49 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                   color: PaletteEsc.bleu,
                   onRefresh: () async => _refresh(),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
                     children: [
-                      _ChiffresC([
-                        ('${biens.length}', 'Biens'),
-                        (formatMontant(valeur, state.devise), 'Valeur'),
-                        ('${maintenances.length}', 'Maintenance'),
-                      ]),
-                      const SizedBox(height: 12),
-                      const _QuiGereC('Admin d’église'),
-                      ListeMaquette(
-                        enfants: [
-                          LigneMaquette(
-                            icone: 'hard-drive',
-                            titre: 'Équipement',
-                            onTap:
-                                () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder:
-                                        (_) =>
-                                            const InventaireEquipementScreen(),
+                      QuiGereCompactMaquette(
+                        responsable: 'Admin d’église',
+                        valeur: formatMontant(valeur, state.devise),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _LienCompactPatrimoine(
+                              icone: 'hard-drive',
+                              titre: 'Équipement',
+                              onTap:
+                                  () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder:
+                                          (_) =>
+                                              const InventaireEquipementScreen(),
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
-                          LigneMaquette(
-                            icone: 'building-2',
-                            titre: 'Salles et réservations',
-                            separateur: false,
-                            onTap:
-                                () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const BiensScreen(),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _LienCompactPatrimoine(
+                              icone: 'building-2',
+                              titre: 'Salles et réservations',
+                              onTap:
+                                  () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const BiensScreen(),
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
                       SegmentsMaquette(
-                        libelles: const ['Biens', 'Maintenance'],
+                        libelles: [
+                          'Biens · ${biens.length}',
+                          'Maintenance · ${maintenances.length}',
+                        ],
                         index: _tab,
                         onChanged:
                             (i) => setState(() {
@@ -806,7 +813,7 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
                               _recherche.clear();
                             }),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       if (_tab == 0)
                         _biensTab(biens)
                       else
@@ -819,68 +826,6 @@ class _PatrimoineScreenState extends State<PatrimoineScreen> {
           },
         ),
       ),
-    );
-  }
-}
-
-/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
-/// chiffre d'abord, libellé court dessous. Aide locale, aucun
-/// composant partagé créé sans accord.
-class _ChiffresC extends StatelessWidget {
-  const _ChiffresC(this.entrees);
-
-  final List<(String, String)> entrees;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < entrees.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                color: PaletteEsc.blanc,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$1,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      entrees[i].$2,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -923,25 +868,55 @@ class _TroisPointsC extends StatelessWidget {
   }
 }
 
-/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
-/// aucun nom inventé.
-class _QuiGereC extends StatelessWidget {
-  const _QuiGereC(this.sousTitre);
+/// Lien compact du patrimoine, deux accès côte à côte,
+/// aucune grande carte avant le contenu.
+class _LienCompactPatrimoine extends StatelessWidget {
+  const _LienCompactPatrimoine({
+    required this.icone,
+    required this.titre,
+    required this.onTap,
+  });
 
-  final String sousTitre;
+  final String icone;
+  final String titre;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListeMaquette(
-      bas: 12,
-      enfants: [
-        LigneMaquette(
-          icone: 'user-check',
-          titre: 'Qui gère',
-          sousTitre: sousTitre,
-          separateur: false,
+    return Material(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              IconeLucide(nom: icone, taille: 20, couleur: PaletteEsc.bleu),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    titre,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
