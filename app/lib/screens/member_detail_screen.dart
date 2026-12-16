@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
@@ -382,14 +383,45 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
 
   Widget _kv(String libelle, String? valeur, {bool premier = false}) {
     final texte = (valeur ?? '').trim();
+    final long = texte.length > 24 || libelle == 'Courriel' || libelle == 'Église';
+    final bordure = premier
+        ? null
+        : const BoxDecoration(
+            border: Border(top: BorderSide(color: PaletteEsc.ligne)),
+          );
+    if (long) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: bordure,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              libelle,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14.5,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              texte,
+              softWrap: true,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: PaletteEsc.texte,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration:
-          premier
-              ? null
-              : const BoxDecoration(
-                border: Border(top: BorderSide(color: PaletteEsc.ligne)),
-              ),
+      decoration: bordure,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -408,6 +440,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             child: Text(
               texte,
               textAlign: TextAlign.right,
+              softWrap: true,
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14.5,
@@ -608,6 +641,56 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
     );
   }
 
+  Widget _carteQr(String qrData) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              border: Border.all(color: PaletteEsc.ligne),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: QrImageView(data: qrData, size: 112),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Code QR',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _member.matricule,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final codeEglise = context.read<AppState>().church?.code;
@@ -722,47 +805,24 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             ),
         ],
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: peutModifier
+          ? Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).padding.bottom,
+              ),
+              child: BoutonFlottantMaquette(
+                tooltip: 'Modifier',
+                icone: 'pencil',
+                onPressed: _modifier,
+              ),
+            )
+          : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
           _teteFiche(peutModifier: peutModifier),
-          ListeMaquette(
-            enfants: [
-              LigneMaquette(
-                icone: 'id-card',
-                titre: 'Membre',
-                separateur: false,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => Scaffold(
-                            backgroundColor: PaletteEsc.surface,
-                            appBar: const AppBarMaquette(
-                              backgroundColor: PaletteEsc.blanc,
-                              foregroundColor: PaletteEsc.texte,
-                              title: Text(
-                                'Carte du membre',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: PaletteEsc.texte,
-                                ),
-                              ),
-                            ),
-                            body: MemberDetailScreen(
-                              member: _member,
-                              lectureSeule: true,
-                              carteSeule: true,
-                            ),
-                          ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
+          _carteQr(qrData),
           _carteInfos([
             (libelle: 'Poste', valeur: _member.poste),
             (libelle: 'Statut', valeur: _member.statutAffiche),

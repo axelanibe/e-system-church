@@ -3,283 +3,273 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../models/announcement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 
-/// Modale « Diffuser une annonce » (maquette, 6 déc. 2026) : le
-/// formulaire de publication (titre, message, destinataires) puis,
-/// dessous, la liste des annonces récentes avec son état vide repris
-/// de la maquette. Remplace la vue « Annonces récentes » supprimée :
-/// un seul accès aux annonces, le raccourci « Annonce » de l'accueil.
-/// La suppression d'une de ses annonces reste possible depuis la
-/// liste (même geste que l'ancienne vue, rien ne disparaît).
+/// Publier, maquette exacte. Titre, Message, Destinataires,
+/// Annonces récentes. Aucune écriture explicative.
+/// Même écran mère et tutelle.
 Future<void> diffuserAnnonce(BuildContext context) async {
-  final api = context.read<AppState>().api;
-  final state = context.read<AppState>();
-  final titleController = TextEditingController();
-  final bodyController = TextEditingController();
-  final formKey = GlobalKey<FormState>();
-  var broadcast = false;
-  var annoncesFuture = api.getAnnonces();
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => const PublierScreen()),
+  );
+}
 
-  Future<void> supprimer(
-    Announcement a,
-    StateSetter setDialogState,
-  ) async {
-    final confirmed = await confirmDelete(
-      context,
-      'Supprimer définitivement l’annonce « ${a.title} » ?',
-    );
-    if (!confirmed || !context.mounted) return;
+class PublierScreen extends StatefulWidget {
+  const PublierScreen({super.key});
+
+  @override
+  State<PublierScreen> createState() => _PublierScreenState();
+}
+
+class _PublierScreenState extends State<PublierScreen> {
+  final _titre = TextEditingController();
+  final _message = TextEditingController();
+  bool _structure = false;
+  bool _envoi = false;
+  String? _erreur;
+  late Future<List<Announcement>> _annonces;
+
+  @override
+  void initState() {
+    super.initState();
+    _annonces = context.read<AppState>().api.getAnnonces();
+  }
+
+  @override
+  void dispose() {
+    _titre.dispose();
+    _message.dispose();
+    super.dispose();
+  }
+
+  void _recharger() {
+    setState(() {
+      _annonces = context.read<AppState>().api.getAnnonces();
+    });
+  }
+
+  Future<void> _publier() async {
+    if (_titre.text.trim().length < 2 || _message.text.trim().length < 2) {
+      setState(() => _erreur = 'Titre et message requis.');
+      return;
+    }
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
     try {
-      await api.deleteAnnonce(a.id);
-      if (!context.mounted) return;
-      showSuccess(context, 'Annonce supprimée.');
-      setDialogState(() => annoncesFuture = api.getAnnonces());
+      await context.read<AppState>().api.createAnnonce(
+        title: _titre.text.trim(),
+        body: _message.text.trim(),
+        broadcast: _structure,
+      );
+      if (!mounted) return;
+      _titre.clear();
+      _message.clear();
+      showSuccess(context, 'Annonce publiée.');
+      _recharger();
     } catch (e) {
-      if (context.mounted) showApiError(context, e);
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _envoi = false);
     }
   }
 
-  final created = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setDialogState) => AlertDialog(
-        title: const Text(
-          'Diffuser une annonce',
-          style: TextStyle(fontSize: 17),
+  Future<void> _supprimer(Announcement annonce) async {
+    final confirme = await confirmDelete(
+      context,
+      'Supprimer définitivement l’annonce « ${annonce.title} » ?',
+    );
+    if (!confirme || !mounted) return;
+    try {
+      await context.read<AppState>().api.deleteAnnonce(annonce.id);
+      if (!mounted) return;
+      showSuccess(context, 'Annonce supprimée.');
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  InputDecoration _decoration() {
+    OutlineInputBorder bordure(Color couleur, [double largeur = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: couleur, width: largeur),
+        );
+    return InputDecoration(
+      filled: true,
+      fillColor: PaletteEsc.blanc,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      border: bordure(PaletteEsc.ligne),
+      enabledBorder: bordure(PaletteEsc.ligne),
+      focusedBorder: bordure(PaletteEsc.bleu, 1.5),
+    );
+  }
+
+  Widget _champ(String libelle, TextEditingController controleur, int lignes) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            libelle,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        TextField(
+          controller: controleur,
+          maxLines: lignes,
+          textInputAction:
+              lignes == 1 ? TextInputAction.next : TextInputAction.newline,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 16,
+            color: PaletteEsc.texte,
+          ),
+          decoration: _decoration(),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final churchId = context.watch<AppState>().church?.id;
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        appBar: const AppBarMaquette(title: Text('Publier')),
+      body: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
             children: [
-              const Text(
-                'Publication immédiate sur l’espace fidèles et l’écran du culte.',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: PaletteAdmin.texteAttenue,
+              _champ('Titre', _titre, 1),
+              const SizedBox(height: 14),
+              _champ('Message', _message, 4),
+              const SizedBox(height: 14),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'Destinataires',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: titleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Titre *',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          (v == null || v.trim().length < 2)
-                              ? 'Titre requis.'
-                              : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: bodyController,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'Message *',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          (v == null || v.trim().length < 2)
-                              ? 'Message requis.'
-                              : null,
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<bool>(
-                      initialValue: broadcast,
-                      decoration: const InputDecoration(
-                        labelText: 'Destinataires',
-                        border: OutlineInputBorder(),
-                      ),
-                      isExpanded: true,
-                      items: const [
-                        DropdownMenuItem(
-                          value: false,
-                          child: Text(
-                            'Mon église seulement',
-                            style: TextStyle(fontSize: 12.5),
-                          ),
-                        ),
-                        DropdownMenuItem(
-                          value: true,
-                          child: Text(
-                            'Publiée pour toute la structure',
-                            style: TextStyle(fontSize: 12.5),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setDialogState(() => broadcast = v ?? false),
-                    ),
-                  ],
+              SegmentsMaquette(
+                libelles: const ['Mon église', 'Toute la structure'],
+                index: _structure ? 1 : 0,
+                onChanged: (i) => setState(() => _structure = i == 1),
+              ),
+              if (_erreur != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _erreur!,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: PaletteEsc.rouge,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              const Text(
-                'Annonces récentes',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
+              ],
+              const TitreSectionMaquette(titre: 'Annonces récentes'),
               FutureBuilder<List<Announcement>>(
-                future: annoncesFuture,
+                future: _annonces,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const AppLoading();
                   }
                   if (snapshot.hasError) {
-                    return Text('Erreur : ${snapshot.error}');
+                    return AppError(
+                      message: snapshot.error.toString(),
+                      onRetry: _recharger,
+                    );
                   }
-                  final annonces = snapshot.data ?? const <Announcement>[];
+                  final annonces = List<Announcement>.of(
+                    snapshot.data ?? const [],
+                  )..sort((a, b) {
+                    final da = a.createdAt;
+                    final db = b.createdAt;
+                    if (da == null && db == null) return 0;
+                    if (da == null) return 1;
+                    if (db == null) return -1;
+                    return db.compareTo(da);
+                  });
                   if (annonces.isEmpty) {
-                    // État vide de la maquette, mot pour mot.
-                    return const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Aucune annonce publiée pour l’instant.',
-                          style: TextStyle(fontSize: 12.5),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Les annonces du réseau apparaîtront ici.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: PaletteAdmin.texteAttenue,
-                          ),
-                        ),
-                      ],
+                    return const EtatVideMaquette(
+                      message: 'Aucune annonce publiée.',
                     );
                   }
-                  // Trois plus récentes, date la plus récente d'abord
-                  // (comme l'ancienne section du tableau de bord) :
-                  // une colonne, pas une liste défilante — une liste
-                  // dans une boîte de dialogue ne peut pas mesurer
-                  // sa hauteur intrinsèque.
-                  final recentes = List<Announcement>.of(annonces)
-                    ..sort((a, b) {
-                      final da = a.createdAt;
-                      final db = b.createdAt;
-                      if (da == null && db == null) return 0;
-                      if (da == null) return 1;
-                      if (db == null) return -1;
-                      return db.compareTo(da);
-                    });
-                  final cartes = <Widget>[];
-                  for (final a in recentes.take(3)) {
-                    final isMine = a.churchId == state.church?.id;
-                    cartes.add(
-                      Card(
-                        child: ListTile(
-                          leading: IconeLucide(
-                            nom: a.broadcast ? 'radio' : 'megaphone',
-                            couleur:
-                                Theme.of(context).colorScheme.primary,
-                          ),
-                          title: Text(
-                            a.title,
-                            style: const TextStyle(fontSize: 13.5),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                a.body,
-                                style: const TextStyle(fontSize: 11.5),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${a.egliseNom ?? ''} · ${formatDateTime(a.createdAt)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(fontSize: 11.5),
-                              ),
-                            ],
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (a.broadcast)
-                                const Chip(
-                                  label: Text(
-                                    'Réseau',
-                                    style: TextStyle(fontSize: 11.5),
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                )
-                              else if (isMine)
-                                const Chip(
-                                  label: Text(
-                                    'Mon église',
-                                    style: TextStyle(fontSize: 11.5),
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              if (isMine)
-                                IconButton(
-                                  icon:
-                                      const Icon(Icons.delete_outline),
-                                  tooltip: 'Supprimer',
-                                  onPressed: () =>
-                                      supprimer(a, setDialogState),
-                                ),
-                            ],
-                          ),
-                          isThreeLine: true,
+                  final recentes = annonces.take(10).toList();
+                  return ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      for (var i = 0; i < recentes.length; i++)
+                        LigneMaquette(
+                          icone:
+                              recentes[i].broadcast ? 'radio' : 'megaphone',
+                          titre: recentes[i].title,
+                          sousTitre: [
+                            recentes[i].body,
+                            if ((recentes[i].egliseNom ?? '').isNotEmpty)
+                              recentes[i].egliseNom!,
+                            formatDateTime(recentes[i].createdAt),
+                            recentes[i].broadcast
+                                ? 'Toute la structure'
+                                : 'Mon église',
+                          ].join(' · '),
+                          separateur: i < recentes.length - 1,
+                          fin:
+                              recentes[i].churchId == churchId
+                                  ? IconButton(
+                                    tooltip: 'Supprimer',
+                                    onPressed:
+                                        () => _supprimer(recentes[i]),
+                                    icon: const IconeLucide(
+                                      nom: 'trash-2',
+                                      taille: 20,
+                                      couleur: PaletteEsc.rouge,
+                                    ),
+                                  )
+                                  : null,
                         ),
-                      ),
-                    );
-                  }
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: cartes,
+                    ],
                   );
                 },
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler', style: TextStyle(fontSize: 13.5)),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!formKey.currentState!.validate()) return;
-              Navigator.of(dialogContext).pop(true);
-            },
-            child:
-                const Text('Publier maintenant', style: TextStyle(fontSize: 13.5)),
+          Positioned(
+            right: 15,
+            bottom: MediaQuery.of(context).padding.bottom + 16,
+            child: BoutonFlottantMaquette(
+              tooltip: 'Publier',
+              icone: 'send',
+              onPressed: _envoi ? null : _publier,
+            ),
           ),
         ],
+        ),
       ),
-    ),
-  );
-  if (created != true || !context.mounted) return;
-  try {
-    await api.createAnnonce(
-      title: titleController.text.trim(),
-      body: bodyController.text.trim(),
-      broadcast: broadcast,
     );
-    if (context.mounted) showSuccess(context, 'Annonce publiée.');
-  } catch (e) {
-    if (context.mounted) showApiError(context, e);
   }
 }

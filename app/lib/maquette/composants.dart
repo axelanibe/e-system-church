@@ -526,7 +526,7 @@ class MaquettePilule extends StatelessWidget {
       cle: 'onglet-${onglet.libelle}',
       libelle:
           onglet.badge > 0
-              ? '${onglet.libelle}, ${maquetteBadge(onglet.badge)}'
+              ? '${onglet.libelle}, ${onglet.badge}'
               : onglet.libelle,
       actif: actif,
       onTap: () => onTap(index),
@@ -536,13 +536,13 @@ class MaquettePilule extends StatelessWidget {
         children: [
           IconeLucide(
             nom: onglet.icone,
-            taille: 23,
+            taille: 24,
             couleur: actif ? MaquetteTokens.bleu : MaquetteTokens.gris,
           ),
           if (onglet.badge > 0)
             Positioned(
-              top: -9,
-              right: -13,
+              top: -11,
+              right: -16,
               child: MaquettePastille(valeur: onglet.badge),
             ),
         ],

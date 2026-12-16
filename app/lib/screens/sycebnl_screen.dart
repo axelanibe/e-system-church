@@ -15,7 +15,7 @@ import '../maquette/finances_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/lot4_esc.dart';
-import '../widgets/vitrine_esc.dart';
+import '../config/icones_lucide.dart';
 import '../utils/sycebnl_excel.dart';
 import 'depot_sycebnl_screen.dart';
 import 'finances_screen.dart';
@@ -47,7 +47,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   final _anneeController = TextEditingController(
     text: '${DateTime.now().year}',
   );
-  bool _chargement = true;
   EtatsSycebnl? _etats;
   RapportFinancier? _rapport;
   RapportPlanComptable? _plan;
@@ -75,7 +74,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   Future<void> _generer() async {
     final annee = _annee;
     setState(() {
-      _chargement = true;
       _erreur = null;
     });
     try {
@@ -113,36 +111,12 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
         _nombreRecus = nombreRecus;
         _nombreFactures = nombreFactures;
         _detailsVisibles.clear();
-        _chargement = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _chargement = false;
         _erreur = e.toString();
       });
-    }
-  }
-
-  Future<void> _imprimer(String etat, String titre) async {
-    final annee = _annee;
-    try {
-      final bytes = await context.read<AppState>().api.exporterSycebnlPdf(
-        etat: etat,
-        annee: annee,
-      );
-      final nom = 'sycebnl-$etat-$annee.pdf';
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(bytes, name: nom, mimeType: 'application/pdf'),
-          ],
-          subject: '$titre SYCEBNL $annee',
-        ),
-      );
-      if (mounted) showSuccess(context, 'Export PDF partagé.');
-    } catch (e) {
-      if (mounted) showApiError(context, e);
     }
   }
 
@@ -177,65 +151,6 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               child: ecran,
             ),
       ),
-    );
-  }
-
-  Widget _etat({
-    required String id,
-    required String titre,
-    required String sousTitre,
-    required List<(String, String)> resume,
-    required List<(String, String)> detail,
-  }) {
-    final visible = _detailsVisibles.contains(id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TitreSectionMaquette(titre: titre, haut: 8),
-        ListeMaquette(
-          enfants: [
-            for (var i = 0; i < resume.length; i++)
-              LigneMaquette(
-                titre: resume[i].$1,
-                valeur: resume[i].$2,
-                separateur: i < resume.length - 1 || visible,
-              ),
-            if (visible)
-              for (var i = 0; i < detail.length; i++)
-                LigneMaquette(
-                  titre: detail[i].$1,
-                  valeur: detail[i].$2.isEmpty ? null : detail[i].$2,
-                  separateur: i < detail.length - 1,
-                ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: BoutonSecondaireEsc(
-                label: visible ? 'Masquer' : 'Voir',
-                onPressed: () {
-                  setState(() {
-                    if (visible) {
-                      _detailsVisibles.remove(id);
-                    } else {
-                      _detailsVisibles.add(id);
-                    }
-                  });
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: BoutonSecondaireEsc(
-                label: 'Imprimer',
-                onPressed: () => _imprimer(id, titre),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -546,8 +461,10 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   @override
   Widget build(BuildContext context) {
     final etats = _etats;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+    return Stack(
+      children: [
+        ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 176),
       children: [
         Builder(
           builder: (context) {
@@ -555,6 +472,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
             return RapportVerrouilleMaquette(paysIso: eglise?.paysIso);
           },
         ),
+        if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),
         if (etats != null) _feuilleRapport(context),
         const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
         LigneValeurEsc(
@@ -568,112 +486,42 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
           separateur: false,
           onTap: () => _ouvrir(const RegistresSycebnlScreen()),
         ),
-        const TitreSectionMaquette(titre: 'États financiers', haut: 8),
-        TextField(
-          controller: _anneeController,
-          keyboardType: TextInputType.number,
-          style: const TextStyle(fontSize: 16),
-          decoration: const InputDecoration(labelText: 'Année'),
-          onSubmitted: (_) => _generer(),
-          onChanged: (v) {
-            if (v.trim().length == 4) _generer();
-          },
+          ...widget.enfantsApres,
+          ],
         ),
-        if (_chargement) const AppLoading(),
-        if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),
-        if (etats != null) ...[
-          const TitreSectionMaquette(titre: 'États', haut: 8),
-          BoutonSecondaireEsc(
-            label: 'Exporter en Excel',
-            onPressed: _exporterExcel,
+        Positioned(
+          right: 15,
+          bottom: MediaQuery.of(context).padding.bottom + 104,
+          child: Semantics(
+            button: true,
+            label: 'Envoyer par mail',
+            child: Tooltip(
+              message: 'Envoyer par mail',
+              child: Material(
+                color: PaletteEsc.bleuPale,
+                shape: const CircleBorder(),
+                elevation: 6,
+                shadowColor: PaletteEsc.bleu.withValues(alpha: 0.28),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _etats == null ? null : _exporterExcel,
+                  child: const SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: Center(
+                      child: IconeLucide(
+                        nom: 'send',
+                        taille: 26,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-          _etat(
-            id: 'bilan',
-            titre: 'Bilan',
-            sousTitre:
-                'L’actif et le passif de votre église à la clôture '
-                'de l’exercice.',
-            resume: [
-              ('Total de l’actif', formatFcfa(etats.totalActif)),
-              ('Total du passif', formatFcfa(etats.totalPassif)),
-            ],
-            detail: [
-              ('Actif immobilisé', formatFcfa(etats.actifImmobilise)),
-              ('Actif circulant', formatFcfa(etats.actifCirculant)),
-              ('Trésorerie actif', formatFcfa(etats.tresorerieActif)),
-              ('Fonds propres', formatFcfa(etats.fondsPropres)),
-              ('Dettes', formatFcfa(etats.dettes)),
-              ('Trésorerie passif', formatFcfa(etats.tresoreriePassif)),
-            ],
-          ),
-          _etat(
-            id: 'compte_resultat',
-            titre: 'Compte de résultat',
-            sousTitre:
-                'Les produits et les charges de l’exercice, et le '
-                'résultat qui en découle.',
-            resume: [
-              ('Total des produits', formatFcfa(etats.totalProduits)),
-              ('Total des charges', formatFcfa(etats.totalCharges)),
-              ('Résultat de l’exercice', formatFcfa(etats.resultatExercice)),
-            ],
-            detail: [
-              (
-                'Produits d’exploitation',
-                formatFcfa(etats.produitsExploitation),
-              ),
-              ('Charges d’exploitation', formatFcfa(etats.chargesExploitation)),
-              ('Produits financiers', formatFcfa(etats.produitsFinanciers)),
-              ('Charges financières', formatFcfa(etats.chargesFinancieres)),
-              ('Résultat net', formatFcfa(etats.resultatExercice)),
-            ],
-          ),
-          _etat(
-            id: 'flux',
-            titre: 'Tableau des flux de trésorerie',
-            sousTitre:
-                'Les entrées et les sorties de trésorerie de '
-                'l’exercice.',
-            resume: [
-              (
-                'Flux des activités opérationnelles',
-                formatFcfa(etats.fluxOperationnelles),
-              ),
-              (
-                'Flux des activités d’investissement',
-                formatFcfa(etats.fluxInvestissement),
-              ),
-              (
-                'Flux des activités de financement',
-                formatFcfa(etats.fluxFinancement),
-              ),
-              (
-                'Variation de trésorerie',
-                formatFcfa(etats.variationTresorerie),
-              ),
-            ],
-            detail: [
-              (
-                'Trésorerie à l’ouverture',
-                formatFcfa(etats.tresorerieOuverture),
-              ),
-              ('Trésorerie à la clôture', formatFcfa(etats.tresorerieCloture)),
-            ],
-          ),
-          _etat(
-            id: 'notes',
-            titre: 'Notes annexes',
-            sousTitre:
-                'Les informations qui complètent et expliquent les '
-                'trois autres états.',
-            resume: [
-              ('Notes rédigées', '${etats.notesRedigees}'),
-              ('Montants rattachés', formatFcfa(etats.montantsRattaches)),
-            ],
-            detail: [('Aucune note', '')],
-          ),
-        ],
-        ...widget.enfantsApres,
+        ),
       ],
     );
   }

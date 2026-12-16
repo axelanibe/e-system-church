@@ -1,5 +1,6 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
+
 import 'package:esystem_church/models/identite.dart';
 import 'package:esystem_church/screens/identite_institutionnelle_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
@@ -82,12 +83,13 @@ const _annexeMereBrouillon = IdentiteInstitutionnelle(
 );
 
 Future<FauxApiService> _pomper(
-    WidgetTester tester, IdentiteInstitutionnelle identite) async {
+  WidgetTester tester,
+  IdentiteInstitutionnelle identite,
+) async {
   final api = FauxApiService();
-  await tester.runAsync(() => api.login(
-        identifiant: DemoAccounts.adminEmail,
-        password: 'demo1234',
-      ));
+  await tester.runAsync(
+    () => api.login(identifiant: DemoAccounts.adminEmail, password: 'demo1234'),
+  );
   api.definirIdentite(identite);
   // Hauteur généreuse : le formulaire (15 champs avec le NCC) dépasse
   // 1800 px, le bouton Enregistrer doit rester atteignable sans
@@ -101,11 +103,10 @@ Future<FauxApiService> _pomper(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: _EtatFaux(api)),
         ChangeNotifierProvider<PreferencesLocales>.value(
-            value: PreferencesLocales()),
+          value: PreferencesLocales(),
+        ),
       ],
-      child: const MaterialApp(
-        home: IdentiteInstitutionnelleScreen(),
-      ),
+      child: const MaterialApp(home: IdentiteInstitutionnelleScreen()),
     ),
   );
   await tester.pumpAndSettle();
@@ -148,28 +149,28 @@ void main() {
   testWidgets('mère en écriture : champs modifiables, Enregistrer '
       'appelle patchIdentite', (tester) async {
     final api = await _pomper(tester, _mere);
-    expect(find.text('Informations de l’église'), findsOneWidget);
-    expect(find.text('Logo et identité visuelle'), findsOneWidget);
-    expect(
-        find.text('Seule l’identité publiée est diffusée aux branches.'),
-        findsOneWidget);
-    expect(
-        find.text('Non publiée : vos branches voient encore leurs '
-            'valeurs actuelles.'),
-        findsOneWidget);
+    expect(find.text('Informations'), findsOneWidget);
+    expect(find.text('Logo'), findsOneWidget);
+    expect(find.textContaining('diffusée aux branches'), findsNothing);
+    expect(find.textContaining('valeurs actuelles'), findsNothing);
     expect(find.text('Identité héritée'), findsNothing);
-    final champNom =
-        tester.widget<TextField>(find.byKey(const Key('champ_nom_officiel')));
+    final champNom = tester.widget<TextField>(
+      find.byKey(const Key('champ_nom_officiel')),
+    );
     expect(champNom.enabled, isTrue);
-    await tester.enterText(find.byKey(const Key('champ_nom_officiel')),
-        'Église Grâce Divine Renouvelée');
+    await tester.enterText(
+      find.byKey(const Key('champ_nom_officiel')),
+      'Église Grâce Divine Renouvelée',
+    );
     await tester.ensureVisible(find.text('Enregistrer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(api.dernierPatchIdentite?['nom_officiel'],
-        'Église Grâce Divine Renouvelée');
+    expect(
+      api.dernierPatchIdentite?['nom_officiel'],
+      'Église Grâce Divine Renouvelée',
+    );
     expect(api.dernierPatchIdentite?.containsKey('statut'), isFalse);
   });
 
@@ -177,27 +178,54 @@ void main() {
       'aucun bandeau héritée', (tester) async {
     await _pomper(tester, _annexe);
     expect(find.textContaining('Identité héritée'), findsNothing);
-    expect(find.text('Statut de diffusion'), findsOneWidget);
+    expect(find.text('Statut'), findsOneWidget);
     expect(find.text('Enregistrer'), findsOneWidget);
-    final champNom =
-        tester.widget<TextField>(find.byKey(const Key('champ_nom_officiel')));
+    final champNom = tester.widget<TextField>(
+      find.byKey(const Key('champ_nom_officiel')),
+    );
     expect(champNom.enabled, isTrue);
-    final champVille =
-        tester.widget<TextField>(find.byKey(const Key('champ_ville')));
+    final champVille = tester.widget<TextField>(
+      find.byKey(const Key('champ_ville')),
+    );
     expect(champVille.enabled, isTrue);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('annexe mère brouillon : même interface modifiable',
-      (tester) async {
+  testWidgets('annexe mère brouillon : même interface modifiable', (
+    tester,
+  ) async {
     await _pomper(tester, _annexeMereBrouillon);
     expect(find.textContaining('en lecture seule'), findsNothing);
-    expect(find.text('Statut de diffusion'), findsOneWidget);
+    expect(find.text('Statut'), findsOneWidget);
     expect(find.text('Enregistrer'), findsOneWidget);
-    final champNom =
-        tester.widget<TextField>(find.byKey(const Key('champ_nom_officiel')));
+    final champNom = tester.widget<TextField>(
+      find.byKey(const Key('champ_nom_officiel')),
+    );
     expect(champNom.enabled, isTrue);
     expect(champNom.controller?.text, 'Grâce Divine Yopougon');
     expect(tester.takeException(), isNull);
+  });
+
+  test('modèle : anciennes valeurs illisibles sans impasse', () {
+    final identite = IdentiteInstitutionnelle.fromJson({
+      'eglise_id': 12,
+      'eglise_code': null,
+      'eglise_nom': null,
+      'est_annexe': 'oui',
+      'mere': {'id': 3, 'code': null, 'nom': null},
+      'couleurs': 'ancienne',
+      'infos_legales': [],
+      'parametres_documents': 'ancien',
+      'horaires_cultes': {'jour': 'Dimanche'},
+      'nom_officiel': 42,
+    });
+    expect(identite.egliseId, '12');
+    expect(identite.egliseCode, '');
+    expect(identite.egliseNom, '');
+    expect(identite.estAnnexe, isFalse);
+    expect(identite.mere?.id, '3');
+    expect(identite.couleurs, isNull);
+    expect(identite.horairesCultes, isNull);
+    expect(identite.nomOfficiel, '42');
   });
 }

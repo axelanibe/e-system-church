@@ -232,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
                     const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
                     MaquetteOnglet(
-                      icone: 'calendar',
+                      icone: 'calendar-pilule',
                       libelle: 'Cultes',
                       badge: _presences,
                     ),

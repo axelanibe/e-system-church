@@ -672,7 +672,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                   return RefreshIndicator(
                     onRefresh: () async => _refresh(),
                     child: ListView(
-                      padding: EdgeInsets.fromLTRB(14, 14, 14, bas + 176),
+                      padding: EdgeInsets.fromLTRB(14, 14, 14, bas + 96),
                       children: [
                         Material(
                           color: PaletteEsc.blanc,
@@ -695,34 +695,12 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
               ),
             ),
             Positioned(
-              left: 14,
-              right: 14,
-              bottom: bas + 92,
-              child: SizedBox(
-                height: 52,
-                child: FilledButton.icon(
-                  onPressed: _ajouterCreneau,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteEsc.bleu,
-                    foregroundColor: PaletteEsc.blanc,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const IconeLucide(
-                    nom: 'clock',
-                    taille: 22,
-                    couleur: PaletteEsc.blanc,
-                  ),
-                  label: const Text(
-                    'Nouveau rendez-vous',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+              right: 15,
+              bottom: bas + 16,
+              child: BoutonFlottantMaquette(
+                tooltip: 'Nouveau rendez-vous',
+                icone: 'plus',
+                onPressed: _ajouterCreneau,
               ),
             ),
           ],

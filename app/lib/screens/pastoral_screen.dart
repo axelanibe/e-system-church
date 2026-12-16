@@ -651,12 +651,6 @@ class _PastoralScreenState extends State<PastoralScreen> {
             onPressed: _actions,
           ),
           const SizedBox(width: 8),
-          BoutonIconeEnteteMaquette(
-            icone: 'save',
-            tooltip: _libelleNouveau,
-            onPressed: _nouveau,
-          ),
-          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: BoutonIconeEnteteMaquette(
@@ -668,7 +662,20 @@ class _PastoralScreenState extends State<PastoralScreen> {
           ),
         ],
       ),
-      body: _corps(),
+      body: Stack(
+        children: [
+          Positioned.fill(child: _corps()),
+          Positioned(
+            right: 15,
+            bottom: MediaQuery.of(context).padding.bottom + 16,
+            child: BoutonFlottantMaquette(
+              tooltip: _libelleNouveau,
+              icone: 'plus',
+              onPressed: _chargement ? null : _nouveau,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -696,7 +703,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
 
   List<Widget> _sectionParcours() {
     if (_parcours.isEmpty) {
-      return const [EtatVideMaquette(message: 'Rien ici')];
+      return const [EtatVideMaquette(message: 'Aucun parcours.')];
     }
     return [
       ListeMaquette(
@@ -723,7 +730,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
 
   List<Widget> _sectionVisite() {
     if (_radar.isEmpty && _visites.isEmpty) {
-      return const [EtatVideMaquette(message: 'Rien ici')];
+      return const [EtatVideMaquette(message: 'Aucune visite.')];
     }
     return [
       if (_radar.isNotEmpty)
@@ -848,7 +855,7 @@ class _PastoralScreenState extends State<PastoralScreen> {
 
   List<Widget> _sectionAccompagnement() {
     if (_accompagnements.isEmpty) {
-      return const [EtatVideMaquette(message: 'Rien ici')];
+      return const [EtatVideMaquette(message: 'Aucun accompagnement.')];
     }
     return [
       ListeMaquette(

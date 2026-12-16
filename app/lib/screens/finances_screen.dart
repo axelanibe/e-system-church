@@ -22,7 +22,6 @@ import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
 import '../widgets/lot4_esc.dart';
 import '../widgets/membres_esc.dart';
-import 'abonnement_screen.dart';
 import 'contribution_form_screen.dart';
 import 'fonctions_replacees_screen.dart';
 import 'finances_complement_screen.dart';
@@ -1209,52 +1208,8 @@ class _RapportsFinances extends StatelessWidget {
   final bool estMere;
   const _RapportsFinances({required this.estMere});
 
-  void _ouvrir(BuildContext context, Widget ecran) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
-  }
-
   @override
   Widget build(BuildContext context) {
-    return ContenuSycebnl(
-      enfantsApres: [
-        const SizedBox(height: 12),
-        ListeMaquette(
-          bas: 104,
-          enfants: [
-            LigneMaquette(
-              icone: 'file-text',
-              titre: 'Rapport financier',
-              onTap: () => _ouvrir(context, const RapportFinancierScreen()),
-            ),
-            LigneMaquette(
-              icone: 'heart',
-              titre: 'Promesses de don',
-              onTap: () => _ouvrir(context, const PromessesDonScreen()),
-            ),
-            LigneMaquette(
-              icone: 'heart-handshake',
-              titre: 'Dons en nature',
-              onTap: () => _ouvrir(context, const DonsNatureScreen()),
-            ),
-            LigneMaquette(
-              icone: 'receipt',
-              titre: 'Factures',
-              separateur: true,
-              onTap:
-                  () => _ouvrir(
-                    context,
-                    const AbonnementScreen(segmentInitial: 1),
-                  ),
-            ),
-            LigneMaquette(
-                icone: 'bell',
-                titre: 'Alertes du réseau',
-                separateur: false,
-                onTap: () => _ouvrir(context, const AlertesMereScreen()),
-              ),
-          ],
-        ),
-      ],
-    );
+    return const ContenuSycebnl();
   }
 }

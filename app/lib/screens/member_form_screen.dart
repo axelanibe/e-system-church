@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
@@ -27,6 +28,13 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nomController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _fonctionController = TextEditingController();
+  final _posteController = TextEditingController();
+  String? _sexe;
+  String _statut = 'actif';
+  DateTime? _dateConversion;
+  DateTime? _dateMariage;
   DateTime? _birthDate;
   bool _masquerAnnee = false;
   Uint8List? _photoBytes;
@@ -56,6 +64,13 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
       _birthDate = DateTime.tryParse(member.birthDate ?? '');
       _masquerAnnee = !member.anneeNaissanceVisible;
       _departement = member.department;
+      _emailController.text = member.email ?? '';
+      _fonctionController.text = member.fonction ?? '';
+      _posteController.text = member.poste ?? '';
+      _sexe = member.sexe;
+      _statut = member.status;
+      _dateConversion = DateTime.tryParse(member.dateConversion ?? '');
+      _dateMariage = DateTime.tryParse(member.dateMariage ?? '');
     }
     final api = context.read<AppState>().api;
     api
@@ -95,6 +110,9 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   void dispose() {
     _nomController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
+    _fonctionController.dispose();
+    _posteController.dispose();
     super.dispose();
   }
 
@@ -159,6 +177,18 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     }
   }
 
+  Future<DateTime?> _choisirDateLibre(DateTime? initiale) async {
+    final now = DateTime.now();
+    return showDatePicker(
+      context: context,
+      initialDate: initiale ?? now,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(now.year + 5),
+      cancelText: 'Annuler',
+      confirmText: 'Choisir',
+    );
+  }
+
   String? _iso(DateTime? d) {
     if (d == null) return null;
     return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -191,17 +221,17 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
           member.id,
           fullName: _nomController.text.trim(),
           phone: _phoneController.text.trim(),
-          email: member.email,
+          email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
           birthDate: _iso(_birthDate),
           anneeNaissanceVisible: !_masquerAnnee,
-          sexe: member.sexe,
+          sexe: _sexe,
           department: _departement,
-          fonction: member.fonction,
-          poste: member.poste,
+          fonction: _fonctionController.text.trim().isEmpty ? null : _fonctionController.text.trim(),
+          poste: _posteController.text.trim().isEmpty ? null : _posteController.text.trim(),
           cellGroup: _celluleNom,
-          status: member.status,
-          dateMariage: member.dateMariage,
-          dateConversion: member.dateConversion,
+          status: _statut,
+          dateMariage: _iso(_dateMariage),
+          dateConversion: _iso(_dateConversion),
         );
       } else {
         membreMaj = await api.createMember(
@@ -355,6 +385,96 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     ),
   );
 
+  Widget _champDate(String libelle, DateTime? valeur, ValueChanged<DateTime?> onChanged) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _libelle(libelle),
+        Material(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () async {
+              final choisie = await _choisirDateLibre(valeur);
+              if (choisie != null) onChanged(choisie);
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              decoration: BoxDecoration(
+                border: Border.all(color: PaletteEsc.ligne),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                valeur == null ? 'Choisir une date' : formatDate(valeur),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16,
+                  color: valeur == null ? PaletteEsc.texteSecondaire : PaletteEsc.texte,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _carteQr() {
+    final member = widget.member!;
+    final codeEglise = context.read<AppState>().church?.code;
+    final qrData = codeEglise != null && codeEglise.isNotEmpty
+        ? '$codeEglise:${member.matricule}'
+        : member.matricule;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              border: Border.all(color: PaletteEsc.ligne),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: QrImageView(data: qrData, size: 112),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _nomController.text.trim().isEmpty ? member.fullName : _nomController.text.trim(),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  member.matricule,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final departements =
@@ -381,6 +501,10 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_isEditing) ...[
+                      _carteQr(),
+                      const SizedBox(height: 14),
+                    ],
                     _champTexte(
                       libelle: 'Nom',
                       controller: _nomController,
@@ -396,6 +520,40 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                       controller: _phoneController,
                       clavier: TextInputType.phone,
                       validateur: validerTelephoneCI,
+                    ),
+                    const SizedBox(height: 14),
+                    _champTexte(
+                      libelle: 'Courriel',
+                      controller: _emailController,
+                      clavier: TextInputType.emailAddress,
+                    ),
+                    const SizedBox(height: 14),
+                    _choix(
+                      libelle: 'Sexe',
+                      aucun: 'Non précisé',
+                      valeur: _sexe,
+                      items: const [
+                        DropdownMenuItem<String?>(value: 'M', child: Text('Homme')),
+                        DropdownMenuItem<String?>(value: 'F', child: Text('Femme')),
+                      ],
+                      onChanged: (v) => setState(() => _sexe = v),
+                    ),
+                    const SizedBox(height: 14),
+                    _champTexte(libelle: 'Fonction', controller: _fonctionController),
+                    const SizedBox(height: 14),
+                    _champTexte(libelle: 'Poste', controller: _posteController),
+                    const SizedBox(height: 14),
+                    _choix(
+                      libelle: 'Statut',
+                      aucun: 'Actif',
+                      valeur: _statut,
+                      items: const [
+                        DropdownMenuItem<String?>(value: 'actif', child: Text('Actif')),
+                        DropdownMenuItem<String?>(value: 'nouveau_converti', child: Text('Nouveau converti')),
+                        DropdownMenuItem<String?>(value: 'inactif', child: Text('Inactif')),
+                        DropdownMenuItem<String?>(value: 'ancien', child: Text('Ancien')),
+                      ],
+                      onChanged: (v) => setState(() => _statut = v ?? 'actif'),
                     ),
                     const SizedBox(height: 14),
                     Material(
@@ -574,6 +732,10 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                             _celluleTouchee = true;
                           }),
                     ),
+                    const SizedBox(height: 14),
+                    _champDate('Date de conversion', _dateConversion, (v) => setState(() => _dateConversion = v)),
+                    const SizedBox(height: 14),
+                    _champDate('Date de mariage', _dateMariage, (v) => setState(() => _dateMariage = v)),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       Text(

@@ -1323,7 +1323,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
                         return RefreshIndicator(
                           onRefresh: () async => _refresh(),
                           child: ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
                             children: [
                               _bandeauIdentite(state),
                               SegmentsMaquette(
@@ -1366,40 +1366,13 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
             },
           ),
         ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton(
-              onPressed: _working ? null : _emettre,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-                backgroundColor: PaletteEsc.bleu,
-                foregroundColor: PaletteEsc.blanc,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconeLucide(
-                    nom: 'file-text',
-                    taille: 21,
-                    couleur: PaletteEsc.blanc,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Nouvel acte',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+          child: BoutonFlottantMaquette(
+            tooltip: 'Nouvel acte',
+            icone: 'plus',
+            onPressed: _working ? null : _emettre,
           ),
         ),
       ),
