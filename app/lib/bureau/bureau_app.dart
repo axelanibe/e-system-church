@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,15 +7,21 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../maquette/rapport_verrouille_maquette.dart';
+import '../models/sycebnl.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
+import '../utils/sycebnl_excel.dart';
+import '../utils/villes_pays.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
 
 part 'bureau_lot2_ecrans.dart';
+part 'bureau_lot3_ecrans.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -287,6 +294,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   String _filtreModule = '';
   String _statutFiltre = '';
   int _ongletLot2 = 0;
+  int _ongletLot3 = 0;
+  int? _anneeFinances;
+  int _moisFinances = 0;
+  int? _anneeRapport;
+  BureauResumeSycebnl? _sycebnlRapport;
+  bool _sycebnlEnCours = false;
   BureauDonnees _donnees = const BureauDonnees();
   bool _chargement = true;
   Timer? _horloge;
@@ -723,7 +736,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             'Écriture',
             Icons.edit_note_rounded,
             BureauModule.comptabilite,
-            'Lot 3',
+            'Gestion',
           ),
           (
             'Événement',
@@ -747,7 +760,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     return PopupMenuButton<BureauModule>(
       tooltip: 'Nouveau',
       onSelected: (module) {
-        if (_source2 != null &&
+        if (module == BureauModule.comptabilite && _source3 != null) {
+          _nouveauLot3();
+        } else if (_source2 != null &&
             const {
               BureauModule.membres,
               BureauModule.cultes,
@@ -1118,6 +1133,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       return _tableauBord(etat, modules, marge, rail);
     }
     if (_moduleLot2 && _source2 != null) return _pageLot2(etat, marge);
+    if (_moduleLot3 && _source3 != null) return _pageLot3(etat, marge, rail);
     return _pageModule(etat, _module, marge);
   }
 
@@ -2086,7 +2102,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     BureauModule.cultes ||
     BureauModule.visiteurs ||
     BureauModule.departements => 'Gestion',
-    BureauModule.comptabilite || BureauModule.rapports => 'Lot 3',
+    BureauModule.comptabilite || BureauModule.rapports => 'Gestion',
     _ => 'Lot suivant',
   };
 

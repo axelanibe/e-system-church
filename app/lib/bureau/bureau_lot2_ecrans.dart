@@ -146,6 +146,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     required List<List<String>> lignes,
     void Function(int)? onLigne,
     List<Widget Function(int)>? actions,
+    double largeurActions = 120,
   }) {
     if (lignes.isEmpty) {
       return const Padding(
@@ -167,7 +168,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
             children: [
               for (final c in colonnes)
                 Expanded(flex: c.$2, child: _titreColonne(c.$1)),
-              if (actions != null) const SizedBox(width: 120),
+              if (actions != null) SizedBox(width: largeurActions),
             ],
           ),
         ),
@@ -201,7 +202,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                         ),
                       ),
                     if (actions != null)
-                      SizedBox(width: 120, child: actions[i](i)),
+                      SizedBox(width: largeurActions, child: actions[i](i)),
                   ],
                 ),
               );
