@@ -30,6 +30,10 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
   DateTime? _date;
   var _envoi = false;
   var _envoye = false;
+
+  /// Formulaire replié par défaut. La liste reste première, le
+  /// bouton Nouveau rendez-vous ouvre le formulaire compact.
+  var _formulaireOuvert = false;
   late Future<List<CreneauPasteur>> _creneauxFuture;
   late Future<List<RendezVous>> _mesRendezVousFuture;
   Future<ProfilEglise>? _presentationFuture;
@@ -44,10 +48,9 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
     // Nom du pasteur : présentation publique de mon église
     // (pasteur_principal). Sans église, le libellé seul s'affiche.
     final code = context.read<AppState>().church?.code;
-    _presentationFuture =
-        code == null
-            ? null
-            : context.read<AppState>().api.getPresentation(code);
+    _presentationFuture = code == null
+        ? null
+        : context.read<AppState>().api.getPresentation(code);
   }
 
   @override
@@ -112,6 +115,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
       if (!mounted) return;
       setState(() {
         _envoye = true;
+        _formulaireOuvert = false;
         _mesRendezVousFuture = context.read<AppState>().api.getMesRendezVous();
       });
     } catch (e) {
@@ -125,6 +129,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
   void _nouvelleDemande() {
     setState(() {
       _envoye = false;
+      _formulaireOuvert = true;
       _date = null;
       _periodeChoisie = null;
       _creneauChoisi = null;
@@ -169,14 +174,22 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                   ChoiceChip(
                     label: Text(periodes[p]!),
                     selected: periode == p,
-                    selectedColor: PaletteEsc.boutonSecondaire,
-                    backgroundColor: PaletteEsc.surface,
-                    side: BorderSide.none,
-                    onSelected:
-                        (_) => setState(() {
-                          _periodeChoisie = p;
-                          _creneauChoisi = null;
-                        }),
+                    selectedColor: PaletteEsc.bleu,
+                    backgroundColor: PaletteEsc.blanc,
+                    checkmarkColor: PaletteEsc.blanc,
+                    labelStyle: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: periode == p ? PaletteEsc.blanc : PaletteEsc.texte,
+                    ),
+                    side: BorderSide(
+                      color: periode == p
+                          ? PaletteEsc.bleu
+                          : PaletteEsc.bordure,
+                    ),
+                    onSelected: (_) => setState(() {
+                      _periodeChoisie = p;
+                      _creneauChoisi = null;
+                    }),
                   ),
               ],
             ),
@@ -191,14 +204,25 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                     ChoiceChip(
                       label: Text(libelle),
                       selected: _creneauChoisi == libelle,
-                      selectedColor: PaletteEsc.boutonSecondaire,
-                      backgroundColor: PaletteEsc.surface,
-                      side: BorderSide.none,
-                      onSelected:
-                          (_) => setState(() {
-                            _creneauChoisi =
-                                _creneauChoisi == libelle ? null : libelle;
-                          }),
+                      selectedColor: PaletteEsc.bleu,
+                      backgroundColor: PaletteEsc.blanc,
+                      checkmarkColor: PaletteEsc.blanc,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: _creneauChoisi == libelle
+                            ? PaletteEsc.blanc
+                            : PaletteEsc.texte,
+                      ),
+                      side: BorderSide(
+                        color: _creneauChoisi == libelle
+                            ? PaletteEsc.bleu
+                            : PaletteEsc.bordure,
+                      ),
+                      onSelected: (_) => setState(() {
+                        _creneauChoisi = _creneauChoisi == libelle
+                            ? null
+                            : libelle;
+                      }),
                     ),
                 ],
               ),
@@ -237,10 +261,9 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
             for (var i = 0; i < rendezVous.length; i++)
               LignePlateEsc(
                 icone: 'calendar-check',
-                titre:
-                    rendezVous[i].motif.isEmpty
-                        ? 'Rendez-vous'
-                        : rendezVous[i].motif,
+                titre: rendezVous[i].motif.isEmpty
+                    ? 'Rendez-vous'
+                    : rendezVous[i].motif,
                 sousTitre: [
                   formatDateSeule(rendezVous[i].date),
                   if ((rendezVous[i].creneau ?? '').isNotEmpty)
@@ -255,21 +278,123 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
     );
   }
 
+  /// Formulaire compact, un seul bloc. Pasteur, date, créneau et
+  /// motif regroupés, aucun titre répété.
+  Widget _formulaire() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: PaletteEsc.ligne),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: PaletteEsc.bleuPale,
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: IconeLucide(
+                    nom: 'user',
+                    taille: 18,
+                    couleur: PaletteEsc.bleu,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FutureBuilder<ProfilEglise>(
+                  future: _presentationFuture,
+                  builder: (context, snapshot) {
+                    final nom = snapshot.data?.pasteurPrincipal;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nom ?? 'Pasteur de mon église',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        if (nom != null)
+                          const Text(
+                            'Pasteur de mon église',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              IconButton(
+                tooltip: 'Fermer le formulaire',
+                visualDensity: VisualDensity.compact,
+                onPressed: _envoi
+                    ? null
+                    : () => setState(() => _formulaireOuvert = false),
+                icon: const Icon(Icons.close, size: 20),
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          BoutonSmartFidele(
+            icone: 'calendar-days',
+            label: _dateTexte,
+            style: BoutonSmartStyle.secondaire,
+            onPressed: _choisirDate,
+          ),
+          const SizedBox(height: 10),
+          _creneaux(),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _motifController,
+            style: const TextStyle(fontSize: 16),
+            decoration: const InputDecoration(
+              labelText: 'Motif *',
+              hintText: 'Écrivez votre motif',
+            ),
+            minLines: 1,
+            maxLines: 2,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(title: Text('Rendez-vous')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const TitreListeEsc(titre: 'Mes rendez-vous'),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             _mesRendezVous(),
-            const TitreSectionEsc(titre: 'Nouveau rendez-vous'),
+            const SizedBox(height: 12),
             if (_envoye) ...[
-              const SizedBox(height: 16),
               BlocGrisEsc(
                 enfant: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,7 +403,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                       children: [
                         IconeLucide(
                           nom: 'check-circle-2',
-                          couleur: PaletteEsc.texteSecondaire,
+                          couleur: PaletteEsc.bleu,
                         ),
                         SizedBox(width: 8),
                         Expanded(
@@ -286,7 +411,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                             'Demande envoyée à votre pasteur',
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 17,
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: PaletteEsc.texte,
                             ),
@@ -294,7 +419,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     BoutonSmartFidele(
                       label: 'Faire une autre demande',
                       style: BoutonSmartStyle.secondaire,
@@ -303,67 +428,25 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                   ],
                 ),
               ),
+            ] else if (_formulaireOuvert) ...[
+              _formulaire(),
+            ] else ...[
+              BoutonSmartFidele(
+                icone: 'plus',
+                label: 'Nouveau rendez-vous',
+                onPressed: () => setState(() => _formulaireOuvert = true),
+              ),
             ],
-            FutureBuilder<ProfilEglise>(
-              future: _presentationFuture,
-              builder: (context, snapshot) {
-                final nom = snapshot.data?.pasteurPrincipal;
-                return LignePlateEsc(
-                  icone: 'user',
-                  titre: nom ?? 'Pasteur de mon église',
-                  sousTitre: nom == null ? null : 'Pasteur de mon église',
-                  separateur: false,
-                );
-              },
-            ),
-            const TitreSectionEsc(titre: 'Date et créneau'),
-            const Text(
-              'Date souhaitée',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: PaletteEsc.texte,
-              ),
-            ),
-            const SizedBox(height: 8),
-            BoutonSmartFidele(
-              icone: 'calendar-days',
-              label: _dateTexte,
-              style: BoutonSmartStyle.secondaire,
-              onPressed: _choisirDate,
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Créneau',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: PaletteEsc.texte,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _creneaux(),
-            const TitreSectionEsc(titre: 'Motif du rendez-vous'),
-            TextField(
-              controller: _motifController,
-              style: const TextStyle(fontSize: 16),
-              decoration: const InputDecoration(
-                labelText: 'Motif du rendez-vous *',
-              ),
-              maxLines: 3,
-            ),
           ],
         ),
       ),
-      bottomNavigationBar:
-          _envoye
-              ? null
-              : BoutonPrincipalBas(
-                label: _envoi ? 'Envoi…' : 'Envoyer la demande',
-                onPressed: _envoi ? null : _demander,
-              ),
+      // Envoyer seulement quand le formulaire est ouvert.
+      bottomNavigationBar: _formulaireOuvert && !_envoye
+          ? BoutonPrincipalBas(
+              label: _envoi ? 'Envoi…' : 'Envoyer la demande',
+              onPressed: _envoi ? null : _demander,
+            )
+          : null,
     );
   }
 }

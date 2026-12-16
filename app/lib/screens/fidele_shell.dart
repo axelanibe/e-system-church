@@ -41,8 +41,10 @@ class _FideleShellState extends State<FideleShell> {
   int _messagesNonLus = 0;
   int _notifications = 0;
 
-  /// Badge total à voir du Menu (heures libres Prière + mes
-  /// témoignages en attente, voir badge_menu_fidele.dart).
+  /// Badge total réel du Menu, heures libres Prière plus
+  /// témoignages en attente. Seul total hors Menu, sur
+  /// l'avatar pilule ou rail, masqué à zéro. Aucun badge
+  /// de groupe dans le Menu. Ligne Prière garde le sien.
   int _badgeMenu = 0;
 
   @override

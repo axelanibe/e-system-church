@@ -643,8 +643,14 @@ class _AfficheQuiz extends StatelessWidget {
   }
 }
 
-/// Chaîne de prière, carte bleu profond, proportions maquette.
-/// Thème, but, heures et couvertes réels quand ils existent.
+/// Chaîne de prière accueil, carte bleu profond #0B3D91,
+/// blanche, entière touchable, aucun bouton doublé.
+/// Thème réel en titre, but réel une ligne. Sans thème
+/// serveur, titre Chaîne de prière seul, rien inventé.
+/// Pastilles compactes en deux lignes maximum, date,
+/// plage, couvertes, libres, mon heure si réelle.
+/// Le nombre de libres vit ici en pastille, par exemple
+/// 24 libres, jamais en badge de notification.
 class _CarteChainePriere extends StatelessWidget {
   const _CarteChainePriere({required this.future, required this.onTap});
 
@@ -653,7 +659,7 @@ class _CarteChainePriere extends StatelessWidget {
 
   Widget _pastille(String texte, {bool claire = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color:
             claire
@@ -665,14 +671,34 @@ class _CarteChainePriere extends StatelessWidget {
         texte,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
         style: MaquetteTokens.texte(
-          taille: 13,
+          taille: 12.5,
           poids: FontWeight.w600,
           couleur: claire ? const Color(0xFF0B3D91) : MaquetteTokens.blanc,
           hauteur: 1.2,
         ),
       ),
     );
+  }
+
+  String _dateCourte(DateTime date) {
+    const jours = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+    const mois = [
+      'janv.',
+      'févr.',
+      'mars',
+      'avr.',
+      'mai',
+      'juin',
+      'juil.',
+      'août',
+      'sept.',
+      'oct.',
+      'nov.',
+      'déc.',
+    ];
+    return '${jours[date.weekday - 1]} ${date.day} ${mois[date.month - 1]}';
   }
 
   @override
@@ -695,9 +721,10 @@ class _CarteChainePriere extends StatelessWidget {
         final libres = total > couvertes ? total - couvertes : 0;
         final monCreneau = jour?.monCreneau;
         final theme = (programme?.theme ?? '').trim();
+        final but = (programme?.but ?? '').trim();
         // Surtitre seulement si un thème réel, différent du
-        // titre de la carte, le justifie : sans thème, le
-        // titre « Chaîne de prière » se suffit, pas de redite.
+        // titre de la carte, le justifie. Sans thème, le
+        // titre Chaîne de prière se suffit, pas de redite.
         final themeNormalise = theme
             .toLowerCase()
             .replaceAll('î', 'i')
@@ -708,26 +735,26 @@ class _CarteChainePriere extends StatelessWidget {
             (programme?.dateJour.isNotEmpty ?? false)
                 ? programme!.dateJour
                 : (jour?.jour ?? '');
-        final partiesDate = dateIso.split('-');
-        final date =
-            partiesDate.length == 3
-                ? DateTime.tryParse(
-                  '${partiesDate[0]}-${partiesDate[1]}-${partiesDate[2]}',
-                )
-                : null;
-        String heurePleine(int heure) =>
-            '$heure h ${0.toString().padLeft(2, '0')}';
+        final date = DateTime.tryParse(dateIso);
         final plage =
-            '${heurePleine(programme?.heureDebut ?? 0)} à '
-            '${heurePleine(programme?.heureFin ?? 24)}';
+            '${programme?.heureDebut ?? 0} h à '
+            '${programme?.heureFin ?? 24} h';
+        final monHeure =
+            monCreneau == null
+                ? null
+                : monCreneau.minute == 0
+                ? 'Mon heure ${monCreneau.heure} h'
+                : 'Mon heure ${monCreneau.heure} h '
+                    '${monCreneau.minute.toString().padLeft(2, '0')}';
         return Material(
           color: const Color(0xFF0B3D91),
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
+            key: const Key('carte-chaine-priere-accueil'),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -735,57 +762,80 @@ class _CarteChainePriere extends StatelessWidget {
                     Text(
                       'CHAÎNE DE PRIÈRE',
                       style: MaquetteTokens.texte(
-                        taille: 13,
+                        taille: 12.5,
                         poids: FontWeight.w700,
                         couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
                         hauteur: 1.2,
                       ).copyWith(letterSpacing: 0.78),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                   ],
-                  Text(
-                    theme.isNotEmpty ? theme : 'Chaîne de prière',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MaquetteTokens.texte(
-                      taille: 21,
-                      poids: FontWeight.w700,
-                      couleur: MaquetteTokens.blanc,
-                      hauteur: 1.2,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          theme.isNotEmpty ? theme : 'Chaîne de prière',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MaquetteTokens.texte(
+                            taille: 21,
+                            poids: FontWeight.w700,
+                            couleur: MaquetteTokens.blanc,
+                            hauteur: 1.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconeLucide(
+                        nom: 'chevron-right',
+                        taille: 22,
+                        couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                      ),
+                    ],
                   ),
-                  if ((programme?.but ?? '').trim().isNotEmpty) ...[
+                  if (but.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      programme!.but!.trim(),
+                      but,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MaquetteTokens.texte(
                         taille: 14.5,
                         couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
-                        hauteur: 1.45,
+                        hauteur: 1.35,
                       ),
                     ),
                   ],
                   if (jour != null && total > 0) ...[
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    const SizedBox(height: 12),
+                    Row(
                       children: [
-                        if (date != null) _pastille(libelleDateChaine(date)),
-                        _pastille(plage),
-                        _pastille('$couvertes sur $total couvertes'),
-                        if (libres > 0)
-                          _pastille('$libres libres', claire: true),
-                        if (monCreneau != null)
-                          _pastille(
-                            'Mon heure, ${monCreneau.heure} h '
-                            '${monCreneau.minute.toString().padLeft(2, '0')}',
-                          ),
+                        if (date != null) ...[
+                          Flexible(child: _pastille(_dateCourte(date))),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(child: _pastille(plage)),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: _pastille('$couvertes/$total couvertes'),
+                        ),
+                        if (libres > 0) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: _pastille('$libres libres', claire: true),
+                          ),
+                        ],
+                        if (monHeure != null) ...[
+                          const SizedBox(width: 8),
+                          Flexible(child: _pastille(monHeure)),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
@@ -808,7 +858,10 @@ class _CarteChainePriere extends StatelessWidget {
   }
 }
 
-/// Verset du jour, carte surface sur fond blanc.
+/// Verset du jour, carte smart illustrée intégrée.
+/// Dégradé bleu profond, soleil et collines peints en code,
+/// aucun asset binaire. Texte blanc, contraste fort.
+/// Référence courte, Louis Segond 1910 dessous.
 /// Texte réel seulement, jamais inventé.
 class _VersetDuJour extends StatelessWidget {
   const _VersetDuJour({required this.future});
@@ -819,83 +872,235 @@ class _VersetDuJour extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: MaquetteTokens.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: FutureBuilder<VersetDuJour>(
-        future: future,
-        builder: (context, snapshot) {
-          final verset = snapshot.data;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Verset du jour',
-                style: MaquetteTokens.texte(
-                  taille: 16.5,
-                  poids: FontWeight.w700,
-                  hauteur: 1.2,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (snapshot.connectionState == ConnectionState.waiting)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: MaquetteTokens.bleu,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: CustomPaint(painter: _FondVerset())),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: FutureBuilder<VersetDuJour>(
+              future: future,
+              builder: (context, snapshot) {
+                final verset = snapshot.data;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: MaquetteTokens.blanc.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: IconeLucide(
+                              nom: 'book-open',
+                              taille: 18,
+                              couleur: MaquetteTokens.blanc,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Verset du jour',
+                          style: MaquetteTokens.texte(
+                            taille: 16,
+                            poids: FontWeight.w700,
+                            couleur: MaquetteTokens.blanc,
+                            hauteur: 1.2,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                )
-              else if (verset == null)
-                Text(
-                  'Verset indisponible',
-                  style: MaquetteTokens.texte(
-                    taille: 14,
-                    couleur: MaquetteTokens.gris,
-                  ),
-                )
-              else ...[
-                Text(
-                  verset.texte,
-                  style: const TextStyle(
-                    fontFamily: 'Georgia',
-                    fontSize: 18,
-                    height: 1.55,
-                    color: MaquetteTokens.encre,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  verset.reference,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MaquetteTokens.texte(
-                    taille: 13.5,
-                    poids: FontWeight.w700,
-                    couleur: MaquetteTokens.bleu,
-                    hauteur: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Louis Segond 1910',
-                  maxLines: 1,
-                  style: MaquetteTokens.texte(
-                    taille: 12.5,
-                    couleur: MaquetteTokens.gris,
-                    hauteur: 1.3,
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
+                    const SizedBox(height: 14),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 14),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: MaquetteTokens.blanc,
+                          ),
+                        ),
+                      )
+                    else if (verset == null)
+                      Text(
+                        'Verset indisponible',
+                        style: MaquetteTokens.texte(
+                          taille: 14.5,
+                          poids: FontWeight.w600,
+                          couleur: MaquetteTokens.blanc,
+                          hauteur: 1.35,
+                        ),
+                      )
+                    else ...[
+                      Text(
+                        verset.texte,
+                        style: const TextStyle(
+                          fontFamily: 'Georgia',
+                          fontStyle: FontStyle.italic,
+                          fontSize: 19,
+                          height: 1.5,
+                          color: MaquetteTokens.blanc,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: 36,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: MaquetteTokens.blanc.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        verset.reference,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MaquetteTokens.texte(
+                          taille: 14,
+                          poids: FontWeight.w700,
+                          couleur: MaquetteTokens.blanc,
+                          hauteur: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Louis Segond 1910',
+                        maxLines: 1,
+                        style: MaquetteTokens.texte(
+                          taille: 12.5,
+                          couleur: MaquetteTokens.blanc.withValues(alpha: 0.82),
+                          hauteur: 1.3,
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Fond du verset, peint en code. Bleu profond vers
+/// #1877F2, soleil pâle en haut à droite, collines en bas,
+/// voile sombre en bas pour la référence. Bleu et blanc
+/// seulement. Aucun violet, vert ni or.
+class _FondVerset extends CustomPainter {
+  const _FondVerset();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF05295C), Color(0xFF0B3D91), Color(0xFF1463CC)],
+          stops: [0, 0.55, 1],
+        ).createShader(rect),
+    );
+    // Soleil pâle, surtout hors cadre, halo bleu clair.
+    final soleil = Offset(size.width * 0.98, size.height * 0.02);
+    for (final (rayon, alpha) in [(86.0, 0.10), (58.0, 0.16), (34.0, 0.92)]) {
+      canvas.drawCircle(
+        soleil,
+        rayon,
+        Paint()..color = MaquetteTokens.blanc.withValues(alpha: alpha),
+      );
+    }
+    canvas.drawCircle(
+      soleil,
+      58,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = const Color(0xFF1877F2).withValues(alpha: 0.45),
+    );
+    // Points de lumière, positions fixes.
+    final point = Paint()..color = MaquetteTokens.blanc.withValues(alpha: 0.5);
+    for (final (x, y, r) in [
+      (0.72, 0.16, 1.6),
+      (0.82, 0.30, 1.2),
+      (0.62, 0.08, 1.2),
+      (0.90, 0.42, 1.4),
+      (0.55, 0.22, 1.0),
+    ]) {
+      canvas.drawCircle(Offset(size.width * x, size.height * y), r, point);
+    }
+    // Colline arrière, bleu clair translucide.
+    final arriere =
+        Path()
+          ..moveTo(0, size.height * 0.82)
+          ..quadraticBezierTo(
+            size.width * 0.30,
+            size.height * 0.64,
+            size.width * 0.58,
+            size.height * 0.80,
+          )
+          ..quadraticBezierTo(
+            size.width * 0.82,
+            size.height * 0.93,
+            size.width,
+            size.height * 0.84,
+          )
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close();
+    canvas.drawPath(
+      arriere,
+      Paint()..color = const Color(0xFF1877F2).withValues(alpha: 0.38),
+    );
+    // Colline avant, bleu nuit translucide.
+    final avant =
+        Path()
+          ..moveTo(0, size.height * 0.94)
+          ..quadraticBezierTo(
+            size.width * 0.34,
+            size.height * 0.76,
+            size.width * 0.66,
+            size.height * 0.92,
+          )
+          ..quadraticBezierTo(
+            size.width * 0.86,
+            size.height * 1.02,
+            size.width,
+            size.height * 0.95,
+          )
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close();
+    canvas.drawPath(
+      avant,
+      Paint()..color = const Color(0xFF04224E).withValues(alpha: 0.55),
+    );
+    // Voile bas, référence blanche toujours lisible.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            MaquetteTokens.blanc.withValues(alpha: 0),
+            const Color(0xFF031A3D).withValues(alpha: 0.38),
+          ],
+          stops: const [0.45, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Activités horizontales, carte 82 pour cent, points dessous.

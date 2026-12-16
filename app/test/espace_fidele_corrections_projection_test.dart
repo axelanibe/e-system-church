@@ -279,6 +279,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Rendez-vous'), findsOneWidget);
       expect(find.text('Mes rendez-vous'), findsOneWidget);
+      // Formulaire replié, le pasteur paraît à l'ouverture.
+      expect(find.text('Pasteur de mon église'), findsNothing);
+      await tester.tap(find.text('Nouveau rendez-vous'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Pasteur de mon église'), findsOneWidget);
       expect(find.text('Pasteur Emmanuel Aka'), findsOneWidget);
       expect(

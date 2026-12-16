@@ -6,6 +6,7 @@ import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/bible.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/fidele.dart';
+import 'package:esystem_church/models/finances.dart';
 import 'package:esystem_church/models/messagerie.dart';
 import 'package:esystem_church/models/temoignage.dart';
 import 'package:esystem_church/models/us_restantes.dart';
@@ -19,6 +20,7 @@ import 'package:esystem_church/screens/fidele_shell.dart';
 import 'package:esystem_church/screens/journal_screen.dart';
 import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/screens/messagerie_liste_screen.dart';
+import 'package:esystem_church/screens/notes_predication_screen.dart';
 import 'package:esystem_church/screens/parametres_fidele_screen.dart';
 import 'package:esystem_church/screens/rendez_vous_screen.dart';
 import 'package:esystem_church/screens/temoignages_screen.dart';
@@ -39,6 +41,20 @@ import 'faux_donnees.dart';
 /// Refonte complète, lot 6. Fidèle complet à 390 px.
 /// Données EXEMPLE uniquement, jamais réelles.
 class _ApiLot6 extends FauxApiService {
+  bool cotisationConfiguree = false;
+
+  @override
+  Future<MaCotisation> getMaCotisation() async =>
+      cotisationConfiguree
+          ? const MaCotisation(
+            configuree: true,
+            actif: true,
+            montantFcfa: 1000,
+            periodicite: 'mensuelle',
+            resteFcfa: 1000,
+            statut: 'impayee',
+          )
+          : super.getMaCotisation();
   @override
   Future<List<VersionBible>> getVersionsBible() async => const [
     VersionBible(
@@ -478,8 +494,20 @@ void main() {
   });
 
   group('Menu fidèle écrans principaux à 390 px', () {
-    testWidgets('cotisations, moyens réels, reçus', (tester) async {
+    testWidgets('cotisation non configurée, aucun Payer', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(tester, const CotisationsScreen(), _EtatLot6(api));
+      expect(find.text('Ma cotisation'), findsOneWidget);
+      expect(find.text('Cotisation non configurée'), findsOneWidget);
+      expect(find.text('Payer'), findsNothing);
+      expect(find.text('Historique'), findsOneWidget);
+      expect(find.textContaining('Historique ('), findsNothing);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('cotisations configurée, moyens réels, reçus', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      api.cotisationConfiguree = true;
       await _pomper(tester, const CotisationsScreen(), _EtatLot6(api));
       expect(find.text('Total cotisé'), findsOneWidget);
       expect(find.text('Payer'), findsOneWidget);
@@ -494,15 +522,45 @@ void main() {
     ) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const JournalScreen(), _EtatLot6(api));
-      expect(find.text('Notes'), findsWidgets);
+      expect(find.text('Journal'), findsOneWidget);
       expect(find.text('Nouvelle entrée'), findsOneWidget);
-      expect(find.text('Rêves'), findsOneWidget);
-      expect(find.text('Messages préparés'), findsOneWidget);
+      expect(find.text('Aucune entrée.'), findsOneWidget);
+      expect(find.textContaining('JSON'), findsNothing);
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Sauvegarder mes notes'), findsOneWidget);
+      expect(find.text('Restaurer mes notes'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Nouvelle entrée'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Nouvelle note'), findsOneWidget);
       expect(find.text('Enregistrer'), findsOneWidget);
+      _sansFlottant(tester);
+    });
+
+    testWidgets('notes journal, en-tête unique, sermon vivant', (tester) async {
+      final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
+      await _pomper(
+        tester,
+        const NotesPredicationScreen(),
+        _EtatLot6(api),
+        hauteur: 1600,
+      );
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Journal'), findsOneWidget);
+      expect(find.text('Sermon vivant'), findsOneWidget);
+      await tester.tap(find.text('Journal'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Journal'), findsOneWidget);
+      expect(find.text('Nouvelle entrée'), findsOneWidget);
+      expect(find.textContaining('JSON'), findsNothing);
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Sauvegarder mes notes'), findsOneWidget);
+      expect(find.text('Restaurer mes notes'), findsOneWidget);
       _sansFlottant(tester);
     });
 
@@ -527,7 +585,13 @@ void main() {
       );
       expect(find.text('Mes rendez-vous'), findsOneWidget);
       expect(find.textContaining('Confirmé'), findsOneWidget);
+      // Formulaire replié, Envoyer seulement après ouverture.
+      expect(find.text('Envoyer la demande'), findsNothing);
+      expect(find.text('Nouveau rendez-vous'), findsOneWidget);
+      await tester.tap(find.text('Nouveau rendez-vous'));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Envoyer la demande'), findsOneWidget);
+      expect(find.text('Nouveau rendez-vous'), findsNothing);
       _sansFlottant(tester);
     });
 
