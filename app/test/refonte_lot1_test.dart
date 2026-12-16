@@ -311,7 +311,9 @@ void main() {
   });
 
   group('Coquille annexe à 390 px', () {
-    testWidgets('Mes annexes comme mère, mère en lecture seule', (tester) async {
+    testWidgets('Mes annexes comme mère, mère en lecture seule', (
+      tester,
+    ) async {
       final api = await _connecter(tester, DemoAccounts.adminEmail);
       await _pomper(
         tester,
@@ -357,7 +359,7 @@ void main() {
       for (final libelle in [
         'Accueil',
         'Bible',
-        'Membre',
+        'Carte',
         'Clavardage',
         'Menu',
       ]) {

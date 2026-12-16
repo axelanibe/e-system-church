@@ -112,7 +112,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     final eglise = context.watch<AppState>().church;
     final templeLong = _temple.text.trim().length > 24;
     return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
+      backgroundColor: PaletteEsc.surface,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -126,18 +126,19 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           const SizedBox(height: 12),
           Center(
             child: TextButton(
-              onPressed: eglise == null
-                  ? null
-                  : () async {
-                      await choisirEtTeleverserLogo(
-                        context,
-                        api: context.read<AppState>().api,
-                        churchId: eglise.id,
-                      );
-                      if (context.mounted) {
-                        await context.read<AppState>().refreshMe();
-                      }
-                    },
+              onPressed:
+                  eglise == null
+                      ? null
+                      : () async {
+                        await choisirEtTeleverserLogo(
+                          context,
+                          api: context.read<AppState>().api,
+                          churchId: eglise.id,
+                        );
+                        if (context.mounted) {
+                          await context.read<AppState>().refreshMe();
+                        }
+                      },
               child: const Text('Choisir le logo'),
             ),
           ),
@@ -150,17 +151,13 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
               '${_temple.text.trim().length} / 24',
               style: TextStyle(
                 fontSize: 13,
-                color: templeLong
-                    ? PaletteEsc.rouge
-                    : PaletteEsc.texteSecondaire,
+                color:
+                    templeLong ? PaletteEsc.rouge : PaletteEsc.texteSecondaire,
               ),
             ),
           ),
           if (templeLong) ...[
             const SizedBox(height: 8),
-            const Text(
-              'Au-delà de 24 caractères, choisissez le nom court affiché.',
-            ),
             const SizedBox(height: 12),
             SegmentedButton<bool>(
               segments: const [
@@ -168,21 +165,15 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                 ButtonSegment(value: true, label: Text('Temple réduit')),
               ],
               selected: {_prefereReduit},
-              onSelectionChanged: (v) =>
-                  setState(() => _prefereReduit = v.first),
+              onSelectionChanged:
+                  (v) => setState(() => _prefereReduit = v.first),
             ),
             const SizedBox(height: 16),
             ChampEsc(controller: _reduit, libelle: 'Temple réduit'),
             const SizedBox(height: 8),
-            Text(
-              'Aperçu temple réduit : ${_reduit.text.trim().isEmpty ? 'à saisir' : _reduit.text.trim()}',
-            ),
             const SizedBox(height: 16),
             ChampEsc(controller: _abreviation, libelle: 'Abréviation'),
             const SizedBox(height: 8),
-            Text(
-              'Aperçu abréviation : ${_abreviation.text.trim().isEmpty ? 'à saisir' : _abreviation.text.trim()}',
-            ),
           ],
           const SizedBox(height: 20),
           const TitreSectionEsc(titre: 'Aperçu'),
@@ -218,10 +209,11 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                 (p) => p.nom.toLowerCase().contains(q),
               );
             },
-            onSelected: (p) => setState(() {
-              _paysIso = p.iso;
-              _modele = RapportVerrouilleMaquette.codeModelePourPays(p.iso);
-            }),
+            onSelected:
+                (p) => setState(() {
+                  _paysIso = p.iso;
+                  _modele = RapportVerrouilleMaquette.codeModelePourPays(p.iso);
+                }),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -233,18 +225,17 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
             initialValue: TextEditingValue(text: _commune.text),
             optionsBuilder: (v) {
               final q = v.text.toLowerCase();
-              return villesPourPays(_paysIso)
-                  .where((ville) => ville.toLowerCase().contains(q));
+              return villesPourPays(
+                _paysIso,
+              ).where((ville) => ville.toLowerCase().contains(q));
             },
             onSelected: (ville) => _commune.text = ville,
-            fieldViewBuilder: (context, controller, focus, onSubmit) =>
-                TextField(
+            fieldViewBuilder:
+                (context, controller, focus, onSubmit) => TextField(
                   controller: controller,
                   focusNode: focus,
                   onChanged: (v) => _commune.text = v,
-                  decoration: const InputDecoration(
-                    hintText: 'Rechercher ou saisir librement la commune',
-                  ),
+                  decoration: const InputDecoration(hintText: 'Rechercher'),
                 ),
           ),
           const SizedBox(height: 16),
@@ -262,10 +253,6 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           const SizedBox(height: 8),
           RapportVerrouilleMaquette(paysIso: _paysIso),
           const SizedBox(height: 8),
-          const Text(
-            'Préparation seulement. Dépôt sur le portail officiel par l’église. Le pays d’inscription décide du modèle, les données finances ne changent pas.',
-            style: TextStyle(fontSize: 13, color: PaletteEsc.texteSecondaire),
-          ),
           const SizedBox(height: 8),
           const TutelleIdentiteEsc(),
         ],

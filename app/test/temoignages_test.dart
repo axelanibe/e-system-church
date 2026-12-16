@@ -164,13 +164,17 @@ void main() {
       final api = await _connecter(tester);
       api.definirTemoignages([]);
       await _pomper(tester, const TemoignagesScreen(), api);
-      expect(find.byTooltip('Publier un témoignage'), findsOneWidget);
-      expect(
-        find.text('Aucun témoignage approuvé pour le moment.'),
-        findsOneWidget,
-      );
-      expect(find.text('Mes témoignages'), findsNothing);
-      expect(find.textContaining('À modérer'), findsNothing);
+      // Deux onglets, Enregistrer ouvert au départ.
+      expect(find.text('Enregistrer'), findsWidgets);
+      expect(find.text('Demandes'), findsOneWidget);
+      await tester.tap(find.text('Demandes'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Aucun témoignage approuvé.'), findsOneWidget);
+      expect(find.text('Mes témoignages'), findsWidgets);
+      expect(find.textContaining('À valider'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
@@ -181,19 +185,21 @@ void main() {
         final api = await _connecter(tester);
         api.definirTemoignages([_approuve, _enAttente, _rejete]);
         await _pomper(tester, const TemoignagesScreen(), api);
-        // Fil : l'approuvé seulement.
-        expect(find.text('Le Seigneur m’a relevé EXEMPLE.'), findsWidgets);
-        // Mes témoignages : les trois, avec leur statut.
-        expect(find.text('Mes témoignages'), findsOneWidget);
-        await tester.drag(find.byType(ListView), const Offset(0, -350));
+        await tester.tap(find.text('Demandes'));
         await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Approuvé'), findsOneWidget);
-        expect(find.text('En attente'), findsOneWidget);
-        expect(find.text('Rejeté'), findsOneWidget);
-        // Modération : l'en attente seulement.
-        expect(find.text('À modérer (1)'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 500));
+        // Validation responsable, Approuver visible, Refuser au surplus.
+        expect(find.text('À valider'), findsOneWidget);
         expect(find.text('Approuver'), findsOneWidget);
-        expect(find.text('Refuser'), findsOneWidget);
+        expect(find.text('Refuser'), findsNothing);
+        expect(find.byTooltip('Plus d’actions'), findsWidgets);
+        expect(find.text('Qui gère'), findsOneWidget);
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await tester.pump(const Duration(milliseconds: 500));
+        // Mes témoignages avec statut, fil approuvé.
+        expect(find.textContaining('Approuvé'), findsWidgets);
+        expect(find.textContaining('En attente'), findsWidgets);
+        expect(find.textContaining('Rejeté'), findsWidgets);
         expect(tester.takeException(), isNull);
         await _demonter(tester);
       },
@@ -205,27 +211,35 @@ void main() {
       final api = await _connecter(tester);
       api.definirTemoignages([_enAttente]);
       await _pomper(tester, const TemoignagesScreen(), api);
-      expect(find.text('À modérer (1)'), findsOneWidget);
+      await tester.tap(find.text('Demandes'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('À valider'), findsOneWidget);
+      await tester.ensureVisible(find.text('Approuver'));
       await tester.tap(find.text('Approuver'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.textContaining('À modérer'), findsNothing);
-      expect(find.text('Mes témoignages'), findsOneWidget);
+      expect(find.textContaining('À valider'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);
     });
   });
 
   group('Compositeur', () {
-    testWidgets('Publier désactivé sans texte ni média, actif avec texte', (
+    testWidgets('Enregistrer désactivé à vide, actif avec demandeur seul', (
       tester,
     ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const CreationTemoignageScreen(), api);
-      final bouton = find.widgetWithText(FilledButton, 'Publier');
+      final bouton = find.widgetWithText(FilledButton, 'Enregistrer');
       expect(bouton, findsOneWidget);
       expect(tester.widget<FilledButton>(bouton).onPressed, isNull);
-      await tester.enterText(find.byType(TextField), 'Témoignage EXEMPLE.');
+      expect(find.text('Photo'), findsOneWidget);
+      expect(find.text('Vidéo'), findsOneWidget);
+      expect(find.text('Audio'), findsOneWidget);
+      // Contenu facultatif, demandeur suffit.
+      await tester.enterText(
+          find.byType(TextField).first, 'Marie EXEMPLE');
       await tester.pump();
       expect(tester.widget<FilledButton>(bouton).onPressed, isNotNull);
       expect(tester.takeException(), isNull);

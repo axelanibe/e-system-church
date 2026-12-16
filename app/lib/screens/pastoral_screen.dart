@@ -6,7 +6,7 @@ import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
-import '../maquette/membres_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../models/member.dart';
 import '../models/pastoral.dart';
 import '../state/app_state.dart';
@@ -55,11 +55,26 @@ class _PastoralScreenState extends State<PastoralScreen> {
   List<VisitePastorale> _visites = const [];
   List<Accompagnement> _accompagnements = const [];
   List<Member> _membres = const [];
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String _filtre = 'tous';
 
   @override
   void initState() {
     super.initState();
     _charger();
+  }
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  bool _correspondNom(String nom, [String extra = '']) {
+    final requete = normaliserSansAccentsMaquette(_requete.trim());
+    if (requete.isEmpty) return true;
+    return normaliserSansAccentsMaquette('$nom $extra').contains(requete);
   }
 
   Future<void> _charger() async {
@@ -527,6 +542,12 @@ class _PastoralScreenState extends State<PastoralScreen> {
                   ),
                 ),
                 LigneMaquette(
+                  icone: 'printer',
+                  titre: 'Imprimer',
+                  separateur: false,
+                  onTap: () => Navigator.of(sheetContext).pop('imprimer'),
+                ),
+                LigneMaquette(
                   icone: 'calendar',
                   titre: 'Rendez-vous',
                   separateur: false,
@@ -544,6 +565,8 @@ class _PastoralScreenState extends State<PastoralScreen> {
             ),
           ),
     );
+    if (!mounted) return;
+    if (choix == 'imprimer') await _imprimer();
     if (!mounted) return;
     if (choix == 'rdv') {
       await Navigator.of(
@@ -645,37 +668,23 @@ class _PastoralScreenState extends State<PastoralScreen> {
         leading: const RetourMotMaquette(),
         title: const Text('Radar'),
         actions: [
-          BoutonIconeEnteteMaquette(
-            icone: 'more-horizontal',
-            tooltip: 'Plus d’actions',
-            onPressed: _actions,
-          ),
+          BoutonSurplusCompact(onTap: _actions),
           const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: BoutonIconeEnteteMaquette(
-              icone: 'printer',
-              tooltip: 'Imprimer',
-              bleu: true,
-              onPressed: _imprimer,
-            ),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          Positioned.fill(child: _corps()),
-          Positioned(
-            right: 15,
-            bottom: MediaQuery.of(context).padding.bottom + 16,
-            child: BoutonFlottantMaquette(
+            child: BoutonSmartCompact(
+              libelle: switch (_segment) {
+                0 => 'Parcours',
+                2 => 'Accompagnement',
+                _ => 'Visite',
+              },
               tooltip: _libelleNouveau,
-              icone: 'plus',
-              onPressed: _chargement ? null : _nouveau,
+              onTap: _chargement ? null : _nouveau,
             ),
           ),
         ],
       ),
+      body: _corps(),
     );
   }
 
@@ -690,9 +699,122 @@ class _PastoralScreenState extends State<PastoralScreen> {
           SegmentsMaquette(
             libelles: const ['Parcours', 'Visite', 'Accompagnement'],
             index: _segment,
-            onChanged: (i) => setState(() => _segment = i),
+            onChanged:
+                (i) => setState(() {
+                  _segment = i;
+                  _filtre = 'tous';
+                }),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          RechercheMaquette(
+            controller: _recherche,
+            libelleAccessible: 'Rechercher dans le radar',
+            onChanged: (v) => setState(() => _requete = v),
+          ),
+          const SizedBox(height: 10),
+          FiltreDeroulantMaquette<String>(
+            descripteur: DescripteurFiltreMaquette<String>(
+              libelle: 'Filtrer',
+              hintRecherche: 'Rechercher un filtre',
+              valeur: _filtre,
+              valeurParDefaut: 'tous',
+              options: switch (_segment) {
+                0 => const [
+                  OptionFiltreMaquette<String>(
+                    valeur: 'accueil',
+                    libelle: 'Accueil',
+                  ),
+                  OptionFiltreMaquette<String>(
+                    valeur: 'formation',
+                    libelle: 'Formation',
+                  ),
+                  OptionFiltreMaquette<String>(
+                    valeur: 'bapteme',
+                    libelle: 'Baptême',
+                  ),
+                  OptionFiltreMaquette<String>(
+                    valeur: 'integre',
+                    libelle: 'Intégré',
+                  ),
+                ],
+                2 => const [
+                  OptionFiltreMaquette<String>(
+                    valeur: 'en_cours',
+                    libelle: 'En cours',
+                  ),
+                  OptionFiltreMaquette<String>(
+                    valeur: 'termine',
+                    libelle: 'Terminé',
+                  ),
+                  OptionFiltreMaquette<String>(
+                    valeur: 'haute',
+                    libelle: 'Priorité haute',
+                  ),
+                ],
+                _ => const [
+                  OptionFiltreMaquette<String>(
+                    valeur: 'alertes',
+                    libelle: 'Alertes',
+                  ),
+                  OptionFiltreMaquette<String>(
+                    valeur: 'visites',
+                    libelle: 'Visites',
+                  ),
+                ],
+              },
+              onChanged: (v) => setState(() => _filtre = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CartesChiffresCompactes(
+            chiffres: [
+              ChiffreCompact(
+                valeur: '${_parcours.length}',
+                libelle: 'Parcours',
+                icone: 'route',
+                actif: _segment == 0,
+                onTap:
+                    () => setState(() {
+                      _segment = 0;
+                      _filtre = 'tous';
+                    }),
+              ),
+              ChiffreCompact(
+                valeur: '${_radar.length}',
+                libelle: 'Alertes',
+                icone: 'radar',
+                actif: _segment == 1 && _filtre == 'alertes',
+                onTap:
+                    () => setState(() {
+                      _segment = 1;
+                      _filtre = 'alertes';
+                    }),
+              ),
+              ChiffreCompact(
+                valeur: '${_visites.length}',
+                libelle: 'Visites',
+                icone: 'home',
+                actif: _segment == 1 && _filtre == 'visites',
+                onTap:
+                    () => setState(() {
+                      _segment = 1;
+                      _filtre = 'visites';
+                    }),
+              ),
+              ChiffreCompact(
+                valeur: '${_accompagnements.length}',
+                libelle: 'Suivis',
+                icone: 'heart-handshake',
+                actif: _segment == 2,
+                onTap:
+                    () => setState(() {
+                      _segment = 2;
+                      _filtre = 'tous';
+                    }),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           if (_segment == 0) ..._sectionParcours(),
           if (_segment == 1) ..._sectionVisite(),
           if (_segment == 2) ..._sectionAccompagnement(),
@@ -702,26 +824,34 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }
 
   List<Widget> _sectionParcours() {
-    if (_parcours.isEmpty) {
+    final parcours =
+        _parcours
+            .where(
+              (p) =>
+                  (_filtre == 'tous' || p.etape == _filtre) &&
+                  _correspondNom(_nom(p.memberId), p.etapeLabel),
+            )
+            .toList();
+    if (parcours.isEmpty) {
       return const [EtatVideMaquette(message: 'Aucun parcours.')];
     }
     return [
       ListeMaquette(
         bas: 0,
         enfants: [
-          for (var i = 0; i < _parcours.length; i++)
+          for (var i = 0; i < parcours.length; i++)
             LigneMaquette(
-              debut: MaquetteAvatar(nom: _nom(_parcours[i].memberId)),
-              titre: _nom(_parcours[i].memberId),
+              debut: MaquetteAvatar(nom: _nom(parcours[i].memberId)),
+              titre: _nom(parcours[i].memberId),
               sousTitre: [
-                _parcours[i].etapeLabel,
-                if ((_parcours[i].dateEtape ?? '').isNotEmpty)
-                  afficherDate(_parcours[i].dateEtape),
-                if ((_parcours[i].note ?? '').trim().isNotEmpty)
-                  _parcours[i].note!.trim(),
+                parcours[i].etapeLabel,
+                if ((parcours[i].dateEtape ?? '').isNotEmpty)
+                  afficherDate(parcours[i].dateEtape),
+                if ((parcours[i].note ?? '').trim().isNotEmpty)
+                  parcours[i].note!.trim(),
               ].join(' · '),
               separateur: i < _parcours.length - 1,
-              onTap: () => _avancerEtape(_parcours[i]),
+              onTap: () => _avancerEtape(parcours[i]),
             ),
         ],
       ),
@@ -729,33 +859,46 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }
 
   List<Widget> _sectionVisite() {
-    if (_radar.isEmpty && _visites.isEmpty) {
+    final radar =
+        _filtre == 'visites'
+            ? const <AlerteRadar>[]
+            : _radar
+                .where((a) => _correspondNom(a.membreNom, a.alerte))
+                .toList();
+    final visites =
+        _filtre == 'alertes'
+            ? const <VisitePastorale>[]
+            : _visites
+                .where((v) => _correspondNom(_nom(v.memberId), v.typeLabel))
+                .toList();
+    if (radar.isEmpty && visites.isEmpty) {
       return const [EtatVideMaquette(message: 'Aucune visite.')];
     }
     return [
-      if (_radar.isNotEmpty)
+      if (radar.isNotEmpty)
         ListeMaquette(
           bas: 0,
           enfants: [
-            for (var i = 0; i < _radar.length; i++)
-              _ligneRadar(_radar[i], i < _radar.length - 1),
+            for (var i = 0; i < radar.length; i++)
+              _ligneRadar(radar[i], i < radar.length - 1),
           ],
         ),
-      if (_visites.isNotEmpty) ...[
-        const TitreSectionMaquette(titre: 'Visites'),
+      if (visites.isNotEmpty) ...[
+        const SizedBox(height: 12),
         ListeMaquette(
           bas: 0,
           enfants: [
-            for (var i = 0; i < _visites.length; i++)
+            for (var i = 0; i < visites.length; i++)
               LigneMaquette(
-                debut: MaquetteAvatar(nom: _nom(_visites[i].memberId)),
-                titre: _nom(_visites[i].memberId),
+                debut: MaquetteAvatar(nom: _nom(visites[i].memberId)),
+                titre: _nom(visites[i].memberId),
                 sousTitre: [
-                  afficherDate(_visites[i].dateVisite),
-                  _visites[i].typeLabel,
-                  if ((_visites[i].lieu ?? '').trim().isNotEmpty)
-                    _visites[i].lieu!.trim(),
-                  _visites[i].statutLabel,
+                  afficherDate(visites[i].dateVisite),
+                  if (visites[i].typeLabel != 'Non précisé')
+                    visites[i].typeLabel,
+                  if ((visites[i].lieu ?? '').trim().isNotEmpty)
+                    visites[i].lieu!.trim(),
+                  visites[i].statutLabel,
                 ].join(' · '),
                 separateur: i < _visites.length - 1,
               ),
@@ -854,26 +997,38 @@ class _PastoralScreenState extends State<PastoralScreen> {
   }
 
   List<Widget> _sectionAccompagnement() {
-    if (_accompagnements.isEmpty) {
+    final accompagnements =
+        _accompagnements.where((a) {
+          if (_filtre == 'en_cours' && a.statut != 'en_cours') return false;
+          if (_filtre == 'termine' && a.statut == 'en_cours') return false;
+          if (_filtre == 'haute' &&
+              a.priorite != 'haute' &&
+              a.priorite != 'urgente') {
+            return false;
+          }
+          return _correspondNom(_nom(a.memberId), a.typeLabel);
+        }).toList();
+    if (accompagnements.isEmpty) {
       return const [EtatVideMaquette(message: 'Aucun accompagnement.')];
     }
     return [
       ListeMaquette(
         bas: 0,
         enfants: [
-          for (var i = 0; i < _accompagnements.length; i++)
+          for (var i = 0; i < accompagnements.length; i++)
             LigneMaquette(
-              debut: MaquetteAvatar(nom: _nom(_accompagnements[i].memberId)),
-              titre: _nom(_accompagnements[i].memberId),
+              debut: MaquetteAvatar(nom: _nom(accompagnements[i].memberId)),
+              titre: _nom(accompagnements[i].memberId),
               sousTitre: [
-                _accompagnements[i].typeLabel,
-                _accompagnements[i].prioriteLabel,
-                _accompagnements[i].statut == 'en_cours'
+                if (accompagnements[i].typeLabel != 'Non précisé')
+                  accompagnements[i].typeLabel,
+                accompagnements[i].prioriteLabel,
+                accompagnements[i].statut == 'en_cours'
                     ? 'En cours'
                     : 'Terminé',
               ].join(' · '),
               separateur: i < _accompagnements.length - 1,
-              onTap: () => _showAccompagnement(_accompagnements[i]),
+              onTap: () => _showAccompagnement(accompagnements[i]),
             ),
         ],
       ),

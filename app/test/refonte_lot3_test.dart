@@ -12,6 +12,7 @@ import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/maquette/bouton_flottant_maquette.dart';
 import 'package:esystem_church/widgets/en_tete_esc.dart';
 import 'package:esystem_church/maquette/filtre_deroulant_maquette.dart';
+import 'package:esystem_church/maquette/interieurs_a_maquette.dart';
 import 'package:esystem_church/widgets/membres_esc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -366,6 +367,17 @@ void _controle(WidgetTester tester) {
   expect(tester.takeException(), isNull);
 }
 
+void _affiches(WidgetTester tester, String valeur) {
+  final cartes = tester.widget<CartesChiffresCompactes>(
+    find.byType(CartesChiffresCompactes),
+  );
+  expect(
+    cartes.chiffres.any((c) => c.libelle == 'Affichés' && c.valeur == valeur),
+    isTrue,
+    reason: 'Affichés $valeur',
+  );
+}
+
 void main() {
   test('pagination membres, pages de 100 au maximum', () async {
     final api = _ApiLot3();
@@ -429,7 +441,7 @@ void main() {
     ]) {
       expect(find.text(absent), findsNothing);
     }
-    expect(find.text('5 membres'), findsOneWidget);
+    _affiches(tester, '5');
     expect(find.text('Awa Exemple'), findsOneWidget);
     expect(find.text('Chantre, Musical et choral, Actif'), findsOneWidget);
     expect(find.text('Créer ou importer un membre'), findsNothing);
@@ -444,7 +456,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, 'Fatou');
     await tester.pump();
-    expect(find.text('1 membre'), findsOneWidget);
+    _affiches(tester, '1');
     expect(find.text('Fatou Exemple'), findsOneWidget);
     _controle(tester);
   });
@@ -458,19 +470,19 @@ void main() {
     await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
     expect(find.text('Rechercher un filtre'), findsOneWidget);
-    await tester.tap(find.text('Actifs'));
+    await tester.tap(find.text('Actifs').first);
     await tester.pumpAndSettle();
-    expect(find.text('3 membres'), findsOneWidget);
+    _affiches(tester, '3');
 
     await tester.tap(find.text('Filtrer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Anniversaires du mois'));
     await tester.pumpAndSettle();
-    expect(find.text('2 membres'), findsOneWidget);
+    _affiches(tester, '2');
 
     await tester.tap(find.byTooltip('Retirer le filtre Anniversaires du mois'));
     await tester.pump();
-    expect(find.text('5 membres'), findsOneWidget);
+    _affiches(tester, '5');
     _controle(tester);
   });
 
@@ -500,7 +512,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Qui gère'), findsOneWidget);
     expect(find.text('Responsable'), findsWidgets);
-    expect(find.text('2 membres'), findsOneWidget);
+    expect(find.text('2 membres'), findsWidgets);
     expect(find.text('Programme'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Présences de service'),
@@ -528,7 +540,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    expect(find.text('3 membres'), findsOneWidget);
+    expect(find.text('3 membres'), findsWidgets);
     _controle(tester);
   });
 
@@ -583,7 +595,7 @@ void main() {
     expect(find.text('Qui gère'), findsOneWidget);
     expect(find.text('Responsable'), findsWidgets);
     expect(find.text('Mariam Exemple'), findsWidgets);
-    expect(find.text('1 membre'), findsOneWidget);
+    expect(find.text('1 membre'), findsWidgets);
     await tester.tap(find.byTooltip('Plus d’actions').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ajouter un membre'));
@@ -592,7 +604,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('2 membres'), findsOneWidget);
+    expect(find.text('2 membres'), findsWidgets);
     _controle(tester);
   });
 
@@ -629,7 +641,6 @@ void main() {
     }
     expect(find.text('Prière et intercession'), findsOneWidget);
     _controle(tester);
-
   });
 
   testWidgets('annexe 390 px, même structure, Menu sans Départements', (
@@ -641,7 +652,7 @@ void main() {
     for (final libelle in ['Départements', 'Familles', 'Cellules']) {
       expect(find.text(libelle), findsOneWidget);
     }
-    expect(find.text('5 membres'), findsOneWidget);
+    _affiches(tester, '5');
     _controle(tester);
 
     await _pomper(

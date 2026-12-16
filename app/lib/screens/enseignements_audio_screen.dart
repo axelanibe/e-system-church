@@ -15,6 +15,8 @@ import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../maquette/tokens.dart';
 import '../widgets/vitrine_esc.dart';
+import '../config/icones_lucide.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import 'abonnement_screen.dart';
 import 'messagerie_signalement.dart';
 import 'lecteur_enseignement_screen.dart';
@@ -40,6 +42,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
   bool _actionEnCours = false;
   final _rechercheController = TextEditingController();
   String _recherche = '';
+  String _filtre = 'tous';
 
   @override
   void dispose() {
@@ -97,11 +100,14 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     final api = context.read<AppState>().api;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => LecteurEnseignementScreen(
-          enseignement: enseignement,
-          urlAudio: api.urlAudioEnseignement(enseignement),
-          urlTelechargement: api.urlTelechargementEnseignement(enseignement),
-        ),
+        builder:
+            (_) => LecteurEnseignementScreen(
+              enseignement: enseignement,
+              urlAudio: api.urlAudioEnseignement(enseignement),
+              urlTelechargement: api.urlTelechargementEnseignement(
+                enseignement,
+              ),
+            ),
       ),
     );
   }
@@ -207,15 +213,14 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               );
             }
             final donnees = snapshot.data ?? const EnseignementsAudioPage();
-            final enAttente = donnees.items
-                .where((e) => e.enAttente && _correspond(e))
-                .toList();
-            final publies = donnees.items
-                .where((e) => e.publie && _correspond(e))
-                .toList();
-            final retires = donnees.items
-                .where((e) => e.retire && _correspond(e))
-                .toList();
+            final enAttente =
+                donnees.items
+                    .where((e) => e.enAttente && _correspond(e))
+                    .toList();
+            final publies =
+                donnees.items.where((e) => e.publie && _correspond(e)).toList();
+            final retires =
+                donnees.items.where((e) => e.retire && _correspond(e)).toList();
             return RefreshIndicator(
               color: PaletteEsc.bleu,
               onRefresh: () async => _recharger(),
@@ -224,106 +229,88 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                 children: [
                   _retour(context),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Enseignements',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: PaletteEsc.texte,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: MaquetteTokens.blanc,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: TextField(
-                      controller: _rechercheController,
-                      onChanged: (v) => setState(() => _recherche = v),
-                      decoration: const InputDecoration(
-                        hintText: 'Rechercher',
-                        prefixIcon: Icon(Icons.search),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ),
-                  if (gestionnaire) ...[
-                    const SizedBox(height: 12),
-                    _carteStockage(donnees, admin: admin),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton.icon(
-                        onPressed: donnees.stockageDisponible ? _publier : null,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Nouvel enseignement'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: PaletteEsc.bleu,
-                          minimumSize: const Size(44, 52),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Enseignements',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: PaletteEsc.texte,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                  if (enAttente.isNotEmpty) ...[
-                    TitreSectionEsc(titre: 'À modérer (${enAttente.length})'),
+                      if (gestionnaire) ...[
+                        IconButton(
+                          tooltip: 'Nouvel enseignement',
+                          onPressed:
+                              donnees.stockageDisponible ? _publier : null,
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          icon: const IconeLucide(
+                            nom: 'plus',
+                            taille: 24,
+                            couleur: PaletteEsc.texte,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Plus d’actions',
+                          onPressed: () => _menuEnseignements(donnees, admin),
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          icon: const IconeLucide(
+                            nom: 'more-horizontal',
+                            taille: 24,
+                            couleur: PaletteEsc.texte,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  RechercheMaquette(
+                    controller: _rechercheController,
+                    libelleAccessible: 'Rechercher un enseignement',
+                    onChanged: (v) => setState(() => _recherche = v),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _puce('tous', 'Tous', donnees.items.length),
+                      _puce('publies', 'Publiés', publies.length),
+                      if (gestionnaire)
+                        _puce('a_moderer', 'À modérer', enAttente.length),
+                      if (gestionnaire)
+                        _puce('retires', 'Retirés', retires.length),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if ((_filtre == 'tous' || _filtre == 'a_moderer') &&
+                      enAttente.isNotEmpty) ...[
+                    TitreSectionEsc(titre: 'À modérer · ${enAttente.length}'),
                     for (final e in enAttente)
-                      _ligne(
-                        e,
-                        actions: admin
-                            ? [
-                                _actionTexte(
-                                  'Approuver',
-                                  () => _moderer(e, 'publie'),
-                                ),
-                                _actionTexte(
-                                  'Retirer',
-                                  () => _moderer(e, 'retire'),
-                                ),
-                                _actionSupprimer(e),
-                              ]
-                            : const [],
-                      ),
+                      _ligne(e, section: 'a_moderer', admin: admin),
                   ],
-                  const SizedBox(height: 16),
-                  if (publies.isEmpty)
-                    const EtatVideEsc(message: 'Aucun enseignement.')
-                  else
+                  if (_filtre == 'tous' || _filtre == 'publies') ...[
+                    TitreSectionEsc(titre: 'Publiés · ${publies.length}'),
+                    if (publies.isEmpty)
+                      const EtatVideEsc(message: 'Aucun enseignement.'),
                     for (final e in publies)
-                      _ligne(
-                        e,
-                        actions: admin
-                            ? [
-                                _actionTexte(
-                                  e.public ? 'Membres' : 'Public',
-                                  () => _visibilite(e),
-                                ),
-                                _actionTexte(
-                                  'Retirer',
-                                  () => _moderer(e, 'retire'),
-                                ),
-                                _actionSupprimer(e),
-                              ]
-                            : const [],
-                      ),
-                  if (retires.isNotEmpty) ...[
-                    TitreSectionEsc(titre: 'Retirés (${retires.length})'),
+                      _ligne(e, section: 'publies', admin: admin),
+                  ],
+                  if ((_filtre == 'tous' || _filtre == 'retires') &&
+                      retires.isNotEmpty) ...[
+                    TitreSectionEsc(titre: 'Retirés · ${retires.length}'),
                     for (final e in retires)
-                      _ligne(
-                        e,
-                        actions: admin
-                            ? [
-                                _actionTexte(
-                                  'Remettre',
-                                  () => _moderer(e, 'publie'),
-                                ),
-                                _actionSupprimer(e),
-                              ]
-                            : const [],
-                      ),
+                      _ligne(e, section: 'retires', admin: admin),
                   ],
                 ],
               ),
@@ -331,6 +318,93 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _puce(String valeur, String libelle, int nombre) {
+    final choisi = _filtre == valeur;
+    return Material(
+      color: choisi ? PaletteEsc.bleu : MaquetteTokens.blanc,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _filtre = valeur),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Text(
+            '$libelle · $nombre',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: choisi ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Stockage et création rangés en trois points.
+  Future<void> _menuEnseignements(
+    EnseignementsAudioPage donnees,
+    bool admin,
+  ) async {
+    final quota = donnees.quota;
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Enseignements',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  LigneMaquette(
+                    icone: 'plus',
+                    titre: 'Nouvel enseignement',
+                    onTap: () => Navigator.of(ctx).pop('nouveau'),
+                  ),
+                  LigneMaquette(
+                    icone: 'hard-drive',
+                    titre: 'Stockage partagé',
+                    valeur:
+                        '${tailleAudioLisible(quota.utiliseOctets)} / ${tailleAudioLisible(quota.quotaOctets)}',
+                    separateur: false,
+                    onTap: () => Navigator.of(ctx).pop('stockage'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'nouveau') {
+      if (donnees.stockageDisponible) await _publier();
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              child: _carteStockage(donnees, admin: admin),
+            ),
+          ),
     );
   }
 
@@ -379,11 +453,12 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               ),
               if (!_surIos)
                 TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AbonnementScreen(),
-                    ),
-                  ),
+                  onPressed:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AbonnementScreen(),
+                        ),
+                      ),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(44, 44),
                     foregroundColor: PaletteEsc.bleu,
@@ -429,9 +504,8 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   ),
                   if (admin && quota.estMere && !eglise.estMere)
                     TextButton(
-                      onPressed: _actionEnCours
-                          ? null
-                          : () => _poserLimite(eglise),
+                      onPressed:
+                          _actionEnCours ? null : () => _poserLimite(eglise),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(44, 44),
                         foregroundColor: PaletteEsc.bleu,
@@ -448,44 +522,49 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
 
   Future<void> _poserLimite(EglisePoolDetail eglise) async {
     final controller = TextEditingController(
-      text: eglise.limiteOctets == null
-          ? ''
-          : (eglise.limiteOctets! / (1024 * 1024 * 1024))
-                .toStringAsFixed(1)
-                .replaceAll('.', ',')
-                .replaceAll(',0', ''),
+      text:
+          eglise.limiteOctets == null
+              ? ''
+              : (eglise.limiteOctets! / (1024 * 1024 * 1024))
+                  .toStringAsFixed(1)
+                  .replaceAll('.', ',')
+                  .replaceAll(',0', ''),
     );
     final choix = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Limite de ${eglise.nom}',
-          style: const TextStyle(fontSize: 17),
-        ),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Limite en Go',
-            helperText: 'Vide, aucune limite propre.',
-            border: OutlineInputBorder(),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(
+              'Limite de ${eglise.nom}',
+              style: const TextStyle(fontSize: 17),
+            ),
+            content: TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Limite en Go',
+                helperText: 'Vide, aucune limite propre.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Annuler'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop('retirer'),
+                child: const Text('Retirer la limite'),
+              ),
+              FilledButton(
+                onPressed:
+                    () => Navigator.of(dialogContext).pop(controller.text),
+                child: const Text('Poser'),
+              ),
+            ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop('retirer'),
-            child: const Text('Retirer la limite'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('Poser'),
-          ),
-        ],
-      ),
     );
     controller.dispose();
     if (choix == null || !mounted) return;
@@ -520,27 +599,13 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     }
   }
 
-  Widget _actionTexte(String label, VoidCallback onPressed) {
-    return TextButton(
-      onPressed: _actionEnCours ? null : onPressed,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(44, 44),
-        foregroundColor: PaletteEsc.bleu,
-      ),
-      child: Text(label),
-    );
-  }
-
-  Widget _actionSupprimer(EnseignementAudio e) {
-    return IconButton(
-      tooltip: 'Supprimer',
-      onPressed: _actionEnCours ? null : () => _supprimer(e),
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      icon: const Icon(Icons.delete_outline, color: PaletteEsc.rouge),
-    );
-  }
-
-  Widget _ligne(EnseignementAudio e, {required List<Widget> actions}) {
+  /// Lecture seule visible. Télécharger, signaler et actions
+  /// admin rangés en trois points.
+  Widget _ligne(
+    EnseignementAudio e, {
+    required String section,
+    required bool admin,
+  }) {
     final date = formatDateSeule(parseDate(e.datePredication));
     final sousTitre = [
       if (e.orateur != null && e.orateur!.isNotEmpty) e.orateur!,
@@ -553,107 +618,121 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
       child: Material(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _ecouter(e),
-          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
           child: Container(
             constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                        color: PaletteEsc.surface,
-                        shape: BoxShape.circle,
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    color: PaletteEsc.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow,
+                    color: PaletteEsc.bleu,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        e.titre,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: PaletteEsc.texte,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.play_arrow,
-                        color: PaletteEsc.bleu,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            e.titre,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: PaletteEsc.texte,
-                            ),
+                      if (sousTitre.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          sousTitre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            color: PaletteEsc.texteSecondaire,
                           ),
-                          if (sousTitre.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              sousTitre,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                color: PaletteEsc.texteSecondaire,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    IconButton(
-                      tooltip: 'Écouter',
-                      onPressed: () => _ecouter(e),
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: const Icon(
-                        Icons.play_arrow,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Télécharger',
-                      onPressed: () => _telecharger(e),
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: const Icon(
-                        Icons.download_outlined,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Signaler',
-                      onPressed: () => _signaler(e),
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: const Icon(
-                        Icons.flag_outlined,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ],
+                PopupMenuButton<String>(
+                  tooltip: 'Plus d’actions',
+                  icon: const IconeLucide(
+                    nom: 'more-horizontal',
+                    taille: 22,
+                    couleur: PaletteEsc.texteSecondaire,
+                  ),
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'telecharger':
+                        _telecharger(e);
+                      case 'signaler':
+                        _signaler(e);
+                      case 'approuver':
+                      case 'remettre':
+                        _moderer(e, 'publie');
+                      case 'retirer':
+                        _moderer(e, 'retire');
+                      case 'visibilite':
+                        _visibilite(e);
+                      case 'supprimer':
+                        _supprimer(e);
+                    }
+                  },
+                  itemBuilder:
+                      (_) => [
+                        const PopupMenuItem(
+                          value: 'telecharger',
+                          child: Text('Télécharger'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'signaler',
+                          child: Text('Signaler'),
+                        ),
+                        if (admin && section == 'a_moderer')
+                          const PopupMenuItem(
+                            value: 'approuver',
+                            child: Text('Approuver'),
+                          ),
+                        if (admin && section == 'publies')
+                          PopupMenuItem(
+                            value: 'visibilite',
+                            child: Text(e.public ? 'Membres' : 'Public'),
+                          ),
+                        if (admin && section != 'retires')
+                          const PopupMenuItem(
+                            value: 'retirer',
+                            child: Text('Retirer'),
+                          ),
+                        if (admin && section == 'retires')
+                          const PopupMenuItem(
+                            value: 'remettre',
+                            child: Text('Remettre'),
+                          ),
+                        if (admin)
+                          const PopupMenuItem(
+                            value: 'supprimer',
+                            child: Text('Supprimer'),
+                          ),
+                      ],
                 ),
-                if (actions.isNotEmpty)
-                  Wrap(alignment: WrapAlignment.end, children: actions),
               ],
             ),
           ),
@@ -820,9 +899,10 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: _envoiEnCours
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
+                onPressed:
+                    _envoiEnCours
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(44, 44),
                   foregroundColor: PaletteEsc.bleu,
@@ -901,9 +981,9 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
             Text(
               octets == null
                   ? 'MP3, M4A, OGG ou WAV, 50 Mo maximum. '
-                        'Un MP3 voix à 64 kbit/s mono suffit.'
+                      'Un MP3 voix à 64 kbit/s mono suffit.'
                   : '${tailleAudioLisible(octets.length)}'
-                        '${_dureeSecondes == null ? '' : ', durée mesurée'}',
+                      '${_dureeSecondes == null ? '' : ', durée mesurée'}',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
@@ -917,9 +997,10 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
                 ButtonSegment(value: 'public', label: Text('Public')),
               ],
               selected: {_visibilite},
-              onSelectionChanged: _envoiEnCours
-                  ? null
-                  : (v) => setState(() => _visibilite = v.first),
+              onSelectionChanged:
+                  _envoiEnCours
+                      ? null
+                      : (v) => setState(() => _visibilite = v.first),
             ),
             const SizedBox(height: 16),
             SizedBox(

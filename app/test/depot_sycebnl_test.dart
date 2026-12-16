@@ -204,14 +204,12 @@ void main() {
         (tester) async {
       final api = await _connecter(tester);
       await _pomper(tester, const DepotSycebnlScreen(), api);
-      expect(
-        find.text(
-          'Aucun dépôt fiscal SYCEBNL n’est imposé pour cet exercice : vos ressources sont en dessous du seuil.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Reste avant seuil'), findsOneWidget);
       expect(find.textContaining('12 000 000 FCFA'), findsWidgets);
-      expect(find.textContaining('NCC non renseigné'), findsOneWidget);
+      expect(find.text('À renseigner'), findsOneWidget);
+      expect(find.textContaining('e-impots'), findsNothing);
+      await tester.tap(find.text('Détail du dépôt'));
+      await tester.pumpAndSettle();
       expect(
         find.textContaining(
           'Le dépôt se fait par l’église sur e-impots.gouv.ci',
@@ -235,10 +233,10 @@ void main() {
         ),
       );
       await _pomper(tester, const DepotSycebnlScreen(), api);
-      expect(find.text('Dépôt requis : vos ressources atteignent le seuil.'),
-          findsOneWidget);
+      expect(find.text('Requis'), findsOneWidget);
+      expect(find.text('Seuil atteint'), findsOneWidget);
       expect(find.textContaining('62 000 000 FCFA'), findsWidgets);
-      expect(find.textContaining('À déposer avant le 30/05/'), findsOneWidget);
+      expect(find.textContaining('30/05/'), findsOneWidget);
     });
 
     testWidgets('le suivi passe à Prêt et se relit', (tester) async {
@@ -256,8 +254,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Prêt').last);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Enregistrer le suivi'));
-      await tester.tap(find.text('Enregistrer le suivi'));
+      await tester.ensureVisible(find.text('Enregistrer'));
+      await tester.tap(find.text('Enregistrer'));
       await tester.pumpAndSettle();
       expect(find.text('Prêt'), findsWidgets);
       final relu = await tester.runAsync(
@@ -282,8 +280,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Déposé').last);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Enregistrer le suivi'));
-      await tester.tap(find.text('Enregistrer le suivi'));
+      await tester.ensureVisible(find.text('Enregistrer'));
+      await tester.tap(find.text('Enregistrer'));
       await tester.pump();
       expect(
         find.text(

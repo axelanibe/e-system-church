@@ -248,7 +248,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('1 conversation'), findsOneWidget);
+      expect(find.text('1 conversation'), findsNothing);
+      expect(find.text('Toutes'), findsOneWidget);
       expect(find.byTooltip('Nouveau message'), findsOneWidget);
       expect(find.text('Non lues'), findsOneWidget);
       // Une seule conversation : tout est affiché, pas de bouton.

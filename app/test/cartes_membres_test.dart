@@ -141,29 +141,30 @@ void main() {
     testWidgets('Accueil : entrée séparée Membres, cartes et impression', (
       tester,
     ) async {
+      var onglet = -1;
       await _ouvrir(
         tester,
         Scaffold(
           body: MaquetteAccueil(
-            onAller: (_) {},
+            onAller: (i) => onglet = i,
             onAllerCultes: (_) {},
             maintenant: DateTime(2026, 12, 14),
           ),
         ),
       );
       await tester.scrollUntilVisible(
-        find.text('Membres'),
+        find.text('Membres').last,
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
       expect(find.text('Cartes'), findsNothing);
-      await tester.tap(find.text('Membres'));
+      await tester.tap(find.text('Membres').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Membres'), findsWidgets);
-      expect(find.byTooltip('Imprimer'), findsOneWidget);
+      // Action Membres vers l'onglet Membres, impression dedans.
+      expect(onglet, 1);
       expect(tester.takeException(), isNull);
     });
   });

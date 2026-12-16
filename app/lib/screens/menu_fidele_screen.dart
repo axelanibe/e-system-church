@@ -5,24 +5,19 @@ import '../config/app_theme.dart';
 import '../maquette/composants.dart';
 import '../maquette/tokens.dart';
 import '../models/fidele.dart';
+import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import 'assistant_fidele_screen.dart';
-import 'carte_fidele_screen.dart';
-import 'chaine_priere_screen.dart';
-import 'cotisations_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'journal_screen.dart';
 import 'ma_cellule_transfert_screen.dart';
 import 'mon_eglise_screen.dart';
-import 'notes_predication_screen.dart';
 import 'prieres_screen.dart';
-import 'quiz_biblique_screen.dart';
 import 'recherche_globale_screen.dart';
-import 'rendez_vous_screen.dart';
 import 'calendrier_annuel_screen.dart';
 import 'camps_fidele_screen.dart';
 import 'ecole_biblique_screen.dart';
-import 'enseignements_audio_screen.dart';
 import 'mes_attestations_screen.dart';
 import 'offrir_abonnement_screen.dart';
 import 'parametres_fidele_screen.dart';
@@ -90,34 +85,53 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 44),
+              MaquetteAvatar(
+                nom: nom,
+                photoUrl: photoUrl,
+                taille: 44,
+                surBleu: true,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      button: onNom != null,
-                      label: nom,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: onNom,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            alignment: Alignment.centerLeft,
-                            child: MaquetteNomUneLigne(
-                              texte: nom,
-                              style: MaquetteTokens.texte(
-                                taille: 15,
-                                poids: FontWeight.w700,
-                                couleur: MaquetteTokens.blanc,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            button: onNom != null,
+                            label: nom,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: onNom,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 44,
+                                  ),
+                                  alignment: Alignment.centerLeft,
+                                  child: MaquetteNomUneLigne(
+                                    texte: nom,
+                                    style: MaquetteTokens.texte(
+                                      taille: 15,
+                                      poids: FontWeight.w700,
+                                      couleur: MaquetteTokens.blanc,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                        if (onNom != null)
+                          const IconeLucide(
+                            nom: 'pencil',
+                            taille: 18,
+                            couleur: MaquetteTokens.blanc,
+                          ),
+                      ],
                     ),
                     if (nomEglise != null && nomEglise.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -135,7 +149,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       children: [
                         if (matricule != null && matricule.isNotEmpty)
                           Text(
-                            matricule,
+                            'Matricule $matricule',
                             style: MaquetteTokens.texte(
                               taille: 12.5,
                               poids: FontWeight.w700,
@@ -146,7 +160,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                           ),
                         if (code != null && code.isNotEmpty)
                           Text(
-                            code,
+                            'Code fidèle $code',
                             style: MaquetteTokens.texte(
                               taille: 12.5,
                               poids: FontWeight.w700,
@@ -226,11 +240,6 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       const CalendrierAnnuelScreen(),
                     ),
                     _ligne(
-                      'headphones',
-                      'Enseignements',
-                      const EnseignementsAudioScreen(),
-                    ),
-                    _ligne(
                       'message-square-heart',
                       'Témoignages',
                       const TemoignagesScreen(),
@@ -238,49 +247,17 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                     _ligne('flame', 'Prière', const PrieresScreen()),
                     _ligne(
                       'users-round',
-                      'Chaîne de prière',
-                      const ChainePriereScreen(),
-                    ),
-                    _ligne(
-                      'users-round',
                       'Ma cellule',
                       const MaCelluleScreen(),
                     ),
-                    _ligne('church', 'Mon église', const MonEgliseScreen()),
+                    _ligne('building-2', 'Mon église', const MonEgliseScreen()),
                   ],
                 ),
                 MaquetteGroupeMenu(
-                  icone: 'book-open',
-                  titre: 'Étude',
-                  lignes: [
-                    _ligne(
-                      'book-open',
-                      'Quiz biblique',
-                      const QuizBibliqueScreen(),
-                    ),
-                    _ligne(
-                      'note',
-                      'Notes de prédication',
-                      const NotesPredicationScreen(),
-                    ),
-                    _ligne('book', 'Journal', const JournalScreen()),
-                  ],
-                ),
-                MaquetteGroupeMenu(
-                  icone: 'wallet',
+                  icone: 'user',
                   titre: 'Mon espace',
                   lignes: [
-                    _ligne('id-card', 'Ma carte', const CarteFideleScreen()),
-                    _ligne(
-                      'wallet',
-                      'Mes cotisations',
-                      const CotisationsScreen(),
-                    ),
-                    _ligne(
-                      'calendar-check',
-                      'Rendez-vous',
-                      const RendezVousScreen(),
-                    ),
+                    _ligne('book', 'Journal', const JournalScreen()),
                     _ligne(
                       'heart',
                       'Offrir l’abonnement',
@@ -301,12 +278,14 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       'Paramètres',
                       const ParametresFideleScreen(),
                     ),
-                    MaquetteLigneMenu(
-                      icone: 'log-out',
-                      titre: 'Se déconnecter',
-                      onTap: () => context.read<AppState>().logout(),
-                    ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                BoutonSmartFidele(
+                  icone: 'log-out',
+                  label: 'Se déconnecter',
+                  style: BoutonSmartStyle.danger,
+                  onPressed: () => context.read<AppState>().logout(),
                 ),
               ],
             );

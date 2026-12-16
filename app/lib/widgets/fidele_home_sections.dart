@@ -1,3 +1,4 @@
+import 'bouton_smart_fidele.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -202,7 +203,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                           actions: [
                             _ActionMembre(
                               icone: 'note',
-                              libelle: 'Notes',
+                              libelle: 'Sermon vivant',
                               onTap:
                                   () => _ouvrir(const NotesPredicationScreen()),
                             ),
@@ -500,7 +501,7 @@ class _GrilleActionsMembre extends StatelessWidget {
         mainAxisSpacing: 9,
         crossAxisSpacing: 9,
         mainAxisExtent:
-            84 *
+            80 *
             (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
       ),
       itemBuilder: (context, index) => _tuile(actions[index]),
@@ -642,32 +643,10 @@ class _AfficheQuiz extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: onCommencer,
-              style: FilledButton.styleFrom(
-                backgroundColor: MaquetteTokens.bleu,
-                foregroundColor: MaquetteTokens.blanc,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Commencer',
-                    style: MaquetteTokens.texte(
-                      taille: 16,
-                      poids: FontWeight.w700,
-                      couleur: MaquetteTokens.blanc,
-                      hauteur: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          BoutonSmartFidele(
+            icone: 'play',
+            label: 'Commencer',
+            onPressed: onCommencer,
           ),
         ],
       ),

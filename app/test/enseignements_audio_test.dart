@@ -92,6 +92,18 @@ Future<void> _pomper(
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> _ouvrirStockage(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Plus d’actions').first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Stockage partagé'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fermerFeuille(WidgetTester tester) async {
+  Navigator.of(tester.element(find.text('Stockage partagé'))).pop();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('modèle, durée et taille lisibles', () {
     expect(_publie.dureeLisible, '42 min');
@@ -160,25 +172,31 @@ void main() {
     final api = await _connecter(tester);
     api.enseignementsAudioTest.addAll([_enAttente, _publie]);
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
+    expect(find.text('Stockage partagé'), findsNothing);
+    await _ouvrirStockage(tester);
     expect(find.text('Stockage partagé'), findsOneWidget);
     expect(find.textContaining('30 Mo sur'), findsOneWidget);
     expect(find.text('Augmenter'), findsOneWidget);
-    expect(find.text('À modérer (1)'), findsOneWidget);
+    await _fermerFeuille(tester);
+    expect(find.text('À modérer · 1'), findsWidgets);
+    await tester.tap(find.byTooltip('Plus d’actions').at(1));
+    await tester.pumpAndSettle();
     expect(find.text('Approuver'), findsOneWidget);
-    final bouton = tester.getSize(find.widgetWithText(TextButton, 'Approuver'));
-    expect(bouton.height, greaterThanOrEqualTo(44));
     await tester.tap(find.text('Approuver'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(api.enseignementsAudioTest.first.statut, 'publie');
-    expect(find.text('À modérer (1)'), findsNothing);
+    expect(find.text('À modérer · 0'), findsWidgets);
   });
 
   testWidgets('admin, suppression confirmée retire la ligne', (tester) async {
     final api = await _connecter(tester);
     api.enseignementsAudioTest.add(_publie);
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
-    await tester.tap(find.byTooltip('Supprimer'));
+    await tester.tap(find.byTooltip('Plus d’actions').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supprimer'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Supprimer définitivement'), findsOneWidget);
     // Bouton de confirmation du dialogue existant.
@@ -198,8 +216,11 @@ void main() {
     api.stockageAudioTestDisponible = false;
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
     expect(find.text('Publication fermée.'), findsNothing);
-    final bouton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Nouvel enseignement'),
+    final bouton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Nouvel enseignement'),
+        matching: find.byType(IconButton),
+      ),
     );
     expect(bouton.onPressed, isNull);
   });
@@ -242,6 +263,7 @@ void main() {
     // 1,7 Go utilisés sur base 2 Go, au-delà de 80 pour cent.
     api.utilisePoolTestOctets = (1.7 * 1024 * 1024 * 1024).round();
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
+    await _ouvrirStockage(tester);
     final jauge = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
@@ -268,6 +290,7 @@ void main() {
     api.packsAudioTestGo = [5];
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
     expect(find.text('5000 FCFA'), findsNothing);
+    await _ouvrirStockage(tester);
     expect(find.textContaining('sur 7 Go'), findsOneWidget);
   });
 
@@ -287,6 +310,7 @@ void main() {
       ),
     ];
     await _pomper(tester, const EnseignementsAudioScreen(), api, admin: true);
+    await _ouvrirStockage(tester);
     expect(find.textContaining('Annexe EXEMPLE'), findsOneWidget);
     await tester.ensureVisible(find.text('Limite'));
     await tester.pump(const Duration(milliseconds: 300));

@@ -175,16 +175,19 @@ void main() {
   });
 
   group('Page Carte : visuel seul avec la note', () {
-    testWidgets('visuel seul, titre Membre, recto verso lot 6', (tester) async {
+    testWidgets('visuel seul, titre Carte, actions groupe D', (tester) async {
       final api = await _connecter(tester);
       await _pomper(tester, const CarteFideleScreen(), api);
       expect(find.textContaining('Présentez ce QR'), findsNothing);
       expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
-      expect(find.text('Télécharger ma carte'), findsOneWidget);
-      expect(find.text('Copier mon code'), findsOneWidget);
-      expect(find.text('Membre'), findsWidgets);
-      expect(find.text('Recto'), findsOneWidget);
-      expect(find.text('Verso'), findsOneWidget);
+      expect(find.text('Carte'), findsWidgets);
+      expect(find.text('Retourner'), findsOneWidget);
+      expect(find.text('Scanner'), findsOneWidget);
+      expect(find.text('Partager'), findsOneWidget);
+      expect(find.text('Imprimer'), findsOneWidget);
+      expect(find.text('Télécharger ma carte'), findsNothing);
+      expect(find.text('Recto'), findsNothing);
+      expect(find.text('Verso'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

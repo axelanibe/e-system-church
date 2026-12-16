@@ -55,6 +55,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   int? _versetSurligne;
   late final LecteurAudioBible _lecteurAudio;
   bool _lectureAudio = false;
+  bool _pauseAudio = false;
   int? _versetLu;
   int _totalVersetsLus = 0;
   List<VersetBible> _versetsAudio = const [];
@@ -190,7 +191,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   @override
   void dispose() {
-    _lecteurAudio.arreter();
+    if (_lectureAudio || _pauseAudio) _lecteurAudio.arreter();
     _controleurOutils.dispose();
     _rechercheTexteController.dispose();
     _defilement.dispose();
@@ -339,17 +340,33 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   /// Un seul bouton Écouter et Arrêter. La voix du téléphone lit
   /// le texte réel, verset par verset, avec suivi du verset lu.
   /// À la fin du chapitre, le chapitre suivant démarre seul.
+  /// Bouton smart unique. Lecture, pause au verset courant,
+  /// reprise au même verset. Arrêt séparé dans la pilule.
   Future<void> _basculerAudio(
     List<VersetBible> versets, {
     int depuis = 0,
   }) async {
     if (_lectureAudio) {
-      await _arreterAudio();
+      await _lecteurAudio.arreter();
+      if (!mounted) return;
+      setState(() {
+        _lectureAudio = false;
+        _pauseAudio = true;
+      });
+      return;
+    }
+    if (_pauseAudio && _versetsAudio.isNotEmpty) {
+      setState(() {
+        _lectureAudio = true;
+        _pauseAudio = false;
+      });
+      _lireVersetAudio();
       return;
     }
     if (versets.isEmpty) return;
     setState(() {
       _lectureAudio = true;
+      _pauseAudio = false;
       _versetsAudio = versets;
       _totalVersetsLus = versets.length;
       _indexAudio = depuis.clamp(0, versets.length - 1);
@@ -358,12 +375,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   }
 
   Future<void> _arreterAudio() async {
-    if (!_lectureAudio && _versetLu == null) return;
+    if (!_lectureAudio && !_pauseAudio && _versetLu == null) return;
     await _lecteurAudio.arreter();
     if (!mounted) return;
     setState(() {
       _lectureAudio = false;
+      _pauseAudio = false;
       _versetLu = null;
+      _indexAudio = 0;
     });
   }
 
@@ -824,6 +843,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
       key: _cleEchafaudage,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: _piluleAudioFlottante(),
       endDrawer: Drawer(
         width: largeurTiroir,
         child: Column(
@@ -872,10 +893,156 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
             controller: _defilement,
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 176),
             children: [_carteReprendre(), _carteLecture()],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Pilule audio flottante smart unique. Lecture et pause au
+  /// même bouton, progression verset sur total, arrêt à droite
+  /// seulement pendant lecture ou pause.
+  Widget _piluleAudioFlottante() {
+    final actif = _lectureAudio || _pauseAudio;
+    final total = actif ? _totalVersetsLus : _versetsChapitre.length;
+    final courant = _versetLu ?? 0;
+    final progression = total <= 0 ? 0.0 : (courant / total).clamp(0.0, 1.0);
+    final libelle =
+        _lectureAudio
+            ? 'Pause'
+            : _pauseAudio
+            ? 'Reprendre'
+            : 'Écouter';
+    return Container(
+      key: const Key('audio-flottant-bible'),
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: const BoxConstraints(maxWidth: 560, minHeight: 68),
+      padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: PaletteEsc.bleuProfond,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: PaletteEsc.bleu.withValues(alpha: 0.32),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            label: libelle,
+            child: Material(
+              color: PaletteEsc.blanc,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const Key('bouton-audio-bible'),
+                customBorder: const CircleBorder(),
+                onTap: () => _basculerAudio(_versetsChapitre),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: IconeLucide(
+                      nom: _lectureAudio ? 'pause' : 'play',
+                      taille: 24,
+                      couleur: PaletteEsc.bleuProfond,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  libelle,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.blanc,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (actif && total > 0) ...[
+                  SizedBox(
+                    width: 150,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progression,
+                        minHeight: 5,
+                        backgroundColor: Colors.white.withValues(alpha: 0.28),
+                        valueColor: const AlwaysStoppedAnimation(
+                          PaletteEsc.blanc,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Verset $courant sur $total',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      color: PaletteEsc.blanc.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ] else if (total > 0)
+                  Text(
+                    '$total versets',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      color: PaletteEsc.blanc.withValues(alpha: 0.9),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (actif) ...[
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              label: 'Arrêter',
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const Key('arreter-audio-bible'),
+                  customBorder: const CircleBorder(),
+                  onTap: _arreterAudio,
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: IconeLucide(
+                        nom: 'x',
+                        taille: 20,
+                        couleur: PaletteEsc.blanc,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -922,8 +1089,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   }
 
   /// Bible, maquette exacte. Livre à gauche, Chapitre à droite,
-  /// proportions 1,35 contre 1. Sept outils en icônes, Recherche,
-  /// Favoris, Écouter, Plan, Strong, Dictionnaire, École biblique,
+  /// proportions 1,35 contre 1. Six outils en icônes, Recherche,
+  /// Favoris, Plan, Strong, Dictionnaire, École biblique.
+  /// Audio en pilule flottante smart unique, hors grille.
   /// libellés entiers jamais tronqués. Aucun titre,
   /// aucune recherche permanente, aucune écriture superflue.
   /// La référence du chapitre porte la version, toucher change.
@@ -1078,13 +1246,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                 actif: _outilActif == 'favoris',
               ),
               outil(
-                'ecouter',
-                _lectureAudio ? 'pause' : 'play',
-                _lectureAudio ? 'Arrêter' : 'Écouter',
-                () => _basculerAudio(_versetsChapitre),
-                actif: _lectureAudio,
-              ),
-              outil(
                 'plan',
                 'calendar',
                 'Plan',
@@ -1108,7 +1269,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                   ),
                 ),
               ),
-              const Expanded(child: SizedBox.shrink()),
             ],
           ),
         ],
@@ -1413,7 +1573,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   Widget _chapitre() {
     final future = _chapitreFuture;
     if (future == null) return const SizedBox.shrink();
-    final livre = _livreChoisi!;
     return FutureBuilder<ChapitreBible>(
       future: future,
       builder: (context, snapshot) {
@@ -1451,8 +1610,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                   constraints: const BoxConstraints(minHeight: 44),
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${livre.nom} $_chapitreChoisi, '
-                    '${_version == 'kjv' ? 'King James Version' : 'Louis Segond 1910'}',
+                    _version == 'kjv'
+                        ? 'King James Version'
+                        : 'Louis Segond 1910',
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13.5,
@@ -1462,17 +1622,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                   ),
                 ),
               ),
-              if (_lectureAudio && _versetLu != null) ...[
-                Text(
-                  'Verset $_versetLu sur $_totalVersetsLus',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
               ...chapitre.versets.map((v) {
                 final surligne =
                     v.numero == _versetLu || v.numero == _versetSurligne;

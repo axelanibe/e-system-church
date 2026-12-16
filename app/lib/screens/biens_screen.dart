@@ -9,10 +9,13 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
+import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
-/// Module 10 — Biens de l'église : salles et réservations, matériel et
-/// maintenance.
+/// Salles et réservations, matériel et maintenance.
+/// Intérieur smart compact, chiffres, recherche et filtres
+/// avant les listes, surplus dans trois points.
 class BiensScreen extends StatefulWidget {
   const BiensScreen({super.key});
 
@@ -22,11 +25,11 @@ class BiensScreen extends StatefulWidget {
 
 class _BiensScreenState extends State<BiensScreen> {
   int _tab = 0;
-  // Un bool par onglet : le FAB se masque quand les deux listes de
-  // l'onglet courant sont vides (l'état vide affiche déjà son bouton).
-  final List<bool> _ongletVide = [false, false];
   final _searchController = TextEditingController();
   String _query = '';
+  String? _statutReservation;
+  String? _categorieMateriel;
+  String? _etatMateriel;
 
   late Future<List<Salle>> _sallesFuture;
   late Future<List<ReservationSalle>> _reservationsFuture;
@@ -54,13 +57,10 @@ class _BiensScreenState extends State<BiensScreen> {
   void _refresh() {
     final api = context.read<AppState>().api;
     setState(() {
-      if (_tab == 0) {
-        _sallesFuture = api.getSalles();
-        _reservationsFuture = api.getReservationsSalles();
-      } else {
-        _materielFuture = api.getMateriel();
-        _maintenanceFuture = api.getMaintenanceMateriel();
-      }
+      _sallesFuture = api.getSalles();
+      _reservationsFuture = api.getReservationsSalles();
+      _materielFuture = api.getMateriel();
+      _maintenanceFuture = api.getMaintenanceMateriel();
     });
   }
 
@@ -81,7 +81,10 @@ class _BiensScreenState extends State<BiensScreen> {
   }
 
   bool _matches(String text) =>
-      _query.isEmpty || text.toLowerCase().contains(_query.toLowerCase());
+      _query.isEmpty ||
+      normaliserSansAccentsMaquette(
+        text,
+      ).contains(normaliserSansAccentsMaquette(_query));
 
   String? _opt(TextEditingController c) {
     final v = c.text.trim();
@@ -280,389 +283,636 @@ class _BiensScreenState extends State<BiensScreen> {
     );
   }
 
-  Widget _sallesTab() {
-    return Column(
-      children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher une salle ou une réservation',
-        ),
-        Expanded(
-          child: FutureBuilder<List<Salle>>(
-            future: _sallesFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final salles =
-                  snapshot.data!.where((s) => _matches(s.nom)).toList();
-              return FutureBuilder<List<ReservationSalle>>(
-                future: _reservationsFuture,
-                builder: (context, resSnapshot) {
-                  if (resSnapshot.connectionState == ConnectionState.waiting) {
-                    return const AppLoading();
-                  }
-                  if (resSnapshot.hasError) {
-                    return AppError(
-                      message: resSnapshot.error.toString(),
-                      onRetry: _refresh,
-                    );
-                  }
-                  final reservations =
-                      resSnapshot.data!
-                          .where((r) => _matches(r.titre))
-                          .toList();
-                  final sallesNoms = {
-                    for (final s in snapshot.data!) s.id: s.nom,
-                  };
-                  final vide =
-                      snapshot.data!.isEmpty && resSnapshot.data!.isEmpty;
-                  if (vide != _ongletVide[0]) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted && _ongletVide[0] != vide) {
-                        setState(() => _ongletVide[0] = vide);
-                      }
-                    });
-                  }
-                  if (salles.isEmpty && reservations.isEmpty) {
-                    if (_query.isNotEmpty) {
-                      return const EmptyState(
-                        icon: Icons.search_off_outlined,
-                        message: 'Aucun résultat pour cette recherche.',
-                      );
-                    }
-                    return EmptyState(
-                      icon: Icons.meeting_room_outlined,
-                      message: 'Aucune salle.',
-                      actionLabel: 'Créer une salle',
-                      onAction: _createSalle,
-                    );
-                  }
-                  return RefreshIndicator(
-                    onRefresh: () async => _refresh(),
-                    child: ListView(
-                      children: [
-                        const SectionTitle(title: 'Salles'),
-                        if (salles.isEmpty)
-                          EmptyState(
-                            icon: Icons.meeting_room_outlined,
-                            message:
-                                _query.isNotEmpty
-                                    ? 'Aucune salle ne correspond à la recherche.'
-                                    : 'Aucune salle.',
-                          )
-                        else
-                          ...salles.map(
-                            (s) => ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.meeting_room_outlined),
-                              ),
-                              title: Text(s.nom),
-                              subtitle: Text(
-                                '${s.capacite != null ? 'Capacité : ${s.capacite}' : 'Capacité non précisée'}'
-                                '${s.description != null ? ' · ${s.description}' : ''}',
-                              ),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                tooltip: 'Supprimer',
-                                onPressed: () => _deleteSalle(s),
-                              ),
-                            ),
-                          ),
-                        const SectionTitle(title: 'Réservations'),
-                        if (reservations.isEmpty)
-                          EmptyState(
-                            icon: Icons.event_available_outlined,
-                            message:
-                                _query.isNotEmpty
-                                    ? 'Aucune réservation ne correspond à la recherche.'
-                                    : 'Aucune réservation.',
-                          )
-                        else
-                          ...reservations.map(
-                            (r) => ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.event_available_outlined),
-                              ),
-                              title: Text(r.titre),
-                              subtitle: Text(
-                                '${sallesNoms[r.salleId] ?? '—'} · ${afficherDateTime(r.debut)} — ${afficherDateTime(r.fin)}'
-                                '${r.reservePar != null ? ' · ${r.reservePar}' : ''}',
-                              ),
-                              trailing: StatusChip(
-                                label: r.statutLabel,
-                                color:
-                                    r.statut == 'annulee'
-                                        ? PaletteAdmin.rouge
-                                        : PaletteAdmin.violet,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 80),
-                      ],
+  void _detail(String titre, List<(String, String, String?)> lignes) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    titre,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
                     ),
-                  );
-                },
-              );
-            },
+                  ),
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      for (var i = 0; i < lignes.length; i++)
+                        if ((lignes[i].$3 ?? '').isNotEmpty)
+                          LigneMaquette(
+                            icone: lignes[i].$1,
+                            titre: lignes[i].$2,
+                            sousTitre: lignes[i].$3,
+                            separateur: i < lignes.length - 1,
+                          ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  Widget _recherche(String libelle) {
+    return RechercheMaquette(
+      controller: _searchController,
+      hint: 'Rechercher',
+      libelleAccessible: libelle,
+      onChanged: (v) => setState(() => _query = v.trim()),
+    );
+  }
+
+  Widget _sallesTab(
+    List<Salle> toutesSalles,
+    List<ReservationSalle> toutesReservations,
+  ) {
+    final salles =
+        toutesSalles
+            .where((s) => _matches('${s.nom} ${s.description ?? ''}'))
+            .toList();
+    final reservations =
+        toutesReservations.where((r) {
+          if (_statutReservation != null && r.statut != _statutReservation) {
+            return false;
+          }
+          return _matches('${r.titre} ${r.reservePar ?? ''}');
+        }).toList();
+    final sallesNoms = {for (final s in toutesSalles) s.id: s.nom};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _recherche('Rechercher une salle ou une réservation'),
+        const SizedBox(height: 8),
+        FiltreDeroulantMaquette<String?>(
+          descripteur: DescripteurFiltreMaquette<String?>(
+            libelle: 'Statut',
+            hintRecherche: 'Rechercher un statut',
+            valeur: _statutReservation,
+            valeurParDefaut: null,
+            options: const [
+              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+              OptionFiltreMaquette<String?>(
+                valeur: 'confirmee',
+                libelle: 'Confirmée',
+              ),
+              OptionFiltreMaquette<String?>(
+                valeur: 'annulee',
+                libelle: 'Annulée',
+              ),
+            ],
+            onChanged: (v) => setState(() => _statutReservation = v),
           ),
         ),
+        const SizedBox(height: 12),
+        const TitreSectionMaquette(titre: 'Salles', haut: 0),
+        if (salles.isEmpty)
+          const EtatVideMaquette(message: 'Aucune salle.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < salles.length; i++)
+                LigneMaquette(
+                  icone: 'building-2',
+                  titre: salles[i].nom,
+                  sousTitre: salles[i].description,
+                  valeur:
+                      salles[i].capacite == null
+                          ? null
+                          : '${salles[i].capacite} places',
+                  separateur: i < salles.length - 1,
+                  onTap:
+                      () => _detail(salles[i].nom, [
+                        ('users', 'Capacité', salles[i].capacite?.toString()),
+                        ('file-text', 'Description', salles[i].description),
+                        ('user-check', 'Qui gère', 'Admin d’église'),
+                      ]),
+                  fin: _TroisPointsC(
+                    actions: const [('supprimer', 'Supprimer')],
+                    onChoix: (choix) {
+                      if (choix == 'supprimer') _deleteSalle(salles[i]);
+                    },
+                  ),
+                ),
+            ],
+          ),
+        const TitreSectionMaquette(titre: 'Réservations'),
+        if (reservations.isEmpty)
+          const EtatVideMaquette(message: 'Aucune réservation.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < reservations.length; i++)
+                LigneMaquette(
+                  icone: 'calendar-check',
+                  titre: reservations[i].titre,
+                  sousTitre:
+                      '${sallesNoms[reservations[i].salleId] ?? ''} · ${afficherDateTime(reservations[i].debut)}',
+                  valeur: reservations[i].statutLabel,
+                  separateur: i < reservations.length - 1,
+                  onTap:
+                      () => _detail(reservations[i].titre, [
+                        (
+                          'building-2',
+                          'Salle',
+                          sallesNoms[reservations[i].salleId],
+                        ),
+                        (
+                          'clock',
+                          'Début',
+                          afficherDateTime(reservations[i].debut),
+                        ),
+                        ('clock', 'Fin', afficherDateTime(reservations[i].fin)),
+                        (
+                          'user-check',
+                          'Qui gère',
+                          reservations[i].reservePar ?? 'Admin d’église',
+                        ),
+                      ]),
+                ),
+            ],
+          ),
       ],
     );
   }
 
-  Widget _materielTab(Map<String, String> noms) {
+  Widget _materielTab(
+    List<Materiel> toutMateriel,
+    List<MaintenanceMateriel> toutesMaintenances,
+    Map<String, String> noms,
+  ) {
     final state = context.watch<AppState>();
+    final categories = <String>[];
+    for (final m in toutMateriel) {
+      final c = (m.categorie ?? '').trim();
+      if (c.isNotEmpty && !categories.contains(c)) categories.add(c);
+    }
+    final items =
+        toutMateriel.where((m) {
+          if (_categorieMateriel != null && m.categorie != _categorieMateriel) {
+            return false;
+          }
+          if (_etatMateriel != null && m.etat != _etatMateriel) return false;
+          return _matches('${m.nom} ${m.categorie ?? ''} ${m.etat}');
+        }).toList();
+    final maintenances =
+        toutesMaintenances.where((m) => _matches(m.description)).toList();
+    final materielNoms = {for (final m in toutMateriel) m.id: m.nom};
+    String etatLabel(String etat) => switch (etat) {
+      'a_reparer' => 'À réparer',
+      'hors_service' => 'Hors service',
+      _ => 'Bon',
+    };
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher du matériel',
-        ),
-        Expanded(
-          child: FutureBuilder<List<Materiel>>(
-            future: _materielFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final items =
-                  snapshot.data!.where((m) => _matches(m.nom)).toList();
-              return FutureBuilder<List<MaintenanceMateriel>>(
-                future: _maintenanceFuture,
-                builder: (context, maintSnapshot) {
-                  if (maintSnapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const AppLoading();
-                  }
-                  if (maintSnapshot.hasError) {
-                    return AppError(
-                      message: maintSnapshot.error.toString(),
-                      onRetry: _refresh,
-                    );
-                  }
-                  final maintenances = maintSnapshot.data!;
-                  final materielNoms = {
-                    for (final m in snapshot.data!) m.id: m.nom,
-                  };
-                  final vide =
-                      snapshot.data!.isEmpty && maintSnapshot.data!.isEmpty;
-                  if (vide != _ongletVide[1]) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted && _ongletVide[1] != vide) {
-                        setState(() => _ongletVide[1] = vide);
-                      }
-                    });
-                  }
-                  if (items.isEmpty && maintenances.isEmpty) {
-                    return EmptyState(
-                      icon: Icons.inventory_2_outlined,
-                      message: 'Aucun matériel.',
-                      actionLabel: 'Ajouter du matériel',
-                      onAction: () async {
-                        try {
-                          final membres = await _membres();
-                          if (mounted) await _createMateriel(membres);
-                        } catch (e) {
-                          if (context.mounted) showApiError(context, e);
-                        }
-                      },
-                    );
-                  }
-                  return RefreshIndicator(
-                    onRefresh: () async => _refresh(),
-                    child: ListView(
-                      children: [
-                        const SectionTitle(title: 'Matériel'),
-                        if (items.isEmpty)
-                          EmptyState(
-                            icon: Icons.inventory_2_outlined,
-                            message:
-                                _query.isNotEmpty
-                                    ? 'Aucun matériel ne correspond à la recherche.'
-                                    : 'Aucun matériel.',
-                          )
-                        else
-                          ...items.map(
-                            (m) => ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.inventory_2_outlined),
-                              ),
-                              title: Text(m.nom),
-                              subtitle: Text(
-                                '${m.categorie ?? '—'} · Quantité : ${m.quantite} · État : ${m.etat}'
-                                '${m.responsableMemberId != null ? ' · ${noms[m.responsableMemberId] ?? '—'}' : ''}',
-                              ),
-                            ),
-                          ),
-                        const SectionTitle(title: 'Maintenance'),
-                        if (maintenances.isEmpty)
-                          EmptyState(
-                            icon: Icons.build_outlined,
-                            message:
-                                _query.isNotEmpty
-                                    ? 'Aucune maintenance ne correspond à la recherche.'
-                                    : 'Aucune maintenance.',
-                          )
-                        else
-                          ...maintenances.map(
-                            (m) => ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.build_outlined),
-                              ),
-                              title: Text(
-                                materielNoms[m.materielId] ?? m.materielId,
-                              ),
-                              subtitle: Text(
-                                '${afficherDate(m.dateMaintenance)}'
-                                '${m.coutFcfa != null ? ' · ${formatMontant(m.coutFcfa!, state.devise)}' : ''}'
-                                '${m.realisePar != null ? ' · ${m.realisePar}' : ''}',
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 80),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
+        _recherche('Rechercher du matériel'),
+        const SizedBox(height: 8),
+        PaireFiltresDeroulantsMaquette<String?, String?>(
+          premier: DescripteurFiltreMaquette<String?>(
+            libelle: 'Catégorie',
+            hintRecherche: 'Rechercher une catégorie',
+            valeur: _categorieMateriel,
+            valeurParDefaut: null,
+            options: [
+              const OptionFiltreMaquette<String?>(
+                valeur: null,
+                libelle: 'Toutes',
+              ),
+              for (final c in categories)
+                OptionFiltreMaquette<String?>(valeur: c, libelle: c),
+            ],
+            onChanged: (v) => setState(() => _categorieMateriel = v),
+          ),
+          second: DescripteurFiltreMaquette<String?>(
+            libelle: 'État',
+            hintRecherche: 'Rechercher un état',
+            valeur: _etatMateriel,
+            valeurParDefaut: null,
+            options: const [
+              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+              OptionFiltreMaquette<String?>(valeur: 'bon', libelle: 'Bon'),
+              OptionFiltreMaquette<String?>(
+                valeur: 'a_reparer',
+                libelle: 'À réparer',
+              ),
+              OptionFiltreMaquette<String?>(
+                valeur: 'hors_service',
+                libelle: 'Hors service',
+              ),
+            ],
+            onChanged: (v) => setState(() => _etatMateriel = v),
           ),
         ),
+        const SizedBox(height: 12),
+        const TitreSectionMaquette(titre: 'Matériel', haut: 0),
+        if (items.isEmpty)
+          const EtatVideMaquette(message: 'Aucun matériel.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < items.length; i++)
+                LigneMaquette(
+                  icone: 'hard-drive',
+                  titre: items[i].nom,
+                  sousTitre: [
+                    if ((items[i].categorie ?? '').isNotEmpty)
+                      items[i].categorie!,
+                    etatLabel(items[i].etat),
+                  ].join(' · '),
+                  valeur: '× ${items[i].quantite}',
+                  separateur: i < items.length - 1,
+                  onTap:
+                      () => _detail(items[i].nom, [
+                        ('tag', 'Catégorie', items[i].categorie),
+                        ('check', 'État', etatLabel(items[i].etat)),
+                        (
+                          'user-check',
+                          'Qui gère',
+                          noms[items[i].responsableMemberId] ??
+                              'Admin d’église',
+                        ),
+                      ]),
+                ),
+            ],
+          ),
+        const TitreSectionMaquette(titre: 'Maintenance'),
+        if (maintenances.isEmpty)
+          const EtatVideMaquette(message: 'Aucune maintenance.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < maintenances.length; i++)
+                LigneMaquette(
+                  icone: 'settings',
+                  titre: materielNoms[maintenances[i].materielId] ?? 'Matériel',
+                  sousTitre: [
+                    afficherDate(maintenances[i].dateMaintenance),
+                    if (maintenances[i].description.isNotEmpty)
+                      maintenances[i].description,
+                  ].join(' · '),
+                  valeur:
+                      maintenances[i].coutFcfa == null
+                          ? null
+                          : formatMontant(
+                            maintenances[i].coutFcfa!,
+                            state.devise,
+                          ),
+                  separateur: i < maintenances.length - 1,
+                  onTap:
+                      () => _detail(
+                        materielNoms[maintenances[i].materielId] ?? 'Matériel',
+                        [
+                          (
+                            'settings',
+                            'Description',
+                            maintenances[i].description,
+                          ),
+                          (
+                            'calendar-days',
+                            'Date',
+                            afficherDate(maintenances[i].dateMaintenance),
+                          ),
+                          (
+                            'user-check',
+                            'Qui gère',
+                            maintenances[i].realisePar ?? 'Admin d’église',
+                          ),
+                        ],
+                      ),
+                ),
+            ],
+          ),
       ],
     );
+  }
+
+  Future<void> _ajouter() async {
+    try {
+      if (_tab == 0) {
+        final choix = await showDialog<String>(
+          context: context,
+          builder:
+              (ctx) => SimpleDialog(
+                children: [
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(ctx).pop('salle'),
+                    child: const Text('Une salle'),
+                  ),
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(ctx).pop('reservation'),
+                    child: const Text('Une réservation'),
+                  ),
+                ],
+              ),
+        );
+        if (choix == 'salle' && mounted) {
+          await _createSalle();
+        } else if (choix == 'reservation' && mounted) {
+          final salles = await _sallesFuture;
+          if (mounted) await _createReservation(salles);
+        }
+      } else {
+        final choix = await showDialog<String>(
+          context: context,
+          builder:
+              (ctx) => SimpleDialog(
+                children: [
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(ctx).pop('materiel'),
+                    child: const Text('Du matériel'),
+                  ),
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.of(ctx).pop('maintenance'),
+                    child: const Text('Une maintenance'),
+                  ),
+                ],
+              ),
+        );
+        if (choix == 'materiel' && mounted) {
+          final membres = await _membres();
+          if (mounted) await _createMateriel(membres);
+        } else if (choix == 'maintenance' && mounted) {
+          final materiels = await _materielFuture;
+          if (mounted) await _createMaintenance(materiels);
+        }
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBarMaquette(
-          title: const Text('Biens de l’église'),
-          bottom: TabBar(
-            isScrollable: true,
-            onTap:
-                (i) => setState(() {
-                  _tab = i;
-                  _query = '';
-                  _searchController.clear();
-                }),
-            tabs: const [
-              Tab(text: 'Salles & réservations'),
-              Tab(text: 'Matériel & maintenance'),
-            ],
+    return Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
+        title: const Text('Salles et réservations'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: BoutonCreationPlus(tooltip: 'Ajouter', onPressed: _ajouter),
           ),
-
-          actions: [
-            if (!(_ongletVide[_tab]))
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: BoutonCreationPlus(
-                  tooltip: 'Ajouter',
-                  onPressed: () async {
-                    try {
-                      if (_tab == 0) {
-                        final choix = await showDialog<String>(
-                          context: context,
-                          builder:
-                              (ctx) => SimpleDialog(
-                                children: [
-                                  SimpleDialogOption(
-                                    onPressed:
-                                        () => Navigator.of(ctx).pop('salle'),
-                                    child: const Text('Une salle'),
-                                  ),
-                                  SimpleDialogOption(
-                                    onPressed:
-                                        () => Navigator.of(
-                                          ctx,
-                                        ).pop('reservation'),
-                                    child: const Text('Une réservation'),
-                                  ),
-                                ],
-                              ),
-                        );
-                        if (choix == 'salle' && mounted) {
-                          await _createSalle();
-                        } else if (choix == 'reservation' && mounted) {
-                          final salles = await _sallesFuture;
-                          if (mounted) await _createReservation(salles);
-                        }
-                      } else {
-                        final choix = await showDialog<String>(
-                          context: context,
-                          builder:
-                              (ctx) => SimpleDialog(
-                                children: [
-                                  SimpleDialogOption(
-                                    onPressed:
-                                        () => Navigator.of(ctx).pop('materiel'),
-                                    child: const Text('Du matériel'),
-                                  ),
-                                  SimpleDialogOption(
-                                    onPressed:
-                                        () => Navigator.of(
-                                          ctx,
-                                        ).pop('maintenance'),
-                                    child: const Text('Une maintenance'),
-                                  ),
-                                ],
-                              ),
-                        );
-                        if (choix == 'materiel' && mounted) {
-                          final membres = await _membres();
-                          if (mounted) await _createMateriel(membres);
-                        } else if (choix == 'maintenance' && mounted) {
-                          final materiels = await _materielFuture;
-                          if (mounted) await _createMaintenance(materiels);
-                        }
+        ],
+      ),
+      body: FutureBuilder<MemberPage>(
+        future: _membresFuture,
+        builder: (context, membresSnap) {
+          if (membresSnap.connectionState == ConnectionState.waiting) {
+            return const AppLoading();
+          }
+          if (membresSnap.hasError) {
+            return AppError(
+              message: membresSnap.error.toString(),
+              onRetry:
+                  () => setState(() {
+                    _membresFuture = context.read<AppState>().api.getMembers();
+                  }),
+            );
+          }
+          return FutureBuilder<List<Salle>>(
+            future: _sallesFuture,
+            builder: (context, sallesSnap) {
+              if (sallesSnap.connectionState == ConnectionState.waiting) {
+                return const AppLoading();
+              }
+              if (sallesSnap.hasError) {
+                return AppError(
+                  message: sallesSnap.error.toString(),
+                  onRetry: _refresh,
+                );
+              }
+              return FutureBuilder<List<ReservationSalle>>(
+                future: _reservationsFuture,
+                builder: (context, resSnap) {
+                  if (resSnap.connectionState == ConnectionState.waiting) {
+                    return const AppLoading();
+                  }
+                  if (resSnap.hasError) {
+                    return AppError(
+                      message: resSnap.error.toString(),
+                      onRetry: _refresh,
+                    );
+                  }
+                  return FutureBuilder<List<Materiel>>(
+                    future: _materielFuture,
+                    builder: (context, matSnap) {
+                      if (matSnap.connectionState == ConnectionState.waiting) {
+                        return const AppLoading();
                       }
-                    } catch (e) {
-                      if (context.mounted) showApiError(context, e);
-                    }
-                  },
-                ),
-              ),
-          ],
-        ),
-        body: FutureBuilder<MemberPage>(
-          future: _membresFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (snapshot.hasError) {
-              return AppError(
-                message: snapshot.error.toString(),
-                onRetry:
-                    () => setState(() {
-                      _membresFuture =
-                          context.read<AppState>().api.getMembers();
-                    }),
+                      if (matSnap.hasError) {
+                        return AppError(
+                          message: matSnap.error.toString(),
+                          onRetry: _refresh,
+                        );
+                      }
+                      return FutureBuilder<List<MaintenanceMateriel>>(
+                        future: _maintenanceFuture,
+                        builder: (context, maintSnap) {
+                          if (maintSnap.connectionState ==
+                              ConnectionState.waiting) {
+                            return const AppLoading();
+                          }
+                          if (maintSnap.hasError) {
+                            return AppError(
+                              message: maintSnap.error.toString(),
+                              onRetry: _refresh,
+                            );
+                          }
+                          final noms = {
+                            for (final m in membresSnap.data!.membres)
+                              m.id: m.fullName,
+                          };
+                          return RefreshIndicator(
+                            color: PaletteEsc.bleu,
+                            onRefresh: () async => _refresh(),
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                32,
+                              ),
+                              children: [
+                                _ChiffresC([
+                                  ('${sallesSnap.data!.length}', 'Salles'),
+                                  ('${resSnap.data!.length}', 'Réservations'),
+                                  ('${matSnap.data!.length}', 'Matériel'),
+                                ]),
+                                const SizedBox(height: 12),
+                                const _QuiGereC('Admin d’église'),
+                                SegmentsMaquette(
+                                  libelles: const ['Salles', 'Matériel'],
+                                  index: _tab,
+                                  onChanged:
+                                      (i) => setState(() {
+                                        _tab = i;
+                                        _query = '';
+                                        _searchController.clear();
+                                      }),
+                                ),
+                                const SizedBox(height: 12),
+                                if (_tab == 0)
+                                  _sallesTab(sallesSnap.data!, resSnap.data!)
+                                else
+                                  _materielTab(
+                                    matSnap.data!,
+                                    maintSnap.data!,
+                                    noms,
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
               );
-            }
-            final noms = {
-              for (final m in snapshot.data!.membres) m.id: m.fullName,
-            };
-            return TabBarView(children: [_sallesTab(), _materielTab(noms)]);
-          },
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
+/// chiffre d'abord, libellé court dessous. Aide locale, aucun
+/// composant partagé créé sans accord.
+class _ChiffresC extends StatelessWidget {
+  const _ChiffresC(this.entrees);
+
+  final List<(String, String)> entrees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < entrees.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$1,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Trois points du groupe C. Surplus d'actions seulement,
+/// action principale visible hors du menu.
+class _TroisPointsC extends StatelessWidget {
+  const _TroisPointsC({required this.actions, required this.onChoix});
+
+  final List<(String, String)> actions;
+  final ValueChanged<String> onChoix;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Plus d’actions',
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        child: const Center(
+          child: IconeLucide(
+            nom: 'more-horizontal',
+            taille: 22,
+            couleur: PaletteEsc.texte,
+          ),
         ),
       ),
+      onSelected: onChoix,
+      itemBuilder:
+          (context) => [
+            for (final action in actions)
+              PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
+          ],
+    );
+  }
+}
+
+/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
+/// aucun nom inventé.
+class _QuiGereC extends StatelessWidget {
+  const _QuiGereC(this.sousTitre);
+
+  final String sousTitre;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListeMaquette(
+      bas: 12,
+      enfants: [
+        LigneMaquette(
+          icone: 'user-check',
+          titre: 'Qui gère',
+          sousTitre: sousTitre,
+          separateur: false,
+        ),
+      ],
     );
   }
 }

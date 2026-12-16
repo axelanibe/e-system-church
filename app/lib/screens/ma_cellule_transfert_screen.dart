@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
-import '../maquette/composants.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../models/transfert.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/recherche_eglise.dart';
 
 /// Ma cellule, porte unique dans le Menu fidèle.
 /// Données réelles du membre lié seulement.
@@ -67,7 +67,6 @@ class _MaCelluleScreenState extends State<MaCelluleScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
               children: [
-                const MaquetteTitreEcran(titre: 'Ma cellule'),
                 if (cellule == null)
                   const EtatVideMaquette(message: 'Aucune cellule.')
                 else
@@ -125,6 +124,7 @@ class _DemanderTransfertScreenState extends State<DemanderTransfertScreen> {
   final _motif = TextEditingController();
   late Future<TransfertMembre?> _future;
   bool _envoi = false;
+  String? _destinationNom;
 
   @override
   void initState() {
@@ -218,7 +218,6 @@ class _DemanderTransfertScreenState extends State<DemanderTransfertScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
             children: [
-              const MaquetteTitreEcran(titre: 'Demander un transfert'),
               if (transfert != null) ...[
                 ListeMaquette(
                   enfants: [
@@ -235,21 +234,42 @@ class _DemanderTransfertScreenState extends State<DemanderTransfertScreen> {
                     ),
                   ],
                 ),
-                if (enAttente)
-                  OutlinedButton(
+                if (enAttente) ...[
+                  const SizedBox(height: 12),
+                  BoutonSmartFidele(
+                    icone: 'x',
+                    label: 'Annuler la demande',
+                    style: BoutonSmartStyle.secondaire,
+                    chargement: _envoi,
                     onPressed: _envoi ? null : () => _annuler(transfert),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(54),
-                      foregroundColor: PaletteEsc.bleu,
-                      side: const BorderSide(color: PaletteEsc.ligne),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text('Annuler la demande'),
                   ),
+                ],
               ],
               if (!enAttente) ...[
+                RechercheEgliseSmart(
+                  libelle: 'Église destination, nom ou code',
+                  boutonPrincipal: false,
+                  onTemple: (ministere, temple) {
+                    setState(() {
+                      _code.text = '${temple['code'] ?? ''}';
+                      _destinationNom =
+                          '${temple['nom'] ?? ministere['nom'] ?? ''}';
+                    });
+                  },
+                ),
+                if ((_destinationNom ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    enfants: [
+                      LigneMaquette(
+                        icone: 'church',
+                        titre: _destinationNom!,
+                        sousTitre: _code.text,
+                        separateur: false,
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: _code,
@@ -272,15 +292,11 @@ class _DemanderTransfertScreenState extends State<DemanderTransfertScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
+                BoutonSmartFidele(
+                  icone: 'send',
+                  label: 'Envoyer la demande',
+                  chargement: _envoi,
                   onPressed: _envoi ? null : _demander,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(54),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(_envoi ? 'Envoi' : 'Envoyer la demande'),
                 ),
               ],
             ],

@@ -168,14 +168,12 @@ void main() {
       );
     });
 
-    testWidgets('Conseil et décisions : état vide, deux onglets', (
-      tester,
-    ) async {
+    testWidgets('Conseil : état vide, deux onglets', (tester) async {
       await _testerEcran(
         tester,
         const ReunionsConseilScreen(),
-        titre: 'Conseil et décisions',
-        attendus: ['Réunions', 'Décisions', 'Aucune réunion.'],
+        titre: 'Conseil',
+        attendus: ['Réunions', 'Décisions', 'En attente', 'Aucune réunion.'],
       );
     });
 
@@ -270,15 +268,8 @@ void main() {
       await _testerEcran(
         tester,
         const VisiteursScreen(),
-        titre: 'Visiteurs',
-        attendus: [
-          'Nom du visiteur',
-          'Contact',
-          "Lieu d'habitation",
-          'Ajouter le visiteur',
-          'Liste du culte',
-          'Aucun visiteur',
-        ],
+        titre: 'Visiteur',
+        attendus: ['Total', 'À saluer', 'Aucun visiteur'],
       );
     });
 

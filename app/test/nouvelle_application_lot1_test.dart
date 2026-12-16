@@ -169,7 +169,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Bible'), findsNothing);
     expect(find.text('Menu'), findsOneWidget);
-    expect(find.text('ESC-0001'), findsOneWidget);
+    expect(find.textContaining('ESC-0001'), findsWidgets);
     expect(find.text('Gouvernance'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Vie de l’église'),
@@ -193,13 +193,7 @@ void main() {
   testWidgets('membre cinq onglets, messagerie onglet seul', (tester) async {
     final api = await _api(tester, DemoAccounts.membreEmail);
     await _pomper(tester, const FideleShell(), _Etat(api, admin: false));
-    for (final libelle in [
-      'Accueil',
-      'Bible',
-      'Membre',
-      'Clavardage',
-      'Menu',
-    ]) {
+    for (final libelle in ['Accueil', 'Bible', 'Carte', 'Clavardage', 'Menu']) {
       expect(_onglet(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.byTooltip('Messagerie'), findsNothing);
@@ -242,7 +236,6 @@ void main() {
     );
     expect(groupesMembre.map((g) => g.titre), [
       'Vie de l’église',
-      'Étude',
       'Mon espace',
     ]);
     expect(find.text('Menu'), findsOneWidget);
@@ -267,10 +260,11 @@ void main() {
       hauteur: 1600,
     );
     expect(find.text('CULTE DU JOUR'), findsOneWidget);
-    expect(find.text('Thème, La foi qui avance'), findsOneWidget);
-    expect(find.text('Orateur, Pasteur Test'), findsOneWidget);
-    expect(find.text('Dirigeant, Diacre Test'), findsOneWidget);
-    for (final libelle in ['Scanner', 'Présences', 'Écodim', 'Offrande']) {
+    expect(find.text('La foi qui avance'), findsOneWidget);
+    expect(find.text('Pasteur Test'), findsOneWidget);
+    expect(find.text('Diacre Test'), findsOneWidget);
+    expect(find.text('Présences'), findsWidgets);
+    for (final libelle in ['Scanner', 'Écodim', 'Offrande']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
     expect(find.text('Sortie jeunesse'), findsOneWidget);

@@ -172,9 +172,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Publier maquette sous le thème admin', (
-      tester,
-    ) async {
+    testWidgets('Publier maquette sous le thème admin', (tester) async {
       // La modale hérite du thème de l'appelant (tableau de bord
       // sous themeAdmin en production) : l'écran de test
       // l'enveloppe dans le thème admin.
@@ -197,7 +195,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('Publier'), findsWidgets);
-      expect(find.text('Activité'), findsOneWidget);
+      expect(find.text('Activité'), findsNWidgets(2));
       expect(find.text('Changer'), findsOneWidget);
       expect(find.text('Destinataires'), findsNothing);
       _expectThemeAdmin(tester);
@@ -259,12 +257,10 @@ void main() {
         admin: false,
         theme: AppTheme.themeMembre(AppTheme.theme),
       );
-      expect(find.text('0 conversations'), findsOneWidget);
-      // En colonne verticale, une lettre par ligne, le compteur ne
-      // mesure qu'une dizaine de pixels de large. Horizontal, il
-      // mesure une centaine de pixels.
-      final compteur = tester.getSize(find.text('0 conversations'));
-      expect(compteur.width, greaterThan(50));
+      expect(find.text('0 conversations'), findsNothing);
+      expect(find.text('Toutes'), findsOneWidget);
+      final compteur = tester.getSize(find.text('Toutes'));
+      expect(compteur.width, greaterThan(30));
       for (final e in find.text('Messagerie').evaluate()) {
         final taille = tester.getSize(find.byWidget(e.widget));
         expect(taille.width, greaterThan(50));
@@ -313,7 +309,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       // Pastille or du nombre de non lus (modèle CP) : fond or
       // #E5A910, chiffre violet foncé.
-      expect(find.text('1'), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
       expect(
         find.byWidgetPredicate(
           (w) =>

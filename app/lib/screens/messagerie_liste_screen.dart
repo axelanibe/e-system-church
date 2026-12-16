@@ -59,6 +59,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   String _recherche = '';
   List<ConversationMessagerie> _conversations = [];
   Map<String, Member> _membresParId = {};
+  Map<String, String> _nomParConversation = {};
   String? _monMembreId;
   bool _chargement = true;
   String? _erreur;
@@ -102,9 +103,19 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
       // sur l'une n'empêche pas les autres de s'afficher.
       final lecture = MessagerieLectureService.instance;
       final enrichies = <ConversationMessagerie>[];
+      final noms = <String, String>{};
       for (final conversation in conversations) {
         try {
           final messages = await api.getMessagesConversation(conversation.id);
+          for (final message in messages.reversed) {
+            if (message.senderId != monMembreId) {
+              final nom = membresParId[message.senderId]?.fullName;
+              if (nom != null && nom.trim().isNotEmpty) {
+                noms[conversation.id] = nom.trim();
+              }
+              break;
+            }
+          }
           enrichies.add(
             conversation.copyWith(
               dernierMessage: messages.isEmpty ? null : messages.last.content,
@@ -126,6 +137,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
       setState(() {
         _conversations = enrichies;
         _membresParId = membresParId;
+        _nomParConversation = noms;
         _monMembreId = monMembreId;
         _chargement = false;
       });
@@ -156,24 +168,21 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
         normaliserRecherche(
           _recherche,
         ).split(RegExp(r'\s+')).where((mot) => mot.isNotEmpty).toList();
-    if (mots.isEmpty) return parType;
-    return parType.where((conversation) {
-      final texte = normaliserRecherche(
-        '${_nomAffiche(conversation)} ${conversation.dernierMessage ?? ''}',
-      );
-      return mots.every(texte.contains);
-    }).toList();
+    final cherchees =
+        mots.isEmpty
+            ? parType
+            : parType.where((conversation) {
+              final texte = normaliserRecherche(
+                '${_nomAffiche(conversation)} ${conversation.dernierMessage ?? ''}',
+              );
+              return mots.every(texte.contains);
+            }).toList();
+    return trierConversationsSmart(cherchees);
   }
 
   /// Conversations affichées : 4 d'abord, « Afficher plus » ensuite.
   List<ConversationMessagerie> get _affichees =>
       _filtrees.take(_limiteAffichee).toList();
-
-  /// Compteur maquette : « N conversation(s) ».
-  String get _libelleCompteur {
-    final total = _conversations.length;
-    return '$total conversation${total == 1 ? '' : 's'}';
-  }
 
   /// Nom affiché : titre quand il existe, sinon, pour une directe,
   /// le nom de l'autre membre (dernier expéditeur), sinon un libellé
@@ -182,9 +191,13 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
     if (conversation.title != null && conversation.title!.trim().isNotEmpty) {
       return conversation.title!.trim();
     }
-    if (conversation.type == 'directe') return 'Conversation directe';
-    if (conversation.type == 'pastorale') return 'Conversation pastorale';
-    return 'Groupe';
+    final participant = conversation.autreParticipant?.fullName.trim() ?? '';
+    if (participant.isNotEmpty) return participant;
+    final expediteur = _nomParConversation[conversation.id]?.trim() ?? '';
+    if (expediteur.isNotEmpty) return expediteur;
+    if (conversation.type == 'pastorale') return 'Pastorale';
+    if (conversation.estGroupe) return 'Groupe sans nom';
+    return 'Membre';
   }
 
   Future<void> _ouvrir(ConversationMessagerie conversation) async {
@@ -310,44 +323,66 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
 
   /// Puce de filtre, touche 44, sélection bleue texte blanc,
   /// icône 16 quand le filtre en porte une.
+  int _compteFiltre(String valeur) => switch (valeur) {
+    'nonLues' => _conversations.where((c) => c.nonLus > 0).length,
+    'directe' => _conversations.where((c) => c.type == 'directe').length,
+    'groupes' => _conversations.where((c) => c.estGroupe).length,
+    'pastorale' => _conversations.where((c) => c.type == 'pastorale').length,
+    _ => _conversations.length,
+  };
+
   Widget _puceFiltre(String valeur, String libelle, String? icone) {
     final choisi = _filtre == valeur;
-    return Material(
-      color:
-          choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: choisi ? PaletteEsc.bleu : PaletteEsc.bordure),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap:
-            () => setState(() {
-              _filtre = valeur;
-              _limiteAffichee = 4;
-            }),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icone != null) ...[
-                IconeLucide(
-                  nom: icone,
-                  taille: 16,
-                  couleur: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color:
+            choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: choisi ? PaletteEsc.bleu : PaletteEsc.bordure,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap:
+              () => setState(() {
+                _filtre = valeur;
+                _limiteAffichee = 4;
+              }),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icone != null) ...[
+                  IconeLucide(
+                    nom: icone,
+                    taille: 16,
+                    couleur: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  libelle,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
+                  ),
                 ),
                 const SizedBox(width: 6),
-              ],
-              Text(
-                libelle,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
+                Text(
+                  '${_compteFiltre(valeur)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color:
+                        choisi ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -370,17 +405,6 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                       ? null
                       : () => Navigator.of(context).maybePop(),
               actions: [
-                if (!widget.sansAppBar && context.read<AppState>().isAdmin)
-                  BoutonMessagerie44(
-                    icone: 'shield',
-                    tooltip: 'Modération',
-                    onPressed:
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const MessagerieModerationScreen(),
-                          ),
-                        ),
-                  ),
                 if (!widget.sansAppBar)
                   BoutonMessagerie44(
                     icone: 'more-horizontal',
@@ -410,15 +434,16 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                             16 + MediaQuery.paddingOf(context).bottom,
                           ),
                           children: [
-                            Text(
-                              _libelleCompteur,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                color: PaletteEsc.texteSecondaire,
-                              ),
+                            ChampRechercheEsc(
+                              controller: _rechercheController,
+                              aide: 'Rechercher',
+                              onChanged:
+                                  (valeur) => setState(() {
+                                    _recherche = valeur;
+                                    _limiteAffichee = 4;
+                                  }),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
                             if (widget.avecFilEglise)
                               VerreMessagerie(
                                 marge: const EdgeInsets.only(bottom: 8),
@@ -459,63 +484,39 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                       ),
                                 ),
                               ),
-                            ChampRechercheEsc(
-                              controller: _rechercheController,
-                              aide: 'Rechercher',
-                              onChanged:
-                                  (valeur) => setState(() {
-                                    _recherche = valeur;
-                                    _limiteAffichee = 4;
-                                  }),
-                            ),
                             const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _puceFiltre('toutes', 'Toutes', null),
-                                _puceFiltre('nonLues', 'Non lues', 'messenger'),
-                                _puceFiltre('directe', 'Directes', 'messenger'),
-                                _puceFiltre('groupes', 'Groupes', 'users'),
-                                _puceFiltre('pastorale', 'Pastorale', null),
-                              ],
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _puceFiltre('toutes', 'Toutes', null),
+                                  _puceFiltre(
+                                    'nonLues',
+                                    'Non lues',
+                                    'messenger',
+                                  ),
+                                  _puceFiltre(
+                                    'directe',
+                                    'Directes',
+                                    'messenger',
+                                  ),
+                                  _puceFiltre('groupes', 'Groupes', 'users'),
+                                  _puceFiltre('pastorale', 'Pastorale', null),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 16),
                             if (_filtrees.isEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 32,
-                                ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 32),
                                 child: Center(
                                   child: Text(
-                                    _recherche.trim().isNotEmpty
-                                        ? 'Aucune conversation trouvée pour '
-                                            '« ${_recherche.trim()} ».'
-                                        : _filtre == 'toutes'
-                                        ? 'Aucune conversation pour l’instant. '
-                                            'Écrivez à un membre de votre église pour commencer.'
-                                        : 'Aucune conversation dans ce filtre.',
+                                    'Aucune conversation.',
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: PaletteEsc.texteSecondaire,
                                     ),
                                   ),
-                                ),
-                              ),
-                              VerreMessagerie(
-                                marge: const EdgeInsets.only(bottom: 8),
-                                enfant: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  leading: const AvatarMessagerie(
-                                    nom: 'Nouvelle conversation',
-                                    radius: 20,
-                                    icone: 'plus',
-                                  ),
-                                  title: const Text('Nouvelle conversation'),
-                                  onTap: _nouvelleConversation,
                                 ),
                               ),
                             ] else ...[
@@ -589,6 +590,12 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                     onFermer: () => Navigator.of(ctx).pop(),
                   ),
                   const SizedBox(height: 8),
+                  if (context.read<AppState>().isAdmin)
+                    LigneActionMessagerie(
+                      icone: 'shield',
+                      titre: 'Modération',
+                      onTap: () => Navigator.of(ctx).pop('moderation'),
+                    ),
                   LigneActionMessagerie(
                     icone: 'shield',
                     titre: 'Mes sanctions',
@@ -599,10 +606,16 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
             ),
           ),
     );
-    if (!mounted || choix != 'sanctions') return;
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const MesSanctionsScreen()));
+    if (!mounted || choix == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                choix == 'moderation'
+                    ? const MessagerieModerationScreen()
+                    : const MesSanctionsScreen(),
+      ),
+    );
   }
 
   /// Création : type, puis membres de la même église. La liste des

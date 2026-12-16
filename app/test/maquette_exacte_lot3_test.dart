@@ -241,7 +241,6 @@ void main() {
     for (final outil in [
       'recherche',
       'favoris',
-      'ecouter',
       'plan',
       'strong',
       'dico',
@@ -249,6 +248,8 @@ void main() {
     ]) {
       expect(find.byKey(Key('outil-bible-$outil')), findsOneWidget);
     }
+    expect(find.byKey(const Key('outil-bible-ecouter')), findsNothing);
+    expect(find.byKey(const Key('audio-flottant-bible')), findsOneWidget);
     expect(find.text('Recherche'), findsOneWidget);
     expect(find.text('Favoris'), findsOneWidget);
     expect(find.text('Écouter'), findsOneWidget);
@@ -364,26 +365,21 @@ void main() {
     );
   });
 
-  testWidgets('Notes accès rapide accueil membre, une porte, 390px', (
+  testWidgets('Sermon vivant accès rapide accueil membre, une porte, 390px', (
     tester,
   ) async {
     final api = await _apiMembre(tester);
     await _pomper(tester, const FideleShell(), _Etat(api));
     await tester.scrollUntilVisible(
-      find.text('Notes'),
+      find.text('Sermon vivant'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Notes'), findsOneWidget);
-    await tester.tap(find.text('Notes'));
+    expect(find.text('Sermon vivant'), findsOneWidget);
+    await tester.tap(find.text('Sermon vivant'));
     await tester.pumpAndSettle();
-    expect(find.text('Prédication'), findsOneWidget);
-    expect(find.text('Journal'), findsOneWidget);
-    expect(find.byTooltip('Enregistrer'), findsOneWidget);
-    expect(
-      tester.getSize(find.byTooltip('Enregistrer')).width,
-      greaterThanOrEqualTo(44),
-    );
+    expect(find.text('Sermon vivant'), findsWidgets);
+    expect(find.text('Enregistrer hors ligne'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_forward), findsNothing);
     expect(find.byIcon(Icons.chevron_right), findsNothing);
     expect(tester.takeException(), isNull);
