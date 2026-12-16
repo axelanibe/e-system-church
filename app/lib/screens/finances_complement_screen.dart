@@ -357,7 +357,6 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher un mouvement',
@@ -1063,32 +1062,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
             children: [
-              CarteValeursFinancesMaquette(
-                titre: 'Dépenses',
-                action:
-                    gestion
-                        ? IconButton(
-                          tooltip: 'Plus d’actions',
-                          onPressed: _actionsBudget,
-                          icon: const Icon(Icons.more_horiz, size: 22),
-                        )
-                        : null,
-                lignes: [
-                  for (final groupe in groupesDepensesMaquette(
-                    d.suivi.parCategories.map(
-                      (ligne) => (
-                        code: ligne.categorieCode,
-                        montant: ligne.reelFcfa,
-                      ),
-                    ),
-                  ))
-                    (groupe.$1, formatMontant(groupe.$2, state.devise)),
-                ],
-              ),
-              if (gestion) ...[
-                BoutonNouvelleDepenseMaquette(onPressed: _nouvelleDepense),
-                const SizedBox(height: 16),
-              ],
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher une dépense',
@@ -1140,6 +1113,34 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                       }),
                 ),
               ),
+              const SizedBox(height: 12),
+              CarteValeursFinancesMaquette(
+                titre: 'Dépenses',
+                action:
+                    gestion
+                        ? IconButton(
+                          tooltip: 'Plus d’actions',
+                          onPressed: _actionsBudget,
+                          icon: const Icon(Icons.more_horiz, size: 22),
+                        )
+                        : null,
+                lignes: [
+                  for (final groupe in groupesDepensesMaquette(
+                    d.suivi.parCategories.map(
+                      (ligne) => (
+                        code: ligne.categorieCode,
+                        montant: ligne.reelFcfa,
+                      ),
+                    ),
+                  ))
+                    (groupe.$1, formatMontant(groupe.$2, state.devise)),
+                ],
+              ),
+              if (gestion) ...[
+                BoutonNouvelleDepenseMaquette(onPressed: _nouvelleDepense),
+                const SizedBox(height: 16),
+              ],
+              const SizedBox(height: 12),
               if (depenses.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

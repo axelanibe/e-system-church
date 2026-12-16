@@ -242,12 +242,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
           ),
         ),
-        if (gestion) ...[
+        if (gestion && _section != 2) ...[
           const SizedBox(width: 8),
           BoutonIconeEnteteMaquette(
             icone: 'plus',
             tooltip: _tooltipPlus,
-            bleu: true,
+            fondBlanc: true,
             onPressed: _plus,
           ),
         ],
@@ -262,7 +262,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         BoutonIconeEnteteMaquette(
           icone: 'printer',
           tooltip: 'Imprimer',
-          bleu: true,
+          fondBlanc: true,
           onPressed: _imprimer,
         ),
       ],

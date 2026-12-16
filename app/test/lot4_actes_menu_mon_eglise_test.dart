@@ -627,7 +627,15 @@ void main() {
     );
     await _pomper(tester, const PublierScreen());
     expect(find.text('Publier'), findsWidgets);
+    expect(find.text('Activité'), findsOneWidget);
+    expect(find.text('Changer'), findsOneWidget);
+    expect(find.text('Titre'), findsOneWidget);
+    expect(find.text('Date'), findsOneWidget);
+    expect(find.text('Heure de début'), findsOneWidget);
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('11:00'), findsOneWidget);
     expect(find.textContaining('Publication immédiate'), findsNothing);
+    expect(find.text('Destinataires'), findsNothing);
     await expectLater(
       find.byType(PublierScreen),
       matchesGoldenFile('goldens/correction_publier_390.png'),
