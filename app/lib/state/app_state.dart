@@ -16,6 +16,27 @@ import '../services/session_store.dart';
 /// jeton JWT persisté en stockage sécurisé. Aucune donnée de démonstration :
 /// tout vient de l'API, les listes vides restent vides.
 class AppState extends ChangeNotifier {
+  AppState();
+
+  /// Session déjà ouverte pour les tests bureau. Aucun réseau,
+  /// aucun jeton réel. Jamais utilisé par les points d'entrée.
+  @visibleForTesting
+  AppState.pourTests({
+    required ApiService api,
+    required AppUser user,
+    required Church church,
+    required String role,
+    List<Membership> eglises = const [],
+  }) {
+    _api = api;
+    _initialized = true;
+    _token = 'test';
+    _user = user;
+    _church = church;
+    _role = role;
+    _eglises = eglises;
+  }
+
   final SessionStore _store = SessionStore();
 
   late ApiService _api;

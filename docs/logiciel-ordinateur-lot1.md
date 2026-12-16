@@ -1,0 +1,62 @@
+# Logiciel ordinateur e-System Church, lot 1 socle
+
+Base : main 1c73fb3, PR 225 fusionnée et déployée.
+Maquette : logiciel-e-system-church-maquette-projection, validée par Axel.
+Pilote : MEC SHILO, lecture seulement au lot 1.
+Aucune donnée réelle écrite au lot 1.
+Logiciel inclus dans l'abonnement, aucun prix affiché.
+
+## Livré au lot 1
+
+Cibles natives Windows, macOS, Linux dans le code Flutter existant.
+Point d'entrée distinct : app/lib/main_bureau.dart.
+Fenêtre 1440 x 900, minimum bureau, clavier et souris.
+Raccourcis Ctrl K recherche, Ctrl R actualiser, Cmd K et Cmd R sur macOS.
+
+Connexion compte église par l'API existante.
+Session dans le coffre du système, mécanisme existant.
+Déconnexion, rôles serveur, église mère, annexe sous tutelle.
+Fidèle et Plateforme refusés dans le logiciel bureau.
+Sélecteur des églises du compte, annexes visibles selon droits.
+Aucune écriture en base lors d'une lecture.
+
+Navigation copie maquette : Pilotage, Vie de l'église, Administration.
+Douze entrées, compteurs réels quand l'API les donne.
+Tableau de bord chiffres réels, alertes, cultes, comptabilité du mois.
+Modules en lecture réelle, gestion annoncée par lot, rien simulé terminé.
+Projection honnête lot 4, aucun envoi à la salle au lot 1.
+
+Recherche globale Ctrl K : modules, membres, cultes, événements,
+annonces, annexes, selon rôle.
+Notifications à traiter en lecture.
+
+Hors ligne : état visible, dernier instantané lu dans le coffre
+chiffré du système, file d'écriture existante visible et rejouable.
+Conflit jamais écrasé : version serveur bougée, action gardée en file,
+choix humain requis. Serveur déduplique par clé cliente.
+
+## Compromis assumés
+
+Pas de base SQL chiffrée nouvelle au lot 1.
+Coffre système existant pour session, file et cache de lecture.
+Base locale complète et synchronisation complète au lot 5.
+Impression directe au lot 2 et lot 3, aucun faux bouton au lot 1.
+Double écran au lot 4, aucun faux bouton au lot 1.
+Icônes binaires Windows et macOS au lot lancement, avec installateurs.
+Aucun installateur signé payant sans nouveau mot d'Axel.
+
+## Lancement local
+
+flutter run -t lib/main_bureau.dart
+flutter build windows --release -t lib/main_bureau.dart
+flutter build macos --release -t lib/main_bureau.dart
+flutter build linux --release -t lib/main_bureau.dart
+
+## Lots suivants
+
+Lot 2 membres, cultes, présences, visiteurs, impression listes.
+Lot 3 comptabilité complète, rapports SYCEBNL, impression.
+Lot 4 projection double écran, télécommande téléphone.
+Lot 5 synchronisation complète, conflits, sauvegarde, restauration.
+Lot 6 pilote MEC SHILO, un dimanche complet.
+Lot 7 installateurs signés, mise à jour automatique, téléchargement.
