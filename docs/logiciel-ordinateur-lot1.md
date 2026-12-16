@@ -73,3 +73,32 @@ Montants avec espaces, dates courtes, navigation une ligne.
 Badge PRÊT et avatar initiales retirés, nom et rôle lisibles.
 Logo pro approuvé intact, version transparente identique à la source.
 Icônes binaires bureau au lot lancement, limite inchangée.
+
+## Refonte vrai logiciel ordinateur du 16 décembre 2026
+
+Demandée par Axel sur PR 226 tête 23c8ed7, avant fusion.
+Recherche sourcée comparée, aucun écran tiers copié.
+Barre haute unique 52 px : logo et nom, sélecteur église
+mère ou annexe, recherche Ctrl K au centre, Nouveau unique
+filtré par rôle avec lot annoncé, pastille En ligne ou
+Hors ligne avec en attente, notifications, aide, avatar
+nom et rôle, sortie dans le menu compte.
+Navigation gauche 236 px repliable 64 px, 200 px à
+1280 x 800 : Tableau de bord, Cultes et présences,
+Membres, Comptabilité, Annexes, Documents et actes,
+Communication, Rapports. Sous-entrées Événements,
+Visiteurs, Départements et cellules, Patrimoine.
+Douze modules accessibles, aucun doublon.
+Projection secondaire séparée, Paramètres et Replier en bas.
+Tableau de bord sans défilement de page : en-tête titre
+date périmètre période, quatre chiffres clés du mois,
+graphique unique barres réelles recettes dépenses solde,
+tableau à onglets défilement interne lignes 36 px,
+rail droit 300 px prochain culte et agenda, à traiter,
+projection en retrait. Rail 272 px à 1280 x 800.
+Pied d'état 28 px : base locale, dernière synchro,
+en attente, projection, version.
+Modules même coquille, barre d'outils filtre, tableaux.
+Aucune comparaison inventée, API sans période précédente.
+Captures bureau 1440 et 1280, comptabilité, projection,
+régénérées localement, PNG hors poussée texte.

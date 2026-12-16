@@ -14,30 +14,45 @@ import 'faux_api_service.dart';
 
 class _SourceTest implements BureauSource {
   @override
-  Future<BureauDonnees> charger(AppState etat) async => const BureauDonnees(
+  Future<BureauDonnees> charger(AppState etat) async => BureauDonnees(
+    synchroniseLe: DateTime(2026, 12, 16, 18, 5),
     membresActifs: 248,
     presencesMois: 186,
     cultesMois: 8,
     recettesMois: 450000,
     depensesMois: 180000,
-    compteurs: {
+    compteurs: const {
       BureauModule.membres: 248,
       BureauModule.cultes: 8,
       BureauModule.visiteurs: 6,
       BureauModule.annexes: 3,
     },
-    lignes: {
+    lignes: const {
       BureauModule.membres: [
         BureauLigne('Marie Exemple', 'Accueil', 'MEC-001'),
+        BureauLigne('Jean Exemple', 'Louange', 'MEC-002'),
+        BureauLigne('Awa Exemple', 'Écodim', 'MEC-003'),
+        BureauLigne('Paul Exemple', 'Technique', 'MEC-004'),
+        BureauLigne('Ruth Exemple', 'Intercession', 'MEC-005'),
       ],
       BureauModule.cultes: [
         BureauLigne('Culte du dimanche', 'Temple', 'dim. 21 déc. 09:00'),
+        BureauLigne('Culte du soir', 'Temple', 'dim. 21 déc. 17:00'),
+        BureauLigne('Étude biblique', 'Salle annexe', 'mer. 24 déc. 18:30'),
+        BureauLigne('Veillée', 'Temple', 'ven. 26 déc. 21:00'),
+      ],
+      BureauModule.evenements: [
+        BureauLigne('Répétition louange', 'Temple', 'sam. 20 déc. 15:00'),
+        BureauLigne('Réunion bureau', 'Bureau', 'lun. 22 déc. 10:00'),
       ],
       BureauModule.annexes: [
         BureauLigne('Annexe Exemple', 'Abidjan', '42 membres'),
+        BureauLigne('Annexe Nord', 'Bouaké', '28 membres'),
+        BureauLigne('Annexe Sud', 'San Pedro', '19 membres'),
       ],
       BureauModule.communication: [
-        BureauLigne('Veillée de prière', 'Vendredi 19:00'),
+        BureauLigne('Veillée de prière', 'Temple', 'ven. 19:00'),
+        BureauLigne('Camp jeunesse', 'Temple', 'sam. 08:00'),
       ],
       BureauModule.comptabilite: [
         BureauLigne('Recettes du mois', '', '450 000 FCFA'),
@@ -46,12 +61,24 @@ class _SourceTest implements BureauSource {
       ],
       BureauModule.documents: [
         BureauLigne('Acte de baptême', 'Actes', '2026-014'),
+        BureauLigne('Attestation membre', 'Attestations', '2026-015'),
+        BureauLigne('Procès verbal bureau', 'Bureau', '2026-016'),
+        BureauLigne('Acte de mariage', 'Actes', '2026-017'),
       ],
     },
-    notifications: [
+    notifications: const [
       BureauLigne('Visiteurs à rappeler', 'Dimanche', 'En attente'),
+      BureauLigne('Cotisations en retard', 'Décembre', '12 membres'),
+      BureauLigne('Rapport mensuel', 'Trésorerie', 'À valider'),
+      BureauLigne('Présences dimanche', 'Culte du matin', 'À saisir'),
+      BureauLigne('Document à classer', 'Actes', 'En attente'),
+      BureauLigne('Annonce veillée', 'Communication', 'À valider'),
     ],
-    annexes: [BureauLigne('Annexe Exemple', 'Abidjan', '42 membres')],
+    annexes: const [
+      BureauLigne('Annexe Exemple', 'Abidjan', '42 membres'),
+      BureauLigne('Annexe Nord', 'Bouaké', '28 membres'),
+      BureauLigne('Annexe Sud', 'San Pedro', '19 membres'),
+    ],
   );
 
   @override
@@ -92,7 +119,10 @@ Widget _app(String role) {
     value: _etat(role),
     child: MaterialApp(
       theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
-      home: BureauCoquille(source: _SourceTest()),
+      home: BureauCoquille(
+        source: _SourceTest(),
+        heureFixe: DateTime(2026, 12, 16, 18, 9),
+      ),
     ),
   );
 }
@@ -160,18 +190,28 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(find.text('NAVIGATION'), findsOneWidget);
-    expect(find.text('PILOTAGE'), findsOneWidget);
-    expect(find.text("VIE DE L'ÉGLISE"), findsOneWidget);
-    expect(find.text('ADMINISTRATION'), findsWidgets);
+    expect(find.text('NAVIGATION'), findsNothing);
+    expect(find.text('Administration'), findsNothing);
+    expect(find.text('Projection'), findsWidgets);
+    expect(find.text('Nouveau'), findsOneWidget);
+    expect(find.text('En ligne'), findsOneWidget);
+    expect(find.text('Prochain culte et agenda'), findsOneWidget);
+    expect(find.text('Comptabilité · mois en cours'), findsOneWidget);
+    expect(find.text('PILOTAGE'), findsNothing);
+    expect(find.text('Cultes et présences'), findsOneWidget);
+    expect(find.text('Départements et cellules'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Replier'), findsOneWidget);
     expect(find.text('Tableau de bord'), findsWidgets);
     expect(find.text('248'), findsWidgets);
-    expect(find.text('Rechercher, agir  Ctrl K'), findsOneWidget);
+    expect(find.text('Ctrl K'), findsOneWidget);
+    expect(find.textContaining('Base locale'), findsOneWidget);
+    expect(find.textContaining('Vue : Église mère'), findsOneWidget);
     expect(find.text('450 000 FCFA'), findsOneWidget);
     expect(find.text('180 000 FCFA'), findsOneWidget);
-    expect(find.text('270 000 FCFA'), findsOneWidget);
+    expect(find.text('270 000 FCFA'), findsWidgets);
     expect(find.text('dim. 21 déc. 09:00'), findsOneWidget);
-    expect(find.text('Synchronisé'), findsOneWidget);
+    expect(find.textContaining('dernière synchro 18:05'), findsOneWidget);
     expect(find.textContaining('Réservé au bureau'), findsNothing);
     expect(find.text('PRÊT'), findsNothing);
     expect(find.text('Lecture du registre'), findsNothing);
@@ -191,6 +231,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Marie Exemple'), findsOneWidget);
     expect(find.text('Lecture · Lot 2'), findsOneWidget);
+    if (File('test/goldens/bureau_membres_1440.png').existsSync()) {
+      await expectLater(
+        find.byType(BureauCoquille),
+        matchesGoldenFile('goldens/bureau_membres_1440.png'),
+      );
+    }
 
     await tester.tap(find.text('Comptabilité').first);
     await tester.pumpAndSettle();
@@ -201,9 +247,10 @@ void main() {
       );
     }
 
-    await tester.tap(find.text('Module projection'));
+    await tester.tap(find.text('Projection').first);
     await tester.pumpAndSettle();
-    expect(find.text('Lot 4'), findsOneWidget);
+    expect(find.text('Lot 4'), findsWidgets);
+    expect(find.text('Aperçu télévision'), findsOneWidget);
     if (File('test/goldens/bureau_projection_1440.png').existsSync()) {
       await expectLater(
         find.byType(BureauCoquille),
@@ -211,6 +258,29 @@ void main() {
       );
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bureau 1280 x 800, tableau de bord dense', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app('admin_eglise'));
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/logo-e-system-pro-transparent.png'),
+        tester.element(find.byType(BureauCoquille)),
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Tableau de bord'), findsWidgets);
+    expect(find.text('270 000 FCFA'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    if (File('test/goldens/bureau_lot1_1280.png').existsSync()) {
+      await expectLater(
+        find.byType(BureauCoquille),
+        matchesGoldenFile('goldens/bureau_lot1_1280.png'),
+      );
+    }
   });
 
   testWidgets('Ctrl K ouvre la recherche globale', (tester) async {
