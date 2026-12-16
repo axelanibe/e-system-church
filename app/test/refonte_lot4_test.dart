@@ -930,6 +930,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
+    expect(find.text('Dépenses par catégorie'), findsOneWidget);
     expect(find.text('Dépense Exemple'), findsOneWidget);
     expect(find.byTooltip('Nouvelle dépense'), findsNothing);
     expect(find.text('Nouvelle dépense'), findsOneWidget);
@@ -945,7 +946,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.text('Modèle de rapport'), findsNothing);
+    expect(find.text('Modèle de rapport'), findsOneWidget);
     expect(find.textContaining('Exercice'), findsWidgets);
     expect(find.text('Cadre de l’export'), findsNothing);
     for (
