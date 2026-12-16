@@ -2,13 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/qr_carte.dart';
+import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
+
+part 'bureau_lot2_ecrans.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -279,6 +285,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   bool _navRepliee = false;
   int _ongletTableau = 0;
   String _filtreModule = '';
+  String _statutFiltre = '';
+  int _ongletLot2 = 0;
   BureauDonnees _donnees = const BureauDonnees();
   bool _chargement = true;
   Timer? _horloge;
@@ -311,6 +319,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     _horloge?.cancel();
     super.dispose();
   }
+
+  void _maj(VoidCallback f) => setState(f);
 
   Future<void> _charger() async {
     setState(() => _chargement = true);
@@ -695,19 +705,19 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             'Membre',
             Icons.person_add_alt_1_rounded,
             BureauModule.membres,
-            'Lot 2',
+            'Gestion',
           ),
           (
             'Culte et présences',
             Icons.how_to_reg_rounded,
             BureauModule.cultes,
-            'Lot 2',
+            'Gestion',
           ),
           (
             'Visiteur',
             Icons.person_add_rounded,
             BureauModule.visiteurs,
-            'Lot 2',
+            'Gestion',
           ),
           (
             'Écriture',
@@ -719,7 +729,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             'Événement',
             Icons.calendar_month_rounded,
             BureauModule.evenements,
-            'Lot 2',
+            'Lot suivant',
           ),
           (
             'Document',
@@ -736,7 +746,19 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         ].where((a) => modules.contains(a.$3)).toList();
     return PopupMenuButton<BureauModule>(
       tooltip: 'Nouveau',
-      onSelected: _ouvrir,
+      onSelected: (module) {
+        if (_source2 != null &&
+            const {
+              BureauModule.membres,
+              BureauModule.cultes,
+              BureauModule.visiteurs,
+              BureauModule.departements,
+            }.contains(module)) {
+          _nouveauLot2(module);
+        } else {
+          _ouvrir(module);
+        }
+      },
       itemBuilder:
           (_) => [
             for (final a in actions)
@@ -1095,6 +1117,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }
+    if (_moduleLot2 && _source2 != null) return _pageLot2(etat, marge);
     return _pageModule(etat, _module, marge);
   }
 
@@ -1925,6 +1948,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         ),
       );
     }
+    final sansDetail = lignes.every((l) => l.detail.isEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1934,8 +1958,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              Expanded(flex: 5, child: _titreColonne(colonnes[0])),
-              Expanded(flex: 3, child: _titreColonne(colonnes[1])),
+              Expanded(
+                flex: sansDetail ? 6 : 5,
+                child: _titreColonne(colonnes[0]),
+              ),
+              if (!sansDetail)
+                Expanded(flex: 3, child: _titreColonne(colonnes[1])),
               Expanded(
                 flex: 3,
                 child: _titreColonne(colonnes[2], droite: true),
@@ -1954,6 +1982,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   i,
                   alerte || titresAlerte.contains(lignes[i].titre),
                   onLigne,
+                  sansDetail: sansDetail,
                 ),
           ),
         ),
@@ -1980,8 +2009,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     BureauLigne l,
     int index,
     bool alerte,
-    void Function(BureauLigne)? onLigne,
-  ) {
+    void Function(BureauLigne)? onLigne, {
+    bool sansDetail = false,
+  }) {
     final rangee = Container(
       height: 36,
       color: index.isOdd ? BureauCouleurs.fondDoux : Colors.white,
@@ -1993,7 +2023,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             const SizedBox(width: 8),
           ],
           Expanded(
-            flex: 5,
+            flex: sansDetail ? 6 : 5,
             child: Text(
               l.titre,
               maxLines: 1,
@@ -2005,18 +2035,19 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               ),
             ),
           ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              l.detail,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: BureauCouleurs.attenue,
+          if (!sansDetail)
+            Expanded(
+              flex: 3,
+              child: Text(
+                l.detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: BureauCouleurs.attenue,
+                ),
               ),
             ),
-          ),
           Expanded(
             flex: 3,
             child: Text(
@@ -2054,8 +2085,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     BureauModule.membres ||
     BureauModule.cultes ||
     BureauModule.visiteurs ||
-    BureauModule.departements ||
-    BureauModule.evenements => 'Lot 2',
+    BureauModule.departements => 'Gestion',
     BureauModule.comptabilite || BureauModule.rapports => 'Lot 3',
     _ => 'Lot suivant',
   };

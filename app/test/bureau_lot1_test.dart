@@ -251,7 +251,7 @@ void main() {
     await tester.tap(find.text('Membres').first);
     await tester.pumpAndSettle();
     expect(find.text('Marie Exemple'), findsOneWidget);
-    expect(find.text('Lecture · Lot 2'), findsOneWidget);
+    expect(find.text('Lecture · Gestion'), findsOneWidget);
     if (File('test/goldens/bureau_membres_1440.png').existsSync()) {
       await expectLater(
         find.byType(BureauCoquille),
