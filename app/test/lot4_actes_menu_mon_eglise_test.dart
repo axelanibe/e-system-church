@@ -1,11 +1,15 @@
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/models/abonnement.dart';
+import 'package:esystem_church/models/announcement.dart';
 import 'package:esystem_church/models/attestation.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/chaine_priere.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/fidele.dart';
+import 'package:esystem_church/models/finances.dart';
+import 'package:esystem_church/models/frequentation.dart';
+import 'package:esystem_church/models/identite.dart';
 import 'package:esystem_church/models/member.dart';
 import 'package:esystem_church/models/parametres.dart';
 import 'package:esystem_church/models/pastoral.dart';
@@ -18,6 +22,12 @@ import 'package:esystem_church/screens/mon_eglise_identite_screen.dart';
 import 'package:esystem_church/screens/member_form_screen.dart';
 import 'package:esystem_church/screens/mon_eglise_screen.dart';
 import 'package:esystem_church/screens/rendez_vous_admin_screen.dart';
+import 'package:esystem_church/screens/diffuser_annonce_dialog.dart';
+import 'package:esystem_church/screens/identite_institutionnelle_screen.dart';
+import 'package:esystem_church/screens/member_detail_screen.dart';
+import 'package:esystem_church/screens/pastoral_screen.dart';
+import 'package:esystem_church/screens/finances_screen.dart';
+import 'package:esystem_church/maquette/composants.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -61,6 +71,65 @@ const _annexe = Church(
 
 class _ApiLot4 extends FauxApiService {
   TransfertMembre? transfert;
+
+  @override
+  Future<Frequentation> getFrequentation(String memberId) async =>
+      const Frequentation(total: 0, presents: 0, items: []);
+
+  @override
+  Future<IdentiteInstitutionnelle> getIdentite() async =>
+      const IdentiteInstitutionnelle(
+        egliseId: 'mere-exemple',
+        egliseCode: 'ESC-0001',
+        egliseCodeFidele: 'ESC-F-EXEMPLE',
+        egliseNom: 'Ministère Exemple Complet',
+        statut: 'publié',
+        nomOfficiel: 'Ministère Exemple Complet',
+        ville: 'Cocody',
+        pays: 'Côte d’Ivoire',
+      );
+
+  @override
+  Future<Map<String, dynamic>> getMembreComplet(String memberId) async => {
+    'historique_statuts': [],
+    'bapteme': null,
+    'departements': [],
+    'cellules': [],
+    'enfants': [],
+    'parents': [],
+  };
+
+  @override
+  Future<List<AlerteRadar>> getRadarAbsences({int seuil = 3}) async => const [];
+
+  @override
+  Future<List<ParcoursNouveau>> getParcoursNouveaux({String? etape}) async =>
+      const [];
+
+  @override
+  Future<List<VisitePastorale>> getVisitesPastorales({
+    String? statut,
+    String? type,
+  }) async => const [];
+
+  @override
+  Future<List<Announcement>> getAnnonces() async => const [];
+
+  @override
+  Future<List<Depense>> getDepenses({String? statut}) async => const [];
+
+  @override
+  Future<SuiviMensuel> getSuiviMensuel({
+    required int annee,
+    required int mois,
+  }) async => SuiviMensuel(
+    annee: annee,
+    mois: mois,
+    parCategories: const [],
+    parPostes: const [],
+    totalPrevuFcfa: 0,
+    totalReelFcfa: 0,
+  );
 
   @override
   Future<RattachementsResult> getRattachements() async =>
@@ -281,6 +350,9 @@ class _EtatLot4 extends AppState {
   bool get canManageFinances => isAdmin;
 
   @override
+  bool get canReadFinances => isAdmin;
+
+  @override
   String get roleLabel => isMembre ? 'Membre' : 'Admin d’église';
 
   @override
@@ -421,14 +493,14 @@ void main() {
     expect(find.text('Mon église'), findsOneWidget);
     expect(find.text('Retour'), findsOneWidget);
     expect(find.text('Temple Exemple'), findsNWidgets(2));
-    expect(find.text('Cocody · ESC-0001'), findsOneWidget);
+    expect(find.text('Cocody'), findsWidgets);
+    expect(find.text('ESC-0001'), findsNothing);
     for (final libelle in [
       'Nom complet',
       'Nom du temple',
       'Commune ou ville',
       'Pays',
       'Devise',
-      'Code',
       'Matricule',
       'EX-001',
       'Demander un transfert',
@@ -482,8 +554,8 @@ void main() {
     expect(find.text('Mon église'), findsOneWidget);
     expect(find.text('Présentation'), findsNothing);
     expect(find.text('Identité'), findsNothing);
-    expect(find.text('ESC-0001'), findsWidgets);
-    expect(find.text('ESC-F-EXEMPLE'), findsWidgets);
+    expect(find.text('ESC-0001'), findsNothing);
+    expect(find.text('ESC-F-EXEMPLE'), findsNothing);
     for (final titre in [
       'Horaires',
       'Contacts',
@@ -523,6 +595,96 @@ void main() {
       find.byType(MonEgliseScreen),
       matchesGoldenFile('goldens/lot4_mon_eglise_390.png'),
     );
+    const membreExemple = Member(
+      id: 'm1',
+      matricule: 'EX-001',
+      fullName: 'Awa Exemple Long Nom Entier',
+      phone: '0700000000',
+      email: 'awa.exemple.long.courriel@example.ci',
+      birthDate: '1990-01-01',
+      fonction: 'Pasteur Principal',
+      status: 'actif',
+    );
+    await _pomper(tester, const MemberDetailScreen(member: membreExemple));
+    expect(find.text('Code QR'), findsOneWidget);
+    expect(find.text('Modifier'), findsOneWidget);
+    await expectLater(
+      find.byType(MemberDetailScreen),
+      matchesGoldenFile('goldens/correction_fiche_membre_390.png'),
+    );
+    await _pomper(tester, const MemberFormScreen(member: membreExemple));
+    expect(find.text('EX-001'), findsOneWidget);
+    expect(find.text('Courriel'), findsOneWidget);
+    await expectLater(
+      find.byType(MemberFormScreen),
+      matchesGoldenFile('goldens/correction_modifier_membre_390.png'),
+    );
+    await _pomper(tester, const PastoralScreen());
+    expect(find.text('Nouvelle visite'), findsOneWidget);
+    await expectLater(
+      find.byType(PastoralScreen),
+      matchesGoldenFile('goldens/correction_radar_390.png'),
+    );
+    await _pomper(tester, const PublierScreen());
+    expect(find.text('Publier'), findsWidgets);
+    expect(find.textContaining('Publication immédiate'), findsNothing);
+    await expectLater(
+      find.byType(PublierScreen),
+      matchesGoldenFile('goldens/correction_publier_390.png'),
+    );
+    await _pomper(tester, const IdentiteInstitutionnelleScreen());
+    expect(find.text('Enregistrer'), findsOneWidget);
+    await expectLater(
+      find.byType(IdentiteInstitutionnelleScreen),
+      matchesGoldenFile('goldens/correction_identite_390.png'),
+    );
+    await _pomper(
+      tester,
+      Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: MaquettePilule(
+            onglets: const [
+              MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+              MaquetteOnglet(icone: 'users', libelle: 'Membres'),
+              MaquetteOnglet(
+                icone: 'calendar-pilule',
+                libelle: 'Cultes',
+                badge: 120,
+              ),
+              MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
+              MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+            ],
+            indexActif: 2,
+            onTap: (_) {},
+            avatarNom: 'Pasteur Exemple',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('99+'), findsOneWidget);
+    await expectLater(
+      find.byType(MaquettePilule),
+      matchesGoldenFile('goldens/correction_pilule_cultes_390.png'),
+    );
+    await _pomper(tester, const FinancesScreen(sectionInitiale: 2));
+    expect(find.text('Budget'), findsNothing);
+    expect(find.text('Suivi par poste'), findsNothing);
+    expect(find.text('Exports'), findsNothing);
+    await expectLater(
+      find.byType(FinancesScreen),
+      matchesGoldenFile('goldens/correction_finances_depenses_390.png'),
+    );
+    await tester.tap(find.text('Rapports').first);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('États financiers'), findsNothing);
+    expect(find.text('Bilan'), findsNothing);
+    expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
+    await expectLater(
+      find.byType(FinancesScreen),
+      matchesGoldenFile('goldens/correction_finances_rapports_390.png'),
+    );
+    await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });
 }

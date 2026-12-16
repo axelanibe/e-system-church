@@ -172,7 +172,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Modale Diffuser une annonce sous le thème admin', (
+    testWidgets('Publier maquette sous le thème admin', (
       tester,
     ) async {
       // La modale hérite du thème de l'appelant (tableau de bord
@@ -196,7 +196,7 @@ void main() {
       await tester.tap(find.text('Ouvrir'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('Diffuser une annonce'), findsOneWidget);
+      expect(find.text('Publier'), findsWidgets);
       expect(find.text('Annonces récentes'), findsOneWidget);
       _expectThemeAdmin(tester);
       expect(tester.takeException(), isNull);

@@ -943,23 +943,9 @@ void main() {
     expect(find.text('Dépense Exemple'), findsOneWidget);
     expect(find.byTooltip('Nouvelle dépense'), findsOneWidget);
     expect(find.byTooltip('Plus d’actions'), findsNWidgets(2));
-    await tester.scrollUntilVisible(
-      find.text('Budget'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    await tester.scrollUntilVisible(
-      find.text('Suivi par poste'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    expect(find.text('Suivi par poste'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('Budgets des départements'),
-      300,
-      scrollable: _scrollVertical.first,
-    );
-    expect(find.text('Département Exemple'), findsWidgets);
+    expect(find.text('Budget'), findsNothing);
+    expect(find.text('Suivi par poste'), findsNothing);
+    expect(find.text('Exports'), findsNothing);
     _controle(tester);
 
     await tester.ensureVisible(find.text('Rapports').first);
@@ -989,19 +975,10 @@ void main() {
     }
     expect(find.text('Registres SYCEBNL'), findsOneWidget);
     expect(find.text('Générer mes états financiers'), findsNothing);
-    for (var i = 0; i < 8 && find.text('Bilan').evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    for (
-      var i = 0;
-      i < 8 && find.text('Compte de résultat').evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    expect(find.text('Compte de résultat'), findsWidgets);
+    expect(find.text('États financiers'), findsNothing);
+    expect(find.text('Bilan'), findsNothing);
+    expect(find.text('Compte de résultat'), findsNothing);
+    expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
     _controle(tester);
   });
 

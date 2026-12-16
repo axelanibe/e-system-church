@@ -207,13 +207,15 @@ void main() {
       hauteur: 3600,
     );
     for (final porte in [
-      'Rapport financier',
       'Promesses de don',
       'Dons en nature',
       'Alertes du réseau',
+      'États financiers',
+      'Bilan',
     ]) {
-      expect(find.text(porte), findsOneWidget, reason: porte);
+      expect(find.text(porte), findsNothing, reason: porte);
     }
+    expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

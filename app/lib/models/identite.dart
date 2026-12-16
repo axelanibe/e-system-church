@@ -77,85 +77,97 @@ class IdentiteInstitutionnelle {
     this.emailLocal,
   });
 
-  factory IdentiteInstitutionnelle.fromJson(Map<String, dynamic> json) =>
-      IdentiteInstitutionnelle(
-        egliseId: json['eglise_id'] as String,
-        egliseCode: json['eglise_code'] as String,
-        egliseCodeFidele: json['eglise_code_fidele'] as String?,
-        egliseNom: json['eglise_nom'] as String,
-        estAnnexe: json['est_annexe'] as bool? ?? false,
-        mere: json['mere'] == null
-            ? null
-            : EgliseMereIdentite.fromJson(
-                json['mere'] as Map<String, dynamic>),
-        heritee: json['heritee'] as bool? ?? false,
-        statut: json['statut'] as String?,
-        statutMere: json['statut_mere'] as String?,
-        nomOfficiel: json['nom_officiel'] as String?,
-        sigle: json['sigle'] as String?,
-        slogan: json['slogan'] as String?,
-        logoUrl: json['logo_url'] as String?,
-        couleurPrincipale: json['couleur_principale'] as String?,
-        couleurs: (json['couleurs'] as Map?)?.cast<String, dynamic>(),
-        adresse: json['adresse'] as String?,
-        ville: json['ville'] as String?,
-        pays: json['pays'] as String?,
-        telephone: json['telephone'] as String?,
-        email: json['email'] as String?,
-        siteWeb: json['site_web'] as String?,
-        devise: json['devise'] as String?,
-        fuseauHoraire: json['fuseau_horaire'] as String?,
-        numeroEnregistrement: json['numero_enregistrement'] as String?,
-        ncc: json['ncc'] as String?,
-        infosLegales:
-            (json['infos_legales'] as Map?)?.cast<String, dynamic>(),
-        parametresDocuments:
-            (json['parametres_documents'] as Map?)?.cast<String, dynamic>(),
-        description: json['description'] as String?,
-        horairesCultes: json['horaires_cultes'] as List<dynamic>?,
-        adresseLocale: json['adresse_locale'] as String?,
-        villeLocale: json['ville_locale'] as String?,
-        telephoneLocal: json['telephone_local'] as String?,
-        emailLocal: json['email_local'] as String?,
-      );
+  factory IdentiteInstitutionnelle.fromJson(Map<String, dynamic> json) {
+    String texte(Object? valeur) => valeur?.toString() ?? '';
+    String? texteOuNull(Object? valeur) {
+      final propre = valeur?.toString().trim() ?? '';
+      return propre.isEmpty ? null : propre;
+    }
+
+    Map<String, dynamic>? objet(Object? valeur) {
+      if (valeur is Map) {
+        return valeur.map((cle, item) => MapEntry(cle.toString(), item));
+      }
+      return null;
+    }
+
+    final mereJson = objet(json['mere']);
+    return IdentiteInstitutionnelle(
+      egliseId: texte(json['eglise_id']),
+      egliseCode: texte(json['eglise_code']),
+      egliseCodeFidele: texteOuNull(json['eglise_code_fidele']),
+      egliseNom: texte(json['eglise_nom']),
+      estAnnexe: json['est_annexe'] == true,
+      mere: mereJson == null ? null : EgliseMereIdentite.fromJson(mereJson),
+      heritee: json['heritee'] == true,
+      statut: texteOuNull(json['statut']),
+      statutMere: texteOuNull(json['statut_mere']),
+      nomOfficiel: texteOuNull(json['nom_officiel']),
+      sigle: texteOuNull(json['sigle']),
+      slogan: texteOuNull(json['slogan']),
+      logoUrl: texteOuNull(json['logo_url']),
+      couleurPrincipale: texteOuNull(json['couleur_principale']),
+      couleurs: objet(json['couleurs']),
+      adresse: texteOuNull(json['adresse']),
+      ville: texteOuNull(json['ville']),
+      pays: texteOuNull(json['pays']),
+      telephone: texteOuNull(json['telephone']),
+      email: texteOuNull(json['email']),
+      siteWeb: texteOuNull(json['site_web']),
+      devise: texteOuNull(json['devise']),
+      fuseauHoraire: texteOuNull(json['fuseau_horaire']),
+      numeroEnregistrement: texteOuNull(json['numero_enregistrement']),
+      ncc: texteOuNull(json['ncc']),
+      infosLegales: objet(json['infos_legales']),
+      parametresDocuments: objet(json['parametres_documents']),
+      description: texteOuNull(json['description']),
+      horairesCultes: json['horaires_cultes'] is List
+          ? List<dynamic>.from(json['horaires_cultes'] as List)
+          : null,
+      adresseLocale: texteOuNull(json['adresse_locale']),
+      villeLocale: texteOuNull(json['ville_locale']),
+      telephoneLocal: texteOuNull(json['telephone_local']),
+      emailLocal: texteOuNull(json['email_local']),
+    );
+  }
 
   /// Sérialisation (clés du contrat) : sert au faux service des tests,
   /// qui applique un PATCH en fusionnant les champs modifiés.
   Map<String, dynamic> toJson() => {
-        'eglise_id': egliseId,
-        'eglise_code': egliseCode,
-        'eglise_code_fidele': egliseCodeFidele,
-        'eglise_nom': egliseNom,
-        'est_annexe': estAnnexe,
-        'mere': mere?.toJson(),
-        'heritee': heritee,
-        'statut': statut,
-        'statut_mere': statutMere,
-        'nom_officiel': nomOfficiel,
-        'sigle': sigle,
-        'slogan': slogan,
-        'logo_url': logoUrl,
-        'couleur_principale': couleurPrincipale,
-        'couleurs': couleurs,
-        'adresse': adresse,
-        'ville': ville,
-        'pays': pays,
-        'telephone': telephone,
-        'email': email,
-        'site_web': siteWeb,
-        'devise': devise,
-        'fuseau_horaire': fuseauHoraire,
-        'numero_enregistrement': numeroEnregistrement,
-        'ncc': ncc,
-        'infos_legales': infosLegales,
-        'parametres_documents': parametresDocuments,
-        'description': description,
-        'horaires_cultes': horairesCultes,
-        'adresse_locale': adresseLocale,
-        'ville_locale': villeLocale,
-        'telephone_local': telephoneLocal,
-        'email_local': emailLocal,
-      };
+    'eglise_id': egliseId,
+    'eglise_code': egliseCode,
+    'eglise_code_fidele': egliseCodeFidele,
+    'eglise_nom': egliseNom,
+    'est_annexe': estAnnexe,
+    'mere': mere?.toJson(),
+    'heritee': heritee,
+    'statut': statut,
+    'statut_mere': statutMere,
+    'nom_officiel': nomOfficiel,
+    'sigle': sigle,
+    'slogan': slogan,
+    'logo_url': logoUrl,
+    'couleur_principale': couleurPrincipale,
+    'couleurs': couleurs,
+    'adresse': adresse,
+    'ville': ville,
+    'pays': pays,
+    'telephone': telephone,
+    'email': email,
+    'site_web': siteWeb,
+    'devise': devise,
+    'fuseau_horaire': fuseauHoraire,
+    'numero_enregistrement': numeroEnregistrement,
+    'ncc': ncc,
+    'infos_legales': infosLegales,
+    'parametres_documents': parametresDocuments,
+    'description': description,
+    'horaires_cultes': horairesCultes,
+    'adresse_locale': adresseLocale,
+    'ville_locale': villeLocale,
+    'telephone_local': telephoneLocal,
+    'email_local': emailLocal,
+  };
 }
 
 /// Église mère d'une annexe (`mere` dans `GET /identite`) : identifiants
@@ -173,9 +185,9 @@ class EgliseMereIdentite {
 
   factory EgliseMereIdentite.fromJson(Map<String, dynamic> json) =>
       EgliseMereIdentite(
-        id: json['id'] as String,
-        code: json['code'] as String,
-        nom: json['nom'] as String,
+        id: json['id']?.toString() ?? '',
+        code: json['code']?.toString() ?? '',
+        nom: json['nom']?.toString() ?? '',
       );
 
   Map<String, dynamic> toJson() => {'id': id, 'code': code, 'nom': nom};

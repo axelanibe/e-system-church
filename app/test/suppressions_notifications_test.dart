@@ -266,27 +266,18 @@ void main() {
       _Etat(api),
       hauteur: 2400,
     );
-    await tester.scrollUntilVisible(
-      find.text('Rapport financier'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('Voir les outils'), findsNothing);
     for (final absent in [
       'Transparence financière',
       'Finances des annexes',
       'Attestations annuelles',
+      'Promesses de don',
+      'Dons en nature',
+      'États financiers',
     ]) {
       expect(find.text(absent), findsNothing, reason: absent);
     }
-    await tester.scrollUntilVisible(
-      find.text('Promesses de don'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Promesses de don'), findsOneWidget);
-    expect(find.text('Dons en nature'), findsOneWidget);
-    expect(find.text('Rapport financier'), findsWidgets);
+    expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

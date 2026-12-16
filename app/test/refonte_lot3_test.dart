@@ -602,8 +602,8 @@ void main() {
     final api = await _connecter(tester);
     await _pomper(tester, MemberDetailScreen(member: api.membres.first), api);
 
-    expect(find.text('Membre'), findsOneWidget);
-    expect(find.text('Modifier'), findsNothing);
+    expect(find.text('Code QR'), findsOneWidget);
+    expect(find.text('Modifier'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Départements'),
       200,
@@ -630,24 +630,6 @@ void main() {
     expect(find.text('Prière et intercession'), findsOneWidget);
     _controle(tester);
 
-    await tester.scrollUntilVisible(
-      find.text('Membre'),
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.ensureVisible(find.text('Membre'));
-    await tester.pump();
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Membre'),
-        matching: find.byType(LigneMaquette),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Carte du membre'), findsOneWidget);
-    expect(find.text('Retour'), findsOneWidget);
-    _controle(tester);
   });
 
   testWidgets('annexe 390 px, même structure, Menu sans Départements', (

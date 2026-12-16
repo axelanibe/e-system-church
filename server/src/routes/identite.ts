@@ -22,7 +22,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  *                   transition (`churches` en lecture seule transitoire).
  */
 
-const READ_ROLES = ["admin_eglise", "tresorier", "responsable_culte"];
+const READ_ROLES = ["admin_eglise", "tresorier", "responsable_culte", "super_admin"];
 
 const identiteSchema = z.object({
   nom_officiel: z.string().min(2).max(200).optional(),

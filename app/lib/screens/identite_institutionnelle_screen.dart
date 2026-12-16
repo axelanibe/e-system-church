@@ -1,14 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_admin.dart';
+import '../config/icones_lucide.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/flux_logo.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Identité institutionnelle (phase 2, `GET` / `PATCH /identite`) :
@@ -61,11 +61,7 @@ class _IdentiteInstitutionnelleScreenState
     ),
     ('devise', 'Devise', 'Ex. FCFA'),
     ('fuseau_horaire', 'Fuseau horaire', 'Ex. Africa/Abidjan'),
-    (
-      'description',
-      'Description',
-      'Ce que les visiteurs doivent savoir.',
-    ),
+    ('description', 'Description', 'Ce que les visiteurs doivent savoir.'),
   ];
 
   @override
@@ -85,6 +81,7 @@ class _IdentiteInstitutionnelleScreenState
   void _charger() {
     _future = context.read<AppState>().api.getIdentite().then((identite) {
       _remplir(identite);
+      if (mounted) setState(() {});
       return identite;
     });
   }
@@ -97,11 +94,13 @@ class _IdentiteInstitutionnelleScreenState
     }
     _controleurs.clear();
     for (final (cle, _, _) in _champs) {
-      _controleurs[cle] =
-          TextEditingController(text: _valeur(identite, cle) ?? '');
+      _controleurs[cle] = TextEditingController(
+        text: _valeur(identite, cle) ?? '',
+      );
     }
-    _controleurs['couleur_principale'] =
-        TextEditingController(text: identite.couleurPrincipale ?? '');
+    _controleurs['couleur_principale'] = TextEditingController(
+      text: identite.couleurPrincipale ?? '',
+    );
   }
 
   static String? _valeur(IdentiteInstitutionnelle identite, String cle) {
@@ -215,51 +214,66 @@ class _IdentiteInstitutionnelleScreenState
     showSuccess(context, 'Code copié : $code');
   }
 
-  /// Champ en lecture seule (maquette, vue Identité) : libellé, valeur
-  /// en mono gras violet, petite icône Copier Lucide pour le code fidèle.
-  Widget _champLectureSeule(String label, String valeur,
-      {VoidCallback? onCopier}) {
+  static Color? _couleurHex(String? hex) {
+    final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex ?? '');
+    if (m == null) return null;
+    return Color(int.parse('FF${m.group(1)}', radix: 16));
+  }
+
+  Widget _champ(
+    String cle,
+    String label,
+    bool modifiable, {
+    int maxLines = 1,
+    TextInputType? clavier,
+  }) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            if (onCopier != null)
-              Tooltip(
-                message: 'Copier le code fidèle',
-                child: GestureDetector(
-                  onTap: onCopier,
-                  child: const IconeAdmin(
-                    nom: 'copie',
-                    couleur: PaletteAdmin.violet,
-                    taille: 14,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Container(
-          width: double.infinity,
-          padding:
-              const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          decoration: BoxDecoration(
-            border: Border.all(color: PaletteAdmin.bordure),
-            borderRadius: BorderRadius.circular(12),
+        Text(
+          label,
+          softWrap: true,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: PaletteEsc.texteSecondaire,
           ),
-          child: Text(
-            valeur,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: PaletteAdmin.violet,
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          key: Key('champ_$cle'),
+          controller: _controleurs[cle],
+          enabled: modifiable,
+          maxLines: maxLines,
+          keyboardType: clavier,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 16,
+            color: PaletteEsc.texte,
+          ),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: PaletteEsc.blanc,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 13,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.ligne),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: PaletteEsc.bleu, width: 1.5),
             ),
           ),
         ),
@@ -267,278 +281,284 @@ class _IdentiteInstitutionnelleScreenState
     );
   }
 
-  static Color? _couleurHex(String? hex) {
-    final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex ?? '');
-    if (m == null) return null;
-    return Color(int.parse('FF${m.group(1)}', radix: 16));
-  }
-
-  Widget _champ(String cle, String label, bool modifiable,
-      {int maxLines = 1, TextInputType? clavier, String? aide}) {
-    return TextField(
-      key: Key('champ_$cle'),
-      controller: _controleurs[cle],
-      enabled: modifiable,
-      maxLines: maxLines,
-      keyboardType: clavier,
-      style: const TextStyle(fontSize: 16),
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: aide,
-        helperMaxLines: 2,
-        border: const OutlineInputBorder(),
-        contentPadding:
-            const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+  @override
+  Widget build(BuildContext context) {
+    final modifiable = _identite != null && _modifiable;
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        appBar: widget.sansAppBar
+            ? null
+            : const AppBarMaquette(
+                automaticallyImplyLeading: false,
+                leadingWidth: 84,
+                leading: RetourMotMaquette(),
+                title: Text('Identité institutionnelle'),
+              ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: modifiable
+            ? Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).padding.bottom,
+                ),
+                child: BoutonFlottantMaquette(
+                  tooltip: _enregistrement ? 'Enregistrement…' : 'Enregistrer',
+                  icone: 'check',
+                  onPressed: _enregistrement ? null : _enregistrer,
+                ),
+              )
+            : null,
+        body: FutureBuilder<IdentiteInstitutionnelle>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: PaletteEsc.bleu),
+              );
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Identité non chargée.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () => setState(_charger),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(200, 52),
+                          backgroundColor: PaletteEsc.bleu,
+                          foregroundColor: PaletteEsc.blanc,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Réessayer',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            final identite = snapshot.data!;
+            final peutModifier = _modifiable;
+            final couleur =
+                _couleurHex(identite.couleurPrincipale) ?? PaletteEsc.bleu;
+            final nom = (identite.nomOfficiel ?? identite.egliseNom).trim();
+            final initiale = nom.isEmpty ? 'E' : nom[0].toUpperCase();
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              children: [
+                const Text(
+                  'Statut',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SegmentsMaquette(
+                  libelles: const ['Brouillon', 'Publié'],
+                  index: _statut == 'publié' ? 1 : 0,
+                  onChanged: peutModifier
+                      ? (index) => setState(
+                          () => _statut = index == 1 ? 'publié' : 'brouillon',
+                        )
+                      : (_) {},
+                ),
+                const SizedBox(height: 16),
+                _section('Informations', [
+                  for (final (cle, label, _) in _champs)
+                    _champ(
+                      cle,
+                      label,
+                      peutModifier,
+                      maxLines: cle == 'description' ? 3 : 1,
+                      clavier: cle == 'email'
+                          ? TextInputType.emailAddress
+                          : cle == 'telephone'
+                          ? TextInputType.phone
+                          : cle == 'site_web'
+                          ? TextInputType.url
+                          : null,
+                    ),
+                ]),
+                const SizedBox(height: 16),
+                _section('Logo', [
+                  Row(
+                    children: [
+                      if (identite.logoUrl != null &&
+                          identite.logoUrl!.isNotEmpty)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(
+                            identite.logoUrl!,
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                _avatarInitiale(initiale),
+                          ),
+                        )
+                      else
+                        _avatarInitiale(initiale),
+                      const SizedBox(width: 12),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: couleur,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: PaletteEsc.ligne),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          identite.couleurPrincipale ?? '',
+                          softWrap: true,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  _champ(
+                    'couleur_principale',
+                    'Couleur principale',
+                    peutModifier,
+                  ),
+                  if (peutModifier)
+                    OutlinedButton.icon(
+                      onPressed: _changerLogo,
+                      icon: const Icon(Icons.image_outlined),
+                      label: const Text('Changer le logo'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        foregroundColor: PaletteEsc.bleu,
+                        side: const BorderSide(color: PaletteEsc.ligne),
+                        backgroundColor: PaletteEsc.blanc,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 16),
+                const Text(
+                  'Codes',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListeMaquette(
+                  bas: 0,
+                  enfants: [
+                    if (identite.egliseCode.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'key',
+                        titre: 'Code',
+                        sousTitre: identite.egliseCode,
+                        separateur:
+                            (identite.egliseCodeFidele ?? '').isNotEmpty,
+                        fin: const IconeLucide(
+                          nom: 'copy',
+                          taille: 20,
+                          couleur: PaletteEsc.bleu,
+                        ),
+                        onTap: () => _copierCode(identite.egliseCode),
+                      ),
+                    if ((identite.egliseCodeFidele ?? '').isNotEmpty)
+                      LigneMaquette(
+                        icone: 'qr-code',
+                        titre: 'Code fidèle',
+                        sousTitre: identite.egliseCodeFidele,
+                        separateur: false,
+                        fin: const IconeLucide(
+                          nom: 'copy',
+                          taille: 20,
+                          couleur: PaletteEsc.bleu,
+                        ),
+                        onTap: () => _copierCode(identite.egliseCodeFidele!),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
-    return Theme(
-      data: AppTheme.themeAdmin(Theme.of(context)),
-      child: Scaffold(
-      appBar: widget.sansAppBar ? null : const AppBarMaquette(title: Text('Identité institutionnelle')),
-      body: FutureBuilder<IdentiteInstitutionnelle>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Impossible de charger l’identité.',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => setState(_charger),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(200, 48),
-                    ),
-                    child: const Text('Réessayer',
-                        style: TextStyle(fontSize: 16)),
-                  ),
-                ],
-              ),
-            );
-          }
-          final identite = snapshot.data!;
-          final modifiable = _modifiable;
-          final couleur =
-              _couleurHex(identite.couleurPrincipale) ?? PaletteAdmin.or;
-          final nom = (identite.nomOfficiel ?? identite.egliseNom).trim();
-          final initiale = nom.isEmpty ? 'E' : nom[0].toUpperCase();
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...[
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Statut de diffusion',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(
-                          value: 'brouillon', label: Text('Brouillon')),
-                      ButtonSegment(value: 'publié', label: Text('Publié')),
-                    ],
-                    selected: {_statut},
-                    onSelectionChanged: modifiable
-                        ? (selection) =>
-                            setState(() => _statut = selection.first)
-                        : null,
-                    style: ButtonStyle(
-                      minimumSize: WidgetStateProperty.all(
-                          const Size(double.infinity, 48)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Seule l’identité publiée est diffusée aux branches.',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                  if (!identite.heritee && _statut == 'brouillon') ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Non publiée : vos branches voient encore leurs '
-                      'valeurs actuelles.',
-                      style: TextStyle(fontSize: 16),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 16),
-                _section(
-                  'Informations de l’église',
-                  [
-                    for (final (cle, label, aide) in _champs)
-                      _champ(
-                        cle,
-                        label,
-                        modifiable,
-                        aide: aide,
-                        maxLines: cle == 'description' ? 3 : 1,
-                        clavier: cle == 'email'
-                            ? TextInputType.emailAddress
-                            : cle == 'telephone'
-                                ? TextInputType.phone
-                                : cle == 'site_web'
-                                    ? TextInputType.url
-                                    : null,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _section(
-                  'Logo et identité visuelle',
-                  [
-                    Row(
-                      children: [
-                        if (identite.logoUrl != null &&
-                            identite.logoUrl!.isNotEmpty)
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(36),
-                            child: Image.network(
-                              identite.logoUrl!,
-                              width: 72,
-                              height: 72,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  _avatarInitiale(initiale),
-                            ),
-                          )
-                        else
-                          _avatarInitiale(initiale),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: couleur,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                      color: PaletteAdmin.bordure),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  identite.couleurPrincipale ??
-                                      'Couleur non définie',
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    // Code fidèle réel du serveur, jamais dérivé.
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _champLectureSeule(
-                              'Code Église', identite.egliseCode),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _champLectureSeule(
-                            'Code fidèle',
-                            identite.egliseCodeFidele ?? '',
-                            onCopier: identite.egliseCodeFidele == null
-                                ? null
-                                : () => _copierCode(
-                                    identite.egliseCodeFidele!),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _champ('couleur_principale', 'Couleur principale',
-                        modifiable,
-                        aide: 'Code hexadécimal, ex. #2A0059.'),
-                    if (modifiable) ...[
-                      const SizedBox(height: 12),
-                      FilledButton.tonalIcon(
-                        onPressed: _changerLogo,
-                        icon: const Icon(Icons.image_outlined),
-                        label: const Text(
-                          'Changer le logo (PNG/JPG, max 25 Mo)',
-                          style: TextStyle(fontSize: 16),
-                        ),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 48),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (modifiable) ...[
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _enregistrement ? null : _enregistrer,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                    ),
-                    child: Text(
-                      _enregistrement ? 'Enregistrement…' : 'Enregistrer',
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-              ],
-            ),
-          );
-        },
-      ),
-    ));
-  }
-
   Widget _avatarInitiale(String initiale) => CircleAvatar(
-        radius: 36,
-        backgroundColor: PaletteAdmin.violet,
-        child: Text(
-          initiale,
-          style: const TextStyle(fontSize: 28, color: Colors.white),
-        ),
-      );
+    radius: 36,
+    backgroundColor: PaletteEsc.bleu,
+    child: Text(
+      initiale,
+      style: const TextStyle(fontSize: 28, color: Colors.white),
+    ),
+  );
 
   Widget _section(String titre, List<Widget> enfants) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              titre,
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            titre,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: PaletteEsc.texte,
             ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < enfants.length; i++) ...[
-              enfants[i],
-              if (i < enfants.length - 1) const SizedBox(height: 12),
-            ],
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < enfants.length; i++) ...[
+            enfants[i],
+            if (i < enfants.length - 1) const SizedBox(height: 12),
           ],
-        ),
+        ],
       ),
     );
   }

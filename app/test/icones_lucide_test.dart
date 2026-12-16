@@ -44,7 +44,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('les 121 noms Lucide sont définis, Finances compris', (_) async {
+    testWidgets('les 122 noms Lucide sont définis, Finances compris', (_) async {
       expect(IconesLucide.parNom.keys.toSet(), {
         // Statiques (data-lucide de la maquette).
         'menu',
@@ -111,6 +111,7 @@ void main() {
         'download',
         'image',
         'calendar',
+        'calendar-pilule',
         'map-pin',
         'route',
         'calendar-heart',

@@ -332,8 +332,9 @@ void main() {
       // Fond blanc, aucun gris lourd.
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
       expect(scaffold.backgroundColor, PaletteEsc.surface);
-      // Correction par le nom touché, aucun bouton Modifier.
-      expect(find.text('Modifier'), findsNothing);
+      // QR et modification présents même écran, ordre Axel.
+      expect(find.text('Code QR'), findsOneWidget);
+      expect(find.text('Modifier'), findsOneWidget);
       expect(tester.getSize(find.text('Mel Emmanuel')).height, greaterThan(0));
       expect(find.byType(BoutonPrincipalBas), findsNothing);
       expect(tester.takeException(), isNull);

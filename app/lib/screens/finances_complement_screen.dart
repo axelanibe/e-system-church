@@ -11,7 +11,6 @@ import '../models/membres_complement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
-import '../utils/plan_comptable_excel.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/finances_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
@@ -430,24 +429,16 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
 class _DonneesDepenses {
   final List<Depense> depenses;
   final List<PosteBudgetaire> postes;
-  final List<Budget> budgets;
   final List<CategorieDepense> categories;
   final List<Departement> departements;
   final SuiviMensuel suivi;
-  final List<BudgetMensuel> budgetsMensuels;
-  final List<BudgetDepartement> budgetsDepartements;
-  final SuiviDepartements suiviDepartements;
 
   const _DonneesDepenses({
     required this.depenses,
     required this.postes,
-    required this.budgets,
     required this.categories,
     required this.departements,
     required this.suivi,
-    required this.budgetsMensuels,
-    required this.budgetsDepartements,
-    required this.suiviDepartements,
   });
 }
 
@@ -478,8 +469,8 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
   String _requete = '';
   String? _statutFilter;
   int _affichees = _page;
-  int _anneeSuivi = DateTime.now().year;
-  int _moisSuivi = DateTime.now().month;
+  final int _anneeSuivi = DateTime.now().year;
+  final int _moisSuivi = DateTime.now().month;
   late Future<_DonneesDepenses> _future;
   _DonneesDepenses? _dernieres;
 
@@ -585,27 +576,31 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
 
   Future<_DonneesDepenses> _charger() async {
     final api = context.read<AppState>().api;
+    SuiviMensuel suivi;
+    try {
+      suivi = await api.getSuiviMensuel(annee: _anneeSuivi, mois: _moisSuivi);
+    } catch (_) {
+      suivi = SuiviMensuel(
+        annee: _anneeSuivi,
+        mois: _moisSuivi,
+        parCategories: const [],
+        parPostes: const [],
+        totalPrevuFcfa: 0,
+        totalReelFcfa: 0,
+      );
+    }
     final results = await Future.wait<dynamic>([
       api.getDepenses(statut: _statutFilter),
-      api.getPostesBudgetaires(),
-      api.getBudgets(),
+      _ouVide(api.getPostesBudgetaires()),
       _ouVide(api.getCategoriesDepenses()),
       _ouVide(api.getDepartements()),
-      api.getSuiviMensuel(annee: _anneeSuivi, mois: _moisSuivi),
-      api.getBudgetsMensuels(annee: _anneeSuivi, mois: _moisSuivi),
-      api.getBudgetsDepartements(annee: _anneeSuivi, mois: _moisSuivi),
-      api.getSuiviDepartements(annee: _anneeSuivi, mois: _moisSuivi),
     ]);
     final donnees = _DonneesDepenses(
       depenses: results[0] as List<Depense>,
       postes: results[1] as List<PosteBudgetaire>,
-      budgets: results[2] as List<Budget>,
-      categories: results[3] as List<CategorieDepense>,
-      departements: results[4] as List<Departement>,
-      suivi: results[5] as SuiviMensuel,
-      budgetsMensuels: results[6] as List<BudgetMensuel>,
-      budgetsDepartements: results[7] as List<BudgetDepartement>,
-      suiviDepartements: results[8] as SuiviDepartements,
+      categories: results[2] as List<CategorieDepense>,
+      departements: results[3] as List<Departement>,
+      suivi: suivi,
     );
     _dernieres = donnees;
     return donnees;
@@ -673,50 +668,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
             estRecurrente: categorie == 'depense' && estRecurrente,
           );
           if (mounted) showSuccess(context, 'Poste budgétaire créé.');
-          _refresh();
-        } catch (e) {
-          if (mounted) showApiError(context, e);
-        }
-      },
-    );
-  }
-
-  Future<void> _modifierPoste(PosteBudgetaire poste) async {
-    final categories = _dernieres?.categories ?? const <CategorieDepense>[];
-    String? categorieId = poste.categorieId;
-    bool estRecurrente = poste.estRecurrente;
-    await showCreateDialog(
-      context: context,
-      title: 'Modifier le poste « ${poste.nom} »',
-      saveLabel: 'Enregistrer',
-      fields: [
-        dialogDropdown<String?>(
-          value: categorieId,
-          label: 'Catégorie comptable',
-          options: {
-            null: 'Sans catégorie',
-            for (final c in categories) c.id: c.libelle,
-          },
-          onChanged: (v) => categorieId = v,
-        ),
-        StatefulBuilder(
-          builder:
-              (context, setDialogState) => SwitchListTile(
-                title: const Text('Dépense récurrente'),
-                value: estRecurrente,
-                onChanged: (v) => setDialogState(() => estRecurrente = v),
-              ),
-        ),
-      ],
-      isValid: () => true,
-      onSave: () async {
-        try {
-          await context.read<AppState>().api.modifierPostePlanComptable(
-            id: poste.id,
-            categorieId: categorieId,
-            estRecurrente: estRecurrente,
-          );
-          if (mounted) showSuccess(context, 'Poste budgétaire modifié.');
           _refresh();
         } catch (e) {
           if (mounted) showApiError(context, e);
@@ -898,60 +849,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
     );
   }
 
-  Future<void> _exporterRapportDepenses({
-    required bool mensuel,
-    required bool excel,
-  }) async {
-    final annee = _anneeSuivi;
-    final mois = mensuel ? _moisSuivi : null;
-    try {
-      final nom =
-          mensuel
-              ? 'rapport-depenses-$annee-${mois.toString().padLeft(2, '0')}'
-              : 'rapport-depenses-$annee';
-      if (excel) {
-        final rapport = await context
-            .read<AppState>()
-            .api
-            .getRapportPlanComptable(annee: annee, mois: mois);
-        final bytes = construireClasseurPlanComptable(rapport);
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [
-              XFile.fromData(
-                bytes,
-                name: '$nom.xlsx',
-                mimeType:
-                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-              ),
-            ],
-            subject: 'Rapport des dépenses $nom',
-          ),
-        );
-      } else {
-        final bytes = await context
-            .read<AppState>()
-            .api
-            .exporterRapportPlanComptablePdf(annee: annee, mois: mois);
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [
-              XFile.fromData(
-                bytes,
-                name: '$nom.pdf',
-                mimeType: 'application/pdf',
-              ),
-            ],
-            subject: 'Rapport des dépenses $nom',
-          ),
-        );
-      }
-      if (mounted) showSuccess(context, 'Export partagé.');
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
   Future<void> _setDepenseStatut(Depense depense, String statut) async {
     try {
       await context.read<AppState>().api.setDepenseStatut(depense.id, statut);
@@ -962,23 +859,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
     }
   }
 
-  Future<void> _supprimer(
-    String message,
-    Future<void> Function() action,
-  ) async {
-    final confirmed = await confirmDelete(context, message);
-    if (!confirmed || !mounted) return;
-    try {
-      await action();
-      if (mounted) showSuccess(context, 'Suppression enregistrée.');
-      _refresh();
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    }
-  }
-
-  /// Lot 8 : corriger une erreur de dépense, motif obligatoire.
-  /// Payée, la caisse suit dans la même transaction côté serveur.
   Future<void> _corrigerDepense(Depense d) async {
     final fait = await ouvrirCorrectionErreur(
       context,
@@ -1151,42 +1031,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
     }
   }
 
-  Future<void> _ouvrirPoste(PosteBudgetaire p) async {
-    if (!_gestion) return;
-    final choix = await montrerFeuilleEsc<String>(
-      context: context,
-      titre: p.nom,
-      builder: (sheetContext) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (p.categorie == 'depense')
-              LignePlateEsc(
-                icone: 'pencil',
-                titre: 'Modifier le poste',
-                onTap: () => Navigator.of(sheetContext).pop('modifier'),
-              ),
-            LignePlateEsc(
-              icone: 'x',
-              titre: 'Supprimer le poste',
-              separateur: false,
-              onTap: () => Navigator.of(sheetContext).pop('supprimer'),
-            ),
-          ],
-        );
-      },
-    );
-    if (!mounted || choix == null) return;
-    if (choix == 'modifier') {
-      await _modifierPoste(p);
-    } else {
-      await _supprimer(
-        'Supprimer définitivement le poste budgétaire « ${p.nom} » ?',
-        () => context.read<AppState>().api.deletePosteBudgetaire(p.id),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -1214,22 +1058,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                 )
                 .toList();
         final affichees = depenses.take(_affichees).toList();
-        final depassements = <String>[
-          for (final ligne in d.suivi.parPostes)
-            if (ligne.budgetDefini && ligne.reelFcfa > ligne.prevuFcfa)
-              '${ligne.libelle} : '
-                  '${formatMontant(ligne.reelFcfa, state.devise)} dépensés '
-                  'sur ${formatMontant(ligne.prevuFcfa, state.devise)} prévus',
-          for (final ligne in d.suiviDepartements.parDepartements)
-            if (ligne.depasse)
-              '${ligne.departement} : '
-                  '${formatMontant(ligne.reelFcfa, state.devise)} dépensés '
-                  'sur ${formatMontant(ligne.prevuFcfa, state.devise)} prévus',
-        ];
-        String? nomPoste(String id) =>
-            d.postes.where((p) => p.id == id).firstOrNull?.nom;
-        String? nomCategorie(String? id) =>
-            d.categories.where((c) => c.id == id).firstOrNull?.libelle;
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
@@ -1385,262 +1213,6 @@ class _SectionDepensesFinancesState extends State<SectionDepensesFinances> {
                   affichees: affichees.length,
                   total: depenses.length,
                   onPlus: () => setState(() => _affichees += _page),
-                ),
-              ],
-              const TitreSectionMaquette(titre: 'Budget', haut: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: dialogDropdown<int>(
-                      value: _moisSuivi,
-                      label: 'Mois',
-                      options: {
-                        for (var m = 1; m <= 12; m++)
-                          m: nomsMoisFinances[m - 1],
-                      },
-                      onChanged:
-                          (v) => setState(
-                            () => _moisSuivi = v ?? DateTime.now().month,
-                          ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 96,
-                    child: TextField(
-                      controller: _anneeSuiviController,
-                      keyboardType: TextInputType.number,
-                      style: const TextStyle(fontSize: 16),
-                      decoration: const InputDecoration(labelText: 'Année'),
-                    ),
-                  ),
-                ],
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  child: const Text('Afficher le suivi'),
-                  onPressed: () {
-                    setState(() {
-                      _anneeSuivi =
-                          int.tryParse(_anneeSuiviController.text.trim()) ??
-                          DateTime.now().year;
-                    });
-                    _refresh();
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-              BlocGrisEsc(
-                enfant: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${nomsMoisFinances[d.suivi.mois - 1]} ${d.suivi.annee}',
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Prévu : ${formatMontant(d.suivi.totalPrevuFcfa, state.devise)}'
-                      ' · Réel : ${formatMontant(d.suivi.totalReelFcfa, state.devise)}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (depassements.isNotEmpty) ...[
-                const TitreSectionMaquette(
-                  titre: 'Alerte, enveloppe dépassée',
-                  haut: 8,
-                ),
-                for (final depassement in depassements)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      depassement,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: PaletteEsc.rouge,
-                      ),
-                    ),
-                  ),
-              ],
-              if (d.suivi.parCategories.isNotEmpty)
-                const TitreSectionMaquette(
-                  titre: 'Suivi par catégorie',
-                  haut: 8,
-                ),
-              if (d.suivi.parCategories.isNotEmpty)
-                for (final ligne in d.suivi.parCategories)
-                  LigneValeurEsc(
-                    titre: ligne.libelle,
-                    sousTitre:
-                        'Prévu : ${formatMontant(ligne.prevuFcfa, state.devise)}'
-                        '${ligne.budgetDefini ? '' : ' · Sans budget mensuel'}',
-                    valeur: formatMontant(ligne.reelFcfa, state.devise),
-                    statut: ligne.depassement ? 'Dépassement' : null,
-                    statutAlerte: ligne.depassement,
-                  ),
-              if (d.suivi.parPostes.isNotEmpty)
-                const TitreSectionMaquette(titre: 'Suivi par poste', haut: 8),
-              if (d.suivi.parPostes.isNotEmpty)
-                for (final ligne in d.suivi.parPostes)
-                  LigneValeurEsc(
-                    titre: ligne.libelle,
-                    sousTitre:
-                        'Prévu : ${formatMontant(ligne.prevuFcfa, state.devise)}'
-                        '${ligne.recurrente != null ? ' · ${ligne.recurrente! ? 'Récurrente' : 'Ponctuelle'}' : ''}'
-                        '${ligne.budgetDefini ? '' : ' · Sans budget mensuel'}',
-                    valeur: formatMontant(ligne.reelFcfa, state.devise),
-                    statut: ligne.depassement ? 'Dépassement' : null,
-                    statutAlerte: ligne.depassement,
-                  ),
-              if (d.suiviDepartements.parDepartements.isNotEmpty)
-                const TitreSectionMaquette(
-                  titre: 'Suivi par département',
-                  haut: 8,
-                ),
-              if (d.suiviDepartements.parDepartements.isNotEmpty)
-                for (final ligne in d.suiviDepartements.parDepartements)
-                  LigneValeurEsc(
-                    titre: ligne.departement,
-                    sousTitre:
-                        'Prévu : ${formatMontant(ligne.prevuFcfa, state.devise)}'
-                        '${ligne.budgetDefini ? '' : ' · Sans budget mensuel'}',
-                    valeur: formatMontant(ligne.reelFcfa, state.devise),
-                    statut: ligne.depasse ? 'Dépassement' : null,
-                    statutAlerte: ligne.depasse,
-                  ),
-              if (d.postes.isNotEmpty)
-                const TitreSectionMaquette(
-                  titre: 'Postes budgétaires',
-                  haut: 8,
-                ),
-              if (d.postes.isNotEmpty)
-                for (final p in d.postes)
-                  LigneValeurEsc(
-                    icone:
-                        p.categorie == 'recette'
-                            ? 'trending-up'
-                            : 'trending-down',
-                    titre: p.nom,
-                    sousTitre: [
-                      p.categorie == 'recette' ? 'Recette' : 'Dépense',
-                      if (nomCategorie(p.categorieId) != null)
-                        nomCategorie(p.categorieId)!,
-                      if (p.categorie == 'depense')
-                        p.estRecurrente ? 'Récurrente' : 'Ponctuelle',
-                      if ((p.description ?? '').isNotEmpty) p.description!,
-                    ].join(' · '),
-                    onTap: gestion ? () => _ouvrirPoste(p) : null,
-                  ),
-              if (d.budgets.isNotEmpty)
-                const TitreSectionMaquette(titre: 'Budgets annuels', haut: 8),
-              if (d.budgets.isNotEmpty)
-                for (final b in d.budgets)
-                  LigneValeurEsc(
-                    titre: nomPoste(b.posteId) ?? 'Poste inconnu',
-                    sousTitre: 'Année ${b.annee}',
-                    valeur: formatMontant(b.montantPrevu, state.devise),
-                    onTap:
-                        gestion
-                            ? () => _supprimer(
-                              'Supprimer définitivement le budget '
-                              '${nomPoste(b.posteId) ?? 'Poste non renseigné'} '
-                              '(année ${b.annee}) ?',
-                              () => context.read<AppState>().api.deleteBudget(
-                                b.id,
-                              ),
-                            )
-                            : null,
-                  ),
-              if (d.budgetsMensuels.isNotEmpty)
-                const TitreSectionMaquette(titre: 'Budgets mensuels', haut: 8),
-              if (d.budgetsMensuels.isNotEmpty)
-                for (final b in d.budgetsMensuels)
-                  LigneValeurEsc(
-                    titre: nomPoste(b.posteId) ?? 'Poste inconnu',
-                    sousTitre: '${nomsMoisFinances[b.mois - 1]} ${b.annee}',
-                    valeur: formatMontant(b.montantPrevu, state.devise),
-                    onTap:
-                        gestion
-                            ? () => _supprimer(
-                              'Supprimer définitivement le budget mensuel '
-                              '${nomPoste(b.posteId) ?? 'Poste non renseigné'} '
-                              '(${nomsMoisFinances[b.mois - 1]} ${b.annee}) ?',
-                              () => context
-                                  .read<AppState>()
-                                  .api
-                                  .supprimerBudgetMensuel(b.id),
-                            )
-                            : null,
-                  ),
-              if (d.budgetsDepartements.isNotEmpty)
-                const TitreSectionMaquette(
-                  titre: 'Budgets des départements',
-                  haut: 8,
-                ),
-              if (d.budgetsDepartements.isNotEmpty)
-                for (final b in d.budgetsDepartements)
-                  LigneValeurEsc(
-                    titre: b.departementNom ?? 'Département inconnu',
-                    sousTitre:
-                        'Enveloppe mensuelle, '
-                        '${nomsMoisFinances[b.mois - 1]} ${b.annee}',
-                    valeur: formatMontant(b.montantPrevu, state.devise),
-                    onTap:
-                        gestion
-                            ? () => _supprimer(
-                              'Supprimer définitivement le budget mensuel '
-                              'du département ${b.departementNom ?? 'non renseigné'} ?',
-                              () => context
-                                  .read<AppState>()
-                                  .api
-                                  .supprimerBudgetDepartement(b.id),
-                            )
-                            : null,
-                  ),
-              if (gestion) ...[
-                const TitreSectionMaquette(titre: 'Exports', haut: 8),
-                LigneValeurEsc(
-                  icone: 'download',
-                  titre: 'Rapport mensuel, PDF',
-                  onTap:
-                      () =>
-                          _exporterRapportDepenses(mensuel: true, excel: false),
-                ),
-                LigneValeurEsc(
-                  icone: 'download',
-                  titre: 'Rapport mensuel, Excel',
-                  onTap:
-                      () =>
-                          _exporterRapportDepenses(mensuel: true, excel: true),
-                ),
-                LigneValeurEsc(
-                  icone: 'download',
-                  titre: 'Rapport annuel, PDF',
-                  onTap:
-                      () => _exporterRapportDepenses(
-                        mensuel: false,
-                        excel: false,
-                      ),
-                ),
-                LigneValeurEsc(
-                  icone: 'download',
-                  titre: 'Rapport annuel, Excel',
-                  separateur: false,
-                  onTap:
-                      () =>
-                          _exporterRapportDepenses(mensuel: false, excel: true),
                 ),
               ],
             ],

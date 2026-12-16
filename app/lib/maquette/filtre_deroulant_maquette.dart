@@ -256,9 +256,12 @@ class SegmentsMaquette extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
             alignment: Alignment.center,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
+            child: SizedBox(
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Text(
                 libelles[i],
                 maxLines: 1,
                 softWrap: false,
@@ -268,7 +271,8 @@ class SegmentsMaquette extends StatelessWidget {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
-                  color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+                    color: actif ? PaletteEsc.blanc : PaletteEsc.texteSecondaire,
+                  ),
                 ),
               ),
             ),

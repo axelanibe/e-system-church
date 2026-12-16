@@ -146,26 +146,14 @@ void main() {
 
       // Outils repliés. Transparence, Finances des annexes et
       // Attestations annuelles retirées des outils.
-      final scrollVertical = find.byWidgetPredicate(
-        (widget) =>
-            widget is Scrollable && widget.axisDirection == AxisDirection.down,
-      );
       expect(find.text('Outils et suivis'), findsNothing);
       expect(find.text('Voir les outils'), findsNothing);
       // Campagnes débranchées au lot 5.
       expect(find.text('Campagnes de collecte'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Rapport financier'),
-        400,
-        scrollable: scrollVertical.first,
-      );
-      await tester.scrollUntilVisible(
-        find.text('Promesses de don'),
-        400,
-        scrollable: scrollVertical.first,
-      );
-      expect(find.text('Promesses de don'), findsWidgets);
-      expect(find.text('Dons en nature'), findsOneWidget);
+      expect(find.text('Promesses de don'), findsNothing);
+      expect(find.text('Dons en nature'), findsNothing);
+      expect(find.text('États financiers'), findsNothing);
+      expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
       expect(find.text('Attestations annuelles'), findsNothing);
       expect(find.text('Transparence financière'), findsNothing);
       expect(find.text('Budget & caisse'), findsNothing);
