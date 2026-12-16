@@ -204,11 +204,11 @@ void main() {
       expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
       // Outils en icônes, maquette exacte, aucune feuille doublon.
       expect(find.byKey(const Key('outil-bible-recherche')), findsOneWidget);
-      expect(find.byKey(const Key('outil-bible-favoris')), findsOneWidget);
-      expect(find.byKey(const Key('outil-bible-strong')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-ecouter')), findsOneWidget);
       expect(find.byKey(const Key('outil-bible-dico')), findsOneWidget);
       expect(find.byKey(const Key('outil-bible-ecole')), findsOneWidget);
-      expect(find.text('Écouter'), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-quiz')), findsOneWidget);
+      expect(find.byKey(const Key('outil-bible-notes')), findsOneWidget);
       // Verset du jour retiré de l'onglet Bible (refonte web28,
       // point 5) : il reste sur l'accueil seulement.
       expect(find.text('Verset du jour'), findsNothing);

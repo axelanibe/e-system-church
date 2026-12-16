@@ -121,12 +121,11 @@ void main() {
     expect(find.byKey(const Key('selecteur-chapitre')), findsOneWidget);
     for (final cle in [
       'recherche',
-      'favoris',
       'ecouter',
-      'plan',
-      'strong',
       'dico',
       'ecole',
+      'quiz',
+      'notes',
     ]) {
       expect(find.byKey(Key('outil-bible-$cle')), findsOneWidget, reason: cle);
     }
@@ -144,12 +143,12 @@ void main() {
   ) async {
     final api = await _apiMembre(tester);
     await _monter(tester, const Scaffold(body: CarteFideleScreen()), api);
-    expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
+    expect(find.text('Retourner'), findsOneWidget);
+    expect(find.text('Scanner'), findsOneWidget);
     await _capture(tester, 'carte_recto_390');
-    await tester.tap(find.text('Verso'));
+    await tester.tap(find.text('Retourner'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('carte-verso-coordonnees')), findsOneWidget);
-    expect(find.text('Mon église'), findsOneWidget);
     await _capture(tester, 'carte_verso_390');
   });
 
@@ -192,20 +191,18 @@ void main() {
     expect(find.text('Menu'), findsOneWidget);
     expect(find.text('Rechercher'), findsOneWidget);
     expect(find.textContaining('Grâce Divine'), findsWidgets);
-    expect(find.text('École biblique'), findsOneWidget);
+    expect(find.text('Vie de l’église'), findsOneWidget);
+    expect(find.text('Mon église'), findsOneWidget);
+    expect(find.text('École biblique'), findsNothing);
     await _capture(tester, 'menu_390');
     await tester.scrollUntilVisible(
-      find.text('Quiz biblique'),
+      find.text('Mon espace'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Quiz biblique'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Ma carte'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Ma carte'), findsOneWidget);
-    expect(find.text('Mes cotisations'), findsOneWidget);
+    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Ma carte'), findsNothing);
+    expect(find.text('Mes cotisations'), findsNothing);
   });
 }

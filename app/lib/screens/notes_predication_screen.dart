@@ -6,6 +6,7 @@ import '../services/journal_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
+import '../widgets/vitrine_esc.dart';
 import 'journal_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -22,11 +23,22 @@ class _State extends State<NotesPredicationScreen> {
   final _titre = TextEditingController();
   final _texte = TextEditingController();
   bool _prefait = false;
+  List<NoteJournal> _notes = const [];
 
   @override
   void initState() {
     super.initState();
     _prefill();
+    _chargerNotes();
+  }
+
+  Future<void> _chargerNotes() async {
+    final userId = context.read<AppState>().user?.id;
+    if (userId == null) return;
+    final notes = await JournalService().lire(userId);
+    if (!mounted) return;
+    setState(() => _notes =
+        notes.where((n) => n.categorie == 'predication').toList());
   }
 
   Future<void> _prefill() async {
@@ -74,6 +86,8 @@ class _State extends State<NotesPredicationScreen> {
     );
     if (!mounted) return;
     _texte.clear();
+    await _chargerNotes();
+    if (!mounted) return;
     showSuccess(context, 'Note enregistrée.');
   }
 
@@ -116,6 +130,25 @@ class _State extends State<NotesPredicationScreen> {
                   ),
                 ),
                 if (_prefait) const SizedBox.shrink(),
+                const SizedBox(height: 20),
+                const TitreSectionEsc(titre: 'Mes notes'),
+                if (_notes.isEmpty)
+                  const EtatVideEsc(message: 'Aucune note')
+                else
+                  for (var i = 0; i < _notes.length; i++)
+                    LignePlateEsc(
+                      icone: 'note',
+                      titre: _notes[i].titre.isEmpty
+                          ? 'Note'
+                          : _notes[i].titre,
+                      sousTitre:
+                          '${_notes[i].updatedAt.day}/${_notes[i].updatedAt.month}/${_notes[i].updatedAt.year}',
+                      separateur: i < _notes.length - 1,
+                      onTap: () => setState(() {
+                        _titre.text = _notes[i].titre;
+                        _texte.text = _notes[i].texte;
+                      }),
+                    ),
               ],
             ),
             const JournalScreen(),

@@ -168,39 +168,33 @@ void main() {
       _Etat(api, admin: false, membre: true),
       hauteur: 3000,
     );
-    final titres = _titresMenu(tester);
-    // Menu fidèle actuel, trois groupes, vingt entrées uniques.
-    expect(titres, [
+    // Menu fidèle maquette refonte : huit portes, deux groupes.
+    for (final present in [
+      'Mon église',
+      'Ma cellule',
+      'Prière',
+      'Témoignages',
+      'Calendrier',
+      'Offrir l’abonnement',
+      'Assistant',
+      'Paramètres',
+    ]) {
+      expect(find.text(present), findsWidgets, reason: present);
+    }
+    for (final absent in [
       'École biblique',
       'Mes camps',
-      'Calendrier',
       'Enseignements',
-      'Témoignages',
-      'Prière',
       'Chaîne de prière',
-      'Ma cellule',
-      'Mon église',
       'Quiz biblique',
-      'Notes de prédication',
-      'Journal',
       'Ma carte',
       'Mes cotisations',
       'Rendez-vous',
-      'Offrir l’abonnement',
-      'Mes attestations',
-      'Assistant',
-      'Paramètres',
       'Se déconnecter',
-    ], reason: '$titres');
-    for (final absent in [
       'À traiter',
-      'À propos',
       'Transparence financière',
-      'Prendre rendez-vous',
-      'Connexion',
-      'Inscription',
     ]) {
-      expect(titres, isNot(contains(absent)), reason: absent);
+      expect(find.text(absent), findsNothing, reason: absent);
     }
 
     expect(tester.takeException(), isNull);

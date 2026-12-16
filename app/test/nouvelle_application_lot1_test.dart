@@ -4,7 +4,6 @@ import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/maquette/accueil_maquette.dart';
-import 'package:esystem_church/maquette/composants.dart';
 import 'package:esystem_church/maquette/menu_maquette.dart';
 import 'package:esystem_church/screens/fidele_home_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
@@ -237,14 +236,9 @@ void main() {
       _Etat(apiMembre, admin: false),
       hauteur: 3000,
     );
-    final groupesMembre = tester.widgetList<MaquetteGroupeMenu>(
-      find.byType(MaquetteGroupeMenu),
-    );
-    expect(groupesMembre.map((g) => g.titre), [
-      'Vie de l’église',
-      'Étude',
-      'Mon espace',
-    ]);
+    expect(find.text('Vie de l’église'), findsOneWidget);
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Étude'), findsNothing);
     expect(find.text('Menu'), findsOneWidget);
     expect(find.text('Assistant'), findsOneWidget);
     expect(tester.takeException(), isNull);

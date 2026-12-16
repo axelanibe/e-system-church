@@ -240,18 +240,15 @@ void main() {
     expect(livre.width, greaterThan(chapitre.width));
     for (final outil in [
       'recherche',
-      'favoris',
       'ecouter',
-      'plan',
-      'strong',
       'dico',
       'ecole',
+      'quiz',
+      'notes',
     ]) {
       expect(find.byKey(Key('outil-bible-$outil')), findsOneWidget);
     }
-    expect(find.text('Recherche'), findsOneWidget);
-    expect(find.text('Favoris'), findsOneWidget);
-    expect(find.text('Écouter'), findsOneWidget);
+    expect(find.text('Favoris'), findsNothing);
     // Aucune recherche permanente, aucun titre Bible noyé.
     expect(find.byKey(const Key('recherche-passages')), findsNothing);
     await tester.scrollUntilVisible(

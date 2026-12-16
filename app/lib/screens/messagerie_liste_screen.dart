@@ -310,7 +310,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
 
   /// Puce de filtre, touche 44, sélection bleue texte blanc,
   /// icône 16 quand le filtre en porte une.
-  Widget _puceFiltre(String valeur, String libelle, String? icone) {
+  Widget _puceFiltre(String valeur, String libelle, String? icone,
+      [int? compte]) {
     final choisi = _filtre == valeur;
     return Material(
       color:
@@ -341,7 +342,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                 const SizedBox(width: 6),
               ],
               Text(
-                libelle,
+                compte == null ? libelle : '$libelle $compte',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
@@ -473,11 +474,16 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _puceFiltre('toutes', 'Toutes', null),
-                                _puceFiltre('nonLues', 'Non lues', 'messenger'),
-                                _puceFiltre('directe', 'Directes', 'messenger'),
-                                _puceFiltre('groupes', 'Groupes', 'users'),
-                                _puceFiltre('pastorale', 'Pastorale', null),
+                                _puceFiltre('toutes', 'Toutes', null,
+                                    _conversations.length),
+                                _puceFiltre('nonLues', 'Non lues', 'messenger',
+                                    _conversations.where((c) => c.nonLus > 0).length),
+                                _puceFiltre('pastorale', 'Pastorale', null,
+                                    _conversations.where((c) => c.type == 'pastorale').length),
+                                _puceFiltre('groupes', 'Groupes', 'users',
+                                    _conversations.where((c) => c.estGroupe).length),
+                                _puceFiltre('directe', 'Directes', 'messenger',
+                                    _conversations.where((c) => c.type == 'directe').length),
                               ],
                             ),
                             const SizedBox(height: 16),
@@ -489,33 +495,13 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 child: Center(
                                   child: Text(
                                     _recherche.trim().isNotEmpty
-                                        ? 'Aucune conversation trouvée pour '
-                                            '« ${_recherche.trim()} ».'
-                                        : _filtre == 'toutes'
-                                        ? 'Aucune conversation pour l’instant. '
-                                            'Écrivez à un membre de votre église pour commencer.'
-                                        : 'Aucune conversation dans ce filtre.',
+                                        ? 'Aucun résultat'
+                                        : 'Aucune conversation',
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       color: PaletteEsc.texteSecondaire,
                                     ),
                                   ),
-                                ),
-                              ),
-                              VerreMessagerie(
-                                marge: const EdgeInsets.only(bottom: 8),
-                                enfant: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  leading: const AvatarMessagerie(
-                                    nom: 'Nouvelle conversation',
-                                    radius: 20,
-                                    icone: 'plus',
-                                  ),
-                                  title: const Text('Nouvelle conversation'),
-                                  onTap: _nouvelleConversation,
                                 ),
                               ),
                             ] else ...[
