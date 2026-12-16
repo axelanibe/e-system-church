@@ -211,6 +211,26 @@ void main() {
     expect(find.text('180 000 FCFA'), findsOneWidget);
     expect(find.text('270 000 FCFA'), findsWidgets);
     expect(find.text('dim. 21 déc. 09:00'), findsOneWidget);
+    // Aucun doublon centre et rail. Rail seul domicile À traiter.
+    // Centre À valider, activité réelle distincte seulement.
+    expect(find.text('À valider'), findsWidgets);
+    expect(find.text('À traiter'), findsWidgets);
+    for (final sujet in const [
+      'Visiteurs à rappeler',
+      'Cotisations en retard',
+      'Rapport mensuel',
+      'Présences dimanche',
+      'Document à classer',
+      'Annonce veillée',
+    ]) {
+      expect(find.text(sujet), findsOneWidget, reason: sujet);
+    }
+    expect(
+      find.textContaining('Aucune validation distincte en attente'),
+      findsOneWidget,
+    );
+    expect(find.text('Acte de baptême'), findsOneWidget);
+    expect(find.text('Veillée de prière'), findsOneWidget);
     expect(find.textContaining('dernière synchro 18:05'), findsOneWidget);
     expect(find.textContaining('Réservé au bureau'), findsNothing);
     expect(find.text('PRÊT'), findsNothing);
@@ -274,6 +294,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tableau de bord'), findsWidgets);
     expect(find.text('270 000 FCFA'), findsWidgets);
+    expect(find.text('Visiteurs à rappeler'), findsOneWidget);
+    expect(find.text('Rapport mensuel'), findsOneWidget);
+    expect(find.text('Acte de baptême'), findsOneWidget);
     expect(tester.takeException(), isNull);
     if (File('test/goldens/bureau_lot1_1280.png').existsSync()) {
       await expectLater(
@@ -308,5 +331,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Comptabilité'), findsWidgets);
     expect(find.text('Membres'), findsNothing);
+    // Centre filtré par rôle, documents hors périmètre trésorier.
+    expect(find.text('Acte de baptême'), findsNothing);
   });
 }

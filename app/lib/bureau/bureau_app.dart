@@ -1187,7 +1187,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       const SizedBox(height: 12),
                       Expanded(flex: 5, child: _panneauGraphique(etat)),
                       const SizedBox(height: 12),
-                      Expanded(flex: 6, child: _panneauTableauPrincipal()),
+                      Expanded(
+                        flex: 6,
+                        child: _panneauTableauPrincipal(modules),
+                      ),
                     ],
                   ),
                 ),
@@ -1538,21 +1541,25 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   /// Tableau principal à onglets, défilement interne.
-  /// À traiter, prochains cultes, annexes. Action par ligne.
-  Widget _panneauTableauPrincipal() {
-    final onglets = ['À traiter', 'Prochains cultes', 'Annexes'];
+  /// À valider, prochains cultes, annexes. Action par ligne.
+  /// Rail droit seul domicile des tâches À traiter du rôle.
+  /// Centre sans aucun sujet déjà visible dans le rail.
+  Widget _panneauTableauPrincipal(List<BureauModule> modules) {
+    final onglets = ['À valider', 'Prochains cultes', 'Annexes'];
+    if (_ongletTableau == 0) {
+      return _panneauCentreValidations(modules, onglets);
+    }
     final (lignes, colonnes, module) = switch (_ongletTableau) {
-      1 => (
-        _donnees.lignes[BureauModule.cultes] ?? const <BureauLigne>[],
-        const ['Culte', 'Lieu', 'Date et heure'],
-        BureauModule.cultes,
-      ),
       2 => (
         _donnees.lignes[BureauModule.annexes] ?? const <BureauLigne>[],
         const ['Annexe', 'Ville', 'Membres'],
         BureauModule.annexes,
       ),
-      _ => (_donnees.notifications, const ['Sujet', 'Échéance', 'État'], null),
+      _ => (
+        _donnees.lignes[BureauModule.cultes] ?? const <BureauLigne>[],
+        const ['Culte', 'Lieu', 'Date et heure'],
+        BureauModule.cultes,
+      ),
     };
     return Container(
       decoration: _decorationPanneau(),
@@ -1560,53 +1567,186 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 38,
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                for (var i = 0; i < onglets.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: TextButton(
-                      onPressed: () => setState(() => _ongletTableau = i),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        backgroundColor:
-                            _ongletTableau == i
-                                ? BureauCouleurs.bleuDoux
-                                : Colors.transparent,
-                        foregroundColor:
-                            _ongletTableau == i
-                                ? BureauCouleurs.bleuFonce
-                                : BureauCouleurs.attenue,
-                      ),
-                      child: Text(
-                        onglets[i],
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          _enteteOnglets(onglets),
           const Divider(height: 1, color: BureauCouleurs.bordure),
           Expanded(
             child: _tableauLignes(
               lignes,
               colonnes: colonnes,
-              alerte: _ongletTableau == 0,
-              onLigne: (_) {
-                if (module != null) {
-                  _ouvrir(module);
-                } else {
-                  _notifications();
-                }
-              },
+              onLigne: (_) => _ouvrir(module),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _enteteOnglets(List<String> onglets) {
+    return SizedBox(
+      height: 38,
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          for (var i = 0; i < onglets.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: TextButton(
+                onPressed: () => setState(() => _ongletTableau = i),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor:
+                      _ongletTableau == i
+                          ? BureauCouleurs.bleuDoux
+                          : Colors.transparent,
+                  foregroundColor:
+                      _ongletTableau == i
+                          ? BureauCouleurs.bleuFonce
+                          : BureauCouleurs.attenue,
+                ),
+                child: Text(
+                  onglets[i],
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Centre À valider, données réelles déjà chargées seulement.
+  /// Validations explicites des modules du rôle, puis activité
+  /// récente visiteurs, documents, annonces, événements.
+  /// Tout sujet du rail droit est exclu, agenda compris.
+  /// Aucune tâche inventée, aucune série inventée.
+  Widget _panneauCentreValidations(
+    List<BureauModule> modules,
+    List<String> onglets,
+  ) {
+    String cle(String titre) => titre.trim().toLowerCase();
+    final vus = <String>{
+      for (final n in _donnees.notifications) cle(n.titre),
+      for (final c in (_donnees.lignes[BureauModule.cultes] ??
+              const <BureauLigne>[])
+          .take(2))
+        cle(c.titre),
+      for (final e in (_donnees.lignes[BureauModule.evenements] ??
+              const <BureauLigne>[])
+          .take(3))
+        cle(e.titre),
+    };
+    bool enAttente(BureauLigne ligne) {
+      final texte = '${ligne.detail} ${ligne.valeur}'.toLowerCase();
+      return texte.contains('valider') ||
+          texte.contains('en attente') ||
+          texte.contains('en_attente') ||
+          texte.contains('à classer');
+    }
+
+    final validations = <(BureauLigne, BureauModule)>[];
+    const modulesValidation = [
+      BureauModule.visiteurs,
+      BureauModule.documents,
+      BureauModule.communication,
+      BureauModule.annexes,
+      BureauModule.membres,
+      BureauModule.evenements,
+      BureauModule.departements,
+      BureauModule.patrimoine,
+    ];
+    for (final module in modulesValidation) {
+      if (!modules.contains(module)) continue;
+      for (final ligne in _donnees.lignes[module] ?? const <BureauLigne>[]) {
+        if (enAttente(ligne) && vus.add(cle(ligne.titre))) {
+          validations.add((ligne, module));
+        }
+      }
+    }
+    final activite = <(BureauLigne, BureauModule)>[];
+    const modulesActivite = [
+      BureauModule.visiteurs,
+      BureauModule.documents,
+      BureauModule.communication,
+      BureauModule.evenements,
+    ];
+    for (final module in modulesActivite) {
+      if (!modules.contains(module)) continue;
+      for (final ligne in _donnees.lignes[module] ?? const <BureauLigne>[]) {
+        if (vus.add(cle(ligne.titre))) activite.add((ligne, module));
+      }
+    }
+    final entrees = [...validations, ...activite].take(10).toList();
+    final moduleParTitre = {for (final e in entrees) cle(e.$1.titre): e.$2};
+    return Container(
+      decoration: _decorationPanneau(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _enteteOnglets(onglets),
+          const Divider(height: 1, color: BureauCouleurs.bordure),
+          if (validations.isEmpty)
+            Container(
+              height: 36,
+              color: BureauCouleurs.fondDoux,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: BureauCouleurs.vert,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      activite.isEmpty
+                          ? 'Aucune validation distincte en attente.'
+                          : 'Aucune validation distincte en attente. '
+                              'Activité récente réelle ci-dessous.',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: BureauCouleurs.attenue,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _charger,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: const Text('Actualiser'),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child:
+                entrees.isEmpty
+                    ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Text(
+                        'Aucune activité récente chargée.',
+                        style: TextStyle(
+                          color: BureauCouleurs.attenue,
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                    : _tableauLignes(
+                      [for (final e in entrees) e.$1],
+                      colonnes: const ['Sujet', 'Détail', 'État'],
+                      titresAlerte: {for (final e in validations) e.$1.titre},
+                      onLigne: (ligne) {
+                        final module = moduleParTitre[cle(ligne.titre)];
+                        if (module != null) _ouvrir(module);
+                      },
+                    ),
           ),
         ],
       ),
@@ -1773,6 +1913,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     List<BureauLigne> lignes, {
     required List<String> colonnes,
     bool alerte = false,
+    Set<String> titresAlerte = const {},
     void Function(BureauLigne)? onLigne,
   }) {
     if (lignes.isEmpty) {
@@ -1808,7 +1949,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             padding: EdgeInsets.zero,
             itemCount: lignes.length,
             itemBuilder:
-                (_, i) => _rangeeTableau(lignes[i], i, alerte, onLigne),
+                (_, i) => _rangeeTableau(
+                  lignes[i],
+                  i,
+                  alerte || titresAlerte.contains(lignes[i].titre),
+                  onLigne,
+                ),
           ),
         ),
       ],
