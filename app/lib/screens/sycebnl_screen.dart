@@ -472,6 +472,10 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 _generer();
               },
             ),
+            RapportVerrouilleMaquette(
+              paysIso: context.watch<AppState>().church?.paysIso,
+            ),
+            const SizedBox(height: 12),
             if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),
             if (etats != null) _feuilleRapport(context),
             const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),

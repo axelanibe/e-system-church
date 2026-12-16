@@ -528,76 +528,83 @@ class MaquettePilule extends StatelessWidget {
     return Container(
       key: const Key('pilule-fixe'),
       color: Colors.transparent,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x24050505),
-                  blurRadius: 34,
-                  offset: Offset(0, 14),
-                ),
-                BoxShadow(
-                  color: Color(0x12050505),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: Container(
-                  height: 60,
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: MaquetteTokens.blanc.withValues(alpha: 0.42),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: MaquetteTokens.blanc.withValues(alpha: 0.65),
-                      width: 1,
-                    ),
+      child: Padding(
+        // Pilule verrouillée bas, clavier sans effet.
+        padding: EdgeInsets.fromLTRB(
+          14,
+          6,
+          14,
+          8 +
+              (MediaQuery.of(context).viewPadding.bottom >
+                      MediaQuery.of(context).padding.bottom
+                  ? MediaQuery.of(context).viewPadding.bottom
+                  : MediaQuery.of(context).padding.bottom),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x24050505),
+                blurRadius: 34,
+                offset: Offset(0, 14),
+              ),
+              BoxShadow(
+                color: Color(0x12050505),
+                blurRadius: 10,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                height: 60,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: MaquetteTokens.blanc.withValues(alpha: 0.42),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: MaquetteTokens.blanc.withValues(alpha: 0.65),
+                    width: 1,
                   ),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < onglets.length; i++)
-                        Expanded(child: _onglet(i)),
-                      Expanded(
-                        child: _zone(
-                          cle: 'onglet-Menu',
-                          libelle:
-                              avatarBadge > 0
-                                  ? 'Menu, ${maquetteBadge(avatarBadge)}'
-                                  : 'Menu',
-                          actif: menuActif,
-                          onTap: () => onTap(onglets.length),
-                          enfant: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.center,
-                            children: [
-                              MaquetteAvatar(
-                                nom: avatarNom,
-                                photoUrl: avatarPhotoUrl,
-                                taille: 36,
-                                actif: menuActif,
+                ),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < onglets.length; i++)
+                      Expanded(child: _onglet(i)),
+                    Expanded(
+                      child: _zone(
+                        cle: 'onglet-Menu',
+                        libelle:
+                            avatarBadge > 0
+                                ? 'Menu, ${maquetteBadge(avatarBadge)}'
+                                : 'Menu',
+                        actif: menuActif,
+                        onTap: () => onTap(onglets.length),
+                        enfant: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
+                          children: [
+                            MaquetteAvatar(
+                              nom: avatarNom,
+                              photoUrl: avatarPhotoUrl,
+                              taille: 36,
+                              actif: menuActif,
+                            ),
+                            if (avatarBadge > 0)
+                              Positioned(
+                                top: -11,
+                                right: -16,
+                                child: MaquettePastille(valeur: avatarBadge),
                               ),
-                              if (avatarBadge > 0)
-                                Positioned(
-                                  top: -11,
-                                  right: -16,
-                                  child: MaquettePastille(valeur: avatarBadge),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

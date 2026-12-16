@@ -171,6 +171,9 @@ abstract final class IconesLucide {
   static const String hardDrive =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M10 16h.01" /> <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /> <path d="M21.946 12.013H2.054" /> <path d="M6 16h.01" /> </svg>';
 
+  static const String cloudUpload =
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 13v8" /> <path d="m8 17 4-4 4 4" /> <path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29" /> </svg>';
+
   static const String creditCard =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <rect width="20" height="14" x="2" y="5" rx="2" /> <line x1="2" x2="22" y1="10" y2="10" /> <path d="M6 14h2" /> </svg>';
 
@@ -436,6 +439,7 @@ abstract final class IconesLucide {
     'wifi-off': wifiOff,
     'git-branch': gitBranch,
     'hard-drive': hardDrive,
+    'cloud-upload': cloudUpload,
     'credit-card': creditCard,
     'send': send,
     'church': church,
