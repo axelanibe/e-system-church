@@ -802,6 +802,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         if (!_bienvenue) ...[
                                           RechercheEgliseSmart(
                                             libelle: 'Code ou ministère',
+                                            boutonPrincipal: false,
                                             onTemple: (ministere, temple) {
                                               setState(() {
                                                 _mereId =

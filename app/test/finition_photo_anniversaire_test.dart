@@ -36,12 +36,17 @@ void main() {
       child: const MaterialApp(home: RegisterFideleScreen()),
     ));
     await tester.pump(const Duration(milliseconds: 300));
-    // Deux étapes, maquette. Étape 1, le code seul.
-    expect(find.text('Code reçu'), findsOneWidget);
+    // Recherche maquette, nom ou code, ministère puis temple.
+    expect(find.text('Nom ou code'), findsWidgets);
+    expect(find.text('Code reçu'), findsNothing);
     expect(find.text('Date de naissance'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
     await tester.tap(find.text('Continuer'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau').last);
+    await tester.pumpAndSettle();
     expect(find.text('Inscription fidèle'), findsOneWidget);
     expect(find.text('Date de naissance'), findsOneWidget);
     expect(find.text('Photo de profil'), findsOneWidget);

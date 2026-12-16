@@ -266,37 +266,41 @@ void main() {
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Église autonome, essai 30 jours'), findsNothing);
     expect(find.text('Nom du temple'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Code de tutelle, facultatif'),
-      160,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Code de tutelle, facultatif'), findsOneWidget);
+    expect(find.text('Code ou ministère'), findsWidgets);
+    expect(find.text('Code de tutelle, facultatif'), findsNothing);
     expect(
       find.textContaining('Sans code, ton église reste seule.'),
       findsNothing,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Créer mon église'),
+      160,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Créer mon église'), findsOneWidget);
     _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 1);
     await _demonter(tester);
   });
 
-  testWidgets('inscription fidèle 390 px, code grand centré', (tester) async {
+  testWidgets('inscription fidèle 390 px, nom ou code', (tester) async {
     final api = await _connecter(tester, DemoAccounts.adminEmail);
     await _pomper(tester, const RegisterFideleScreen(), _EtatFaux(api));
 
     expect(find.text('ESC'), findsNothing);
-    expect(find.text('Rejoindre avec un code'), findsOneWidget);
-    expect(find.text('Code reçu'), findsOneWidget);
+    expect(find.text('Rejoindre'), findsOneWidget);
+    expect(find.text('Nom ou code'), findsWidgets);
+    expect(find.text('Code reçu'), findsNothing);
     final code = tester.widget<TextField>(find.byType(TextField).first);
-    expect(code.textAlign, TextAlign.center);
-    expect(code.style?.fontSize, 24);
-    expect(code.style?.letterSpacing, 5);
+    expect(code.style?.fontSize, 16);
     expect(find.text('Scanner le code'), findsOneWidget);
     expect(find.text('Ton nom'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
     await tester.tap(find.text('Continuer'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau').last);
+    await tester.pumpAndSettle();
     expect(find.text('Inscription fidèle'), findsOneWidget);
     expect(find.text('Ton nom'), findsOneWidget);
     expect(find.text('Courriel ou téléphone'), findsOneWidget);

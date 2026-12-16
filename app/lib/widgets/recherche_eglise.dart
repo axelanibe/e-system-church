@@ -15,6 +15,7 @@ class RechercheEgliseSmart extends StatefulWidget {
     super.key,
     required this.onTemple,
     this.libelle = 'Nom ou code',
+    this.boutonPrincipal = true,
   });
 
   final void Function(
@@ -23,6 +24,7 @@ class RechercheEgliseSmart extends StatefulWidget {
   )
   onTemple;
   final String libelle;
+  final bool boutonPrincipal;
 
   @override
   State<RechercheEgliseSmart> createState() => _RechercheEgliseSmartState();
@@ -252,10 +254,32 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
             ),
             const SizedBox(height: 8),
           ],
-        BoutonConnexionMaquette(
-          libelle: _recherche ? 'Recherche…' : 'Continuer',
-          onPressed: _recherche ? null : _continuer,
-        ),
+        if (widget.boutonPrincipal)
+          BoutonConnexionMaquette(
+            libelle: _recherche ? 'Recherche…' : 'Continuer',
+            onPressed: _recherche ? null : _continuer,
+          )
+        else
+          SizedBox(
+            height: 52,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: PaletteEsc.blanc,
+                foregroundColor: PaletteEsc.bleu,
+                side: const BorderSide(color: PaletteEsc.ligne),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: _recherche ? null : _continuer,
+              child: Text(_recherche ? 'Recherche…' : 'Continuer'),
+            ),
+          ),
       ],
     );
   }

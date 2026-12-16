@@ -25,8 +25,13 @@ void main() {
         child: const MaterialApp(home: RegisterFideleScreen()),
       ),
     );
-    await tester.enterText(find.byType(TextFormField).first, 'ESC-T-AB12CD');
+    expect(find.text('Nom ou code'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, 'ESC-T-AB12CD');
     await tester.tap(find.text('Continuer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau').last);
     await tester.pumpAndSettle();
     expect(find.byType(RegisterScreen), findsOneWidget);
     expect(find.text('Nouvelle annexe'), findsOneWidget);
