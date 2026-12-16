@@ -186,15 +186,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('actes, trois onglets Baptêmes Mariages Attestations', (
+  testWidgets('actes, trois onglets Baptêmes Naissances Mariages', (
     tester,
   ) async {
     await _pomperEcran(tester, const AttestationsScreen());
-    expect(find.text('Actes et certificats'), findsOneWidget);
-    for (final onglet in ['Baptêmes', 'Mariages', 'Attestations']) {
-      expect(find.text(onglet), findsOneWidget, reason: onglet);
+    expect(find.text('Actes'), findsOneWidget);
+    expect(find.text('Actes et certificats'), findsNothing);
+    for (final onglet in ['Baptêmes', 'Naissances', 'Mariages']) {
+      expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    await tester.tap(find.text('Mariages'));
+    await tester.tap(find.text('Mariages').first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);
   });

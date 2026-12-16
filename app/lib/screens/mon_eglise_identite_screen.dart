@@ -1,57 +1,29 @@
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
-import 'identite_institutionnelle_screen.dart';
-import 'mon_eglise_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
-import '../maquette/filtre_deroulant_maquette.dart';
+import 'mon_eglise_screen.dart';
 
-/// Mon église et identité, écran fusionné du lot 5. Une seule
-/// entrée dans le Menu, deux sections existantes sans perte,
-/// Présentation puis Identité. Retour visible, aucun flottant.
-class MonEgliseIdentiteScreen extends StatefulWidget {
+/// Mon église, côté église. Aucun segment Présentation ou
+/// Identité, aucune écriture explicative. L'identité réelle,
+/// les codes et le QR vivent dans MonEgliseScreen.
+class MonEgliseIdentiteScreen extends StatelessWidget {
   const MonEgliseIdentiteScreen({super.key, this.sectionInitiale = 0});
 
+  /// Gardé pour les appels existants. Aucun segment à ouvrir.
   final int sectionInitiale;
 
   @override
-  State<MonEgliseIdentiteScreen> createState() =>
-      _MonEgliseIdentiteScreenState();
-}
-
-class _MonEgliseIdentiteScreenState extends State<MonEgliseIdentiteScreen> {
-  late int _section;
-
-  @override
-  void initState() {
-    super.initState();
-    _section = widget.sectionInitiale.clamp(0, 1);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: PaletteEsc.surface,
-      appBar: const AppBarMaquette(title: Text('Mon église')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-            child: SegmentsMaquette(
-              libelles: const ['Présentation', 'Identité'],
-              index: _section,
-              onChanged: (i) => setState(() => _section = i),
-            ),
-          ),
-          Expanded(
-            child:
-                _section == 0
-                    ? const MonEgliseScreen(sansAppBar: true)
-                    : const IdentiteInstitutionnelleScreen(sansAppBar: true),
-          ),
-        ],
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Mon église'),
       ),
+      body: MonEgliseScreen(sansAppBar: true),
     );
   }
 }

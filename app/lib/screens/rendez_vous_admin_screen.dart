@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/membres_maquette.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../maquette/bouton_flottant_maquette.dart';
 
-/// Rendez-vous côté admin (extrait du Suivi pastoral, tranche T6) :
-/// les demandes des membres et les créneaux pastoraux, avec
-/// confirmation, refus ou annulation. Une seule entrée par fonction :
-/// la carte Rendez-vous des Modules ouvre cet écran, le Suivi pastoral
-/// garde le radar, les parcours, les visites et les accompagnements.
+/// Rendez-vous, maquette exacte. Même écran mère et tutelle.
+/// Liste réelle seulement. Toucher une ligne pour confirmer,
+/// refuser ou annuler. Créneaux dans Réglages rendez-vous.
 class RendezVousAdminScreen extends StatefulWidget {
   const RendezVousAdminScreen({super.key});
 
@@ -29,8 +29,6 @@ const _rdvStatuts = {
   'annule': 'Annulé',
 };
 
-/// Périodes des créneaux du pasteur (migration 033, E-RV1), dans
-/// l'ordre de la Projection : matin, après-midi, soir.
 const _periodesCreneau = {
   'matin': 'Matin',
   'apres-midi': 'Après-midi',
@@ -38,9 +36,9 @@ const _periodesCreneau = {
 };
 
 class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
-  String? _statut;
   late Future<List<RendezVous>> _future;
   late Future<List<CreneauPasteur>> _creneauxFuture;
+  List<RendezVous> _dernier = const [];
 
   @override
   void initState() {
@@ -51,9 +49,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
 
   void _refresh() {
     setState(() {
-      _future = context.read<AppState>().api.getRendezVousAdmin(
-        statut: _statut,
-      );
+      _future = context.read<AppState>().api.getRendezVousAdmin();
     });
   }
 
@@ -173,8 +169,6 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
     final api = context.read<AppState>().api;
     String? creneau;
     if (statut == 'confirme') {
-      // La confirmation se fait en choisissant parmi les créneaux
-      // actifs proposés par l'église, jamais en texte libre.
       List<CreneauPasteur> actifs;
       try {
         final creneaux = await api.getCreneauxPasteur();
@@ -185,12 +179,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
       }
       if (!mounted) return;
       if (actifs.isEmpty) {
-        if (mounted) {
-          showApiError(
-            context,
-            'Aucun créneau proposé pour l’instant : proposez d’abord un créneau.',
-          );
-        }
+        showApiError(context, 'Aucun créneau proposé.');
         return;
       }
       var choix =
@@ -247,7 +236,7 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
               children: [
                 Text('Date souhaitée : ${afficherDate(rdv.dateSouhaitee)}'),
                 if (rdv.creneau != null) Text('Créneau : ${rdv.creneau}'),
-                Text('Motif : ${rdv.motif}'),
+                if (rdv.motif.trim().isNotEmpty) Text('Motif : ${rdv.motif}'),
                 Text('Statut : ${_rdvStatuts[rdv.statut] ?? rdv.statut}'),
               ],
             ),
@@ -258,20 +247,14 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                     Navigator.of(dialogContext).pop();
                     _changerStatut(rdv, 'confirme');
                   },
-                  child: const Text(
-                    'Confirmer',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
+                  child: const Text('Confirmer'),
                 ),
                 TextButton(
                   onPressed: () {
                     Navigator.of(dialogContext).pop();
                     _changerStatut(rdv, 'refuse');
                   },
-                  child: const Text(
-                    'Refuser',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
+                  child: const Text('Refuser'),
                 ),
               ],
               if (rdv.statut == 'confirme')
@@ -280,267 +263,464 @@ class _RendezVousAdminScreenState extends State<RendezVousAdminScreen> {
                     Navigator.of(dialogContext).pop();
                     _changerStatut(rdv, 'annule');
                   },
-                  child: const Text(
-                    'Annuler',
-                    style: TextStyle(fontSize: 13.5),
-                  ),
+                  child: const Text('Annuler'),
                 ),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
+                child: const Text('Fermer'),
               ),
             ],
           ),
     );
   }
 
-  Widget _sectionCreneaux() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Créneaux proposés',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontSize: 11.5),
-              ),
-              FutureBuilder<List<CreneauPasteur>>(
-                future: _creneauxFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: LinearProgressIndicator(),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        snapshot.error.toString(),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+  String _titreLigne(RendezVous r) {
+    final nom = r.membreNom ?? r.memberId ?? '—';
+    final quand =
+        (r.creneau != null && r.creneau!.trim().isNotEmpty)
+            ? r.creneau!.trim()
+            : afficherDate(r.dateSouhaitee);
+    return '$quand · $nom';
+  }
+
+  String _sousTitreLigne(RendezVous r) {
+    if (r.motif.trim().isNotEmpty) return r.motif.trim();
+    return 'Avec le pasteur';
+  }
+
+  Widget _ligne(RendezVous r, {bool dernier = false}) {
+    return Column(
+      children: [
+        InkWell(
+          onTap: () => _showRendezVous(r),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: PaletteEsc.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: IconeLucide(
+                      nom: 'clock',
+                      taille: 22,
+                      couleur: PaletteEsc.bleu,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _titreLigne(r),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
                         ),
                       ),
-                    );
-                  }
-                  final creneaux = snapshot.data!;
-                  if (creneaux.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Aucun créneau proposé pour l’instant.',
-                        style: TextStyle(fontSize: 13),
+                      const SizedBox(height: 2),
+                      Text(
+                        _sousTitreLigne(r),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
                       ),
-                    );
-                  }
-                  return ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 220),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final periode in _periodesCreneau.keys)
-                            if (creneaux.any((c) => c.periode == periode)) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Text(
-                                  _periodesCreneau[periode]!,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                              for (final c in creneaux.where(
-                                (c) => c.periode == periode,
-                              ))
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                  title: Text(
-                                    c.libelle,
-                                    style:
-                                        c.actif
-                                            ? const TextStyle(fontSize: 13.5)
-                                            : TextStyle(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurface
-                                                  .withValues(alpha: 0.5),
-                                              fontSize: 13.5,
-                                            ),
-                                  ),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip:
-                                            c.actif ? 'Désactiver' : 'Activer',
-                                        icon: Icon(
-                                          c.actif
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
-                                        ),
-                                        onPressed: () => _basculerCreneau(c),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Modifier',
-                                        icon: const Icon(Icons.edit_outlined),
-                                        onPressed: () => _modifierCreneau(c),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Supprimer',
-                                        icon: const Icon(Icons.delete_outlined),
-                                        onPressed: () => _supprimerCreneau(c),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+        if (!dernier)
+          const Divider(height: 1, indent: 70, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+
+  Future<void> _feuille({
+    required String titre,
+    required List<Widget> enfants,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                    child: Text(
+                      titre,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                  ...enfants,
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  Widget _ligneFeuille({
+    required String icone,
+    required String titre,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      leading: Container(
+        width: 44,
+        height: 44,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        child: Center(
+          child: IconeLucide(nom: icone, taille: 22, couleur: PaletteEsc.bleu),
+        ),
+      ),
+      title: Text(
+        titre,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: PaletteEsc.texte,
+        ),
+      ),
+      onTap: onTap,
+    );
+  }
+
+  Future<void> _historique() async {
+    final passes =
+        _dernier
+            .where((r) => r.statut == 'refuse' || r.statut == 'annule')
+            .toList();
+    await _feuille(
+      titre: 'Historique',
+      enfants: [
+        if (passes.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
+            child: Text(
+              'Aucun rendez-vous passé.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          )
+        else
+          for (final r in passes) _ligne(r, dernier: r == passes.last),
+      ],
+    );
+  }
+
+  Future<void> _reglages() async {
+    await _feuille(
+      titre: 'Réglages rendez-vous',
+      enfants: [
+        FutureBuilder<List<CreneauPasteur>>(
+          future: _creneauxFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.all(20),
+                child: LinearProgressIndicator(),
+              );
+            }
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Text(
+                  snapshot.error.toString(),
+                  style: const TextStyle(color: PaletteEsc.rouge),
+                ),
+              );
+            }
+            final creneaux = snapshot.data!;
+            if (creneaux.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Text(
+                  'Aucun créneau proposé.',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              );
+            }
+            return Column(
+              children: [
+                for (final c in creneaux)
+                  ListTile(
+                    title: Text(
+                      '${_periodesCreneau[c.periode] ?? c.periode} · ${c.libelle}',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color:
+                            c.actif
+                                ? PaletteEsc.texte
+                                : PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: c.actif ? 'Désactiver' : 'Activer',
+                          icon: Icon(
+                            c.actif
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                          onPressed: () async {
+                            await _basculerCreneau(c);
+                            if (context.mounted) Navigator.of(context).pop();
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Modifier',
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () async {
+                            Navigator.of(context).pop();
+                            await _modifierCreneau(c);
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Supprimer',
+                          icon: const Icon(Icons.delete_outlined),
+                          onPressed: () async {
+                            Navigator.of(context).pop();
+                            await _supprimerCreneau(c);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        _ligneFeuille(
+          icone: 'plus',
+          titre: 'Proposer un créneau',
+          onTap: () async {
+            Navigator.of(context).pop();
+            await _ajouterCreneau();
+          },
+        ),
+      ],
+    );
+  }
+
+  Future<void> _menu() async {
+    await _feuille(
+      titre: 'Rendez-vous',
+      enfants: [
+        _ligneFeuille(
+          icone: 'clock',
+          titre: 'Historique',
+          onTap: () async {
+            Navigator.of(context).pop();
+            await _historique();
+          },
+        ),
+        _ligneFeuille(
+          icone: 'bell',
+          titre: 'Rappels',
+          onTap: () {
+            Navigator.of(context).pop();
+            showSuccess(context, 'Rappels non disponibles.');
+          },
+        ),
+        _ligneFeuille(
+          icone: 'sliders-horizontal',
+          titre: 'Réglages rendez-vous',
+          onTap: () async {
+            Navigator.of(context).pop();
+            await _reglages();
+          },
+        ),
+      ],
+    );
+  }
+
+  Future<void> _imprimer() async {
+    await _feuille(
+      titre: 'Imprimer',
+      enfants: [
+        _ligneFeuille(
+          icone: 'clock',
+          titre: 'Rendez-vous',
+          onTap: () async {
+            Navigator.of(context).pop();
+            final lignes = _dernier
+                .map((r) => '${_titreLigne(r)} · ${_sousTitreLigne(r)}')
+                .join('\n');
+            await SharePlus.instance.share(
+              ShareParams(
+                text: lignes.isEmpty ? 'Rendez-vous' : 'Rendez-vous\n$lignes',
+                subject: 'Rendez-vous',
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
+    final bas = MediaQuery.of(context).padding.bottom;
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        appBar: const AppBarMaquette(title: Text('Rendez-vous')),
-        body: Column(
+        backgroundColor: PaletteEsc.surface,
+        appBar: AppBarMaquette(
+          title: const Text('Rendez-vous'),
+          actions: [
+            BoutonIconeEnteteMaquette(
+              icone: 'more-horizontal',
+              tooltip: 'Rendez-vous',
+              onPressed: _menu,
+              fondBlanc: true,
+            ),
+            const SizedBox(width: 8),
+            BoutonIconeEnteteMaquette(
+              icone: 'save',
+              tooltip: 'Enregistrer',
+              onPressed: () {
+                _refresh();
+                _refreshCreneaux();
+                showSuccess(context, 'Enregistré.');
+              },
+              fondBlanc: true,
+            ),
+            const SizedBox(width: 8),
+            BoutonIconeEnteteMaquette(
+              icone: 'printer',
+              tooltip: 'Imprimer',
+              onPressed: _imprimer,
+              bleu: true,
+            ),
+            const SizedBox(width: 14),
+          ],
+        ),
+        body: Stack(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final entry in <(String?, String)>[
-                      (null, 'Tous'),
-                      for (final e in _rdvStatuts.entries) (e.key, e.value),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(
-                            entry.$2,
-                            style: const TextStyle(fontSize: 12.5),
-                          ),
-                          selected: _statut == entry.$1,
-                          onSelected: (_) {
-                            setState(() => _statut = entry.$1);
-                            _refresh();
-                          },
+            Positioned.fill(
+              child: FutureBuilder<List<RendezVous>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const AppLoading();
+                  }
+                  if (snapshot.hasError) {
+                    return AppError(
+                      message: snapshot.error.toString(),
+                      onRetry: _refresh,
+                    );
+                  }
+                  final items = snapshot.data!;
+                  _dernier = items;
+                  if (items.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'Aucun rendez-vous.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          color: PaletteEsc.texteSecondaire,
                         ),
                       ),
-                    // Marge de fin (correction web27, point E) : sans
-                    // elle la dernière pastille est tronquée en plein
-                    // mot au bord droit de l'écran.
-                    const SizedBox(width: 16),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Text(
-                      'Demandes reçues',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: FutureBuilder<List<RendezVous>>(
-                      future: _future,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const AppLoading();
-                        }
-                        if (snapshot.hasError) {
-                          return AppError(
-                            message: snapshot.error.toString(),
-                            onRetry: _refresh,
-                          );
-                        }
-                        final items = snapshot.data!;
-                        if (items.isEmpty) {
-                          return const EmptyState(
-                            icone: IconeLucide(nom: 'clock'),
-                            message: 'Aucune demande de rendez-vous.',
-                          );
-                        }
-                        return RefreshIndicator(
-                          onRefresh: () async => _refresh(),
-                          child: ListView.builder(
-                            itemCount: items.length,
-                            itemBuilder: (context, index) {
-                              final r = items[index];
-                              return ListTile(
-                                leading: const CircleAvatar(
-                                  child: IconeLucide(nom: 'clock'),
+                    );
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () async => _refresh(),
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(14, 14, 14, bas + 176),
+                      children: [
+                        Material(
+                          color: PaletteEsc.blanc,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < items.length; i++)
+                                _ligne(
+                                  items[i],
+                                  dernier: i == items.length - 1,
                                 ),
-                                title: Text(
-                                  r.membreNom ?? r.memberId ?? '—',
-                                  style: const TextStyle(fontSize: 13.5),
-                                ),
-                                subtitle: Text(
-                                  '${afficherDate(r.dateSouhaitee)}'
-                                  '${r.creneau != null ? ' · ${r.creneau}' : ''} · ${r.motif}',
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
-                                trailing: StatusChip(
-                                  label: _rdvStatuts[r.statut] ?? r.statut,
-                                  color:
-                                      r.statut == 'confirme'
-                                          ? PaletteAdmin.violet
-                                          : r.statut == 'en_attente'
-                                          ? PaletteEsc.texteSecondaire
-                                          : PaletteAdmin.rouge,
-                                ),
-                                onTap: () => _showRendezVous(r),
-                              );
-                            },
+                            ],
                           ),
-                        );
-                      },
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
-            _sectionCreneaux(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: bas + 92,
               child: SizedBox(
-                width: double.infinity,
+                height: 52,
                 child: FilledButton.icon(
                   onPressed: _ajouterCreneau,
-                  icon: const IconeLucide(nom: 'plus'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const IconeLucide(
+                    nom: 'clock',
+                    taille: 22,
+                    couleur: PaletteEsc.blanc,
+                  ),
                   label: const Text(
-                    'Proposer un créneau',
-                    style: TextStyle(fontSize: 13.5),
+                    'Nouveau rendez-vous',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

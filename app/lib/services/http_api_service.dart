@@ -2273,6 +2273,18 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<void> ajouterMembreFamille({
+    required String memberId,
+    required String familleId,
+  }) async {
+    await _call(
+      'POST',
+      '/membre-familles',
+      body: {'member_id': memberId, 'famille_id': familleId},
+    );
+  }
+
+  @override
   Future<void> retirerMembreCellule(String id) async {
     await _call('DELETE', '/membre-cellules/$id');
   }

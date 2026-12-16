@@ -348,7 +348,7 @@ abstract final class IconesLucide {
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M5 22V3" /> <path d="M5 4h13l-2.5 4L18 12H5" /> </svg>';
 
   static const String hand =
-      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M12 21c-4 0-7-2.6-7-6.2 0-2 1-3.4 2.4-4.6C9 8.8 10.4 6.8 12 3c1.6 3.8 3 5.8 4.6 7.2C18 11.4 19 12.8 19 14.8c0 3.6-3 6.2-7 6.2Z" /> </svg>';
+      '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" /> <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" /> <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" /> <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /> </svg>';
 
   static const String userPlus =
       '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"> <circle cx="10" cy="8" r="3.5" /> <path d="M3.5 20c.8-3.2 3.4-5 6.5-5 1.5 0 2.9.4 4 1.2" /> <path d="M18 14v6M15 17h6" /> </svg>';

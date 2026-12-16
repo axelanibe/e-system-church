@@ -438,9 +438,7 @@ class LigneMaquette extends StatelessWidget {
                 if (sousTitre != null && sousTitre!.trim().isNotEmpty)
                   Text(
                     sousTitre!,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13,

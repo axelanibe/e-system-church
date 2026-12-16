@@ -223,7 +223,7 @@ void main() {
       'Patrimoine': const PatrimoineScreen(),
       'Rapports de culte': const RapportsCulteActiviteScreen(),
       'Rendez-vous': const RendezVousAdminScreen(),
-      'Actes et certificats': const AttestationsScreen(),
+      'Actes': const AttestationsScreen(),
       'Identité institutionnelle': const IdentiteInstitutionnelleScreen(),
     };
     for (final entree in ecrans.entries) {

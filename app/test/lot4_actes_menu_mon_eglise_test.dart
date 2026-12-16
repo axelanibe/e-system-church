@@ -1,0 +1,528 @@
+import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/maquette/menu_maquette.dart';
+import 'package:esystem_church/models/abonnement.dart';
+import 'package:esystem_church/models/attestation.dart';
+import 'package:esystem_church/models/auth.dart';
+import 'package:esystem_church/models/chaine_priere.dart';
+import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/models/fidele.dart';
+import 'package:esystem_church/models/member.dart';
+import 'package:esystem_church/models/parametres.dart';
+import 'package:esystem_church/models/pastoral.dart';
+import 'package:esystem_church/models/profil.dart';
+import 'package:esystem_church/models/rattachement.dart';
+import 'package:esystem_church/models/temoignage.dart';
+import 'package:esystem_church/models/transfert.dart';
+import 'package:esystem_church/screens/attestations_screen.dart';
+import 'package:esystem_church/screens/mon_eglise_identite_screen.dart';
+import 'package:esystem_church/screens/member_form_screen.dart';
+import 'package:esystem_church/screens/mon_eglise_screen.dart';
+import 'package:esystem_church/screens/rendez_vous_admin_screen.dart';
+import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/preferences_locales.dart';
+import 'package:esystem_church/state/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'faux_api_service.dart';
+
+const _mere = Church(
+  id: 'mere-exemple',
+  code: 'ESC-0001',
+  codeFidele: 'ESC-F-EXEMPLE',
+  name: 'Ministère Exemple Complet',
+  nomTemple: 'Temple Exemple',
+  commune: 'Cocody',
+  city: 'Cocody',
+  paysIso: 'CI',
+  country: 'Côte d’Ivoire',
+  devise: 'FCFA',
+  status: 'active',
+  horairesCultes: [
+    HoraireCulte(jour: 'Dimanche', heure: '09:00', titre: 'Culte'),
+  ],
+);
+
+const _annexe = Church(
+  id: 'annexe-exemple',
+  code: 'ESC-0002',
+  codeFidele: 'ESC-F-ANNEXE',
+  name: 'Ministère Exemple Annexe',
+  nomTemple: 'Temple Annexe',
+  commune: 'Yopougon',
+  city: 'Yopougon',
+  paysIso: 'CI',
+  country: 'Côte d’Ivoire',
+  devise: 'FCFA',
+  parentChurchId: 'mere-exemple',
+  status: 'active',
+);
+
+class _ApiLot4 extends FauxApiService {
+  TransfertMembre? transfert;
+
+  @override
+  Future<RattachementsResult> getRattachements() async =>
+      const RattachementsResult(
+        recues: [],
+        emises: [
+          Rattachement(
+            id: 'r1',
+            status: 'en_attente',
+            egliseId: 'mere-exemple',
+            egliseCode: 'ESC-0001',
+            egliseNom: 'Ministère Exemple Complet',
+          ),
+        ],
+      );
+
+  @override
+  Future<ChainePriereJour> getChainePriere({String? jour}) async =>
+      ChainePriereJour(
+        jour: '2026-12-15',
+        aujourdHui: '2026-12-15',
+        heuresCouvertes: 21,
+        monMemberId: null,
+        creneaux: [
+          for (var i = 0; i < 24; i++)
+            CreneauPriere(heure: i, memberId: i < 21 ? 'm$i' : null),
+        ],
+      );
+
+  @override
+  Future<TemoignagesPageData> getTemoignages() async =>
+      const TemoignagesPageData(
+        moderation: [
+          Temoignage(id: 't1', texte: 'Exemple', statut: 'en_attente'),
+          Temoignage(id: 't2', texte: 'Exemple', statut: 'en_attente'),
+        ],
+      );
+
+  @override
+  Future<List<Attestation>> getAttestations({int? annee, String? type}) async =>
+      [
+        Attestation(
+          id: 'a1',
+          numero: 'ACT-001',
+          annee: annee ?? 2026,
+          type: 'bapteme',
+          membreNom: 'Awa Exemple',
+          statut: 'emise',
+          dateEmission: DateTime(2026, 12, 1),
+        ),
+        Attestation(
+          id: 'a2',
+          numero: 'ACT-002',
+          annee: annee ?? 2026,
+          type: 'naissance',
+          membreNom: 'Bébé Exemple',
+          statut: 'emise',
+          dateEmission: DateTime(2026, 12, 2),
+        ),
+        Attestation(
+          id: 'a3',
+          numero: 'ACT-003',
+          annee: annee ?? 2026,
+          type: 'mariage',
+          membreNom: 'Couple Exemple',
+          statut: 'emise',
+          dateEmission: DateTime(2026, 12, 3),
+        ),
+      ];
+
+  @override
+  Future<MemberPage> getMembers({
+    String? q,
+    String? department,
+    String? status,
+    int? limit,
+    int? offset,
+    String? createdFrom,
+    String? createdTo,
+  }) async => const MemberPage(
+    total: 1,
+    membres: [
+      Member(
+        id: 'm1',
+        matricule: 'EX-001',
+        fullName: 'Couple Exemple',
+        status: 'actif',
+      ),
+    ],
+  );
+
+  @override
+  Future<List<Accompagnement>> getAccompagnements({
+    String? type,
+    String? statut,
+  }) async => const [
+    Accompagnement(
+      id: 'c1',
+      memberId: 'm1',
+      type: 'couple',
+      statut: 'en_cours',
+    ),
+  ];
+
+  @override
+  Future<List<RencontreAccompagnement>> getRencontresAccompagnement(
+    String accompagnementId,
+  ) async => const [
+    RencontreAccompagnement(
+      id: 'ren1',
+      accompagnementId: 'c1',
+      dateRencontre: '2026-12-01',
+    ),
+    RencontreAccompagnement(
+      id: 'ren2',
+      accompagnementId: 'c1',
+      dateRencontre: '2026-12-08',
+    ),
+  ];
+
+  @override
+  Future<ProfilEglise> getPresentation(String code) async => ProfilEglise(
+    eglise: code == _annexe.code ? _annexe : _mere,
+    pasteurPrincipal: 'Pasteur Exemple',
+    antennes: const [],
+  );
+
+  @override
+  Future<EgliseParametres> getParametres() async => const EgliseParametres(
+    adresse: 'Cocody Exemple',
+    telephone: '0700000000',
+    email: 'exemple@example.ci',
+    devise: 'FCFA',
+  );
+
+  @override
+  Future<List<DemandeLiaison>> getDemandesLiaison() async => const [];
+
+  @override
+  Future<FideleProfil> getMoi() async => const FideleProfil(
+    user: AppUser(id: 'u1', fullName: 'Awa Exemple', email: 'awa@example.ci'),
+    church: _mere,
+    role: 'membre',
+    memberId: 'm1',
+    matricule: 'EX-001',
+  );
+
+  @override
+  Future<List<RendezVous>> getRendezVousAdmin({String? statut}) async => const [
+    RendezVous(
+      id: 'rdv1',
+      membreNom: 'Awa Exemple',
+      dateSouhaitee: '2026-12-16',
+      creneau: '10 h',
+      motif: 'Avec le pasteur',
+      statut: 'confirme',
+    ),
+    RendezVous(
+      id: 'rdv2',
+      membreNom: 'Koffi Exemple',
+      dateSouhaitee: '2026-12-16',
+      creneau: '14 h',
+      motif: 'Avec le secrétariat',
+      statut: 'en_attente',
+    ),
+    RendezVous(
+      id: 'rdv3',
+      membreNom: 'Couple Exemple',
+      dateSouhaitee: '2026-12-16',
+      creneau: '16 h',
+      motif: 'Suivi de couple',
+      statut: 'confirme',
+    ),
+  ];
+
+  @override
+  Future<List<CreneauPasteur>> getCreneauxPasteur() async => const [];
+
+  @override
+  Future<TransfertMembre?> getMonTransfert() async => transfert;
+
+  @override
+  Future<void> annulerMonTransfert(String id) async {
+    transfert = null;
+  }
+}
+
+class _EtatLot4 extends AppState {
+  _EtatLot4(this._api, {required this.eglise, required this.roleTest});
+
+  final ApiService _api;
+  final Church eglise;
+  final String roleTest;
+
+  @override
+  ApiService get api => _api;
+
+  @override
+  Church? get church => eglise;
+
+  @override
+  AppUser? get user => const AppUser(
+    id: 'u1',
+    fullName: 'Pasteur Exemple',
+    email: 'pasteur@example.ci',
+  );
+
+  @override
+  String? get role => roleTest;
+
+  @override
+  bool get isAdmin => roleTest == 'admin_eglise';
+
+  @override
+  bool get isMembre => roleTest == 'membre';
+
+  @override
+  bool get canManageFinances => isAdmin;
+
+  @override
+  String get roleLabel => isMembre ? 'Membre' : 'Admin d’église';
+
+  @override
+  Abonnement? get abonnement => Abonnement(
+    estAnnexe: !eglise.isMere,
+    statut: 'actif',
+    plan: 'annuel',
+    montantFcfa: 200000,
+    dateExpiration: DateTime.now().add(const Duration(days: 42)),
+    essaiJours: 30,
+    lectureSeule: false,
+  );
+}
+
+Future<void> _pomper(
+  WidgetTester tester,
+  Widget ecran, {
+  Church eglise = _mere,
+  String role = 'admin_eglise',
+  _ApiLot4? api,
+}) async {
+  tester.view.physicalSize = const Size(390, 1100);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(
+          value: _EtatLot4(api ?? _ApiLot4(), eglise: eglise, roleTest: role),
+        ),
+        ChangeNotifierProvider<PreferencesLocales>.value(
+          value: PreferencesLocales(),
+        ),
+      ],
+      child: MaterialApp(theme: AppTheme.theme, home: ecran),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
+void main() {
+  testWidgets('Menu mère exacte, badges réels, aucun doublon', (tester) async {
+    await _pomper(tester, const Scaffold(body: MaquetteMenu()));
+    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Temple Exemple'), findsOneWidget);
+    expect(find.text('ESC-0001'), findsOneWidget);
+    expect(find.text('ESC-F-EXEMPLE'), findsOneWidget);
+    expect(find.text('Pasteur Exemple'), findsOneWidget);
+    expect(find.text('Pasteur Principal'), findsOneWidget);
+    expect(find.text('Rechercher'), findsOneWidget);
+    for (final titre in [
+      'Gouvernance',
+      'Conseil',
+      'Mes annexes',
+      'Passer sous tutelle',
+      'Patrimoine',
+      'Vie de l’église',
+      'Prière',
+      'Témoignages',
+      'Calendrier',
+      'Enseignements',
+      'Compte',
+      'Mon abonnement',
+      'Assistant',
+      'Paramètres',
+    ]) {
+      expect(find.text(titre), findsOneWidget, reason: titre);
+    }
+    expect(find.text('Nom ou code'), findsOneWidget);
+    expect(find.text('En attente'), findsOneWidget);
+    expect(find.text('3 h libres'), findsOneWidget);
+    expect(find.text('2 demandes'), findsOneWidget);
+    expect(find.text('42 j'), findsOneWidget);
+    expect(find.text('Mon église mère'), findsNothing);
+    expect(find.text('Abonnement'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Menu tutelle garde mère et ajoute église mère', (tester) async {
+    await _pomper(
+      tester,
+      const Scaffold(body: MaquetteMenu()),
+      eglise: _annexe,
+    );
+    expect(find.text('Mes annexes'), findsOneWidget);
+    expect(find.text('Passer sous tutelle'), findsOneWidget);
+    expect(find.text('Mon église mère'), findsOneWidget);
+    expect(find.text('Lecture seule'), findsOneWidget);
+    expect(find.text('42 j'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Actes segments, couple, feuilles et nouvel acte', (
+    tester,
+  ) async {
+    await _pomper(tester, const AttestationsScreen());
+    expect(find.text('Actes'), findsOneWidget);
+    expect(find.text('Actes et certificats'), findsNothing);
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Ministère Exemple Complet'), findsOneWidget);
+    expect(find.text('Temple Exemple · Cocody'), findsOneWidget);
+    expect(find.text('Baptêmes'), findsNWidgets(2));
+    expect(find.text('Awa Exemple'), findsOneWidget);
+    expect(find.text('Attestations'), findsOneWidget);
+    expect(find.text('Nouvel acte'), findsOneWidget);
+
+    await tester.tap(find.text('Mariages').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Suivi de couple'), findsOneWidget);
+    expect(find.text('Rencontre 2/6'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Actes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Historique'), findsOneWidget);
+    expect(find.text('Réglages Actes'), findsOneWidget);
+    await tester.tap(find.text('Réglages Actes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Année '), findsWidgets);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Imprimer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Liste des mariages'), findsOneWidget);
+    expect(find.text('Attestations'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Mon église fidèle exacte et transfert en attente', (
+    tester,
+  ) async {
+    final api = _ApiLot4();
+    await _pomper(tester, const MonEgliseScreen(), role: 'membre', api: api);
+    expect(find.text('Mon église'), findsOneWidget);
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Temple Exemple'), findsNWidgets(2));
+    expect(find.text('Cocody · ESC-0001'), findsOneWidget);
+    for (final libelle in [
+      'Nom complet',
+      'Nom du temple',
+      'Commune ou ville',
+      'Pays',
+      'Devise',
+      'Code',
+      'Matricule',
+      'EX-001',
+      'Demander un transfert',
+      'Changement de localité, destination accepte',
+      'Calendrier',
+    ]) {
+      expect(find.text(libelle), findsOneWidget, reason: libelle);
+    }
+    expect(find.textContaining('Côte d’Ivoire'), findsOneWidget);
+    expect(find.text('Modifier le profil'), findsNothing);
+    expect(find.text('Présentation'), findsNothing);
+    expect(find.text('Identité'), findsNothing);
+
+    api.transfert = const TransfertMembre(
+      id: 'tr1',
+      membreId: 'm1',
+      membreNom: 'Awa Exemple',
+      ancienMatricule: 'EX-001',
+      egliseDepartId: 'mere-exemple',
+      egliseDepartCode: 'ESC-0001',
+      egliseDepartNom: 'Temple Exemple',
+      egliseArriveeId: 'annexe-exemple',
+      egliseArriveeCode: 'ESC-0002',
+      egliseArriveeNom: 'Temple Annexe',
+      motif: 'Déménagement Exemple',
+      status: 'en_attente',
+      decisionDepart: 'accepte',
+      decisionArrivee: 'en_attente',
+    );
+    await _pomper(
+      tester,
+      MonEgliseScreen(key: UniqueKey()),
+      role: 'membre',
+      api: api,
+    );
+    expect(find.text('Demander un transfert'), findsNothing);
+    expect(find.text('Destination'), findsOneWidget);
+    expect(find.text('Temple Annexe'), findsOneWidget);
+    expect(find.text('Rôle'), findsOneWidget);
+    expect(find.text('Membre'), findsOneWidget);
+    expect(find.text('Déménagement Exemple'), findsOneWidget);
+    expect(find.text('Annuler la demande'), findsOneWidget);
+    expect(find.text('Calendrier'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Mon église identité sans segments, codes QR et portes', (
+    tester,
+  ) async {
+    await _pomper(tester, const MonEgliseIdentiteScreen());
+    expect(find.text('Mon église'), findsOneWidget);
+    expect(find.text('Présentation'), findsNothing);
+    expect(find.text('Identité'), findsNothing);
+    expect(find.text('ESC-0001'), findsWidgets);
+    expect(find.text('ESC-F-EXEMPLE'), findsWidgets);
+    for (final titre in [
+      'Horaires',
+      'Contacts',
+      'Invitations',
+      'Rôles',
+      'Identité institutionnelle',
+    ]) {
+      expect(find.text(titre), findsOneWidget, reason: titre);
+    }
+    expect(find.byTooltip('Codes et QR'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Captures lot 4, cinq écrans 390', (tester) async {
+    await _pomper(tester, const MemberFormScreen());
+    await expectLater(
+      find.byType(MemberFormScreen),
+      matchesGoldenFile('goldens/lot4_nouveau_membre_390.png'),
+    );
+    await _pomper(tester, const RendezVousAdminScreen());
+    await expectLater(
+      find.byType(RendezVousAdminScreen),
+      matchesGoldenFile('goldens/lot4_rendez_vous_390.png'),
+    );
+    await _pomper(tester, const AttestationsScreen());
+    await expectLater(
+      find.byType(AttestationsScreen),
+      matchesGoldenFile('goldens/lot4_actes_390.png'),
+    );
+    await _pomper(tester, const Scaffold(body: MaquetteMenu()));
+    await expectLater(
+      find.byType(MaquetteMenu),
+      matchesGoldenFile('goldens/lot4_menu_390.png'),
+    );
+    await _pomper(tester, const MonEgliseScreen(), role: 'membre');
+    await expectLater(
+      find.byType(MonEgliseScreen),
+      matchesGoldenFile('goldens/lot4_mon_eglise_390.png'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

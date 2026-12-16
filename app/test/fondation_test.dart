@@ -313,7 +313,7 @@ void main() {
         'Compte',
         'Assistant',
         'Paramètres',
-        'Abonnement',
+        'Mon abonnement',
       ]) {
         expect(find.text(label), findsOneWidget);
       }

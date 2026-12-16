@@ -1,35 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config/app_theme.dart';
+import '../config/icones_lucide.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/composants.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../models/church.dart';
 import '../models/fidele.dart';
 import '../models/member.dart';
 import '../models/parametres.dart';
 import '../models/profil.dart';
+import '../models/transfert.dart';
 import '../state/app_state.dart';
+import '../utils/villes_pays.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/church_avatar.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/flux_logo.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/mere_badge.dart';
+import '../widgets/flux_logo.dart';
+import '../widgets/membres_esc.dart';
+import '../widgets/selecteur_indicatif_pays.dart';
+import 'calendrier_annuel_screen.dart';
+import 'identite_institutionnelle_screen.dart';
 import 'identite_temple_screen.dart';
 import 'ma_cellule_transfert_screen.dart';
-import '../maquette/bouton_flottant_maquette.dart';
-import '../maquette/composants.dart';
-import '../maquette/filtre_deroulant_maquette.dart';
-import '../config/icones_lucide.dart';
+import 'settings_screen.dart';
 
-/// Module 13 — « Mon église » : identité publique de l'église active
-/// (logo, nom, code, description, horaires, contacts, pasteur principal,
-/// antennes) et édition du profil. Les contacts viennent des paramètres
-/// de l'église (l'entité Church ne porte pas adresse / téléphone / e-mail).
+/// Mon église, maquette exacte. Fidèle en lecture seule avec
+/// transfert et calendrier. Côté église, identité réelle,
+/// codes et QR, portes sobres horaires, contacts, invitations
+/// et rôles. Aucune écriture explicative.
 class MonEgliseScreen extends StatefulWidget {
   const MonEgliseScreen({super.key, this.sansAppBar = false});
 
-  /// Sans barre de titre, intégré à l'écran fusionné du lot 5.
+  /// Sans barre de titre, intégré à Mon église identité.
   final bool sansAppBar;
 
   @override
@@ -40,14 +47,25 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   late Future<ProfilEglise> _future;
   late Future<EgliseParametres> _parametresFuture;
   Future<List<DemandeLiaison>>? _demandesFuture;
+  Future<FideleProfil?>? _moiFuture;
+  Future<TransfertMembre?>? _transfertFuture;
+  bool _annulationTransfert = false;
 
   @override
   void initState() {
     super.initState();
+    final state = context.read<AppState>();
     _future = _load();
-    _parametresFuture = context.read<AppState>().api.getParametres();
-    if (context.read<AppState>().isAdmin) {
-      _demandesFuture = context.read<AppState>().api.getDemandesLiaison();
+    _parametresFuture = state.api.getParametres();
+    if (state.isAdmin) {
+      _demandesFuture = state.api.getDemandesLiaison();
+    }
+    if (state.isMembre) {
+      _moiFuture = state.api
+          .getMoi()
+          .then<FideleProfil?>((v) => v)
+          .catchError((_) => null);
+      _transfertFuture = state.api.getMonTransfert().catchError((_) => null);
     }
   }
 
@@ -61,6 +79,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
       _future = _load();
       _parametresFuture = context.read<AppState>().api.getParametres();
       _refreshDemandes();
+      _refreshFidele();
     });
   }
 
@@ -68,6 +87,16 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     if (context.read<AppState>().isAdmin) {
       _demandesFuture = context.read<AppState>().api.getDemandesLiaison();
     }
+  }
+
+  void _refreshFidele() {
+    final state = context.read<AppState>();
+    if (!state.isMembre) return;
+    _moiFuture = state.api
+        .getMoi()
+        .then<FideleProfil?>((v) => v)
+        .catchError((_) => null);
+    _transfertFuture = state.api.getMonTransfert().catchError((_) => null);
   }
 
   /// Valide ou refuse une demande de liaison (admin).
@@ -124,7 +153,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        mentionChampsObligatoires,
                         dialogTextField(
                           controller: emailController,
                           label: 'E-mail *',
@@ -134,7 +162,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                         dialogDropdown<String>(
                           value: role,
                           label: 'Rôle dans l’église',
-                          aide: 'Le rôle donne ses droits dans l’église.',
                           options: const {
                             'membre': 'Membre (fidèle)',
                             'tresorier': 'Trésorier',
@@ -152,20 +179,11 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                           onCreerMembre: creerMembreSurPlace(api),
                           onMembreCree: (m) => membres.add(m),
                           label: 'Fiche membre à lier',
-                          aide:
-                              'Choisissez un membre de la base, ou créez-le '
-                              'sur place, pour lier le compte à sa fiche.',
                         ),
                         const SizedBox(height: 12),
                         dialogTextField(
                           controller: nomController,
                           label: 'Nom complet (optionnel)',
-                          aide: 'Nom complet de la personne invitée.',
-                        ),
-                        const Text(
-                          'Le compte est créé sans mot de passe : la personne '
-                          'l’initialise avec le lien (valable 7 jours).',
-                          style: TextStyle(fontSize: 14),
                         ),
                       ],
                     ),
@@ -246,9 +264,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
               label: 'E-mail du compte *',
               keyboardType: TextInputType.emailAddress,
               hintText: 'Ex. membre@eglise.ci',
-              aide:
-                  'L’e-mail du compte qui doit choisir un nouveau '
-                  'mot de passe.',
             ),
             actions: [
               TextButton(
@@ -311,11 +326,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Transmettez ce lien à la personne (WhatsApp, SMS, e-mail). '
-                  'Il permet de choisir un nouveau mot de passe et expire '
-                  'dans 24 heures (usage unique).',
-                ),
+                const Text('Expire dans 24 heures.'),
                 const SizedBox(height: 12),
                 SelectableText(lien),
               ],
@@ -352,10 +363,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Transmettez ce lien à la personne (WhatsApp, SMS, e-mail). '
-                  'Il expire dans 7 jours.',
-                ),
+                const Text('Expire dans 7 jours.'),
                 const SizedBox(height: 12),
                 SelectableText(lien),
               ],
@@ -400,13 +408,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
       builder:
           (dialogContext) => AlertDialog(
             title: const Text('Régénérer le code de tutelle ?'),
-            content: const Text(
-              'L’ancien code de tutelle cessera de fonctionner '
-              'immédiatement : les églises qui l’utilisent pour se '
-              'rattacher à la vôtre devront utiliser le nouveau, et '
-              'le lien de présentation publique partagé avec '
-              'l’ancien code ne fonctionnera plus.',
-            ),
+            content: const Text('L’ancien code cessera de fonctionner.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -498,28 +500,17 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
       title: 'Modifier le profil de l’église',
       saveLabel: 'Enregistrer',
       fields: [
-        mentionChampsObligatoires,
         dialogTextField(
           controller: nomController,
           label: 'Nom de l’église *',
           aide: 'Ex. Église Évangélique de Cocody',
         ),
-        const Text(
-          'Les matricules et les cartes ne changent jamais.',
-          style: TextStyle(fontSize: 12),
-        ),
-        const SizedBox(height: 12),
         dialogTextField(
           controller: descriptionController,
           label: 'Description',
-          aide: 'Ce que les visiteurs doivent savoir.',
           maxLines: 3,
         ),
-        dialogTextField(
-          controller: logoUrlController,
-          label: 'URL du logo',
-          aide: 'Adresse web du logo (PNG ou JPG).',
-        ),
+        dialogTextField(controller: logoUrlController, label: 'URL du logo'),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: FilledButton.tonalIcon(
@@ -547,14 +538,8 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         dialogTextField(
           controller: horairesController,
           label: 'Horaires des cultes',
-          aide: 'Un horaire par ligne : jour, heure, puis titre.',
           maxLines: 4,
         ),
-        const Text(
-          'Un horaire par ligne : jour, heure, puis titre.',
-          style: TextStyle(fontSize: 14),
-        ),
-        const SizedBox(height: 12),
         dialogTextField(
           controller: addressController,
           label: 'Adresse',
@@ -655,439 +640,801 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     );
   }
 
+  String _temple(Church eglise) {
+    final temple = (eglise.nomTemple ?? '').trim();
+    return temple.isNotEmpty ? temple : eglise.nomAffiche;
+  }
+
+  String _commune(Church eglise) {
+    final commune = (eglise.commune ?? '').trim();
+    if (commune.isNotEmpty) return commune;
+    return (eglise.city ?? '').trim();
+  }
+
+  String _pays(Church eglise) {
+    final iso = (eglise.paysIso ?? '').trim().toUpperCase();
+    final nom = (eglise.country ?? '').trim();
+    final libelle =
+        nom.isNotEmpty ? nom : (iso.isEmpty ? '' : indicatifParIso(iso).nom);
+    if (libelle.isEmpty) return '';
+    final drapeau = iso.isEmpty ? '' : drapeauPays(iso);
+    return drapeau.isEmpty ? libelle : '$drapeau $libelle';
+  }
+
+  Widget _logo(Church eglise, {double taille = 44, bool surBleu = false}) {
+    final url = (eglise.logoUrl ?? '').trim();
+    if (url.isEmpty) return MaquetteLogo(taille: taille, surBleu: surBleu);
+    final image = ClipRRect(
+      borderRadius: BorderRadius.circular(11),
+      child: Image.network(
+        url,
+        width: taille,
+        height: taille,
+        fit: BoxFit.contain,
+        errorBuilder:
+            (_, _, _) => MaquetteLogo(taille: taille, surBleu: surBleu),
+      ),
+    );
+    if (!surBleu) return image;
+    return Container(
+      width: taille,
+      height: taille,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: image,
+    );
+  }
+
+  Widget _bandeauIdentite(Church eglise) {
+    final sousTitre = [
+      _commune(eglise),
+      eglise.code.trim(),
+    ].where((v) => v.isNotEmpty).join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          _logo(eglise),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MaquetteNomUneLigne(
+                  texte: _temple(eglise),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                if (sousTitre.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    sousTitre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ligneValeur(String libelle, String valeur, {bool separateur = true}) {
+    return Column(
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  libelle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Flexible(
+                child: Text(
+                  valeur,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (separateur)
+          const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
+      ],
+    );
+  }
+
+  Widget _carteValeurs(List<(String, String)> lignes) {
+    final visibles = lignes.where((l) => l.$2.trim().isNotEmpty).toList();
+    if (visibles.isEmpty) return const SizedBox.shrink();
+    return ListeMaquette(
+      enfants: [
+        for (var i = 0; i < visibles.length; i++)
+          _ligneValeur(
+            visibles[i].$1,
+            visibles[i].$2,
+            separateur: i < visibles.length - 1,
+          ),
+      ],
+    );
+  }
+
+  Future<void> _annulerTransfert(TransfertMembre transfert) async {
+    if (_annulationTransfert) return;
+    setState(() => _annulationTransfert = true);
+    try {
+      await context.read<AppState>().api.annulerMonTransfert(transfert.id);
+      if (!mounted) return;
+      showSuccess(context, 'Demande annulée.');
+      setState(_refreshFidele);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _annulationTransfert = false);
+    }
+  }
+
+  String _etatTransfert(TransfertMembre transfert) {
+    if (transfert.status != 'en_attente') return transfert.statusLabel;
+    if (transfert.decisionDepart == 'en_attente') {
+      return 'En attente, église actuelle';
+    }
+    return 'En attente, église destination';
+  }
+
+  Widget _vueFidele(
+    AppState state,
+    ProfilEglise profil,
+    EgliseParametres? parametres,
+  ) {
+    final eglise = profil.eglise;
+    return FutureBuilder<FideleProfil?>(
+      future: _moiFuture,
+      builder: (context, moiSnapshot) {
+        final matricule = moiSnapshot.data?.matricule;
+        return FutureBuilder<TransfertMembre?>(
+          future: _transfertFuture,
+          builder: (context, transfertSnapshot) {
+            final transfert = transfertSnapshot.data;
+            final enAttente = transfert?.status == 'en_attente';
+            return RefreshIndicator(
+              onRefresh: () async => _refresh(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                children: [
+                  _bandeauIdentite(eglise),
+                  _carteValeurs([
+                    ('Nom complet', eglise.name),
+                    ('Nom du temple', _temple(eglise)),
+                    ('Commune ou ville', _commune(eglise)),
+                    ('Pays', _pays(eglise)),
+                    ('Devise', state.devise),
+                    ('Code', eglise.code),
+                    ('Matricule', matricule ?? ''),
+                  ]),
+                  if (enAttente) ...[
+                    _carteValeurs([
+                      ('État', _etatTransfert(transfert!)),
+                      ('Destination', transfert.egliseArriveeNom),
+                      ('Rôle', state.roleLabel),
+                      ('Motif', transfert.motif ?? ''),
+                    ]),
+                    OutlinedButton(
+                      onPressed:
+                          _annulationTransfert
+                              ? null
+                              : () => _annulerTransfert(transfert),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        foregroundColor: PaletteEsc.bleu,
+                        side: const BorderSide(color: PaletteEsc.ligne),
+                        backgroundColor: PaletteEsc.blanc,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        'Annuler la demande',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  ListeMaquette(
+                    enfants: [
+                      if (!enAttente)
+                        LigneMaquette(
+                          icone: 'send',
+                          titre: 'Demander un transfert',
+                          sousTitre:
+                              'Changement de localité, destination accepte',
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const DemanderTransfertScreen(),
+                              ),
+                            );
+                            if (mounted) setState(_refreshFidele);
+                          },
+                        ),
+                      LigneMaquette(
+                        icone: 'calendar-days',
+                        titre: 'Calendrier',
+                        separateur: false,
+                        onTap:
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const CalendrierAnnuelScreen(),
+                              ),
+                            ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _carteCodeQr(AppState state, Church eglise) {
+    final code = eglise.code.trim();
+    final codeFidele =
+        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
+    final qrData = codeFidele.isNotEmpty ? codeFidele : code;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.bleu,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: PaletteEsc.bleu,
+        child: InkWell(
+          onTap:
+              state.isAdmin
+                  ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const IdentiteTempleScreen(),
+                    ),
+                  )
+                  : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                _logo(eglise, taille: 40, surBleu: true),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MaquetteNomUneLigne(
+                        texte: _temple(eglise),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.blanc,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          if (code.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                code,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: PaletteEsc.blanc.withValues(
+                                    alpha: 0.92,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (code.isNotEmpty && codeFidele.isNotEmpty)
+                            const SizedBox(width: 14),
+                          if (codeFidele.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                codeFidele,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: PaletteEsc.blanc.withValues(
+                                    alpha: 0.92,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (qrData.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  Tooltip(
+                    message: 'Codes et QR',
+                    child: Material(
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(12),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _feuilleCodes(state, eglise),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: QrImageView(data: qrData, size: 64),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _feuilleCodes(AppState state, Church eglise) async {
+    final code = eglise.code.trim();
+    final codeFidele =
+        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Codes',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (codeFidele.isNotEmpty) ...[
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.blanc,
+                      border: Border.all(color: PaletteEsc.ligne),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: QrImageView(data: codeFidele, size: 180),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              ListeMaquette(
+                bas: 0,
+                enfants: [
+                  if (codeFidele.isNotEmpty)
+                    LigneMaquette(
+                      icone: 'qr-code',
+                      titre: 'Code fidèle',
+                      sousTitre: codeFidele,
+                      fin: const IconeLucide(
+                        nom: 'copy',
+                        taille: 20,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                      onTap: () => _copierCode(codeFidele),
+                    ),
+                  if (code.isNotEmpty)
+                    LigneMaquette(
+                      icone: 'key',
+                      titre: 'Code de tutelle',
+                      sousTitre: code,
+                      separateur: state.isAdmin,
+                      fin: const IconeLucide(
+                        nom: 'copy',
+                        taille: 20,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                      onTap: () => _copierCode(code),
+                    ),
+                  if (state.isAdmin)
+                    LigneMaquette(
+                      icone: 'refresh-cw',
+                      titre: 'Régénérer le code de tutelle',
+                      separateur: false,
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+                        await _regenererCodeTutelle();
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+    );
+  }
+
+  Future<void> _feuilleHoraires(
+    AppState state,
+    ProfilEglise profil,
+    EgliseParametres? parametres,
+  ) async {
+    final horaires = profil.eglise.horairesCultes;
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Horaires',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (horaires.isEmpty)
+                const EtatVideMaquette(message: 'Aucun horaire.')
+              else
+                ListeMaquette(
+                  bas: 0,
+                  enfants: [
+                    for (var i = 0; i < horaires.length; i++)
+                      LigneMaquette(
+                        icone: 'clock',
+                        titre:
+                            horaires[i].titre.isEmpty
+                                ? 'Culte'
+                                : horaires[i].titre,
+                        sousTitre: '${horaires[i].jour} à ${horaires[i].heure}',
+                        separateur: i < horaires.length - 1,
+                      ),
+                  ],
+                ),
+              if (state.isAdmin && parametres != null) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    await _editProfil(profil, parametres);
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text('Modifier'),
+                ),
+              ],
+            ],
+          ),
+    );
+  }
+
+  Future<void> _feuilleContacts(
+    AppState state,
+    ProfilEglise profil,
+    EgliseParametres? parametres,
+  ) async {
+    final eglise = profil.eglise;
+    final telephone = (parametres?.telephone ?? eglise.phone ?? '').trim();
+    final email = (parametres?.email ?? eglise.email ?? '').trim();
+    final adresse = (parametres?.adresse ?? '').trim();
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Contacts',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (telephone.isEmpty && email.isEmpty && adresse.isEmpty)
+                const EtatVideMaquette(message: 'Aucun contact.')
+              else
+                ListeMaquette(
+                  bas: 0,
+                  enfants: [
+                    if (telephone.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'phone',
+                        titre: telephone,
+                        separateur: email.isNotEmpty || adresse.isNotEmpty,
+                      ),
+                    if (email.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'mail',
+                        titre: email,
+                        separateur: adresse.isNotEmpty,
+                      ),
+                    if (adresse.isNotEmpty)
+                      LigneMaquette(
+                        icone: 'map-pin',
+                        titre: adresse,
+                        separateur: false,
+                      ),
+                  ],
+                ),
+              if (state.isAdmin && parametres != null) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () async {
+                    Navigator.of(sheetContext).pop();
+                    await _editProfil(profil, parametres);
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text('Modifier'),
+                ),
+              ],
+            ],
+          ),
+    );
+  }
+
+  Future<void> _feuilleInvitations() async {
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Invitations',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListeMaquette(
+                bas: 12,
+                enfants: [
+                  LigneMaquette(
+                    icone: 'user-plus',
+                    titre: 'Inviter une personne',
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await _inviter();
+                    },
+                  ),
+                  LigneMaquette(
+                    icone: 'key',
+                    titre: 'Lien de réinitialisation',
+                    separateur: false,
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await _lienReinitialisation();
+                    },
+                  ),
+                ],
+              ),
+              FutureBuilder<List<DemandeLiaison>>(
+                future: _demandesFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: PaletteEsc.bleu,
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return EtatVideMaquette(message: snapshot.error.toString());
+                  }
+                  final demandes = snapshot.data ?? const <DemandeLiaison>[];
+                  if (demandes.isEmpty) {
+                    return const EtatVideMaquette(
+                      message: 'Aucune demande de liaison.',
+                    );
+                  }
+                  return ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      for (var i = 0; i < demandes.length; i++)
+                        LigneMaquette(
+                          icone: 'user',
+                          titre: demandes[i].membreNom,
+                          sousTitre:
+                              '${demandes[i].matricule} · ${demandes[i].userEmail}',
+                          separateur: i < demandes.length - 1,
+                          fin: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const IconeLucide(
+                                  nom: 'check',
+                                  taille: 20,
+                                  couleur: PaletteEsc.bleu,
+                                ),
+                                tooltip: 'Valider',
+                                onPressed: () async {
+                                  Navigator.of(sheetContext).pop();
+                                  await _decider(demandes[i], true);
+                                },
+                              ),
+                              IconButton(
+                                icon: const IconeLucide(
+                                  nom: 'x',
+                                  taille: 20,
+                                  couleur: PaletteEsc.rouge,
+                                ),
+                                tooltip: 'Refuser',
+                                onPressed: () async {
+                                  Navigator.of(sheetContext).pop();
+                                  await _decider(demandes[i], false);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+    );
+  }
+
+  Widget _vueEglise(
+    AppState state,
+    ProfilEglise profil,
+    EgliseParametres? parametres,
+  ) {
+    final eglise = profil.eglise;
+    final codeFidele =
+        (state.church?.codeFidele ?? eglise.codeFidele ?? '').trim();
+    return RefreshIndicator(
+      onRefresh: () async => _refresh(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          _carteCodeQr(state, eglise),
+          _carteValeurs([
+            ('Nom complet', eglise.name),
+            ('Nom du temple', _temple(eglise)),
+            ('Commune ou ville', _commune(eglise)),
+            ('Pays', _pays(eglise)),
+            ('Devise', state.devise),
+            ('Code', eglise.code),
+            ('Code fidèle', codeFidele),
+            ('Pasteur principal', profil.pasteurPrincipal ?? ''),
+          ]),
+          ListeMaquette(
+            enfants: [
+              LigneMaquette(
+                icone: 'clock',
+                titre: 'Horaires',
+                onTap: () => _feuilleHoraires(state, profil, parametres),
+              ),
+              LigneMaquette(
+                icone: 'phone',
+                titre: 'Contacts',
+                separateur: state.isAdmin,
+                onTap: () => _feuilleContacts(state, profil, parametres),
+              ),
+              if (state.isAdmin) ...[
+                LigneMaquette(
+                  icone: 'user-plus',
+                  titre: 'Invitations',
+                  onTap: _feuilleInvitations,
+                ),
+                LigneMaquette(
+                  icone: 'shield',
+                  titre: 'Rôles',
+                  onTap:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => const SettingsScreen(ongletInitial: 3),
+                        ),
+                      ),
+                ),
+                LigneMaquette(
+                  icone: 'file-text',
+                  titre: 'Identité institutionnelle',
+                  separateur: false,
+                  onTap:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => const IdentiteInstitutionnelleScreen(),
+                        ),
+                      ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
     return Theme(
-      data: AppTheme.themeAdmin(Theme.of(context)),
+      data:
+          state.isMembre
+              ? AppTheme.themeMembre(Theme.of(context))
+              : AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
         appBar:
             widget.sansAppBar
                 ? null
-                : const AppBarMaquette(title: Text('Mon église')),
+                : const AppBarMaquette(
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 84,
+                  leading: RetourMotMaquette(),
+                  title: Text('Mon église'),
+                ),
         body: FutureBuilder<ProfilEglise>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const AppLoading();
             }
-            if (snapshot.hasError) {
+            if (snapshot.hasError || snapshot.data == null) {
               return AppError(
-                message: snapshot.error.toString(),
+                message:
+                    snapshot.error?.toString() ?? 'Mon église non lisible.',
                 onRetry: _refresh,
               );
             }
             final profil = snapshot.data!;
-            final eglise = profil.eglise;
-            final horaires = eglise.horairesCultes;
             return FutureBuilder<EgliseParametres>(
               future: _parametresFuture,
               builder: (context, paramSnapshot) {
                 final parametres = paramSnapshot.data;
-                return RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: PaletteEsc.bleu,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                const MaquetteLogo(taille: 44, surBleu: true),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      MaquetteNomUneLigne(
-                                        texte: eglise.nomAffiche,
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: PaletteEsc.blanc,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '${eglise.code}'
-                                        '${eglise.city != null ? ' · ${eglise.city}' : ''}',
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 13,
-                                          color: PaletteEsc.blanc.withValues(
-                                            alpha: 0.92,
-                                          ),
-                                        ),
-                                      ),
-                                      if (eglise.isMere) ...[
-                                        const SizedBox(height: 6),
-                                        const MereBadge(),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (eglise.description != null &&
-                                eglise.description!.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                eglise.description!,
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  height: 1.45,
-                                  color: PaletteEsc.blanc,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            OutlinedButton(
-                              onPressed:
-                                  () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder:
-                                          (_) => const IdentiteTempleScreen(),
-                                    ),
-                                  ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: PaletteEsc.blanc,
-                                backgroundColor: PaletteEsc.bleuFonce,
-                                side: const BorderSide(color: PaletteEsc.blanc),
-                                minimumSize: const Size(44, 52),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              child: const Text(
-                                'Identité du temple',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            FilledButton(
-                              onPressed:
-                                  parametres == null
-                                      ? null
-                                      : () => _editProfil(profil, parametres),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: PaletteEsc.blanc,
-                                foregroundColor: PaletteEsc.bleuFonce,
-                                minimumSize: const Size(44, 52),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              child: const Text(
-                                'Modifier le profil',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const TitreSectionMaquette(titre: 'Horaires des cultes'),
-                      if (horaires.isEmpty)
-                        const EtatVideMaquette(
-                          message: 'Aucun horaire de culte.',
-                        )
-                      else
-                        ListeMaquette(
-                          enfants: [
-                            for (var i = 0; i < horaires.length; i++)
-                              LigneMaquette(
-                                icone: 'clock',
-                                titre:
-                                    horaires[i].titre.isEmpty
-                                        ? 'Culte'
-                                        : horaires[i].titre,
-                                sousTitre:
-                                    '${horaires[i].jour} à ${horaires[i].heure}',
-                                separateur: i < horaires.length - 1,
-                              ),
-                          ],
-                        ),
-                      const TitreSectionMaquette(titre: 'Contacts'),
-                      ListeMaquette(
-                        enfants: [
-                          LigneMaquette(
-                            icone: 'phone',
-                            titre:
-                                parametres?.telephone ??
-                                'Aucun téléphone renseigné',
-                          ),
-                          LigneMaquette(
-                            icone: 'mail',
-                            titre:
-                                parametres?.email ?? 'Aucun e-mail renseigné',
-                          ),
-                          LigneMaquette(
-                            icone: 'map-pin',
-                            titre:
-                                parametres?.adresse ??
-                                'Aucune adresse renseignée',
-                            separateur: eglise.devise != null,
-                          ),
-                          if (eglise.devise != null)
-                            LigneMaquette(
-                              icone: 'wallet',
-                              titre: 'Devise : ${eglise.devise}',
-                              sousTitre:
-                                  eglise.fuseauHoraire == null
-                                      ? null
-                                      : 'Fuseau horaire : ${eglise.fuseauHoraire}',
-                              separateur: false,
-                            ),
-                        ],
-                      ),
-                      const TitreSectionMaquette(titre: 'Pasteur principal'),
-                      if (profil.pasteurPrincipal == null)
-                        const EtatVideMaquette(
-                          message: 'Aucun pasteur principal.',
-                        )
-                      else
-                        ListeMaquette(
-                          enfants: [
-                            LigneMaquette(
-                              icone: 'user',
-                              titre: profil.pasteurPrincipal!,
-                              separateur: false,
-                            ),
-                          ],
-                        ),
-                      const TitreSectionMaquette(titre: 'Antennes'),
-                      if (profil.antennes.isEmpty)
-                        const EtatVideMaquette(
-                          message: 'Aucune antenne rattachée.',
-                        )
-                      else
-                        ListeMaquette(
-                          enfants: [
-                            for (var i = 0; i < profil.antennes.length; i++)
-                              LigneMaquette(
-                                debut: ChurchAvatar(
-                                  church: profil.antennes[i],
-                                  radius: 20,
-                                ),
-                                titre: profil.antennes[i].name,
-                                sousTitre:
-                                    '${profil.antennes[i].code}'
-                                    '${profil.antennes[i].city != null ? ' · ${profil.antennes[i].city}' : ''}',
-                                separateur: i < profil.antennes.length - 1,
-                              ),
-                          ],
-                        ),
-                      if (!state.isAdmin) ...[
-                        const TitreSectionMaquette(titre: 'Transfert'),
-                        ListeMaquette(
-                          enfants: [
-                            LigneMaquette(
-                              icone: 'refresh-cw',
-                              titre: 'Demander un transfert',
-                              separateur: false,
-                              onTap:
-                                  () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder:
-                                          (_) =>
-                                              const DemanderTransfertScreen(),
-                                    ),
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (state.isAdmin) ...[
-                        const TitreSectionMaquette(titre: 'Codes d’invitation'),
-                        const Text(
-                          'Code fidèle : inscription des membres. Code de tutelle : rattachement d’une église.',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13.5,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        ListeMaquette(
-                          enfants: [
-                            LigneMaquette(
-                              icone: 'key',
-                              titre: 'Code fidèle',
-                              sousTitre:
-                                  state.church?.codeFidele ??
-                                  'Disponible après la prochaine connexion.',
-                              fin:
-                                  state.church?.codeFidele == null
-                                      ? null
-                                      : IconButton(
-                                        icon: const IconeLucide(
-                                          nom: 'copy',
-                                          taille: 20,
-                                          couleur: PaletteEsc.bleu,
-                                        ),
-                                        tooltip: 'Copier le code fidèle',
-                                        onPressed:
-                                            () => _copierCode(
-                                              state.church!.codeFidele!,
-                                            ),
-                                      ),
-                            ),
-                            LigneMaquette(
-                              icone: 'key',
-                              titre: 'Code de tutelle',
-                              sousTitre: state.church?.code ?? '',
-                              separateur: false,
-                              fin: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const IconeLucide(
-                                      nom: 'refresh-cw',
-                                      taille: 20,
-                                      couleur: PaletteEsc.bleu,
-                                    ),
-                                    tooltip: 'Régénérer le code de tutelle',
-                                    onPressed: _regenererCodeTutelle,
-                                  ),
-                                  IconButton(
-                                    icon: const IconeLucide(
-                                      nom: 'copy',
-                                      taille: 20,
-                                      couleur: PaletteEsc.bleu,
-                                    ),
-                                    tooltip: 'Copier le code de tutelle',
-                                    onPressed:
-                                        () => _copierCode(state.church!.code),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const TitreSectionMaquette(
-                          titre: 'Demandes de liaison',
-                        ),
-                        FilledButton(
-                          onPressed: _inviter,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: PaletteEsc.bleu,
-                            foregroundColor: PaletteEsc.blanc,
-                            minimumSize: const Size(44, 52),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Text(
-                            'Inviter une personne',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton(
-                          onPressed: _lienReinitialisation,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: PaletteEsc.bleu,
-                            side: const BorderSide(color: PaletteEsc.ligne),
-                            minimumSize: const Size(44, 52),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Text(
-                            'Lien de réinitialisation',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FutureBuilder<List<DemandeLiaison>>(
-                          future: _demandesFuture,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return const AppLoading();
-                            }
-                            if (snapshot.hasError) {
-                              return AppError(
-                                message: snapshot.error.toString(),
-                                onRetry: () => setState(_refreshDemandes),
-                              );
-                            }
-                            final demandes = snapshot.data ?? [];
-                            if (demandes.isEmpty) {
-                              return const EtatVideMaquette(
-                                message:
-                                    'Aucune demande de liaison en attente.',
-                              );
-                            }
-                            return ListeMaquette(
-                              enfants: [
-                                for (var i = 0; i < demandes.length; i++)
-                                  LigneMaquette(
-                                    icone: 'user',
-                                    titre: demandes[i].membreNom,
-                                    sousTitre:
-                                        '${demandes[i].matricule} · ${demandes[i].userEmail}',
-                                    separateur: i < demandes.length - 1,
-                                    fin: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                          icon: const IconeLucide(
-                                            nom: 'check',
-                                            taille: 20,
-                                            couleur: PaletteEsc.bleu,
-                                          ),
-                                          tooltip: 'Valider',
-                                          onPressed:
-                                              () => _decider(demandes[i], true),
-                                        ),
-                                        IconButton(
-                                          icon: const IconeLucide(
-                                            nom: 'x',
-                                            taille: 20,
-                                            couleur: PaletteEsc.rouge,
-                                          ),
-                                          tooltip: 'Refuser',
-                                          onPressed:
-                                              () =>
-                                                  _decider(demandes[i], false),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                );
+                return state.isMembre
+                    ? _vueFidele(state, profil, parametres)
+                    : _vueEglise(state, profil, parametres);
               },
             );
           },

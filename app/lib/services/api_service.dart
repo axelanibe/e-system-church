@@ -761,6 +761,11 @@ abstract class ApiService {
 
   Future<void> retirerMembreCellule(String id);
 
+  Future<void> ajouterMembreFamille({
+    required String memberId,
+    required String familleId,
+  });
+
   /// Fiche membre enrichie (`GET /membres/:id/complet` : membre, historique
   /// des statuts, baptême, départements, cellules, enfants, parents).
   Future<Map<String, dynamic>> getMembreComplet(String memberId);

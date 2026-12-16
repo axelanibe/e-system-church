@@ -341,11 +341,14 @@ Future<void> _pomper(
 }
 
 List<String> _titresMenu(WidgetTester tester) {
-  final maquette =
-      tester
-          .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
-          .map((e) => e.titre)
-          .toList();
+  final maquette = [
+    ...tester
+        .widgetList<LigneMenuExactEsc>(find.byType(LigneMenuExactEsc))
+        .map((e) => e.titre),
+    ...tester
+        .widgetList<MaquetteLigneMenu>(find.byType(MaquetteLigneMenu))
+        .map((e) => e.titre),
+  ];
   if (maquette.isNotEmpty) return maquette;
   return tester
       .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
@@ -386,7 +389,7 @@ void main() {
         'Prière',
         'Assistant',
         'Paramètres',
-        'Abonnement',
+        'Mon abonnement',
       ]) {
         expect(titres, contains(attendu));
       }
