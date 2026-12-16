@@ -44,13 +44,14 @@ class _Etat extends AppState {
   );
 
   @override
-  AppUser? get user => admin
-      ? null
-      : const AppUser(
-          id: 'membre-test',
-          fullName: 'Awa Koné',
-          email: 'awa@test.ci',
-        );
+  AppUser? get user =>
+      admin
+          ? null
+          : const AppUser(
+            id: 'membre-test',
+            fullName: 'Awa Koné',
+            email: 'awa@test.ci',
+          );
 
   @override
   String get roleLabel => admin ? 'Admin d’église' : 'Membre';
@@ -326,7 +327,14 @@ void main() {
           )
           .first,
     );
-    expect(chaine.color, PaletteEsc.bleuProfond);
+    // Point 87, chaîne blanche, pastilles allégées.
+    expect(chaine.color, PaletteEsc.blanc);
+    // Ordre point 87, Verset, Chaîne, Activités, Quiz.
+    final dyVerset = tester.getTopLeft(find.text('Verset du jour')).dy;
+    final dyChaine = tester.getTopLeft(find.text('Chaîne de prière')).dy;
+    final dyQuiz = tester.getTopLeft(find.text('Quiz biblique')).dy;
+    expect(dyVerset < dyChaine, isTrue);
+    expect(dyChaine < dyQuiz, isTrue);
     expect(tester.takeException(), isNull);
   });
 

@@ -33,12 +33,11 @@ import 'common_widgets.dart';
 /// tranche la source.
 const messageAccueilMaquette = 'Tu es un don de Dieu';
 
-/// Accueil membre, maquette exacte, fond blanc.
-/// Bonjour, Tu es un don de Dieu, carte culte bleue.
-/// Actions en deux colonnes, Notes, Enseignements,
-/// Cotisation, Rendez-vous. Affiche Quiz biblique pleine
-/// largeur avec Commencer, aucune tuile Quiz. Chaîne de
-/// prière, verset du jour, activités horizontales.
+/// Accueil membre, maquette point 87, fond blanc.
+/// Ordre fixe, 1 Bonjour, 2 Prochain culte, 3 Actions,
+/// 4 Verset du jour, 5 Chaîne de prière, 6 Activités
+/// si réelles, 7 Quiz biblique dernier. Culte vide
+/// compact blanc, aucun bloc bleu empilé excessif.
 /// Données réelles de l'API seulement. Bas de liste au
 /// dessus de la pilule, zone sûre comprise.
 class FideleHomeContenu extends StatefulWidget {
@@ -243,19 +242,19 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                         );
                       },
                     ),
-                    _AfficheQuiz(
-                      onCommencer: () => _ouvrir(const QuizBibliqueScreen()),
-                    ),
+                    _VersetDuJour(future: _versetFuture),
                     const SizedBox(height: 12),
                     _CarteChainePriere(
                       future: _chaineFuture,
                       onTap: () => _ouvrir(const ChainePriereScreen()),
                     ),
-                    _VersetDuJour(future: _versetFuture),
                     _Activites(
                       future: _activitesFuture,
                       rsvpParActivite: _rsvpParActivite,
                       onBasculerPresence: _basculerPresenceActivite,
+                    ),
+                    _AfficheQuiz(
+                      onCommencer: () => _ouvrir(const QuizBibliqueScreen()),
                     ),
                   ],
                 ),
@@ -350,6 +349,61 @@ class _CarteCulteMembre extends StatelessWidget {
             _pastille('map-pin', culte!.lieu!.trim()),
           if (culte != null) _pastille('users', 'Présences ouvertes'),
         ];
+        if (culte == null &&
+            snapshot.connectionState != ConnectionState.waiting) {
+          // Culte vide compact, blanc, une ligne, point 87.
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: MaquetteTokens.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: IconeLucide(
+                      nom: 'calendar',
+                      taille: 20,
+                      couleur: MaquetteTokens.bleu,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Prochain culte',
+                        style: MaquetteTokens.texte(
+                          taille: 12.5,
+                          poids: FontWeight.w700,
+                          couleur: MaquetteTokens.gris,
+                          hauteur: 1.2,
+                        ),
+                      ),
+                      Text(
+                        'Aucun culte',
+                        style: MaquetteTokens.texte(
+                          taille: 16,
+                          poids: FontWeight.w700,
+                          hauteur: 1.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         return Material(
           color: MaquetteTokens.bleu,
           borderRadius: BorderRadius.circular(18),
@@ -519,8 +573,8 @@ class _GrilleActionsMembre extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 46,
+                      height: 46,
                       decoration: const BoxDecoration(
                         color: MaquetteTokens.surface,
                         shape: BoxShape.circle,
@@ -528,7 +582,7 @@ class _GrilleActionsMembre extends StatelessWidget {
                       child: Center(
                         child: IconeLucide(
                           nom: action.icone,
-                          taille: 22,
+                          taille: 23,
                           couleur: MaquetteTokens.bleu,
                         ),
                       ),
@@ -546,7 +600,7 @@ class _GrilleActionsMembre extends StatelessWidget {
                   texte: action.libelle,
                   alignement: Alignment.center,
                   style: MaquetteTokens.texte(
-                    taille: 13,
+                    taille: 13.5,
                     poids: FontWeight.w600,
                     hauteur: 1.25,
                   ),
@@ -643,8 +697,9 @@ class _AfficheQuiz extends StatelessWidget {
   }
 }
 
-/// Chaîne de prière accueil, carte bleu profond #0B3D91,
-/// blanche, entière touchable, aucun bouton doublé.
+/// Chaîne de prière accueil, carte blanche point 87,
+/// entière touchable, aucun bouton doublé. Pastilles
+/// surface allégées, libres en pastille bleue seule.
 /// Thème réel en titre, but réel une ligne. Sans thème
 /// serveur, titre Chaîne de prière seul, rien inventé.
 /// Pastilles compactes en deux lignes maximum, date,
@@ -661,10 +716,7 @@ class _CarteChainePriere extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color:
-            claire
-                ? MaquetteTokens.blanc
-                : MaquetteTokens.blanc.withValues(alpha: 0.18),
+        color: claire ? MaquetteTokens.bleu : MaquetteTokens.surface,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -675,7 +727,7 @@ class _CarteChainePriere extends StatelessWidget {
         style: MaquetteTokens.texte(
           taille: 12.5,
           poids: FontWeight.w600,
-          couleur: claire ? const Color(0xFF0B3D91) : MaquetteTokens.blanc,
+          couleur: claire ? MaquetteTokens.blanc : MaquetteTokens.gris,
           hauteur: 1.2,
         ),
       ),
@@ -747,7 +799,7 @@ class _CarteChainePriere extends StatelessWidget {
                 : 'Mon heure ${monCreneau.heure} h '
                     '${monCreneau.minute.toString().padLeft(2, '0')}';
         return Material(
-          color: const Color(0xFF0B3D91),
+          color: MaquetteTokens.blanc,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -780,16 +832,15 @@ class _CarteChainePriere extends StatelessWidget {
                           style: MaquetteTokens.texte(
                             taille: 21,
                             poids: FontWeight.w700,
-                            couleur: MaquetteTokens.blanc,
                             hauteur: 1.2,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconeLucide(
+                      const IconeLucide(
                         nom: 'chevron-right',
                         taille: 22,
-                        couleur: MaquetteTokens.blanc.withValues(alpha: 0.85),
+                        couleur: MaquetteTokens.gris,
                       ),
                     ],
                   ),
@@ -801,7 +852,7 @@ class _CarteChainePriere extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: MaquetteTokens.texte(
                         taille: 14.5,
-                        couleur: MaquetteTokens.blanc.withValues(alpha: 0.92),
+                        couleur: MaquetteTokens.gris,
                         hauteur: 1.35,
                       ),
                     ),
@@ -841,10 +892,8 @@ class _CarteChainePriere extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: total == 0 ? 0 : couvertes / total,
                         minHeight: 6,
-                        backgroundColor: MaquetteTokens.blanc.withValues(
-                          alpha: 0.28,
-                        ),
-                        color: MaquetteTokens.blanc,
+                        backgroundColor: MaquetteTokens.surface,
+                        color: MaquetteTokens.bleu,
                       ),
                     ),
                   ],
@@ -878,7 +927,7 @@ class _VersetDuJour extends StatelessWidget {
         children: [
           const Positioned.fill(child: CustomPaint(painter: _FondVerset())),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
             child: FutureBuilder<VersetDuJour>(
               future: future,
               builder: (context, snapshot) {
@@ -915,7 +964,7 @@ class _VersetDuJour extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 11),
                     if (snapshot.connectionState == ConnectionState.waiting)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),
@@ -941,12 +990,12 @@ class _VersetDuJour extends StatelessWidget {
                         style: const TextStyle(
                           fontFamily: 'Georgia',
                           fontStyle: FontStyle.italic,
-                          fontSize: 19,
-                          height: 1.5,
+                          fontSize: 17.5,
+                          height: 1.45,
                           color: MaquetteTokens.blanc,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 11),
                       Container(
                         width: 36,
                         height: 2,

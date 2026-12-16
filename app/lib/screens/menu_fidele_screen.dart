@@ -63,8 +63,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   Future<void> _ouvrir(Widget ecran) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            Theme(data: AppTheme.themeMembre(Theme.of(context)), child: ecran),
+        builder:
+            (_) => Theme(
+              data: AppTheme.themeMembre(Theme.of(context)),
+              child: ecran,
+            ),
       ),
     );
   }
@@ -175,24 +178,29 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
         if (parId[id] != null) parId[id]!,
     ];
     final idsFavoris = favoris.map((p) => p.id).toSet();
-    final recents = <_PorteMenu>[
-      for (final id in preferences?.menuRecentsFidele ?? const <String>[])
-        if (parId[id] != null && !idsFavoris.contains(id)) parId[id]!,
-    ].take(3).toList();
+    final recents =
+        <_PorteMenu>[
+          for (final id in preferences?.menuRecentsFidele ?? const <String>[])
+            if (parId[id] != null && !idsFavoris.contains(id)) parId[id]!,
+        ].take(3).toList();
     final prises = {...idsFavoris, ...recents.map((p) => p.id)};
     List<MaquetteLigneMenu> lignes(List<_PorteMenu> portes) => [
       for (final porte in portes) _ligne(porte, preferences, badge),
     ];
-    final vieEglise = _portes
-        .where(
-          (p) => p.groupe == _GroupeMenu.vieEglise && !prises.contains(p.id),
-        )
-        .toList();
-    final monEspace = _portes
-        .where(
-          (p) => p.groupe == _GroupeMenu.monEspace && !prises.contains(p.id),
-        )
-        .toList();
+    final vieEglise =
+        _portes
+            .where(
+              (p) =>
+                  p.groupe == _GroupeMenu.vieEglise && !prises.contains(p.id),
+            )
+            .toList();
+    final monEspace =
+        _portes
+            .where(
+              (p) =>
+                  p.groupe == _GroupeMenu.monEspace && !prises.contains(p.id),
+            )
+            .toList();
     return [
       if (favoris.isNotEmpty)
         MaquetteGroupeMenu(
@@ -253,6 +261,8 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   /// Codes en une ligne, dédupliqués, sans libellés lourds.
   Widget _carteIdentite({
     required String nomEglise,
+    required String? logoUrl,
+    required String? logoBaseUrl,
     required String? commune,
     required String nom,
     required String? photoUrl,
@@ -288,7 +298,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                 ),
                 child: Row(
                   children: [
-                    MaquetteAvatar(nom: eglise, taille: 40),
+                    MaquetteLogoEglise(
+                      logoUrl: logoUrl,
+                      baseUrl: logoBaseUrl,
+                      taille: 42,
+                    ),
                     const SizedBox(width: 11),
                     Expanded(
                       child: Column(
@@ -413,6 +427,8 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       _erreurSimple('Compteurs indisponibles.'),
                     _carteIdentite(
                       nomEglise: nomEglise,
+                      logoUrl: profil?.church.logoUrl ?? state.church?.logoUrl,
+                      logoBaseUrl: state.apiBaseUrl,
                       commune: commune,
                       nom: nom,
                       photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
@@ -420,20 +436,19 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                       matricule: matricule,
                       codeFidele:
                           profil?.church.codeFidele ?? state.church?.codeFidele,
-                      onNom: profil == null
-                          ? null
-                          : () async {
-                              await _ouvrir(
-                                ModifierProfilScreen(user: profil.user),
-                              );
-                              if (!mounted) return;
-                              setState(() {
-                                _profilFuture = context
-                                    .read<AppState>()
-                                    .api
-                                    .getMoi();
-                              });
-                            },
+                      onNom:
+                          profil == null
+                              ? null
+                              : () async {
+                                await _ouvrir(
+                                  ModifierProfilScreen(user: profil.user),
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _profilFuture =
+                                      context.read<AppState>().api.getMoi();
+                                });
+                              },
                     ),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
