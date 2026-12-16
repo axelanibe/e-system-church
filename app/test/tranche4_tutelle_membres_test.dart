@@ -70,15 +70,33 @@ void main() {
   });
 
   group('Formulaire fidèle (report espace membres)', () {
-    testWidgets('Rejoindre avec un code : code reçu et aide', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: RegisterFideleScreen()));
-      expect(find.text('Rejoindre avec un code'), findsWidgets);
-      expect(find.text('Code reçu'), findsOneWidget);
+    testWidgets('Rejoindre, nom ou code, ministère puis temple', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(
+              value: _EtatFaux(FauxApiService()),
+            ),
+            ChangeNotifierProvider<PreferencesLocales>.value(
+              value: PreferencesLocales(),
+            ),
+          ],
+          child: const MaterialApp(home: RegisterFideleScreen()),
+        ),
+      );
+      expect(find.text('Rejoindre'), findsOneWidget);
+      expect(find.text('Nom ou code'), findsWidgets);
+      expect(find.text('Code reçu'), findsNothing);
       expect(find.text('Scanner le code'), findsOneWidget);
-      expect(find.text('Rejoindre'), findsNothing);
       await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
       await tester.tap(find.text('Continuer'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grâce Divine — Plateau'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grâce Divine — Plateau').last);
+      await tester.pumpAndSettle();
       expect(find.text('Inscription fidèle'), findsOneWidget);
       expect(find.text('Ton nom'), findsOneWidget);
       expect(find.text('Rejoindre'), findsOneWidget);

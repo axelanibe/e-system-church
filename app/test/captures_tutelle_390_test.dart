@@ -146,11 +146,8 @@ void main() {
       _EtatCapture(api, eglise: autonome),
     );
     expect(find.byType(Radio<bool>), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Code de tutelle, facultatif'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    expect(find.text('Code ou ministère'), findsWidgets);
+    expect(find.text('Code de tutelle, facultatif'), findsNothing);
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
     await expectLater(

@@ -169,12 +169,17 @@ void main() {
   testWidgets('inscription code deux étapes 390', (tester) async {
     final api = FauxApiService();
     await _monter(tester, const RegisterFideleScreen(), api);
-    expect(find.text('Code reçu'), findsOneWidget);
+    expect(find.text('Nom ou code'), findsWidgets);
+    expect(find.text('Code reçu'), findsNothing);
     expect(find.text('Ton nom'), findsNothing);
     await _capture(tester, 'inscription_etape1_390');
     await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
     await tester.tap(find.text('Continuer'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau').last);
+    await tester.pumpAndSettle();
     expect(find.text('Inscription fidèle'), findsOneWidget);
     expect(find.text('Ton nom'), findsOneWidget);
     expect(find.text('Rejoindre'), findsOneWidget);

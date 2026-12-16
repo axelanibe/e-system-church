@@ -10,6 +10,7 @@ import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
 import '../utils/organes_eglise.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/recherche_eglise.dart';
 import 'login_plateforme_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -58,6 +59,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   String? _photoName;
   Map<String, dynamic>? _invitation;
   Map<String, dynamic>? _egliseReconnue;
+  Map<String, dynamic>? _templeChoisi;
   String? _matricule;
   String? _photoAvertissement;
 
@@ -185,7 +187,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   }
 
   Future<void> _submit() async {
-    if (widget.invitationCode == null) {
+    if (widget.invitationCode == null && _templeChoisi == null) {
       final type = typeCodeEntree(normaliserCodeEntree(_codeController.text));
       if (type != TypeCodeEntree.fidele) {
         setState(() => _etape = 1);
@@ -211,9 +213,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
             estEmail ? null : identifiantConnexionCompose(_pays.iso, contact),
         password: _passwordController.text,
         codeEglise:
-            widget.invitationCode == null
+            widget.invitationCode == null && _templeChoisi == null
                 ? normaliserCodeEntree(_codeController.text)
                 : null,
+        egliseId: _templeChoisi?['id'] as String?,
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
         anneeNaissanceVisible: !_masquerAnnee,
@@ -244,7 +247,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   }
 
   String get _titre => switch (_etape) {
-    1 => 'Rejoindre avec un code',
+    1 => 'Rejoindre',
     2 => 'Inscription fidèle',
     3 => 'Code église',
     _ => 'Bienvenue',
@@ -352,13 +355,20 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     final invitation = _invitation;
     final reconnue = _egliseReconnue;
     final titre =
-        reconnue != null
+        _templeChoisi != null
+            ? '${_templeChoisi!['nom'] ?? ''}'
+            : reconnue != null
             ? '${reconnue['nom'] ?? 'Code église'}'
             : invitation == null
             ? 'Code fidèle'
             : '${invitation['eglise_nom'] ?? 'Code fidèle'}';
     final sousTitre =
-        reconnue != null
+        _templeChoisi != null
+            ? [
+              _templeChoisi!['ville'],
+              _templeChoisi!['pays'],
+            ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
+            : reconnue != null
             ? [
               reconnue['ville'],
               reconnue['pays'],
@@ -428,93 +438,25 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       children: [
         CarteConnexionMaquette(
           auth: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Code reçu',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.texteSecondaire,
-                    ),
+          child: RechercheEgliseSmart(
+            onTemple: (ministere, temple) {
+              final codeTutelle = ministere['code_tutelle'] as String?;
+              if (codeTutelle != null && codeTutelle.isNotEmpty) {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder:
+                        (_) => RegisterScreen(codeTutelleInitial: codeTutelle),
                   ),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _codeController,
-                    textCapitalization: TextCapitalization.characters,
-                    textInputAction: TextInputAction.done,
-                    textAlign: TextAlign.center,
-                    autocorrect: false,
-                    onChanged: (v) {
-                      final maj = v.toUpperCase();
-                      if (maj != v) {
-                        _codeController.value = TextEditingValue(
-                          text: maj,
-                          selection: TextSelection.collapsed(
-                            offset: maj.length,
-                          ),
-                        );
-                      }
-                    },
-                    onFieldSubmitted: (_) => _continuer(),
-                    validator: (v) {
-                      if (v == null || v.trim().length < 4) {
-                        return 'Saisis le code reçu.';
-                      }
-                      return null;
-                    },
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 5,
-                      color: PaletteEsc.texte,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'ESC-0000',
-                      hintStyle: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 5,
-                        color: PaletteEsc.texteSecondaire,
-                      ),
-                      filled: true,
-                      fillColor: PaletteEsc.blanc,
-                      contentPadding: const EdgeInsets.fromLTRB(20, 16, 10, 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: PaletteEsc.ligne),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: PaletteEsc.ligne),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: PaletteEsc.bleu,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ),
-              if (_erreur != null) ErreurConnexionMaquette(message: _erreur!),
-            ],
+                );
+                return;
+              }
+              setState(() {
+                _templeChoisi = temple;
+                _erreur = null;
+                _etape = 2;
+              });
+            },
           ),
-        ),
-        const SizedBox(height: 12),
-        BoutonConnexionMaquette(
-          libelle: _verification ? 'Vérification…' : 'Continuer',
-          onPressed: _verification ? null : _continuer,
         ),
         const SizedBox(height: 10),
         SizedBox(

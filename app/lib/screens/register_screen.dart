@@ -13,6 +13,7 @@ import '../utils/villes_pays.dart';
 import 'login_plateforme_screen.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/confirmation_tutelle.dart';
+import '../widgets/recherche_eglise.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
 
 /// Validation du téléphone facultatif : vide accepté, sinon au moins
@@ -102,7 +103,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return code.isNotEmpty && typeCodeEntree(code) == TypeCodeEntree.annexe;
   }
 
-  bool get _annexe => _annexeInitiale || _avecTutelle;
+  String? _mereId;
+  String? _mereNom;
+
+  bool get _annexe => _annexeInitiale || _avecTutelle || _mereId != null;
 
   @override
   void initState() {
@@ -232,7 +236,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // avant l’envoi de la demande seulement.
       final result = await etat.register(
         churchName:
-            _avecTutelle || _ministereController.text.trim().isEmpty
+            _annexe || _ministereController.text.trim().isEmpty
                 ? _churchNameController.text.trim()
                 : _ministereController.text.trim(),
         city: _cityController.text.trim(),
@@ -257,7 +261,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         await etat.api.updateProfil(
           churchId: result.church.id,
           name:
-              _avecTutelle || _ministereController.text.trim().isEmpty
+              _annexe || _ministereController.text.trim().isEmpty
                   ? null
                   : _ministereController.text.trim(),
           nomTemple: _churchNameController.text.trim(),
@@ -282,14 +286,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
         // Compte créé, identité à compléter dans Identité du temple.
       }
       String? tutelle;
-      if (codeTutelle.isNotEmpty && mounted) {
-        final confirme = await confirmerDemandeTutelle(context, codeTutelle);
+      if ((codeTutelle.isNotEmpty || _mereId != null) && mounted) {
+        final confirme =
+            _mereId != null && codeTutelle.isEmpty
+                ? await showDialog<bool>(
+                      context: context,
+                      builder:
+                          (dialogContext) => AlertDialog(
+                            title: const Text('Demander la tutelle'),
+                            content: Text(
+                              '${_mereNom ?? ''}\nEn attente d’acceptation après envoi.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed:
+                                    () =>
+                                        Navigator.of(dialogContext).pop(false),
+                                child: const Text('Retour'),
+                              ),
+                              FilledButton(
+                                onPressed:
+                                    () => Navigator.of(dialogContext).pop(true),
+                                child: const Text('Envoyer la demande'),
+                              ),
+                            ],
+                          ),
+                    ) ??
+                    false
+                : await confirmerDemandeTutelle(context, codeTutelle);
         if (!mounted) return;
         if (confirme) {
           try {
             final demande = await etat.api.requestRattachement(
-              parentCode: codeTutelle,
-              codeTutelle: codeTutelle,
+              parentCode: codeTutelle.isEmpty ? null : codeTutelle,
+              parentChurchId: codeTutelle.isEmpty ? _mereId : null,
+              codeTutelle: codeTutelle.isEmpty ? null : codeTutelle,
             );
             tutelle =
                 'Demande envoyée à ${demande.egliseNom}, '
@@ -768,6 +799,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
+                                        if (!_bienvenue) ...[
+                                          RechercheEgliseSmart(
+                                            libelle: 'Code ou ministère',
+                                            boutonPrincipal: false,
+                                            onTemple: (ministere, temple) {
+                                              setState(() {
+                                                _mereId =
+                                                    temple['id'] as String?;
+                                                _mereNom =
+                                                    '${ministere['nom'] ?? ''}';
+                                                _ministereController.text =
+                                                    _mereNom!;
+                                                final code =
+                                                    ministere['code_tutelle']
+                                                        as String?;
+                                                if (code != null &&
+                                                    code.isNotEmpty) {
+                                                  _parentCodeController.text =
+                                                      code;
+                                                }
+                                              });
+                                            },
+                                          ),
+                                          const SizedBox(height: 12),
+                                        ],
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 14,
@@ -1186,15 +1242,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 ),
                                               ],
                                             ),
-                                          ),
-                                        if (!_annexeInitiale)
-                                          ChampTexteConnexion(
-                                            controller: _parentCodeController,
-                                            libelle:
-                                                'Code de tutelle, facultatif',
-                                            aide: 'ESC-T-0000',
-                                            action: TextInputAction.done,
-                                            onSubmitted: (_) => _register(),
                                           ),
                                         if (_error != null)
                                           ErreurConnexionMaquette(

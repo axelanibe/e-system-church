@@ -10,6 +10,7 @@ import { creerEssai } from "./lecture_seule.js";
 import {
   creerDemandeTutelle,
   normaliserCodeTutelle,
+  notifierAdminsEglise,
   resoudreMereTutelle,
   type ResolutionTutelle,
 } from "./tutelle.js";
@@ -909,6 +910,11 @@ export const inscriptionMembreSchema = z.object({
   mot_de_passe: z.string().min(8).max(256),
   /** Code fidèle de l'église (ESC-F-…), il fait foi : aucune validation. */
   code_eglise: z.string().min(4).max(20).optional(),
+  /**
+   * Église choisie dans la recherche publique, alternative au code.
+   * Inscription automatique, église notifiée, retrait possible ensuite.
+   */
+  eglise_id: z.string().uuid().optional(),
   /** Invitation de groupe ESC-G-…, arrivée automatique église et groupe. */
   invitation_code: z.string().min(8).max(30).optional(),
   /** Date de naissance (AAAA-MM-JJ), facultative : elle entre dans le
@@ -922,8 +928,8 @@ export const inscriptionMembreSchema = z.object({
   department: z.string().min(2).max(120).optional(),
   fonction: z.string().min(2).max(120).optional(),
   channel: z.enum(["web", "mobile"]).default("web"),
-}).refine((d) => d.code_eglise !== undefined || d.invitation_code !== undefined, {
-  message: "Code église ou invitation requis.",
+}).refine((d) => d.code_eglise !== undefined || d.eglise_id !== undefined || d.invitation_code !== undefined, {
+  message: "Code église, église choisie ou invitation requis.",
 }).refine((d) => d.email !== undefined || d.telephone !== undefined, {
   message: "E-mail ou téléphone requis.",
 });
@@ -947,6 +953,10 @@ export type InscriptionMembreResult =
  * code fidèle de son église à la place du matricule. Le code fidèle
  * (ESC-F-…) désigne une seule église, sans ambiguïté — le code de
  * tutelle (ESC-…) ne sert qu'aux églises qui se rattachent à une mère.
+ * Alternative : eglise_id, église choisie dans la recherche publique.
+ * Inscription automatique dans les deux cas. L'église est notifiée
+ * « Nouveau membre », l'audit garde la source, le retrait du membre
+ * par l'église reste possible ensuite.
  * Le matricule est attribué automatiquement (unique dans tout le système), la fiche
  * membre et la carte sont créées tout de suite, le compte est lié
  * immédiatement.
@@ -957,7 +967,7 @@ export async function inscriptionMembreParCode(
 ): Promise<InscriptionMembreResult> {
   const parsed = inscriptionMembreSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
-  const { nom_prenom, email, telephone, mot_de_passe, code_eglise, invitation_code, birth_date, annee_naissance_visible, sexe, department, fonction, channel } = parsed.data;
+  const { nom_prenom, email, telephone, mot_de_passe, code_eglise, eglise_id, invitation_code, birth_date, annee_naissance_visible, sexe, department, fonction, channel } = parsed.data;
   const sexeNorm = normalizeSexe(sexe);
   // E-mail ou téléphone : au moins l'un des deux (garanti par le
   // refine du schéma). Un téléphone fourni mais non normalisable
@@ -992,13 +1002,20 @@ export async function inscriptionMembreParCode(
         return { ok: false, reason: "invalid_code" };
       }
     }
-    const { rows: churchRows } = invitation
+    // Priorité : invitation, puis église choisie, puis code fidèle.
+    // Église active seulement, quelle que soit la source.
+    const sourceInscription = invitation
+      ? "invitation"
+      : eglise_id
+        ? "eglise_id"
+        : "code";
+    const { rows: churchRows } = invitation || eglise_id
       ? await client.query(
           `SELECT id, code, code_fidele, name, parent_church_id, status,
                   logo_url, couleur_principale, devise, fuseau_horaire,
                   description, horaires_cultes
              FROM churches WHERE id = $1 AND status = 'active'`,
-          [invitation.church_id],
+          [invitation ? invitation.church_id : eglise_id],
         )
       : await client.query(
           `SELECT id, code, code_fidele, name, parent_church_id, status,
@@ -1106,11 +1123,20 @@ export async function inscriptionMembreParCode(
       }
     }
     await client.query(`UPDATE users SET member_id = $2 WHERE id = $1`, [userId, memberId]);
+    // Inscription automatique : l'église est notifiée tout de suite.
+    // Elle peut retirer le membre ensuite, retrait existant gardé.
+    await notifierAdminsEglise(client, {
+      churchId: church.id as string,
+      type: "membre.nouveau",
+      referenceId: memberId,
+      titre: "Nouveau membre",
+      message: `${nom_prenom} vient de s'inscrire dans votre église. Matricule ${matricule}.`,
+    });
     await auditLog(client, {
       churchId: church.id as string,
       userId,
       action: "fidele.inscrit_par_code",
-      details: { member_id: memberId, matricule, department: department ?? null, fonction: fonctionNorm },
+      details: { member_id: memberId, matricule, source: sourceInscription, department: department ?? null, fonction: fonctionNorm },
     });
     await client.query("COMMIT");
 

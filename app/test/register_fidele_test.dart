@@ -71,12 +71,18 @@ Future<void> _remplir(
   String motDePasse = 'Test1234!',
 }) async {
   // Deux étapes, maquette. Étape 1, le code seul. Étape 2, le compte.
-  expect(find.text('Code reçu'), findsOneWidget);
+  expect(find.text('Nom ou code'), findsWidgets);
   expect(find.text('Ton nom'), findsNothing);
-  await tester.enterText(find.byType(TextFormField).at(0), code);
+  await tester.enterText(find.byType(TextField).first, code);
   await tester.tap(find.text('Continuer'));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pumpAndSettle();
+  if (find.text('Grâce Divine — Plateau').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Grâce Divine — Plateau'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grâce Divine — Plateau').last);
+    await tester.pumpAndSettle();
+  }
+  if (find.text('Ton nom').evaluate().isEmpty) return;
   expect(find.text('Ton nom'), findsOneWidget);
   expect(find.text('Courriel ou téléphone'), findsOneWidget);
   expect(find.text('Mot de passe'), findsOneWidget);
@@ -140,7 +146,7 @@ void main() {
         contact: 'katia@example.ci',
       );
       expect(etat.isLoggedIn, isFalse);
-      expect(find.text('Code d’église invalide (démo).'), findsOneWidget);
+      expect(find.text('Aucune église trouvée.'), findsOneWidget);
     });
   });
 }

@@ -59,10 +59,8 @@ class AppState extends ChangeNotifier {
   /// libre. Finances, rapport, abonnement et factures partagent
   /// cette monnaie. Repli sur la devise stockée seulement si le
   /// pays est inconnu de la table des devises.
-  String get devise => DeviseVerrouilleeMaquette.codeAffiche(
-    _church?.paysIso,
-    _church?.devise,
-  );
+  String get devise =>
+      DeviseVerrouilleeMaquette.codeAffiche(_church?.paysIso, _church?.devise);
 
   /// Devise verrouillée complète, null si pays inconnu.
   DeviseVerrouilleeMaquette? get deviseVerrouillee =>
@@ -218,11 +216,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(
-      {required String identifiant,
-      required String password,
-      bool plateforme = false,
-      String? code2fa}) async {
+  Future<void> login({
+    required String identifiant,
+    required String password,
+    bool plateforme = false,
+    String? code2fa,
+  }) async {
     final result = await api.login(
       identifiant: identifiant,
       password: password,
@@ -310,6 +309,7 @@ class AppState extends ChangeNotifier {
     String? telephone,
     required String password,
     String? codeEglise,
+    String? egliseId,
     String? invitationCode,
     String? birthDate,
     bool? anneeNaissanceVisible,
@@ -326,6 +326,7 @@ class AppState extends ChangeNotifier {
       telephone: telephone,
       password: password,
       codeEglise: codeEglise,
+      egliseId: egliseId,
       invitationCode: invitationCode,
       birthDate: birthDate,
       anneeNaissanceVisible: anneeNaissanceVisible,

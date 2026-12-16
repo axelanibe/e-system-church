@@ -203,28 +203,14 @@ void main() {
     expect(find.textContaining('Sans code'), findsNothing);
     expect(find.textContaining('Pays détecté'), findsNothing);
     expect(find.byIcon(Icons.visibility), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Code de tutelle, facultatif'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(
-      find
-          .ancestor(
-            of: find.text('Code de tutelle, facultatif'),
-            matching: find.byType(Column),
-          )
-          .first,
-      'ESC-T-1234',
-    );
-    await tester.pump();
-    expect(find.text('Nom complet du ministère'), findsNothing);
+    expect(find.text('Code ou ministère'), findsWidgets);
+    expect(find.text('Code de tutelle, facultatif'), findsNothing);
     expect(find.text('Nom du temple'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _pomper(tester, const RegisterFideleScreen());
-    expect(find.text('Rejoindre avec un code'), findsOneWidget);
-    expect(find.text('Code reçu'), findsOneWidget);
+    expect(find.text('Rejoindre'), findsOneWidget);
+    expect(find.text('Nom ou code'), findsWidgets);
     expect(find.text('Continuer'), findsOneWidget);
     expect(find.text('Scanner le code'), findsOneWidget);
     expect(tester.takeException(), isNull);

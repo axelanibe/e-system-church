@@ -525,6 +525,7 @@ class HttpApiService implements ApiService {
     String? telephone,
     required String password,
     String? codeEglise,
+    String? egliseId,
     String? invitationCode,
     String? birthDate,
     bool? anneeNaissanceVisible,
@@ -541,6 +542,7 @@ class HttpApiService implements ApiService {
         if (telephone != null) 'telephone': telephone,
         'mot_de_passe': password,
         if (codeEglise != null) 'code_eglise': codeEglise,
+        if (egliseId != null) 'eglise_id': egliseId,
         if (invitationCode != null) 'invitation_code': invitationCode,
         if (birthDate != null) 'birth_date': birthDate,
         if (anneeNaissanceVisible != null)
@@ -1206,6 +1208,22 @@ class HttpApiService implements ApiService {
       );
 
   @override
+  @override
+  Future<List<Map<String, dynamic>>> rechercherEglises(String q) async {
+    final data = await _call(
+      'GET',
+      '/public/recherche-eglises?q=${Uri.encodeQueryComponent(q.trim())}',
+      rafraichir: false,
+    );
+    final liste = data['ministeres'];
+    if (liste is! List) return const [];
+    return liste
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  @override
   String urlAudioPublic(String code, String enseignementId) =>
       '$baseUrl/public/eglises/${Uri.encodeComponent(code.trim().toUpperCase())}'
       '/enseignements/$enseignementId/audio';
@@ -1460,16 +1478,16 @@ class HttpApiService implements ApiService {
   }
 
   @override
-  Future<Map<String, dynamic>> resoudreMereTutelle(String code) async =>
-      _call(
-        'POST',
-        '/rattachements/resoudre',
-        body: {'code': code.trim().toUpperCase()},
-      );
+  Future<Map<String, dynamic>> resoudreMereTutelle(String code) async => _call(
+    'POST',
+    '/rattachements/resoudre',
+    body: {'code': code.trim().toUpperCase()},
+  );
 
   @override
   Future<Rattachement> requestRattachement({
-    required String parentCode,
+    String? parentCode,
+    String? parentChurchId,
     String? codeTutelle,
     String? message,
   }) async {
@@ -1477,7 +1495,9 @@ class HttpApiService implements ApiService {
       'POST',
       '/rattachements',
       body: {
-        'code': (codeTutelle ?? parentCode).trim().toUpperCase(),
+        if (parentChurchId != null) 'parent_church_id': parentChurchId,
+        if (parentChurchId == null)
+          'code': (codeTutelle ?? parentCode ?? '').trim().toUpperCase(),
         if (message != null && message.trim().isNotEmpty)
           'message': message.trim(),
       },

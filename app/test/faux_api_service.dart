@@ -840,6 +840,7 @@ class FauxApiService implements ApiService {
     String? telephone,
     required String password,
     String? codeEglise,
+    String? egliseId,
     String? invitationCode,
     String? birthDate,
     bool? anneeNaissanceVisible,
@@ -861,7 +862,9 @@ class FauxApiService implements ApiService {
     final codesAcceptes = {
       if (eglise.codeFidele != null) eglise.codeFidele!.toUpperCase(),
     };
-    if (invitation == null && !codesAcceptes.contains(codeSaisi)) {
+    if (invitation == null &&
+        egliseId == null &&
+        !codesAcceptes.contains(codeSaisi)) {
       throw const ApiException('Code d\u2019église invalide (démo).');
     }
     final membres = _data.membersOf(eglise.id);
@@ -2139,6 +2142,34 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> getVisiteurPublic(String code) async =>
       Map<String, dynamic>.from(visiteurPublicTest);
   @override
+  Future<List<Map<String, dynamic>>> rechercherEglises(String q) async {
+    await _latence();
+    final eglise = _data.plateau;
+    final code = q.trim().toUpperCase();
+    if (code.startsWith('ESC-F-') &&
+        code != (eglise.codeFidele ?? '').toUpperCase()) {
+      return const [];
+    }
+    return [
+      {
+        'id': eglise.id,
+        'nom': eglise.name,
+        'logo_url': eglise.logoUrl,
+        if (code.startsWith('ESC-T-')) 'code_tutelle': code,
+        'temples': [
+          {
+            'id': eglise.id,
+            'nom': eglise.nomTemple ?? eglise.name,
+            'ville': eglise.city,
+            'pays': eglise.country,
+            'code': eglise.code,
+          },
+        ],
+      },
+    ];
+  }
+
+  @override
   String urlAudioPublic(String code, String enseignementId) =>
       'https://exemple.test/public/eglises/$code/enseignements/$enseignementId/audio';
   @override
@@ -2679,7 +2710,8 @@ class FauxApiService implements ApiService {
 
   @override
   Future<Rattachement> requestRattachement({
-    required String parentCode,
+    String? parentCode,
+    String? parentChurchId,
     String? codeTutelle,
     String? message,
   }) async {
@@ -2695,8 +2727,11 @@ class FauxApiService implements ApiService {
         'Une demande de tutelle est déjà en attente. Aucun doublon ne sera créé.',
       );
     }
-    final code = (codeTutelle ?? parentCode).trim().toUpperCase();
-    final parent = _data.churchByCode(code);
+    final code = (codeTutelle ?? parentCode ?? '').trim().toUpperCase();
+    final parent =
+        parentChurchId != null
+            ? _data.churches.where((c) => c.id == parentChurchId).firstOrNull
+            : _data.churchByCode(code);
     if (parent == null) {
       throw const ApiException('Code d’église introuvable (démo).');
     }
