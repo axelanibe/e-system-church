@@ -530,7 +530,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                     ),
                 ],
             child: Container(
-              width: compact ? 232 : 272,
+              width: compact ? 246 : 272,
               height: 34,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
@@ -553,8 +553,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           : '${eglise.isMere ? 'Église mère' : 'Annexe'} · ${eglise.nomAffiche}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: compact ? 12 : 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -899,7 +899,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 for (final e in entrees)
                   _entreeNav(
                     icone: e.$1.icone,
-                    libelle: e.$1.libelle,
+                    libelle:
+                        e.$1 == BureauModule.departements && largeur < 220
+                            ? 'Départements et cellules'
+                            : e.$1.libelle,
                     actif: !_projection && !_parametres && _module == e.$1,
                     sousEntree: e.$2,
                     repliee: repliee,
@@ -974,7 +977,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         mainAxisAlignment:
             repliee ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
-          if (!repliee) SizedBox(width: sousEntree ? 24 : 11),
+          if (!repliee) SizedBox(width: sousEntree ? 20 : 11),
           Icon(
             icone,
             size: sousEntree ? 16 : 18,
@@ -983,15 +986,18 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           if (!repliee) ...[
             const SizedBox(width: 9),
             Expanded(
-              child: Text(
-                libelle,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: sousEntree ? 12 : 13,
-                  color: actif ? Colors.white : BureauCouleurs.navTexte,
-                  fontWeight: actif ? FontWeight.w800 : FontWeight.w600,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  libelle,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: sousEntree ? 11.5 : 13,
+                    color: actif ? Colors.white : BureauCouleurs.navTexte,
+                    fontWeight: actif ? FontWeight.w800 : FontWeight.w600,
+                  ),
                 ),
               ),
             ),
