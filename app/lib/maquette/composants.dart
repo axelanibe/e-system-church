@@ -48,8 +48,9 @@ class MaquettePastille extends StatelessWidget {
       decoration: BoxDecoration(
         color: MaquetteTokens.bleu,
         borderRadius: BorderRadius.circular(99),
-        border:
-            bordure ? Border.all(color: MaquetteTokens.blanc, width: 2) : null,
+        border: bordure
+            ? Border.all(color: MaquetteTokens.blanc, width: 2)
+            : null,
       ),
       alignment: Alignment.center,
       child: Text(
@@ -89,10 +90,9 @@ class MaquetteBoutonEntete extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label:
-          action.badge > 0
-              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
-              : action.libelle,
+      label: action.badge > 0
+          ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+          : action.libelle,
       child: Tooltip(
         message: action.libelle,
         child: SizedBox(
@@ -295,20 +295,19 @@ class MaquetteEntete extends StatelessWidget {
                 children: [
                   LogoAccueilMaquette(
                     onTap: onLogo,
-                    child:
-                        logoUrl != null && logoUrl!.isNotEmpty
-                            ? ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
-                                logoUrl!,
-                                width: 38,
-                                height: 38,
-                                fit: BoxFit.contain,
-                                errorBuilder:
-                                    (_, _, _) => const MaquetteLogo(taille: 38),
-                              ),
-                            )
-                            : const MaquetteLogo(taille: 38),
+                    child: logoUrl != null && logoUrl!.isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.network(
+                              logoUrl!,
+                              width: 38,
+                              height: 38,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) =>
+                                  const MaquetteLogo(taille: 38),
+                            ),
+                          )
+                        : const MaquetteLogo(taille: 38),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -379,31 +378,28 @@ class MaquetteAvatar extends StatelessWidget {
       width: taille,
       height: taille,
       decoration: BoxDecoration(
-        color:
-            surBleu
-                ? MaquetteTokens.blanc.withValues(alpha: 0.18)
-                : MaquetteTokens.bleu.withValues(alpha: 0.14),
+        color: surBleu
+            ? MaquetteTokens.blanc.withValues(alpha: 0.18)
+            : MaquetteTokens.bleu.withValues(alpha: 0.14),
         shape: BoxShape.circle,
         border: Border.all(
-          color:
-              actif
-                  ? MaquetteTokens.bleu
-                  : MaquetteTokens.blanc.withValues(alpha: 0.8),
+          color: actif
+              ? MaquetteTokens.bleu
+              : MaquetteTokens.blanc.withValues(alpha: 0.8),
           width: 2,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child:
-          photo != null && photo.isNotEmpty
-              ? Image.network(
-                photo,
-                width: taille,
-                height: taille,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, trace) => _lettres(),
-              )
-              : _lettres(),
+      child: photo != null && photo.isNotEmpty
+          ? Image.network(
+              photo,
+              width: taille,
+              height: taille,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, trace) => _lettres(),
+            )
+          : _lettres(),
     );
   }
 
@@ -457,7 +453,8 @@ class MaquettePilule extends StatelessWidget {
   final String avatarNom;
   final String? avatarPhotoUrl;
 
-  /// Total à voir dans le Menu, pastille sur l'avatar.
+  /// Badge total à voir du Menu, sur l'avatar (maquette §0.1),
+  /// plafonné à 99+ par [MaquettePastille], masqué à zéro.
   final int avatarBadge;
 
   @override
@@ -506,7 +503,9 @@ class MaquettePilule extends StatelessWidget {
                       Expanded(
                         child: _zone(
                           cle: 'onglet-Menu',
-                          libelle: avatarBadge > 0 ? 'Menu, $avatarBadge' : 'Menu',
+                          libelle: avatarBadge > 0
+                              ? 'Menu, ${maquetteBadge(avatarBadge)}'
+                              : 'Menu',
                           actif: menuActif,
                           onTap: () => onTap(onglets.length),
                           enfant: Stack(
@@ -545,10 +544,9 @@ class MaquettePilule extends StatelessWidget {
     final actif = indexActif == index;
     return _zone(
       cle: 'onglet-${onglet.libelle}',
-      libelle:
-          onglet.badge > 0
-              ? '${onglet.libelle}, ${onglet.badge}'
-              : onglet.libelle,
+      libelle: onglet.badge > 0
+          ? '${onglet.libelle}, ${onglet.badge}'
+          : onglet.libelle,
       actif: actif,
       onTap: () => onTap(index),
       enfant: Stack(
@@ -596,10 +594,9 @@ class MaquettePilule extends StatelessWidget {
                 width: 58,
                 height: 50,
                 decoration: BoxDecoration(
-                  color:
-                      actif
-                          ? MaquetteTokens.bleu.withValues(alpha: 0.16)
-                          : Colors.transparent,
+                  color: actif
+                      ? MaquetteTokens.bleu.withValues(alpha: 0.16)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Center(child: enfant),
@@ -729,10 +726,9 @@ class MaquetteGrilleActions extends StatelessWidget {
   Widget _tuile(MaquetteActionTuile action) {
     return Semantics(
       button: true,
-      label:
-          action.badge > 0
-              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
-              : action.libelle,
+      label: action.badge > 0
+          ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+          : action.libelle,
       child: Material(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
@@ -800,6 +796,8 @@ class MaquetteLigneMenu extends StatelessWidget {
     required this.onTap,
     this.badgeTexte,
     this.etiquette,
+    this.favori,
+    this.onFavori,
   });
 
   final String icone;
@@ -812,6 +810,12 @@ class MaquetteLigneMenu extends StatelessWidget {
   /// Étiquette surface à droite, par exemple Lecture seule.
   final String? etiquette;
 
+  /// Étoile à droite (Menu fidèle) : pleine et bleue si la
+  /// porte est en favori, contour gris sinon. Null : pas
+  /// d'étoile sur cette ligne.
+  final bool? favori;
+  final VoidCallback? onFavori;
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -820,7 +824,7 @@ class MaquetteLigneMenu extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.fromLTRB(16, 8, favori != null ? 4 : 16, 8),
           child: Row(
             children: [
               Container(
@@ -901,6 +905,33 @@ class MaquetteLigneMenu extends StatelessWidget {
                     ],
                   ),
                 ),
+              if (favori != null)
+                Semantics(
+                  button: true,
+                  label: favori!
+                      ? 'Retirer $titre des favoris'
+                      : 'Ajouter $titre aux favoris',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: onFavori,
+                      borderRadius: BorderRadius.circular(99),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: IconeLucide(
+                            nom: favori! ? 'star-pleine' : 'star',
+                            taille: 20,
+                            couleur: favori!
+                                ? MaquetteTokens.bleu
+                                : MaquetteTokens.gris,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -917,11 +948,23 @@ class MaquetteGroupeMenu extends StatefulWidget {
     required this.icone,
     required this.titre,
     required this.lignes,
+    this.compteur,
+    this.badge = 0,
   });
 
   final String icone;
   final String titre;
   final List<MaquetteLigneMenu> lignes;
+
+  /// Nombre de portes restantes du groupe, pastille surface
+  /// à droite de l'en-tête, même groupe fermé. Null : pas
+  /// de pastille (Favoris et Récents portent leur compte
+  /// dans le titre).
+  final int? compteur;
+
+  /// Badge total des portes du groupe, visible même fermé
+  /// (maquette §5), plafonné à 99+, masqué à zéro.
+  final int badge;
 
   @override
   State<MaquetteGroupeMenu> createState() => _MaquetteGroupeMenuState();
@@ -968,6 +1011,30 @@ class _MaquetteGroupeMenuState extends State<MaquetteGroupeMenu> {
                         ),
                       ),
                     ),
+                    if (widget.compteur != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: MaquetteTokens.surface,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${widget.compteur}',
+                          style: MaquetteTokens.texte(
+                            taille: 12.5,
+                            poids: FontWeight.w700,
+                            couleur: MaquetteTokens.bleu,
+                            hauteur: 1,
+                          ),
+                        ),
+                      ),
+                    if (widget.compteur != null && widget.badge > 0)
+                      const SizedBox(width: 8),
+                    if (widget.badge > 0)
+                      MaquettePastille(valeur: widget.badge, bordure: false),
                   ],
                 ),
               ),
@@ -1114,10 +1181,9 @@ class _MaquetteActivitesHorizontalesState
               builder: (context, contraintes) {
                 final largeurUtile = contraintes.maxWidth;
                 final largeurCarte = (largeurUtile - 16) * 0.82 + 12;
-                final fraction =
-                    largeurUtile > 0
-                        ? (largeurCarte / largeurUtile).clamp(0.5, 1.0)
-                        : 0.82;
+                final fraction = largeurUtile > 0
+                    ? (largeurCarte / largeurUtile).clamp(0.5, 1.0)
+                    : 0.82;
                 if (_controleur == null ||
                     (_fraction - fraction).abs() > 0.001) {
                   _controleur?.dispose();
@@ -1216,8 +1282,9 @@ class _MaquetteActivitesHorizontalesState
                 width: i == _page ? 20 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  color:
-                      i == _page ? MaquetteTokens.bleu : MaquetteTokens.ligne,
+                  color: i == _page
+                      ? MaquetteTokens.bleu
+                      : MaquetteTokens.ligne,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),

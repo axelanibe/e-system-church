@@ -254,18 +254,49 @@ class FilMessages {
   );
 }
 
+/// Un membre réel de ma cellule (maquette §5.4) : nom, fonction,
+/// photo. Aucune coordonnée, aucune naissance.
+class MembreMaCellule {
+  final String id;
+  final String nom;
+  final String? fonction;
+  final String? photoUrl;
+  final bool estMoi;
+  final bool estResponsable;
+
+  const MembreMaCellule({
+    required this.id,
+    required this.nom,
+    this.fonction,
+    this.photoUrl,
+    this.estMoi = false,
+    this.estResponsable = false,
+  });
+
+  factory MembreMaCellule.fromJson(Map<String, dynamic> json) => MembreMaCellule(
+    id: json['id'] as String,
+    nom: json['full_name'] as String? ?? '',
+    fonction: json['fonction'] as String?,
+    photoUrl: json['photo_url'] as String?,
+    estMoi: json['est_moi'] as bool? ?? false,
+    estResponsable: json['est_responsable'] as bool? ?? false,
+  );
+}
+
 /// Ma cellule du fidèle connecté (`GET /moi/cellule`).
 /// Cellule réelle seulement, aucun groupe inventé.
 class MaCellule {
   final Cellule? cellule;
   final String? responsableNom;
   final int membres;
+  final List<MembreMaCellule> membresListe;
   final String? cellGroup;
 
   const MaCellule({
     this.cellule,
     this.responsableNom,
     this.membres = 0,
+    this.membresListe = const [],
     this.cellGroup,
   });
 
@@ -278,6 +309,49 @@ class MaCellule {
             ),
     responsableNom: json['responsable_nom'] as String?,
     membres: (json['membres'] as num?)?.toInt() ?? 0,
+    membresListe:
+        (json['membres_liste'] as List<dynamic>? ?? [])
+            .map(
+              (e) =>
+                  MembreMaCellule.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
+            .toList(),
     cellGroup: json['cell_group'] as String?,
   );
+}
+
+/// Notification ciblée réelle de mon compte (`GET /moi/notifications`,
+/// maquette §5.1) : rappel chaîne de prière, message de mon église.
+class NotificationFidele {
+  final String id;
+  final String titre;
+  final String message;
+  final String? type;
+  final DateTime? envoyerLe;
+  final DateTime? createdAt;
+
+  const NotificationFidele({
+    required this.id,
+    required this.titre,
+    required this.message,
+    this.type,
+    this.envoyerLe,
+    this.createdAt,
+  });
+
+  factory NotificationFidele.fromJson(Map<String, dynamic> json) =>
+      NotificationFidele(
+        id: json['id'] as String,
+        titre: json['titre'] as String? ?? '',
+        message: json['message'] as String? ?? '',
+        type: json['type'] as String?,
+        envoyerLe:
+            json['envoyer_le'] == null
+                ? null
+                : DateTime.tryParse(json['envoyer_le'] as String),
+        createdAt:
+            json['created_at'] == null
+                ? null
+                : DateTime.tryParse(json['created_at'] as String),
+      );
 }

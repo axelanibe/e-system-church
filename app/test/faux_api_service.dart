@@ -1048,6 +1048,9 @@ class FauxApiService implements ApiService {
   Future<int> getAnnoncesNonLues() async => 0;
 
   @override
+  Future<List<NotificationFidele>> getMesNotifications() async => const [];
+
+  @override
   Future<void> marquerAnnonceLue(String id) async {}
 
   @override
@@ -9447,8 +9450,7 @@ class FauxApiService implements ApiService {
         nom: 'Membre EXEMPLE',
         matricule: 'M-EX-0001',
         egliseNom: 'Église EXEMPLE',
-        egliseCode: 'ESC-EXEMPLE',
-        qrDonnees: 'ESC-EXEMPLE:M-EX-0001',
+        qrDonnees: 'M-EX-0001',
         note: 'Carte EXEMPLE, aucun compte portefeuille branché.',
       );
 

@@ -637,6 +637,17 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<List<NotificationFidele>> getMesNotifications() async {
+    final data = await _call('GET', '/moi/notifications');
+    return (data['notifications'] as List<dynamic>? ?? [])
+        .map(
+          (e) =>
+              NotificationFidele.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList();
+  }
+
+  @override
   Future<int> getAnnoncesNonLues() async {
     final data = await _call('GET', '/moi/annonces');
     return (data['non_lues'] as num?)?.toInt() ?? 0;

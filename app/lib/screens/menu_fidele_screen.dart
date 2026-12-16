@@ -6,8 +6,11 @@ import '../config/icones_lucide.dart';
 import '../maquette/composants.dart';
 import '../maquette/tokens.dart';
 import '../models/fidele.dart';
+import '../services/badge_menu_fidele.dart';
 import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
+import '../widgets/common_widgets.dart';
 import 'assistant_fidele_screen.dart';
 import 'calendrier_annuel_screen.dart';
 import 'chaine_priere_screen.dart';
@@ -19,18 +22,22 @@ import 'parametres_fidele_screen.dart';
 import 'recherche_globale_screen.dart';
 import 'temoignages_screen.dart';
 
-/// Menu fidèle, maquette refonte exacte. Huit portes seulement,
-/// deux groupes, Vie de l'église et Mon espace. Favoris à
-/// l'étoile et trois récents en tête, portes déplacées, jamais
-/// doublées. Aucun sous-titre, aucune écriture explicative.
-/// Les portes déjà présentes à l'accueil ou dans la pilule
-/// (Notes, Enseignements, Cotisation, Rendez-vous, Quiz, carte)
-/// ne reparaissent pas ici. Audit intérieurs PR218 gardé :
-/// doublons et portes mortes retirés, une seule porte Prière
-/// avec badge des heures libres, École biblique, Mes camps,
-/// Journal et Mes attestations restent par la recherche
-/// globale. Se déconnecter vit en bas de Paramètres, bouton
-/// smart danger, jamais doublé ici.
+/// Menu fidèle, maquette exacte. Titre Menu, bandeau identité
+/// de l'église, ligne du membre, recherche, Favoris et Récents
+/// en tête si présents, puis les deux groupes, Vie de l'église
+/// et Mon espace. Huit portes seulement, chacune une seule
+/// fois : une porte en Favoris ou en Récents est déplacée,
+/// jamais doublée, un groupe vide est masqué. Étoile à droite
+/// de chaque porte. Lignes titre seul, aucun sous-titre,
+/// aucune écriture explicative. Les portes déjà présentes à
+/// l'accueil ou dans la pilule (Notes, Enseignements,
+/// Cotisation, Rendez-vous, Quiz, carte) ne reparaissent pas
+/// ici. Une seule porte Prière, vers la chaîne de prière,
+/// badge des heures libres, badge Témoignages des demandes en
+/// attente. École biblique, Mes camps, Journal et Mes
+/// attestations restent par la recherche globale. Se
+/// déconnecter vit en bas de Paramètres, bouton smart danger,
+/// jamais doublé ici.
 class MenuFideleScreen extends StatefulWidget {
   const MenuFideleScreen({super.key});
 
@@ -38,238 +45,289 @@ class MenuFideleScreen extends StatefulWidget {
   State<MenuFideleScreen> createState() => _MenuFideleScreenState();
 }
 
-class _Porte {
-  const _Porte(
-    this.id,
-    this.icone,
-    this.titre,
-    this.groupe,
-    this.ecran, {
-    this.badge = 0,
-  });
-
-  final String id;
-  final String icone;
-  final String titre;
-  final String groupe;
-  final Widget ecran;
-  final int badge;
-}
-
 class _MenuFideleScreenState extends State<MenuFideleScreen> {
   late Future<FideleProfil> _profilFuture;
-  late Future<MaCarte?> _carteFuture;
-  int _heuresLibres = 0;
+  late Future<MaCarte> _carteFuture;
+  late Future<BadgeMenuFidele> _badgeFuture;
 
   @override
   void initState() {
     super.initState();
+    _charger();
+  }
+
+  void _charger() {
     final api = context.read<AppState>().api;
     _profilFuture = api.getMoi();
-    _carteFuture = api
-        .getMaCarte()
-        .then<MaCarte?>((carte) => carte)
-        .catchError((_) => null);
-    api
-        .getChainePriere()
-        .then((jour) {
-          if (!mounted) return;
-          final total = jour.totalCreneaux;
-          final libres =
-              total > jour.heuresCouvertes ? total - jour.heuresCouvertes : 0;
-          setState(() => _heuresLibres = libres);
-        })
-        .catchError((_) {});
+    _carteFuture = api.getMaCarte();
+    _badgeFuture = chargerBadgeMenuFidele(api);
   }
 
-  Future<void> _ouvrir(_Porte porte) async {
-    // Récents en arrière-plan, navigation jamais bloquée stockage.
-    context
-        .read<PreferencesLocales>()
-        .toucherMenuFidele(porte.id)
-        .catchError((_) {});
-    if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder:
-            (_) => Theme(
-              data: AppTheme.themeMembre(Theme.of(context)),
-              child: porte.ecran,
-            ),
-      ),
-    );
-  }
+  void _recharger() => setState(_charger);
 
-  Future<void> _ouvrirEcran(Widget ecran) {
+  Future<void> _ouvrir(Widget ecran) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder:
-            (_) => Theme(
-              data: AppTheme.themeMembre(Theme.of(context)),
-              child: ecran,
-            ),
+        builder: (_) =>
+            Theme(data: AppTheme.themeMembre(Theme.of(context)), child: ecran),
       ),
     );
   }
 
-  List<_Porte> get _portes => [
-    const _Porte('monEglise', 'building-2', 'Mon église', 'vie', MonEgliseScreen()),
-    const _Porte(
-      'cellule',
+  /// Les 8 portes du Menu fidèle, dans l'ordre maquette.
+  static const _portes = <_PorteMenu>[
+    _PorteMenu(
+      PortesMenuFidele.monEglise,
+      'building-2',
+      'Mon église',
+      _GroupeMenu.vieEglise,
+      MonEgliseScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.maCellule,
       'users-round',
       'Ma cellule',
-      'vie',
-      MaCelluleScreen(),
+      _GroupeMenu.vieEglise,
+      MaCelluleScreen.new,
     ),
-    _Porte(
-      'priere',
+    _PorteMenu(
+      PortesMenuFidele.priere,
       'flame',
       'Prière',
-      'vie',
-      const ChainePriereScreen(),
-      badge: _heuresLibres,
+      _GroupeMenu.vieEglise,
+      ChainePriereScreen.new,
     ),
-    const _Porte(
-      'temoignages',
+    _PorteMenu(
+      PortesMenuFidele.temoignages,
       'message-square-heart',
       'Témoignages',
-      'vie',
-      TemoignagesScreen(),
+      _GroupeMenu.vieEglise,
+      TemoignagesScreen.new,
     ),
-    const _Porte(
-      'calendrier',
+    _PorteMenu(
+      PortesMenuFidele.calendrier,
       'calendar-days',
       'Calendrier',
-      'vie',
-      CalendrierAnnuelScreen(),
+      _GroupeMenu.vieEglise,
+      CalendrierAnnuelScreen.new,
     ),
-    const _Porte(
-      'offrir',
+    _PorteMenu(
+      PortesMenuFidele.offrir,
       'heart',
       'Offrir l’abonnement',
-      'espace',
-      OffrirAbonnementScreen(),
+      _GroupeMenu.monEspace,
+      OffrirAbonnementScreen.new,
     ),
-    const _Porte(
-      'assistant',
+    _PorteMenu(
+      PortesMenuFidele.assistant,
       'sparkles',
       'Assistant',
-      'espace',
-      AssistantFideleScreen(),
+      _GroupeMenu.monEspace,
+      AssistantFideleScreen.new,
     ),
-    const _Porte(
-      'reglages',
+    _PorteMenu(
+      PortesMenuFidele.parametres,
       'settings',
       'Paramètres',
-      'espace',
-      ParametresFideleScreen(),
+      _GroupeMenu.monEspace,
+      ParametresFideleScreen.new,
     ),
   ];
 
-  Widget _ligne(_Porte porte, bool favori) {
-    return Material(
-      color: MaquetteTokens.blanc,
-      child: Row(
+  /// Badge réel d'une porte : Prière = heures libres de la
+  /// chaîne du jour, Témoignages = demandes en attente.
+  /// Aucune autre porte n'a de compteur dans la maquette.
+  int _badgePorte(_PorteMenu porte, BadgeMenuFidele? badge) {
+    if (badge == null) return 0;
+    return switch (porte.id) {
+      PortesMenuFidele.priere => badge.heuresLibres,
+      PortesMenuFidele.temoignages => badge.temoignagesEnAttente,
+      _ => 0,
+    };
+  }
+
+  MaquetteLigneMenu _ligne(
+    _PorteMenu porte,
+    PreferencesLocales? preferences,
+    BadgeMenuFidele? badge,
+  ) {
+    final badgePorte = _badgePorte(porte, badge);
+    return MaquetteLigneMenu(
+      icone: porte.icone,
+      titre: porte.titre,
+      badgeTexte: badgePorte > 0 ? maquetteBadge(badgePorte) : null,
+      favori: preferences?.estFavoriMenuFidele(porte.id) ?? false,
+      onFavori: () => preferences?.basculerFavoriMenuFidele(porte.id),
+      onTap: () {
+        preferences?.enregistrerRecentMenuFidele(porte.id);
+        _ouvrir(porte.ecran());
+      },
+    );
+  }
+
+  /// Sections Favoris, Récents et groupes, zéro doublon :
+  /// chaque porte paraît une seule fois, dans la première
+  /// section qui la prend, avec son badge. Récents : 3
+  /// dernières portes ouvertes hors favoris. L'en-tête de
+  /// chaque section porte la somme des badges de ses portes
+  /// (visible fermée, 99+) : le total du Menu reste entier,
+  /// sans double compte, même si Prière ou Témoignages est
+  /// en Favoris ou en Récents.
+  List<Widget> _sections(
+    PreferencesLocales? preferences,
+    BadgeMenuFidele? badge,
+  ) {
+    final parId = {for (final porte in _portes) porte.id: porte};
+    final favoris = <_PorteMenu>[
+      for (final id in preferences?.menuFavorisFidele ?? const <String>[])
+        if (parId[id] != null) parId[id]!,
+    ];
+    final idsFavoris = favoris.map((p) => p.id).toSet();
+    final recents = <_PorteMenu>[
+      for (final id in preferences?.menuRecentsFidele ?? const <String>[])
+        if (parId[id] != null && !idsFavoris.contains(id)) parId[id]!,
+    ].take(3).toList();
+    final prises = {...idsFavoris, ...recents.map((p) => p.id)};
+    List<MaquetteLigneMenu> lignes(List<_PorteMenu> portes) => [
+      for (final porte in portes) _ligne(porte, preferences, badge),
+    ];
+    int badgeSection(List<_PorteMenu> portes) =>
+        portes.fold(0, (total, p) => total + _badgePorte(p, badge));
+    final vieEglise = _portes
+        .where(
+          (p) => p.groupe == _GroupeMenu.vieEglise && !prises.contains(p.id),
+        )
+        .toList();
+    final monEspace = _portes
+        .where(
+          (p) => p.groupe == _GroupeMenu.monEspace && !prises.contains(p.id),
+        )
+        .toList();
+    return [
+      if (favoris.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'star',
+          titre: 'Favoris (${favoris.length})',
+          badge: badgeSection(favoris),
+          lignes: lignes(favoris),
+        ),
+      if (recents.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'clock',
+          titre: 'Récents (${recents.length})',
+          badge: badgeSection(recents),
+          lignes: lignes(recents),
+        ),
+      if (vieEglise.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'church',
+          titre: 'Vie de l’église',
+          compteur: vieEglise.length,
+          badge: badgeSection(vieEglise),
+          lignes: lignes(vieEglise),
+        ),
+      if (monEspace.isNotEmpty)
+        MaquetteGroupeMenu(
+          icone: 'user',
+          titre: 'Mon espace',
+          compteur: monEspace.length,
+          badge: badgeSection(monEspace),
+          lignes: lignes(monEspace),
+        ),
+    ];
+  }
+
+  /// Erreur simple, jamais avalée : message court + Réessayer.
+  Widget _erreurSimple(String message) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => _ouvrir(porte),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: MaquetteTokens.surface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: IconeLucide(
-                          nom: porte.icone,
-                          taille: 20,
-                          couleur: MaquetteTokens.bleu,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        porte.titre,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MaquetteTokens.texte(
-                          taille: 15.5,
-                          poids: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (porte.badge > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: MaquetteTokens.bleu,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          maquetteBadge(porte.badge),
-                          style: MaquetteTokens.texte(
-                            taille: 12,
-                            poids: FontWeight.w700,
-                            couleur: MaquetteTokens.blanc,
-                            hauteur: 1,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+          Text(
+            message,
+            style: MaquetteTokens.texte(
+              taille: 14,
+              couleur: MaquetteTokens.gris,
             ),
           ),
-          Semantics(
-            button: true,
-            label:
-                favori
-                    ? 'Retirer des favoris, ${porte.titre}'
-                    : 'Ajouter aux favoris, ${porte.titre}',
-            child: InkWell(
-              onTap:
-                  () => context
-                      .read<PreferencesLocales>()
-                      .basculerMenuFideleFavori(porte.id),
-              child: SizedBox(
-                width: 48,
-                height: 52,
-                child: Center(
-                  child: IconeLucide(
-                    nom: 'star',
-                    taille: 20,
-                    couleur: favori ? MaquetteTokens.bleu : MaquetteTokens.gris,
-                  ),
-                ),
-              ),
-            ),
+          const SizedBox(height: 8),
+          BoutonSmartFidele(
+            icone: 'refresh-cw',
+            label: 'Réessayer',
+            style: BoutonSmartStyle.secondaire,
+            onPressed: _recharger,
           ),
         ],
       ),
     );
   }
 
-  Widget _section(
-    String titre,
-    String icone,
-    List<_Porte> portes,
-    Set<String> favoris,
-  ) {
-    if (portes.isEmpty) return const SizedBox.shrink();
+  /// Bandeau identité de l'église, toucher ouvre Mon église.
+  Widget _bandeauEglise({
+    required String nomEglise,
+    required String sousTitre,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: MaquetteTokens.bleu,
+        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _ouvrir(const MonEgliseScreen()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                MaquetteAvatar(
+                  nom: nomEglise.isEmpty ? 'e-System Church' : nomEglise,
+                  taille: 44,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MaquetteNomUneLigne(
+                        texte: nomEglise.isEmpty ? 'e-System Church' : nomEglise,
+                        style: MaquetteTokens.texte(
+                          taille: 15,
+                          poids: FontWeight.w700,
+                          couleur: MaquetteTokens.blanc,
+                        ),
+                      ),
+                      if (sousTitre.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          sousTitre,
+                          style: MaquetteTokens.texte(
+                            taille: 12.5,
+                            couleur: MaquetteTokens.blanc.withValues(
+                              alpha: 0.85,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Ligne du membre, toucher le nom modifie le profil.
+  Widget _ligneMembre({
+    required String nom,
+    required String? photoUrl,
+    required String? matricule,
+    required String? codeFidele,
+    required VoidCallback? onNom,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -277,44 +335,67 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
         borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          Container(
-            constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Material(
+        color: MaquetteTokens.blanc,
+        child: InkWell(
+          onTap: onNom,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                IconeLucide(
-                  nom: icone,
-                  taille: 20,
-                  couleur: MaquetteTokens.bleu,
-                ),
-                const SizedBox(width: 10),
+                MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 44),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    titre,
-                    style: MaquetteTokens.texte(
-                      taille: 15,
-                      poids: FontWeight.w700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MaquetteNomUneLigne(
+                        texte: nom,
+                        style: MaquetteTokens.texte(
+                          taille: 15.5,
+                          poids: FontWeight.w700,
+                        ),
+                      ),
+                      if ((matricule ?? '').isNotEmpty ||
+                          (codeFidele ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Wrap(
+                          spacing: 14,
+                          children: [
+                            if ((matricule ?? '').isNotEmpty)
+                              Text(
+                                'Matricule $matricule',
+                                style: MaquetteTokens.texte(
+                                  taille: 12.5,
+                                  poids: FontWeight.w700,
+                                  couleur: MaquetteTokens.gris,
+                                ),
+                              ),
+                            if ((codeFidele ?? '').isNotEmpty)
+                              Text(
+                                'Code fidèle $codeFidele',
+                                style: MaquetteTokens.texte(
+                                  taille: 12.5,
+                                  poids: FontWeight.w700,
+                                  couleur: MaquetteTokens.gris,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                Text(
-                  '${portes.length}',
-                  style: MaquetteTokens.texte(
-                    taille: 13,
-                    poids: FontWeight.w700,
-                    couleur: MaquetteTokens.gris,
+                if (onNom != null)
+                  const IconeLucide(
+                    nom: 'pencil',
+                    taille: 18,
+                    couleur: MaquetteTokens.bleu,
                   ),
-                ),
               ],
             ),
           ),
-          for (final porte in portes) ...[
-            const Divider(height: 1, thickness: 1, color: MaquetteTokens.ligne),
-            _ligne(porte, favoris.contains(porte.id)),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -322,7 +403,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final prefs = context.watch<PreferencesLocales>();
+    final preferences = context.watch<PreferencesLocales?>();
     return FutureBuilder<FideleProfil>(
       future: _profilFuture,
       builder: (context, snapshot) {
@@ -335,202 +416,73 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
           if (commune != null && commune.isNotEmpty) commune,
           if (code != null && code.isNotEmpty) code,
         ].join(' · ');
-
-        final portes = _portes;
-        final parId = {for (final p in portes) p.id: p};
-        final favoris =
-            prefs.menuFideleFavoris
-                .where(parId.containsKey)
-                .map((id) => parId[id]!)
-                .toList();
-        final favIds = favoris.map((p) => p.id).toSet();
-        final recents =
-            prefs.menuFideleRecents
-                .where((id) => parId.containsKey(id) && !favIds.contains(id))
-                .take(3)
-                .map((id) => parId[id]!)
-                .toList();
-        final places = {...favIds, ...recents.map((p) => p.id)};
-        List<_Porte> reste(String groupe) =>
-            portes
-                .where((p) => p.groupe == groupe && !places.contains(p.id))
-                .toList();
-
-        return FutureBuilder<MaCarte?>(
+        return FutureBuilder<MaCarte>(
           future: _carteFuture,
           builder: (context, carteSnapshot) {
             final matricule =
                 carteSnapshot.data?.member.matricule ?? profil?.matricule;
-            final codeFidele =
-                profil?.church.codeFidele ?? state.church?.codeFidele;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
-          children: [
-            const MaquetteTitreEcran(titre: 'Menu'),
-            // Bandeau identité de l'église, toucher ouvre Mon église.
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Material(
-                color: MaquetteTokens.bleu,
-                borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _ouvrirEcran(const MonEgliseScreen()),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        MaquetteAvatar(
-                          nom:
-                              nomEglise.isEmpty ? 'e-System Church' : nomEglise,
-                          taille: 44,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              MaquetteNomUneLigne(
-                                texte:
-                                    nomEglise.isEmpty
-                                        ? 'e-System Church'
-                                        : nomEglise,
-                                style: MaquetteTokens.texte(
-                                  taille: 15,
-                                  poids: FontWeight.w700,
-                                  couleur: MaquetteTokens.blanc,
-                                ),
-                              ),
-                              if (sousTitre.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  sousTitre,
-                                  style: MaquetteTokens.texte(
-                                    taille: 12.5,
-                                    couleur: MaquetteTokens.blanc.withValues(
-                                      alpha: 0.85,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // Ligne du membre, toucher le nom modifie le profil.
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: MaquetteTokens.blanc,
-                borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Material(
-                color: MaquetteTokens.blanc,
-                child: InkWell(
-                  onTap:
-                      profil == null
+            return FutureBuilder<BadgeMenuFidele>(
+              future: _badgeFuture,
+              builder: (context, badgeSnapshot) {
+                final badge = badgeSnapshot.data;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
+                  children: [
+                    const MaquetteTitreEcran(titre: 'Menu'),
+                    if (snapshot.hasError)
+                      _erreurSimple(messageErreurSimple(snapshot.error!)),
+                    if (carteSnapshot.hasError)
+                      _erreurSimple('Carte indisponible.'),
+                    if (badgeSnapshot.hasError)
+                      _erreurSimple('Compteurs indisponibles.'),
+                    _bandeauEglise(nomEglise: nomEglise, sousTitre: sousTitre),
+                    _ligneMembre(
+                      nom: nom,
+                      photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
+                      matricule: matricule,
+                      codeFidele:
+                          profil?.church.codeFidele ?? state.church?.codeFidele,
+                      onNom: profil == null
                           ? null
                           : () async {
-                            await _ouvrirEcran(
-                              ModifierProfilScreen(user: profil.user),
-                            );
-                            if (!mounted) return;
-                            setState(() {
-                              _profilFuture =
-                                  context.read<AppState>().api.getMoi();
-                            });
-                          },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                              await _ouvrir(
+                                ModifierProfilScreen(user: profil.user),
+                              );
+                              if (!mounted) return;
+                              setState(() {
+                                _profilFuture = context
+                                    .read<AppState>()
+                                    .api
+                                    .getMoi();
+                              });
+                            },
                     ),
-                    child: Row(
-                      children: [
-                        MaquetteAvatar(
-                          nom: nom,
-                          photoUrl:
-                              profil?.user.photoUrl ?? state.user?.photoUrl,
-                          taille: 44,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              MaquetteNomUneLigne(
-                                texte: nom,
-                                style: MaquetteTokens.texte(
-                                  taille: 15.5,
-                                  poids: FontWeight.w700,
-                                ),
-                              ),
-                              if ((matricule ?? '').isNotEmpty ||
-                                  (codeFidele ?? '').isNotEmpty) ...[
-                                const SizedBox(height: 3),
-                                Wrap(
-                                  spacing: 14,
-                                  children: [
-                                    if ((matricule ?? '').isNotEmpty)
-                                      Text(
-                                        'Matricule $matricule',
-                                        style: MaquetteTokens.texte(
-                                          taille: 12.5,
-                                          poids: FontWeight.w700,
-                                          couleur: MaquetteTokens.gris,
-                                        ),
-                                      ),
-                                    if ((codeFidele ?? '').isNotEmpty)
-                                      Text(
-                                        'Code fidèle $codeFidele',
-                                        style: MaquetteTokens.texte(
-                                          taille: 12.5,
-                                          poids: FontWeight.w700,
-                                          couleur: MaquetteTokens.gris,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (profil != null)
-                          const IconeLucide(
-                            nom: 'pencil',
-                            taille: 18,
-                            couleur: MaquetteTokens.bleu,
-                          ),
-                      ],
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: MaquetteRecherche(
+                        onTap: () => _ouvrir(const RechercheGlobaleScreen()),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: MaquetteRecherche(
-                onTap: () => _ouvrirEcran(const RechercheGlobaleScreen()),
-              ),
-            ),
-            _section('Favoris', 'star', favoris, favIds),
-            _section('Récents', 'clock', recents, favIds),
-            _section('Vie de l’église', 'church', reste('vie'), favIds),
-            _section('Mon espace', 'users-round', reste('espace'), favIds),
-              ],
+                    ..._sections(preferences, badge),
+                  ],
+                );
+              },
             );
           },
         );
       },
     );
   }
+}
+
+enum _GroupeMenu { vieEglise, monEspace }
+
+class _PorteMenu {
+  const _PorteMenu(this.id, this.icone, this.titre, this.groupe, this.ecran);
+
+  final String id;
+  final String icone;
+  final String titre;
+  final _GroupeMenu groupe;
+  final Widget Function() ecran;
 }

@@ -11,6 +11,7 @@ import '../config/app_theme.dart';
 import '../models/enseignement_audio.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../maquette/tokens.dart';
@@ -201,12 +202,10 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                     const SizedBox(height: 24),
                     const EtatVideEsc(message: 'Impossible de charger.'),
                     const SizedBox(height: 16),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: _recharger,
-                        child: const Text('Réessayer'),
-                      ),
+                    BoutonSmartFidele(
+                      icone: 'refresh-cw',
+                      label: 'Réessayer',
+                      onPressed: _recharger,
                     ),
                   ],
                 ),

@@ -15,7 +15,9 @@ import '../models/member.dart';
 import '../models/parametres.dart';
 import '../models/profil.dart';
 import '../models/transfert.dart';
+import '../services/membres_pagination.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../utils/villes_pays.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/church_avatar.dart';
@@ -62,11 +64,8 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
       _demandesFuture = state.api.getDemandesLiaison();
     }
     if (state.isMembre) {
-      _moiFuture = state.api
-          .getMoi()
-          .then<FideleProfil?>((v) => v)
-          .catchError((_) => null);
-      _transfertFuture = state.api.getMonTransfert().catchError((_) => null);
+      _moiFuture = state.api.getMoi();
+      _transfertFuture = state.api.getMonTransfert();
     }
   }
 
@@ -93,11 +92,8 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   void _refreshFidele() {
     final state = context.read<AppState>();
     if (!state.isMembre) return;
-    _moiFuture = state.api
-        .getMoi()
-        .then<FideleProfil?>((v) => v)
-        .catchError((_) => null);
-    _transfertFuture = state.api.getMonTransfert().catchError((_) => null);
+    _moiFuture = state.api.getMoi();
+    _transfertFuture = state.api.getMonTransfert();
   }
 
   /// Valide ou refuse une demande de liaison (admin).
@@ -135,10 +131,17 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     final api = context.read<AppState>().api;
     List<Member> membres = [];
     try {
-      membres = (await api.getMembers(limit: 100)).membres;
-    } catch (_) {
+      // Tous les membres, page par page : aucun plafond à 100.
+      membres = await chargerTousLesMembres(api);
+    } catch (e) {
       // La liste est facultative : l'invitation sans fiche liée
-      // reste possible.
+      // reste possible, mais l'échec est dit, pas avalé.
+      if (mounted) {
+        showApiError(
+          context,
+          'Membres indisponibles. ${messageErreurSimple(e)}',
+        );
+      }
     }
     if (!mounted) return;
     String? memberId;
@@ -839,12 +842,26 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     }
   }
 
-  String _etatTransfert(TransfertMembre transfert) {
-    if (transfert.status != 'en_attente') return transfert.statusLabel;
-    if (transfert.decisionDepart == 'en_attente') {
-      return 'En attente, église actuelle';
-    }
-    return 'En attente, église destination';
+  Widget _ligneErreurSimple(String message) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            message,
+            style: const TextStyle(color: PaletteEsc.texteSecondaire),
+          ),
+          const SizedBox(height: 8),
+          BoutonSmartFidele(
+            icone: 'refresh-cw',
+            label: 'Réessayer',
+            style: BoutonSmartStyle.secondaire,
+            onPressed: () => setState(_refreshFidele),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _vueFidele(
@@ -855,7 +872,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     final eglise = profil.eglise;
     return FutureBuilder<FideleProfil?>(
       future: _moiFuture,
-      builder: (context, _) {
+      builder: (context, moiSnapshot) {
         return FutureBuilder<TransfertMembre?>(
           future: _transfertFuture,
           builder: (context, transfertSnapshot) {
@@ -867,6 +884,16 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                 children: [
                   _bandeauIdentite(eglise),
+                  if (moiSnapshot.hasError)
+                    _ligneErreurSimple(
+                      'Profil indisponible. '
+                      '${messageErreurSimple(moiSnapshot.error!)}',
+                    ),
+                  if (transfertSnapshot.hasError)
+                    _ligneErreurSimple(
+                      'Transfert indisponible. '
+                      '${messageErreurSimple(transfertSnapshot.error!)}',
+                    ),
                   _carteValeurs([
                     ('Nom complet', eglise.name),
                     ('Nom du temple', _temple(eglise)),
@@ -876,34 +903,22 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ('Code fidèle', eglise.codeFidele ?? ''),
                   ]),
                   if (enAttente) ...[
+                    const MaquetteTitreSection(titre: 'Transfert en attente'),
                     _carteValeurs([
-                      ('État', _etatTransfert(transfert!)),
-                      ('Destination', transfert.egliseArriveeNom),
+                      ('État', 'En attente d’acceptation'),
+                      ('Destination', transfert!.egliseArriveeNom),
                       ('Rôle', state.roleLabel),
                       ('Motif', transfert.motif ?? ''),
                     ]),
-                    OutlinedButton(
+                    BoutonSmartFidele(
+                      icone: 'x',
+                      label: 'Annuler la demande',
+                      style: BoutonSmartStyle.secondaire,
+                      chargement: _annulationTransfert,
                       onPressed:
                           _annulationTransfert
                               ? null
                               : () => _annulerTransfert(transfert),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        foregroundColor: PaletteEsc.bleu,
-                        side: const BorderSide(color: PaletteEsc.ligne),
-                        backgroundColor: PaletteEsc.blanc,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text(
-                        'Annuler la demande',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                     const SizedBox(height: 12),
                   ],

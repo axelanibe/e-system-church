@@ -950,7 +950,7 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
         }
         const { rows } = await db.query(
           `SELECT m.id, m.full_name, m.matricule, m.fonction, m.phone AS telephone,
-                  c.name AS eglise_nom, c.code AS eglise_code
+                  c.name AS eglise_nom
              FROM members m JOIN churches c ON c.id = m.church_id
             WHERE m.id = $1 AND m.church_id = $2`,
           [mien, req.session.churchId],
@@ -965,8 +965,9 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
           fonction: m.fonction,
           telephone: m.telephone,
           eglise_nom: m.eglise_nom,
-          eglise_code: m.eglise_code,
-          qr_donnees: JSON.stringify({ type: "carte_membre", matricule: m.matricule, eglise: m.eglise_code }),
+          // QR : matricule seul, aucun code de tutelle exposé au
+          // fidèle ni encodé dans le payload (écart E-01).
+          qr_donnees: m.matricule,
           compte_wallet: null,
           note: "Aucun compte Apple Wallet ni Google Wallet n'est branché : l'export est un fichier pass générique, sans coût engagé.",
         });

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../services/badge_menu_fidele.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../state/app_state.dart';
 import '../maquette/composants.dart';
@@ -39,7 +40,10 @@ class _FideleShellState extends State<FideleShell> {
   late int _index;
   int _messagesNonLus = 0;
   int _notifications = 0;
-  int _menuBadge = 0;
+
+  /// Badge total à voir du Menu (heures libres Prière + mes
+  /// témoignages en attente, voir badge_menu_fidele.dart).
+  int _badgeMenu = 0;
 
   @override
   void initState() {
@@ -63,21 +67,20 @@ class _FideleShellState extends State<FideleShell> {
       // Sans messagerie lisible, pas de pastille.
     }
     try {
+      final badge = await chargerBadgeMenuFidele(api);
+      if (!mounted) return;
+      setState(() => _badgeMenu = badge.total);
+    } catch (_) {
+      // Pas de badge plutôt qu'un total incomplet ; l'écran Menu
+      // affiche le message simple et le bouton Réessayer.
+      if (mounted) setState(() => _badgeMenu = 0);
+    }
+    try {
       final elements = await chargerNotifications(context.read<AppState>());
       if (!mounted) return;
       setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
-    }
-    try {
-      final jour = await api.getChainePriere();
-      if (!mounted) return;
-      final libres = jour.totalCreneaux > jour.heuresCouvertes
-          ? jour.totalCreneaux - jour.heuresCouvertes
-          : 0;
-      setState(() => _menuBadge = libres);
-    } catch (_) {
-      // Sans chaîne lisible, pas de pastille Menu.
     }
   }
 
@@ -232,7 +235,7 @@ class _FideleShellState extends State<FideleShell> {
                   onTap: _aller,
                   avatarNom: nom,
                   avatarPhotoUrl: state.user?.photoUrl,
-                  avatarBadge: _menuBadge,
+                  avatarBadge: _badgeMenu,
                 ),
       ),
     );

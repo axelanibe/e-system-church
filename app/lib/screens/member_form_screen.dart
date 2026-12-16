@@ -10,6 +10,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/qr_carte.dart';
 import '../utils/validation.dart';
 
 /// Nouveau membre, maquette exacte. Même écran mère et tutelle.
@@ -423,10 +424,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
 
   Widget _carteQr() {
     final member = widget.member!;
-    final codeEglise = context.read<AppState>().church?.code;
-    final qrData = codeEglise != null && codeEglise.isNotEmpty
-        ? '$codeEglise:${member.matricule}'
-        : member.matricule;
+    // QR : matricule seul, aucun code de tutelle encodé (E-01).
+    final qrData = payloadQrCarte(member.matricule);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(

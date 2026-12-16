@@ -11,6 +11,7 @@ import '../services/lecture_audio_bible.dart';
 import '../services/preferences_locales.dart';
 import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
 import 'concordance_screen.dart';
@@ -95,6 +96,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     final api = context.read<AppState>().api;
     _versionsFuture = api.getVersionsBible();
     _livresFuture = _chargerLivres();
+    // Verset via API ici : le chapitre initial reste déterministe.
+    // L'embarqué LSG sert à l'accueil fidèle.
     _versetFuture = chargerVersetDuJour(api, version: _version);
     // Chapitre chargé seul au départ : position mémorisée d'abord,
     // sinon chapitre du verset du jour, sinon Genèse 1. Plus
@@ -343,9 +346,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   /// Un seul bouton Écouter et Arrêter. La voix du téléphone lit
   /// le texte réel, verset par verset, avec suivi du verset lu.
-  /// À la fin du chapitre, le chapitre suivant démarre seul.
-  /// Bouton smart unique. Lecture, pause au verset courant,
-  /// reprise au même verset. Arrêt séparé dans la pilule.
+  /// Maquette §2.7 : verset touché d'abord, lecture dès ce verset ;
+  /// pause, reprise au même verset ; fin de chapitre, arrêt et
+  /// retour au premier verset (aucun enchaînement automatique).
   Future<void> _basculerAudio(
     List<VersetBible> versets, {
     int depuis = 0,
@@ -393,12 +396,12 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   void _lireVersetAudio() {
     if (!_lectureAudio || !mounted) return;
     if (_indexAudio >= _versetsAudio.length) {
-      final livre = _livreChoisi;
-      if (livre != null && _chapitreChoisi < livre.chapitres) {
-        _chapitreSuivantAudio();
-      } else {
-        _arreterAudio();
-      }
+      final premier = _versetsAudio.isEmpty ? null : _versetsAudio.first.numero;
+      _arreterAudio().then((_) {
+        if (mounted && premier != null) {
+          setState(() => _versetSurligne = premier);
+        }
+      });
       return;
     }
     final verset = _versetsAudio[_indexAudio];
@@ -417,34 +420,6 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
         _lireVersetAudio();
       },
     );
-  }
-
-  Future<void> _chapitreSuivantAudio() async {
-    final livre = _livreChoisi;
-    if (livre == null) return;
-    final suivant = _chapitreChoisi + 1;
-    setState(() {
-      _chapitreChoisi = suivant;
-      _modeRecherche = false;
-      _chapitreFuture = _api.getChapitreBible(
-        code: livre.code,
-        chapitre: suivant,
-        version: _version,
-      );
-    });
-    _memoriserLecture();
-    try {
-      final chapitre = await _chapitreFuture;
-      if (!mounted || !_lectureAudio || chapitre == null) return;
-      setState(() {
-        _versetsAudio = chapitre.versets;
-        _totalVersetsLus = chapitre.versets.length;
-        _indexAudio = 0;
-      });
-      _lireVersetAudio();
-    } catch (_) {
-      await _arreterAudio();
-    }
   }
 
   /// Toucher un verset : favori local, ou écoute depuis ce verset.
@@ -746,16 +721,12 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                       ),
                     ),
                     const SizedBox(width: 10),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: PaletteEsc.bleu,
-                        foregroundColor: PaletteEsc.blanc,
-                        minimumSize: const Size(72, 48),
-                      ),
-                      onPressed: () =>
-                          Navigator.of(context)
-                              .pop(int.tryParse(numeroController.text.trim())),
-                      child: const Text('Aller'),
+                    BoutonSmartFidele(
+                      label: 'Aller',
+                      pleinLargeur: false,
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).pop(int.tryParse(numeroController.text.trim())),
                     ),
                   ],
                 ),
@@ -834,8 +805,8 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
       key: _cleEchafaudage,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: _piluleAudioFlottante(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: _modeRecherche ? null : _piluleAudioFlottante(),
       endDrawer: Drawer(
         width: largeurTiroir,
         child: Column(
@@ -892,13 +863,28 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     );
   }
 
-  /// Pilule audio flottante smart unique. Lecture et pause au
-  /// même bouton, progression verset sur total, arrêt à droite
-  /// seulement pendant lecture ou pause.
+  /// Bouton audio flottant compact, bas droite au-dessus de la
+  /// pilule (maquette §2.7) : lecture/pause en un toucher,
+  /// référence du verset courant, progression du chapitre en
+  /// ligne fine. Masqué pendant la recherche Bible (voir build).
   Widget _piluleAudioFlottante() {
+    // Le total vient du chapitre chargé : la pilule se reconstruit
+    // quand le chapitre arrive, progression visible dès l'ouverture.
+    return FutureBuilder<ChapitreBible>(
+      future: _chapitreFuture,
+      builder: (context, snapshot) {
+        final total =
+            (_lectureAudio || _pauseAudio)
+                ? _totalVersetsLus
+                : (snapshot.data?.versets.length ?? _versetsChapitre.length);
+        return _piluleAudioContenu(total);
+      },
+    );
+  }
+
+  Widget _piluleAudioContenu(int total) {
     final actif = _lectureAudio || _pauseAudio;
-    final total = actif ? _totalVersetsLus : _versetsChapitre.length;
-    final courant = _versetLu ?? 0;
+    final courant = _versetLu ?? _versetSurligne ?? 1;
     final progression = total <= 0 ? 0.0 : (courant / total).clamp(0.0, 1.0);
     final libelle =
         _lectureAudio
@@ -906,11 +892,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             : _pauseAudio
             ? 'Reprendre'
             : 'Écouter';
+    final livre = _livreChoisi;
+    final reference =
+        livre == null ? '' : '${livre.nom} $_chapitreChoisi:$courant';
     return Container(
       key: const Key('audio-flottant-bible'),
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      constraints: const BoxConstraints(maxWidth: 560, minHeight: 68),
-      padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
+      margin: const EdgeInsets.only(bottom: 66),
+      constraints: const BoxConstraints(maxWidth: 248),
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
       decoration: BoxDecoration(
         color: PaletteEsc.bleuProfond,
         borderRadius: BorderRadius.circular(999),
@@ -937,12 +926,12 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                 customBorder: const CircleBorder(),
                 onTap: () => _basculerAudio(_versetsChapitre),
                 child: SizedBox(
-                  width: 48,
-                  height: 48,
+                  width: 44,
+                  height: 44,
                   child: Center(
                     child: IconeLucide(
                       nom: _lectureAudio ? 'pause' : 'play',
-                      taille: 24,
+                      taille: 22,
                       couleur: PaletteEsc.bleuProfond,
                     ),
                   ),
@@ -950,7 +939,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Flexible(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -961,20 +950,32 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                   maxLines: 1,
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: PaletteEsc.blanc,
                   ),
                 ),
-                const SizedBox(height: 4),
-                if (actif && total > 0) ...[
+                if (reference.isNotEmpty)
+                  Text(
+                    reference,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: PaletteEsc.blanc.withValues(alpha: 0.92),
+                    ),
+                  ),
+                if (total > 0) ...[
+                  const SizedBox(height: 4),
                   SizedBox(
-                    width: 150,
+                    width: 120,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),
                       child: LinearProgressIndicator(
-                        value: progression,
-                        minHeight: 5,
+                        value: actif ? progression : 0,
+                        minHeight: 3,
                         backgroundColor: Colors.white.withValues(alpha: 0.28),
                         valueColor: const AlwaysStoppedAnimation(
                           PaletteEsc.blanc,
@@ -984,29 +985,20 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Verset $courant sur $total',
+                    actif ? 'Verset $courant sur $total' : '$total versets',
                     maxLines: 1,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: PaletteEsc.blanc.withValues(alpha: 0.9),
                     ),
                   ),
-                ] else if (total > 0)
-                  Text(
-                    '$total versets',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      color: PaletteEsc.blanc.withValues(alpha: 0.9),
-                    ),
-                  ),
+                ],
               ],
             ),
           ),
           if (actif) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Semantics(
               button: true,
               label: 'Arrêter',

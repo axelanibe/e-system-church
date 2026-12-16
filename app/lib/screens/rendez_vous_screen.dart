@@ -7,6 +7,7 @@ import '../models/fidele.dart';
 import '../models/profil.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
@@ -294,9 +295,10 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    TextButton(
+                    BoutonSmartFidele(
+                      label: 'Faire une autre demande',
+                      style: BoutonSmartStyle.secondaire,
                       onPressed: _nouvelleDemande,
-                      child: const Text('Faire une autre demande'),
                     ),
                   ],
                 ),
@@ -325,10 +327,11 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
+            BoutonSmartFidele(
+              icone: 'calendar-days',
+              label: _dateTexte,
+              style: BoutonSmartStyle.secondaire,
               onPressed: _choisirDate,
-              icon: const IconeLucide(nom: 'calendar-days'),
-              label: Text(_dateTexte),
             ),
             const SizedBox(height: 16),
             const Text(
