@@ -37,6 +37,8 @@ class FideleShell extends StatefulWidget {
 }
 
 class _FideleShellState extends State<FideleShell> {
+  final _navKey = GlobalKey<NavigatorState>();
+  bool _interieur = false;
   late int _index;
   int _messagesNonLus = 0;
   int _notifications = 0;
@@ -86,25 +88,47 @@ class _FideleShellState extends State<FideleShell> {
     }
   }
 
+  Widget _ecranPour(int index) => switch (index) {
+    1 => const BibleFideleScreen(),
+    2 => const CarteFideleScreen(),
+    3 => const MessagerieListeScreen(sansAppBar: true, avecFilEglise: true),
+    4 => const MenuFideleScreen(),
+    _ => FideleHomeScreen(onAllerOnglet: _aller, maintenant: widget.maintenant),
+  };
+
   void _aller(int index) {
     setState(() => _index = index);
+    // Pilule figée : onglet remplacé dans le navigateur intérieur,
+    // écrans poussés vidés, pilule et en-tête jamais déplacés.
+    _navKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'onglet-fidele'),
+        builder: (_) => _ecranPour(index),
+      ),
+      (_) => false,
+    );
     _chargerCompteurs();
   }
 
-  void _accueil() {
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    _aller(0);
-  }
+  void _accueil() => _aller(0);
 
   void _ouvrir(Widget ecran) {
     final theme = AppTheme.themeMembre(Theme.of(context));
-    Navigator.of(context)
-        .push(
+    _navKey.currentState
+        ?.push(
           MaterialPageRoute<void>(
             builder: (_) => Theme(data: theme, child: ecran),
           ),
         )
         .then((_) => _chargerCompteurs());
+  }
+
+  void _routeInterieure(bool interieur) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _interieur != interieur) {
+        setState(() => _interieur = interieur);
+      }
+    });
   }
 
   /// Avatar Menu du rail large, même badge total que la pilule.
@@ -157,16 +181,6 @@ class _FideleShellState extends State<FideleShell> {
     ];
 
     final courant = _index.clamp(0, destinations.length - 1);
-    final ecran = switch (courant) {
-      1 => const BibleFideleScreen(),
-      2 => const CarteFideleScreen(),
-      3 => const MessagerieListeScreen(sansAppBar: true, avecFilEglise: true),
-      4 => const MenuFideleScreen(),
-      _ => FideleHomeScreen(
-        onAllerOnglet: _aller,
-        maintenant: widget.maintenant,
-      ),
-    };
 
     final nom = state.user?.fullName ?? 'Membre';
     final eglise = state.church;
@@ -177,80 +191,128 @@ class _FideleShellState extends State<FideleShell> {
 
     return Theme(
       data: AppTheme.themeMembre(Theme.of(context)),
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        extendBody: true,
-        backgroundColor: PaletteEsc.surface,
-        body: Row(
-          children: [
-            if (wide)
-              NavigationRail(
-                selectedIndex: courant,
-                onDestinationSelected: _aller,
-                labelType: NavigationRailLabelType.selected,
-                destinations: [
-                  for (var i = 0; i < destinations.length; i++)
-                    NavigationRailDestination(
-                      icon:
-                          i == destinations.length - 1
-                              ? _avatarMenu(nom, state.user?.photoUrl, false)
-                              : destinations[i].icon,
-                      selectedIcon:
-                          i == destinations.length - 1
-                              ? _avatarMenu(nom, state.user?.photoUrl, true)
-                              : destinations[i].selectedIcon,
-                      label: Text(destinations[i].label),
-                    ),
-                ],
-              ),
-            Expanded(
-              child: Column(
-                children: [
-                  MaquetteEntete(
-                    nom: eglise?.nomAffiche ?? 'e-System Church',
-                    sousTitre: sousTitre,
-                    actions: [
-                      MaquetteActionEntete(
-                        icone: 'bell',
-                        libelle: 'Notifications',
-                        badge: _notifications,
-                        onTap: () => _ouvrir(const ListeNotificationsScreen()),
+      child: PopScope(
+        canPop: !_interieur,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _navKey.currentState?.maybePop();
+        },
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          extendBody: true,
+          backgroundColor: PaletteEsc.surface,
+          body: Row(
+            children: [
+              if (wide)
+                NavigationRail(
+                  selectedIndex: courant,
+                  onDestinationSelected: _aller,
+                  labelType: NavigationRailLabelType.selected,
+                  destinations: [
+                    for (var i = 0; i < destinations.length; i++)
+                      NavigationRailDestination(
+                        icon:
+                            i == destinations.length - 1
+                                ? _avatarMenu(nom, state.user?.photoUrl, false)
+                                : destinations[i].icon,
+                        selectedIcon:
+                            i == destinations.length - 1
+                                ? _avatarMenu(nom, state.user?.photoUrl, true)
+                                : destinations[i].selectedIcon,
+                        label: Text(destinations[i].label),
                       ),
-                    ],
-                    onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
-                    afficherRecherche: false,
-                    logoUrl: eglise?.logoUrl,
-                    logoBaseUrl: state.apiBaseUrl,
-                    onLogo: _accueil,
-                  ),
-                  if (state.lectureSeule) const BandeauLectureSeule(),
-                  Expanded(child: ecran),
-                ],
-              ),
-            ),
-          ],
-        ),
-        bottomNavigationBar:
-            wide
-                ? null
-                : MaquettePilule(
-                  onglets: [
-                    const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
-                    const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
-                    MaquetteOnglet(
-                      icone: 'messenger',
-                      libelle: 'Clavardage',
-                      badge: _messagesNonLus,
+                  ],
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    MaquetteEntete(
+                      nom: eglise?.nomAffiche ?? 'e-System Church',
+                      sousTitre: sousTitre,
+                      actions: [
+                        MaquetteActionEntete(
+                          icone: 'bell',
+                          libelle: 'Notifications',
+                          badge: _notifications,
+                          onTap:
+                              () => _ouvrir(const ListeNotificationsScreen()),
+                        ),
+                      ],
+                      onRecherche:
+                          () => _ouvrir(const RechercheGlobaleScreen()),
+                      afficherRecherche: false,
+                      logoUrl: eglise?.logoUrl,
+                      logoBaseUrl: state.apiBaseUrl,
+                      onLogo: _accueil,
+                    ),
+                    if (state.lectureSeule) const BandeauLectureSeule(),
+                    Expanded(
+                      child: Padding(
+                        // Intérieur poussé : contenu au-dessus pilule fixe.
+                        padding: EdgeInsets.only(
+                          bottom: !wide && _interieur ? 78 : 0,
+                        ),
+                        child: Navigator(
+                          key: _navKey,
+                          observers: [_ObservateurInterieur(_routeInterieure)],
+                          onGenerateRoute:
+                              (_) => MaterialPageRoute<void>(
+                                settings: const RouteSettings(
+                                  name: 'onglet-fidele',
+                                ),
+                                builder: (_) => _ecranPour(courant),
+                              ),
+                        ),
+                      ),
                     ),
                   ],
-                  indexActif: courant,
-                  onTap: _aller,
-                  avatarNom: nom,
-                  avatarPhotoUrl: state.user?.photoUrl,
-                  avatarBadge: _badgeMenu,
                 ),
+              ),
+            ],
+          ),
+          bottomNavigationBar:
+              wide
+                  ? null
+                  : MaquettePilule(
+                    onglets: [
+                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
+                      const MaquetteOnglet(
+                        icone: 'book-open',
+                        libelle: 'Bible',
+                      ),
+                      const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
+                      MaquetteOnglet(
+                        icone: 'messenger',
+                        libelle: 'Clavardage',
+                        badge: _messagesNonLus,
+                      ),
+                    ],
+                    indexActif: courant,
+                    onTap: _aller,
+                    avatarNom: nom,
+                    avatarPhotoUrl: state.user?.photoUrl,
+                    avatarBadge: _badgeMenu,
+                  ),
+        ),
       ),
     );
   }
+}
+
+class _ObservateurInterieur extends NavigatorObserver {
+  _ObservateurInterieur(this.onChange);
+  final ValueChanged<bool> onChange;
+  void _signaler(Route<dynamic>? route) =>
+      onChange(route != null && !route.isFirst);
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _signaler(route);
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _signaler(previousRoute);
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _signaler(newRoute);
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _signaler(previousRoute);
 }

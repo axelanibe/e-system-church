@@ -224,6 +224,8 @@ class _AudioFaux implements LecteurAudioBible {
   @override
   Future<void> arreter() async {
     arrete = true;
+    // TTS réel : l'arrêt peut déclencher le rappel de fin.
+    onFin?.call();
   }
 }
 
@@ -368,6 +370,17 @@ void main() {
       expect(find.text('Pause'), findsOneWidget);
       expect(find.text('Verset 1 sur 2'), findsOneWidget);
       expect(audio.textes.single, contains('fr-FR'));
+      // Pause immédiate, rappel de fin d'arrêt ignoré, reprise même verset.
+      await tester.tap(find.byKey(const Key('bouton-audio-bible')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Reprendre'), findsOneWidget);
+      expect(find.text('Verset 1 sur 2'), findsOneWidget);
+      expect(audio.textes, hasLength(1));
+      await tester.tap(find.byKey(const Key('bouton-audio-bible')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pause'), findsOneWidget);
+      expect(audio.textes, hasLength(2));
+      expect(audio.textes[1], audio.textes[0]);
       audio.onFin?.call();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Verset 2 sur 2'), findsOneWidget);

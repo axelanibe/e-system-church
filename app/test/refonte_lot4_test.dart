@@ -948,6 +948,21 @@ void main() {
     }
     expect(find.text('Modèle de rapport'), findsOneWidget);
     expect(find.textContaining('Exercice'), findsWidgets);
+    // Année cliquable, sélection immédiate, mois combiné.
+    final anneePassee = '${DateTime.now().year - 1}';
+    await tester.ensureVisible(find.text(anneePassee).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(anneePassee).first);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsWidgets);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.textContaining('Exercice $anneePassee'), findsWidgets);
+    await tester.ensureVisible(find.text('Jan').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Jan').first);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cadre de l’export'), findsNothing);
     for (
       var i = 0;

@@ -63,6 +63,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   int _totalVersetsLus = 0;
   List<VersetBible> _versetsAudio = const [];
   int _indexAudio = 0;
+  int _generationAudio = 0;
   String _version = 'lsg1910';
   String _rechercheTexte = '';
   LivreBible? _livreChoisi;
@@ -322,12 +323,14 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     int depuis = 0,
   }) async {
     if (_lectureAudio) {
-      await _lecteurAudio.arreter();
-      if (!mounted) return;
+      // État immédiat et génération invalidée avant arrêt TTS.
+      // Le rappel de fin de l'arrêt ne relance jamais le verset suivant.
+      _generationAudio++;
       setState(() {
         _lectureAudio = false;
         _pauseAudio = true;
       });
+      await _lecteurAudio.arreter();
       return;
     }
     if (_pauseAudio && _versetsAudio.isNotEmpty) {
@@ -351,14 +354,16 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   Future<void> _arreterAudio() async {
     if (!_lectureAudio && !_pauseAudio && _versetLu == null) return;
+    _generationAudio++;
+    if (mounted) {
+      setState(() {
+        _lectureAudio = false;
+        _pauseAudio = false;
+        _versetLu = null;
+        _indexAudio = 0;
+      });
+    }
     await _lecteurAudio.arreter();
-    if (!mounted) return;
-    setState(() {
-      _lectureAudio = false;
-      _pauseAudio = false;
-      _versetLu = null;
-      _indexAudio = 0;
-    });
   }
 
   void _lireVersetAudio() {
@@ -378,12 +383,15 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
       _versetSurligne = verset.numero;
     });
     _defilerVersVerset();
+    final generation = ++_generationAudio;
     _lecteurAudio.parler(
       verset.texte,
       vitesse: _vitesseAudio,
       langue: _version == 'kjv' ? 'en-US' : 'fr-FR',
       onFin: () {
-        if (!_lectureAudio || !mounted) return;
+        if (!_lectureAudio || !mounted || generation != _generationAudio) {
+          return;
+        }
         _indexAudio++;
         _lireVersetAudio();
       },

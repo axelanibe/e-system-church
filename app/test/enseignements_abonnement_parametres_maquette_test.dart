@@ -156,6 +156,9 @@ void main() {
     expect(find.text('Pack 5 Go'), findsOneWidget);
     expect(find.text('5000 FCFA'), findsOneWidget);
     expect(find.text('Choisir'), findsNWidgets(3));
+    expect(find.text('Espace partagé'), findsNWidgets(3));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -520));
+    await tester.pump(const Duration(milliseconds: 400));
     await expectLater(
       find.byType(AbonnementScreen),
       matchesGoldenFile('goldens/abonnement_packs_390.png'),
