@@ -1946,6 +1946,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                   );
                   final nomFichier =
                       '${normaliserRecherche(titre).replaceAll(RegExp(r'[^a-z0-9]+'), '-')}.pdf';
+                  final messager = ScaffoldMessenger.of(this.context);
                   try {
                     final chemin = await FilePicker.platform.saveFile(
                       dialogTitle: titre,
@@ -1955,7 +1956,6 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                       bytes: pdf,
                     );
                     if (context.mounted && chemin != null) {
-                      final messager = ScaffoldMessenger.of(this.context);
                       Navigator.pop(context);
                       messager.showSnackBar(
                         const SnackBar(
