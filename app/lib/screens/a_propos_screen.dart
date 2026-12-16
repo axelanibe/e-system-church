@@ -6,12 +6,9 @@ import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
-/// À propos : ce qu'est e-System Church, son objectif, son utilité,
-/// son créateur et son contact. Textes repris mot pour mot de la
-/// projection validée par Axel le 12 novembre 2026. Aucun numéro de
-/// version inventé, et aucun numéro de téléphone : la maquette
-/// (écran 18) dit « Contact à ajouter une fois un numéro public
-/// confirmé ».
+/// À propos : présentation de la plateforme, de ses espaces,
+/// de son fondateur et des informations de version.
+/// La structure visuelle de l'écran est conservée.
 class AProposScreen extends StatelessWidget {
   const AProposScreen({super.key, this.fidele = false});
 
@@ -72,9 +69,7 @@ class AProposScreen extends StatelessWidget {
                 ),
                 if (!fidele) ...[
                 const SectionTitle(title: 'C’est quoi'),
-                // Maquette, écran 18 : les deux paragraphes (c'est
-                // quoi, puis l'objectif) dans une seule carte, sans
-                // section « Son objectif » séparée.
+                // Les deux paragraphes restent réunis dans la même carte.
                 const Card(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -82,12 +77,12 @@ class AProposScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'e-System Church est une seule plateforme qui centralise les églises dans le monde entier — l’église sans frontières. Plusieurs églises peuvent l’utiliser en simultané, où qu’elles se trouvent. Chaque membre est rattaché à une seule église, sans mélange entre les églises.',
+                          'e-System Church est une plateforme de gestion destinée aux églises. Chaque communauté dispose de son propre espace et peut utiliser la plateforme en même temps que d’autres églises. Chaque fidèle reste rattaché à son église, sans confusion entre les différentes communautés.',
                           style: TextStyle(fontSize: 12.5),
                         ),
                         SizedBox(height: 12),
                         Text(
-                          'Aider chaque église à gérer ses membres, ses cultes, ses finances, ses campagnes et ses attestations, depuis une seule application. L’application fonctionne sur le web et sur téléphone, avec les mêmes données partout.',
+                          'Depuis une même application, chaque église peut suivre ses membres, ses cultes, ses finances, ses campagnes et ses attestations. La plateforme est accessible sur le web et sur téléphone, avec des données synchronisées.',
                           style: TextStyle(fontSize: 12.5),
                         ),
                       ],
@@ -101,34 +96,32 @@ class AProposScreen extends StatelessWidget {
                       _UtiliteLigne(
                         icone: Icons.public_outlined,
                         qui: 'Plateforme',
-                        quoi: 'Voir l’ensemble des églises.',
+                        quoi: 'Consulter l’ensemble des églises présentes sur la plateforme.',
                       ),
                       Divider(height: 1),
                       _UtiliteLigne(
                         icone: Icons.home_work_outlined,
                         qui: 'Église mère',
-                        quoi: 'Gérer son église et ses annexes.',
+                        quoi: 'Administrer son église et assurer le suivi de ses annexes.',
                       ),
                       Divider(height: 1),
                       _UtiliteLigne(
                         icone: Icons.apartment_outlined,
                         qui: 'Annexes',
-                        quoi: 'Gérer leur propre église.',
+                        quoi: 'Gérer leur espace et les activités de leur église locale.',
                       ),
                       Divider(height: 1),
                       _UtiliteLigne(
                         icone: Icons.person_outlined,
                         qui: 'Fidèle',
-                        quoi: 'Retrouver sa carte, sa Bible, ses cotisations, son journal et sa messagerie avec son église.',
+                        quoi: 'Consulter sa carte de membre, sa Bible, ses cotisations et son journal, et échanger avec son église.',
                       ),
                     ],
                   ),
                 ),
                 ],
                 const SectionTitle(title: 'Version'),
-                // Maquette, écran 18 : Version, Fondateur et contact
-                // dans la même carte, sans section « Son créateur »
-                // séparée.
+                // Version, fondateur et contact restent dans la même carte.
                 const Card(
                   child: Column(
                     children: [
