@@ -58,9 +58,12 @@ class _State extends State<CalendrierAnnuelScreen> {
   void _recharger() => setState(() => _future = _charger());
 
   Future<List<_Evenement>> _charger() async {
-    final api = context.read<AppState>().api;
-    final cultes = await api.getCultes();
-    final activites = await api.getActivites();
+    final state = context.read<AppState>();
+    final api = state.api;
+    final cultes =
+        state.isMembre ? await api.getMesCultes() : await api.getCultes();
+    final activites =
+        state.isMembre ? await api.getMesActivites() : await api.getActivites();
     final liste = <_Evenement>[
       for (final c in cultes)
         if (DateTime.tryParse(c.dateHeure) != null)
@@ -314,7 +317,25 @@ class _State extends State<CalendrierAnnuelScreen> {
                 else
                   ListeMaquette(
                     enfants: [
-                      for (var i = 0; i < visibles.length; i++)
+                      for (var i = 0; i < visibles.length; i++) ...[
+                        if (i == 0 ||
+                            visibles[i].date.month !=
+                                visibles[i - 1].date.month ||
+                            visibles[i].date.year !=
+                                visibles[i - 1].date.year)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                            child: Text(
+                              '${_moisNoms[visibles[i].date.month - 1]} '
+                              '${visibles[i].date.year}',
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: PaletteEsc.texte,
+                              ),
+                            ),
+                          ),
                         LigneMaquette(
                           debut: Container(
                             width: 40,
@@ -345,6 +366,7 @@ class _State extends State<CalendrierAnnuelScreen> {
                           separateur: i < visibles.length - 1,
                           onTap: () => _detail(visibles[i]),
                         ),
+                      ],
                     ],
                   ),
               ],

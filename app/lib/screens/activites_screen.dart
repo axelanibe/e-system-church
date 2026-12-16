@@ -498,7 +498,7 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
             }
             if (snapshot.hasError) {
               return AppError(
-                message: snapshot.error.toString(),
+                message: messageErreurSimple(snapshot.error!),
                 onRetry: _refresh,
               );
             }
@@ -787,9 +787,6 @@ class ActiviteDetailScreen extends StatelessWidget {
                     : null,
           ),
           const SizedBox(height: 16),
-          if (activite.description != null && activite.description!.isNotEmpty)
-            Text(activite.description!, style: const TextStyle(fontSize: 15)),
-          const SizedBox(height: 12),
           Text(
             [
               formatDateTimeSansDecalage(activite.date),

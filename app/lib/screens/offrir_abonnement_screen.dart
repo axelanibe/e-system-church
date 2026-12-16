@@ -28,7 +28,6 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   late Future<Map<String, dynamic>> _future;
   int _duree = 1;
   TauxChange? _tauxFige;
-  bool _tauxCharge = false;
   bool _envoi = false;
   Map<String, dynamic>? _recu;
 
@@ -43,7 +42,6 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
         deviseStockee: data['devise'] as String?,
       );
       if (estFcfa(devise)) {
-        _tauxCharge = true;
       } else {
         TauxChangeService()
             .tauxDuJour(
@@ -60,8 +58,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
               if (mounted) {
                 setState(() {
                   _tauxFige = taux;
-                  _tauxCharge = true;
-                });
+                          });
               }
             });
       }
@@ -149,17 +146,6 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                   color: PaletteEsc.texte,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                data['date_expiration_mere'] == null
-                    ? 'Expiration mère à compléter.'
-                    : 'Expiration mère : ${data['date_expiration_mere']}.',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
               const SizedBox(height: 16),
               for (final duree in const [1, 3, 10])
                 Padding(
@@ -208,15 +194,14 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                                       color: PaletteEsc.bleu,
                                     ),
                                   ),
-                                  if (!estFcfa(devise))
-                                    Text(
-                                      formatFcfa(tarifsAbonnement[duree]!),
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 12,
-                                        color: PaletteEsc.texteSecondaire,
-                                      ),
+                                  Text(
+                                    '${formatFcfa((tarifsAbonnement[duree]! / (duree * 12)).round())}/mois',
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      color: PaletteEsc.texteSecondaire,
                                     ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -227,13 +212,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                   ),
                 ),
               Text(
-                estFcfa(devise)
-                    ? 'Devise verrouillée au pays d’inscription : FCFA.'
-                    : !_tauxCharge
-                    ? 'Devise verrouillée au pays d’inscription : $devise. Taux du jour en cours.'
-                    : _tauxFige == null
-                    ? 'Devise verrouillée au pays d’inscription : $devise. Taux du jour indisponible, aucun taux inventé.'
-                    : 'Devise verrouillée au pays d’inscription : $devise. Taux figé, source ${_tauxFige!.source}, ${_tauxFige!.dateTaux}.',
+                'Monnaie, $devise',
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
@@ -253,7 +232,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                     ),
                   ),
                   child: Text(
-                    _envoi ? 'Création…' : 'Créer le reçu donateur',
+                    _envoi ? 'Paiement…' : 'Payer',
                     style: const TextStyle(fontSize: 16),
                   ),
                 )
@@ -285,9 +264,6 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                       const Text(
                         'Statut : en attente de paiement vérifié.',
                       ),
-                      const Text(
-                        'Activation et prolongation après paiement vérifié seulement.',
-                      ),
                     ],
                   ),
                 ),
@@ -296,7 +272,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
               const CartesPaiementSection(),
               const SizedBox(height: 12),
               const Text(
-                'PayPal Côte d’Ivoire en envoi seulement. Un compte ivoirien peut payer, pas recevoir. Le montant réellement reçu en CAD sera stocké à la confirmation.',
+                'PayPal, envoi seulement.',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,

@@ -40,10 +40,13 @@ class CarteMembreVisuelle extends StatelessWidget {
   final String? statutCotisation;
 
   /// Ligne statut vivante du membre, page Carte fidèle seulement.
-  /// Sa présence choisit le recto paysage bleu profond point 86.
   /// Jamais à l'impression ni sur la fiche par défaut.
   final String? ligneStatut;
 
+  /// Recto fidèle paysage bleu profond, maquette point 86.
+  /// Sans ce drapeau, une ligne statut non vide choisit le
+  /// recto paysage vivant, même bleu profond.
+  final bool fidele;
   const CarteMembreVisuelle({
     super.key,
     required this.member,
@@ -53,6 +56,7 @@ class CarteMembreVisuelle extends StatelessWidget {
     this.vertical = false,
     this.statutCotisation,
     this.ligneStatut,
+    this.fidele = false,
   });
 
   /// Deux initiales (prénom + nom), comme le héros et la maquette.
@@ -70,8 +74,20 @@ class CarteMembreVisuelle extends StatelessWidget {
     // Le membre appartient à une annexe quand son église a une mère :
     // la ligne « Annexe » s'affiche alors, sans migration.
     final estAnnexe = eglise?.parentChurchId != null;
+    if (fidele) {
+      // Même recto bleu profond point 86, deux clés gardées :
+      // carte-recto-fidele dedans, bleu profond dehors.
+      return KeyedSubtree(
+        key: const Key('carte-recto-bleu-profond'),
+        child: _rectoFidele(
+          context,
+          nomEglise,
+          eglise?.commune ?? eglise?.city,
+        ),
+      );
+    }
     if (vertical) {
-      return _passVertical(context, nomEglise, eglise?.code);
+      return _passVertical(context, nomEglise, eglise?.codeFidele);
     }
     if ((ligneStatut ?? '').isNotEmpty) {
       return _rectoPaysageVivant(context, nomEglise, estAnnexe);
@@ -185,7 +201,22 @@ class CarteMembreVisuelle extends StatelessWidget {
                     ),
                   if (estAnnexe)
                     Text(
-                      'Annexe : $nomEglise · ${eglise!.code}',
+                      'Annexe : $nomEglise',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: PaletteEsc.texteSecondaire,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  Text(
+                    'Fonction : ${member.fonctionAffichee}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: PaletteEsc.texteSecondaire,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  if (statutCotisation != null)
+                    Text(
+                      'Cotisation : $statutCotisation',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: PaletteEsc.texteSecondaire,
                         fontSize: 12.5,
@@ -263,7 +294,7 @@ class CarteMembreVisuelle extends StatelessWidget {
                                 ),
                               ),
                               TextSpan(
-                                text: qrData,
+                                text: member.matricule,
                                 style: AppTheme.styleCode.copyWith(
                                   color: PaletteEsc.texte,
                                   fontWeight: FontWeight.bold,
@@ -508,6 +539,220 @@ class CarteMembreVisuelle extends StatelessWidget {
   /// Recto fidèle, maquette. Bleu profond plein, logo et nom de
   /// l'église, photo, nom une ligne, matricule, lignes réelles,
   /// QR noir sur tuile blanche, code de vérification en blanc.
+  Widget _rectoFidele(
+    BuildContext context,
+    String? nomEglise,
+    String? commune,
+  ) {
+    final enRetard = (statutCotisation ?? '').toLowerCase().contains('retard');
+    Widget pastille(String texte, Color point) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: PaletteEsc.blanc.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: point, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              texte,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.blanc,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('carte-recto-fidele'),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [bleuProfond, bleuProfondClair],
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nomEglise ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                    if ((commune ?? '').isNotEmpty)
+                      Text(
+                        commune!,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          color: PaletteEsc.blanc.withValues(alpha: 0.85),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Text(
+                'Carte de membre',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.blanc,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color:
+                        enRetard
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF22C55E),
+                    width: 3,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 34,
+                  backgroundColor: PaletteEsc.blanc.withValues(alpha: 0.2),
+                  backgroundImage:
+                      member.photoUrl != null
+                          ? NetworkImage(member.photoUrl!)
+                          : null,
+                  child:
+                      member.photoUrl == null
+                          ? Text(
+                            _initiales(member.fullName),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: PaletteEsc.blanc,
+                            ),
+                          )
+                          : null,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.fullName,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                    Text(
+                      member.fonctionAffichee,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        color: PaletteEsc.blanc.withValues(alpha: 0.9),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Matricule',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        color: PaletteEsc.blanc.withValues(alpha: 0.75),
+                      ),
+                    ),
+                    Text(
+                      member.matricule,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: QrImageView(
+                  data: qrData,
+                  version: QrVersions.auto,
+                  size: 92,
+                  backgroundColor: PaletteEsc.blanc,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: PaletteEsc.texte,
+                  ),
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (statutCotisation != null)
+                pastille(
+                  enRetard ? 'Cotisation en retard' : 'Cotisation à jour',
+                  enRetard ? const Color(0xFFF59E0B) : const Color(0xFF22C55E),
+                ),
+              if ((ligneStatut ?? '').isNotEmpty)
+                pastille(ligneStatut!, PaletteEsc.blanc),
+              pastille('Valide hors ligne', PaletteEsc.blanc),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _passVertical(
     BuildContext context,
     String? nomEglise,
@@ -654,8 +899,10 @@ class CarteMembreVisuelle extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (church != null && church.code.isNotEmpty)
+              _lignePass(context, 'Code église', church.code),
             if (codeEglise != null && codeEglise.isNotEmpty)
-              _lignePass(context, 'Code église', codeEglise),
+              _lignePass(context, 'Code fidèle', codeEglise),
             _lignePass(context, 'Fonction', member.fonctionAffichee),
             if ((ligneStatut ?? '').isNotEmpty)
               _lignePass(context, 'Statut', ligneStatut!),
@@ -691,7 +938,7 @@ class CarteMembreVisuelle extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Code de vérification\n$qrData',
+              'Matricule\n${member.matricule}',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontFamily: 'Inter',
@@ -762,8 +1009,8 @@ class CarteMembreVerso extends StatelessWidget {
         ('Téléphone', eglise!.phone!.trim()),
       if ((eglise?.email ?? '').trim().isNotEmpty)
         ('Courriel', eglise!.email!.trim()),
-      if ((eglise?.code ?? '').trim().isNotEmpty)
-        ('Code église', eglise!.code.trim()),
+      if ((eglise?.codeFidele ?? '').trim().isNotEmpty)
+        ('Code fidèle', eglise!.codeFidele!.trim()),
       ('Matricule', member.matricule),
     ];
     return Container(

@@ -326,11 +326,13 @@ class BoutonEnregistrerPetit extends StatelessWidget {
 class BoutonPrincipalBas extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
+  final bool danger;
 
   const BoutonPrincipalBas({
     super.key,
     required this.label,
     required this.onPressed,
+    this.danger = false,
   });
 
   @override
@@ -342,7 +344,17 @@ class BoutonPrincipalBas extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           height: 52,
-          child: FilledButton(onPressed: onPressed, child: Text(label)),
+          child: FilledButton(
+            onPressed: onPressed,
+            style:
+                danger
+                    ? FilledButton.styleFrom(
+                      backgroundColor: PaletteEsc.rouge,
+                      foregroundColor: PaletteEsc.blanc,
+                    )
+                    : null,
+            child: Text(label),
+          ),
         ),
       ),
     );

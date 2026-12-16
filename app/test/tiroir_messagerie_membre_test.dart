@@ -146,12 +146,18 @@ void main() {
       }
       await tester.ensureVisible(find.text('Paramètres', skipOffstage: false));
       await tester.pumpAndSettle();
-      for (final entree in ['Assistant', 'Paramètres']) {
+      for (final entree in [
+        'Calendrier',
+        'Assistant',
+        'Paramètres',
+        'Offrir l’abonnement',
+        'Prière',
+      ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
+      // Se déconnecter vit en Paramètres, jamais doublé au Menu.
+      // Chaîne de prière et Mes cotisations vivent ailleurs.
       expect(find.text('Se déconnecter'), findsNothing);
-      // Prière seule au Menu, chaîne et cotisations ailleurs.
-      expect(find.text('Prière'), findsOneWidget);
       expect(find.text('Chaîne de prière'), findsNothing);
       expect(find.text('Mes cotisations'), findsNothing);
       for (final absent in [
@@ -237,8 +243,8 @@ void main() {
       expect(find.textContaining('Temple EXEMPLE'), findsOneWidget);
       await tester.tap(find.text('Comment avoir ma carte de membre ?'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('s’affiche librement'), findsOneWidget);
-      expect(find.textContaining('sans paiement'), findsOneWidget);
+      expect(find.textContaining('onglet Membre'), findsOneWidget);
+      expect(find.textContaining('onglet Membre'), findsWidgets);
       final champ = find.byWidgetPredicate(
         (w) =>
             w is TextField && w.decoration?.hintText == 'Écrire une question…',

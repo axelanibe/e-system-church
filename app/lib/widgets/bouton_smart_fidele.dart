@@ -22,6 +22,8 @@ class BoutonSmartFidele extends StatelessWidget {
   final int? chiffre;
   final bool pleinLargeur;
 
+  /// Rangée de 4 boutons (carte) : libellé et marges réduits.
+  final bool compact;
   const BoutonSmartFidele({
     super.key,
     required this.label,
@@ -31,6 +33,7 @@ class BoutonSmartFidele extends StatelessWidget {
     this.chargement = false,
     this.chiffre,
     this.pleinLargeur = true,
+    this.compact = false,
   });
 
   @override
@@ -55,8 +58,8 @@ class BoutonSmartFidele extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2.4, color: texte),
           )
         else if (icone != null)
-          IconeLucide(nom: icone!, taille: 20, couleur: texte),
-        if (chargement || icone != null) const SizedBox(width: 8),
+          IconeLucide(nom: icone!, taille: compact ? 15 : 20, couleur: texte),
+        if (chargement || icone != null) SizedBox(width: compact ? 4 : 8),
         Flexible(
           child: Text(
             label,
@@ -64,7 +67,7 @@ class BoutonSmartFidele extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 15,
+              fontSize: compact ? 11 : 15,
               fontWeight: FontWeight.w700,
               color: texte,
             ),
@@ -79,7 +82,7 @@ class BoutonSmartFidele extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
-              '$chiffre',
+              chiffre! > 99 ? '99+' : '$chiffre',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
@@ -100,7 +103,7 @@ class BoutonSmartFidele extends StatelessWidget {
         disabledBackgroundColor: fond.withValues(alpha: 0.45),
         disabledForegroundColor: texte,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 16),
       ),
       child: contenu,
     );

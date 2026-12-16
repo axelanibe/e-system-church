@@ -43,9 +43,10 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
     // Nom du pasteur : présentation publique de mon église
     // (pasteur_principal). Sans église, le libellé seul s'affiche.
     final code = context.read<AppState>().church?.code;
-    _presentationFuture = code == null
-        ? null
-        : context.read<AppState>().api.getPresentation(code);
+    _presentationFuture =
+        code == null
+            ? null
+            : context.read<AppState>().api.getPresentation(code);
   }
 
   @override
@@ -170,32 +171,37 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                     selectedColor: PaletteEsc.boutonSecondaire,
                     backgroundColor: PaletteEsc.surface,
                     side: BorderSide.none,
-                    onSelected: (_) => setState(() {
-                      _periodeChoisie = p;
-                      _creneauChoisi = null;
-                    }),
+                    onSelected:
+                        (_) => setState(() {
+                          _periodeChoisie = p;
+                          _creneauChoisi = null;
+                        }),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final libelle in libelles)
-                  ChoiceChip(
-                    label: Text(libelle),
-                    selected: _creneauChoisi == libelle,
-                    selectedColor: PaletteEsc.boutonSecondaire,
-                    backgroundColor: PaletteEsc.surface,
-                    side: BorderSide.none,
-                    onSelected: (_) => setState(() {
-                      _creneauChoisi = _creneauChoisi == libelle
-                          ? null
-                          : libelle;
-                    }),
-                  ),
-              ],
-            ),
+            if (libelles.any((l) => l != periodes[periode])) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final libelle in libelles.where(
+                    (l) => l != periodes[periode],
+                  ))
+                    ChoiceChip(
+                      label: Text(libelle),
+                      selected: _creneauChoisi == libelle,
+                      selectedColor: PaletteEsc.boutonSecondaire,
+                      backgroundColor: PaletteEsc.surface,
+                      side: BorderSide.none,
+                      onSelected:
+                          (_) => setState(() {
+                            _creneauChoisi =
+                                _creneauChoisi == libelle ? null : libelle;
+                          }),
+                    ),
+                ],
+              ),
+            ],
           ],
         );
       },
@@ -218,23 +224,22 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
         }
         if (snapshot.hasError) {
           return const EtatVideEsc(
-            message: 'Illisible',
+            message: 'Rendez-vous illisibles. Réessayez.',
           );
         }
         final rendezVous = snapshot.data ?? const <RendezVous>[];
         if (rendezVous.isEmpty) {
-          return const EtatVideEsc(
-            message: 'Aucun rendez-vous',
-          );
+          return const EtatVideEsc(message: 'Aucun rendez-vous');
         }
         return Column(
           children: [
             for (var i = 0; i < rendezVous.length; i++)
               LignePlateEsc(
                 icone: 'calendar-check',
-                titre: rendezVous[i].motif.isEmpty
-                    ? 'Rendez-vous'
-                    : rendezVous[i].motif,
+                titre:
+                    rendezVous[i].motif.isEmpty
+                        ? 'Rendez-vous'
+                        : rendezVous[i].motif,
                 sousTitre: [
                   formatDateSeule(rendezVous[i].date),
                   if ((rendezVous[i].creneau ?? '').isNotEmpty)
@@ -252,7 +257,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Prendre rendez-vous')),
+      appBar: const AppBarMaquette(title: Text('Rendez-vous')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
         child: Column(
@@ -261,7 +266,7 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
             const TitreListeEsc(titre: 'Mes rendez-vous'),
             const SizedBox(height: 8),
             _mesRendezVous(),
-            const TitreSectionEsc(titre: 'Nouvelle demande'),
+            const TitreSectionEsc(titre: 'Nouveau rendez-vous'),
             if (_envoye) ...[
               const SizedBox(height: 16),
               BlocGrisEsc(
@@ -297,7 +302,6 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
                 ),
               ),
             ],
-            const TitreSectionEsc(titre: 'Votre pasteur'),
             FutureBuilder<ProfilEglise>(
               future: _presentationFuture,
               builder: (context, snapshot) {
@@ -350,12 +354,13 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _envoye
-          ? null
-          : BoutonPrincipalBas(
-              label: _envoi ? 'Envoi…' : 'Demander ce rendez-vous',
-              onPressed: _envoi ? null : _demander,
-            ),
+      bottomNavigationBar:
+          _envoye
+              ? null
+              : BoutonPrincipalBas(
+                label: _envoi ? 'Envoi…' : 'Envoyer la demande',
+                onPressed: _envoi ? null : _demander,
+              ),
     );
   }
 }

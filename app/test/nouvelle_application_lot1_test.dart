@@ -310,7 +310,7 @@ void main() {
       hauteur: 2000,
     );
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+    expect(find.text('Prochain culte'), findsOneWidget);
     expect(find.text('Verset du jour'), findsOneWidget);
     expect(find.text('Cotisation'), findsOneWidget);
     expect(find.text('Rendez-vous'), findsOneWidget);

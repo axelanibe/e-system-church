@@ -8,7 +8,8 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import 'liste_notifications_screen.dart';
 import 'cotisations_screen.dart';
-import 'finances_screen.dart';
+import 'chaine_priere_screen.dart';
+import 'camps_fidele_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Assistant ESC, règles locales honnêtes, lot 5. Assistant automatisé : réponses prédéfinies,
@@ -61,23 +62,21 @@ String reponseAssistant(String question, {Culte? prochainCulte}) {
     return 'Prochain culte : ${culte.titre}, $quand, $lieu.';
   }
   if (normalisee.contains('carte')) {
-    return 'Votre carte de membre s’affiche librement, sans paiement, '
-        'dans l’onglet Carte.';
+    return 'Votre carte est dans l’onglet Membre.';
   }
   if (normalisee.contains('camp')) {
-    return 'Pour le moment, aucun camp n’est affiché dans Mes camps.';
+    return 'Vos camps sont dans Mes camps.';
   }
   if (normalisee.contains('notification')) {
     return 'Vos notifications sont regroupées derrière la cloche '
         'en en-tête, avec leur compteur réel.';
   }
   if (normalisee.contains('cotisation')) {
-    return 'Retrouvez vos cotisations dans Mes cotisations.';
+    return 'Votre cotisation est dans Cotisation, sur l’accueil.';
   }
   if (normalisee.contains('prière') || normalisee.contains('priere')) {
-    return 'Votre sujet de prière privé se dépose depuis l’accueil, '
-        'dans « Sujet de prière privé ». Il reste confidentiel : '
-        'seuls les responsables de prière le lisent.';
+    return 'Votre sujet de prière se dépose dans Prière, '
+        '« Sujet de prière ».';
   }
   return 'Je ne sais pas répondre, écrivez à votre église dans '
       'Clavardage.';
@@ -105,8 +104,7 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
   final List<_MessageAssistant> _messages = [
     const _MessageAssistant(
       texte:
-          'Bonjour, je suis l’assistant ESC. '
-          'Posez-moi une question, ou choisissez un sujet ci-dessous.',
+          'Bonjour.',
       deMoi: false,
     ),
   ];
@@ -170,29 +168,25 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
     if (membre) ...[
       const _QuestionReponse(
         question: 'Comment avoir ma carte de membre ?',
-        reponse:
-            'Votre carte de membre s’affiche librement, sans '
-            'paiement, dans l’onglet Carte.',
+        reponse: 'Votre carte est dans l’onglet Membre.',
       ),
-      const _QuestionReponse(
+      _QuestionReponse(
         question: 'Y a-t-il un camp à venir ?',
-        reponse:
-            'Pour le moment, aucun camp n’est affiché dans '
-            'Mes camps.',
+        reponse: 'Vos camps sont dans Mes camps.',
+        ouvrir: () => const CampsFideleScreen(),
+        ouvrirLabel: 'Mes camps',
       ),
       _QuestionReponse(
         question: 'Où sont mes cotisations ?',
         reponse: reponseAssistant('cotisations'),
         ouvrir: () => const CotisationsScreen(),
-        ouvrirLabel: 'Voir mes cotisations',
+        ouvrirLabel: 'Cotisation',
       ),
-      const _QuestionReponse(
+      _QuestionReponse(
         question: 'Comment déposer un sujet de prière privé ?',
-        reponse:
-            'Votre sujet de prière privé se dépose depuis '
-            'l’accueil, dans « Sujet de prière privé ». Il reste '
-            'confidentiel : seuls les responsables de prière le '
-            'lisent.',
+        reponse: 'Votre sujet de prière se dépose dans Prière.',
+        ouvrir: () => const ChainePriereScreen(),
+        ouvrirLabel: 'Prière',
       ),
     ] else ...[
       _QuestionReponse(
@@ -203,18 +197,8 @@ class _AssistantFideleScreenState extends State<AssistantFideleScreen> {
         ouvrir: () => const ListeNotificationsScreen(),
         ouvrirLabel: 'Voir mes notifications',
       ),
-      const _QuestionReponse(
-        question: 'Où sont les finances ?',
-        reponse:
-            'Les finances sont dans l’onglet Finances, en cinq '
-            'sections.',
-        ouvrir: _ouvrirFinances,
-        ouvrirLabel: 'Voir les finances',
-      ),
     ],
   ];
-
-  static Widget _ouvrirFinances() => const FinancesScreen(afficheRetour: true);
 
   void _poser(String question) {
     final texte = question.trim();

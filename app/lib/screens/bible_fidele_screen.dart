@@ -68,6 +68,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
   int _chapitreChoisi = 1;
   bool _modeRecherche = false;
   String? _outilActif;
+  double _vitesseAudio = 1;
   List<VersetBible> _versetsChapitre = const [];
 
   /// Tiroir Outils d'étude (Concordance Strong, Dictionnaire) : il
@@ -408,6 +409,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     _defilerVersVerset();
     _lecteurAudio.parler(
       verset.texte,
+      vitesse: _vitesseAudio,
       langue: _version == 'kjv' ? 'en-US' : 'fr-FR',
       onFin: () {
         if (!_lectureAudio || !mounted) return;
@@ -898,11 +900,12 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     final total = actif ? _totalVersetsLus : _versetsChapitre.length;
     final courant = _versetLu ?? 0;
     final progression = total <= 0 ? 0.0 : (courant / total).clamp(0.0, 1.0);
-    final libelle = _lectureAudio
-        ? 'Pause'
-        : _pauseAudio
-        ? 'Reprendre'
-        : 'Écouter';
+    final libelle =
+        _lectureAudio
+            ? 'Pause'
+            : _pauseAudio
+            ? 'Reprendre'
+            : 'Écouter';
     return Container(
       key: const Key('audio-flottant-bible'),
       margin: const EdgeInsets.symmetric(horizontal: 14),
@@ -1078,7 +1081,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   /// Bible, maquette exacte. Livre à gauche, Chapitre à droite,
   /// proportions 1,35 contre 1. Recherche en icône seule près des
-  /// sélecteurs. Barre icônes seules, Favoris, Plan, Strong,
+  /// sélecteurs. Barre icônes seules, Audio, Favoris, Plan, Strong,
   /// Dictionnaire, École, Quiz, Notes.
   /// Audio en pilule flottante smart unique, hors grille.
   /// libellés entiers jamais tronqués. Aucun titre,
@@ -1092,9 +1095,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return EmptyState(
-            icone: const IconeLucide(nom: 'book-open', taille: 26),
-            message: 'Impossible de charger la Bible : ${snapshot.error}',
+          return const EmptyState(
+            icone: IconeLucide(nom: 'book-open', taille: 26),
+            message: 'Impossible de charger la Bible. Réessayez.',
           );
         }
         final livres = snapshot.data ?? const <LivreBible>[];
@@ -1130,30 +1133,36 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
                 Semantics(
                   button: true,
                   label: 'Recherche',
-                  child: InkWell(
-                    key: const Key('outil-bible-recherche'),
-                    onTap: () => setState(
-                      () => _outilActif = _outilActif == 'recherche'
-                          ? null
-                          : 'recherche',
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 52,
-                      constraints: const BoxConstraints(minHeight: 52),
-                      decoration: BoxDecoration(
-                        color: _outilActif == 'recherche'
+                  child: Material(
+                    color:
+                        _outilActif == 'recherche'
                             ? PaletteEsc.bleu
                             : PaletteEsc.surface,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: IconeLucide(
-                          nom: 'search',
-                          taille: 22,
-                          couleur: _outilActif == 'recherche'
-                              ? PaletteEsc.blanc
-                              : PaletteEsc.bleu,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const Key('outil-bible-recherche'),
+                      customBorder: const CircleBorder(),
+                      onTap:
+                          () => setState(
+                            () =>
+                                _outilActif =
+                                    _outilActif == 'recherche'
+                                        ? null
+                                        : 'recherche',
+                          ),
+                      child: SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: Center(
+                          child: IconeLucide(
+                            nom: 'search',
+                            taille: 22,
+                            couleur:
+                                _outilActif == 'recherche'
+                                    ? PaletteEsc.blanc
+                                    : PaletteEsc.bleu,
+                          ),
                         ),
                       ),
                     ),
@@ -1197,7 +1206,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
             onTap: onTap,
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1228,13 +1237,20 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
     void basculer(String cle) =>
         setState(() => _outilActif = _outilActif == cle ? null : cle);
 
-    // Union main et PR218, sans doublon. Recherche en icône seule
-    // près des sélecteurs, audio en pilule flottante unique.
-    // Barre icônes seules, aucune écriture.
+    // Union PR221 et PR218, sans doublon. Recherche en icône seule
+    // près des sélecteurs, audio en pilule flottante smart.
+    // Barre une rangée, 8 icônes seules, aucune écriture.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Row(
         children: [
+          outil(
+            'audio',
+            'headphones',
+            'Audio',
+            () => basculer('audio'),
+            actif: _outilActif == 'audio',
+          ),
           outil(
             'favoris',
             'star',
@@ -1263,7 +1279,7 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           ),
           outil(
             'quiz',
-            'sparkles',
+            'message-circle-question',
             'Quiz',
             () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -1288,6 +1304,45 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
 
   Widget _panneauOutil() {
     final Widget contenu = switch (_outilActif) {
+      'audio' => Row(
+        children: [
+          for (final v in const [0.75, 1.0, 1.25, 1.5]) ...[
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: 'Vitesse $v',
+                child: InkWell(
+                  onTap: () => setState(() => _vitesseAudio = v),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color:
+                          _vitesseAudio == v
+                              ? PaletteEsc.bleu
+                              : PaletteEsc.surface,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${v.toString().replaceAll('.', ',').replaceAll(',0', '')}×',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w700,
+                        color:
+                            _vitesseAudio == v
+                                ? PaletteEsc.blanc
+                                : PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (v != 1.5) const SizedBox(width: 8),
+          ],
+        ],
+      ),
       'recherche' => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1523,9 +1578,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return EmptyState(
-            icone: const IconeLucide(nom: 'search', taille: 26),
-            message: 'Recherche impossible : ${snapshot.error}',
+          return const EmptyState(
+            icone: IconeLucide(nom: 'search', taille: 26),
+            message: 'Recherche impossible. Réessayez.',
           );
         }
         final resultats = snapshot.data ?? [];
@@ -1585,9 +1640,9 @@ class _BibleFideleScreenState extends State<BibleFideleScreen>
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return EmptyState(
-            icone: const IconeLucide(nom: 'book-open', taille: 26),
-            message: 'Impossible de charger ce chapitre : ${snapshot.error}',
+          return const EmptyState(
+            icone: IconeLucide(nom: 'book-open', taille: 26),
+            message: 'Impossible de charger ce chapitre. Réessayez.',
           );
         }
         final chapitre = snapshot.data;

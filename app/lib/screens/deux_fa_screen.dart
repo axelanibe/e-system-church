@@ -191,7 +191,7 @@ class _DeuxFaScreenState extends State<DeuxFaScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Réservée aux rôles Pasteur, Trésorier et Admin.',
+                          'Désactivée.',
                         ),
                       ],
                     ),

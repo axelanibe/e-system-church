@@ -201,7 +201,7 @@ void main() {
 
     expect(find.textContaining('Bonjour'), findsOneWidget);
     expect(find.text('Tu es un don de Dieu'), findsOneWidget);
-    expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+    expect(find.text('Prochain culte'), findsOneWidget);
     expect(find.text('Verset du jour'), findsOneWidget);
     for (final action in ['Cotisation']) {
       await tester.scrollUntilVisible(

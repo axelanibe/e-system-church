@@ -561,7 +561,7 @@ class _MessagerieConversationScreenState
                       ? const EmptyState(
                         icon: Icons.chat_bubble_outline,
                         message:
-                            'Aucun message pour l’instant.\nÉcrivez le premier.',
+                            'Aucun message',
                       )
                       : ListView.builder(
                         controller: _defilementController,
@@ -652,7 +652,7 @@ class _MessagerieConversationScreenState
                 color: PaletteEsc.blanc,
                 padding: const EdgeInsets.all(12),
                 child: const Text(
-                  'Les réponses sont désactivées sur ce canal.',
+                  'Réponses désactivées',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
@@ -678,7 +678,7 @@ class _MessagerieConversationScreenState
                           child: TextField(
                             controller: _saisieController,
                             decoration: InputDecoration(
-                              hintText: 'Écrire un message',
+                              hintText: 'Message',
                               filled: true,
                               fillColor: Colors.transparent,
                               border: OutlineInputBorder(

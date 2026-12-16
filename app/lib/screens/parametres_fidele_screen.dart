@@ -79,11 +79,12 @@ class ParametresFideleScreen extends StatelessWidget {
                 icone: 'info',
                 titre: 'À propos',
                 valeur: AppConfig.appVersion,
-                onTap: () => _ouvrir(context, const AProposScreen()),
+                onTap: () => _ouvrir(context, const AProposScreen(fidele: true)),
               ),
               LigneMaquette(
                 icone: 'languages',
                 titre: 'Langue',
+                valeur: 'Français',
                 onTap: () => _ouvrir(context, const LangueDonneesScreen()),
               ),
               LigneMaquette(

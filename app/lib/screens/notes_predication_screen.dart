@@ -158,7 +158,7 @@ class _State extends State<NotesPredicationScreen> {
         categorie: 'predication',
       );
       if (!mounted) return;
-      showSuccess(context, 'Note enregistrée sur cet appareil.');
+      showSuccess(context, 'Enregistré sur le téléphone');
       await _charger();
     } finally {
       if (mounted) setState(() => _enCours = false);
@@ -181,7 +181,7 @@ class _State extends State<NotesPredicationScreen> {
     _focusNote.requestFocus();
     showSuccess(
       context,
-      'Dictée par le micro du clavier. Voix intégrée non branchée.',
+      'Dictée, micro du clavier.',
     );
   }
 
@@ -223,10 +223,10 @@ class _State extends State<NotesPredicationScreen> {
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
         appBar: const AppBarMaquette(
-          title: Text('Sermon vivant'),
+          title: Text('Notes'),
           bottom: TabBar(
             tabs: [
-              Tab(text: 'Prédication'),
+              Tab(text: 'Notes'),
               Tab(text: 'Journal'),
             ],
           ),
@@ -236,22 +236,30 @@ class _State extends State<NotesPredicationScreen> {
             ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
               children: [
+                const Row(
+                  children: [
+                    Icon(Icons.check_circle, size: 18, color: PaletteEsc.bleu),
+                    SizedBox(width: 6),
+                    Text('Enregistré sur le téléphone'),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _titre,
                   decoration: const InputDecoration(labelText: 'Thème'),
                 ),
                 const SizedBox(height: 12),
                 _champ('Versets', _versets, lignes: 2),
-                _champ('Note', _texte, lignes: 6, focus: _focusNote),
+                _champ('Sermon vivant', _texte, lignes: 7, focus: _focusNote),
                 _champ('Décisions', _decisions),
                 _champ('Prières', _prieres),
-                _champ('Actions', _actions),
+                _champ('Actions de la semaine', _actions),
                 Row(
                   children: [
                     Expanded(
                       child: BoutonSmartFidele(
                         icone: 'mic',
-                        label: 'Dicter',
+                        label: 'Dictée',
                         style: BoutonSmartStyle.secondaire,
                         onPressed: _dictee,
                       ),
@@ -260,7 +268,7 @@ class _State extends State<NotesPredicationScreen> {
                     Expanded(
                       child: BoutonSmartFidele(
                         icone: 'send',
-                        label: 'Partager',
+                        label: 'Cellule',
                         style: BoutonSmartStyle.secondaire,
                         onPressed: _partager,
                       ),
@@ -270,11 +278,11 @@ class _State extends State<NotesPredicationScreen> {
                 const SizedBox(height: 10),
                 BoutonSmartFidele(
                   icone: 'save',
-                  label: 'Enregistrer hors ligne',
+                  label: 'Enregistrer',
                   chargement: _enCours,
                   onPressed: _enCours ? null : _enregistrer,
                 ),
-                TitreSectionEsc(titre: 'Mes notes (${_notes.length})'),
+                TitreSectionEsc(titre: 'Notes (${_notes.length})'),
                 TextField(
                   controller: _recherche,
                   onChanged: (_) => setState(() {}),

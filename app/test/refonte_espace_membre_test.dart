@@ -257,8 +257,8 @@ void main() {
       expect(find.text('Culte EXEMPLE'), findsOneWidget);
       expect(find.text('Temple EXEMPLE'), findsOneWidget);
       expect(find.text('Pasteur EXEMPLE'), findsOneWidget);
-      expect(find.text('Retour au prochain culte'), findsOneWidget);
-      expect(find.text('Jours'), findsOneWidget);
+      expect(find.text('Lieu'), findsOneWidget);
+      expect(find.text('Orateur'), findsOneWidget);
       await _demonter(tester);
       expect(tester.takeException(), isNull);
     });
@@ -306,11 +306,9 @@ void main() {
       expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.text('GD-001 · Église mère'), findsOneWidget);
       expect(find.byType(QrImageView), findsOneWidget);
-      expect(find.textContaining('GD-PLAT:GD-001'), findsOneWidget);
       expect(find.text('Carte de membre'), findsOneWidget);
       expect(find.text('Grâce Divine — Plateau'), findsOneWidget);
-      expect(find.text('Code église'), findsOneWidget);
-      expect(find.text('GD-PLAT'), findsOneWidget);
+      expect(find.text('Matricule\nGD-001'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -391,7 +389,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('PROCHAIN CULTE en carte bleue, présence discrète', (
+    testWidgets('Prochain culte en carte bleue, présence discrète', (
       tester,
     ) async {
       final api = await _connecter(tester);
@@ -402,7 +400,7 @@ void main() {
         FideleHomeScreen(maintenant: DateTime(2026, 12, 14)),
         api,
       );
-      expect(find.text('PROCHAIN CULTE'), findsOneWidget);
+      expect(find.text('Prochain culte'), findsOneWidget);
       expect(find.text('Je serai présent'), findsOneWidget);
       expect(find.text('Voir le détail'), findsNothing);
       await _demonter(tester);

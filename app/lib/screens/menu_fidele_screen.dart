@@ -58,6 +58,7 @@ class _Porte {
 
 class _MenuFideleScreenState extends State<MenuFideleScreen> {
   late Future<FideleProfil> _profilFuture;
+  late Future<MaCarte?> _carteFuture;
   int _heuresLibres = 0;
 
   @override
@@ -65,6 +66,10 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     super.initState();
     final api = context.read<AppState>().api;
     _profilFuture = api.getMoi();
+    _carteFuture = api
+        .getMaCarte()
+        .then<MaCarte?>((carte) => carte)
+        .catchError((_) => null);
     api
         .getChainePriere()
         .then((jour) {
@@ -108,7 +113,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   }
 
   List<_Porte> get _portes => [
-    const _Porte('monEglise', 'church', 'Mon église', 'vie', MonEgliseScreen()),
+    const _Porte('monEglise', 'building-2', 'Mon église', 'vie', MonEgliseScreen()),
     const _Porte(
       'cellule',
       'users-round',
@@ -118,7 +123,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     ),
     _Porte(
       'priere',
-      'hand',
+      'flame',
       'Prière',
       'vie',
       const ChainePriereScreen(),
@@ -126,7 +131,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     ),
     const _Porte(
       'temoignages',
-      'star',
+      'message-square-heart',
       'Témoignages',
       'vie',
       TemoignagesScreen(),
@@ -351,8 +356,15 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                 .where((p) => p.groupe == groupe && !places.contains(p.id))
                 .toList();
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
+        return FutureBuilder<MaCarte?>(
+          future: _carteFuture,
+          builder: (context, carteSnapshot) {
+            final matricule =
+                carteSnapshot.data?.member.matricule ?? profil?.matricule;
+            final codeFidele =
+                profil?.church.codeFidele ?? state.church?.codeFidele;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
           children: [
             const MaquetteTitreEcran(titre: 'Menu'),
             // Bandeau identité de l'église, toucher ouvre Mon église.
@@ -452,14 +464,52 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: MaquetteNomUneLigne(
-                            texte: nom,
-                            style: MaquetteTokens.texte(
-                              taille: 15.5,
-                              poids: FontWeight.w700,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              MaquetteNomUneLigne(
+                                texte: nom,
+                                style: MaquetteTokens.texte(
+                                  taille: 15.5,
+                                  poids: FontWeight.w700,
+                                ),
+                              ),
+                              if ((matricule ?? '').isNotEmpty ||
+                                  (codeFidele ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Wrap(
+                                  spacing: 14,
+                                  children: [
+                                    if ((matricule ?? '').isNotEmpty)
+                                      Text(
+                                        'Matricule $matricule',
+                                        style: MaquetteTokens.texte(
+                                          taille: 12.5,
+                                          poids: FontWeight.w700,
+                                          couleur: MaquetteTokens.gris,
+                                        ),
+                                      ),
+                                    if ((codeFidele ?? '').isNotEmpty)
+                                      Text(
+                                        'Code fidèle $codeFidele',
+                                        style: MaquetteTokens.texte(
+                                          taille: 12.5,
+                                          poids: FontWeight.w700,
+                                          couleur: MaquetteTokens.gris,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
                           ),
                         ),
+                        if (profil != null)
+                          const IconeLucide(
+                            nom: 'pencil',
+                            taille: 18,
+                            couleur: MaquetteTokens.bleu,
+                          ),
                       ],
                     ),
                   ),
@@ -476,7 +526,9 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
             _section('Récents', 'clock', recents, favIds),
             _section('Vie de l’église', 'church', reste('vie'), favIds),
             _section('Mon espace', 'users-round', reste('espace'), favIds),
-          ],
+              ],
+            );
+          },
         );
       },
     );

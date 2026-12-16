@@ -7,6 +7,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
+import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/impression.dart';
@@ -16,12 +18,12 @@ import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 
-/// Carte membre vivante, maquette refonte point 86.
+/// Onglet Membre, carte membre vivante, maquette refonte point 86.
 /// Format organisme paysage, toucher retourne la carte.
 /// Recto photo, nom, matricule, église, logo, QR, fonction,
 /// statut et cotisation réels de GET /moi/carte.
 /// Verso net contraste fort, QR grand et coordonnées réelles.
-/// Quatre boutons smart seulement, Retourner, Scanner,
+/// Quatre boutons smart seulement : Retourner, Scanner,
 /// Partager, Imprimer. Aucun sous-titre.
 class CarteFideleScreen extends StatefulWidget {
   const CarteFideleScreen({super.key});
@@ -40,8 +42,6 @@ class _CarteFideleScreenState extends State<CarteFideleScreen> {
   }
 
   Future<void> _charger() async {
-    // La carte est chargée par _CarteMembreSeule. Ici, on vérifie
-    // seulement que le compte est lié à un membre.
     final profil = await context.read<AppState>().api.getMoi();
     if (profil.memberId == null) {
       throw Exception('Aucun membre lié à ce compte.');
@@ -58,7 +58,7 @@ class _CarteFideleScreenState extends State<CarteFideleScreen> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry: () => setState(() => _future = _charger()),
           );
         }
@@ -89,9 +89,6 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
     _future = context.read<AppState>().api.getMaCarte();
   }
 
-  /// QR de la carte : CODE_EGLISE:MATRICULE, même règle que la
-  /// fiche membre. Le lecteur accepte aussi les anciennes cartes,
-  /// matricule seul.
   String _qrData(String? codeEglise, String matricule) =>
       codeEglise != null && codeEglise.isNotEmpty
           ? '$codeEglise:$matricule'
@@ -109,8 +106,9 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   }
 
   /// Partage et impression passent par la feuille système, recto
-  /// et verso en PNG haute définition. Aucune imprimante directe
-  /// dans l'application, le système propose Imprimer.
+  /// et verso en PNG haute définition. Sur le web, Imprimer passe
+  /// par la page du navigateur (voir _imprimer). Aucune imprimante
+  /// directe dans l'application, le système propose Imprimer.
   Future<void> _partager({required bool impression}) async {
     if (_enCours) return;
     setState(() => _enCours = true);
@@ -155,13 +153,8 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
       MaterialPageRoute<void>(
         builder:
             (_) => Scaffold(
-              backgroundColor: PaletteEsc.blanc,
-              appBar: AppBar(
-                backgroundColor: PaletteEsc.blanc,
-                foregroundColor: PaletteEsc.texte,
-                elevation: 0,
-                title: const Text('Scanner'),
-              ),
+              backgroundColor: MaquetteTokens.blanc,
+              appBar: const AppBarMaquette(title: Text('Scanner')),
               body: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -172,7 +165,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                         data: qrData,
                         version: QrVersions.auto,
                         size: 300,
-                        backgroundColor: PaletteEsc.blanc,
+                        backgroundColor: MaquetteTokens.blanc,
                         eyeStyle: const QrEyeStyle(
                           eyeShape: QrEyeShape.square,
                           color: PaletteEsc.texte,
@@ -194,7 +187,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                         ),
                       ),
                       Text(
-                        qrData,
+                        carte.member.matricule,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: 'Inter',
@@ -222,7 +215,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry:
                 () => setState(
                   () => _future = context.read<AppState>().api.getMaCarte(),
@@ -240,6 +233,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
         final recto = CarteMembreVisuelle(
           member: carte.member,
           qrData: qrData,
+          fidele: true,
           ligneStatut: statut,
           statutCotisation:
               carte.cotisation != null && carte.cotisation!.configuree
@@ -285,27 +279,26 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                         child: BoutonSmartFidele(
                           icone: 'refresh-cw',
                           label: 'Retourner',
+                          compact: true,
                           style: BoutonSmartStyle.secondaire,
                           onPressed: () => setState(() => _verso = !_verso),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: BoutonSmartFidele(
                           icone: 'scan-line',
                           label: 'Scanner',
+                          compact: true,
                           onPressed: () => _scanner(carte, qrData),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
+                      const SizedBox(width: 8),
                       Expanded(
                         child: BoutonSmartFidele(
                           icone: 'send',
                           label: 'Partager',
+                          compact: true,
                           chargement: _enCours,
                           onPressed:
                               _enCours
@@ -313,11 +306,12 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                                   : () => _partager(impression: false),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: BoutonSmartFidele(
                           icone: 'printer',
                           label: 'Imprimer',
+                          compact: true,
                           style: BoutonSmartStyle.secondaire,
                           chargement: _enCours,
                           onPressed: _enCours ? null : _imprimer,
@@ -347,7 +341,7 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
 
 /// Verso net, contraste fort, maquette point 86.
 /// Bleu profond, logo sur tuile blanche, QR noir sur blanc,
-/// coordonnées blanches grasses. Rien d'inventé.
+/// coordonnées blanches grasses, réelles seulement. Rien d'inventé.
 class _VersoCarte extends StatelessWidget {
   final MaCarte carte;
   final String statut;
@@ -501,11 +495,11 @@ class _VersoCarte extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            qrData,
+            membre.matricule,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
               color: PaletteEsc.blanc,
             ),
@@ -533,6 +527,7 @@ class _VersoCarte extends StatelessWidget {
           ligne('Adresse', lieu),
           ligne('Téléphone église', eglise.phone),
           ligne('Courriel église', eglise.email),
+          ligne('Code fidèle', eglise.codeFidele),
         ],
       ),
     );

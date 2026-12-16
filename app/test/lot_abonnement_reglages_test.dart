@@ -269,7 +269,7 @@ void main() {
       "'Serviteurs'",
       "'Documents'",
       "'Messages admin'",
-      "'Carte portefeuille'",
+      "'Membre'",
     ]) {
       expect(recherche, contains(porte), reason: porte);
     }

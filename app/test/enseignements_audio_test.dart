@@ -148,7 +148,7 @@ void main() {
     await _pomper(tester, const EnseignementsAudioScreen(), api);
     // Titre sans le mot audio, maquette actuelle.
     expect(find.text('Enseignements audio'), findsNothing);
-    expect(find.text('Enseignements'), findsOneWidget);
+    expect(find.text('Enseignements (1)'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('La foi qui déplace EXEMPLE'), findsOneWidget);
     expect(find.textContaining('Pasteur EXEMPLE'), findsOneWidget);
@@ -225,7 +225,7 @@ void main() {
     expect(bouton.onPressed, isNull);
   });
 
-  testWidgets('lecteur 390 px, métadonnées, télécharger, limite dite', (
+  testWidgets('lecteur 390 px, métadonnées, télécharger', (
     tester,
   ) async {
     await _connecter(tester);
@@ -249,9 +249,10 @@ void main() {
       find.widgetWithText(OutlinedButton, 'Télécharger'),
     );
     expect(telecharger.height, greaterThanOrEqualTo(44));
+    // PR221, aucune écriture explicative dans le lecteur.
     expect(
       find.text('Gardez l’application ouverte pendant l’écoute.'),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(tester.takeException(), isNull);

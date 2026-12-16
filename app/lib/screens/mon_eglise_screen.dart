@@ -855,7 +855,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     final eglise = profil.eglise;
     return FutureBuilder<FideleProfil?>(
       future: _moiFuture,
-      builder: (context, moiSnapshot) {
+      builder: (context, _) {
         return FutureBuilder<TransfertMembre?>(
           future: _transfertFuture,
           builder: (context, transfertSnapshot) {
@@ -873,6 +873,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ('Commune ou ville', _commune(eglise)),
                     ('Pays', _pays(eglise)),
                     ('Devise', state.devise),
+                    ('Code fidèle', eglise.codeFidele ?? ''),
                   ]),
                   if (enAttente) ...[
                     _carteValeurs([
@@ -959,14 +960,32 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 _logo(eglise, taille: 38, surBleu: true),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: MaquetteNomUneLigne(
-                    texte: _temple(eglise),
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.blanc,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MaquetteNomUneLigne(
+                        texte: _temple(eglise),
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.blanc,
+                        ),
+                      ),
+                      if (_commune(eglise).isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          _commune(eglise),
+                          softWrap: true,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.blanc.withValues(alpha: 0.92),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 if (state.isAdmin)
@@ -1202,7 +1221,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       ),
                       onTap: () => _copierCode(codeFidele),
                     ),
-                  if (code.isNotEmpty)
+                  if (state.isAdmin && code.isNotEmpty)
                     LigneMaquette(
                       icone: 'key',
                       titre: 'Code de tutelle',
@@ -1395,7 +1414,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     );
                   }
                   if (snapshot.hasError) {
-                    return EtatVideMaquette(message: snapshot.error.toString());
+                    return EtatVideMaquette(
+                      message: messageErreurSimple(snapshot.error!),
+                    );
                   }
                   final demandes = snapshot.data ?? const <DemandeLiaison>[];
                   if (demandes.isEmpty) {
@@ -1550,7 +1571,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
             if (snapshot.hasError || snapshot.data == null) {
               return AppError(
                 message:
-                    snapshot.error?.toString() ?? 'Mon église non lisible.',
+                    snapshot.hasError
+                        ? messageErreurSimple(snapshot.error!)
+                        : 'Mon église non lisible.',
                 onRetry: _refresh,
               );
             }

@@ -51,7 +51,7 @@ class _MaCelluleScreenState extends State<MaCelluleScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _recharger,
             );
           }
@@ -209,7 +209,7 @@ class _DemanderTransfertScreenState extends State<DemanderTransfertScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _recharger,
             );
           }

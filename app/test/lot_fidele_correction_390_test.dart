@@ -150,6 +150,7 @@ void main() {
   ) async {
     final api = await _apiMembre(tester);
     await _monter(tester, const Scaffold(body: CarteFideleScreen()), api);
+    expect(find.byKey(const Key('carte-retournement')), findsWidgets);
     expect(find.byKey(const Key('carte-recto-bleu-profond')), findsWidgets);
     expect(find.text('Retourner'), findsOneWidget);
     expect(find.text('Partager'), findsOneWidget);
@@ -157,6 +158,7 @@ void main() {
     expect(find.text('Scanner'), findsOneWidget);
     await _capture(tester, 'carte_recto_390');
     await tester.tap(find.text('Retourner'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('carte-verso-coordonnees')), findsWidgets);
     expect(find.textContaining('Grâce Divine'), findsWidgets);

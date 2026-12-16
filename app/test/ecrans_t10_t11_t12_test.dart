@@ -214,11 +214,11 @@ void main() {
       );
     });
 
-    testWidgets('Sauvegardes : état vide', (tester) async {
+    testWidgets('Sauvegarde : état vide', (tester) async {
       await _testerEcran(
         tester,
         const SauvegardeScreen(),
-        titre: 'Sauvegardes',
+        titre: 'Sauvegarde',
         attendus: ['Aucune sauvegarde.'],
       );
     });

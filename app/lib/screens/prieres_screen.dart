@@ -294,12 +294,13 @@ class _PrieresScreenState extends State<PrieresScreen> {
                           titre: 'Détails',
                           sousTitre: d.details,
                         ),
-                      const LigneMaquette(
-                        icone: 'user-check',
-                        titre: 'Qui gère',
-                        sousTitre: 'Responsable de culte',
-                        separateur: false,
-                      ),
+                      if (peutGerer)
+                        const LigneMaquette(
+                          icone: 'user-check',
+                          titre: 'Qui gère',
+                          sousTitre: 'Responsable de culte',
+                          separateur: false,
+                        ),
                     ],
                   ),
                 ],
@@ -319,7 +320,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry: _refresh,
           );
         }
@@ -356,7 +357,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
                     ('${heuresSnap.data ?? 0}', 'Heures libres'),
                   ]),
                   const SizedBox(height: 12),
-                  const _QuiGereC('Responsable de culte'),
+                  if (peutGerer) const _QuiGereC('Responsable de culte'),
                   RechercheMaquette(
                     controller: _searchController,
                     hint: 'Rechercher',
@@ -492,7 +493,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry: _refresh,
           );
         }
@@ -675,7 +676,7 @@ class _PrieresScreenState extends State<PrieresScreen> {
             }
             if (snapshot.hasError) {
               return AppError(
-                message: snapshot.error.toString(),
+                message: messageErreurSimple(snapshot.error!),
                 onRetry:
                     () => setState(() {
                       _membresFuture =

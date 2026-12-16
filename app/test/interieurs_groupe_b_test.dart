@@ -57,6 +57,7 @@ class _AudioFaux implements LecteurAudioBible {
     String texte, {
     required String langue,
     required void Function() onFin,
+    double vitesse = 1,
   }) async {
     textes.add(texte);
     this.onFin = onFin;

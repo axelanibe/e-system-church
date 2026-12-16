@@ -215,6 +215,8 @@ List<ConversationMessagerie> trierConversationsSmart(
 ) {
   final triees = [...conversations];
   triees.sort((a, b) {
+    // Préférence utilisateur (#219) d'abord, puis épinglées système (#218).
+    if (a.epinglee != b.epinglee) return a.epinglee ? -1 : 1;
     if (a.estEpinglee != b.estEpinglee) return a.estEpinglee ? -1 : 1;
     final aNonLue = a.nonLus > 0;
     final bNonLue = b.nonLus > 0;

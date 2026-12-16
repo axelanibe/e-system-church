@@ -384,11 +384,13 @@ void main() {
     await tester.tap(find.text('Sermon vivant'));
     await tester.pumpAndSettle();
     expect(find.text('Sermon vivant'), findsWidgets);
-    await tester.ensureVisible(
-      find.text('Enregistrer hors ligne', skipOffstage: false),
+    await tester.dragUntilVisible(
+      find.text('Enregistrer'),
+      find.byType(ListView).first,
+      const Offset(0, -200),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Enregistrer hors ligne'), findsOneWidget);
+    expect(find.text('Enregistrer'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_forward), findsNothing);
     expect(find.byIcon(Icons.chevron_right), findsNothing);
     expect(tester.takeException(), isNull);
@@ -410,26 +412,26 @@ void main() {
     expect(find.text('1 an'), findsOneWidget);
     expect(find.text('3 ans'), findsOneWidget);
     expect(find.text('10 ans'), findsOneWidget);
-    expect(find.textContaining('Devise verrouillée'), findsOneWidget);
+    expect(find.text('Monnaie, FCFA'), findsOneWidget);
     await tester.tap(find.text('3 ans'));
     await tester.pump();
     await tester.scrollUntilVisible(
-      find.text('Créer le reçu donateur'),
+      find.text('Payer'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Créer le reçu donateur'));
+    await tester.tap(find.text('Payer'));
     await tester.pumpAndSettle();
     expect(find.text('Reçu donateur'), findsOneWidget);
     expect(find.textContaining('DON-2026-TEST01'), findsOneWidget);
-    expect(find.textContaining('en attente de paiement vérifié'), findsWidgets);
+    expect(find.textContaining('en attente de paiement vérifié'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.textContaining('4242'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('PayPal Côte d’Ivoire'), findsOneWidget);
+    expect(find.text('PayPal, envoi seulement.'), findsOneWidget);
     expect(find.textContaining('4242'), findsOneWidget);
     expect(find.byTooltip('Supprimer la carte'), findsOneWidget);
     expect(find.text('Ajouter une carte'), findsOneWidget);

@@ -231,10 +231,10 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Enseignements',
-                          style: TextStyle(
+                          'Enseignements (${publies.length})',
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 20,
                             fontWeight: FontWeight.bold,

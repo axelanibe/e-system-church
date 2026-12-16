@@ -90,10 +90,10 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
   Widget build(BuildContext context) {
     final t = widget.temoignage;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: t.estTexte ? Colors.white : Colors.black,
       appBar: AppBarMaquette(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: t.estTexte ? Colors.white : Colors.black,
+        foregroundColor: t.estTexte ? Colors.black : Colors.white,
         title: Text(t.auteurNom.isEmpty ? 'Témoignage' : t.auteurNom),
       ),
       body: SafeArea(
@@ -147,7 +147,7 @@ class _LecteurTemoignageScreenState extends State<LecteurTemoignageScreen> {
         child: Text(
           t.texte,
           style: const TextStyle(
-            color: Colors.white,
+            color: Color(0xFF050505),
             fontSize: 17,
             height: 1.5,
           ),

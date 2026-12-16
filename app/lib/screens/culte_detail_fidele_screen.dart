@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/cultes.dart';
 import '../utils/format.dart';
-import '../widgets/compte_rebours.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Détail du culte (refonte validée le 24 novembre 2026) : date,
-/// heure, lieu, orateur, compte à rebours calculé en direct depuis
-/// la date réelle du culte, et retour. Aucune donnée inventée : le
+/// heure, lieu et orateur. Retour en mot dans la barre haute.
+/// Aucune donnée inventée : le
 /// culte vient de l'accueil fidèle.
 class CulteDetailFideleScreen extends StatelessWidget {
   final Culte culte;
@@ -19,7 +18,7 @@ class CulteDetailFideleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = culte.date;
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Détail du culte')),
+      appBar: const AppBarMaquette(title: Text('Culte')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -116,27 +115,21 @@ class CulteDetailFideleScreen extends StatelessWidget {
                       ),
                       _ligne(
                         context,
-                        'Heure',
+                        'Horaire',
                         date == null
                             ? 'À confirmer'
-                            : formatDateTimeSansDecalage(date),
+                            : '${date.hour} h ${date.minute.toString().padLeft(2, '0')}',
                       ),
                       _ligne(
                         context,
                         'Lieu',
                         culte.lieu ?? 'Lieu à confirmer',
                       ),
+                      if (culte.theme != null) _ligne(context, 'Thème', culte.theme!),
                       if (culte.orateur != null)
-                        _ligne(context, 'Avec', culte.orateur!),
+                        _ligne(context, 'Orateur', culte.orateur!),
                       if (culte.moderateur != null)
-                        _ligne(context, 'Modérateur', culte.moderateur!),
-                      const SizedBox(height: AppSpacing.md),
-                      CompteRebours(date: date),
-                      const SizedBox(height: AppSpacing.md),
-                      FilledButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Retour au prochain culte'),
-                      ),
+                        _ligne(context, 'Dirigeant', culte.moderateur!),
                     ],
                   ),
                 ),

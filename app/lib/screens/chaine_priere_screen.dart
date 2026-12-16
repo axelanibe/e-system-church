@@ -31,8 +31,8 @@ class ChainePriereScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.surface,
-      appBar: const AppBarMaquette(title: Text('Prière')),
-      body: ChainePriereContenu(jourInitial: jourInitial),
+      appBar: const AppBarMaquette(title: Text('Chaîne de prière')),
+      body: ChainePriereContenu(jourInitial: jourInitial, titreVisible: false),
     );
   }
 }
@@ -609,7 +609,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
       final mien = c.estMien(jour.monMemberId);
       final libre = c.estLibre;
       final heure =
-          '${c.heure} h${c.minute == 0 ? '' : ' ${c.minute.toString().padLeft(2, '0')}'}';
+          '${c.heure} h ${c.minute.toString().padLeft(2, '0')}';
       final fond = mien ? PaletteEsc.bleuProfond : PaletteEsc.blanc;
       final avant =
           mien
@@ -898,7 +898,7 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
           const TitreSectionEsc(titre: 'Sujet de prière'),
           LignePlateEsc(
             icone: 'flame',
-            titre: 'Envoyer un sujet de prière privé',
+            titre: 'Sujet de prière',
             separateur: false,
             onTap: _sujetPrive,
           ),
