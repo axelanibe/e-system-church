@@ -206,7 +206,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Sauvegardes')),
+      appBar: const AppBarMaquette(title: Text('Sauvegarde')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -313,7 +313,7 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                           ],
                           const SizedBox(height: 8),
                           const Text(
-                            'Les identifiants Google se saisissent dans Render par la structure. Aucun secret n’est demandé ici.',
+                            'Non connecté.',
                           ),
                           const SizedBox(height: 12),
                           if (_drive?.connecte == true)

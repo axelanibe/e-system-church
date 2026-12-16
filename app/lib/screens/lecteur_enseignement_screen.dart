@@ -152,7 +152,7 @@ class _LecteurEnseignementScreenState extends State<LecteurEnseignementScreen> {
             const SizedBox(height: 32),
             if (_erreur)
               const Text(
-                'Audio indisponible pour le moment. Réessayez plus tard.',
+                'Audio indisponible. Réessayez.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
@@ -174,16 +174,6 @@ class _LecteurEnseignementScreenState extends State<LecteurEnseignementScreen> {
                   side: const BorderSide(color: PaletteEsc.bordure),
                   minimumSize: const Size(44, 52),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Gardez l’application ouverte pendant l’écoute.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: PaletteEsc.texteSecondaire,
               ),
             ),
           ],

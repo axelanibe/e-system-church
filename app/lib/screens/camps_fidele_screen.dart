@@ -94,7 +94,7 @@ class _CampsFideleScreenState extends State<CampsFideleScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _refresh,
             );
           }
@@ -113,19 +113,16 @@ class _CampsFideleScreenState extends State<CampsFideleScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
-                const TitreListeEsc(titre: 'Mes camps'),
-                const SizedBox(height: 16),
                 ChampRechercheEsc(
                   controller: _recherche,
-                  aide: 'Rechercher un camp',
+                  aide: 'Rechercher',
                   onChanged: (v) => setState(() => _filtre = v.trim()),
                 ),
                 const SizedBox(height: 8),
                 if (camps.isEmpty)
                   const EtatVideEsc(
                     message:
-                        'Aucun camp pour le moment. Les camps de '
-                        'votre église apparaîtront ici.',
+                        'Aucun camp',
                   )
                 else
                   for (var i = 0; i < camps.length; i++) ...[

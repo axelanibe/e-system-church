@@ -224,9 +224,9 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                 children: [
                   _retour(context),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Enseignements',
-                    style: TextStyle(
+                  Text(
+                    'Enseignements (${publies.length})',
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -290,7 +290,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   ],
                   const SizedBox(height: 16),
                   if (publies.isEmpty)
-                    const EtatVideEsc(message: 'Aucun enseignement.')
+                    const EtatVideEsc(message: 'Aucun enseignement')
                   else
                     for (final e in publies)
                       _ligne(
@@ -614,18 +614,6 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    IconButton(
-                      tooltip: 'Écouter',
-                      onPressed: () => _ecouter(e),
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: const Icon(
-                        Icons.play_arrow,
-                        color: PaletteEsc.bleu,
-                      ),
-                    ),
                     IconButton(
                       tooltip: 'Télécharger',
                       onPressed: () => _telecharger(e),

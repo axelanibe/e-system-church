@@ -51,7 +51,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
 
   /// Conversations affichées : 4 d'abord, « Afficher plus » ensuite
   /// (maquette ESC, pagination de la vue Messagerie).
-  int _limiteAffichee = 4;
+  int _limiteAffichee = 100000;
 
   /// Recherche locale dans les conversations (T2) : nom affiché et
   /// aperçu du dernier message, insensible aux accents.
@@ -438,7 +438,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
           onTap:
               () => setState(() {
                 _filtre = valeur;
-                _limiteAffichee = 4;
+                _limiteAffichee = 100000;
               }),
           child: Container(
             height: 44,
@@ -529,7 +529,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                               onChanged:
                                   (valeur) => setState(() {
                                     _recherche = valeur;
-                                    _limiteAffichee = 4;
+                                    _limiteAffichee = 100000;
                                   }),
                             ),
                             const SizedBox(height: 12),

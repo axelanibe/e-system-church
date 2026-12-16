@@ -84,7 +84,7 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _refresh,
             );
           }
@@ -100,12 +100,6 @@ class _MesAttestationsScreenState extends State<MesAttestationsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
-                if (items.any((a) => a.estDon))
-                  const Text(
-                    'Reçu justificatif seulement, sans valeur fiscale en Côte d’Ivoire.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                if (items.any((a) => a.estDon)) const SizedBox(height: 12),
                 ...items.map(
                   (a) => Card(
                     child: ListTile(

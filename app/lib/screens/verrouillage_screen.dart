@@ -711,7 +711,7 @@ class _ReglagesVerrouillageScreenState
       backgroundColor: MaquetteTokens.surface,
       appBar: AppBarMaquette(
         title: Text(
-          'Sécurité',
+          'Verrouillage de sécurité',
           style: MaquetteTokens.texte(taille: 18, poids: FontWeight.w700),
         ),
       ),

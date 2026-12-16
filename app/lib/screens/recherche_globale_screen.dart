@@ -49,6 +49,14 @@ import 'rendez_vous_admin_screen.dart';
 import 'rendez_vous_screen.dart';
 import 'settings_screen.dart';
 import 'temoignages_screen.dart';
+import 'offrir_abonnement_screen.dart';
+import 'calendrier_annuel_screen.dart';
+import 'ma_cellule_transfert_screen.dart';
+import 'mon_eglise_screen.dart';
+import 'carte_fidele_screen.dart';
+import 'quiz_biblique_screen.dart';
+import 'enseignements_audio_screen.dart';
+import 'notes_predication_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Une entrée du catalogue Écrans et actions, selon le rôle.
@@ -255,65 +263,127 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
   List<_EcranCherchable> _catalogue() {
     final state = context.read<AppState>();
     if (state.isMembre) {
+      // Index fidèle maquette §5.4 : titre de la porte, origine en
+      // sous-ligne, chaque écran une seule fois.
       return [
         _EcranCherchable(
-          'pencil',
-          'Mon journal',
-          'Mes notes et mes rêves',
+          'book-open',
+          'Bible',
+          'Accueil',
+          () => const BibleFideleScreen(),
+        ),
+        _EcranCherchable(
+          'note',
+          'Notes',
+          'Accueil',
+          () => const NotesPredicationScreen(),
+        ),
+        _EcranCherchable(
+          'book',
+          'Journal',
+          'Accueil',
           () => const JournalScreen(),
         ),
         _EcranCherchable(
+          'headphones',
+          'Enseignements',
+          'Accueil',
+          () => const EnseignementsAudioScreen(),
+        ),
+        _EcranCherchable(
           'wallet',
-          'Mes cotisations',
-          'Mes cotisations et mes reçus',
+          'Cotisation',
+          'Accueil',
           () => const CotisationsScreen(),
         ),
         _EcranCherchable(
-          'award',
-          'Mes attestations',
-          'Mes attestations annuelles',
-          () => const MesAttestationsScreen(),
-        ),
-        _EcranCherchable(
-          'tent',
-          'Mes camps',
-          'Camps de mon église',
-          () => const CampsFideleScreen(),
-        ),
-        _EcranCherchable(
-          'calendar-check',
-          'Prendre rendez-vous',
-          'Rendez-vous avec mon église',
+          'clock',
+          'Rendez-vous',
+          'Accueil',
           () => const RendezVousScreen(),
         ),
         _EcranCherchable(
-          'mic',
-          'Témoignages',
-          'Témoignages de mon église',
-          () => const TemoignagesScreen(),
+          'message-circle-question',
+          'Quiz biblique',
+          'Accueil',
+          () => const QuizBibliqueScreen(),
+        ),
+        _EcranCherchable(
+          'id-card',
+          'Membre',
+          'Accueil',
+          () => const CarteFideleScreen(),
+        ),
+        _EcranCherchable(
+          'building-2',
+          'Mon église',
+          'Menu',
+          () => const MonEgliseScreen(),
+        ),
+        _EcranCherchable(
+          'users-round',
+          'Ma cellule',
+          'Menu',
+          () => const MaCelluleScreen(),
         ),
         _EcranCherchable(
           'flame',
           'Prière',
-          'Chaîne de prière de mon église',
+          'Menu',
+          () => const PrieresScreen(),
+        ),
+        _EcranCherchable(
+          'flame',
+          'Chaîne de prière',
+          'Menu',
           () => const ChainePriereScreen(),
+        ),
+        _EcranCherchable(
+          'message-square-heart',
+          'Témoignages',
+          'Menu',
+          () => const TemoignagesScreen(),
+        ),
+        _EcranCherchable(
+          'calendar-days',
+          'Calendrier',
+          'Menu',
+          () => const CalendrierAnnuelScreen(),
         ),
         _EcranCherchable(
           'graduation-cap',
           'École biblique',
-          'Cours et parcours de formation',
+          'Bible',
           () => const EcoleBibliqueScreen(),
         ),
         _EcranCherchable(
-          'wallet',
-          'Carte portefeuille',
-          'Ma carte dans le portefeuille',
-          () => const CartePortefeuilleScreen(),
+          'tent',
+          'Mes camps',
+          'Menu',
+          () => const CampsFideleScreen(),
+        ),
+        _EcranCherchable(
+          'award',
+          'Mes attestations',
+          'Menu',
+          () => const MesAttestationsScreen(),
+        ),
+        _EcranCherchable(
+          'heart',
+          'Offrir l’abonnement',
+          'Menu',
+          () => const OffrirAbonnementScreen(),
+        ),
+        _EcranCherchable(
+          'sparkles',
+          'Assistant',
+          'Menu',
+          () => const AssistantFideleScreen(),
         ),
         _EcranCherchable(
           'settings',
           'Paramètres',
-          'Paramètres de mon compte',
+          'Menu',
           () => const ParametresFideleScreen(),
         ),
       ];
@@ -326,11 +396,11 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         () => const MonEgliseIdentiteScreen(),
       ),
       _EcranCherchable(
-          'network',
-          'Mes annexes',
-          'Réseau, transferts et rattachements',
-          () => const AnnexesScreen(),
-        ),
+        'network',
+        'Mes annexes',
+        'Réseau, transferts et rattachements',
+        () => const AnnexesScreen(),
+      ),
       _EcranCherchable(
         'id-card',
         'Membres',
@@ -454,9 +524,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       _EcranCherchable(
         'bell',
         'Alertes du réseau',
-          'Alertes des annexes',
-          () => const AlertesMereScreen(),
-        ),
+        'Alertes des annexes',
+        () => const AlertesMereScreen(),
+      ),
       _EcranCherchable(
         'users',
         'Serviteurs',
@@ -485,18 +555,23 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
   }
 
   List<_EcranCherchable> get _ecransTrouves {
-    if (_requete.isEmpty) return const [];
+    if (_requete.isEmpty) {
+      return _membre ? _catalogue() : const [];
+    }
     final mots = normaliserRecherche(
       _requete,
     ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
-    return _catalogue().where((e) {
-      final texte = normaliserRecherche('${e.titre} ${e.sousTitre}');
-      return mots.every(texte.contains);
-    }).toList();
+    return _catalogue()
+        .where((e) {
+          final texte = normaliserRecherche('${e.titre} ${e.sousTitre}');
+          return mots.every(texte.contains);
+        })
+        .take(8)
+        .toList();
   }
 
   bool get _assistantVisible {
-    if (_requete.isEmpty) return true;
+    if (_requete.isEmpty) return !_membre;
     final q = normaliserRecherche(_requete);
     return q.contains('assistant') ||
         q.contains('aide') ||
@@ -756,7 +831,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
-      appBar: const AppBarMaquette(title: Text('Rechercher')),
+      appBar: const AppBarMaquette(title: Text('Recherche')),
       body: Column(
         children: [
           Padding(
@@ -766,11 +841,20 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
               autofocus: true,
               style: const TextStyle(fontSize: 16),
               decoration: const InputDecoration(
-                hintText: 'Rechercher dans l’application',
-                prefixIcon: IconeLucide(
-                  nom: 'search',
-                  taille: 20,
-                  couleur: PaletteEsc.texteSecondaire,
+                hintText: 'Rechercher',
+                prefixIconConstraints: BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 44,
+                ),
+                prefixIcon: SizedBox(
+                  width: 44,
+                  child: Center(
+                    child: IconeLucide(
+                      nom: 'search',
+                      taille: 20,
+                      couleur: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.all(Radius.circular(999)),
@@ -797,15 +881,15 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
             child:
                 _chargement
                     ? const AppLoading()
-                    : _requete.isEmpty
+                    : _requete.isEmpty && !_membre
                     ? ListView(
                       padding: const EdgeInsets.only(bottom: 32),
                       children: [_groupeAssistant()],
                     )
                     : _aucunResultat
-                    ? EmptyState(
+                    ? const EmptyState(
                       icon: Icons.search_off_outlined,
-                      message: 'Aucun résultat pour « $_requete ».',
+                      message: 'Rien trouvé',
                     )
                     : _resultats(),
           ),

@@ -125,7 +125,7 @@ class _MesSanctionsScreenState extends State<MesSanctionsScreen> {
               : _sanctions.isEmpty
                   ? const EmptyState(
                       icon: Icons.gavel_outlined,
-                      message: 'Aucune sanction ne vous concerne.',
+                      message: 'Aucune sanction',
                     )
                   : RefreshIndicator(
                       onRefresh: _charger,

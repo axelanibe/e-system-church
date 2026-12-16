@@ -9,6 +9,7 @@ import '../config/app_theme.dart';
 import '../services/journal_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
@@ -153,7 +154,7 @@ class _JournalScreenState extends State<JournalScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Mon journal')),
+      appBar: const AppBarMaquette(title: Text('Journal')),
       body: FutureBuilder<List<NoteJournal>>(
         future: _future,
         builder: (context, snapshot) {
@@ -162,7 +163,7 @@ class _JournalScreenState extends State<JournalScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _refresh,
             );
           }
@@ -172,27 +173,15 @@ class _JournalScreenState extends State<JournalScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
-                TitreListeEsc(
-                  titre: 'Mon journal',
-                  action: BoutonCreationPlus(
-                    tooltip: 'Nouvelle note',
-                    onPressed: () => _ouvrirEditeur(),
-                  ),
+                BoutonSmartFidele(
+                  icone: 'plus',
+                  label: 'Nouvelle entrée',
+                  onPressed: () => _ouvrirEditeur(),
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Journal privé. Vos notes restent sur cet '
-                  'appareil, elles ne sont jamais envoyées.',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 15,
-                    color: PaletteEsc.texteSecondaire,
-                  ),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 ChampRechercheEsc(
                   controller: _recherche,
-                  aide: 'Rechercher dans mon journal',
+                  aide: 'Rechercher',
                   onChanged: (v) => setState(() => _filtreTexte = v.trim()),
                 ),
                 const SizedBox(height: 12),
@@ -223,9 +212,9 @@ class _JournalScreenState extends State<JournalScreen> {
                     ],
                   ),
                 ),
-                const TitreSectionEsc(titre: 'Mes notes'),
+                const TitreSectionEsc(titre: 'Journal'),
                 if (notes.isEmpty)
-                  const EtatVideEsc(message: 'Aucune note pour l’instant.')
+                  const EtatVideEsc(message: 'Rien ici')
                 else
                   for (var i = 0; i < notes.length; i++)
                     LignePlateEsc(
@@ -245,13 +234,13 @@ class _JournalScreenState extends State<JournalScreen> {
                 LignePlateEsc(
                   icone: 'download',
                   titre: 'Exporter en JSON',
-                  sousTitre: 'Garder une copie de mon journal',
+                  
                   onTap: _exporter,
                 ),
                 LignePlateEsc(
                   icone: 'file-text',
                   titre: 'Importer en JSON',
-                  sousTitre: 'Fusionner sans effacer mes notes',
+                  
                   separateur: false,
                   onTap: _importer,
                 ),

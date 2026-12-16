@@ -8,6 +8,7 @@ import '../config/app_theme.dart';
 import '../models/auth.dart';
 import '../models/messagerie.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
@@ -17,11 +18,6 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// du compte, utilisateurs bloqués. Un seul bleu par écran, le
 /// bouton principal du bas. Retour visible par la barre du haut.
 
-const _texteSecondaire = TextStyle(
-  fontFamily: 'Inter',
-  fontSize: 14,
-  color: PaletteEsc.texteSecondaire,
-);
 
 /// Modifier mon profil : nom, e-mail, téléphone. La photo n'est
 /// pas modifiable, aucun stockage durable côté serveur, dit
@@ -186,13 +182,13 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
           TextField(
             controller: _nom,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nom complet'),
+            decoration: const InputDecoration(labelText: 'Nom'),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'E-mail'),
+            decoration: const InputDecoration(labelText: 'Courriel'),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -217,6 +213,13 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
             title: const Text('Année de naissance visible'),
             value: _anneeVisible,
             onChanged: (v) => setState(() => _anneeVisible = v),
+          ),
+          const SizedBox(height: 16),
+          BoutonSmartFidele(
+            icone: 'save',
+            label: 'Enregistrer',
+            chargement: _enCours,
+            onPressed: _enCours ? null : _enregistrer,
           ),
         ],
       ),
@@ -290,13 +293,8 @@ class _SupprimerCompteScreenState extends State<SupprimerCompteScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          const TitreListeEsc(titre: 'Supprimer mon compte'),
           const Text(
-            'Votre nom, votre e-mail, votre téléphone et votre fiche '
-            'membre sont effacés. Vos messages et vos témoignages '
-            'sont supprimés. Vos contributions restent dans la '
-            'comptabilité de l’église, sans votre nom. Vous serez '
-            'déconnecté partout.',
+'Suppression définitive.',
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 15,
@@ -307,11 +305,12 @@ class _SupprimerCompteScreenState extends State<SupprimerCompteScreen> {
           TextField(
             controller: _motDePasse,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Votre mot de passe'),
+            decoration: const InputDecoration(labelText: 'Mot de passe'),
           ),
         ],
       ),
       bottomNavigationBar: BoutonPrincipalBas(
+        danger: true,
         label: _enCours ? 'Suppression…' : 'Supprimer mon compte',
         onPressed: _enCours ? null : _supprimer,
       ),
@@ -368,7 +367,7 @@ class _UtilisateursBloquesScreenState extends State<UtilisateursBloquesScreen> {
           }
           if (snapshot.hasError) {
             return AppError(
-              message: snapshot.error.toString(),
+              message: messageErreurSimple(snapshot.error!),
               onRetry: _recharger,
             );
           }
@@ -376,18 +375,10 @@ class _UtilisateursBloquesScreenState extends State<UtilisateursBloquesScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
-              const TitreListeEsc(titre: 'Utilisateurs bloqués'),
-              const Text(
-                'Une personne bloquée ne peut plus vous écrire en '
-                'conversation directe. Ses messages de groupe sont '
-                'masqués chez vous. Elle n’est pas avertie.',
-                style: _texteSecondaire,
-              ),
-              const SizedBox(height: 12),
               if (bloques.isEmpty)
                 const EtatVideEsc(
                   message:
-                      'Aucun utilisateur bloqué. Vous n’avez bloqué personne.',
+                      'Aucun utilisateur bloqué',
                 )
               else
                 for (final bloque in bloques)

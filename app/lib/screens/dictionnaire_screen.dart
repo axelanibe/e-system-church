@@ -73,24 +73,20 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  enFrancais
-                      ? 'Dictionnaire biblique en français (Aquifer Open '
-                            'Bible Dictionary). Cherchez une personne, un '
-                            'lieu ou un terme.'
-                      : 'Bible dictionary in English (Aquifer Open Bible '
-                            'Dictionary). Search for a person, a place or a '
-                            'term.',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 16),
                 TextField(
                   controller: _rechercheController,
                   decoration: InputDecoration(
-                    labelText: enFrancais
-                        ? 'Rechercher un mot (ex. Moïse)'
-                        : 'Search for a word (e.g. Moses)',
-                    prefixIcon: const IconeLucide(nom: 'search'),
+                    labelText: enFrancais ? 'Mot' : 'Word',
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    prefixIcon: const SizedBox(
+                      width: 44,
+                      child: Center(
+                        child: IconeLucide(nom: 'search', taille: 20),
+                      ),
+                    ),
                   ),
                   textInputAction: TextInputAction.search,
                   onChanged: (v) => _recherche = v,
@@ -134,16 +130,16 @@ class _DictionnaireScreenState extends State<DictionnaireScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return EmptyState(
-            icone: const IconeLucide(nom: 'circle-alert', taille: 22),
-            message: 'Recherche impossible : ${snapshot.error}',
+          return const EmptyState(
+            icone: IconeLucide(nom: 'circle-alert', taille: 22),
+            message: 'Recherche impossible. Réessayez.',
           );
         }
         final resultats = snapshot.data ?? [];
         if (resultats.isEmpty) {
           return const EmptyState(
             icone: IconeLucide(nom: 'search-x', taille: 22),
-            message: 'Aucun article trouvé.',
+            message: 'Aucun mot',
           );
         }
         return Column(

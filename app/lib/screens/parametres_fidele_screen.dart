@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
@@ -10,6 +9,8 @@ import '../widgets/cartes_paiement_section.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'deux_fa_screen.dart';
+import 'langue_donnees_screen.dart';
+import '../state/app_state.dart';
 import 'sauvegarde_screen.dart';
 import 'verrouillage_screen.dart';
 
@@ -79,8 +80,18 @@ class ParametresFideleScreen extends StatelessWidget {
               LigneMaquette(
                 icone: 'info',
                 titre: 'À propos',
-                valeur: AppConfig.appVersion,
-                onTap: () => _ouvrir(context, const AProposScreen()),
+                onTap: () => _ouvrir(context, const AProposScreen(fidele: true)),
+              ),
+              LigneMaquette(
+                icone: 'book',
+                titre: 'Langue',
+                valeur: 'Français',
+                onTap: () => _ouvrir(context, const LangueDonneesScreen()),
+              ),
+              LigneMaquette(
+                icone: 'log-out',
+                titre: 'Se déconnecter',
+                onTap: () => context.read<AppState>().logout(),
               ),
               LigneMaquette(
                 icone: 'trash-2',

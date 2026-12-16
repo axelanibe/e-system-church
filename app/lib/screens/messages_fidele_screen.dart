@@ -91,7 +91,7 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
         }
         if (snapshot.hasError) {
           return AppError(
-            message: snapshot.error.toString(),
+            message: messageErreurSimple(snapshot.error!),
             onRetry: _refresh,
           );
         }
@@ -131,8 +131,7 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Message privé à son église ; les réponses se '
-                          'lisent dans l’application.',
+                          'Privé',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(fontSize: 14),
                         ),
@@ -169,13 +168,7 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                               color: PaletteEsc.surface,
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: const Text(
-                              'Bonjour, bienvenue dans votre espace. '
-                              'Écrivez ici au secrétariat de votre église : '
-                              'attestations, questions sur les cotisations, '
-                              'sujets de prière. Les réponses se lisent dans '
-                              'l’application.',
-                            ),
+                            child: const Text('Bonjour.'),
                           ),
                         ),
                         const SizedBox(height: 12),

@@ -66,18 +66,20 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Lexiques hébreu et grec de James Strong. Cherchez '
-                  'par numéro (ex. H1, G1) ou par mot (ex. father, '
-                  'amour, logos).',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 16),
                 TextField(
                   controller: _rechercheController,
                   decoration: const InputDecoration(
-                    labelText: 'Numéro Strong ou mot (ex. H1, father)',
-                    prefixIcon: IconeLucide(nom: 'search'),
+                    labelText: 'Mot',
+                    prefixIconConstraints: BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    prefixIcon: SizedBox(
+                      width: 44,
+                      child: Center(
+                        child: IconeLucide(nom: 'search', taille: 20),
+                      ),
+                    ),
                   ),
                   textInputAction: TextInputAction.search,
                   onChanged: (v) => _recherche = v,
@@ -117,16 +119,16 @@ class _ConcordanceScreenState extends State<ConcordanceScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return EmptyState(
-            icone: const IconeLucide(nom: 'circle-alert', taille: 22),
-            message: 'Recherche impossible : ${snapshot.error}',
+          return const EmptyState(
+            icone: IconeLucide(nom: 'circle-alert', taille: 22),
+            message: 'Recherche impossible. Réessayez.',
           );
         }
         final resultats = snapshot.data ?? [];
         if (resultats.isEmpty) {
           return const EmptyState(
             icone: IconeLucide(nom: 'search-x', taille: 22),
-            message: 'Aucune entrée trouvée.',
+            message: 'Aucun mot',
           );
         }
         return Column(

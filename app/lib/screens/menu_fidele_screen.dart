@@ -10,15 +10,11 @@ import '../state/app_state.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import 'assistant_fidele_screen.dart';
 import 'compte_lot7_screens.dart';
-import 'journal_screen.dart';
 import 'ma_cellule_transfert_screen.dart';
 import 'mon_eglise_screen.dart';
 import 'prieres_screen.dart';
 import 'recherche_globale_screen.dart';
 import 'calendrier_annuel_screen.dart';
-import 'camps_fidele_screen.dart';
-import 'ecole_biblique_screen.dart';
-import 'mes_attestations_screen.dart';
 import 'offrir_abonnement_screen.dart';
 import 'parametres_fidele_screen.dart';
 import 'temoignages_screen.dart';
@@ -202,7 +198,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   nom: nom,
                   photoUrl: profil?.user.photoUrl ?? state.user?.photoUrl,
                   matricule: matricule,
-                  code: profil?.church.code ?? state.church?.code,
+                  code: profil?.church.codeFidele ?? state.church?.codeFidele,
                   nomEglise: profil?.church.name ?? state.church?.name,
                   onNom:
                       profil == null
@@ -228,45 +224,33 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                   icone: 'church',
                   titre: 'Vie de l’église',
                   lignes: [
-                    _ligne(
-                      'graduation-cap',
-                      'École biblique',
-                      const EcoleBibliqueScreen(),
-                    ),
-                    _ligne('tent', 'Mes camps', const CampsFideleScreen()),
-                    _ligne(
-                      'calendar-days',
-                      'Calendrier',
-                      const CalendrierAnnuelScreen(),
-                    ),
-                    _ligne(
-                      'message-square-heart',
-                      'Témoignages',
-                      const TemoignagesScreen(),
-                    ),
-                    _ligne('flame', 'Prière', const PrieresScreen()),
+                    _ligne('building-2', 'Mon église', const MonEgliseScreen()),
                     _ligne(
                       'users-round',
                       'Ma cellule',
                       const MaCelluleScreen(),
                     ),
-                    _ligne('building-2', 'Mon église', const MonEgliseScreen()),
+                    _ligne('flame', 'Prière', const PrieresScreen()),
+                    _ligne(
+                      'message-square-heart',
+                      'Témoignages',
+                      const TemoignagesScreen(),
+                    ),
+                    _ligne(
+                      'calendar-days',
+                      'Calendrier',
+                      const CalendrierAnnuelScreen(),
+                    ),
                   ],
                 ),
                 MaquetteGroupeMenu(
                   icone: 'user',
                   titre: 'Mon espace',
                   lignes: [
-                    _ligne('book', 'Journal', const JournalScreen()),
                     _ligne(
                       'heart',
                       'Offrir l’abonnement',
                       const OffrirAbonnementScreen(),
-                    ),
-                    _ligne(
-                      'award',
-                      'Mes attestations',
-                      const MesAttestationsScreen(),
                     ),
                     _ligne(
                       'sparkles',

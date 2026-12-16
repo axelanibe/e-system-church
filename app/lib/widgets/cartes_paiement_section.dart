@@ -141,7 +141,7 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Enregistrée chez le prestataire sécurisé seulement. Aucun numéro complet, aucun CVC, dans l’application ni sur le serveur.',
+          'Carte enregistrée.',
           style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 13,

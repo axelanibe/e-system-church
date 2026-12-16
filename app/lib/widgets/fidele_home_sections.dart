@@ -203,7 +203,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                           actions: [
                             _ActionMembre(
                               icone: 'note',
-                              libelle: 'Sermon vivant',
+                              libelle: 'Notes',
                               onTap:
                                   () => _ouvrir(const NotesPredicationScreen()),
                             ),
@@ -309,8 +309,6 @@ class _CarteCulteMembre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nomEglise =
-        context.watch<AppState>().church?.nomAffiche ?? 'e-System Church';
     return FutureBuilder<List<Culte>>(
       future: future,
       builder: (context, snapshot) {
@@ -350,26 +348,8 @@ class _CarteCulteMembre extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const MaquetteLogo(taille: 32, surBleu: true),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: MaquetteNomUneLigne(
-                          texte: nomEglise,
-                          style: MaquetteTokens.texte(
-                            taille: 15,
-                            poids: FontWeight.w700,
-                            couleur: MaquetteTokens.blanc,
-                            hauteur: 1.15,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   Text(
-                    'PROCHAIN CULTE',
+                    'Prochain culte',
                     style: MaquetteTokens.texte(
                       taille: 13,
                       poids: FontWeight.w700,
@@ -492,19 +472,15 @@ class _GrilleActionsMembre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: actions.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 9,
-        crossAxisSpacing: 9,
-        mainAxisExtent:
-            80 *
-            (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.6),
-      ),
-      itemBuilder: (context, index) => _tuile(actions[index]),
+    // Maquette §1 : 4 tuiles en une rangée.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: _tuile(actions[i])),
+        ],
+      ],
     );
   }
 
@@ -530,8 +506,8 @@ class _GrilleActionsMembre extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 44,
+                      height: 44,
                       decoration: const BoxDecoration(
                         color: MaquetteTokens.surface,
                         shape: BoxShape.circle,

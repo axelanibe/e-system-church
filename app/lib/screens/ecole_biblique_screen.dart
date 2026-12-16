@@ -193,11 +193,11 @@ class _EcoleBibliqueScreenState extends State<EcoleBibliqueScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(
+                  return const Center(
                     child: EmptyState(
-                      icone: const IconeLucide(nom: 'circle-alert', taille: 22),
+                      icone: IconeLucide(nom: 'circle-alert', taille: 22),
                       message:
-                          'Impossible de charger les cours : ${snapshot.error}',
+                          'Impossible de charger les cours. Réessayez.',
                     ),
                   );
                 }
@@ -578,10 +578,10 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'circle-alert', taille: 22),
+                return const EmptyState(
+                  icone: IconeLucide(nom: 'circle-alert', taille: 22),
                   message:
-                      'Impossible de charger les leçons : ${snapshot.error}',
+                      'Impossible de charger les leçons. Réessayez.',
                 );
               }
               final lecons = snapshot.data ?? [];
@@ -643,10 +643,10 @@ class _EcoleCoursDetailScreenState extends State<EcoleCoursDetailScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return EmptyState(
-            icone: const IconeLucide(nom: 'circle-alert', taille: 22),
+          return const EmptyState(
+            icone: IconeLucide(nom: 'circle-alert', taille: 22),
             message:
-                'Impossible de charger votre inscription : ${snapshot.error}',
+                'Impossible de charger votre inscription. Réessayez.',
           );
         }
         final inscriptions = snapshot.data ?? [];
