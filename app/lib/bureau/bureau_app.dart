@@ -1,3 +1,4 @@
+import '../widgets/ecran_chargement_logo.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../widgets/ecran_chargement_logo.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
 
