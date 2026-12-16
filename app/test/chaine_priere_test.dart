@@ -251,17 +251,15 @@ void main() {
   });
 
   group('Onglet Prière : chaîne de prière', () {
-    testWidgets('3e onglet : la chaîne s’ouvre depuis l’écran Prière', (
+    testWidgets('segment Chaîne, la chaîne s’ouvre depuis Prière', (
       tester,
     ) async {
       final api = await _connecter(tester);
       await _pomper(tester, const PrieresScreen(), api);
       expect(find.text('Prière'), findsOneWidget);
-      expect(find.text('Demandes'), findsOneWidget);
-      // La barre d'onglets défile : le 3e onglet est hors écran à
-      // 390 px de large, il faut l'amener en vue avant le tap.
-      await tester.ensureVisible(find.text('Chaîne de prière'));
-      await tester.tap(find.text('Chaîne de prière'));
+      expect(find.text('Demandes'), findsWidgets);
+      expect(find.text('Messages internes'), findsNothing);
+      await tester.tap(find.text('Chaîne'));
       // 3 pompes : animation du changement d'onglet (~300 ms) puis
       // chargement de la chaîne (latence de 120 ms).
       await tester.pump(const Duration(milliseconds: 500));

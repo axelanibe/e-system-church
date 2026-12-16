@@ -6,12 +6,13 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../config/icones_lucide.dart';
+import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/tokens.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
 import '../utils/impression.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
@@ -73,7 +74,8 @@ class _CarteMembreSeule extends StatefulWidget {
 
 class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   late Future<MaCarte> _future;
-  final GlobalKey _cleCarte = GlobalKey();
+  final GlobalKey _cleRecto = GlobalKey();
+  final GlobalKey _cleVerso = GlobalKey();
   bool _enCours = false;
   bool _verso = false;
 
@@ -88,28 +90,38 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           ? '$codeEglise:$matricule'
           : matricule;
 
-  Future<void> _partager() async {
+  Future<XFile?> _capturer(GlobalKey cle, String nom) async {
+    final boundary =
+        cle.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+    final image = await boundary.toImage(pixelRatio: 3);
+    final octets = await image.toByteData(format: ui.ImageByteFormat.png);
+    final png = octets?.buffer.asUint8List();
+    if (png == null) return null;
+    return XFile.fromData(png, name: nom, mimeType: 'image/png');
+  }
+
+  /// Partage et impression passent par la feuille système, recto
+  /// et verso en PNG haute définition. Sur le web, Imprimer passe
+  /// par la page du navigateur (voir _imprimer).
+  Future<void> _partager({required bool impression}) async {
     if (_enCours) return;
     setState(() => _enCours = true);
     try {
-      final boundary =
-          _cleCarte.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final octets = await image.toByteData(format: ui.ImageByteFormat.png);
-      final png = octets?.buffer.asUint8List();
-      if (png == null) return;
+      final recto = await _capturer(_cleRecto, 'carte-recto.png');
+      final verso = await _capturer(_cleVerso, 'carte-verso.png');
+      final fichiers = <XFile>[
+        if (recto != null) recto,
+        if (verso != null) verso,
+      ];
+      if (fichiers.isEmpty) return;
       await SharePlus.instance.share(
         ShareParams(
-          files: [
-            XFile.fromData(
-              png,
-              name: 'ma-carte-e-system-church.png',
-              mimeType: 'image/png',
-            ),
-          ],
-          subject: 'Membre — e-System Church',
+          files: fichiers,
+          subject:
+              impression
+                  ? 'Imprimer ma carte, recto et verso'
+                  : 'Ma carte de membre',
         ),
       );
     } catch (e) {
@@ -123,10 +135,12 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
     if (impressionWebDisponible) {
       imprimerPage();
     } else {
-      _partager();
+      _partager(impression: true);
     }
   }
 
+  /// Scanner, QR plein écran contraste fort à présenter.
+  /// Le scan caméra reste côté église, pointage des présences.
   void _scanner(MaCarte carte, String qrData) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -145,22 +159,34 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                         version: QrVersions.auto,
                         size: 300,
                         backgroundColor: MaquetteTokens.blanc,
+                        eyeStyle: const QrEyeStyle(
+                          eyeShape: QrEyeShape.square,
+                          color: PaletteEsc.texte,
+                        ),
+                        dataModuleStyle: const QrDataModuleStyle(
+                          dataModuleShape: QrDataModuleShape.square,
+                          color: PaletteEsc.texte,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         carte.member.fullName,
                         textAlign: TextAlign.center,
-                        style: MaquetteTokens.texte(
-                          taille: 17,
-                          poids: FontWeight.w700,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: PaletteEsc.texte,
                         ),
                       ),
-                      const SizedBox(height: 4),
                       Text(
-                        carte.member.matricule,
-                        style: MaquetteTokens.texte(
-                          taille: 14,
-                          couleur: MaquetteTokens.gris,
+                        qrData,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.texte,
                         ),
                       ),
                     ],
@@ -168,42 +194,6 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                 ),
               ),
             ),
-      ),
-    );
-  }
-
-  Widget _bouton(String icone, String libelle, VoidCallback? onTap) {
-    return Expanded(
-      child: Material(
-        color: MaquetteTokens.blanc,
-        borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconeLucide(
-                  nom: icone,
-                  taille: 22,
-                  couleur: MaquetteTokens.bleu,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  libelle,
-                  maxLines: 1,
-                  style: MaquetteTokens.texte(
-                    taille: 12.5,
-                    poids: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -230,17 +220,15 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           context.read<AppState>().church?.code,
           carte.member.matricule,
         );
-        final face =
-            _verso
-                ? _VersoCarte(carte: carte, qrData: qrData)
-                : CarteMembreVisuelle(
-                  member: carte.member,
-                  qrData: qrData,
-                  statutCotisation:
-                      carte.cotisation != null && carte.cotisation!.configuree
-                          ? carte.cotisation!.statutLabel
-                          : null,
-                );
+        final recto = CarteMembreVisuelle(
+          member: carte.member,
+          qrData: qrData,
+          statutCotisation:
+              carte.cotisation != null && carte.cotisation!.configuree
+                  ? carte.cotisation!.statutLabel
+                  : null,
+        );
+        final verso = _VersoCarte(carte: carte, qrData: qrData);
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
           child: Center(
@@ -251,34 +239,83 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
                 children: [
                   const TitreListeEsc(titre: 'Membre'),
                   const SizedBox(height: 16),
+                  // Toucher la carte la retourne, recto et verso.
                   Semantics(
                     button: true,
                     label: _verso ? 'Retourner, recto' : 'Retourner, verso',
-                    child: InkWell(
+                    child: GestureDetector(
+                      key: const Key('carte-retournement'),
                       onTap: () => setState(() => _verso = !_verso),
-                      borderRadius: BorderRadius.circular(24),
-                      child: RepaintBoundary(key: _cleCarte, child: face),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 350),
+                        transitionBuilder:
+                            (enfant, animation) => RotationYTransition(
+                              animation: animation,
+                              child: enfant,
+                            ),
+                        child: KeyedSubtree(
+                          key: ValueKey(_verso),
+                          child: _verso ? verso : recto,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
-                      _bouton(
-                        'refresh-cw',
-                        'Retourner',
-                        () => setState(() => _verso = !_verso),
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'refresh-cw',
+                          label: 'Retourner',
+                          style: BoutonSmartStyle.secondaire,
+                          onPressed: () => setState(() => _verso = !_verso),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _bouton(
-                        'scan-line',
-                        'Scanner',
-                        () => _scanner(carte, qrData),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'scan-line',
+                          label: 'Scanner',
+                          onPressed: () => _scanner(carte, qrData),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _bouton('send', 'Partager', _enCours ? null : _partager),
-                      const SizedBox(width: 8),
-                      _bouton('printer', 'Imprimer', _imprimer),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'send',
+                          label: 'Partager',
+                          chargement: _enCours,
+                          onPressed:
+                              _enCours
+                                  ? null
+                                  : () => _partager(impression: false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'printer',
+                          label: 'Imprimer',
+                          style: BoutonSmartStyle.secondaire,
+                          chargement: _enCours,
+                          onPressed: _enCours ? null : _imprimer,
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Copies hors écran, capture recto et verso
+                  // même quand une seule face est visible.
+                  Offstage(
+                    child: Column(
+                      children: [
+                        RepaintBoundary(key: _cleRecto, child: recto),
+                        RepaintBoundary(key: _cleVerso, child: verso),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -290,8 +327,9 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   }
 }
 
-/// Verso de la carte : QR grand, coordonnées réelles seulement.
-/// Une coordonnée absente ne s'affiche pas, rien n'est inventé.
+/// Verso net, contraste fort, maquette point 86.
+/// Bleu profond, logo sur tuile blanche, QR noir sur blanc,
+/// coordonnées réelles seulement, rien d'inventé.
 class _VersoCarte extends StatelessWidget {
   const _VersoCarte({required this.carte, required this.qrData});
 
@@ -312,23 +350,32 @@ class _VersoCarte extends StatelessWidget {
         return const SizedBox.shrink();
       }
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              titre,
-              style: MaquetteTokens.texte(
-                taille: 13,
-                couleur: MaquetteTokens.gris,
+            SizedBox(
+              width: 118,
+              child: Text(
+                titre,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFD6E4F8),
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            Flexible(
+            Expanded(
               child: Text(
                 valeur.trim(),
                 textAlign: TextAlign.right,
-                style: MaquetteTokens.texte(taille: 13, poids: FontWeight.w600),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteEsc.blanc,
+                ),
               ),
             ),
           ],
@@ -338,28 +385,118 @@ class _VersoCarte extends StatelessWidget {
 
     return Container(
       key: const Key('carte-verso-coordonnees'),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
       decoration: BoxDecoration(
-        color: MaquetteTokens.blanc,
-        border: Border.all(color: MaquetteTokens.ligne),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0B2A5B), Color(0xFF1463CC)],
+        ),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Image.asset(
+                  'assets/logo-e-system-pro-transparent.png',
+                  fit: BoxFit.contain,
+                  errorBuilder:
+                      (context, error, trace) => const Center(
+                        child: Text(
+                          'ESC',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0B2A5B),
+                          ),
+                        ),
+                      ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NomUneLigne(
+                      texte: eglise.name,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.blanc,
+                      ),
+                    ),
+                    const Text(
+                      'Carte de membre',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFD6E4F8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
           Center(
-            child: QrImageView(
-              data: qrData,
-              version: QrVersions.auto,
-              size: 220,
-              backgroundColor: MaquetteTokens.blanc,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: QrImageView(
+                data: qrData,
+                version: QrVersions.auto,
+                size: 220,
+                backgroundColor: PaletteEsc.blanc,
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square,
+                  color: PaletteEsc.texte,
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: PaletteEsc.texte,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Text(
+            qrData,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: PaletteEsc.blanc,
+            ),
+          ),
+          const SizedBox(height: 14),
           NomUneLigne(
             texte: membre.fullName,
             alignment: Alignment.center,
-            style: MaquetteTokens.texte(taille: 17, poids: FontWeight.w700),
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: PaletteEsc.blanc,
+            ),
           ),
           const SizedBox(height: 8),
           ligne('Matricule', membre.matricule),
@@ -368,13 +505,37 @@ class _VersoCarte extends StatelessWidget {
             ligne('Cotisation', carte.cotisation!.statutLabel),
           ligne('Téléphone', membre.phone),
           ligne('Courriel', membre.email),
-          ligne('Église', eglise.name),
           ligne('Code église', eglise.code),
           ligne('Adresse', lieu),
-          ligne('Téléphone de l’église', eglise.phone),
-          ligne('Courriel de l’église', eglise.email),
+          ligne('Téléphone église', eglise.phone),
+          ligne('Courriel église', eglise.email),
         ],
       ),
+    );
+  }
+}
+
+/// Retournement de carte, rotation horizontale douce.
+class RotationYTransition extends AnimatedWidget {
+  final Widget child;
+
+  const RotationYTransition({
+    super.key,
+    required Animation<double> animation,
+    required this.child,
+  }) : super(listenable: animation);
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = listenable as Animation<double>;
+    final angle = (1 - animation.value) * 1.5708;
+    return Transform(
+      alignment: Alignment.center,
+      transform:
+          Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..rotateY(angle),
+      child: child,
     );
   }
 }

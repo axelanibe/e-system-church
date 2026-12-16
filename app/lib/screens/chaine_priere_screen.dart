@@ -8,6 +8,7 @@ import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Chaîne de prière (lot 3d) : 24 créneaux d'une heure par jour, un
 /// membre par créneau, un créneau par membre et par jour. Adapté de
@@ -39,10 +40,18 @@ class ChainePriereScreen extends StatelessWidget {
 /// Contenu de la chaîne, sans Scaffold : réutilisé par l'onglet
 /// « Chaîne de prière » de l’écran Prière.
 class ChainePriereContenu extends StatefulWidget {
-  const ChainePriereContenu({super.key, this.jourInitial});
+  const ChainePriereContenu({
+    super.key,
+    this.jourInitial,
+    this.titreVisible = true,
+  });
 
   /// Jour affiché au départ, pour les tests, aujourd'hui sinon.
   final DateTime? jourInitial;
+
+  /// Faux dans l'onglet Chaîne de Prière, titre déjà porté
+  /// par le segment.
+  final bool titreVisible;
 
   @override
   State<ChainePriereContenu> createState() => _ChainePriereContenuState();
@@ -55,6 +64,16 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   bool _enCours = false;
   List<ProgrammeChainePriere> _programmes = const [];
   bool _modeDeplacement = false;
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String? _filtreCreneau;
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
   bool get _adminProgramme {
     final role = context.read<AppState>().role;
     return role == 'admin_eglise' || role == 'responsable_culte';
@@ -566,7 +585,25 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
   /// Grille des créneaux, maquette exacte. Trois colonnes,
   /// écart 8, tuile 66 minimum, libre bordée bleue, prise
   /// atténuée avec prénom, mon heure bleu profond.
-  Widget _grille(List<CreneauPriere> creneaux, ChainePriereJour jour) {
+  Widget _grille(List<CreneauPriere> tous, ChainePriereJour jour) {
+    final creneaux =
+        tous.where((c) {
+          if (_filtreCreneau == 'libres' && !c.estLibre) return false;
+          if (_filtreCreneau == 'couverts' && c.estLibre) return false;
+          if (_filtreCreneau == 'miens' && !c.estMien(jour.monMemberId)) {
+            return false;
+          }
+          if (_requete.isNotEmpty &&
+              !normaliserSansAccentsMaquette(
+                '${c.heure} h ${c.minute} ${c.prenom}',
+              ).contains(normaliserSansAccentsMaquette(_requete))) {
+            return false;
+          }
+          return true;
+        }).toList();
+    if (creneaux.isEmpty) {
+      return const EtatVideMaquette(message: 'Aucun créneau.');
+    }
     final lectureSeule = jour.estPasse || _enCours;
     Widget tuile(CreneauPriere c) {
       final mien = c.estMien(jour.monMemberId);
@@ -796,30 +833,72 @@ class _ChainePriereContenuState extends State<ChainePriereContenu> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
         children: [
-          TitreListeEsc(
-            titre: 'Chaîne de prière',
-            action:
-                _adminProgramme
-                    ? BoutonRondGris(
-                      key: const Key('programmer-chaine'),
-                      icone: 'calendar-plus',
-                      tooltip: 'Programmer',
-                      onPressed: _programmer,
-                    )
-                    : null,
-          ),
+          if (widget.titreVisible)
+            TitreListeEsc(
+              titre: 'Chaîne de prière',
+              action:
+                  _adminProgramme
+                      ? BoutonRondGris(
+                        key: const Key('programmer-chaine'),
+                        icone: 'calendar-plus',
+                        tooltip: 'Programmer',
+                        onPressed: _programmer,
+                      )
+                      : null,
+            )
+          else if (_adminProgramme)
+            Align(
+              alignment: Alignment.centerRight,
+              child: BoutonRondGris(
+                key: const Key('programmer-chaine'),
+                icone: 'calendar-plus',
+                tooltip: 'Programmer',
+                onPressed: _programmer,
+              ),
+            ),
           const SizedBox(height: 12),
           _calendrier(),
           const SizedBox(height: 12),
           _enTete(jour),
           _monHeure(jour),
+          const SizedBox(height: 12),
+          RechercheMaquette(
+            controller: _recherche,
+            hint: 'Rechercher',
+            libelleAccessible: 'Rechercher un créneau',
+            onChanged: (v) => setState(() => _requete = v.trim()),
+          ),
+          const SizedBox(height: 8),
+          FiltreDeroulantMaquette<String?>(
+            descripteur: DescripteurFiltreMaquette<String?>(
+              libelle: 'Créneaux',
+              hintRecherche: 'Rechercher',
+              valeur: _filtreCreneau,
+              valeurParDefaut: null,
+              options: const [
+                OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+                OptionFiltreMaquette<String?>(
+                  valeur: 'libres',
+                  libelle: 'Libres',
+                ),
+                OptionFiltreMaquette<String?>(
+                  valeur: 'couverts',
+                  libelle: 'Couverts',
+                ),
+                OptionFiltreMaquette<String?>(
+                  valeur: 'miens',
+                  libelle: 'Mon heure',
+                ),
+              ],
+              onChanged: (v) => setState(() => _filtreCreneau = v),
+            ),
+          ),
           const TitreSectionEsc(titre: 'Heures'),
           _grille(creneaux, jour),
           const TitreSectionEsc(titre: 'Sujet de prière'),
           LignePlateEsc(
             icone: 'flame',
             titre: 'Envoyer un sujet de prière privé',
-            sousTitre: 'Privé, jamais affiché publiquement',
             separateur: false,
             onTap: _sujetPrive,
           ),

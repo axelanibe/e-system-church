@@ -342,16 +342,24 @@ void main() {
       );
       expect(find.text('Bible'), findsNothing);
       expect(find.byKey(const Key('selecteur-livre')), findsOneWidget);
-      expect(find.byKey(const Key('outil-bible-ecouter')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('outil-bible-ecouter')));
+      expect(find.text('Écouter'), findsOneWidget);
+      expect(find.text('Pause'), findsNothing);
+      expect(find.byKey(const Key('outil-bible-ecouter')), findsNothing);
+      expect(find.byKey(const Key('audio-flottant-bible')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('bouton-audio-bible')));
       await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pause'), findsOneWidget);
       expect(find.text('Verset 1 sur 2'), findsOneWidget);
       expect(audio.textes.single, contains('fr-FR'));
       audio.onFin?.call();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Verset 2 sur 2'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('outil-bible-ecouter')));
+      await tester.tap(find.byKey(const Key('bouton-audio-bible')));
       await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Reprendre'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('arreter-audio-bible')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Écouter'), findsOneWidget);
       expect(audio.arrete, isTrue);
       final verset = find.byWidgetPredicate(
         (w) => w is RichText && w.text.toPlainText().contains('premier verset'),
@@ -380,7 +388,7 @@ void main() {
         _EtatLot6(api),
         hauteur: 1600,
       );
-      expect(find.text('Psaumes 2, Louis Segond 1910'), findsOneWidget);
+      expect(find.text('Louis Segond 1910'), findsOneWidget);
       _sansFlottant(tester);
     });
   });
@@ -396,17 +404,16 @@ void main() {
       );
       expect(find.text('Membre'), findsWidgets);
       // Recto bleu profond, carte affichée sans blocage ni paiement.
+      expect(find.byKey(const Key('carte-retournement')), findsOneWidget);
       expect(find.text('Retourner'), findsOneWidget);
       expect(find.text('Scanner'), findsOneWidget);
       expect(find.text('Partager'), findsOneWidget);
       expect(find.text('Imprimer'), findsOneWidget);
       await tester.tap(find.text('Retourner'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const Key('carte-verso-coordonnees')), findsOneWidget);
-      expect(find.text('Matricule'), findsOneWidget);
-      await tester.tap(find.text('Scanner'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Membre'), findsWidgets);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('carte-verso-coordonnees')), findsWidgets);
+      expect(find.text('Carte de membre'), findsWidgets);
+      expect(find.text('Matricule'), findsWidgets);
       _sansFlottant(tester);
     });
 
@@ -496,11 +503,14 @@ void main() {
       _sansFlottant(tester);
     });
 
-    testWidgets('témoignages, plus créer, audio gardé', (tester) async {
+    testWidgets('témoignages, deux onglets, audio gardé', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const TemoignagesScreen(), _EtatLot6(api));
-      expect(find.byTooltip('Publier un témoignage'), findsOneWidget);
-      expect(find.text('Awa Exemple'), findsOneWidget);
+      expect(find.text('Enregistrer'), findsWidgets);
+      expect(find.text('Demandes'), findsWidgets);
+      await tester.tap(find.text('Demandes').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Awa Exemple'), findsWidgets);
       _sansFlottant(tester);
     });
 
@@ -576,7 +586,7 @@ void main() {
 
   group('Onglets fidèle à 390 px', () {
     for (final (onglet, titre) in [
-      (1, 'LIVRE'),
+      (1, 'Recherche'),
       (2, 'Membre'),
       (3, 'Clavardage'),
       (4, 'Mon espace'),
@@ -606,8 +616,7 @@ void main() {
         _EtatLot6(api),
         hauteur: 2400,
       );
-      expect(find.text('Mon église'), findsWidgets);
-      expect(find.text('Mes camps'), findsNothing);
+      expect(find.text('Mes camps'), findsOneWidget);
       expect(find.text('Transparence financière'), findsNothing);
       // Prière est une entrée du Menu actuel, une seule fois.
       expect(find.text('Prière'), findsOneWidget);

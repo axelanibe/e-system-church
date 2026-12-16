@@ -39,6 +39,10 @@ class CarteMembreVisuelle extends StatelessWidget {
   /// affiché seulement quand le serveur le renvoie.
   final String? statutCotisation;
 
+  /// Ligne statut vivante, par exemple statut membre et cotisation.
+  /// Page Carte fidèle seulement, jamais à l'impression par défaut.
+  final String? ligneStatut;
+
   const CarteMembreVisuelle({
     super.key,
     required this.member,
@@ -47,6 +51,7 @@ class CarteMembreVisuelle extends StatelessWidget {
     this.couleurStatut = Colors.grey,
     this.vertical = false,
     this.statutCotisation,
+    this.ligneStatut,
   });
 
   /// Deux initiales (prénom + nom), comme le héros et la maquette.
@@ -434,6 +439,8 @@ class CarteMembreVisuelle extends StatelessWidget {
                 'Membre depuis',
                 formatDate(member.createdAt),
               ),
+            if ((ligneStatut ?? '').isNotEmpty)
+              _lignePass(context, 'Statut', ligneStatut!),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),

@@ -39,7 +39,6 @@ class _FideleShellState extends State<FideleShell> {
   late int _index;
   int _messagesNonLus = 0;
   int _notifications = 0;
-  int _menuBadge = 0;
 
   @override
   void initState() {
@@ -68,16 +67,6 @@ class _FideleShellState extends State<FideleShell> {
       setState(() => _notifications = compteurNotifications(elements));
     } catch (_) {
       // Sans éléments lisibles, pas de pastille.
-    }
-    try {
-      final jour = await api.getChainePriere();
-      if (!mounted) return;
-      final libres = jour.totalCreneaux > jour.heuresCouvertes
-          ? jour.totalCreneaux - jour.heuresCouvertes
-          : 0;
-      setState(() => _menuBadge = libres);
-    } catch (_) {
-      // Sans chaîne lisible, pas de pastille Menu.
     }
   }
 
@@ -121,7 +110,7 @@ class _FideleShellState extends State<FideleShell> {
       NavigationDestination(
         icon: IconeLucide(nom: 'id-card', taille: 24),
         selectedIcon: IconeLucide(nom: 'id-card', taille: 24),
-        label: 'Membre',
+        label: 'Carte',
       ),
       NavigationDestination(
         icon: IconeLucide(nom: 'messenger', taille: 22),
@@ -168,24 +157,11 @@ class _FideleShellState extends State<FideleShell> {
                 onDestinationSelected: _aller,
                 labelType: NavigationRailLabelType.selected,
                 destinations: [
-                  for (var i = 0; i < destinations.length; i++)
+                  for (final d in destinations)
                     NavigationRailDestination(
-                      icon: i == destinations.length - 1
-                          ? MaquetteAvatar(
-                              nom: nom,
-                              photoUrl: state.user?.photoUrl,
-                              taille: 36,
-                            )
-                          : destinations[i].icon,
-                      selectedIcon: i == destinations.length - 1
-                          ? MaquetteAvatar(
-                              nom: nom,
-                              photoUrl: state.user?.photoUrl,
-                              taille: 36,
-                              actif: true,
-                            )
-                          : destinations[i].selectedIcon,
-                      label: Text(destinations[i].label),
+                      icon: d.icon,
+                      selectedIcon: d.selectedIcon,
+                      label: Text(d.label),
                     ),
                 ],
               ),
@@ -222,7 +198,7 @@ class _FideleShellState extends State<FideleShell> {
                   onglets: [
                     const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
                     const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
-                    const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
+                    const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
                     MaquetteOnglet(
                       icone: 'messenger',
                       libelle: 'Clavardage',
@@ -233,7 +209,6 @@ class _FideleShellState extends State<FideleShell> {
                   onTap: _aller,
                   avatarNom: nom,
                   avatarPhotoUrl: state.user?.photoUrl,
-                  avatarBadge: _menuBadge,
                 ),
       ),
     );
