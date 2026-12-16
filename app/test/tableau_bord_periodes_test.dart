@@ -52,10 +52,10 @@ void main() {
         'Radar',
         'Rendez-vous',
         'Actes',
-        'Membres',
       ]) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
       }
+      expect(find.text('Membres'), findsNWidgets(2));
       expect(find.text('Nouveau culte'), findsNothing);
       expect(find.text('Annonce'), findsNothing);
       expect(find.text('7 jours'), findsNothing);

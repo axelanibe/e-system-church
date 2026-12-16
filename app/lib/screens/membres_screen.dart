@@ -6,10 +6,10 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../maquette/creation_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../maquette/membres_maquette.dart';
 import '../models/member.dart';
 import '../state/app_state.dart';
-import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
@@ -335,27 +335,25 @@ class _MembresScreenState extends State<MembresScreen> {
       0 =>
         peutGerer
             ? [
-              BoutonIconeEnteteMaquette(
-                icone: 'user-plus',
+              BoutonSurplusCompact(
                 tooltip: 'Invitation membre',
-                fondBlanc: true,
-                onPressed: _invitation,
+                onTap: _invitation,
               ),
               const SizedBox(width: 8),
-              BoutonCreationEnteteMaquette(
-                libelleCourt: 'Membre',
+              BoutonSmartCompact(
+                libelle: 'Membre',
                 tooltip: 'Nouveau membre',
-                onPressed: _nouveauMembre,
+                onTap: _nouveauMembre,
               ),
             ]
             : const [],
       1 =>
         peutGerer
             ? [
-              BoutonCreationEnteteMaquette(
-                libelleCourt: 'Département',
+              BoutonSmartCompact(
+                libelle: 'Département',
                 tooltip: 'Nouveau département',
-                onPressed:
+                onTap:
                     () => creerDepartementMaquette(context, donnees, _charger),
               ),
             ]
@@ -363,10 +361,10 @@ class _MembresScreenState extends State<MembresScreen> {
       2 =>
         !state.lectureSeule && donnees != null
             ? [
-              BoutonCreationEnteteMaquette(
-                libelleCourt: 'Famille',
+              BoutonSmartCompact(
+                libelle: 'Famille',
                 tooltip: 'Nouvelle famille',
-                onPressed:
+                onTap:
                     () => creerFamilleOuTribuMaquette(
                       context,
                       donnees.membres,
@@ -378,10 +376,10 @@ class _MembresScreenState extends State<MembresScreen> {
       3 =>
         !state.lectureSeule && donnees != null
             ? [
-              BoutonCreationEnteteMaquette(
-                libelleCourt: 'Cellule',
+              BoutonSmartCompact(
+                libelle: 'Cellule',
                 tooltip: 'Nouvelle cellule',
-                onPressed:
+                onTap:
                     () => creerCelluleMaquette(
                       context,
                       donnees.membres,
@@ -497,7 +495,6 @@ class _MembresScreenState extends State<MembresScreen> {
               valeur: _filtre,
               valeurParDefaut: 'tous',
               options: const [
-                OptionFiltreMaquette<String>(valeur: 'tous', libelle: 'Tous'),
                 OptionFiltreMaquette<String>(
                   valeur: 'actif',
                   libelle: 'Actifs',
@@ -522,11 +519,40 @@ class _MembresScreenState extends State<MembresScreen> {
               onChanged: (v) => setState(() => _filtre = v),
             ),
           ),
-          TitreSectionMaquette(
-            titre: 'Membres',
-            etiquette: pluriel(membres.length, 'membre'),
-            haut: 8,
+          const SizedBox(height: 12),
+          CartesChiffresCompactes(
+            chiffres: [
+              ChiffreCompact(
+                valeur: '${donnees.membres.length}',
+                libelle: 'Total',
+                icone: 'users',
+                actif: _filtre == 'tous',
+                onTap: () => setState(() => _filtre = 'tous'),
+              ),
+              ChiffreCompact(
+                valeur:
+                    '${donnees.membres.where((m) => correspondFiltreMaquette(m, 'actif')).length}',
+                libelle: 'Actifs',
+                icone: 'check',
+                actif: _filtre == 'actif',
+                onTap: () => setState(() => _filtre = 'actif'),
+              ),
+              ChiffreCompact(
+                valeur:
+                    '${donnees.membres.where((m) => correspondFiltreMaquette(m, 'visiter')).length}',
+                libelle: 'À visiter',
+                icone: 'radar',
+                actif: _filtre == 'visiter',
+                onTap: () => setState(() => _filtre = 'visiter'),
+              ),
+              ChiffreCompact(
+                valeur: '${membres.length}',
+                libelle: 'Affichés',
+                icone: 'search',
+              ),
+            ],
           ),
+          const SizedBox(height: 12),
           if (membres.isEmpty)
             const EtatVideMaquette(message: 'Aucun membre')
           else
@@ -539,6 +565,41 @@ class _MembresScreenState extends State<MembresScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _actionsMembre(Member membre) async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: membre.fullName,
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'user',
+                titre: 'Fiche membre',
+                onTap: () => Navigator.of(sheetContext).pop('fiche'),
+              ),
+              LigneMaquette(
+                icone: 'pencil',
+                titre: 'Modifier',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('modifier'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    final change = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                choix == 'modifier'
+                    ? MemberFormScreen(member: membre)
+                    : MemberDetailScreen(member: membre),
+      ),
+    );
+    if (change == true && mounted) await _charger();
   }
 
   Widget _ligneMembre(Member membre, {required bool separateur}) {
@@ -562,14 +623,24 @@ class _MembresScreenState extends State<MembresScreen> {
       titre: membre.fullName,
       sousTitre: sousTitre,
       separateur: separateur,
-      fin:
-          anniversaire
-              ? const IconeLucide(
-                nom: 'cake',
-                taille: 22,
-                couleur: PaletteEsc.bleu,
-              )
-              : null,
+      fin: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (anniversaire) ...[
+            const IconeLucide(
+              nom: 'cake',
+              taille: 22,
+              couleur: PaletteEsc.bleu,
+            ),
+            const SizedBox(width: 4),
+          ],
+          BoutonSurplusCompact(
+            tooltip: 'Plus d’actions, ${membre.fullName}',
+            fondSurface: true,
+            onTap: () => _actionsMembre(membre),
+          ),
+        ],
+      ),
       onTap: () async {
         final change = await Navigator.of(context).push<bool>(
           MaterialPageRoute(builder: (_) => MemberDetailScreen(member: membre)),

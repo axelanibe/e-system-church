@@ -131,15 +131,11 @@ void main() {
       // icônes, aucune cellule sur l'accueil.
       expect(find.byType(ChiffresEsc), findsNothing);
       expect(find.text('Chiffres de mon église'), findsNothing);
-      for (final action in [
-        'Nouveau membre',
-        'Publier',
-        'Radar',
-        'Actes',
-        'Membres',
-      ]) {
+      for (final action in ['Nouveau membre', 'Publier', 'Radar', 'Actes']) {
         expect(find.text(action), findsOneWidget, reason: action);
       }
+      // Chiffre compact et action rapide, groupe A.
+      expect(find.text('Membres'), findsNWidgets(2));
       expect(find.text('Nouveau culte'), findsNothing);
       expect(find.text('Cartes'), findsNothing);
     });

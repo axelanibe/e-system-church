@@ -87,13 +87,14 @@ void main() {
       // dans le Menu seulement.
       expect(find.text('Chiffres de mon église'), findsNothing);
       expect(find.text('Synthèse financière'), findsNothing);
-      expect(find.text('Actions'), findsOneWidget);
+      expect(find.text('Actions'), findsNothing);
       expect(find.text('Nouveau membre'), findsOneWidget);
       expect(find.text('Scanner les présences'), findsNothing);
       expect(find.text('À traiter'), findsNothing);
-      for (final libelle in ['Radar', 'Actes', 'Membres']) {
+      for (final libelle in ['Radar', 'Actes']) {
         expect(find.text(libelle), findsOneWidget, reason: libelle);
       }
+      expect(find.text('Membres'), findsNWidgets(2));
       expect(find.text('Cartes'), findsNothing);
       expect(find.text('Tout à jour'), findsNothing);
     });

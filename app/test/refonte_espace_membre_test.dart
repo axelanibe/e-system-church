@@ -371,7 +371,7 @@ void main() {
         api,
       );
       for (final libelle in [
-        'Notes',
+        'Sermon vivant',
         'Enseignements',
         'Cotisation',
         'Rendez-vous',

@@ -110,7 +110,7 @@ class _FideleShellState extends State<FideleShell> {
       NavigationDestination(
         icon: IconeLucide(nom: 'id-card', taille: 24),
         selectedIcon: IconeLucide(nom: 'id-card', taille: 24),
-        label: 'Membre',
+        label: 'Carte',
       ),
       NavigationDestination(
         icon: IconeLucide(nom: 'messenger', taille: 22),
@@ -198,7 +198,7 @@ class _FideleShellState extends State<FideleShell> {
                   onglets: [
                     const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
                     const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
-                    const MaquetteOnglet(icone: 'id-card', libelle: 'Membre'),
+                    const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
                     MaquetteOnglet(
                       icone: 'messenger',
                       libelle: 'Clavardage',

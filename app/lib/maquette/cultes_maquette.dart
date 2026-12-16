@@ -248,15 +248,11 @@ class CarteProchainCulte extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final debut = dateMuraleCulte(culte.dateHeure);
-    final duree = dureeCulte(culte);
     final dirigeant = dirigeantCulte(culte);
     final details = <String>[
       if (debut != null) dateLongueCulte(debut),
-      if ((culte.theme ?? '').trim().isNotEmpty)
-        'Thème, ${culte.theme!.trim()}',
-      if ((culte.orateur ?? '').trim().isNotEmpty)
-        'Orateur, ${culte.orateur!.trim()}',
-      if (dirigeant != null) 'Dirigeant, $dirigeant',
+      if ((culte.theme ?? '').trim().isNotEmpty) culte.theme!.trim(),
+      if (dirigeant != null) dirigeant,
     ];
     return Material(
       color: const Color(0xFF1877F2),
@@ -269,25 +265,8 @@ class CarteProchainCulte extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const MaquetteLogo(taille: 32, surBleu: true),
-                  if (nomTemple.trim().isNotEmpty) ...[
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: MaquetteNomUneLigne(
-                        texte: nomTemple.trim(),
-                        style: MaquetteTokens.texte(
-                          taille: 15,
-                          poids: FontWeight.w700,
-                          couleur: MaquetteTokens.blanc,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 12),
+              const MaquetteLogo(taille: 32, surBleu: true),
+              const SizedBox(height: 10),
               Text(
                 prochain ? 'PROCHAIN CULTE' : 'DERNIER CULTE',
                 style: MaquetteTokens.texte(
@@ -327,21 +306,11 @@ class CarteProchainCulte extends StatelessWidget {
                       icone: 'clock',
                       texte: horaireCulte(culte),
                     ),
-                  if (duree != null)
-                    MaquettePastilleCulte(icone: 'clock', texte: duree),
-                  MaquettePastilleCulte(
-                    icone: 'calendar',
-                    texte: programmationCourteCulte(culte),
-                  ),
                   if ((culte.lieu ?? '').trim().isNotEmpty)
                     MaquettePastilleCulte(
                       icone: 'map-pin',
                       texte: culte.lieu!.trim(),
                     ),
-                  const MaquettePastilleCulte(
-                    icone: 'users',
-                    texte: 'Présences ouvertes',
-                  ),
                 ],
               ),
             ],
@@ -379,16 +348,13 @@ class LigneProgrammeCulte extends StatelessWidget {
         [
           horaireCulte(culte),
           if ((culte.lieu ?? '').trim().isNotEmpty) culte.lieu!.trim(),
-        ].where((e) => e.isNotEmpty).join(', '),
+          if (conflit) 'Conflit',
+        ].where((e) => e.isNotEmpty).join(' · '),
+        couleur: conflit ? couleurConflit : null,
+        gras: conflit,
       ),
-      _sousLigne(programmationCourteCulte(culte)),
-      if (conflit) _sousLigne('Conflit', couleur: couleurConflit, gras: true),
-      if ((culte.theme ?? '').trim().isNotEmpty)
-        _sousLigne('Thème, ${culte.theme!.trim()}'),
-      if ((culte.orateur ?? '').trim().isNotEmpty)
-        _sousLigne('Orateur, ${culte.orateur!.trim()}'),
       if (dirigeant != null)
-        _sousLigne('Dirigeant, $dirigeant')
+        _sousLigne(dirigeant)
       else
         _sousLigne('Responsable absent', couleur: couleurAbsent, gras: true),
     ];
@@ -399,7 +365,7 @@ class LigneProgrammeCulte extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 13, 8, 13),
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

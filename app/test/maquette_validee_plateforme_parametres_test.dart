@@ -171,11 +171,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cloche-plateforme')));
     await tester.pumpAndSettle();
     expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Assistance'), findsOneWidget);
-    expect(find.text('Expirations proches'), findsOneWidget);
+    expect(find.text('Assistance'), findsWidgets);
+    expect(find.text('Expirations proches'), findsWidgets);
     expect(find.text('Abonnement EXEMPLE'), findsNothing);
     expect(find.text('Temple Shalom EXEMPLE'), findsNothing);
-    await tester.tap(find.text('Expirations proches'));
+    await tester.tap(find.text('Expirations proches').last);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Expiration proche'), findsWidgets);

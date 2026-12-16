@@ -9,11 +9,11 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/liste_avec_fab.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
 import 'chaine_priere_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Module 5 — Demandes de prière et messages internes.
 class PrieresScreen extends StatefulWidget {
@@ -25,19 +25,15 @@ class PrieresScreen extends StatefulWidget {
 
 class _PrieresScreenState extends State<PrieresScreen> {
   int _tab = 0;
-
-  // L'onglet Demandes est-il vide ? Sert à masquer le FAB quand
-  // l'état vide affiche déjà le bouton de création (un seul bouton).
-  bool _demandesVides = false;
-  // Idem pour l'onglet Messages internes.
-  bool _messagesVides = false;
   final _searchController = TextEditingController();
   String _query = '';
   String? _statutFilter;
+  bool? _confidentielFilter;
 
   late Future<List<DemandePriere>> _demandesFuture;
   late Future<List<MessageInterne>> _messagesFuture;
   late Future<MemberPage> _membresFuture;
+  late Future<int> _heuresLibresFuture;
 
   @override
   void initState() {
@@ -46,6 +42,10 @@ class _PrieresScreenState extends State<PrieresScreen> {
     _demandesFuture = api.getDemandesPriere();
     _messagesFuture = api.getMessagesInternes();
     _membresFuture = api.getMembers();
+    _heuresLibresFuture = api
+        .getChainePriere()
+        .then((jour) => jour.creneaux.where((c) => c.estLibre).length)
+        .catchError((_) => 0);
   }
 
   @override
@@ -57,11 +57,12 @@ class _PrieresScreenState extends State<PrieresScreen> {
   void _refresh() {
     final api = context.read<AppState>().api;
     setState(() {
-      if (_tab == 0) {
-        _demandesFuture = api.getDemandesPriere(statut: _statutFilter);
-      } else {
-        _messagesFuture = api.getMessagesInternes();
-      }
+      _demandesFuture = api.getDemandesPriere();
+      _messagesFuture = api.getMessagesInternes();
+      _heuresLibresFuture = api
+          .getChainePriere()
+          .then((jour) => jour.creneaux.where((c) => c.estLibre).length)
+          .catchError((_) => 0);
     });
   }
 
@@ -82,20 +83,10 @@ class _PrieresScreenState extends State<PrieresScreen> {
   }
 
   bool _matches(String text) =>
-      _query.isEmpty || text.toLowerCase().contains(_query.toLowerCase());
-
-  Color _demandeColor(String statut) {
-    switch (statut) {
-      case 'nouvelle':
-        return PaletteEsc.texteSecondaire;
-      case 'en_cours':
-        return AppTheme.bleuFonce;
-      case 'terminee':
-        return PaletteAdmin.violet;
-      default:
-        return Colors.grey;
-    }
-  }
+      _query.isEmpty ||
+      normaliserSansAccentsMaquette(
+        text,
+      ).contains(normaliserSansAccentsMaquette(_query));
 
   String _demandeLabel(String statut) {
     switch (statut) {
@@ -257,349 +248,591 @@ class _PrieresScreenState extends State<PrieresScreen> {
     );
   }
 
-  Widget _demandesTab(List<Member> membres) {
-    // Lot B, tranche 1 : seuls l'admin et le responsable de culte peuvent
-    // modifier ou supprimer une demande (le serveur l'impose aussi) ;
-    // tout membre peut en déposer une et lire les non confidentielles.
-    final peutGerer = context.watch<AppState>().canManageMembers;
-    return Column(
-      children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher une demande de prière',
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final entry
-                    in <String, String?>{
-                      'Toutes': null,
-                      'Nouvelles': 'nouvelle',
-                      'En cours': 'en_cours',
-                      'Terminées': 'terminee',
-                    }.entries)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ChoiceChip(
-                      label: Text(entry.key),
-                      selected: _statutFilter == entry.value,
-                      onSelected: (_) {
-                        setState(() {
-                          _statutFilter = entry.value;
-                          _demandesFuture = context
-                              .read<AppState>()
-                              .api
-                              .getDemandesPriere(statut: entry.value);
-                        });
-                      },
+  void _detailDemande(DemandePriere d, bool peutGerer) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    d.sujet,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
                     ),
                   ),
-              ],
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      if ((d.demandeurNom ?? '').isNotEmpty)
+                        LigneMaquette(
+                          icone: 'user',
+                          titre: 'Demandeur',
+                          sousTitre: d.demandeurNom,
+                        ),
+                      if (d.createdAt != null)
+                        LigneMaquette(
+                          icone: 'calendar-days',
+                          titre: 'Date',
+                          sousTitre: formatDate(d.createdAt),
+                        ),
+                      if ((d.details ?? '').isNotEmpty)
+                        LigneMaquette(
+                          icone: 'file-text',
+                          titre: 'Détails',
+                          sousTitre: d.details,
+                        ),
+                      const LigneMaquette(
+                        icone: 'user-check',
+                        titre: 'Qui gère',
+                        sousTitre: 'Responsable de culte',
+                        separateur: false,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: FutureBuilder<List<DemandePriere>>(
-            future: _demandesFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
-              }
-              final items =
-                  snapshot.data!.where((d) => _matches(d.sujet)).toList();
-              if (items.isEmpty != _demandesVides) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _demandesVides != items.isEmpty) {
-                    setState(() => _demandesVides = items.isEmpty);
-                  }
-                });
-              }
-              if (items.isEmpty) {
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'flame'),
-                  message:
-                      snapshot.data!.isEmpty
-                          ? 'Aucune demande.'
-                          : 'Aucune demande ne correspond à la recherche.',
-                  actionLabel: 'Créer une demande',
-                  onAction: () => _createDemande(membres),
-                );
-              }
-              return ListeAvecFab(
-                child: RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final d = items[index];
-                      return Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: IconeLucide(nom: 'flame'),
-                          ),
-                          title: Text(d.sujet),
-                          subtitle: Text(
-                            '${d.demandeurNom ?? '—'}'
-                            '${d.confidentiel ? ' · Confidentiel' : ''}'
-                            '${d.details != null ? ' · ${d.details}' : ''}'
-                            ' · ${afficherDateTime(d.createdAt)}',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              StatusChip(
-                                label: _demandeLabel(d.statut),
-                                color: _demandeColor(d.statut),
-                              ),
-                              if (peutGerer)
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  tooltip: 'Supprimer',
-                                  onPressed: () => _deleteDemande(d),
-                                ),
-                            ],
-                          ),
-                          onTap:
-                              peutGerer
-                                  ? () async {
-                                    String? choix;
-                                    await showDialog<void>(
-                                      context: context,
-                                      builder:
-                                          (ctx) => AlertDialog(
-                                            title: Text(d.sujet),
-                                            content: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                if (d.demandeurNom != null)
-                                                  Text(
-                                                    'Demandé par : ${d.demandeurNom}',
-                                                  ),
-                                                if (d.createdAt != null)
-                                                  Text(
-                                                    'Le ${formatDate(d.createdAt)}',
-                                                  ),
-                                                Text(
-                                                  'Statut actuel : ${_demandeLabel(d.statut)}',
-                                                ),
-                                                if (d.details != null &&
-                                                    d.details!.isNotEmpty) ...[
-                                                  const SizedBox(height: 8),
-                                                  Text(d.details!),
-                                                ],
-                                              ],
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed:
-                                                    () =>
-                                                        Navigator.of(ctx).pop(),
-                                                child: const Text('Fermer'),
-                                              ),
-                                              if (d.statut != 'en_cours')
-                                                TextButton(
-                                                  onPressed: () {
-                                                    choix = 'en_cours';
-                                                    Navigator.of(ctx).pop();
-                                                  },
-                                                  child: const Text(
-                                                    'Passer en cours',
-                                                  ),
-                                                ),
-                                              if (d.statut != 'terminee')
-                                                TextButton(
-                                                  onPressed: () {
-                                                    choix = 'terminee';
-                                                    Navigator.of(ctx).pop();
-                                                  },
-                                                  child: const Text(
-                                                    'Marquer terminée',
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                    );
-                                    if (choix != null) {
-                                      await _setDemandeStatut(d, choix!);
-                                    }
-                                  }
-                                  : null,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 
-  Widget _messagesTab(List<Member> membres) {
-    final noms = {for (final m in membres) m.id: m.fullName};
-    return Column(
-      children: [
-        searchField(
-          controller: _searchController,
-          onChanged: (v) => setState(() => _query = v.trim()),
-          label: 'Rechercher un message',
-        ),
-        Expanded(
-          child: FutureBuilder<List<MessageInterne>>(
-            future: _messagesFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
+  Widget _demandesTab(List<Member> membres) {
+    final peutGerer = context.watch<AppState>().canManageMembers;
+    return FutureBuilder<List<DemandePriere>>(
+      future: _demandesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _refresh,
+          );
+        }
+        final toutes = snapshot.data!;
+        final items =
+            toutes.where((d) {
+              if (_statutFilter != null && d.statut != _statutFilter) {
+                return false;
               }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry: _refresh,
-                );
+              if (_confidentielFilter != null &&
+                  d.confidentiel != _confidentielFilter) {
+                return false;
               }
-              final items =
-                  snapshot.data!.where((m) => _matches(m.sujet)).toList();
-              if (items.isEmpty != _messagesVides) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _messagesVides != items.isEmpty) {
-                    setState(() => _messagesVides = items.isEmpty);
-                  }
-                });
-              }
-              if (items.isEmpty) {
-                return EmptyState(
-                  icone: const IconeLucide(nom: 'send'),
-                  message:
-                      snapshot.data!.isEmpty
-                          ? 'Aucun message.'
-                          : 'Aucun message ne correspond à la recherche.',
-                  actionLabel: 'Écrire un message',
-                  onAction: () => _createMessage(membres),
-                );
-              }
-              return ListeAvecFab(
-                child: RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final m = items[index];
-                      return ListTile(
-                        leading: const CircleAvatar(
-                          child: IconeLucide(nom: 'send'),
-                        ),
-                        title: Text(m.sujet),
-                        subtitle: Text(
-                          '${m.destinataireId != null ? 'À : ${noms[m.destinataireId] ?? '—'} · ' : ''}${m.corps} · ${afficherDateTime(m.createdAt)}',
-                        ),
-                      );
-                    },
+              return _matches('${d.sujet} ${d.demandeurNom ?? ''}');
+            }).toList();
+        return FutureBuilder<int>(
+          future: _heuresLibresFuture,
+          builder: (context, heuresSnap) {
+            return RefreshIndicator(
+              color: PaletteEsc.bleu,
+              onRefresh: () async => _refresh(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  _ChiffresC([
+                    (
+                      '${toutes.where((d) => d.statut == 'nouvelle').length}',
+                      'Nouvelles',
+                    ),
+                    (
+                      '${toutes.where((d) => d.statut == 'en_cours').length}',
+                      'En cours',
+                    ),
+                    ('${heuresSnap.data ?? 0}', 'Heures libres'),
+                  ]),
+                  const SizedBox(height: 12),
+                  const _QuiGereC('Responsable de culte'),
+                  RechercheMaquette(
+                    controller: _searchController,
+                    hint: 'Rechercher',
+                    libelleAccessible: 'Rechercher une demande de prière',
+                    onChanged: (v) => setState(() => _query = v.trim()),
                   ),
+                  const SizedBox(height: 8),
+                  PaireFiltresDeroulantsMaquette<String?, bool?>(
+                    premier: DescripteurFiltreMaquette<String?>(
+                      libelle: 'Statut',
+                      hintRecherche: 'Rechercher un statut',
+                      valeur: _statutFilter,
+                      valeurParDefaut: null,
+                      options: const [
+                        OptionFiltreMaquette<String?>(
+                          valeur: null,
+                          libelle: 'Toutes',
+                        ),
+                        OptionFiltreMaquette<String?>(
+                          valeur: 'nouvelle',
+                          libelle: 'Nouvelles',
+                        ),
+                        OptionFiltreMaquette<String?>(
+                          valeur: 'en_cours',
+                          libelle: 'En cours',
+                        ),
+                        OptionFiltreMaquette<String?>(
+                          valeur: 'terminee',
+                          libelle: 'Terminées',
+                        ),
+                      ],
+                      onChanged: (v) => setState(() => _statutFilter = v),
+                    ),
+                    second: DescripteurFiltreMaquette<bool?>(
+                      libelle: 'Confidentiel',
+                      hintRecherche: 'Rechercher',
+                      valeur: _confidentielFilter,
+                      valeurParDefaut: null,
+                      options: const [
+                        OptionFiltreMaquette<bool?>(
+                          valeur: null,
+                          libelle: 'Tous',
+                        ),
+                        OptionFiltreMaquette<bool?>(
+                          valeur: true,
+                          libelle: 'Confidentiel',
+                        ),
+                        OptionFiltreMaquette<bool?>(
+                          valeur: false,
+                          libelle: 'Non confidentiel',
+                        ),
+                      ],
+                      onChanged: (v) => setState(() => _confidentielFilter = v),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty)
+                    const EtatVideMaquette(message: 'Aucune demande.')
+                  else
+                    ListeMaquette(
+                      enfants: [
+                        for (var i = 0; i < items.length; i++)
+                          LigneMaquette(
+                            icone: 'flame',
+                            titre: items[i].sujet,
+                            sousTitre: [
+                              if ((items[i].demandeurNom ?? '').isNotEmpty)
+                                items[i].demandeurNom!,
+                              if (items[i].createdAt != null)
+                                formatDate(items[i].createdAt),
+                              if (items[i].confidentiel) 'Confidentiel',
+                            ].join(' · '),
+                            valeur: items[i].statut == 'nouvelle'
+                                ? null
+                                : _demandeLabel(items[i].statut),
+                            separateur: i < items.length - 1,
+                            onTap: () => _detailDemande(items[i], peutGerer),
+                            fin:
+                                peutGerer
+                                    ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (items[i].statut == 'nouvelle')
+                                          TextButton(
+                                            onPressed:
+                                                () => _setDemandeStatut(
+                                                  items[i],
+                                                  'en_cours',
+                                                ),
+                                            child: const Text('En cours'),
+                                          ),
+                                        _TroisPointsC(
+                                          actions: [
+                                            if (items[i].statut != 'en_cours')
+                                              ('en_cours', 'Passer en cours'),
+                                            if (items[i].statut != 'terminee')
+                                              ('terminee', 'Marquer terminée'),
+                                            ('supprimer', 'Supprimer'),
+                                          ],
+                                          onChoix: (choix) {
+                                            if (choix == 'supprimer') {
+                                              _deleteDemande(items[i]);
+                                            } else {
+                                              _setDemandeStatut(
+                                                items[i],
+                                                choix,
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    )
+                                    : null,
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _messagesContenu(List<Member> membres) {
+    final noms = {for (final m in membres) m.id: m.fullName};
+    return FutureBuilder<List<MessageInterne>>(
+      future: _messagesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const AppLoading();
+        }
+        if (snapshot.hasError) {
+          return AppError(
+            message: snapshot.error.toString(),
+            onRetry: _refresh,
+          );
+        }
+        final tous = snapshot.data!;
+        final items =
+            tous.where((m) => _matches('${m.sujet} ${m.corps}')).toList();
+        return RefreshIndicator(
+          color: PaletteEsc.bleu,
+          onRefresh: () async => _refresh(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              _ChiffresC([
+                ('${tous.length}', 'Messages'),
+                (
+                  '${tous.where((m) => m.destinataireId != null).length}',
+                  'Destinataires',
                 ),
-              );
-            },
+                ('${membres.length}', 'Membres'),
+              ]),
+              const SizedBox(height: 12),
+              RechercheMaquette(
+                controller: _searchController,
+                hint: 'Rechercher',
+                libelleAccessible: 'Rechercher un message',
+                onChanged: (v) => setState(() => _query = v.trim()),
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                const EtatVideMaquette(message: 'Aucun message.')
+              else
+                ListeMaquette(
+                  enfants: [
+                    for (var i = 0; i < items.length; i++)
+                      LigneMaquette(
+                        icone: 'send',
+                        titre: items[i].sujet,
+                        sousTitre: [
+                          if (items[i].destinataireId != null)
+                            noms[items[i].destinataireId] ?? '',
+                          afficherDateTime(items[i].createdAt),
+                        ].where((e) => e.isNotEmpty).join(' · '),
+                        separateur: i < items.length - 1,
+                        onTap: () => _detailDemandeMessage(items[i], noms),
+                      ),
+                  ],
+                ),
+            ],
           ),
-        ),
-      ],
+        );
+      },
+    );
+  }
+
+  void _detailDemandeMessage(MessageInterne m, Map<String, String> noms) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    m.sujet,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      if (m.destinataireId != null)
+                        LigneMaquette(
+                          icone: 'user',
+                          titre: 'Destinataire',
+                          sousTitre: noms[m.destinataireId] ?? '',
+                        ),
+                      LigneMaquette(
+                        icone: 'message-circle',
+                        titre: 'Message',
+                        sousTitre: m.corps,
+                        separateur: false,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  void _ouvrirMessages(List<Member> membres) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => Scaffold(
+              backgroundColor: PaletteEsc.surface,
+              appBar: AppBarMaquette(
+                automaticallyImplyLeading: false,
+                leadingWidth: 84,
+                leading: const RetourMotMaquette(),
+                title: const Text('Messages internes'),
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: BoutonCreationPlus(
+                      tooltip: 'Nouveau message',
+                      onPressed: () => _createMessage(membres),
+                    ),
+                  ),
+                ],
+              ),
+              body: StatefulBuilder(
+                builder: (context, setLocal) => _messagesContenu(membres),
+              ),
+            ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Poussé : une route poussée n’hérite pas du thème local de
-    // la coquille, l’écran s’enveloppe lui-même dans le thème
-    // admin (correction écarts web20).
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
-      child: DefaultTabController(
-        length: 3,
-        child: Scaffold(
-          appBar: AppBarMaquette(
-            title: const Text('Prière'),
-            bottom: TabBar(
-              isScrollable: true,
-              onTap:
-                  (i) => setState(() {
-                    _tab = i;
-                    _query = '';
-                    _searchController.clear();
-                  }),
-              tabs: const [
-                Tab(text: 'Demandes'),
-                Tab(text: 'Messages internes'),
-                Tab(text: 'Chaîne de prière'),
-              ],
+      child: Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        appBar: AppBarMaquette(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: const RetourMotMaquette(),
+          title: const Text('Prière'),
+          actions: [
+            if (_tab == 0)
+              BoutonCreationPlus(
+                tooltip: 'Nouvelle demande',
+                onPressed: () async {
+                  try {
+                    final membres = (await _membresFuture).membres;
+                    if (mounted) await _createDemande(membres);
+                  } catch (e) {
+                    if (context.mounted) showApiError(context, e);
+                  }
+                },
+              ),
+            const SizedBox(width: 6),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FutureBuilder<MemberPage>(
+                future: _membresFuture,
+                builder:
+                    (context, snapshot) => _TroisPointsC(
+                      actions: const [('messages', 'Messages internes')],
+                      onChoix: (_) {
+                        final membres =
+                            snapshot.data?.membres ?? const <Member>[];
+                        _ouvrirMessages(membres);
+                      },
+                    ),
+              ),
             ),
-
-            actions: [
-              if (!(((_tab == 2) ||
-                  (_tab == 0 && _demandesVides) ||
-                  (_tab == 1 && _messagesVides))))
+          ],
+        ),
+        body: FutureBuilder<MemberPage>(
+          future: _membresFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const AppLoading();
+            }
+            if (snapshot.hasError) {
+              return AppError(
+                message: snapshot.error.toString(),
+                onRetry:
+                    () => setState(() {
+                      _membresFuture =
+                          context.read<AppState>().api.getMembers();
+                    }),
+              );
+            }
+            final membres = snapshot.data!.membres;
+            return Column(
+              children: [
                 Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: BoutonCreationPlus(
-                    tooltip: _tab == 0 ? 'Nouvelle demande' : 'Nouveau message',
-                    onPressed: () async {
-                      try {
-                        final membres = (await _membresFuture).membres;
-                        if (!mounted) return;
-                        if (_tab == 0) {
-                          await _createDemande(membres);
-                        } else {
-                          await _createMessage(membres);
-                        }
-                      } catch (e) {
-                        if (context.mounted) showApiError(context, e);
-                      }
-                    },
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: SegmentsMaquette(
+                    libelles: const ['Demandes', 'Chaîne'],
+                    index: _tab,
+                    onChanged:
+                        (i) => setState(() {
+                          _tab = i;
+                          _query = '';
+                          _searchController.clear();
+                        }),
                   ),
                 ),
-            ],
-          ),
-          body: FutureBuilder<MemberPage>(
-            future: _membresFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const AppLoading();
-              }
-              if (snapshot.hasError) {
-                return AppError(
-                  message: snapshot.error.toString(),
-                  onRetry:
-                      () => setState(() {
-                        _membresFuture =
-                            context.read<AppState>().api.getMembers();
-                      }),
-                );
-              }
-              final membres = snapshot.data!.membres;
-              return TabBarView(
-                children: [
-                  _demandesTab(membres),
-                  _messagesTab(membres),
-                  const ChainePriereContenu(),
-                ],
-              );
-            },
-          ),
-          // L'onglet Chaîne de prière n'a pas de bouton d'action
-          // global : prendre ou libérer se fait sur chaque créneau.
+                Expanded(
+                  child:
+                      _tab == 0
+                          ? _demandesTab(membres)
+                          : const ChainePriereContenu(titreVisible: false),
+                ),
+              ],
+            );
+          },
         ),
       ),
+    );
+  }
+}
+
+/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
+/// chiffre d'abord, libellé court dessous. Aide locale, aucun
+/// composant partagé créé sans accord.
+class _ChiffresC extends StatelessWidget {
+  const _ChiffresC(this.entrees);
+
+  final List<(String, String)> entrees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < entrees.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$1,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Trois points du groupe C. Surplus d'actions seulement,
+/// action principale visible hors du menu.
+class _TroisPointsC extends StatelessWidget {
+  const _TroisPointsC({required this.actions, required this.onChoix});
+
+  final List<(String, String)> actions;
+  final ValueChanged<String> onChoix;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Plus d’actions',
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        child: const Center(
+          child: IconeLucide(
+            nom: 'more-horizontal',
+            taille: 22,
+            couleur: PaletteEsc.texte,
+          ),
+        ),
+      ),
+      onSelected: onChoix,
+      itemBuilder:
+          (context) => [
+            for (final action in actions)
+              PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
+          ],
+    );
+  }
+}
+
+/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
+/// aucun nom inventé.
+class _QuiGereC extends StatelessWidget {
+  const _QuiGereC(this.sousTitre);
+
+  final String sousTitre;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListeMaquette(
+      bas: 12,
+      enfants: [
+        LigneMaquette(
+          icone: 'user-check',
+          titre: 'Qui gère',
+          sousTitre: sousTitre,
+          separateur: false,
+        ),
+      ],
     );
   }
 }

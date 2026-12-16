@@ -108,7 +108,7 @@ Future<void> _capture(WidgetTester tester, String nom) async {
 }
 
 void main() {
-  testWidgets('bible sélecteurs et sept outils 390', (tester) async {
+  testWidgets('bible sélecteurs six outils audio flottant 390', (tester) async {
     final api = await _apiMembre(tester);
     await _monter(
       tester,
@@ -122,7 +122,6 @@ void main() {
     for (final cle in [
       'recherche',
       'favoris',
-      'ecouter',
       'plan',
       'strong',
       'dico',
@@ -130,6 +129,9 @@ void main() {
     ]) {
       expect(find.byKey(Key('outil-bible-$cle')), findsOneWidget, reason: cle);
     }
+    expect(find.byKey(const Key('outil-bible-ecouter')), findsNothing);
+    expect(find.byKey(const Key('audio-flottant-bible')), findsOneWidget);
+    expect(find.byKey(const Key('bouton-audio-bible')), findsOneWidget);
     await _capture(tester, 'bible_390');
     await tester.tap(find.byKey(const Key('selecteur-livre')));
     await tester.pump(const Duration(milliseconds: 600));
@@ -144,12 +146,15 @@ void main() {
   ) async {
     final api = await _apiMembre(tester);
     await _monter(tester, const Scaffold(body: CarteFideleScreen()), api);
-    expect(find.byKey(const Key('carte-recto-bleu-profond')), findsOneWidget);
+    expect(find.byKey(const Key('carte-recto-bleu-profond')), findsWidgets);
+    expect(find.text('Partager'), findsOneWidget);
+    expect(find.text('Imprimer'), findsOneWidget);
+    expect(find.text('Scanner'), findsOneWidget);
     await _capture(tester, 'carte_recto_390');
-    await tester.tap(find.text('Verso'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const Key('carte-verso-coordonnees')), findsOneWidget);
-    expect(find.text('Mon église'), findsOneWidget);
+    await tester.tap(find.text('Retourner'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('carte-verso-coordonnees')), findsWidgets);
+    expect(find.textContaining('Grâce Divine'), findsWidgets);
     await _capture(tester, 'carte_verso_390');
   });
 
@@ -194,18 +199,15 @@ void main() {
     expect(find.textContaining('Grâce Divine'), findsWidgets);
     expect(find.text('École biblique'), findsOneWidget);
     await _capture(tester, 'menu_390');
+    // Doublons Accueil et onglets retirés du Menu, groupe D.
+    expect(find.text('Quiz biblique'), findsNothing);
+    expect(find.text('Ma carte'), findsNothing);
+    expect(find.text('Mes cotisations'), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Quiz biblique'),
+      find.text('Journal'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Quiz biblique'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Ma carte'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Ma carte'), findsOneWidget);
-    expect(find.text('Mes cotisations'), findsOneWidget);
+    expect(find.text('Journal'), findsOneWidget);
   });
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'bouton_smart_fidele.dart';
+
 /// Bouton doux principal : plein largeur, 48 px de haut, violet profond.
 /// Une seule action évidente par écran : le bouton principal est le
 /// geste à faire, le reste est secondaire.
@@ -22,19 +24,18 @@ class BoutonDoux extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconWidget =
-        icone ?? (icon == null ? null : Icon(icon));
-    final button = iconWidget == null
-        ? FilledButton(
-            onPressed: onPressed,
-            child: Text(label),
-          )
-        : FilledButton.icon(
-            onPressed: onPressed,
-            icon: iconWidget,
-            label: Text(label),
-          );
-    return SizedBox(width: double.infinity, child: button);
+    // Bouton smart fidèle unique, partout et pour les futurs écrans.
+    if (icone == null) {
+      return BoutonSmartFidele(label: label, onPressed: onPressed);
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        icon: icone,
+        label: Text(label),
+      ),
+    );
   }
 }
 
@@ -53,17 +54,11 @@ class BoutonDouxSecondaire extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = icon == null
-        ? OutlinedButton(
-            onPressed: onPressed,
-            child: Text(label),
-          )
-        : OutlinedButton.icon(
-            onPressed: onPressed,
-            icon: Icon(icon),
-            label: Text(label),
-          );
-    return SizedBox(width: double.infinity, child: button);
+    return BoutonSmartFidele(
+      label: label,
+      onPressed: onPressed,
+      style: BoutonSmartStyle.secondaire,
+    );
   }
 }
 
@@ -94,16 +89,18 @@ class BoutonAvecAide extends StatelessWidget {
       children: [
         secondaire
             ? BoutonDouxSecondaire(
-                label: label, onPressed: onPressed, icon: icon)
+              label: label,
+              onPressed: onPressed,
+              icon: icon,
+            )
             : BoutonDoux(label: label, onPressed: onPressed, icon: icon),
         const SizedBox(height: 6),
         Text(
           aide,
           // Maquette : aide 11,5 px.
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(fontSize: 11.5),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(fontSize: 11.5),
         ),
       ],
     );

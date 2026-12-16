@@ -8,12 +8,12 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/cultes_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../maquette/membres_maquette.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
 import '../models/presences.dart';
 import '../state/app_state.dart';
-import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/membres_esc.dart';
@@ -73,6 +73,9 @@ class _CultesScreenState extends State<CultesScreen> {
   late int _segment;
   final ValueNotifier<int> _demandeScanner = ValueNotifier(0);
   List<Culte> _cultes = const [];
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String _filtre = 'tous';
   bool _chargement = true;
   String? _erreur;
 
@@ -89,6 +92,7 @@ class _CultesScreenState extends State<CultesScreen> {
   void dispose() {
     widget.demandeSegment?.removeListener(_appliquerDemande);
     _demandeScanner.dispose();
+    _recherche.dispose();
     super.dispose();
   }
 
@@ -230,6 +234,44 @@ class _CultesScreenState extends State<CultesScreen> {
     }
   }
 
+  Future<void> _surplusEntete(bool peutGerer) async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Cultes',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'printer',
+                titre: 'Imprimer',
+                onTap: () => Navigator.of(sheetContext).pop('imprimer'),
+              ),
+              if (peutGerer)
+                LigneMaquette(
+                  icone: 'file-text',
+                  titre: 'Rapport',
+                  onTap: () => Navigator.of(sheetContext).pop('rapport'),
+                ),
+              LigneMaquette(
+                icone: 'refresh-cw',
+                titre: 'Actualiser',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('actualiser'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'imprimer') await _imprimer();
+    if (choix == 'rapport' && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const RapportsCulteActiviteScreen()),
+      );
+    }
+    if (choix == 'actualiser') await _enregistrerEntete();
+  }
+
   Future<void> _imprimer() async {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
@@ -310,28 +352,15 @@ class _CultesScreenState extends State<CultesScreen> {
                         ),
                       ),
                     ),
-                    ...[
-                      if (_peutGererCultes(state)) ...[
-                        BoutonIconeEnteteMaquette(
-                          icone: 'plus',
-                          tooltip: 'Programmer un culte',
-                          bleu: true,
-                          onPressed: _nouveauCulte,
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      BoutonIconeEnteteMaquette(
-                        icone: 'save',
-                        tooltip: 'Enregistrer',
-                        fondBlanc: true,
-                        onPressed: _enregistrerEntete,
-                      ),
+                    BoutonSurplusCompact(
+                      onTap: () => _surplusEntete(_peutGererCultes(state)),
+                    ),
+                    if (_peutGererCultes(state)) ...[
                       const SizedBox(width: 8),
-                      BoutonIconeEnteteMaquette(
-                        icone: 'printer',
-                        tooltip: 'Imprimer',
-                        bleu: true,
-                        onPressed: _imprimer,
+                      BoutonSmartCompact(
+                        libelle: 'Culte',
+                        tooltip: 'Programmer un culte',
+                        onTap: _nouveauCulte,
                       ),
                     ],
                   ],
@@ -385,17 +414,25 @@ class _CultesScreenState extends State<CultesScreen> {
       }
     }
     final affiche = prochain ?? _cultes.last;
-    final dateAffichee = dateMuraleCulte(affiche.dateHeure);
-    final journee =
-        dateAffichee == null
-            ? const <Culte>[]
-            : _cultes.where((culte) {
-              final date = dateMuraleCulte(culte.dateHeure);
-              return date != null &&
-                  date.year == dateAffichee.year &&
-                  date.month == dateAffichee.month &&
-                  date.day == dateAffichee.day;
-            }).toList();
+    bool aVenir(Culte culte) {
+      final date = dateMuraleCulte(culte.dateHeure);
+      return date != null && !date.isBefore(maintenant);
+    }
+
+    final requete = normaliserSansAccentsMaquette(_requete.trim());
+    final visibles =
+        _cultes.where((culte) {
+          if (_filtre == 'avenir' && !aVenir(culte)) return false;
+          if (_filtre == 'passes' && aVenir(culte)) return false;
+          if (_filtre == 'conflits' && !culteEnConflit(culte, _cultes)) {
+            return false;
+          }
+          if (requete.isEmpty) return true;
+          return normaliserSansAccentsMaquette(
+            '${culte.titre} ${culte.theme ?? ''} ${culte.orateur ?? ''} '
+            '${dirigeantCulte(culte) ?? ''} ${culte.lieu ?? ''}',
+          ).contains(requete);
+        }).toList();
     final peutGerer = _peutGererCultes(state);
     return RefreshIndicator(
       onRefresh: _charger,
@@ -409,55 +446,82 @@ class _CultesScreenState extends State<CultesScreen> {
             prochain: prochain != null,
             onTap: () => _ouvrirDetail(affiche),
           ),
-          if (journee.length >= 2) ...[
-            TitreSectionMaquette(
-              titre: 'Journée',
-              etiquette: dateCourteCulte(dateAffichee),
-              haut: 20,
-            ),
-            ListeMaquette(
-              enfants: [
-                for (var i = 0; i < journee.length; i++)
-                  LigneJourneeCulte(
-                    culte: journee[i],
-                    conflit: culteEnConflit(journee[i], _cultes),
-                    separateur: i < journee.length - 1,
-                    onTap: () => _ouvrirDetail(journee[i]),
-                  ),
-              ],
-            ),
-          ],
-          TitreSectionMaquette(
-            titre: 'Programme',
-            etiquette: pluriel(_cultes.length, 'culte'),
-            haut: 20,
+          const SizedBox(height: 12),
+          RechercheMaquette(
+            controller: _recherche,
+            libelleAccessible: 'Rechercher un culte',
+            onChanged: (v) => setState(() => _requete = v),
           ),
-          ListeMaquette(
-            enfants: [
-              for (var i = 0; i < _cultes.length; i++)
-                LigneProgrammeCulte(
-                  culte: _cultes[i],
-                  conflit: culteEnConflit(_cultes[i], _cultes),
-                  separateur: i < _cultes.length - 1,
-                  onTap: () => _ouvrirDetail(_cultes[i]),
-                  onPoints: peutGerer ? () => _pointsCulte(_cultes[i]) : null,
+          const SizedBox(height: 10),
+          FiltreDeroulantMaquette<String>(
+            descripteur: DescripteurFiltreMaquette<String>(
+              libelle: 'Filtrer',
+              hintRecherche: 'Rechercher un filtre',
+              valeur: _filtre,
+              valeurParDefaut: 'tous',
+              options: const [
+                OptionFiltreMaquette<String>(
+                  valeur: 'avenir',
+                  libelle: 'À venir',
                 ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'passes',
+                  libelle: 'Passés',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'conflits',
+                  libelle: 'Conflits',
+                ),
+              ],
+              onChanged: (v) => setState(() => _filtre = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CartesChiffresCompactes(
+            chiffres: [
+              ChiffreCompact(
+                valeur: '${_cultes.length}',
+                libelle: 'Total',
+                icone: 'calendar',
+                actif: _filtre == 'tous',
+                onTap: () => setState(() => _filtre = 'tous'),
+              ),
+              ChiffreCompact(
+                valeur: '${_cultes.where(aVenir).length}',
+                libelle: 'À venir',
+                icone: 'clock',
+                actif: _filtre == 'avenir',
+                onTap: () => setState(() => _filtre = 'avenir'),
+              ),
+              ChiffreCompact(
+                valeur: '${_cultes.where((c) => !aVenir(c)).length}',
+                libelle: 'Passés',
+                icone: 'check',
+                actif: _filtre == 'passes',
+                onTap: () => setState(() => _filtre = 'passes'),
+              ),
+              ChiffreCompact(
+                valeur: '${visibles.length}',
+                libelle: 'Affichés',
+                icone: 'search',
+              ),
             ],
           ),
-          if (peutGerer)
+          const SizedBox(height: 12),
+          if (visibles.isEmpty)
+            const EtatVideMaquette(message: 'Aucun culte')
+          else
             ListeMaquette(
               enfants: [
-                LigneMaquette(
-                  icone: 'file-text',
-                  titre: 'Rapport',
-                  separateur: false,
-                  onTap:
-                      () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const RapportsCulteActiviteScreen(),
-                        ),
-                      ),
-                ),
+                for (var i = 0; i < visibles.length; i++)
+                  LigneProgrammeCulte(
+                    culte: visibles[i],
+                    conflit: culteEnConflit(visibles[i], _cultes),
+                    separateur: i < visibles.length - 1,
+                    onTap: () => _ouvrirDetail(visibles[i]),
+                    onPoints:
+                        peutGerer ? () => _pointsCulte(visibles[i]) : null,
+                  ),
               ],
             ),
         ],

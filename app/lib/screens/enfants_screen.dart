@@ -6,7 +6,7 @@ import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
-import '../maquette/membres_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../models/cultes.dart';
 import '../models/enfants.dart';
 import '../state/app_state.dart';
@@ -15,7 +15,6 @@ import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
 import '../widgets/membres_esc.dart';
 import 'checkin_enfants_screen.dart';
-import 'familles_screen.dart';
 import 'invitation_groupe_screen.dart';
 
 /// Écodim, détail département maquette. Enfants réels par
@@ -40,6 +39,7 @@ String _classeDe(EnfantEcodim e) {
 class _EnfantsScreenState extends State<EnfantsScreen> {
   final _recherche = TextEditingController();
   String _requete = '';
+  String _filtre = 'tous';
 
   bool _chargement = true;
   String? _erreur;
@@ -284,6 +284,12 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                 ),
                 LigneMaquette(
                   icone: 'user-plus',
+                  titre: 'Invitation',
+                  separateur: false,
+                  onTap: () => Navigator.of(sheetContext).pop('invitation'),
+                ),
+                LigneMaquette(
+                  icone: 'users',
                   titre: 'Inscrire un membre',
                   separateur: false,
                   onTap: () => Navigator.of(sheetContext).pop('inscrire'),
@@ -294,6 +300,28 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                   separateur: false,
                   onTap: () => Navigator.of(sheetContext).pop('scanner'),
                 ),
+                LigneMaquette(
+                  icone: 'printer',
+                  titre: 'Imprimer',
+                  separateur: false,
+                  onTap: () => Navigator.of(sheetContext).pop('imprimer'),
+                ),
+                LigneMaquette(
+                  icone: 'flag',
+                  titre:
+                      vue.responsableMemberId == null
+                          ? 'Nommer le responsable'
+                          : 'Remplacer le responsable',
+                  separateur: false,
+                  onTap: () => Navigator.of(sheetContext).pop('responsable'),
+                ),
+                if (vue.responsableMemberId != null)
+                  LigneMaquette(
+                    icone: 'x',
+                    titre: 'Révoquer le responsable',
+                    separateur: false,
+                    onTap: () => Navigator.of(sheetContext).pop('revoquer'),
+                  ),
                 if (vue.id != null)
                   LigneMaquette(
                     icone: 'clock',
@@ -306,6 +334,25 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
             ),
           ),
     );
+    if (!mounted) return;
+    if (choix == 'invitation') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder:
+              (_) => InvitationGroupeScreen(
+                typeGroupe: 'departement',
+                nomGroupe: 'Écodim',
+                groupeId: _vue.id,
+              ),
+        ),
+      );
+    }
+    if (!mounted) return;
+    if (choix == 'imprimer') await _imprimer();
+    if (!mounted) return;
+    if (choix == 'responsable') await _nommerResponsable();
+    if (!mounted) return;
+    if (choix == 'revoquer') await _revoquerResponsable();
     if (!mounted) return;
     if (choix == 'inscrire') await _inscrireMembre();
     if (!mounted) return;
@@ -427,35 +474,14 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
         leading: const RetourMotMaquette(),
         title: const Text('Écodim'),
         actions: [
-          BoutonIconeEnteteMaquette(
-            icone: 'user-plus',
-            tooltip: 'Invitation',
-            onPressed:
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder:
-                        (_) => InvitationGroupeScreen(
-                          typeGroupe: 'departement',
-                          nomGroupe: 'Écodim',
-                          groupeId: _vue.id,
-                        ),
-                  ),
-                ),
-          ),
-          const SizedBox(width: 8),
-          BoutonIconeEnteteMaquette(
-            icone: 'more-horizontal',
-            tooltip: 'Plus d’actions',
-            onPressed: _actions,
-          ),
+          BoutonSurplusCompact(onTap: _actions),
           const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: BoutonIconeEnteteMaquette(
-              icone: 'printer',
-              tooltip: 'Imprimer',
-              bleu: true,
-              onPressed: _imprimer,
+            child: BoutonSmartCompact(
+              libelle: 'Enfant',
+              tooltip: 'Ajouter un enfant',
+              onTap: _ajouterEnfant,
             ),
           ),
         ],
@@ -469,7 +495,6 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
     if (_erreur != null) return AppError(message: _erreur!, onRetry: _charger);
     final donnees = _donnees;
     final vue = _vue;
-    final responsable = donnees?.nomMembre(vue.responsableMemberId);
     final moniteurs =
         donnees == null
             ? const []
@@ -487,106 +512,178 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
             if (!_classesEcodim.contains(_classeDe(e))) _classeDe(e),
         }.toList();
 
-    return ZoneBoutonFlottantMaquette(
-      tooltip: 'Ajouter un enfant',
-      icone: 'plus',
-      visible: state.canManageMembers,
-      onPressed: _ajouterEnfant,
-      child: RefreshIndicator(
-        onRefresh: _charger,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 176),
-          children: [
-            carteResumeMaquette([
-              ('Responsable', responsable ?? 'Responsable absent'),
-              (
-                'Programme',
-                programme != null
-                    ? dateSeuleLisible(programme)
-                    : _culte != null
-                    ? dateSeuleLisible(_culte!.dateHeure)
-                    : 'Aucun service programmé',
-              ),
-              ('Présents', '$presents sur ${_enfants.length}'),
-            ]),
-            QuiGereMaquette(
-              entiteNom: 'Écodim',
-              responsableNom: responsable,
-              roleLibelle: 'Responsable Écodim',
-              peutGerer: state.canManageMembers,
-              onNommer: _nommerResponsable,
-              onRemplacer: _nommerResponsable,
-              onRevoquer: _revoquerResponsable,
-              onHistorique:
-                  vue.id == null
-                      ? null
-                      : () => ouvrirHistoriqueCorrection(
-                        context,
-                        entite: 'departement',
-                        id: vue.id!,
-                        titre: 'Historique, Écodim',
-                      ),
-            ),
-            const SizedBox(height: 16),
-            RechercheMaquette(
-              controller: _recherche,
-              hint: 'Rechercher',
-              libelleAccessible: 'Rechercher un enfant',
-              onChanged: (v) => setState(() => _requete = v),
-            ),
-            if (visibles.isEmpty)
-              const EtatVideMaquette(message: 'Aucun enfant')
-            else
-              for (final classe in classes) ...[
-                TitreSectionMaquette(
-                  titre: classe,
-                  etiquette:
-                      '${visibles.where((e) => _classeDe(e) == classe).length}',
+    final visiblesFiltres =
+        visibles.where((e) {
+          if (_filtre == 'presents') return e.present;
+          if (_filtre == 'absents') return !e.present;
+          if (_classesEcodim.contains(_filtre)) {
+            return _classeDe(e) == _filtre;
+          }
+          return true;
+        }).toList();
+    final classesVisibles =
+        classes
+            .where(
+              (classe) => visiblesFiltres.any((e) => _classeDe(e) == classe),
+            )
+            .toList();
+    final requete = normaliserSansAccentsMaquette(_requete.trim());
+    final moniteursVisibles =
+        requete.isEmpty
+            ? moniteurs
+            : moniteurs
+                .where(
+                  (m) => normaliserSansAccentsMaquette(
+                    m.fullName,
+                  ).contains(requete),
+                )
+                .toList();
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
+        children: [
+          RechercheMaquette(
+            controller: _recherche,
+            hint: 'Rechercher',
+            libelleAccessible: 'Rechercher un enfant',
+            onChanged: (v) => setState(() => _requete = v),
+          ),
+          const SizedBox(height: 10),
+          FiltreDeroulantMaquette<String>(
+            descripteur: DescripteurFiltreMaquette<String>(
+              libelle: 'Filtrer',
+              hintRecherche: 'Rechercher un filtre',
+              valeur: _filtre,
+              valeurParDefaut: 'tous',
+              options: const [
+                OptionFiltreMaquette<String>(
+                  valeur: 'presents',
+                  libelle: 'Présents',
                 ),
-                if (visibles.where((e) => _classeDe(e) == classe).isEmpty)
-                  const EtatVideMaquette(message: 'Aucun enfant')
-                else
-                  ListeMaquette(
-                    bas: 0,
-                    enfants: [
-                      for (
-                        var i = 0;
-                        i <
-                            visibles
-                                .where((e) => _classeDe(e) == classe)
-                                .length;
-                        i++
-                      )
-                        _ligneEnfant(
-                          visibles
-                              .where((e) => _classeDe(e) == classe)
-                              .toList()[i],
-                          i <
-                              visibles
-                                      .where((e) => _classeDe(e) == classe)
-                                      .length -
-                                  1,
-                        ),
-                    ],
-                  ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'absents',
+                  libelle: 'Absents',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: '4 à 6 ans',
+                  libelle: '4 à 6 ans',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: '7 à 9 ans',
+                  libelle: '7 à 9 ans',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: '10 à 12 ans',
+                  libelle: '10 à 12 ans',
+                ),
               ],
-            if (moniteurs.isNotEmpty) ...[
-              const TitreSectionMaquette(titre: 'Moniteurs'),
+              onChanged: (v) => setState(() => _filtre = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CartesChiffresCompactes(
+            chiffres: [
+              for (final classe in _classesEcodim)
+                ChiffreCompact(
+                  valeur:
+                      '${_enfants.where((e) => _classeDe(e) == classe).length}',
+                  libelle: classe,
+                  icone: 'baby',
+                  actif: _filtre == classe,
+                  onTap: () => setState(() => _filtre = classe),
+                ),
+              ChiffreCompact(
+                valeur: '$presents',
+                libelle: 'Présents',
+                icone: 'check',
+                actif: _filtre == 'presents',
+                onTap: () => setState(() => _filtre = 'presents'),
+              ),
+            ],
+          ),
+          if (programme != null || _culte != null) ...[
+            const SizedBox(height: 10),
+            ListeMaquette(
+              bas: 0,
+              enfants: [
+                LigneMaquette(
+                  icone: 'calendar',
+                  titre:
+                      programme != null
+                          ? dateSeuleLisible(programme)
+                          : dateSeuleLisible(_culte!.dateHeure),
+                  separateur: false,
+                ),
+              ],
+            ),
+          ],
+          if (widget.sansAppBar) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Spacer(),
+                BoutonSurplusCompact(onTap: _actions),
+                const SizedBox(width: 8),
+                BoutonSmartCompact(
+                  libelle: 'Enfant',
+                  tooltip: 'Ajouter un enfant',
+                  onTap: state.canManageMembers ? _ajouterEnfant : null,
+                ),
+              ],
+            ),
+          ],
+          if (visiblesFiltres.isEmpty)
+            const EtatVideMaquette(message: 'Aucun enfant')
+          else
+            for (final classe in classesVisibles) ...[
+              TitreSectionMaquette(
+                titre: classe,
+                etiquette:
+                    '${visiblesFiltres.where((e) => _classeDe(e) == classe).length}',
+              ),
               ListeMaquette(
                 bas: 0,
                 enfants: [
-                  for (var i = 0; i < moniteurs.length; i++)
-                    LigneMaquette(
-                      icone: 'graduation-cap',
-                      titre: moniteurs[i].fullName,
-                      sousTitre: moniteurs[i].fonction ?? moniteurs[i].poste,
-                      separateur: i < moniteurs.length - 1,
+                  for (
+                    var i = 0;
+                    i <
+                        visiblesFiltres
+                            .where((e) => _classeDe(e) == classe)
+                            .length;
+                    i++
+                  )
+                    _ligneEnfant(
+                      visiblesFiltres
+                          .where((e) => _classeDe(e) == classe)
+                          .toList()[i],
+                      i <
+                          visiblesFiltres
+                                  .where((e) => _classeDe(e) == classe)
+                                  .length -
+                              1,
                     ),
                 ],
               ),
             ],
+          if (moniteursVisibles.isNotEmpty) ...[
+            const TitreSectionMaquette(titre: 'Moniteurs'),
+            ListeMaquette(
+              bas: 0,
+              enfants: [
+                for (var i = 0; i < moniteursVisibles.length; i++)
+                  LigneMaquette(
+                    icone: 'graduation-cap',
+                    titre: moniteursVisibles[i].fullName,
+                    sousTitre:
+                        moniteursVisibles[i].fonction ??
+                        moniteursVisibles[i].poste,
+                    separateur: i < moniteursVisibles.length - 1,
+                  ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -643,11 +740,10 @@ class _EnfantsScreenState extends State<EnfantsScreen> {
                   ],
                 ),
               ),
-              BoutonIconeEnteteMaquette(
-                icone: 'more-horizontal',
-                tooltip: 'Plus d’actions',
-                fondBlanc: true,
-                onPressed: () => _supprimerEnfant(enfant),
+              BoutonSurplusCompact(
+                tooltip: 'Plus d’actions, ${enfant.nom}',
+                fondSurface: true,
+                onTap: () => _supprimerEnfant(enfant),
               ),
               Switch(
                 value: enfant.present,

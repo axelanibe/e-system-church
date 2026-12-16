@@ -374,7 +374,7 @@ void main() {
       // Recherche globale unique, au Menu.
       expect(find.text('Rechercher'), findsOneWidget);
       expect(find.text('Menu'), findsOneWidget);
-      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Gouvernance'), findsOneWidget);
       for (final groupe in ['Vie de l’église', 'Compte']) {
         expect(find.text(groupe), findsOneWidget);
@@ -461,9 +461,7 @@ void main() {
   });
 
   group('Menu fidèle à 390 px', () {
-    testWidgets('Vie de l’église, Étude, Mon espace, aucun admin', (
-      tester,
-    ) async {
+    testWidgets('Vie de l’église, Mon espace, aucun admin', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(
         tester,
@@ -482,28 +480,38 @@ void main() {
         hauteur: 4200,
       );
       expect(find.text('Rechercher'), findsOneWidget);
-      for (final groupe in ['Vie de l’église', 'Étude', 'Mon espace']) {
+      for (final groupe in ['Vie de l’église', 'Mon espace']) {
         expect(find.text(groupe), findsOneWidget);
       }
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
         'École biblique',
+        'Mes camps',
+        'Calendrier',
+        'Témoignages',
         'Prière',
-        'Chaîne de prière',
         'Ma cellule',
-        'Quiz biblique',
-        'Ma carte',
-        'Mes cotisations',
+        'Mon église',
+        'Journal',
+        'Offrir l’abonnement',
+        'Mes attestations',
         'Assistant',
         'Paramètres',
-        'Se déconnecter',
       ]) {
         expect(titres, contains(attendu));
       }
-      for (final attendu in ['Notes']) {
+      for (final attendu in [
+        'Notes',
+        'Chaîne de prière',
+        'Quiz biblique',
+        'Ma carte',
+        'Mes cotisations',
+        'Se déconnecter',
+      ]) {
         expect(titres, isNot(contains(attendu)));
       }
+      expect(find.text('Se déconnecter'), findsOneWidget);
       for (final attendu in <String>[]) {
         expect(titres, contains(attendu));
       }
@@ -522,7 +530,7 @@ void main() {
       ]) {
         expect(titres, isNot(contains(absent)));
       }
-      expect(titres.length, 20, reason: '$titres');
+      expect(titres.length, 12, reason: '$titres');
       expect(find.text('2'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);

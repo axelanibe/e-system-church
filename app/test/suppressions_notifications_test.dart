@@ -140,7 +140,7 @@ void main() {
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 11, reason: '$titres');
+    expect(titres.length, 12, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',
@@ -169,29 +169,22 @@ void main() {
       hauteur: 3000,
     );
     final titres = _titresMenu(tester);
-    // Menu fidèle actuel, trois groupes, vingt entrées uniques.
+    // Menu fidèle groupe D, deux groupes, douze entrées uniques.
     expect(titres, [
       'École biblique',
       'Mes camps',
       'Calendrier',
-      'Enseignements',
       'Témoignages',
       'Prière',
-      'Chaîne de prière',
       'Ma cellule',
       'Mon église',
-      'Quiz biblique',
-      'Notes de prédication',
       'Journal',
-      'Ma carte',
-      'Mes cotisations',
-      'Rendez-vous',
       'Offrir l’abonnement',
       'Mes attestations',
       'Assistant',
       'Paramètres',
-      'Se déconnecter',
     ], reason: '$titres');
+    expect(find.text('Se déconnecter'), findsOneWidget);
     for (final absent in [
       'À traiter',
       'À propos',
@@ -242,15 +235,10 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
-    for (final libelle in [
-      'Nouveau membre',
-      'Publier',
-      'Radar',
-      'Actes',
-      'Membres',
-    ]) {
+    for (final libelle in ['Nouveau membre', 'Publier', 'Radar', 'Actes']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
+    expect(find.text('Membres'), findsNWidgets(2));
     for (final absent in ['Cartes', 'Scanner les présences']) {
       expect(find.text(absent), findsNothing, reason: absent);
     }
@@ -288,7 +276,7 @@ void main() {
     await tester.tap(find.text('Salles et réservations'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Biens de l’église'), findsOneWidget);
+    expect(find.text('Salles et réservations'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

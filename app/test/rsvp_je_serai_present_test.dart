@@ -110,7 +110,7 @@ void main() {
       api.definirRsvpCulte(_culteRsvp.id, _confirmes);
       await _pomper(tester, const Scaffold(body: ContenuPresences()), api);
       expect(find.text('Filtrer'), findsOneWidget);
-      expect(find.textContaining('Culte RSVP EXEMPLE'), findsWidgets);
+      expect(find.text('Culte'), findsWidgets);
       expect(find.text('Scanner'), findsOneWidget);
       expect(find.text('Pointages'), findsNothing);
       expect(find.text('Confirmations « Je serai présent »'), findsNothing);

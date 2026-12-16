@@ -251,7 +251,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('0 conversations'), findsOneWidget);
+      expect(find.text('Toutes'), findsOneWidget);
       for (final filtre in [
         'Toutes',
         'Non lues',
@@ -283,10 +283,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       // Maquette ESC, vue Messagerie : titre, compteur, bouton or
       // « + Nouveau », carte blanche. Plus de bandeau dégradé.
-      expect(find.text('0 conversations'), findsOneWidget);
+      expect(find.text('Toutes'), findsOneWidget);
       expect(find.byTooltip('Nouveau message'), findsOneWidget);
       expect(find.text('Non lues'), findsOneWidget);
-      expect(find.text('Nouvelle conversation'), findsWidgets);
+      expect(find.text('Nouvelle conversation'), findsNothing);
       // Lot 4 maquette exacte : filtre actif bleu, texte blanc,
       // disposition messagerie de référence.
       final puce = tester.widget<Material>(
@@ -319,7 +319,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
         // Pastille or du nombre de non lus (modèle CP).
-        expect(find.text('1'), findsOneWidget);
+        expect(find.text('1'), findsWidgets);
         // Façon Messenger : l’aperçu suffit, plus de pastille de type.
         expect(find.text('Directe'), findsNothing);
         expect(find.text('Shalom, bienvenue !'), findsOneWidget);

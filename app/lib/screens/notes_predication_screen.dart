@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../services/journal_service.dart';
 import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/en_tete_esc.dart';
-import 'journal_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
-/// Notes de prédication liées au culte du jour, thème, orateur et
-/// date préremplis. Journal personnel privé, même écran, deux
-/// onglets sobres. Notes sur l'appareil seulement.
+/// Sermon vivant. Note structurée du culte, versets, décisions,
+/// prières et actions. Enregistrée sur l'appareil seulement,
+/// donc hors ligne. Aucune note envoyée au serveur.
+/// Limites honnêtes. Dictée vocale intégrée absente, micro du
+/// clavier seulement. Envoi direct à la cellule absent côté
+/// serveur, partage par la feuille système seulement.
 class NotesPredicationScreen extends StatefulWidget {
   const NotesPredicationScreen({super.key});
   @override
@@ -20,13 +23,47 @@ class NotesPredicationScreen extends StatefulWidget {
 
 class _State extends State<NotesPredicationScreen> {
   final _titre = TextEditingController();
+  final _versets = TextEditingController();
   final _texte = TextEditingController();
-  bool _prefait = false;
+  final _decisions = TextEditingController();
+  final _prieres = TextEditingController();
+  final _actions = TextEditingController();
+  final _recherche = TextEditingController();
+  final _focusNote = FocusNode();
+  List<NoteJournal> _notes = [];
+  bool _enCours = false;
+
+  static const _sections = [
+    ('Versets', 'versets'),
+    ('Note', 'note'),
+    ('Décisions', 'decisions'),
+    ('Prières', 'prieres'),
+    ('Actions', 'actions'),
+  ];
+
+  Map<String, TextEditingController> get _champs => {
+    'versets': _versets,
+    'note': _texte,
+    'decisions': _decisions,
+    'prieres': _prieres,
+    'actions': _actions,
+  };
 
   @override
   void initState() {
     super.initState();
     _prefill();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    final userId = context.read<AppState>().user?.id;
+    if (userId == null) return;
+    final notes = await JournalService().lire(userId);
+    if (!mounted) return;
+    setState(
+      () => _notes = notes.where((n) => n.categorie == 'predication').toList(),
+    );
   }
 
   Future<void> _prefill() async {
@@ -46,7 +83,6 @@ class _State extends State<NotesPredicationScreen> {
               if ((c.orateur ?? '').isNotEmpty) c.orateur!,
               '${d.day}/${d.month}/${d.year}',
             ].join(' · ');
-            _prefait = true;
           });
           return;
         }
@@ -58,69 +94,213 @@ class _State extends State<NotesPredicationScreen> {
 
   @override
   void dispose() {
-    _titre.dispose();
-    _texte.dispose();
+    for (final c in [
+      _titre,
+      _versets,
+      _texte,
+      _decisions,
+      _prieres,
+      _actions,
+      _recherche,
+    ]) {
+      c.dispose();
+    }
+    _focusNote.dispose();
     super.dispose();
+  }
+
+  String _composer() {
+    final parties = <String>[];
+    for (final (titre, cle) in _sections) {
+      final valeur = _champs[cle]!.text.trim();
+      if (valeur.isNotEmpty) parties.add('$titre\n$valeur');
+    }
+    return parties.join('\n\n');
+  }
+
+  void _ouvrirNote(NoteJournal note) {
+    setState(() {
+      _titre.text = note.titre;
+      for (final c in _champs.values) {
+        c.clear();
+      }
+      // Relecture des sections enregistrées, texte libre en Note.
+      var cleCourante = 'note';
+      for (final ligne in note.texte.split('\n')) {
+        final section = _sections.where((s) => s.$1 == ligne.trim());
+        if (section.isNotEmpty) {
+          cleCourante = section.first.$2;
+        } else {
+          final champ = _champs[cleCourante]!;
+          champ.text = champ.text.isEmpty ? ligne : '${champ.text}\n$ligne';
+        }
+      }
+      for (final c in _champs.values) {
+        c.text = c.text.trim();
+      }
+    });
   }
 
   Future<void> _enregistrer() async {
     final userId = context.read<AppState>().user?.id;
-    if (userId == null || _texte.text.trim().isEmpty) return;
-    await JournalService().ajouter(
-      userId,
-      titre: _titre.text.trim(),
-      texte: _texte.text.trim(),
-      categorie: 'predication',
+    final texte = _composer();
+    if (userId == null || texte.isEmpty) return;
+    setState(() => _enCours = true);
+    try {
+      await JournalService().ajouter(
+        userId,
+        titre: _titre.text.trim(),
+        texte: texte,
+        categorie: 'predication',
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Note enregistrée sur cet appareil.');
+      await _charger();
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _partager() async {
+    final texte = _composer();
+    if (texte.isEmpty) return;
+    final titre = _titre.text.trim();
+    await SharePlus.instance.share(
+      ShareParams(
+        text: titre.isEmpty ? texte : '$titre\n\n$texte',
+        subject: titre.isEmpty ? 'Sermon vivant' : titre,
+      ),
     );
-    if (!mounted) return;
-    _texte.clear();
-    showSuccess(context, 'Note enregistrée.');
+  }
+
+  void _dictee() {
+    _focusNote.requestFocus();
+    showSuccess(
+      context,
+      'Dictée par le micro du clavier. Voix intégrée non branchée.',
+    );
+  }
+
+  Widget _champ(
+    String libelle,
+    TextEditingController controleur, {
+    int lignes = 3,
+    FocusNode? focus,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controleur,
+        focusNode: focus,
+        minLines: lignes,
+        maxLines: lignes + 6,
+        decoration: InputDecoration(
+          labelText: libelle,
+          alignLabelWithHint: true,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: PaletteEsc.blanc,
-        appBar: AppBarMaquette(
-          title: const Text('Notes'),
-          actions: [
-            BoutonEnregistrerPetit(onPressed: _enregistrer),
-            const SizedBox(width: 14),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Prédication'),
-              Tab(text: 'Journal'),
+    final requete = _recherche.text.trim().toLowerCase();
+    final visibles =
+        requete.isEmpty
+            ? _notes
+            : _notes
+                .where(
+                  (n) =>
+                      n.titre.toLowerCase().contains(requete) ||
+                      n.texte.toLowerCase().contains(requete),
+                )
+                .toList();
+    return Scaffold(
+      backgroundColor: PaletteEsc.blanc,
+      appBar: const AppBarMaquette(title: Text('Sermon vivant')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+        children: [
+          TextField(
+            controller: _titre,
+            decoration: const InputDecoration(labelText: 'Thème'),
+          ),
+          const SizedBox(height: 12),
+          _champ('Versets', _versets, lignes: 2),
+          _champ('Note', _texte, lignes: 6, focus: _focusNote),
+          _champ('Décisions', _decisions),
+          _champ('Prières', _prieres),
+          _champ('Actions', _actions),
+          Row(
+            children: [
+              Expanded(
+                child: BoutonSmartFidele(
+                  icone: 'mic',
+                  label: 'Dicter',
+                  style: BoutonSmartStyle.secondaire,
+                  onPressed: _dictee,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: BoutonSmartFidele(
+                  icone: 'send',
+                  label: 'Partager',
+                  style: BoutonSmartStyle.secondaire,
+                  onPressed: _partager,
+                ),
+              ),
             ],
           ),
-        ),
-        body: TabBarView(
-          children: [
-            ListView(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
-              children: [
-                TextField(
-                  controller: _titre,
-                  decoration: const InputDecoration(labelText: 'Thème'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _texte,
-                  minLines: 8,
-                  maxLines: 16,
-                  decoration: const InputDecoration(
-                    labelText: 'Note',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                if (_prefait) const SizedBox.shrink(),
-              ],
+          const SizedBox(height: 10),
+          BoutonSmartFidele(
+            icone: 'save',
+            label: 'Enregistrer hors ligne',
+            chargement: _enCours,
+            onPressed: _enCours ? null : _enregistrer,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Mes notes (${_notes.length})',
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: PaletteEsc.texte,
             ),
-            const JournalScreen(),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _recherche,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Rechercher',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (visibles.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('Aucune note.'),
+            )
+          else
+            for (final note in visibles)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  note.titre.isEmpty ? 'Sans titre' : note.titre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  note.texte.replaceAll('\n', ' '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => _ouvrirNote(note),
+              ),
+        ],
       ),
     );
   }

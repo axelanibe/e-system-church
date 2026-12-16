@@ -301,7 +301,7 @@ void main() {
       // Lot 1 : groupes Gouvernance, Vie de l’église,
       // Mon espace, Bible dans les onglets.
       expect(find.text('Menu'), findsOneWidget);
-      expect(find.text('Mon église'), findsNothing);
+      expect(find.text('Mon église'), findsOneWidget);
       expect(find.text('Gouvernance'), findsOneWidget);
       expect(find.text('Bible'), findsNothing);
       expect(find.text('Se déconnecter'), findsNothing);

@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../models/quiz_biblique.dart';
 import '../services/quiz_biblique_service.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/vitrine_esc.dart';
 
 /// Quiz biblique membre, lot 7 maquette exacte.
@@ -142,12 +143,10 @@ class _QuizBibliqueScreenState extends State<QuizBibliqueScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: _charger,
-                child: const Text('Réessayer'),
-              ),
+            BoutonSmartFidele(
+              icone: 'refresh-cw',
+              label: 'Réessayer',
+              onPressed: _charger,
             ),
           ],
         ),
@@ -251,28 +250,67 @@ class _EntreeQuiz extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: onJouer,
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteEsc.bleu,
-                  foregroundColor: PaletteEsc.blanc,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+            Row(
+              children: [
+                Expanded(
+                  child: _ChiffreQuiz(
+                    valeur: '${session.total}',
+                    libelle: 'Questions',
                   ),
                 ),
-                child: const Text('Commencer'),
-              ),
+                Expanded(
+                  child: _ChiffreQuiz(
+                    valeur: '${session.nombrePaliers}',
+                    libelle: 'Paliers',
+                  ),
+                ),
+                Expanded(
+                  child: _ChiffreQuiz(
+                    valeur: '${session.score}',
+                    libelle: 'Score',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            BoutonSmartFidele(
+              icone: 'play',
+              label: 'Commencer',
+              onPressed: onJouer,
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ChiffreQuiz extends StatelessWidget {
+  final String valeur;
+  final String libelle;
+  const _ChiffreQuiz({required this.valeur, required this.libelle});
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          valeur,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: PaletteEsc.texte,
+          ),
+        ),
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+      ],
     );
   }
 }

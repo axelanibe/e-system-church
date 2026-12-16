@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../config/app_theme.dart';
 import '../models/temoignage.dart';
 import '../state/app_state.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -24,7 +24,15 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// pas de compression photo (le serveur vérifie le type réel dans les
 /// octets et refuse ce qui dépasse les plafonds).
 class CreationTemoignageScreen extends StatefulWidget {
-  const CreationTemoignageScreen({super.key});
+  const CreationTemoignageScreen({
+    super.key,
+    this.sansAppBar = false,
+    this.onEnregistre,
+  });
+
+  /// Intégré dans l'onglet Enregistrer de Témoignages.
+  final bool sansAppBar;
+  final VoidCallback? onEnregistre;
 
   @override
   State<CreationTemoignageScreen> createState() =>
@@ -51,16 +59,20 @@ class _MediaTemoignage {
 
 class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
   final _texteControleur = TextEditingController();
+  final _demandeurControleur = TextEditingController();
   _MediaTemoignage? _media;
   bool _publicationEnCours = false;
 
   bool get _peutPublier =>
       !_publicationEnCours &&
-      (_texteControleur.text.trim().isNotEmpty || _media != null);
+      (_demandeurControleur.text.trim().isNotEmpty ||
+          _texteControleur.text.trim().isNotEmpty ||
+          _media != null);
 
   @override
   void dispose() {
     _texteControleur.dispose();
+    _demandeurControleur.dispose();
     super.dispose();
   }
 
@@ -135,19 +147,14 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
   }
 
   /// Un seul accès galerie : photo ou vidéo selon la sélection.
-  Future<void> _choisirGalerie() async {
+  Future<void> _choisirGalerie(String typeVoulu) async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'jpg',
-          'jpeg',
-          'png',
-          'webp',
-          'mp4',
-          'mov',
-          'webm',
-        ],
+        allowedExtensions:
+            typeVoulu == 'photo'
+                ? const ['jpg', 'jpeg', 'png', 'webp']
+                : const ['mp4', 'mov', 'webm'],
         withData: true,
       );
       if (result == null || result.files.isEmpty) return;
@@ -242,9 +249,19 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
   }
 
   Future<void> _publier() async {
-    final texte = _texteControleur.text.trim();
+    final contenu = _texteControleur.text.trim();
+    final demandeur = _demandeurControleur.text.trim();
     final media = _media;
-    if ((texte.isEmpty && media == null) || _publicationEnCours) return;
+    if ((demandeur.isEmpty && contenu.isEmpty && media == null) ||
+        _publicationEnCours) {
+      return;
+    }
+    // Aucun champ demandeur côté serveur. Le nom saisi par le
+    // responsable part en tête du texte, rien n'est perdu.
+    final texte = [
+      if (demandeur.isNotEmpty) 'Demandeur : $demandeur',
+      if (contenu.isNotEmpty) contenu,
+    ].join('\n\n');
     setState(() => _publicationEnCours = true);
     try {
       await context.read<AppState>().api.publierTemoignage(
@@ -254,11 +271,15 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
         mediaMime: media?.mime,
       );
       if (!mounted) return;
-      showSuccess(
-        context,
-        'Témoignage envoyé, en attente de validation par l’admin de l’église.',
-      );
-      Navigator.of(context).pop(true);
+      showSuccess(context, 'Demande enregistrée.');
+      if (widget.onEnregistre != null) {
+        _demandeurControleur.clear();
+        _texteControleur.clear();
+        setState(() => _media = null);
+        widget.onEnregistre!();
+      } else {
+        Navigator.of(context).pop(true);
+      }
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -280,135 +301,181 @@ class _CreationTemoignageScreenState extends State<CreationTemoignageScreen> {
     return '$taille · $texteDuree';
   }
 
+  Widget _boutonMedia(String icone, String libelle, VoidCallback onTap) {
+    return Expanded(
+      child: Material(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconeLucide(nom: icone, taille: 20, couleur: PaletteEsc.bleu),
+                const SizedBox(width: 6),
+                Text(
+                  libelle,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = _media;
-    return Scaffold(
-      appBar: const AppBarMaquette(title: Text('Publier un témoignage')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        children: [
-          const Text(
-            'Écris ton témoignage, avec une photo, une vidéo ou un audio si tu veux. Il sera visible dans le fil seulement après validation par l’admin de l’église.',
+    final corps = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        TextField(
+          controller: _demandeurControleur,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Demandeur',
+            hintText: 'Nom du demandeur',
+            border: OutlineInputBorder(),
+            filled: true,
+            fillColor: PaletteEsc.blanc,
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _texteControleur,
-            maxLines: 8,
-            minLines: 4,
-            maxLength: longueurMaxTexteTemoignage,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              hintText: 'Écris ton témoignage',
-              border: OutlineInputBorder(),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _texteControleur,
+          maxLines: 6,
+          minLines: 3,
+          maxLength: longueurMaxTexteTemoignage,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Témoignage, facultatif',
+            hintText: 'Écris le témoignage',
+            border: OutlineInputBorder(),
+            filled: true,
+            fillColor: PaletteEsc.blanc,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            _boutonMedia('image', 'Photo', () => _choisirGalerie('photo')),
+            const SizedBox(width: 8),
+            _boutonMedia('video', 'Vidéo', () => _choisirGalerie('video')),
+            const SizedBox(width: 8),
+            _boutonMedia('mic', 'Audio', _choisirAudio),
+          ],
+        ),
+        if (media != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              borderRadius: BorderRadius.circular(16),
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _choisirGalerie,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Galerie'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _choisirAudio,
-                  icon: const Icon(Icons.audio_file_outlined),
-                  label: const Text('Audio'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Photo 5 Mo au plus, vidéo 25 Mo et 60 secondes au plus, audio 10 Mo et 5 minutes au plus.',
-            style: TextStyle(fontSize: 12.5),
-          ),
-          if (media != null) ...[
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (media.type == 'photo')
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(media.octets, fit: BoxFit.cover),
+                  ),
+                Row(
                   children: [
-                    if (media.type == 'photo')
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.memory(media.octets, fit: BoxFit.cover),
-                      )
-                    else
-                      Row(
+                    IconeLucide(
+                      nom:
+                          media.type == 'audio'
+                              ? 'mic'
+                              : media.type == 'video'
+                              ? 'video'
+                              : 'image',
+                      taille: 22,
+                      couleur: PaletteEsc.bleu,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            media.type == 'audio'
-                                ? Icons.mic_outlined
-                                : Icons.ondemand_video_outlined,
-                            color: PaletteEsc.texte,
-                            size: 24,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  media.nom,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _tailleEtDuree(media),
-                                  style: TextStyle(
-                                    color:
-                                        Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                          Text(
+                            media.nom,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: PaletteEsc.texte,
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Retirer',
-                            onPressed: () => setState(() => _media = null),
-                            icon: const Icon(Icons.close_outlined),
+                          Text(
+                            _tailleEtDuree(media),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12.5,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
                           ),
                         ],
                       ),
-                    if (media.type == 'photo')
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () => setState(() => _media = null),
-                            icon: const Icon(Icons.close_outlined),
-                            label: const Text('Retirer'),
-                          ),
-                        ],
-                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _media = null),
+                      child: const Text('Retirer'),
+                    ),
                   ],
                 ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: _peutPublier ? _publier : null,
-              icon: const Icon(Icons.send_outlined),
-              label: Text(_publicationEnCours ? 'Publication…' : 'Publier'),
+              ],
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton(
+            onPressed: _peutPublier ? _publier : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: PaletteEsc.bleu,
+              foregroundColor: PaletteEsc.blanc,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(
+              _publicationEnCours ? 'Enregistrement…' : 'Enregistrer',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (widget.sansAppBar) return corps;
+    return Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      appBar: const AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: RetourMotMaquette(),
+        title: Text('Enregistrer'),
       ),
+      body: corps,
     );
   }
 }

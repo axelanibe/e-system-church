@@ -222,7 +222,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('onglet-Factures')));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Abonnements et factures'), findsOneWidget);
+    expect(find.textContaining('Factures ('), findsOneWidget);
     expect(find.text('30 jours'), findsOneWidget);
     expect(find.text('12 mois'), findsOneWidget);
     expect(find.text('Revenus'), findsOneWidget);
@@ -248,7 +248,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('prolongation église fictive trois points durée confirmation', (
+  testWidgets('prolongation église fictive détail durée confirmation', (
     tester,
   ) async {
     final api = _Api();
@@ -261,7 +261,7 @@ void main() {
     await _pomper(tester, const PlateformeScreen(), api);
     await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
     await tester.pump(const Duration(milliseconds: 700));
-    await tester.tap(find.byTooltip('Actions église'));
+    await tester.tap(find.text('Temple Shalom EXEMPLE'));
     await tester.pumpAndSettle();
     expect(find.text('Prolonger'), findsOneWidget);
     await tester.tap(find.text('Prolonger'));
@@ -337,7 +337,7 @@ void main() {
     // Carte Revenus, factures dessous.
     await tester.tap(find.byKey(const ValueKey('carte-accueil-3')));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Abonnements et factures'), findsOneWidget);
+    expect(find.textContaining('Factures ('), findsOneWidget);
     // Pilule chaque icône.
     await tester.tap(find.byKey(const ValueKey('onglet-Codes promo')));
     await tester.pump(const Duration(milliseconds: 700));
@@ -373,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Retour'), findsOneWidget);
-    expect(find.text('Rôles attribués'), findsOneWidget);
+    expect(find.text('Nommer une personne'), findsOneWidget);
     expect(find.text('Super admin'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Retour'));
@@ -382,9 +382,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Offre 1 an, FCFA'), findsOneWidget);
-    expect(find.text('200000'), findsOneWidget);
-    expect(find.text('540000'), findsOneWidget);
-    expect(find.text('1600000'), findsOneWidget);
+    expect(find.text('200 000'), findsOneWidget);
+    expect(find.text('540 000'), findsOneWidget);
+    expect(find.text('1 600 000'), findsOneWidget);
     expect(find.text('Essai gratuit, jours'), findsOneWidget);
     expect(find.text('Grâce lecture seule, jours'), findsOneWidget);
     await tester.scrollUntilVisible(

@@ -11,12 +11,11 @@ import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/membres_esc.dart';
 
-/// Publier, maquette exacte. Carte type Activité, Changer,
-/// feuille Type, Titre, Date, Heure de début, Heure de fin,
-/// durée calculée, Programmation, Thème, Orateur, Dirigeant,
-/// Lieu, bouton Publier collé. Serveur cultes branché dessous,
-/// le programme paraît au calendrier et aux activités.
-/// Même écran mère et tutelle, aucune écriture explicative.
+/// Publier, deux onglets. Activité, formulaire exact existant,
+/// type, titre, date, heures, programmation, thème, orateur,
+/// dirigeant, lieu, serveur cultes. Annonce, titre, message,
+/// destinataires, serveur annonces existant. Même écran mère
+/// et tutelle, aucune écriture explicative.
 const List<String> typesPublierMaquette = [
   'Culte',
   'Veillée',
@@ -28,7 +27,6 @@ const List<String> typesPublierMaquette = [
   'Social',
   'Programme',
   'Activité',
-  'Annonce',
 ];
 
 Future<void> diffuserAnnonce(BuildContext context) async {
@@ -50,6 +48,10 @@ class _PublierScreenState extends State<PublierScreen> {
   final _orateur = TextEditingController();
   final _dirigeant = TextEditingController();
   final _lieu = TextEditingController();
+  final _titreAnnonce = TextEditingController();
+  final _message = TextEditingController();
+  int _onglet = 0;
+  String _destinataires = 'eglise';
   String _type = 'Activité';
   DateTime? _date;
   TimeOfDay _debut = const TimeOfDay(hour: 9, minute: 0);
@@ -69,6 +71,8 @@ class _PublierScreenState extends State<PublierScreen> {
     _orateur.dispose();
     _dirigeant.dispose();
     _lieu.dispose();
+    _titreAnnonce.dispose();
+    _message.dispose();
     super.dispose();
   }
 
@@ -211,7 +215,72 @@ class _PublierScreenState extends State<PublierScreen> {
     return choix ?? false;
   }
 
+  Future<void> _choisirDestinataires() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: 'Destinataires',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'church',
+                titre: 'Mon église',
+                fin: _destinataires == 'eglise' ? _cocheBleue() : null,
+                onTap: () => Navigator.of(sheetContext).pop('eglise'),
+              ),
+              LigneMaquette(
+                icone: 'users',
+                titre: 'Églises sous tutelle',
+                separateur: false,
+                fin: _destinataires == 'reseau' ? _cocheBleue() : null,
+                onTap: () => Navigator.of(sheetContext).pop('reseau'),
+              ),
+            ],
+          ),
+    );
+    if (choix != null && mounted) {
+      setState(() => _destinataires = choix);
+    }
+  }
+
+  Future<void> _publierAnnonce() async {
+    if (_envoi) return;
+    if (_titreAnnonce.text.trim().length < 2 ||
+        _message.text.trim().length < 2) {
+      setState(() {
+        _erreur =
+            _titreAnnonce.text.trim().length < 2
+                ? 'Titre requis.'
+                : 'Message requis.';
+      });
+      return;
+    }
+    setState(() {
+      _envoi = true;
+      _erreur = null;
+    });
+    try {
+      await context.read<AppState>().api.createAnnonce(
+        title: _titreAnnonce.text.trim(),
+        body: _message.text.trim(),
+        broadcast: _destinataires == 'reseau',
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Publié.');
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
+  }
+
   Future<void> _publier() async {
+    if (_onglet == 1) {
+      await _publierAnnonce();
+      return;
+    }
     if (_envoi) return;
     if (_titre.text.trim().isEmpty || _date == null || !_finValide) {
       setState(() {
@@ -274,6 +343,7 @@ class _PublierScreenState extends State<PublierScreen> {
     String? valeur,
     VoidCallback? onTap,
     bool centre = false,
+    int lignes = 1,
     TextCapitalization textCapitalization = TextCapitalization.sentences,
   }) {
     final contenu = Container(
@@ -289,6 +359,8 @@ class _PublierScreenState extends State<PublierScreen> {
             controller != null
                 ? TextField(
                   controller: controller,
+                  minLines: lignes,
+                  maxLines: lignes == 1 ? 1 : null,
                   textCapitalization: textCapitalization,
                   style: const TextStyle(
                     fontFamily: 'Inter',
@@ -358,34 +430,7 @@ class _PublierScreenState extends State<PublierScreen> {
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
         backgroundColor: PaletteEsc.surface,
-        appBar: AppBarMaquette(
-          title: const Text('Publier'),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Material(
-                color: PaletteEsc.surface,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _choisirType,
-                  child: const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: Icon(
-                        Icons.more_horiz,
-                        size: 22,
-                        color: PaletteEsc.texte,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        appBar: const AppBarMaquette(title: Text('Publier')),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -393,83 +438,101 @@ class _PublierScreenState extends State<PublierScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                 children: [
-                  ListeMaquette(
-                    enfants: [
-                      LigneMaquette(
-                        icone: 'calendar',
-                        titre: _type,
-                        separateur: false,
-                        fin: const Text(
-                          'Changer',
+                  SegmentsMaquette(
+                    libelles: const ['Activité', 'Annonce'],
+                    index: _onglet,
+                    onChanged:
+                        (i) => setState(() {
+                          _onglet = i;
+                          _erreur = null;
+                        }),
+                  ),
+                  const SizedBox(height: 14),
+                  if (_onglet == 1) ...[
+                    _champ(libelle: 'Titre', controller: _titreAnnonce),
+                    _champ(libelle: 'Message', controller: _message, lignes: 5),
+                    _champ(
+                      libelle: 'Destinataires',
+                      valeur:
+                          _destinataires == 'reseau'
+                              ? 'Églises sous tutelle'
+                              : 'Mon église',
+                      onTap: _choisirDestinataires,
+                    ),
+                  ] else ...[
+                    ListeMaquette(
+                      enfants: [
+                        LigneMaquette(
+                          icone: 'calendar',
+                          titre: _type,
+                          separateur: false,
+                          fin: const Text(
+                            'Changer',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: PaletteEsc.bleu,
+                            ),
+                          ),
+                          onTap: _choisirType,
+                        ),
+                      ],
+                    ),
+                    _champ(libelle: 'Titre', controller: _titre),
+                    _champ(
+                      libelle: 'Date',
+                      valeur:
+                          _date == null
+                              ? ''
+                              : '${_deux(_date!.day)}/${_deux(_date!.month)}/${_date!.year}',
+                      onTap: _choisirDate,
+                    ),
+                    _champ(
+                      libelle: 'Heure de début',
+                      valeur: _heureTexte(_debut),
+                      centre: true,
+                      onTap: () => _choisirHeure(true),
+                    ),
+                    _champ(
+                      libelle: 'Heure de fin',
+                      valeur: _heureTexte(_fin),
+                      centre: true,
+                      onTap: () => _choisirHeure(false),
+                    ),
+                    if (!_finValide)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          'Heure de fin après heure de début.',
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: PaletteEsc.bleu,
+                            fontSize: 14,
+                            color: PaletteEsc.rouge,
                           ),
                         ),
-                        onTap: _choisirType,
                       ),
-                    ],
-                  ),
-                  _champ(libelle: 'Titre', controller: _titre),
-                  _champ(
-                    libelle: 'Date',
-                    valeur:
-                        _date == null
-                            ? ''
-                            : '${_deux(_date!.day)}/${_deux(_date!.month)}/${_date!.year}',
-                    onTap: _choisirDate,
-                  ),
-                  _champ(
-                    libelle: 'Heure de début',
-                    valeur: _heureTexte(_debut),
-                    centre: true,
-                    onTap: () => _choisirHeure(true),
-                  ),
-                  _champ(
-                    libelle: 'Heure de fin',
-                    valeur: _heureTexte(_fin),
-                    centre: true,
-                    onTap: () => _choisirHeure(false),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      _finValide
-                          ? 'Durée calculée, '
-                              '${dureeMinutes(_minutesFin - _minutesDebut)}.'
-                          : 'Heure de fin après heure de début.',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color:
-                            _finValide
-                                ? PaletteEsc.texteSecondaire
-                                : PaletteEsc.rouge,
-                      ),
+                    _champ(
+                      libelle: 'Programmation',
+                      valeur:
+                          _programmation == 'recurrent'
+                              ? 'Récurrent, chaque semaine'
+                              : 'Daté, une seule fois',
+                      onTap: _choisirProgrammation,
                     ),
-                  ),
-                  _champ(
-                    libelle: 'Programmation',
-                    valeur:
-                        _programmation == 'recurrent'
-                            ? 'Récurrent, chaque semaine'
-                            : 'Daté, une seule fois',
-                    onTap: _choisirProgrammation,
-                  ),
-                  _champ(libelle: 'Thème', controller: _theme),
-                  _champ(
-                    libelle: 'Orateur',
-                    controller: _orateur,
-                    textCapitalization: TextCapitalization.words,
-                  ),
-                  _champ(
-                    libelle: 'Dirigeant',
-                    controller: _dirigeant,
-                    textCapitalization: TextCapitalization.words,
-                  ),
-                  _champ(libelle: 'Lieu', controller: _lieu),
+                    _champ(libelle: 'Thème', controller: _theme),
+                    _champ(
+                      libelle: 'Orateur',
+                      controller: _orateur,
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    _champ(
+                      libelle: 'Dirigeant',
+                      controller: _dirigeant,
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    _champ(libelle: 'Lieu', controller: _lieu),
+                  ],
                   if (_erreur != null)
                     Text(
                       _erreur!,

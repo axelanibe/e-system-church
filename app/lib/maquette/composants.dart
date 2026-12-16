@@ -363,12 +363,14 @@ class MaquetteAvatar extends StatelessWidget {
     this.photoUrl,
     this.taille = 38,
     this.actif = false,
+    this.surBleu = false,
   });
 
   final String nom;
   final String? photoUrl;
   final double taille;
   final bool actif;
+  final bool surBleu;
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +379,10 @@ class MaquetteAvatar extends StatelessWidget {
       width: taille,
       height: taille,
       decoration: BoxDecoration(
-        color: MaquetteTokens.bleu.withValues(alpha: 0.14),
+        color:
+            surBleu
+                ? MaquetteTokens.blanc.withValues(alpha: 0.18)
+                : MaquetteTokens.bleu.withValues(alpha: 0.14),
         shape: BoxShape.circle,
         border: Border.all(
           color:
@@ -408,7 +413,7 @@ class MaquetteAvatar extends StatelessWidget {
       style: MaquetteTokens.texte(
         taille: 13,
         poids: FontWeight.w800,
-        couleur: MaquetteTokens.bleu,
+        couleur: surBleu ? MaquetteTokens.blanc : MaquetteTokens.bleu,
         hauteur: 1,
       ),
     );

@@ -7,7 +7,6 @@ import '../models/cultes.dart';
 import '../models/stats.dart';
 import '../screens/activites_screen.dart';
 import '../screens/attestations_screen.dart';
-import '../screens/cartes_membres_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/cultes_screen.dart';
 import '../screens/diffuser_annonce_dialog.dart';
@@ -20,6 +19,7 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/mode_dimanche.dart';
 import 'composants.dart';
+import 'interieurs_a_maquette.dart';
 import 'tokens.dart';
 
 class _DonneesAccueil {
@@ -61,10 +61,10 @@ class _DonneesAccueil {
 }
 
 /// Accueil mère et annexe, maquette exacte.
-/// Fond surface. Bonjour, carte culte bleue, ligne de chiffres.
+/// Fond surface. Carte culte bleue, cartes chiffres compactes.
 /// Dimanche, quatre actions du culte en deux colonnes.
-/// Actions en tuiles verticales, trois colonnes, ordre maquette.
-/// Activités horizontales dessous. Données réelles de l'API.
+/// Tuiles verticales, trois colonnes, ordre maquette.
+/// Activités horizontales dessous, sans titre. Données réelles.
 class MaquetteAccueil extends StatefulWidget {
   const MaquetteAccueil({
     super.key,
@@ -282,14 +282,13 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
 
   Widget _carteCulte(_DonneesAccueil donnees, AppState state) {
     final culte = _culteAffiche(donnees.cultes);
-    final nom = state.church?.nomAffiche ?? 'e-System Church';
     final details = <String>[
       if (_dimanche && (culte?.theme ?? '').trim().isNotEmpty)
-        'Thème, ${culte!.theme!.trim()}',
+        culte!.theme!.trim(),
       if (_dimanche && (culte?.orateur ?? '').trim().isNotEmpty)
-        'Orateur, ${culte!.orateur!.trim()}',
+        culte!.orateur!.trim(),
       if (_dimanche && (culte?.moderateur ?? '').trim().isNotEmpty)
-        'Dirigeant, ${culte!.moderateur!.trim()}',
+        culte!.moderateur!.trim(),
     ];
     final pastilles = <Widget>[
       if (culte != null && _heure(culte).isNotEmpty)
@@ -298,7 +297,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
         _pastilleCulte('calendar', formatDateSeule(culte!.date)),
       if ((culte?.lieu ?? '').trim().isNotEmpty)
         _pastilleCulte('map-pin', culte!.lieu!.trim()),
-      if (culte != null) _pastilleCulte('users', 'Présences ouvertes'),
     ];
     return Material(
       color: MaquetteTokens.bleu,
@@ -321,23 +319,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const MaquetteLogo(taille: 32, surBleu: true),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: MaquetteNomUneLigne(
-                      texte: nom,
-                      style: MaquetteTokens.texte(
-                        taille: 15,
-                        poids: FontWeight.w700,
-                        couleur: MaquetteTokens.blanc,
-                        hauteur: 1.15,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              const MaquetteLogo(taille: 32, surBleu: true),
               const SizedBox(height: 12),
               Text(
                 (_estAujourdhui(culte) ? 'Culte du jour' : 'Prochain culte')
@@ -415,45 +397,38 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     );
   }
 
-  Widget _ligneChiffres(_DonneesAccueil donnees, bool estMere) {
+  Widget _cartesChiffres(_DonneesAccueil donnees) {
     final stats = donnees.stats;
     if (stats == null) return const SizedBox.shrink();
-    final morceaux = <String>[
-      '${stats.membresActifs} membres',
-      '${stats.presencesMois} présences',
-      if (donnees.compteReseau != null) '${donnees.compteReseau} annexes',
-      if (donnees.cellules != null) '${donnees.cellules} cellules',
-    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 2, 0, 4),
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            morceaux.join(' · '),
-            maxLines: 1,
-            softWrap: false,
-            style: MaquetteTokens.texte(
-              taille: 13,
-              couleur: MaquetteTokens.gris,
-              hauteur: 1.3,
-            ),
+      padding: const EdgeInsets.only(top: 10),
+      child: CartesChiffresCompactes(
+        chiffres: [
+          ChiffreCompact(
+            valeur: '${stats.membresActifs}',
+            libelle: 'Membres',
+            icone: 'users',
+            onTap: () => widget.onAller(1),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _titreSection(String titre) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
-      child: Text(
-        titre,
-        style: MaquetteTokens.texte(
-          taille: 16.5,
-          poids: FontWeight.w700,
-          hauteur: 1.2,
-        ),
+          ChiffreCompact(
+            valeur: '${stats.presencesMois}',
+            libelle: 'Présences',
+            icone: 'check',
+            onTap: () => widget.onAllerCultes(1),
+          ),
+          if (donnees.compteReseau != null)
+            ChiffreCompact(
+              valeur: '${donnees.compteReseau}',
+              libelle: 'Annexes',
+              icone: 'church',
+            ),
+          if (donnees.cellules != null)
+            ChiffreCompact(
+              valeur: '${donnees.cellules}',
+              libelle: 'Cellules',
+              icone: 'home',
+            ),
+        ],
       ),
     );
   }
@@ -501,20 +476,10 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(14, 14, 14, 104 + bas),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
-                  child: Text(
-                    'Bonjour',
-                    style: MaquetteTokens.texte(
-                      taille: 24,
-                      poids: FontWeight.w700,
-                      hauteur: 1.15,
-                    ),
-                  ),
-                ),
                 _carteCulte(donnees, state),
-                _ligneChiffres(donnees, true),
-                if (_dimanche)
+                _cartesChiffres(donnees),
+                if (_dimanche) ...[
+                  const SizedBox(height: 14),
                   _GrilleActionsAccueil(
                     colonnes: 2,
                     hauteur: 96,
@@ -551,7 +516,8 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       ),
                     ],
                   ),
-                _titreSection('Actions'),
+                ],
+                const SizedBox(height: 14),
                 _GrilleActionsAccueil(
                   colonnes: 3,
                   hauteur: 88.5,
@@ -586,13 +552,13 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       onTap: () => _ouvrir(const AttestationsScreen()),
                     ),
                     _ActionAccueil(
-                      icone: 'card',
+                      icone: 'users',
                       libelle: 'Membres',
-                      onTap: () => _ouvrir(const CartesMembresScreen()),
+                      onTap: () => widget.onAller(1),
                     ),
                   ],
                 ),
-                _titreSection('Activités'),
+                const SizedBox(height: 14),
                 _ActivitesAccueil(
                   activites: activites,
                   onTap:

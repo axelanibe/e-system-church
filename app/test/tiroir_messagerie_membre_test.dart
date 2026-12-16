@@ -90,7 +90,7 @@ void main() {
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
   group('Barre du bas : 5 onglets, Clavardage et Menu', () {
-    testWidgets('Accueil, Bible, Membre, Clavardage, Menu ; ni Plus', (
+    testWidgets('Accueil, Bible, Carte, Clavardage, Menu ; ni Plus', (
       tester,
     ) async {
       final api = await _connecter(tester);
@@ -100,7 +100,7 @@ void main() {
       for (final libelle in [
         'Accueil',
         'Bible',
-        'Membre',
+        'Carte',
         'Clavardage',
         'Menu',
       ]) {
@@ -157,11 +157,10 @@ void main() {
       ]) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
-      // Prière, Chaîne de prière et Mes cotisations sont des
-      // entrées du Menu actuel, chacune une seule fois.
-      for (final present in ['Prière', 'Chaîne de prière', 'Mes cotisations']) {
-        expect(find.text(present), findsOneWidget, reason: present);
-      }
+      // Prière seule au Menu, chaîne et cotisations ailleurs.
+      expect(find.text('Prière'), findsOneWidget);
+      expect(find.text('Chaîne de prière'), findsNothing);
+      expect(find.text('Mes cotisations'), findsNothing);
       for (final absent in [
         'À traiter',
         'Prendre rendez-vous',

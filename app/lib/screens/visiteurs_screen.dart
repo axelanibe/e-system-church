@@ -6,7 +6,7 @@ import '../config/icones_lucide.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/composants.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
-import '../maquette/membres_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
 import '../models/us_restantes.dart';
@@ -56,6 +56,9 @@ class _ContenuVisiteursMaquetteState extends State<ContenuVisiteursMaquette> {
   final _contact = TextEditingController();
   final _lieu = TextEditingController();
   String _suivi = 'aucun';
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String _filtre = 'tous';
 
   bool _chargement = true;
   bool _envoi = false;
@@ -76,6 +79,7 @@ class _ContenuVisiteursMaquetteState extends State<ContenuVisiteursMaquette> {
     _nom.dispose();
     _contact.dispose();
     _lieu.dispose();
+    _recherche.dispose();
     super.dispose();
   }
 
@@ -388,6 +392,107 @@ class _ContenuVisiteursMaquetteState extends State<ContenuVisiteursMaquette> {
     if (choix == 'membre' && mounted) await _devenirMembre(v);
   }
 
+  Future<void> _ouvrirFormulaire(AppState state) async {
+    await montrerFeuilleEsc<void>(
+      context: context,
+      titre: 'Visiteur',
+      builder:
+          (sheetContext) => StatefulBuilder(
+            builder:
+                (context, setSheetState) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ChampMaquette(
+                      libelle: 'Nom du visiteur',
+                      controller: _nom,
+                      action: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+                    _ChampMaquette(
+                      libelle: 'Contact',
+                      controller: _contact,
+                      clavier: TextInputType.phone,
+                      action: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+                    _ChampMaquette(
+                      libelle: "Lieu d'habitation",
+                      controller: _lieu,
+                      action: TextInputAction.done,
+                    ),
+                    const SizedBox(height: 12),
+                    _ChampListeMaquette(
+                      libelle: 'Suivi facultatif',
+                      valeur: _suivis[_suivi]!,
+                      onTap: () async {
+                        final choix = await _choisirSuivi(_suivi);
+                        if (choix != null && mounted) {
+                          setState(() => _suivi = choix);
+                          setSheetState(() {});
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Center(
+                      child: BoutonSmartCompact(
+                        icone: 'user-plus',
+                        libelle: 'Ajouter',
+                        tooltip: 'Ajouter le visiteur',
+                        onTap:
+                            _envoi || state.lectureSeule
+                                ? null
+                                : () async {
+                                  await _ajouter();
+                                  if (sheetContext.mounted &&
+                                      _nom.text.trim().isEmpty) {
+                                    Navigator.of(sheetContext).pop();
+                                  }
+                                },
+                      ),
+                    ),
+                  ],
+                ),
+          ),
+    );
+  }
+
+  Future<void> _surplusVisiteurs() async {
+    final choix = await montrerFeuilleEsc<String>(
+      context: context,
+      titre: _responsableNom ?? 'Visiteurs',
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LigneMaquette(
+                icone: 'flag',
+                titre:
+                    _responsableNom == null
+                        ? 'Nommer le responsable'
+                        : 'Remplacer le responsable',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('responsable'),
+              ),
+            ],
+          ),
+    );
+    if (choix == 'responsable' && mounted) await _nommerResponsable();
+  }
+
+  List<Visiteur> get _visibles {
+    final requete = normaliserSansAccentsMaquette(_requete.trim());
+    return _visiteurs.where((v) {
+      if (_filtre == 'a_saluer' && v.salue) return false;
+      if (_filtre == 'salues' && !v.salue) return false;
+      if (_filtre == 'suivi' && v.suivi == 'aucun') return false;
+      if (_filtre == 'membres' && v.statut != 'devenu_membre') return false;
+      if (requete.isEmpty) return true;
+      return normaliserSansAccentsMaquette(
+        '${v.nom} ${v.telephone ?? ''} ${v.lieuHabitation ?? ''}',
+      ).contains(requete);
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -396,129 +501,109 @@ class _ContenuVisiteursMaquetteState extends State<ContenuVisiteursMaquette> {
       return AppError(message: _erreur!, onRetry: _charger);
     }
     final aSaluer = _visiteurs.where((v) => !v.salue).length;
+    final visibles = _visibles;
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Visiteurs',
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                    color: PaletteEsc.texte,
-                  ),
+          RechercheMaquette(
+            controller: _recherche,
+            libelleAccessible: 'Rechercher un visiteur',
+            onChanged: (v) => setState(() => _requete = v),
+          ),
+          const SizedBox(height: 10),
+          FiltreDeroulantMaquette<String>(
+            descripteur: DescripteurFiltreMaquette<String>(
+              libelle: 'Filtrer',
+              hintRecherche: 'Rechercher un filtre',
+              valeur: _filtre,
+              valeurParDefaut: 'tous',
+              options: const [
+                OptionFiltreMaquette<String>(
+                  valeur: 'a_saluer',
+                  libelle: 'À saluer',
                 ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'salues',
+                  libelle: 'Salués',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'suivi',
+                  libelle: 'Avec suivi',
+                ),
+                OptionFiltreMaquette<String>(
+                  valeur: 'membres',
+                  libelle: 'Devenus membres',
+                ),
+              ],
+              onChanged: (v) => setState(() => _filtre = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          CartesChiffresCompactes(
+            chiffres: [
+              ChiffreCompact(
+                valeur: '${_visiteurs.length}',
+                libelle: 'Total',
+                icone: 'users',
+                actif: _filtre == 'tous',
+                onTap: () => setState(() => _filtre = 'tous'),
               ),
-              _EtiquetteMaquette(texte: '$aSaluer à saluer'),
+              ChiffreCompact(
+                valeur: '$aSaluer',
+                libelle: 'À saluer',
+                icone: 'hand',
+                actif: _filtre == 'a_saluer',
+                onTap: () => setState(() => _filtre = 'a_saluer'),
+              ),
+              ChiffreCompact(
+                valeur: '${_visiteurs.length - aSaluer}',
+                libelle: 'Salués',
+                icone: 'check',
+                actif: _filtre == 'salues',
+                onTap: () => setState(() => _filtre = 'salues'),
+              ),
+              ChiffreCompact(
+                valeur: '${visibles.length}',
+                libelle: 'Affichés',
+                icone: 'search',
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: PaletteEsc.blanc,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ChampMaquette(
-                  libelle: 'Nom du visiteur',
-                  controller: _nom,
-                  action: TextInputAction.next,
-                ),
-                const SizedBox(height: 12),
-                _ChampMaquette(
-                  libelle: 'Contact',
-                  controller: _contact,
-                  clavier: TextInputType.phone,
-                  action: TextInputAction.next,
-                ),
-                const SizedBox(height: 12),
-                _ChampMaquette(
-                  libelle: "Lieu d'habitation",
-                  controller: _lieu,
-                  action: TextInputAction.done,
-                ),
-                const SizedBox(height: 12),
-                _ChampListeMaquette(
-                  libelle: 'Suivi facultatif',
-                  valeur: _suivis[_suivi]!,
-                  onTap: () async {
-                    final choix = await _choisirSuivi(_suivi);
-                    if (choix != null && mounted) {
-                      setState(() => _suivi = choix);
-                    }
-                  },
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: _envoi || state.lectureSeule ? null : _ajouter,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: PaletteEsc.bleu,
-                      foregroundColor: PaletteEsc.blanc,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const IconeLucide(
-                      nom: 'user-plus',
-                      taille: 20,
-                      couleur: PaletteEsc.blanc,
-                    ),
-                    label: const Text(
-                      'Ajouter le visiteur',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          Row(
+            children: [
+              const Spacer(),
+              BoutonSurplusCompact(onTap: _surplusVisiteurs),
+              const SizedBox(width: 8),
+              BoutonSmartCompact(
+                libelle: 'Visiteur',
+                tooltip: 'Ajouter le visiteur',
+                onTap:
+                    state.lectureSeule ? null : () => _ouvrirFormulaire(state),
+              ),
+            ],
           ),
-          TitreSectionMaquette(
-            titre: 'Liste du culte',
-            etiquette: '${_visiteurs.length}',
-          ),
-          if (_visiteurs.isEmpty)
+          const SizedBox(height: 12),
+          if (visibles.isEmpty)
             const EtatVideMaquette(message: 'Aucun visiteur')
           else
             ListeMaquette(
               bas: 0,
               enfants: [
-                for (var i = 0; i < _visiteurs.length; i++)
-                  _ligneVisiteur(_visiteurs[i], i),
+                for (var i = 0; i < visibles.length; i++)
+                  _ligneVisiteur(visibles[i], i, visibles.length),
               ],
             ),
-          QuiGereMaquette(
-            entiteNom: 'Visiteurs',
-            responsableNom: _responsableNom,
-            roleLibelle: 'Responsable des visiteurs',
-            peutGerer: state.canManageMembers,
-            onNommer: _nommerResponsable,
-            onRemplacer: _nommerResponsable,
-          ),
         ],
       ),
     );
   }
 
-  Widget _ligneVisiteur(Visiteur v, int index) {
+  Widget _ligneVisiteur(Visiteur v, int index, int total) {
     final suivi = v.suivi;
     final dessous = [
-      v.salue ? 'Salué' : 'À saluer',
       if (suivi != 'aucun') _suivis[suivi] ?? suivi,
       if ((v.telephone ?? '').trim().isNotEmpty) v.telephone!.trim(),
       if ((v.lieuHabitation ?? '').trim().isNotEmpty) v.lieuHabitation!.trim(),
@@ -598,44 +683,17 @@ class _ContenuVisiteursMaquetteState extends State<ContenuVisiteursMaquette> {
                   ],
                 ),
               ),
-              BoutonIconeEnteteMaquette(
-                icone: 'more-horizontal',
-                tooltip: 'Plus d’actions',
-                fondBlanc: true,
-                onPressed: () => _actionsVisiteur(v),
+              BoutonSurplusCompact(
+                tooltip: 'Plus d’actions, ${v.nom}',
+                fondSurface: true,
+                onTap: () => _actionsVisiteur(v),
               ),
             ],
           ),
         ),
-        if (index < _visiteurs.length - 1)
+        if (index < total - 1)
           const Divider(height: 1, thickness: 1, color: PaletteEsc.ligne),
       ],
-    );
-  }
-}
-
-class _EtiquetteMaquette extends StatelessWidget {
-  final String texte;
-
-  const _EtiquetteMaquette({required this.texte});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: PaletteEsc.blanc,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        texte,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: PaletteEsc.texteSecondaire,
-        ),
-      ),
     );
   }
 }

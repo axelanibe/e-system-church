@@ -7,9 +7,9 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
-import '../widgets/liste_avec_fab.dart';
 import '../widgets/en_tete_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../config/icones_lucide.dart';
 import 'fonctions_replacees_screen.dart';
 
@@ -29,11 +29,17 @@ class ReunionsConseilScreen extends StatefulWidget {
 
 class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
   int _tab = 0;
+  final _recherche = TextEditingController();
+  String _requete = '';
+  String? _statut;
+  String? _periode;
 
-  // L'onglet actif est-il vide ? Sert à masquer le FAB quand l'état
-  // vide affiche déjà le bouton de création (un seul bouton).
-  bool _reunionsVides = false;
-  bool _decisionsVides = false;
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
   late Future<List<ReunionConseil>> _reunionsFuture;
   late Future<List<Decision>> _decisionsFuture;
 
@@ -49,9 +55,25 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
   void _refresh() {
     final api = context.read<AppState>().api;
     setState(() {
-      if (_tab == 0) _reunionsFuture = api.getReunionsConseil();
-      if (_tab == 1) _decisionsFuture = api.getDecisions();
+      _reunionsFuture = api.getReunionsConseil();
+      _decisionsFuture = api.getDecisions();
     });
+  }
+
+  bool _correspond(String texte) =>
+      _requete.isEmpty ||
+      normaliserSansAccentsMaquette(
+        texte,
+      ).contains(normaliserSansAccentsMaquette(_requete));
+
+  bool _dansPeriode(DateTime? date) {
+    if (_periode == null) return true;
+    if (date == null) return false;
+    final maintenant = DateTime.now();
+    if (_periode == 'mois') {
+      return date.month == maintenant.month && date.year == maintenant.year;
+    }
+    return date.year == maintenant.year;
   }
 
   String? _opt(TextEditingController c) {
@@ -175,238 +197,465 @@ class _ReunionsConseilScreenState extends State<ReunionsConseilScreen> {
     }
   }
 
-  Widget _reunionsTab() {
-    return FutureBuilder<List<ReunionConseil>>(
-      future: _reunionsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry: _refresh,
-          );
-        }
-        final items = snapshot.data!;
-        if (items.isEmpty != _reunionsVides) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _reunionsVides != items.isEmpty) {
-              setState(() => _reunionsVides = items.isEmpty);
-            }
-          });
-        }
-        if (items.isEmpty) {
-          return EmptyState(
-            icon: Icons.event_available_outlined,
-            message: 'Aucune réunion.',
-            actionLabel: 'Créer une réunion',
-            onAction: _createReunion,
-          );
-        }
-        return ListeAvecFab(
-          child: RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final r = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.event_available_outlined),
+  void _detail(String titre, List<(String, String, String?)> lignes) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PaletteEsc.blanc,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder:
+          (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    titre,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
                   ),
-                  title: Text(r.titre, style: const TextStyle(fontSize: 13.5)),
-                  subtitle: Text(
-                    '${afficherDateTime(r.dateReunion)}'
-                    '${r.lieu != null ? ' · ${r.lieu}' : ''}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StatusChip(
-                        label: r.statutLabel,
-                        color:
-                            r.statut == 'annulee'
-                                ? PaletteAdmin.rouge
-                                : PaletteAdmin.violet,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Supprimer',
-                        onPressed: () => _supprimerReunion(r),
-                      ),
+                  const SizedBox(height: 12),
+                  ListeMaquette(
+                    bas: 0,
+                    enfants: [
+                      for (var i = 0; i < lignes.length; i++)
+                        if ((lignes[i].$3 ?? '').isNotEmpty)
+                          LigneMaquette(
+                            icone: lignes[i].$1,
+                            titre: lignes[i].$2,
+                            sousTitre: lignes[i].$3,
+                            separateur: i < lignes.length - 1,
+                          ),
                     ],
                   ),
-                );
-              },
+                ],
+              ),
             ),
           ),
-        );
-      },
     );
   }
 
-  Widget _decisionsTab(Map<String, String> reunionsNoms) {
-    return FutureBuilder<List<Decision>>(
-      future: _decisionsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(
-            message: snapshot.error.toString(),
-            onRetry: _refresh,
-          );
-        }
-        final items = snapshot.data!;
-        if (items.isEmpty != _decisionsVides) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _decisionsVides != items.isEmpty) {
-              setState(() => _decisionsVides = items.isEmpty);
-            }
-          });
-        }
-        if (items.isEmpty) {
-          return EmptyState(
-            icon: Icons.gavel_outlined,
-            message: 'Aucune décision.',
-            actionLabel: 'Créer une décision',
-            onAction: () async {
-              try {
-                final reunions = await _reunionsFuture;
-                if (mounted) await _createDecision(reunions);
-              } catch (e) {
-                if (context.mounted) showApiError(context, e);
-              }
-            },
-          );
-        }
-        return ListeAvecFab(
-          child: RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final d = items[index];
-                return ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.gavel_outlined),
-                  ),
-                  title: Text(d.titre, style: const TextStyle(fontSize: 13.5)),
-                  subtitle: Text(
-                    '${d.reunionId != null ? '${reunionsNoms[d.reunionId] ?? '—'} · ' : ''}'
-                    '${d.dateDecision != null ? afficherDate(d.dateDecision) : 'Date à compléter'}',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StatusChip(
-                        label: d.statutLabel,
-                        color:
-                            d.statut == 'rejetee'
-                                ? PaletteAdmin.rouge
-                                : PaletteAdmin.violet,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Supprimer',
-                        onPressed: () => _supprimerDecision(d),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+  Widget _rechercheFiltres(List<(String, String)> statuts) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RechercheMaquette(
+          controller: _recherche,
+          hint: 'Rechercher',
+          libelleAccessible: 'Rechercher au conseil',
+          onChanged: (v) => setState(() => _requete = v.trim()),
+        ),
+        const SizedBox(height: 8),
+        PaireFiltresDeroulantsMaquette<String?, String?>(
+          premier: DescripteurFiltreMaquette<String?>(
+            libelle: 'Statut',
+            hintRecherche: 'Rechercher un statut',
+            valeur: _statut,
+            valeurParDefaut: null,
+            options: [
+              const OptionFiltreMaquette<String?>(
+                valeur: null,
+                libelle: 'Tous',
+              ),
+              for (final statut in statuts)
+                OptionFiltreMaquette<String?>(
+                  valeur: statut.$1,
+                  libelle: statut.$2,
+                ),
+            ],
+            onChanged: (v) => setState(() => _statut = v),
           ),
-        );
-      },
+          second: DescripteurFiltreMaquette<String?>(
+            libelle: 'Période',
+            hintRecherche: 'Rechercher une période',
+            valeur: _periode,
+            valeurParDefaut: null,
+            options: const [
+              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Toutes'),
+              OptionFiltreMaquette<String?>(valeur: 'mois', libelle: 'Ce mois'),
+              OptionFiltreMaquette<String?>(
+                valeur: 'annee',
+                libelle: 'Cette année',
+              ),
+            ],
+            onChanged: (v) => setState(() => _periode = v),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
     );
+  }
+
+  Widget _reunionsTab(List<ReunionConseil> toutes) {
+    final items =
+        toutes.where((r) {
+          if (_statut != null && r.statut != _statut) return false;
+          if (!_dansPeriode(DateTime.tryParse(r.dateReunion))) return false;
+          return _correspond(
+            '${r.titre} ${r.lieu ?? ''} ${r.ordreDuJour ?? ''}',
+          );
+        }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _rechercheFiltres(const [
+          ('prevue', 'Prévue'),
+          ('tenue', 'Tenue'),
+          ('annulee', 'Annulée'),
+        ]),
+        if (items.isEmpty)
+          const EtatVideMaquette(message: 'Aucune réunion.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < items.length; i++)
+                LigneMaquette(
+                  icone: 'calendar-check',
+                  titre: items[i].titre,
+                  sousTitre: [
+                    afficherDateTime(items[i].dateReunion),
+                    if ((items[i].lieu ?? '').isNotEmpty) items[i].lieu!,
+                  ].join(' · '),
+                  valeur: items[i].statutLabel,
+                  separateur: i < items.length - 1,
+                  onTap:
+                      () => _detail(items[i].titre, [
+                        (
+                          'calendar-days',
+                          'Date',
+                          afficherDateTime(items[i].dateReunion),
+                        ),
+                        ('map-pin', 'Lieu', items[i].lieu),
+                        ('file-text', 'Ordre du jour', items[i].ordreDuJour),
+                        ('check', 'Statut', items[i].statutLabel),
+                        ('user-check', 'Qui gère', 'Admin d’église'),
+                      ]),
+                  fin: _TroisPointsC(
+                    actions: const [
+                      ('detail', 'Détail'),
+                      ('supprimer', 'Supprimer'),
+                    ],
+                    onChoix: (choix) {
+                      if (choix == 'supprimer') _supprimerReunion(items[i]);
+                    },
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _decisionsTab(
+    List<Decision> toutes,
+    Map<String, String> reunionsNoms,
+  ) {
+    final items =
+        toutes.where((d) {
+          if (_statut != null && d.statut != _statut) return false;
+          if (!_dansPeriode(DateTime.tryParse(d.dateDecision ?? ''))) {
+            return false;
+          }
+          return _correspond(
+            '${d.titre} ${d.description ?? ''} ${reunionsNoms[d.reunionId] ?? ''}',
+          );
+        }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _rechercheFiltres(const [
+          ('adoptee', 'Adoptée'),
+          ('rejetee', 'Rejetée'),
+          ('reportee', 'Reportée'),
+        ]),
+        if (items.isEmpty)
+          const EtatVideMaquette(message: 'Aucune décision.')
+        else
+          ListeMaquette(
+            enfants: [
+              for (var i = 0; i < items.length; i++)
+                LigneMaquette(
+                  icone: 'check',
+                  titre: items[i].titre,
+                  sousTitre:
+                      items[i].dateDecision == null
+                          ? 'Sans date'
+                          : afficherDate(items[i].dateDecision),
+                  valeur: items[i].statutLabel,
+                  separateur: i < items.length - 1,
+                  onTap:
+                      () => _detail(items[i].titre, [
+                        (
+                          'calendar-check',
+                          'Réunion',
+                          reunionsNoms[items[i].reunionId],
+                        ),
+                        ('file-text', 'Description', items[i].description),
+                        (
+                          'calendar-days',
+                          'Date',
+                          items[i].dateDecision == null
+                              ? 'Sans date'
+                              : afficherDate(items[i].dateDecision),
+                        ),
+                        ('check', 'Statut', items[i].statutLabel),
+                        ('user-check', 'Qui gère', 'Admin d’église'),
+                      ]),
+                  fin: _TroisPointsC(
+                    actions: const [
+                      ('detail', 'Détail'),
+                      ('supprimer', 'Supprimer'),
+                    ],
+                    onChoix: (choix) {
+                      if (choix == 'supprimer') _supprimerDecision(items[i]);
+                    },
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _ajouter() async {
+    try {
+      final reunions = await _reunionsFuture;
+      if (!mounted) return;
+      if (_tab == 0) {
+        await _createReunion();
+      } else {
+        await _createDecision(reunions);
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      initialIndex: _tab,
-      child: Scaffold(
-        appBar: AppBarMaquette(
-          title: const Text('Conseil et décisions'),
-          bottom: TabBar(
-            isScrollable: true,
-            labelStyle: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.bold,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-            ),
-            onTap: (i) => setState(() => _tab = i),
-            tabs: const [Tab(text: 'Réunions'), Tab(text: 'Décisions')],
-          ),
-
-          actions: [
-            IconButton(
-              tooltip: 'Documents',
-              icon: const IconeLucide(
-                nom: 'folder',
-                taille: 22,
-                couleur: PaletteEsc.bleu,
-              ),
-              onPressed:
-                  () => Navigator.of(context).push(
+    return Scaffold(
+      backgroundColor: PaletteEsc.surface,
+      appBar: AppBarMaquette(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: const RetourMotMaquette(),
+        title: const Text('Conseil'),
+        actions: [
+          BoutonCreationPlus(tooltip: 'Ajouter', onPressed: _ajouter),
+          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _TroisPointsC(
+              actions: const [('documents', 'Documents')],
+              onChoix: (choix) {
+                if (choix == 'documents') {
+                  Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const DocumentsScreen(),
                     ),
-                  ),
+                  );
+                }
+              },
             ),
-            if (!(((_tab == 0 && _reunionsVides) ||
-                (_tab == 1 && _decisionsVides))))
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: BoutonCreationPlus(
-                  tooltip: 'Ajouter',
-                  onPressed: () async {
-                    try {
-                      final reunions = await _reunionsFuture;
-                      if (!mounted) return;
-                      if (_tab == 0) {
-                        await _createReunion();
-                      } else {
-                        await _createDecision(reunions);
-                      }
-                    } catch (e) {
-                      if (context.mounted) showApiError(context, e);
-                    }
-                  },
-                ),
-              ),
-          ],
-        ),
-        body: FutureBuilder<List<ReunionConseil>>(
-          future: _reunionsFuture,
-          builder: (context, reunionsSnapshot) {
-            if (reunionsSnapshot.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
-            }
-            if (reunionsSnapshot.hasError) {
-              return AppError(
-                message: reunionsSnapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final reunionsNoms = {
-              for (final r in reunionsSnapshot.data!) r.id: r.titre,
-            };
-            return TabBarView(
-              children: [_reunionsTab(), _decisionsTab(reunionsNoms)],
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<ReunionConseil>>(
+        future: _reunionsFuture,
+        builder: (context, reunionsSnap) {
+          if (reunionsSnap.connectionState == ConnectionState.waiting) {
+            return const AppLoading();
+          }
+          if (reunionsSnap.hasError) {
+            return AppError(
+              message: reunionsSnap.error.toString(),
+              onRetry: _refresh,
             );
-          },
+          }
+          return FutureBuilder<List<Decision>>(
+            future: _decisionsFuture,
+            builder: (context, decisionsSnap) {
+              if (decisionsSnap.connectionState == ConnectionState.waiting) {
+                return const AppLoading();
+              }
+              if (decisionsSnap.hasError) {
+                return AppError(
+                  message: decisionsSnap.error.toString(),
+                  onRetry: _refresh,
+                );
+              }
+              final reunions = reunionsSnap.data!;
+              final decisions = decisionsSnap.data!;
+              final enAttente =
+                  reunions.where((r) => r.statut == 'prevue').length +
+                  decisions.where((d) => d.statut == 'reportee').length;
+              final reunionsNoms = {for (final r in reunions) r.id: r.titre};
+              return RefreshIndicator(
+                color: PaletteEsc.bleu,
+                onRefresh: () async => _refresh(),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    _ChiffresC([
+                      ('${reunions.length}', 'Réunions'),
+                      ('${decisions.length}', 'Décisions'),
+                      ('$enAttente', 'En attente'),
+                    ]),
+                    const SizedBox(height: 12),
+                    const _QuiGereC('Admin d’église'),
+                    SegmentsMaquette(
+                      libelles: const ['Réunions', 'Décisions'],
+                      index: _tab,
+                      onChanged:
+                          (i) => setState(() {
+                            _tab = i;
+                            _statut = null;
+                            _requete = '';
+                            _recherche.clear();
+                          }),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_tab == 0)
+                      _reunionsTab(reunions)
+                    else
+                      _decisionsTab(decisions, reunionsNoms),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Chiffres compacts du groupe C. Trois cartes blanches au plus,
+/// chiffre d'abord, libellé court dessous. Aide locale, aucun
+/// composant partagé créé sans accord.
+class _ChiffresC extends StatelessWidget {
+  const _ChiffresC(this.entrees);
+
+  final List<(String, String)> entrees;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < entrees.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
+                color: PaletteEsc.blanc,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$1,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entrees[i].$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Trois points du groupe C. Surplus d'actions seulement,
+/// action principale visible hors du menu.
+class _TroisPointsC extends StatelessWidget {
+  const _TroisPointsC({required this.actions, required this.onChoix});
+
+  final List<(String, String)> actions;
+  final ValueChanged<String> onChoix;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Plus d’actions',
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: PaletteEsc.surface,
+          shape: BoxShape.circle,
+        ),
+        child: const Center(
+          child: IconeLucide(
+            nom: 'more-horizontal',
+            taille: 22,
+            couleur: PaletteEsc.texte,
+          ),
         ),
       ),
+      onSelected: onChoix,
+      itemBuilder:
+          (context) => [
+            for (final action in actions)
+              PopupMenuItem<String>(value: action.$1, child: Text(action.$2)),
+          ],
+    );
+  }
+}
+
+/// Qui gère compact, une ligne. Nom réel si connu, rôle sinon,
+/// aucun nom inventé.
+class _QuiGereC extends StatelessWidget {
+  const _QuiGereC(this.sousTitre);
+
+  final String sousTitre;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListeMaquette(
+      bas: 12,
+      enfants: [
+        LigneMaquette(
+          icone: 'user-check',
+          titre: 'Qui gère',
+          sousTitre: sousTitre,
+          separateur: false,
+        ),
+      ],
     );
   }
 }

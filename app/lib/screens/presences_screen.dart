@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../maquette/composants.dart';
 import '../maquette/cultes_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/interieurs_a_maquette.dart';
 import '../models/corrections.dart';
 import '../models/cultes.dart';
 import '../models/member.dart';
@@ -46,6 +46,8 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   List<Member> _membres = const [];
   Map<String, Presence> _presences = const {};
   final Set<String> _enCours = {};
+  final _recherche = TextEditingController();
+  String _requete = '';
   int _scannerTraite = 0;
   bool _scannerEnAttente = false;
 
@@ -65,6 +67,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   @override
   void dispose() {
     widget.demandeScanner?.removeListener(_appliquerScanner);
+    _recherche.dispose();
     super.dispose();
   }
 
@@ -317,15 +320,26 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   }
 
   List<Member> get _membresFiltres {
+    final requete = normaliserSansAccentsMaquette(_requete.trim());
     return _membres.where((membre) {
+      if (requete.isNotEmpty &&
+          !normaliserSansAccentsMaquette(
+            '${membre.fullName} ${membre.matricule}',
+          ).contains(requete)) {
+        return false;
+      }
       final statut = _presences[membre.id]?.statut;
       return switch (_filtre) {
         'present' => statut == 'present',
         'absent' => statut == 'absent',
+        'non_pointe' => statut == null,
         _ => true,
       };
     }).toList();
   }
+
+  int _compteStatut(String? statut) =>
+      _membres.where((m) => _presences[m.id]?.statut == statut).length;
 
   @override
   Widget build(BuildContext context) {
@@ -340,33 +354,69 @@ class _ContenuPresencesState extends State<ContenuPresences> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FiltreDeroulantMaquette<String>(
-                descripteur: DescripteurFiltreMaquette<String>(
-                  libelle: 'Filtrer',
-                  hintRecherche: 'Rechercher une présence',
-                  valeur: _filtre,
-                  valeurParDefaut: 'tous',
-                  options: const [
-                    OptionFiltreMaquette<String>(
-                      valeur: 'tous',
-                      libelle: 'Tous',
-                    ),
-                    OptionFiltreMaquette<String>(
-                      valeur: 'present',
-                      libelle: 'Présents',
-                    ),
-                    OptionFiltreMaquette<String>(
-                      valeur: 'absent',
-                      libelle: 'Absents',
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => _filtre = v),
-                ),
+              RechercheMaquette(
+                controller: _recherche,
+                libelleAccessible: 'Rechercher une présence',
+                onChanged: (v) => setState(() => _requete = v),
               ),
-              if (_cultes.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                FiltreDeroulantMaquette<String?>(
-                  descripteur: DescripteurFiltreMaquette<String?>(
+              const SizedBox(height: 10),
+              CartesChiffresCompactes(
+                chiffres: [
+                  ChiffreCompact(
+                    valeur: '${_compteStatut('present')}',
+                    libelle: 'Présents',
+                    icone: 'check',
+                    actif: _filtre == 'present',
+                    onTap: () => setState(() => _filtre = 'present'),
+                  ),
+                  ChiffreCompact(
+                    valeur: '${_compteStatut('absent')}',
+                    libelle: 'Absents',
+                    icone: 'x',
+                    actif: _filtre == 'absent',
+                    onTap: () => setState(() => _filtre = 'absent'),
+                  ),
+                  ChiffreCompact(
+                    valeur: '${_compteStatut(null)}',
+                    libelle: 'Restants',
+                    icone: 'clock',
+                    actif: _filtre == 'non_pointe',
+                    onTap: () => setState(() => _filtre = 'non_pointe'),
+                  ),
+                  ChiffreCompact(
+                    valeur: '${_membres.length}',
+                    libelle: 'Total',
+                    icone: 'users',
+                    actif: _filtre == 'tous',
+                    onTap: () => setState(() => _filtre = 'tous'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (_cultes.isNotEmpty)
+                PaireFiltresDeroulantsMaquette<String, String?>(
+                  premier: DescripteurFiltreMaquette<String>(
+                    libelle: 'Filtrer',
+                    hintRecherche: 'Rechercher un filtre',
+                    valeur: _filtre,
+                    valeurParDefaut: 'tous',
+                    options: const [
+                      OptionFiltreMaquette<String>(
+                        valeur: 'present',
+                        libelle: 'Présents',
+                      ),
+                      OptionFiltreMaquette<String>(
+                        valeur: 'absent',
+                        libelle: 'Absents',
+                      ),
+                      OptionFiltreMaquette<String>(
+                        valeur: 'non_pointe',
+                        libelle: 'Restants',
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _filtre = v),
+                  ),
+                  second: DescripteurFiltreMaquette<String?>(
                     libelle: 'Culte',
                     hintRecherche: 'Rechercher un culte',
                     valeur: _culteId,
@@ -376,15 +426,37 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                         OptionFiltreMaquette<String?>(
                           valeur: culte.id,
                           libelle:
-                              '${culte.titre}, '
                               '${dateCourteCulte(dateMuraleCulte(culte.dateHeure))} '
                               '${horaireCulte(culte)}',
                         ),
                     ],
                     onChanged: _choisirCulte,
                   ),
+                )
+              else
+                FiltreDeroulantMaquette<String>(
+                  descripteur: DescripteurFiltreMaquette<String>(
+                    libelle: 'Filtrer',
+                    hintRecherche: 'Rechercher un filtre',
+                    valeur: _filtre,
+                    valeurParDefaut: 'tous',
+                    options: const [
+                      OptionFiltreMaquette<String>(
+                        valeur: 'present',
+                        libelle: 'Présents',
+                      ),
+                      OptionFiltreMaquette<String>(
+                        valeur: 'absent',
+                        libelle: 'Absents',
+                      ),
+                      OptionFiltreMaquette<String>(
+                        valeur: 'non_pointe',
+                        libelle: 'Restants',
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _filtre = v),
+                  ),
                 ),
-              ],
             ],
           ),
         ),
@@ -392,10 +464,12 @@ class _ContenuPresencesState extends State<ContenuPresences> {
         if (peutPointer)
           Padding(
             padding: EdgeInsets.fromLTRB(14, 10, 14, bas + 92),
-            child: MaquetteBoutonAction(
-              icone: 'scan-line',
-              libelle: 'Scanner',
-              onTap: _culteId == null ? null : _scanner,
+            child: Center(
+              child: BoutonSmartCompact(
+                icone: 'scan-line',
+                libelle: 'Scanner',
+                onTap: _culteId == null ? null : _scanner,
+              ),
             ),
           ),
       ],
@@ -451,7 +525,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
       'present' => 'Présent',
       'absent' => 'Absent',
       'excuse' => 'Excusé',
-      _ => 'Non pointé',
+      _ => null,
     };
     final actif = statut == 'present';
     final rayon = BorderRadius.vertical(
@@ -484,39 +558,32 @@ class _ContenuPresencesState extends State<ContenuPresences> {
                           color: PaletteEsc.texte,
                         ),
                       ),
-                      Text(
-                        etat,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          height: 1.28,
-                          color:
-                              statut == 'absent'
-                                  ? couleurAbsent
-                                  : PaletteEsc.texteSecondaire,
-                          fontWeight:
-                              statut == 'absent'
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
+                      if (etat != null)
+                        Text(
+                          etat,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            height: 1.28,
+                            color:
+                                statut == 'absent'
+                                    ? couleurAbsent
+                                    : PaletteEsc.texteSecondaire,
+                            fontWeight:
+                                statut == 'absent'
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
                 if (peutPointer && presence != null)
-                  IconButton(
-                    tooltip: 'Corriger la présence',
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    icon: const IconeLucide(
-                      nom: 'pencil',
-                      taille: 20,
-                      couleur: PaletteEsc.texteSecondaire,
-                    ),
-                    onPressed: () => _actionsPresence(membre, presence),
+                  BoutonSurplusCompact(
+                    tooltip: 'Plus d’actions, ${membre.fullName}',
+                    fondSurface: true,
+                    onTap: () => _actionsPresence(membre, presence),
                   ),
                 if (peutPointer)
                   InterrupteurPresence(

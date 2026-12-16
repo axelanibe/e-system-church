@@ -177,6 +177,37 @@ class ConversationMessagerie {
 
   /// Vrai pour un groupe (département ou église), faux pour une directe.
   bool get estGroupe => type == 'groupe_departement' || type == 'groupe_eglise';
+
+  /// Épinglée en tête. Pastorale et canal église seulement.
+  bool get estEpinglee => type == 'pastorale' || reponsesDesactivees;
+}
+
+/// Tri smart des conversations. Épinglées, puis non lues,
+/// puis dernier message récent. Égalité, titre puis id stables.
+List<ConversationMessagerie> trierConversationsSmart(
+  List<ConversationMessagerie> conversations,
+) {
+  final triees = [...conversations];
+  triees.sort((a, b) {
+    if (a.estEpinglee != b.estEpinglee) return a.estEpinglee ? -1 : 1;
+    final aNonLue = a.nonLus > 0;
+    final bNonLue = b.nonLus > 0;
+    if (aNonLue != bNonLue) return aNonLue ? -1 : 1;
+    final da = a.lastMessageAt ?? a.createdAt;
+    final db = b.lastMessageAt ?? b.createdAt;
+    if (da != null && db != null) {
+      final parDate = db.compareTo(da);
+      if (parDate != 0) return parDate;
+    } else if (da != null) {
+      return -1;
+    } else if (db != null) {
+      return 1;
+    }
+    final parTitre = (a.title ?? '').compareTo(b.title ?? '');
+    if (parTitre != 0) return parTitre;
+    return a.id.compareTo(b.id);
+  });
+  return triees;
 }
 
 /// Un message texte d'une conversation.
