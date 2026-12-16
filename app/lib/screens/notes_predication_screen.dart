@@ -7,6 +7,8 @@ import '../services/journal_service.dart';
 import '../state/app_state.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/vitrine_esc.dart';
+import 'journal_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Sermon vivant. Note structurée du culte, versets, décisions,
@@ -15,6 +17,8 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// Limites honnêtes. Dictée vocale intégrée absente, micro du
 /// clavier seulement. Envoi direct à la cellule absent côté
 /// serveur, partage par la feuille système seulement.
+/// Onglets Prédication et Journal gardés. Liste Mes notes
+/// réelle, dates affichées, toucher rouvre la note structurée.
 class NotesPredicationScreen extends StatefulWidget {
   const NotesPredicationScreen({super.key});
   @override
@@ -205,102 +209,100 @@ class _State extends State<NotesPredicationScreen> {
   @override
   Widget build(BuildContext context) {
     final requete = _recherche.text.trim().toLowerCase();
-    final visibles =
-        requete.isEmpty
-            ? _notes
-            : _notes
-                .where(
-                  (n) =>
-                      n.titre.toLowerCase().contains(requete) ||
-                      n.texte.toLowerCase().contains(requete),
-                )
-                .toList();
-    return Scaffold(
-      backgroundColor: PaletteEsc.blanc,
-      appBar: const AppBarMaquette(title: Text('Sermon vivant')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
-        children: [
-          TextField(
-            controller: _titre,
-            decoration: const InputDecoration(labelText: 'Thème'),
-          ),
-          const SizedBox(height: 12),
-          _champ('Versets', _versets, lignes: 2),
-          _champ('Note', _texte, lignes: 6, focus: _focusNote),
-          _champ('Décisions', _decisions),
-          _champ('Prières', _prieres),
-          _champ('Actions', _actions),
-          Row(
-            children: [
-              Expanded(
-                child: BoutonSmartFidele(
-                  icone: 'mic',
-                  label: 'Dicter',
-                  style: BoutonSmartStyle.secondaire,
-                  onPressed: _dictee,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: BoutonSmartFidele(
-                  icone: 'send',
-                  label: 'Partager',
-                  style: BoutonSmartStyle.secondaire,
-                  onPressed: _partager,
-                ),
-              ),
+    final visibles = requete.isEmpty
+        ? _notes
+        : _notes
+              .where(
+                (n) =>
+                    n.titre.toLowerCase().contains(requete) ||
+                    n.texte.toLowerCase().contains(requete),
+              )
+              .toList();
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: PaletteEsc.blanc,
+        appBar: const AppBarMaquette(
+          title: Text('Sermon vivant'),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: 'Prédication'),
+              Tab(text: 'Journal'),
             ],
           ),
-          const SizedBox(height: 10),
-          BoutonSmartFidele(
-            icone: 'save',
-            label: 'Enregistrer hors ligne',
-            chargement: _enCours,
-            onPressed: _enCours ? null : _enregistrer,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Mes notes (${_notes.length})',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: PaletteEsc.texte,
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _recherche,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Rechercher',
-              prefixIcon: Icon(Icons.search),
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (visibles.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('Aucune note.'),
-            )
-          else
-            for (final note in visibles)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  note.titre.isEmpty ? 'Sans titre' : note.titre,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        ),
+        body: TabBarView(
+          children: [
+            ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+              children: [
+                TextField(
+                  controller: _titre,
+                  decoration: const InputDecoration(labelText: 'Thème'),
                 ),
-                subtitle: Text(
-                  note.texte.replaceAll('\n', ' '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                const SizedBox(height: 12),
+                _champ('Versets', _versets, lignes: 2),
+                _champ('Note', _texte, lignes: 6, focus: _focusNote),
+                _champ('Décisions', _decisions),
+                _champ('Prières', _prieres),
+                _champ('Actions', _actions),
+                Row(
+                  children: [
+                    Expanded(
+                      child: BoutonSmartFidele(
+                        icone: 'mic',
+                        label: 'Dicter',
+                        style: BoutonSmartStyle.secondaire,
+                        onPressed: _dictee,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: BoutonSmartFidele(
+                        icone: 'send',
+                        label: 'Partager',
+                        style: BoutonSmartStyle.secondaire,
+                        onPressed: _partager,
+                      ),
+                    ),
+                  ],
                 ),
-                onTap: () => _ouvrirNote(note),
-              ),
-        ],
+                const SizedBox(height: 10),
+                BoutonSmartFidele(
+                  icone: 'save',
+                  label: 'Enregistrer hors ligne',
+                  chargement: _enCours,
+                  onPressed: _enCours ? null : _enregistrer,
+                ),
+                TitreSectionEsc(titre: 'Mes notes (${_notes.length})'),
+                TextField(
+                  controller: _recherche,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Rechercher',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (visibles.isEmpty)
+                  const EtatVideEsc(message: 'Aucune note')
+                else
+                  for (var i = 0; i < visibles.length; i++)
+                    LignePlateEsc(
+                      icone: 'note',
+                      titre: visibles[i].titre.isEmpty
+                          ? 'Note'
+                          : visibles[i].titre,
+                      sousTitre:
+                          '${visibles[i].updatedAt.day}/${visibles[i].updatedAt.month}/${visibles[i].updatedAt.year} · ${visibles[i].texte.replaceAll('\n', ' ')}',
+                      separateur: i < visibles.length - 1,
+                      onTap: () => _ouvrirNote(visibles[i]),
+                    ),
+              ],
+            ),
+            const JournalScreen(),
+          ],
+        ),
       ),
     );
   }

@@ -96,7 +96,8 @@ void main() {
       expect(find.text('Sauvegarde'), findsOneWidget);
       expect(find.text('Supprimer mon compte'), findsOneWidget);
       expect(find.text('À propos'), findsOneWidget);
-      expect(find.text('Se déconnecter'), findsNothing);
+      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsOneWidget);
       expect(find.text('Modifier mon profil'), findsNothing);
       expect(find.text('Profil'), findsNothing);
       await tester.tap(find.text('Verrouillage de sécurité'));

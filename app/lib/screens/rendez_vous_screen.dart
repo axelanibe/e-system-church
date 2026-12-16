@@ -218,13 +218,13 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
         }
         if (snapshot.hasError) {
           return const EtatVideEsc(
-            message: 'Mes rendez-vous sont illisibles pour le moment.',
+            message: 'Illisible',
           );
         }
         final rendezVous = snapshot.data ?? const <RendezVous>[];
         if (rendezVous.isEmpty) {
           return const EtatVideEsc(
-            message: 'Aucune demande de rendez-vous pour le moment.',
+            message: 'Aucun rendez-vous',
           );
         }
         return Column(
@@ -344,8 +344,6 @@ class _RendezVousScreenState extends State<RendezVousScreen> {
               style: const TextStyle(fontSize: 16),
               decoration: const InputDecoration(
                 labelText: 'Motif du rendez-vous *',
-                helperText: 'Ex. Entretien pastoral, prière, conseil.',
-                helperMaxLines: 2,
               ),
               maxLines: 3,
             ),

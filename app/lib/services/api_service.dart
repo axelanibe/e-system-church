@@ -1078,6 +1078,13 @@ abstract class ApiService {
 
   // -- Finances complètes (tranche T7) --------------------------------------
   Future<CotisationConfig?> getCotisationsConfig();
+  Future<MaCotisation> getMaCotisation();
+  Future<ConversationMessagerie> setPreferencesConversation(
+    String conversationId, {
+    bool? epingler,
+    bool? archiver,
+    bool? silence,
+  });
 
   Future<CotisationConfig> saveCotisationsConfig({
     required int montantFcfa,

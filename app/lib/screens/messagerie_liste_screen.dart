@@ -152,17 +152,22 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
 
   List<ConversationMessagerie> get _filtrees {
     final List<ConversationMessagerie> parType;
+    final actives = _conversations.where((c) => !c.archivee).toList();
     switch (_filtre) {
       case 'nonLues':
-        parType = _conversations.where((c) => c.nonLus > 0).toList();
+        parType = actives.where((c) => c.nonLus > 0).toList();
+      case 'epinglees':
+        parType = actives.where((c) => c.epinglee).toList();
+      case 'archivees':
+        parType = _conversations.where((c) => c.archivee).toList();
       case 'directe':
-        parType = _conversations.where((c) => c.type == 'directe').toList();
+        parType = actives.where((c) => c.type == 'directe').toList();
       case 'groupes':
-        parType = _conversations.where((c) => c.estGroupe).toList();
+        parType = actives.where((c) => c.estGroupe).toList();
       case 'pastorale':
-        parType = _conversations.where((c) => c.type == 'pastorale').toList();
+        parType = actives.where((c) => c.type == 'pastorale').toList();
       default:
-        parType = _conversations;
+        parType = actives;
     }
     final mots =
         normaliserRecherche(
@@ -216,6 +221,48 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
     );
     // Retour : la lecture vient d'être marquée, on rafraîchit.
     if (mounted) _charger();
+  }
+
+  /// Préférence par participant (migration 073) : épingler, archiver,
+  /// silence des notifications. Le serveur fait foi, la liste se met
+  /// à jour avec sa réponse.
+  Future<void> _preference(
+    ConversationMessagerie conversation,
+    String action,
+  ) async {
+    try {
+      final maj = await context.read<AppState>().api.setPreferencesConversation(
+        conversation.id,
+        epingler: action == 'epingler' ? !conversation.epinglee : null,
+        archiver: action == 'archiver' ? !conversation.archivee : null,
+        silence: action == 'silence' ? !conversation.notificationsMuted : null,
+      );
+      if (!mounted) return;
+      setState(() {
+        _conversations = [
+          for (final c in _conversations)
+            if (c.id == conversation.id)
+              c.copyWith(
+                pinnedAt: maj.pinnedAt,
+                effacerPinned: maj.pinnedAt == null,
+                archivedAt: maj.archivedAt,
+                effacerArchived: maj.archivedAt == null,
+                notificationsMuted: maj.notificationsMuted,
+              )
+            else
+              c,
+        ]..sort((a, b) {
+          if (a.archivee != b.archivee) return a.archivee ? 1 : -1;
+          if (a.epinglee != b.epinglee) return a.epinglee ? -1 : 1;
+          final da = a.lastMessageAt ?? a.createdAt;
+          final db = b.lastMessageAt ?? b.createdAt;
+          if (da == null || db == null) return 0;
+          return db.compareTo(da);
+        });
+      });
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
   }
 
   /// Carte conversation, disposition de référence, marge basse 8,
@@ -294,87 +341,116 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
             ),
           ],
         ),
-        trailing:
-            conversation.nonLus > 0
-                ? Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 20,
-                    minHeight: 20,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (conversation.epinglee)
+              const Icon(Icons.push_pin, size: 16, color: PaletteEsc.bleu),
+            if (conversation.notificationsMuted)
+              const Icon(
+                Icons.notifications_off,
+                size: 16,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            if (conversation.nonLus > 0)
+              Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.bleu,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${conversation.nonLus}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: PaletteEsc.blanc,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  decoration: BoxDecoration(
-                    color: PaletteEsc.bleu,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${conversation.nonLus}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: PaletteEsc.blanc,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                ),
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'Actions',
+              onSelected: (action) => _preference(conversation, action),
+              itemBuilder:
+                  (context) => [
+                    PopupMenuItem(
+                      value: 'epingler',
+                      child: Text(
+                        conversation.epinglee ? 'Désépingler' : 'Épingler',
+                      ),
                     ),
-                  ),
-                )
-                : null,
+                    PopupMenuItem(
+                      value: 'archiver',
+                      child: Text(
+                        conversation.archivee ? 'Désarchiver' : 'Archiver',
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'silence',
+                      child: Text(
+                        conversation.notificationsMuted
+                            ? 'Activer les notifications'
+                            : 'Silence',
+                      ),
+                    ),
+                  ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   /// Puce de filtre, touche 44, sélection bleue texte blanc,
   /// icône 16 quand le filtre en porte une.
-  int _compteFiltre(String valeur) => switch (valeur) {
-    'nonLues' => _conversations.where((c) => c.nonLus > 0).length,
-    'directe' => _conversations.where((c) => c.type == 'directe').length,
-    'groupes' => _conversations.where((c) => c.estGroupe).length,
-    'pastorale' => _conversations.where((c) => c.type == 'pastorale').length,
-    _ => _conversations.length,
-  };
-
-  Widget _puceFiltre(String valeur, String libelle, String? icone) {
+  Widget _puceFiltre(
+    String valeur,
+    String libelle,
+    String? icone, [
+    int? compte,
+  ]) {
     final choisi = _filtre == valeur;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color:
-            choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-          side: BorderSide(
-            color: choisi ? PaletteEsc.bleu : PaletteEsc.bordure,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap:
-              () => setState(() {
-                _filtre = valeur;
-                _limiteAffichee = 4;
-              }),
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icone != null) ...[
-                  IconeLucide(
-                    nom: icone,
-                    taille: 16,
-                    couleur: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  libelle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
-                  ),
+    return Material(
+      color:
+          choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: choisi ? PaletteEsc.bleu : PaletteEsc.bordure),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap:
+            () => setState(() {
+              _filtre = valeur;
+              _limiteAffichee = 4;
+            }),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icone != null) ...[
+                IconeLucide(
+                  nom: icone,
+                  taille: 16,
+                  couleur: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
                 ),
                 const SizedBox(width: 6),
+              ],
+              Text(
+                libelle,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: choisi ? PaletteEsc.blanc : PaletteEsc.texte,
+                ),
+              ),
+              if (compte != null) ...[
+                const SizedBox(width: 6),
                 Text(
-                  '${_compteFiltre(valeur)}',
+                  '$compte',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color:
@@ -382,7 +458,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                   ),
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -485,35 +561,88 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                 ),
                               ),
                             const SizedBox(height: 12),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  _puceFiltre('toutes', 'Toutes', null),
-                                  _puceFiltre(
-                                    'nonLues',
-                                    'Non lues',
-                                    'messenger',
-                                  ),
-                                  _puceFiltre(
-                                    'directe',
-                                    'Directes',
-                                    'messenger',
-                                  ),
-                                  _puceFiltre('groupes', 'Groupes', 'users'),
-                                  _puceFiltre('pastorale', 'Pastorale', null),
-                                ],
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _puceFiltre(
+                                  'toutes',
+                                  'Toutes',
+                                  null,
+                                  _conversations
+                                      .where((c) => !c.archivee)
+                                      .length,
+                                ),
+                                _puceFiltre(
+                                  'nonLues',
+                                  'Non lues',
+                                  'messenger',
+                                  _conversations
+                                      .where((c) => c.nonLus > 0 && !c.archivee)
+                                      .length,
+                                ),
+                                _puceFiltre(
+                                  'epinglees',
+                                  'Épinglées',
+                                  null,
+                                  _conversations
+                                      .where((c) => c.epinglee && !c.archivee)
+                                      .length,
+                                ),
+                                _puceFiltre(
+                                  'archivees',
+                                  'Archivées',
+                                  null,
+                                  _conversations
+                                      .where((c) => c.archivee)
+                                      .length,
+                                ),
+                                _puceFiltre(
+                                  'pastorale',
+                                  'Pastorale',
+                                  null,
+                                  _conversations
+                                      .where(
+                                        (c) =>
+                                            c.type == 'pastorale' &&
+                                            !c.archivee,
+                                      )
+                                      .length,
+                                ),
+                                _puceFiltre(
+                                  'groupes',
+                                  'Groupes',
+                                  'users',
+                                  _conversations
+                                      .where((c) => c.estGroupe && !c.archivee)
+                                      .length,
+                                ),
+                                _puceFiltre(
+                                  'directe',
+                                  'Directes',
+                                  'messenger',
+                                  _conversations
+                                      .where(
+                                        (c) =>
+                                            c.type == 'directe' && !c.archivee,
+                                      )
+                                      .length,
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 16),
                             if (_filtrees.isEmpty) ...[
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 32),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 32,
+                                ),
                                 child: Center(
                                   child: Text(
-                                    'Aucune conversation.',
+                                    _recherche.trim().isNotEmpty
+                                        ? 'Aucun résultat'
+                                        : 'Aucune conversation',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       color: PaletteEsc.texteSecondaire,
                                     ),
                                   ),

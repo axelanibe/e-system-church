@@ -1,6 +1,7 @@
 import 'auth.dart';
 import 'church.dart';
 import 'member.dart';
+import 'finances.dart';
 import 'membres_complement.dart';
 
 /// Profil fidèle (`GET /moi`) : utilisateur + église active + rôle +
@@ -109,11 +110,21 @@ class MaCarte {
   final Member member;
   final Church church;
 
-  const MaCarte({required this.member, required this.church});
+  /// Statut cotisation réel du fidèle (tranche serveur fidèle) :
+  /// null si le serveur ne le renvoie pas encore.
+  final MaCotisation? cotisation;
+
+  const MaCarte({required this.member, required this.church, this.cotisation});
 
   factory MaCarte.fromJson(Map<String, dynamic> json) => MaCarte(
     member: Member.fromJson(json['member'] as Map<String, dynamic>),
     church: Church.fromJson(json['church'] as Map<String, dynamic>),
+    cotisation:
+        json['cotisation'] == null
+            ? null
+            : MaCotisation.fromJson(
+              Map<String, dynamic>.from(json['cotisation'] as Map),
+            ),
   );
 }
 

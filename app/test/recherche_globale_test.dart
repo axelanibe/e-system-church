@@ -217,7 +217,7 @@ void main() {
         'zzzz',
       );
       await tester.pump();
-      expect(find.text('Aucune conversation.'), findsOneWidget);
+      expect(find.text('Aucun résultat'), findsOneWidget);
       expect(find.text('Chorale'), findsNothing);
       expect(tester.takeException(), isNull);
     });

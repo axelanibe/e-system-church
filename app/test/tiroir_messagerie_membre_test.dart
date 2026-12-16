@@ -3,6 +3,7 @@ import 'faux_donnees.dart';
 import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/screens/assistant_fidele_screen.dart';
 import 'package:esystem_church/screens/fidele_shell.dart';
+import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/services/messagerie_lecture_service.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
@@ -140,23 +141,15 @@ void main() {
       await _ouvrirMenu(tester);
       expect(find.text('Awa Koné'), findsWidgets);
       expect(find.text('Notes'), findsNothing);
-      for (final entree in ['Mes attestations', 'Mes camps', 'Témoignages']) {
+      for (final entree in ['Mon église', 'Ma cellule', 'Témoignages']) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
-      await tester.scrollUntilVisible(
-        find.text('Se déconnecter'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-      for (final entree in [
-        'École biblique',
-        'Assistant',
-        'Paramètres',
-        'Se déconnecter',
-      ]) {
+      await tester.ensureVisible(find.text('Paramètres', skipOffstage: false));
+      await tester.pumpAndSettle();
+      for (final entree in ['Assistant', 'Paramètres']) {
         expect(find.text(entree), findsOneWidget, reason: entree);
       }
+      expect(find.text('Se déconnecter'), findsNothing);
       // Prière seule au Menu, chaîne et cotisations ailleurs.
       expect(find.text('Prière'), findsOneWidget);
       expect(find.text('Chaîne de prière'), findsNothing);
@@ -213,13 +206,18 @@ void main() {
       await _ouvrirMenu(tester);
       await tester.scrollUntilVisible(
         find.text('Assistant'),
-        300,
-        scrollable: find.byType(Scrollable).first,
+        200,
+        scrollable:
+            find
+                .descendant(
+                  of: find.byType(MenuFideleScreen),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Assistant'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
       expect(find.text('Assistant'), findsWidgets);
       expect(find.text('Réponses automatiques'), findsOneWidget);
       await _demonter(tester);

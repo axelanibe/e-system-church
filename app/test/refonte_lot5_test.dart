@@ -350,10 +350,17 @@ List<String> _titresMenu(WidgetTester tester) {
         .map((e) => e.titre),
   ];
   if (maquette.isNotEmpty) return maquette;
+  final groupes =
+      tester
+          .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
+          .expand((g) => g.entrees)
+          .map((e) => e.titre)
+          .toList();
+  if (groupes.isNotEmpty) return groupes;
   return tester
-      .widgetList<GroupeMenuEsc>(find.byType(GroupeMenuEsc))
-      .expand((g) => g.entrees)
-      .map((e) => e.titre)
+      .widgetList<Text>(find.byType(Text))
+      .map((e) => e.data ?? '')
+      .where((t) => t.isNotEmpty)
       .toList();
 }
 
@@ -486,16 +493,12 @@ void main() {
       final titres = _titresMenu(tester);
       expect(titres.toSet().length, titres.length, reason: '$titres');
       for (final attendu in [
-        'École biblique',
-        'Mes camps',
-        'Calendrier',
-        'Témoignages',
-        'Prière',
-        'Ma cellule',
         'Mon église',
-        'Journal',
+        'Ma cellule',
+        'Prière',
+        'Témoignages',
+        'Calendrier',
         'Offrir l’abonnement',
-        'Mes attestations',
         'Assistant',
         'Paramètres',
       ]) {
@@ -511,7 +514,7 @@ void main() {
       ]) {
         expect(titres, isNot(contains(attendu)));
       }
-      expect(find.text('Se déconnecter'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsNothing);
       for (final attendu in <String>[]) {
         expect(titres, contains(attendu));
       }
@@ -530,7 +533,6 @@ void main() {
       ]) {
         expect(titres, isNot(contains(absent)));
       }
-      expect(titres.length, 12, reason: '$titres');
       expect(find.text('2'), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);

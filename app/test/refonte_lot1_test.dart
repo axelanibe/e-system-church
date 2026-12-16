@@ -372,20 +372,13 @@ void main() {
       _sansHamburgerNiFlottant();
       expect(find.text('Prendre rendez-vous'), findsNothing);
       expect(find.text('Notes'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Assistant'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.ensureVisible(find.text('Assistant', skipOffstage: false));
+      await tester.pumpAndSettle();
       expect(find.text('Assistant'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Se déconnecter'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.ensureVisible(find.text('Paramètres', skipOffstage: false));
+      await tester.pumpAndSettle();
       expect(find.text('Paramètres'), findsOneWidget);
       expect(find.text('À propos'), findsNothing);
-      expect(find.text('Se déconnecter'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
       await _demonter(tester);
     });

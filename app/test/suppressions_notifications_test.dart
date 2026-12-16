@@ -50,14 +50,13 @@ class _Etat extends AppState {
   );
 
   @override
-  AppUser? get user =>
-      membre
-          ? const AppUser(
-            id: 'fidele-exemple',
-            fullName: 'Awa Exemple',
-            email: 'awa@example.ci',
-          )
-          : null;
+  AppUser? get user => membre
+      ? const AppUser(
+          id: 'fidele-exemple',
+          fullName: 'Awa Exemple',
+          email: 'awa@example.ci',
+        )
+      : null;
 
   @override
   String get roleLabel => admin ? 'Admin d’église' : 'Membre';
@@ -168,32 +167,38 @@ void main() {
       _Etat(api, admin: false, membre: true),
       hauteur: 3000,
     );
-    final titres = _titresMenu(tester);
-    // Menu fidèle groupe D, deux groupes, douze entrées uniques.
-    expect(titres, [
-      'École biblique',
-      'Mes camps',
-      'Calendrier',
-      'Témoignages',
-      'Prière',
-      'Ma cellule',
+    // Menu fidèle maquette refonte : huit portes, deux groupes.
+    // École biblique, Mes camps, Journal et Mes attestations
+    // restent par la recherche globale, Se déconnecter en
+    // Paramètres.
+    for (final present in [
       'Mon église',
-      'Journal',
+      'Ma cellule',
+      'Prière',
+      'Témoignages',
+      'Calendrier',
       'Offrir l’abonnement',
-      'Mes attestations',
       'Assistant',
       'Paramètres',
-    ], reason: '$titres');
-    expect(find.text('Se déconnecter'), findsOneWidget);
-    for (final absent in [
-      'À traiter',
-      'À propos',
-      'Transparence financière',
-      'Prendre rendez-vous',
-      'Connexion',
-      'Inscription',
     ]) {
-      expect(titres, isNot(contains(absent)), reason: absent);
+      expect(find.text(present), findsWidgets, reason: present);
+    }
+    for (final absent in [
+      'École biblique',
+      'Mes camps',
+      'Journal',
+      'Mes attestations',
+      'Enseignements',
+      'Chaîne de prière',
+      'Quiz biblique',
+      'Ma carte',
+      'Mes cotisations',
+      'Rendez-vous',
+      'Se déconnecter',
+      'À traiter',
+      'Transparence financière',
+    ]) {
+      expect(find.text(absent), findsNothing, reason: absent);
     }
 
     expect(tester.takeException(), isNull);
@@ -337,8 +342,8 @@ void main() {
   });
 
   test('recherche alignée et rapport de culte depuis le culte', () {
-    final recherche =
-        File('lib/screens/recherche_globale_screen.dart').readAsStringSync();
+    final recherche = File('lib/screens/recherche_globale_screen.dart')
+        .readAsStringSync();
     for (final absent in [
       "'À traiter'",
       "'À propos'",
@@ -350,10 +355,10 @@ void main() {
     }
     expect(recherche, contains("'Comptes'"));
     expect(recherche, contains("'Prière'"));
-    final menuAdmin =
-        File('lib/maquette/menu_maquette.dart').readAsStringSync();
-    final menuFidele =
-        File('lib/screens/menu_fidele_screen.dart').readAsStringSync();
+    final menuAdmin = File('lib/maquette/menu_maquette.dart')
+        .readAsStringSync();
+    final menuFidele = File('lib/screens/menu_fidele_screen.dart')
+        .readAsStringSync();
     for (final menu in [menuAdmin, menuFidele]) {
       expect(menu, isNot(contains('LoginScreen')));
       expect(menu, isNot(contains('RegisterScreen')));

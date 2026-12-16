@@ -108,7 +108,9 @@ Future<void> _capture(WidgetTester tester, String nom) async {
 }
 
 void main() {
-  testWidgets('bible sélecteurs six outils audio flottant 390', (tester) async {
+  testWidgets('bible sélecteurs huit outils audio flottant 390', (
+    tester,
+  ) async {
     final api = await _apiMembre(tester);
     await _monter(
       tester,
@@ -126,6 +128,8 @@ void main() {
       'strong',
       'dico',
       'ecole',
+      'quiz',
+      'notes',
     ]) {
       expect(find.byKey(Key('outil-bible-$cle')), findsOneWidget, reason: cle);
     }
@@ -147,12 +151,13 @@ void main() {
     final api = await _apiMembre(tester);
     await _monter(tester, const Scaffold(body: CarteFideleScreen()), api);
     expect(find.byKey(const Key('carte-recto-bleu-profond')), findsWidgets);
+    expect(find.text('Retourner'), findsOneWidget);
     expect(find.text('Partager'), findsOneWidget);
     expect(find.text('Imprimer'), findsOneWidget);
     expect(find.text('Scanner'), findsOneWidget);
     await _capture(tester, 'carte_recto_390');
     await tester.tap(find.text('Retourner'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('carte-verso-coordonnees')), findsWidgets);
     expect(find.textContaining('Grâce Divine'), findsWidgets);
     await _capture(tester, 'carte_verso_390');
@@ -197,17 +202,23 @@ void main() {
     expect(find.text('Menu'), findsOneWidget);
     expect(find.text('Rechercher'), findsOneWidget);
     expect(find.textContaining('Grâce Divine'), findsWidgets);
-    expect(find.text('École biblique'), findsOneWidget);
+    expect(find.text('Vie de l’église'), findsOneWidget);
+    expect(find.text('Mon église'), findsOneWidget);
+    expect(find.text('École biblique'), findsNothing);
     await _capture(tester, 'menu_390');
     // Doublons Accueil et onglets retirés du Menu, groupe D.
     expect(find.text('Quiz biblique'), findsNothing);
     expect(find.text('Ma carte'), findsNothing);
     expect(find.text('Mes cotisations'), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Journal'),
+      find.text('Mon espace'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('Journal'), findsNothing);
+    expect(find.text('Ma carte'), findsNothing);
+    expect(find.text('Mes cotisations'), findsNothing);
   });
 }

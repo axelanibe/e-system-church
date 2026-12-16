@@ -6,15 +6,20 @@ import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../services/verrouillage_securite.dart';
+import '../state/app_state.dart';
+import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/cartes_paiement_section.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'deux_fa_screen.dart';
+import 'langue_donnees_screen.dart';
 import 'sauvegarde_screen.dart';
 import 'verrouillage_screen.dart';
 
-/// Paramètres fidèle. Six entrées seulement, titre unique,
-/// icônes distinctes, état court à droite.
+/// Paramètres fidèle. Titre unique, icônes distinctes, état
+/// court à droite. Langue présente. Se déconnecter en bas,
+/// bouton smart danger, session fermée, retour Connexion par
+/// le shell. Mot de passe dans Verrouillage de sécurité.
 class ParametresFideleScreen extends StatelessWidget {
   const ParametresFideleScreen({super.key});
 
@@ -42,11 +47,8 @@ class ParametresFideleScreen extends StatelessWidget {
                 icone: 'shield',
                 titre: 'Verrouillage de sécurité',
                 sousTitre: sousTitreVerrouillage(verrouillage),
-                onTap:
-                    () => _ouvrir(
-                      context,
-                      ecranReglagesVerrouillage(verrouillage),
-                    ),
+                onTap: () =>
+                    _ouvrir(context, ecranReglagesVerrouillage(verrouillage)),
               ),
               LigneMaquette(
                 icone: 'fingerprint',
@@ -56,20 +58,17 @@ class ParametresFideleScreen extends StatelessWidget {
               LigneMaquette(
                 icone: 'credit-card',
                 titre: 'Carte de paiement',
-                onTap:
-                    () => _ouvrir(
-                      context,
-                      const Scaffold(
-                        backgroundColor: PaletteEsc.surface,
-                        appBar: AppBarMaquette(
-                          title: Text('Carte de paiement'),
-                        ),
-                        body: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                          child: CartesPaiementSection(),
-                        ),
-                      ),
+                onTap: () => _ouvrir(
+                  context,
+                  const Scaffold(
+                    backgroundColor: PaletteEsc.surface,
+                    appBar: AppBarMaquette(title: Text('Carte de paiement')),
+                    body: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                      child: CartesPaiementSection(),
                     ),
+                  ),
+                ),
               ),
               LigneMaquette(
                 icone: 'hard-drive',
@@ -83,12 +82,23 @@ class ParametresFideleScreen extends StatelessWidget {
                 onTap: () => _ouvrir(context, const AProposScreen()),
               ),
               LigneMaquette(
+                icone: 'languages',
+                titre: 'Langue',
+                onTap: () => _ouvrir(context, const LangueDonneesScreen()),
+              ),
+              LigneMaquette(
                 icone: 'trash-2',
                 titre: 'Supprimer mon compte',
                 separateur: false,
                 onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
               ),
             ],
+          ),
+          BoutonSmartFidele(
+            icone: 'log-out',
+            label: 'Se déconnecter',
+            style: BoutonSmartStyle.danger,
+            onPressed: () => context.read<AppState>().logout(),
           ),
         ],
       ),

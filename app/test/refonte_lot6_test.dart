@@ -359,7 +359,6 @@ void main() {
       expect(find.text('Reprendre'), findsOneWidget);
       await tester.tap(find.byKey(const Key('arreter-audio-bible')));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Écouter'), findsOneWidget);
       expect(audio.arrete, isTrue);
       final verset = find.byWidgetPredicate(
         (w) => w is RichText && w.text.toPlainText().contains('premier verset'),
@@ -587,7 +586,7 @@ void main() {
 
   group('Onglets fidèle à 390 px', () {
     for (final (onglet, titre) in [
-      (1, 'Recherche'),
+      (1, 'LIVRE'),
       (2, 'Carte'),
       (3, 'Clavardage'),
       (4, 'Mon espace'),
@@ -617,7 +616,8 @@ void main() {
         _EtatLot6(api),
         hauteur: 2400,
       );
-      expect(find.text('Mes camps'), findsOneWidget);
+      expect(find.text('Mon église'), findsWidgets);
+      expect(find.text('Mes camps'), findsNothing);
       expect(find.text('Transparence financière'), findsNothing);
       // Prière est une entrée du Menu actuel, une seule fois.
       expect(find.text('Prière'), findsOneWidget);

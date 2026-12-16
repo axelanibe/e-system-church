@@ -203,7 +203,7 @@ void main() {
       api.definirActivites([_activiteBrouillon]);
       await _pomper(tester, const FideleHomeScreen(), api);
       expect(find.text('Activités'), findsOneWidget);
-      expect(find.text('Aucune activité à venir.'), findsOneWidget);
+      expect(find.text('Aucune activité'), findsOneWidget);
       expect(find.text('Sortie jeunesse EXEMPLE'), findsNothing);
       expect(tester.takeException(), isNull);
       await _demonter(tester);

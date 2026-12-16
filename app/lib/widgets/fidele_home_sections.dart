@@ -309,8 +309,6 @@ class _CarteCulteMembre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nomEglise =
-        context.watch<AppState>().church?.nomAffiche ?? 'e-System Church';
     return FutureBuilder<List<Culte>>(
       future: future,
       builder: (context, snapshot) {
@@ -350,24 +348,6 @@ class _CarteCulteMembre extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const MaquetteLogo(taille: 32, surBleu: true),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: MaquetteNomUneLigne(
-                          texte: nomEglise,
-                          style: MaquetteTokens.texte(
-                            taille: 15,
-                            poids: FontWeight.w700,
-                            couleur: MaquetteTokens.blanc,
-                            hauteur: 1.15,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   Text(
                     'PROCHAIN CULTE',
                     style: MaquetteTokens.texte(
@@ -706,6 +686,7 @@ class _CarteChainePriere extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if ((programme?.theme ?? '').trim().isNotEmpty)
                   Text(
                     'CHAÎNE DE PRIÈRE',
                     style: MaquetteTokens.texte(
@@ -824,7 +805,7 @@ class _VersetDuJour extends StatelessWidget {
                 )
               else if (verset == null)
                 Text(
-                  'Verset du jour indisponible pour le moment.',
+                  'Verset indisponible',
                   style: MaquetteTokens.texte(
                     taille: 14,
                     couleur: MaquetteTokens.gris,
@@ -916,7 +897,7 @@ class _ActivitesState extends State<_Activites> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Aucune activité à venir.',
+              'Aucune activité',
               style: MaquetteTokens.texte(
                 taille: 14,
                 couleur: MaquetteTokens.gris,

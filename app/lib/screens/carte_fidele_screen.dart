@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,20 +9,20 @@ import 'package:share_plus/share_plus.dart';
 import '../config/app_theme.dart';
 import '../models/fidele.dart';
 import '../state/app_state.dart';
-import '../models/contribution.dart';
-import '../utils/format.dart';
+import '../utils/impression.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/carte_membre_visuelle.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/vitrine_esc.dart';
 
-/// Page Carte seule (tranche P1, refonte 24 novembre 2026) : seul le
-/// visuel de la carte, sans titre, sans paiement ni modification.
-/// Format pass vertical centré (maquette), QR réel
-/// (CODE_EGLISE:MATRICULE), actions « Télécharger ma carte » (PNG,
-/// capture de la carte à 3x) et « Copier mon code » (le code de
-/// vérification, pas l'image du QR).
+/// Carte membre vivante, maquette refonte point 86.
+/// Format organisme paysage, toucher retourne la carte.
+/// Recto photo, nom, matricule, église, logo, QR, fonction,
+/// statut et cotisation réels de GET /moi/carte.
+/// Verso net contraste fort, QR grand et coordonnées réelles.
+/// Quatre boutons smart seulement, Retourner, Scanner,
+/// Partager, Imprimer. Aucun sous-titre.
 class CarteFideleScreen extends StatefulWidget {
   const CarteFideleScreen({super.key});
 
@@ -69,8 +68,7 @@ class _CarteFideleScreenState extends State<CarteFideleScreen> {
   }
 }
 
-/// Carte du fidèle, chargée depuis le serveur puis affichée seule,
-/// en format pass vertical centré.
+/// Carte du fidèle, chargée depuis le serveur, format paysage.
 class _CarteMembreSeule extends StatefulWidget {
   const _CarteMembreSeule();
 
@@ -80,7 +78,6 @@ class _CarteMembreSeule extends StatefulWidget {
 
 class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   late Future<MaCarte> _future;
-  late Future<List<Contribution>> _cotisations;
   final GlobalKey _cleRecto = GlobalKey();
   final GlobalKey _cleVerso = GlobalKey();
   bool _enCours = false;
@@ -90,27 +87,6 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getMaCarte();
-    _cotisations = context
-        .read<AppState>()
-        .api
-        .getMesContributions()
-        .catchError((_) => <Contribution>[]);
-  }
-
-  /// Statut cotisation vivant, données serveur seulement.
-  /// Dernière cotisation confirmée, jamais un état inventé.
-  String _statutCotisation(List<Contribution> liste) {
-    final confirmees =
-        liste
-            .where((c) => c.type == 'cotisation' && c.status == 'confirme')
-            .toList()
-          ..sort(
-            (a, b) => (b.createdAt ?? DateTime(2000)).compareTo(
-              a.createdAt ?? DateTime(2000),
-            ),
-          );
-    if (confirmees.isEmpty) return 'Aucune cotisation confirmée';
-    return 'Cotisation ${formatDate(confirmees.first.createdAt)}';
   }
 
   /// QR de la carte : CODE_EGLISE:MATRICULE, même règle que la
@@ -159,6 +135,16 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
       if (mounted) showApiError(context, e);
     } finally {
       if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  /// Imprimer, page web si disponible, sinon feuille système
+  /// avec recto et verso en PNG, comme Partager.
+  void _imprimer() {
+    if (impressionWebDisponible) {
+      imprimerPage();
+    } else {
+      _partager(impression: true);
     }
   }
 
@@ -226,11 +212,6 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
     );
   }
 
-  Future<void> _copierCode(String qrData) async {
-    await Clipboard.setData(ClipboardData(text: qrData));
-    if (mounted) showSuccess(context, 'Code copié.');
-  }
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<MaCarte>(
@@ -253,127 +234,111 @@ class _CarteMembreSeuleState extends State<_CarteMembreSeule> {
           context.read<AppState>().church?.code,
           carte.member.matricule,
         );
-        return FutureBuilder<List<Contribution>>(
-          future: _cotisations,
-          builder: (context, cotisSnapshot) {
-            final statut =
-                '${carte.member.statutAffiche} · '
-                '${_statutCotisation(cotisSnapshot.data ?? const [])}';
-            final recto = CarteMembreVisuelle(
-              member: carte.member,
-              qrData: qrData,
-              vertical: true,
-              ligneStatut: statut,
-            );
-            final verso = _VersoCarte(
-              carte: carte,
-              statut: statut,
-              qrData: qrData,
-            );
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 104),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const TitreListeEsc(titre: 'Carte'),
-                      const SizedBox(height: 16),
-                      // Toucher la carte la retourne, recto et verso.
-                      Semantics(
-                        button: true,
-                        label: _verso ? 'Voir le recto' : 'Voir le verso',
-                        child: GestureDetector(
-                          key: const Key('carte-retournement'),
-                          onTap: () => setState(() => _verso = !_verso),
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 350),
-                            transitionBuilder:
-                                (enfant, animation) => RotationYTransition(
-                                  animation: animation,
-                                  child: enfant,
-                                ),
-                            child: KeyedSubtree(
-                              key: ValueKey(_verso),
-                              child: _verso ? verso : recto,
+        // Statut membre réel, cotisation réelle du serveur
+        // seulement quand GET /moi/carte la renvoie configurée.
+        final statut = carte.member.statutAffiche;
+        final recto = CarteMembreVisuelle(
+          member: carte.member,
+          qrData: qrData,
+          ligneStatut: statut,
+          statutCotisation:
+              carte.cotisation != null && carte.cotisation!.configuree
+                  ? carte.cotisation!.statutLabel
+                  : null,
+        );
+        final verso = _VersoCarte(carte: carte, statut: statut, qrData: qrData);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const TitreListeEsc(titre: 'Carte'),
+                  const SizedBox(height: 16),
+                  // Toucher la carte la retourne, recto et verso.
+                  Semantics(
+                    button: true,
+                    label: _verso ? 'Voir le recto' : 'Voir le verso',
+                    child: GestureDetector(
+                      key: const Key('carte-retournement'),
+                      onTap: () => setState(() => _verso = !_verso),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 350),
+                        transitionBuilder:
+                            (enfant, animation) => RotationYTransition(
+                              animation: animation,
+                              child: enfant,
                             ),
-                          ),
+                        child: KeyedSubtree(
+                          key: ValueKey(_verso),
+                          child: _verso ? verso : recto,
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: BoutonSmartFidele(
-                              icone: 'refresh-cw',
-                              label: 'Retourner',
-                              style: BoutonSmartStyle.secondaire,
-                              onPressed: () => setState(() => _verso = !_verso),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: BoutonSmartFidele(
-                              icone: 'scan-line',
-                              label: 'Scanner',
-                              onPressed: () => _scanner(carte, qrData),
-                            ),
-                          ),
-                        ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'refresh-cw',
+                          label: 'Retourner',
+                          style: BoutonSmartStyle.secondaire,
+                          onPressed: () => setState(() => _verso = !_verso),
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: BoutonSmartFidele(
-                              icone: 'send',
-                              label: 'Partager',
-                              chargement: _enCours,
-                              onPressed:
-                                  _enCours
-                                      ? null
-                                      : () => _partager(impression: false),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: BoutonSmartFidele(
-                              icone: 'printer',
-                              label: 'Imprimer',
-                              style: BoutonSmartStyle.secondaire,
-                              chargement: _enCours,
-                              onPressed:
-                                  _enCours
-                                      ? null
-                                      : () => _partager(impression: true),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      BoutonSmartFidele(
-                        icone: 'copy',
-                        label: 'Copier mon code',
-                        style: BoutonSmartStyle.secondaire,
-                        onPressed: () => _copierCode(qrData),
-                      ),
-                      // Copies hors écran, capture recto et verso
-                      // même quand une seule face est visible.
-                      Offstage(
-                        child: Column(
-                          children: [
-                            RepaintBoundary(key: _cleRecto, child: recto),
-                            RepaintBoundary(key: _cleVerso, child: verso),
-                          ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'scan-line',
+                          label: 'Scanner',
+                          onPressed: () => _scanner(carte, qrData),
                         ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'send',
+                          label: 'Partager',
+                          chargement: _enCours,
+                          onPressed:
+                              _enCours
+                                  ? null
+                                  : () => _partager(impression: false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: BoutonSmartFidele(
+                          icone: 'printer',
+                          label: 'Imprimer',
+                          style: BoutonSmartStyle.secondaire,
+                          chargement: _enCours,
+                          onPressed: _enCours ? null : _imprimer,
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Copies hors écran, capture recto et verso
+                  // même quand une seule face est visible.
+                  Offstage(
+                    child: Column(
+                      children: [
+                        RepaintBoundary(key: _cleRecto, child: recto),
+                        RepaintBoundary(key: _cleVerso, child: verso),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -521,7 +486,7 @@ class _VersoCarte extends StatelessWidget {
               child: QrImageView(
                 data: qrData,
                 version: QrVersions.auto,
-                size: 196,
+                size: 220,
                 backgroundColor: PaletteEsc.blanc,
                 eyeStyle: const QrEyeStyle(
                   eyeShape: QrEyeShape.square,
@@ -558,9 +523,13 @@ class _VersoCarte extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           ligne('Matricule', membre.matricule),
+          ligne('Fonction', membre.fonctionAffichee),
           ligne('Statut', statut),
+          if (carte.cotisation != null && carte.cotisation!.configuree)
+            ligne('Cotisation', carte.cotisation!.statutLabel),
           ligne('Téléphone', membre.phone),
           ligne('Courriel', membre.email),
+          ligne('Code église', eglise.code),
           ligne('Adresse', lieu),
           ligne('Téléphone église', eglise.phone),
           ligne('Courriel église', eglise.email),

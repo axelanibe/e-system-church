@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../models/contribution.dart';
+import '../models/finances.dart';
 import '../models/paiements.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -19,7 +20,9 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// le fidèle paie par Wave, Orange Money ou MTN sur le numéro de son
 /// église, la cotisation apparaît ici une fois confirmée par la
 /// structure. Aucun paiement n'est créé depuis cet écran (la création
-/// de contribution reste admin et trésorier).
+/// de contribution reste admin et trésorier). Montant, périodicité,
+/// statut, payé, reste et échéance réels de GET /moi/cotisation,
+/// affichés seulement quand la cotisation est configurée et active.
 class CotisationsScreen extends StatefulWidget {
   const CotisationsScreen({super.key});
 
@@ -29,6 +32,7 @@ class CotisationsScreen extends StatefulWidget {
 
 class _CotisationsScreenState extends State<CotisationsScreen> {
   late Future<List<Contribution>> _future;
+  late Future<MaCotisation?> _cotisationFuture;
   final _recherche = TextEditingController();
   String _filtre = 'toutes';
 
@@ -36,6 +40,12 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getMesContributions();
+    _cotisationFuture = context
+        .read<AppState>()
+        .api
+        .getMaCotisation()
+        .then<MaCotisation?>((c) => c)
+        .catchError((_) => null);
   }
 
   @override
@@ -44,9 +54,15 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
     super.dispose();
   }
 
-  void _refresh() => setState(
-    () => _future = context.read<AppState>().api.getMesContributions(),
-  );
+  void _refresh() => setState(() {
+    _future = context.read<AppState>().api.getMesContributions();
+    _cotisationFuture = context
+        .read<AppState>()
+        .api
+        .getMaCotisation()
+        .then<MaCotisation?>((c) => c)
+        .catchError((_) => null);
+  });
 
   Future<void> _payer() async {
     final state = context.read<AppState>();
@@ -189,6 +205,36 @@ class _CotisationsScreenState extends State<CotisationsScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      FutureBuilder<MaCotisation?>(
+                        future: _cotisationFuture,
+                        builder: (context, cotisationSnapshot) {
+                          final cotisation = cotisationSnapshot.data;
+                          if (cotisation == null ||
+                              !cotisation.configuree ||
+                              !cotisation.actif ||
+                              cotisation.montantFcfa == null) {
+                            return const SizedBox.shrink();
+                          }
+                          final reste = cotisation.resteFcfa ?? 0;
+                          return Column(
+                            children: [
+                              LignePlateEsc(
+                                icone: 'wallet',
+                                titre:
+                                    '${formatMontant(cotisation.montantFcfa!, state.devise)}'
+                                    ' · ${cotisation.periodiciteLabel}'
+                                    ' · ${cotisation.statutLabel}',
+                                sousTitre:
+                                    'Payé ${formatMontant(cotisation.payePeriodeFcfa, state.devise)}'
+                                    ' · Reste ${formatMontant(reste, state.devise)}'
+                                    '${cotisation.echeance == null ? '' : ' · Échéance ${cotisation.echeance}'}',
+                                separateur: false,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          );
+                        },
+                      ),
                       TextField(
                         controller: _recherche,
                         onChanged: (_) => setState(() {}),

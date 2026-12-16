@@ -257,20 +257,18 @@ void main() {
           ],
           child: MaterialApp(
             home: Builder(
-              builder:
-                  (context) => Scaffold(
-                    body: Center(
-                      child: FilledButton(
-                        onPressed:
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RendezVousScreen(),
-                              ),
-                            ),
-                        child: const Text('Ouvrir l’écran'),
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const RendezVousScreen(),
                       ),
                     ),
+                    child: const Text('Ouvrir l’écran'),
                   ),
+                ),
+              ),
             ),
           ),
         ),
