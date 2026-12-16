@@ -150,9 +150,9 @@ void main() {
       matchesGoldenFile('goldens/groupe_b_finances_rapports_390.png'),
     );
     await tester.scrollUntilVisible(
-      find.text('Dépôt SYCEBNL'),
+      find.text('Registres SYCEBNL'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
     expect(find.text('Registres SYCEBNL'), findsOneWidget);

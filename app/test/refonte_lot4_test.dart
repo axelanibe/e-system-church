@@ -964,23 +964,12 @@ void main() {
     await tester.tap(find.text('Jan').first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cadre de l’export'), findsNothing);
-    for (
-      var i = 0;
-      i < 8 && find.text('Dépôt SYCEBNL').evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
+    await tester.scrollUntilVisible(
+      find.text('Registres SYCEBNL'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
-    for (
-      var i = 0;
-      i < 8 && find.text('Registres SYCEBNL').evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
     expect(find.text('Registres SYCEBNL'), findsOneWidget);
     expect(find.text('Générer mes états financiers'), findsNothing);
     expect(find.text('États financiers'), findsNothing);
