@@ -17,6 +17,9 @@ class ActionEnFile {
   final Map<String, dynamic> charge;
   final DateTime createdAt;
   final String? erreur;
+  final int tentatives;
+  final bool conflit;
+  final String serveur;
 
   const ActionEnFile({
     required this.cleClient,
@@ -24,24 +27,52 @@ class ActionEnFile {
     required this.charge,
     required this.createdAt,
     this.erreur,
+    this.tentatives = 0,
+    this.conflit = false,
+    this.serveur = '',
   });
 
+  ActionEnFile copie({
+    Map<String, dynamic>? charge,
+    String? erreur,
+    bool effacerErreur = false,
+    int? tentatives,
+    bool? conflit,
+    String? serveur,
+  }) => ActionEnFile(
+    cleClient: cleClient,
+    typeAction: typeAction,
+    charge: charge ?? this.charge,
+    createdAt: createdAt,
+    erreur: effacerErreur ? null : (erreur ?? this.erreur),
+    tentatives: tentatives ?? this.tentatives,
+    conflit: conflit ?? this.conflit,
+    serveur: serveur ?? this.serveur,
+  );
+
   Map<String, dynamic> toJson() => {
-        'cle_client': cleClient,
-        'type_action': typeAction,
-        'charge': charge,
-        'created_at': createdAt.toIso8601String(),
-        if (erreur != null) 'erreur': erreur,
-      };
+    'cle_client': cleClient,
+    'type_action': typeAction,
+    'charge': charge,
+    'created_at': createdAt.toIso8601String(),
+    if (erreur != null) 'erreur': erreur,
+    'tentatives': tentatives,
+    'conflit': conflit,
+    'serveur': serveur,
+  };
 
   factory ActionEnFile.fromJson(Map<String, dynamic> json) => ActionEnFile(
-        cleClient: json['cle_client'] as String,
-        typeAction: json['type_action'] as String,
-        charge: (json['charge'] as Map<String, dynamic>?) ?? {},
-        createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
-            DateTime.now(),
-        erreur: json['erreur'] as String?,
-      );
+    cleClient: json['cle_client'] as String,
+    typeAction: json['type_action'] as String,
+    charge: (json['charge'] as Map<String, dynamic>?) ?? {},
+    createdAt:
+        DateTime.tryParse(json['created_at'] as String? ?? '') ??
+        DateTime.now(),
+    erreur: json['erreur'] as String?,
+    tentatives: (json['tentatives'] as num?)?.toInt() ?? 0,
+    conflit: json['conflit'] == true,
+    serveur: json['serveur']?.toString() ?? '',
+  );
 }
 
 /// Résultat du rejeu de la file locale.
@@ -53,7 +84,10 @@ class RejeuLocal {
 }
 
 class FileHorsLigneService {
-  static const _storage = FlutterSecureStorage();
+  FileHorsLigneService([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
 
   String _cle(String userId) => 'file_hors_ligne_$userId';
 
@@ -66,6 +100,20 @@ class FileHorsLigneService {
         .whereType<Map<String, dynamic>>()
         .map(ActionEnFile.fromJson)
         .toList();
+  }
+
+  Future<void> sauverTout(String userId, List<ActionEnFile> actions) =>
+      _sauver(userId, actions);
+
+  Future<void> remplacer(String userId, ActionEnFile action) async {
+    final actions = await lire(userId);
+    final i = actions.indexWhere((a) => a.cleClient == action.cleClient);
+    if (i < 0) {
+      actions.add(action);
+    } else {
+      actions[i] = action;
+    }
+    await _sauver(userId, actions);
   }
 
   Future<void> _sauver(String userId, List<ActionEnFile> actions) =>
@@ -101,18 +149,15 @@ class FileHorsLigneService {
   }
 
   Future<void> marquerErreur(
-      String userId, String cleClient, String erreur) async {
+    String userId,
+    String cleClient,
+    String erreur,
+  ) async {
     final actions = await lire(userId);
     final index = actions.indexWhere((a) => a.cleClient == cleClient);
     if (index < 0) return;
     final action = actions[index];
-    actions[index] = ActionEnFile(
-      cleClient: action.cleClient,
-      typeAction: action.typeAction,
-      charge: action.charge,
-      createdAt: action.createdAt,
-      erreur: erreur,
-    );
+    actions[index] = action.copie(erreur: erreur);
     await _sauver(userId, actions);
   }
 
@@ -125,19 +170,31 @@ class FileHorsLigneService {
     var envoyees = 0;
     var echecs = 0;
     for (final action in actions) {
+      final tentative = action.copie(tentatives: action.tentatives + 1);
+      await remplacer(userId, tentative);
       try {
         await api.soumettreActionHorsLigne(
-          typeAction: action.typeAction,
-          charge: action.charge,
-          cleClient: action.cleClient,
+          typeAction: tentative.typeAction,
+          charge: tentative.charge,
+          cleClient: tentative.cleClient,
         );
-        await retirer(userId, action.cleClient);
+        await retirer(userId, tentative.cleClient);
         envoyees++;
       } on ApiException catch (e) {
-        // Hors ligne : on arrête, le reste sera rejoué plus tard.
         if (e.code == 'hors_ligne') break;
-        await marquerErreur(userId, action.cleClient, e.message);
+        final conflit = e.code == 'conflit_synchro' || e.statusCode == 409;
+        await remplacer(
+          userId,
+          tentative.copie(
+            erreur: e.message,
+            conflit: conflit,
+            serveur: conflit ? e.message : tentative.serveur,
+          ),
+        );
         echecs++;
+        // Ordre gardé, une action bloquée bloque les suivantes
+        // dépendantes. Aucune perte, aucun saut silencieux.
+        break;
       }
     }
     return RejeuLocal(envoyees: envoyees, echecs: echecs);

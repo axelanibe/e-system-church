@@ -19,9 +19,11 @@ import 'bureau_lot4_ecrans.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
+import 'bureau_synchro.dart';
 
 part 'bureau_lot2_ecrans.dart';
 part 'bureau_lot3_ecrans.dart';
+part 'bureau_lot5_ecrans.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -50,8 +52,103 @@ abstract final class BureauCouleurs {
 /// navigation latérale 236 px repliable, colonne principale,
 /// rail droit, pied d'état 28 px. Jamais un écran téléphone
 /// ou tablette étiré, aucune deuxième rangée de boutons.
+ThemeData get _themeBureau => ThemeData(
+  useMaterial3: true,
+  fontFamily: 'Inter',
+  scaffoldBackgroundColor: BureauCouleurs.fond,
+  // Palette maquette explicite, bleu nuit blanc bleu action or.
+  // Aucun violet, le schéma par graine en générait en pastilles.
+  colorScheme: const ColorScheme.light(
+    primary: BureauCouleurs.bleu,
+    onPrimary: Colors.white,
+    primaryContainer: BureauCouleurs.bleuDoux,
+    onPrimaryContainer: BureauCouleurs.bleuFonce,
+    secondary: BureauCouleurs.bleuFonce,
+    onSecondary: Colors.white,
+    secondaryContainer: BureauCouleurs.bleuDoux,
+    onSecondaryContainer: BureauCouleurs.bleuFonce,
+    tertiary: BureauCouleurs.orange,
+    onTertiary: Colors.white,
+    tertiaryContainer: BureauCouleurs.ambreFond,
+    onTertiaryContainer: BureauCouleurs.texte,
+    surface: Colors.white,
+    onSurface: BureauCouleurs.texte,
+    onSurfaceVariant: BureauCouleurs.attenue,
+    outline: BureauCouleurs.bordure,
+    outlineVariant: BureauCouleurs.bordure,
+    error: BureauCouleurs.rouge,
+    onError: Colors.white,
+  ),
+  focusColor: BureauCouleurs.bleuDoux,
+  chipTheme: const ChipThemeData(
+    backgroundColor: Colors.white,
+    selectedColor: BureauCouleurs.bleuDoux,
+    checkmarkColor: BureauCouleurs.bleuFonce,
+    side: BorderSide(color: BureauCouleurs.bordure),
+    labelStyle: TextStyle(color: BureauCouleurs.texte),
+    secondaryLabelStyle: TextStyle(
+      color: BureauCouleurs.bleuFonce,
+      fontWeight: FontWeight.w700,
+    ),
+  ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: BureauCouleurs.bleuFonce,
+      side: const BorderSide(color: BureauCouleurs.bordure),
+    ),
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      foregroundColor: BureauCouleurs.bleuFonce,
+    ),
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: BureauCouleurs.bleu,
+      foregroundColor: Colors.white,
+    ),
+  ),
+  progressIndicatorTheme: const ProgressIndicatorThemeData(
+    color: BureauCouleurs.bleu,
+  ),
+  switchTheme: SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? Colors.white
+              : BureauCouleurs.attenue,
+    ),
+    trackColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.bordure,
+    ),
+  ),
+  checkboxTheme: CheckboxThemeData(
+    fillColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : Colors.white,
+    ),
+    checkColor: const WidgetStatePropertyAll(Colors.white),
+    side: const BorderSide(color: BureauCouleurs.bordure),
+  ),
+  radioTheme: RadioThemeData(
+    fillColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.attenue,
+    ),
+  ),
+);
+
 class BureauApp extends StatelessWidget {
   const BureauApp({super.key, this.source});
+
+  static ThemeData get theme => _themeBureau;
 
   final BureauSource? source;
 
@@ -62,98 +159,7 @@ class BureauApp extends StatelessWidget {
       child: MaterialApp(
         title: 'e-System Church',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          fontFamily: 'Inter',
-          scaffoldBackgroundColor: BureauCouleurs.fond,
-          // Palette maquette explicite, bleu nuit blanc bleu action or.
-          // Aucun violet, le schéma par graine en générait en pastilles.
-          colorScheme: const ColorScheme.light(
-            primary: BureauCouleurs.bleu,
-            onPrimary: Colors.white,
-            primaryContainer: BureauCouleurs.bleuDoux,
-            onPrimaryContainer: BureauCouleurs.bleuFonce,
-            secondary: BureauCouleurs.bleuFonce,
-            onSecondary: Colors.white,
-            secondaryContainer: BureauCouleurs.bleuDoux,
-            onSecondaryContainer: BureauCouleurs.bleuFonce,
-            tertiary: BureauCouleurs.orange,
-            onTertiary: Colors.white,
-            tertiaryContainer: BureauCouleurs.ambreFond,
-            onTertiaryContainer: BureauCouleurs.texte,
-            surface: Colors.white,
-            onSurface: BureauCouleurs.texte,
-            onSurfaceVariant: BureauCouleurs.attenue,
-            outline: BureauCouleurs.bordure,
-            outlineVariant: BureauCouleurs.bordure,
-            error: BureauCouleurs.rouge,
-            onError: Colors.white,
-          ),
-          focusColor: BureauCouleurs.bleuDoux,
-          chipTheme: const ChipThemeData(
-            backgroundColor: Colors.white,
-            selectedColor: BureauCouleurs.bleuDoux,
-            checkmarkColor: BureauCouleurs.bleuFonce,
-            side: BorderSide(color: BureauCouleurs.bordure),
-            labelStyle: TextStyle(color: BureauCouleurs.texte),
-            secondaryLabelStyle: TextStyle(
-              color: BureauCouleurs.bleuFonce,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          outlinedButtonTheme: OutlinedButtonThemeData(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: BureauCouleurs.bleuFonce,
-              side: const BorderSide(color: BureauCouleurs.bordure),
-            ),
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(
-              foregroundColor: BureauCouleurs.bleuFonce,
-            ),
-          ),
-          filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(
-              backgroundColor: BureauCouleurs.bleu,
-              foregroundColor: Colors.white,
-            ),
-          ),
-          progressIndicatorTheme: const ProgressIndicatorThemeData(
-            color: BureauCouleurs.bleu,
-          ),
-          switchTheme: SwitchThemeData(
-            thumbColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? Colors.white
-                      : BureauCouleurs.attenue,
-            ),
-            trackColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? BureauCouleurs.bleu
-                      : BureauCouleurs.bordure,
-            ),
-          ),
-          checkboxTheme: CheckboxThemeData(
-            fillColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? BureauCouleurs.bleu
-                      : Colors.white,
-            ),
-            checkColor: const WidgetStatePropertyAll(Colors.white),
-            side: const BorderSide(color: BureauCouleurs.bordure),
-          ),
-          radioTheme: RadioThemeData(
-            fillColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? BureauCouleurs.bleu
-                      : BureauCouleurs.attenue,
-            ),
-          ),
-        ),
+        theme: theme,
         home: BureauRacine(source: source ?? BureauSourceApi()),
       ),
     );
@@ -758,9 +764,13 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  horsLigne
+                  _donnees.conflitsSynchro > 0
+                      ? '${_nombre(_donnees.conflitsSynchro)} conflit(s)'
+                      : horsLigne
                       ? 'Hors ligne · ${_nombre(_donnees.fileEnAttente)} en attente'
-                      : 'En ligne',
+                      : _donnees.fileEnAttente > 0
+                      ? '${_nombre(_donnees.fileEnAttente)} en attente'
+                      : 'Synchronisé',
                   maxLines: 1,
                   style: const TextStyle(
                     fontSize: 12,
@@ -1157,7 +1167,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final horsLigne = _donnees.horsLigne;
     final synchro = _donnees.synchroniseLe;
     final gauche =
-        horsLigne
+        _donnees.conflitsSynchro > 0
+            ? 'Conflit synchronisation · choix humain requis · '
+                '${_nombre(_donnees.fileEnAttente)} en attente'
+            : horsLigne
             ? 'Hors ligne · données locales · '
                 '${_nombre(_donnees.fileEnAttente)} en attente'
             : 'Base locale · dernière synchro '
@@ -1176,7 +1189,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           Icon(
             Icons.circle,
             size: 7,
-            color: horsLigne ? BureauCouleurs.orange : BureauCouleurs.vert,
+            color:
+                _donnees.conflitsSynchro > 0
+                    ? BureauCouleurs.rouge
+                    : horsLigne
+                    ? BureauCouleurs.orange
+                    : BureauCouleurs.vert,
           ),
           const SizedBox(width: 7),
           Expanded(
@@ -1194,6 +1212,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: const Size(0, 24),
+                foregroundColor: BureauCouleurs.bleuFonce,
               ),
               child: const Text('Envoyer', style: TextStyle(fontSize: 11.5)),
             ),
@@ -2356,6 +2375,45 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// Paramètres bureau : compte, église, synchro, sortie.
   /// Données réelles seulement, aucune porte morte.
   Widget _pageParametres(AppState etat, double marge) {
+    final source5 = widget.source;
+    if (source5 is BureauSourceLot5) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
+        child: _PageSynchroLot5(
+          source: source5 as BureauSourceLot5,
+          donnees: _donnees,
+          entete: _entetePage(
+            etat,
+            'Paramètres',
+            periode: 'Synchronisation',
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: FilledButton.icon(
+                  onPressed: _donnees.horsLigne ? null : _rejouer,
+                  icon: const Icon(Icons.sync_rounded, size: 16),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BureauCouleurs.bleu,
+                    foregroundColor: Colors.white,
+                  ),
+                  label: const Text('Synchroniser'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
+                  onPressed: () => etat.logout(),
+                  icon: const Icon(Icons.logout_rounded, size: 16),
+                  label: const Text('Se déconnecter'),
+                ),
+              ),
+            ],
+          ),
+          panneau: _panneau,
+          recharger: _charger,
+        ),
+      );
+    }
     final lignes = [
       BureauLigne('Compte', etat.user?.email ?? '', etat.user?.fullName ?? ''),
       BureauLigne('Rôle', '', etat.roleLabel),

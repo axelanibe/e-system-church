@@ -449,54 +449,57 @@ async function main() {
     verifier('notification refusée au fidèle', notificationFidele.statut === 403, notificationFidele.texte);
 
     // --- File hors ligne ----------------------------------------------------------
+    // Lot 5 : POST exécute immédiatement, doublon déjà rejoué en
+    // succès sans réappliquer, échec en 409 avec action echouee
+    // gardée, charge corrigée même clé possible.
     const action = await appel('POST', '/actions-hors-ligne', jetonMere, {
       type_action: 'presence.pointer',
       charge: { member_id: membreId, culte_id: culteId, mode: 'scan_qr' },
       cle_client: 'test-t11-pointage-1',
     });
-    verifier('action hors ligne mise en file', action.statut === 201 && action.json?.statut === 'en_attente', action.texte);
+    verifier('action hors ligne exécutée immédiatement', action.statut === 201 && action.json?.statut === 'rejouee', action.texte);
     const doublon = await appel('POST', '/actions-hors-ligne', jetonMere, {
       type_action: 'presence.pointer',
       charge: { member_id: membreId, culte_id: culteId, mode: 'scan_qr' },
       cle_client: 'test-t11-pointage-1',
     });
-    verifier('même cle_client = déjà enregistrée, pas de doublon', doublon.statut === 200 && doublon.json?.deja_enregistree === true, doublon.texte);
+    verifier('même cle_client déjà rejouée = succès sans réappliquer', doublon.statut === 200 && doublon.json?.deja_rejouee === true, doublon.texte);
     const file = await appel('GET', '/actions-hors-ligne', jetonMere);
-    verifier('file hors ligne : 1 action en attente', file.statut === 200 && file.json?.total === 1, file.texte);
+    verifier('file hors ligne : 1 action rejouée', file.statut === 200 && file.json?.total === 1 && file.json?.items?.[0]?.statut === 'rejouee', file.texte);
 
     const rejeu = await appel('POST', '/actions-hors-ligne/rejouer-tout', jetonMere, {});
     verifier(
-      'rejeu de la file : 1 pointage appliqué',
-      rejeu.statut === 200 && rejeu.json?.rejouees === 1 && rejeu.json?.echouees === 0,
+      'rejeu de la file : rien en attente, aucun double pointage',
+      rejeu.statut === 200 && rejeu.json?.rejouees === 0 && rejeu.json?.echouees === 0,
       rejeu.texte,
     );
     const presences = await appel('GET', `/presences?member_id=${membreId}`, jetonMere);
     verifier(
-      'pointage rejoué visible',
-      presences.statut === 200 && (presences.json?.total ?? 0) >= 1,
+      'pointage rejoué visible une seule fois',
+      presences.statut === 200 && presences.json?.total === 1,
       presences.texte.slice(0, 200),
     );
-    const fileApres = await appel('GET', '/actions-hors-ligne', jetonMere);
-    verifier(
-      'action marquée rejouée',
-      fileApres.statut === 200 &&
-        fileApres.json?.items?.some((a) => a.cle_client === 'test-t11-pointage-1' && a.statut === 'rejouee'),
-      fileApres.texte.slice(0, 200),
-    );
 
-    // Une charge invalide échoue proprement au rejeu, sans bloquer la file.
+    // Une charge invalide échoue en 409, action echouee gardée,
+    // puis charge corrigée avec la même clé.
     const mauvaise = await appel('POST', '/actions-hors-ligne', jetonMere, {
       type_action: 'contribution.creer',
       charge: { type: 'offrande', amount_fcfa: -5, payment_method: 'especes' },
       cle_client: 'test-t11-mauvaise-1',
     });
-    verifier('mauvaise contribution mise en file', mauvaise.statut === 201, mauvaise.texte);
+    verifier('mauvaise contribution : 409, echouee gardée', mauvaise.statut === 409 && mauvaise.json?.statut === 'echouee', mauvaise.texte);
     const rejeu2 = await appel('POST', '/actions-hors-ligne/rejouer-tout', jetonMere, {});
     verifier(
-      'rejeu : 0 appliquée, 1 en échec',
+      'rejeu : charge toujours invalide, 1 en échec',
       rejeu2.statut === 200 && rejeu2.json?.rejouees === 0 && rejeu2.json?.echouees === 1,
       rejeu2.texte,
     );
+    const corrigee = await appel('POST', '/actions-hors-ligne', jetonMere, {
+      type_action: 'contribution.creer',
+      charge: { type: 'offrande', amount_fcfa: 1000, payment_method: 'especes', member_id: membreId },
+      cle_client: 'test-t11-mauvaise-1',
+    });
+    verifier('charge corrigée même clé : appliquée', corrigee.statut === 200 && corrigee.json?.statut === 'rejouee', corrigee.texte);
     const fileFidele = await appel('GET', '/actions-hors-ligne', jetonFidele);
     verifier('file hors ligne refusée au fidèle', fileFidele.statut === 403, fileFidele.texte);
 

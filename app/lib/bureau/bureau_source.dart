@@ -10,6 +10,7 @@ import '../services/file_hors_ligne_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import 'bureau_modele.dart';
+import 'bureau_synchro.dart';
 
 /// Source de données du bureau. Lecture seulement au lot 1.
 /// Aucune écriture en base lors d'une lecture.
@@ -23,7 +24,7 @@ abstract class BureauSource {
 /// FlutterSecureStorage : coffre du système sur Windows, macOS,
 /// Linux. Compromis lot 1 documenté : pas de base SQL chiffrée
 /// nouvelle, le coffre existant garde session, file et cache.
-/// La base locale complète arrive au lot 5 synchronisation.
+/// Lot 5, enveloppe versionnée et sauvegardes datées dessus.
 class BureauCache {
   BureauCache([FlutterSecureStorage? stockage])
     : _stockage = stockage ?? const FlutterSecureStorage();
@@ -58,7 +59,11 @@ class BureauCache {
 }
 
 class BureauSourceApi
-    implements BureauSource, BureauSourceLot2, BureauSourceLot3 {
+    implements
+        BureauSource,
+        BureauSourceLot2,
+        BureauSourceLot3,
+        BureauSourceLot5 {
   BureauSourceApi({BureauCache? cache, FileHorsLigneService? file})
     : _cache = cache ?? BureauCache(),
       _file = file ?? FileHorsLigneService();
@@ -106,14 +111,22 @@ class BureauSourceApi
     if (stats == null) {
       final cache = await _cache.lire(etat);
       final file = await _fileEnAttente(etat);
+      final synchro = await etatSynchro(etat);
       if (cache != null) {
         return cache.copie(
           horsLigne: true,
           depuisCache: true,
           fileEnAttente: file,
+          conflitsSynchro: synchro.conflits,
+          derniereSauvegarde: synchro.sauvegardes.firstOrNull?.date,
         );
       }
-      return BureauDonnees(horsLigne: true, fileEnAttente: file);
+      return BureauDonnees(
+        horsLigne: true,
+        fileEnAttente: file,
+        conflitsSynchro: synchro.conflits,
+        derniereSauvegarde: synchro.sauvegardes.firstOrNull?.date,
+      );
     }
 
     final membres =
@@ -272,7 +285,19 @@ class BureauSourceApi
       synchroniseLe: DateTime.now(),
     );
     await _cache.sauver(etat, donnees);
-    return donnees;
+    final synchro = await etatSynchro(etat);
+    final derniere = synchro.sauvegardes.firstOrNull?.date;
+    if (derniere == null ||
+        DateTime.now().difference(derniere) > const Duration(hours: 24)) {
+      try {
+        await _sauvegarder(etat, automatique: true);
+      } catch (_) {}
+    }
+    final apres = await etatSynchro(etat);
+    return donnees.copie(
+      conflitsSynchro: apres.conflits,
+      derniereSauvegarde: apres.sauvegardes.firstOrNull?.date,
+    );
   }
 
   Future<int> _fileEnAttente(AppState etat) async {
@@ -1422,8 +1447,174 @@ class BureauSourceApi
   Future<int> rejouerFile(AppState etat) async {
     final id = etat.user?.id;
     if (id == null) return 0;
+    final avant = await _file.lire(id);
     final resultat = await _file.rejouer(id, etat.api);
+    final restantes = (await _file.lire(id)).map((a) => a.cleClient).toSet();
+    for (final a in avant.where((a) => !restantes.contains(a.cleClient))) {
+      await _journaliser(
+        etat,
+        'Synchronisé',
+        BureauActionSynchro.depuisFile(a).libelle,
+        avant: '${a.charge['avant'] ?? ''}',
+        apres: '${a.charge['apres'] ?? ''}',
+        motif: '${a.charge['motif'] ?? ''}',
+      );
+    }
     return resultat.envoyees;
+  }
+
+  String _cleSauvegardes(AppState etat) =>
+      'bureau_sauvegardes_${etat.user?.id ?? 'sans-compte'}_${etat.church?.id ?? 'sans-eglise'}';
+
+  Future<List<BureauBaseLocale>> _sauvegardes(AppState etat) async {
+    final compte = etat.user?.id ?? '';
+    final eglise = etat.church?.id ?? '';
+    if (compte.isEmpty || eglise.isEmpty) return const [];
+    try {
+      final brut = await _cache._stockage.read(key: _cleSauvegardes(etat));
+      if (brut == null || brut.isEmpty) return const [];
+      final decode = jsonDecode(brut);
+      if (decode is! List) return const [];
+      final liste = <BureauBaseLocale>[];
+      for (final e in decode.whereType<String>()) {
+        try {
+          liste.add(
+            BureauBaseLocale.decoder(e, compteId: compte, egliseId: eglise),
+          );
+        } catch (_) {
+          // Sauvegarde corrompue ignorée, jamais restaurée.
+        }
+      }
+      liste.sort((a, b) => b.creeeLe.compareTo(a.creeeLe));
+      return liste;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<BureauEtatSynchro> etatSynchro(AppState etat) async {
+    final id = etat.user?.id;
+    final actions =
+        id == null
+            ? const <ActionEnFile>[]
+            : await _lire(() => _file.lire(id)) ?? const <ActionEnFile>[];
+    final sauvegardes = await _sauvegardes(etat);
+    final cache = await _cache.lire(etat);
+    return BureauEtatSynchro(
+      actions: actions.map(BureauActionSynchro.depuisFile).toList(),
+      historique: await historique(etat),
+      sauvegardes: sauvegardes.map((e) => e.info).toList(),
+      derniereSynchro: cache?.synchroniseLe,
+    );
+  }
+
+  @override
+  Future<void> resoudreConflit(
+    AppState etat,
+    String cleClient, {
+    required bool garderLocal,
+  }) async {
+    final id = etat.user?.id;
+    if (id == null) return;
+    final actions = await _file.lire(id);
+    final action = actions.where((a) => a.cleClient == cleClient).firstOrNull;
+    if (action == null) return;
+    if (!garderLocal) {
+      await _file.retirer(id, cleClient);
+      await _journaliser(
+        etat,
+        'Conflit, serveur gardé',
+        BureauActionSynchro.depuisFile(action).libelle,
+        avant: '${action.charge['avant'] ?? ''}',
+        apres: action.serveur,
+        motif: '${action.charge['motif'] ?? ''}',
+      );
+      return;
+    }
+    await _file.remplacer(
+      id,
+      action.copie(
+        charge: {...action.charge, '_resolution': 'local'},
+        effacerErreur: true,
+        conflit: false,
+      ),
+    );
+    await _journaliser(
+      etat,
+      'Conflit, local gardé',
+      BureauActionSynchro.depuisFile(action).libelle,
+      avant: action.serveur,
+      apres: '${action.charge['apres'] ?? ''}',
+      motif: '${action.charge['motif'] ?? ''}',
+    );
+    await rejouerFile(etat);
+  }
+
+  Future<BureauSauvegardeInfo> _sauvegarder(
+    AppState etat, {
+    required bool automatique,
+  }) async {
+    final compte = etat.user?.id ?? '';
+    final eglise = etat.church?.id ?? '';
+    if (compte.isEmpty || eglise.isEmpty) {
+      throw const ApiException('Compte église requis.', 401, 'sans_compte');
+    }
+    final base = BureauBaseLocale(
+      compteId: compte,
+      egliseId: eglise,
+      donnees: await _cache.lire(etat) ?? const BureauDonnees(),
+      historique: await historique(etat),
+      actions: await _file.lire(compte),
+      creeeLe: DateTime.now(),
+      automatique: automatique,
+    );
+    final anciennes = await _sauvegardes(etat);
+    final toutes = [base, ...anciennes].take(3).toList();
+    await _cache._stockage.write(
+      key: _cleSauvegardes(etat),
+      value: jsonEncode(toutes.map((e) => e.encoder()).toList()),
+    );
+    await _journaliser(
+      etat,
+      automatique ? 'Sauvegarde automatique' : 'Sauvegarde locale',
+      etat.church?.nomAffiche ?? '',
+      apres: base.info.empreinte,
+    );
+    return base.info;
+  }
+
+  @override
+  Future<BureauSauvegardeInfo> sauvegarderLocale(AppState etat) =>
+      _sauvegarder(etat, automatique: false);
+
+  @override
+  Future<void> restaurerLocale(AppState etat) async {
+    final sauvegardes = await _sauvegardes(etat);
+    if (sauvegardes.isEmpty) {
+      throw const ApiException(
+        'Aucune sauvegarde locale valide.',
+        404,
+        'sans_sauvegarde',
+      );
+    }
+    final base = sauvegardes.first;
+    final compte = etat.user?.id;
+    if (compte == null) return;
+    // Reprise coupure, écritures ordre fixe, file restaurée telle
+    // quelle, aucune action perdue ni rejouée en silence.
+    await _cache.sauver(etat, base.donnees);
+    await _cache._stockage.write(
+      key: _cleHistorique(etat),
+      value: jsonEncode(base.historique.map((e) => e.toJson()).toList()),
+    );
+    await _file.sauverTout(compte, base.actions);
+    await _journaliser(
+      etat,
+      'Restauration locale',
+      etat.church?.nomAffiche ?? '',
+      apres: base.info.empreinte,
+    );
   }
 }
 
