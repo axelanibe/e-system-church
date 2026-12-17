@@ -311,12 +311,14 @@ class MaCellule {
 }
 
 /// Notification ciblée réelle de mon compte (`GET /moi/notifications`,
-/// maquette §5.1) : rappel chaîne de prière, message de mon église.
+/// maquette §5.1) : rappel chaîne de prière, activité publiée de mon
+/// église, message de mon église. referenceId porte l'activité.
 class NotificationFidele {
   final String id;
   final String titre;
   final String message;
   final String? type;
+  final String? referenceId;
   final DateTime? envoyerLe;
   final DateTime? createdAt;
   final DateTime? lueAt;
@@ -326,6 +328,7 @@ class NotificationFidele {
     required this.titre,
     required this.message,
     this.type,
+    this.referenceId,
     this.envoyerLe,
     this.createdAt,
     this.lueAt,
@@ -339,6 +342,7 @@ class NotificationFidele {
         titre: json['titre'] as String? ?? '',
         message: json['message'] as String? ?? '',
         type: json['type'] as String?,
+        referenceId: json['reference_id'] as String?,
         envoyerLe: json['envoyer_le'] == null
             ? null
             : DateTime.tryParse(json['envoyer_le'].toString()),

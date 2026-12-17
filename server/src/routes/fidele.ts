@@ -675,6 +675,38 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
     },
   );
 
+  // -- Une activité publiée de mon église, ouverte depuis la cloche
+  //    ou le push. Brouillon et autre église, 404. Date passée
+  //    lisible, la notification reste ouvrable après l'activité.
+  app.get(
+    "/moi/activites/:id",
+    { preHandler: [requireAuth(db), requireRole("membre")] },
+    async (req, reply) => {
+      try {
+        const memberId = await memberIdDe(req.session.userId);
+        const { rows } = await db.query(
+          `SELECT a.id, a.church_id, a.titre, a.description, a.date_heure,
+                  a.lieu, a.responsable, a.statut, a.visibilite, a.photos,
+                  a.created_at, (r.id IS NOT NULL) AS serai_present
+             FROM activites a
+             LEFT JOIN activite_rsvp r
+               ON r.activite_id = a.id AND r.member_id = $3
+            WHERE a.id = $1 AND a.church_id = $2 AND a.statut = 'publié'`,
+          [(req.params as { id: string }).id, req.session.churchId, memberId],
+        );
+        if (rows.length === 0) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Activité introuvable ou non publiée dans votre église.",
+          });
+        }
+        return reply.send({ activite: rows[0] });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
   // -- « Je serai présent » à une activité (migration 040) : même
   //    motif que le culte (migration 020), avec une différence
   //    voulue : le doublon est refusé en 409 (modèle Connexion
@@ -982,9 +1014,15 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
   //    notification : il paraît à son heure, pas avant. lue_at dit
   //    l'état lu, la cloche ne compte que les non lues.
   //    Aucune notification inventée, aucune écriture à la lecture.
+  //    Admin aussi, reçu Offrir adressé à son compte seulement.
   app.get(
     "/moi/notifications",
-    { preHandler: [requireAuth(db), requireRole("membre")] },
+    {
+      preHandler: [
+        requireAuth(db),
+        requireRole("membre", "admin_eglise", "tresorier", "responsable_culte"),
+      ],
+    },
     async (req, reply) => {
       try {
         const { rows } = await db.query(
@@ -1009,7 +1047,12 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
   //    Idempotent, limité à mon compte et mon église.
   app.post(
     "/moi/notifications/:id/lue",
-    { preHandler: [requireAuth(db), requireRole("membre")] },
+    {
+      preHandler: [
+        requireAuth(db),
+        requireRole("membre", "admin_eglise", "tresorier", "responsable_culte"),
+      ],
+    },
     async (req, reply) => {
       try {
         const { rowCount } = await db.query(

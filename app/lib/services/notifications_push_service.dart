@@ -30,7 +30,13 @@ Future<void> gestionnaireNotificationsArrierePlan(
 /// des messages. Le titre et le corps viennent de la notification,
 /// quand le serveur en joint une.
 class PushMessageRecue {
-  const PushMessageRecue({this.conversationId, this.titre, this.corps});
+  const PushMessageRecue({
+    this.conversationId,
+    this.activiteId,
+    this.type,
+    this.titre,
+    this.corps,
+  });
 
   factory PushMessageRecue.depuisMessage(RemoteMessage message) =>
       PushMessageRecue.depuisDonnees(
@@ -45,8 +51,12 @@ class PushMessageRecue {
     String? corps,
   }) {
     final id = data['conversationId'] ?? data['conversation_id'];
+    final activite = data['activiteId'] ?? data['activite_id'];
+    final type = data['type'];
     return PushMessageRecue(
       conversationId: id is String && id.isNotEmpty ? id : null,
+      activiteId: activite is String && activite.isNotEmpty ? activite : null,
+      type: type is String && type.isNotEmpty ? type : null,
       titre: titre,
       corps: corps,
     );
@@ -55,6 +65,12 @@ class PushMessageRecue {
   /// Identifiant de la conversation concernée, null si la notification
   /// n'en porte pas.
   final String? conversationId;
+
+  /// Identifiant de l'activité publiée, null hors activité.
+  final String? activiteId;
+
+  /// Type serveur, activite_publiee ou activite_modifiee par exemple.
+  final String? type;
 
   /// Titre affiché par la notification, null sans notification jointe.
   final String? titre;

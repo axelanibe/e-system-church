@@ -15,6 +15,10 @@ import {
   registerCrud,
 } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import {
+  notifierActiviteApresEcriture,
+  type ActiviteNotifiable,
+} from "../notifications_activites.js";
 
 /**
  * Module 2 — Cultes et programmes : types de culte, cultes, ordre de culte,
@@ -270,6 +274,22 @@ export function registerCultesRoutes(app: FastifyInstance, db: Pool) {
         return { condition: "statut = 'publié'", values: [] };
       }
       return null;
+    },
+    // Notification fidèle, activité publiée seulement. Même règle
+    // mère et tutelle, destinataires de cette église seulement.
+    afterCreate: async (row) => {
+      await notifierActiviteApresEcriture(
+        db,
+        null,
+        row as unknown as ActiviteNotifiable,
+      );
+    },
+    afterUpdate: async (avant, apres) => {
+      await notifierActiviteApresEcriture(
+        db,
+        avant as unknown as ActiviteNotifiable | null,
+        apres as unknown as ActiviteNotifiable,
+      );
     },
   });
 

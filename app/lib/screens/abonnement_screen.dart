@@ -144,37 +144,35 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   Future<void> _renouveler() async {
     if (_surIos || _paiementEnCours) return;
     final dureeFigee = _dureeAnnees;
-    final totalFige = _totalAffiche;
-    final deviseFigee = _devise;
-    final tauxFige = _tauxFige;
     final codePromoFige = _promoValidee?.code;
-    if (!estFcfa(deviseFigee) && tauxFige == null) {
-      showApiError(context, 'Taux du jour indisponible, aucun taux inventé.');
-      return;
-    }
-    final totalLibelle =
-        estFcfa(deviseFigee)
-            ? formatFcfa(totalFige)
-            : formatMontantDevise(
-              convertirFcfa(totalFige, tauxFige!.taux),
-              deviseFigee,
-            );
     setState(() => _paiementEnCours = true);
     try {
       final api = context.read<AppState>().api;
+      final apercu = await api.apercuPaypalAbonnement(
+        dureeAnnees: dureeFigee,
+        codePromo: codePromoFige,
+      );
+      final montantFcfa = (apercu['montant_fcfa'] as num?)?.toInt();
+      final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
+      final factureId = apercu['facture_id'] as String?;
+      if (montantFcfa == null || montantCad == null || factureId == null) {
+        throw StateError('Paiement indisponible pour le moment. Réessayez.');
+      }
+      if (!mounted) return;
       final capture = await montrerPaiementPaypalSheet(
         context,
-        totalLibelle: totalLibelle,
-        monnaie: deviseFigee,
+        totalLibelle: formatFcfa(montantFcfa),
+        totalSecondaireLibelle: formatMontantDevise(montantCad, 'CAD'),
+        monnaie: 'CAD',
         mentionBas: 'Activation immédiate',
-        creerCommande:
-            ({required enregistrerCarte, carteId}) =>
-                api.creerCommandePaypalAbonnement(
-                  dureeAnnees: dureeFigee,
-                  codePromo: codePromoFige,
-                  enregistrerCarte: enregistrerCarte,
-                  carteId: carteId,
-                ),
+        creerCommande: ({required enregistrerCarte, carteId}) =>
+            api.creerCommandePaypalAbonnement(
+              dureeAnnees: dureeFigee,
+              codePromo: codePromoFige,
+              factureId: factureId,
+              enregistrerCarte: enregistrerCarte,
+              carteId: carteId,
+            ),
         capturerCommande: api.capturerCommandePaypalAbonnement,
       );
       if (!mounted || capture == null) return;
@@ -191,7 +189,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       _refresh();
       _refreshFactures();
     } catch (e) {
-      if (mounted) showApiError(context, e);
+      if (mounted) {
+        showApiError(context, messageErreurPaiementPropre(e));
+      }
     } finally {
       if (mounted) setState(() => _paiementEnCours = false);
     }
@@ -250,7 +250,8 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                           );
                         }
                         final abonnement = snapshot.data!;
-                        final vueAnnexe = widget.vueAnnexe;
+                        final vueAnnexe =
+                            widget.vueAnnexe || abonnement.estAnnexe;
                         return SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
                           child: Center(
@@ -662,6 +663,39 @@ class _FactureDetailScreen extends StatelessWidget {
                 kv('Détail', infos.detail),
                 if (church != null) kv('Église', church.nomAffiche),
                 kv('Annexes', 'Couvertes'),
+                if (facture['eglise_cible_nom'] != null)
+                  kv('Pour', '${facture['eglise_cible_nom']}'),
+                if (facture['eglise_donatrice_nom'] != null)
+                  kv('Depuis', '${facture['eglise_donatrice_nom']}'),
+                if (facture['donateur_nom'] != null)
+                  kv('Donateur', '${facture['donateur_nom']}'),
+                kv(
+                  'Montant FCFA',
+                  formatFcfa(((facture['montant_fcfa'] as num?) ?? 0).toInt()),
+                ),
+                if (facture['montant_devise'] != null)
+                  kv(
+                    'Montant CAD figé',
+                    formatMontantDevise(
+                      (facture['montant_devise'] as num).toDouble(),
+                      '${facture['devise'] ?? 'CAD'}',
+                    ),
+                  ),
+                if (facture['taux_change'] != null)
+                  kv('Taux', '${facture['taux_change']}'),
+                if (facture['taux_date'] != null)
+                  kv('Date du taux', '${facture['taux_date']}'),
+                if (facture['taux_source'] != null)
+                  kv('Source du taux', '${facture['taux_source']}'),
+                if (facture['moyen_paiement'] != null)
+                  kv('Moyen', '${facture['moyen_paiement']}'),
+                if (facture['payee_at'] != null)
+                  kv('Payée le', afficherDate(facture['payee_at'])),
+                if (facture['date_expiration_apres'] != null)
+                  kv(
+                    'Expiration',
+                    afficherDate(facture['date_expiration_apres']),
+                  ),
               ],
             ),
           ),
@@ -1490,38 +1524,48 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
   }
 
   Future<void> _commander(PackCatalogue pack) async {
-    final confirmer = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Pack ${pack.tailleGo} Go'),
-        content: Text(pack.prixLisible),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Commander'),
-          ),
-        ],
-      ),
-    );
-    if (confirmer != true || !mounted) return;
+    if (_enCours || !pack.prixConfigure) return;
     setState(() => _enCours = true);
     try {
-      await context.read<AppState>().api.commanderPackAudio(pack.tailleGo);
-      if (mounted) {
-        showSuccess(
-          context,
-          'Pack ${pack.tailleGo} Go en attente de paiement.',
-        );
-        setState(() {
-          _future = context.read<AppState>().api.getEnseignementsAudio();
-        });
+      final api = context.read<AppState>().api;
+      final apercu = await api.apercuPaypalPack(pack.tailleGo);
+      final montantFcfa = (apercu['montant_fcfa'] as num?)?.toDouble();
+      final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
+      final packId = apercu['pack_id'] as String?;
+      if (montantFcfa == null || montantCad == null || packId == null) {
+        throw StateError('Paiement indisponible pour le moment. Réessayez.');
       }
+      if (!mounted) return;
+      final capture = await montrerPaiementPaypalSheet(
+        context,
+        totalLibelle: formatMontantDevise(montantFcfa, 'FCFA'),
+        totalSecondaireLibelle: formatMontantDevise(montantCad, 'CAD'),
+        monnaie: 'CAD',
+        mentionBas: 'Activation immédiate',
+        creerCommande: ({required enregistrerCarte, carteId}) =>
+            api.creerCommandePaypalPack(
+              tailleGo: pack.tailleGo,
+              packId: packId,
+              enregistrerCarte: enregistrerCarte,
+              carteId: carteId,
+            ),
+        capturerCommande: api.capturerCommandePaypalPack,
+      );
+      if (!mounted || capture == null) return;
+      final statut = capture['statut'] as String?;
+      showSuccess(
+        context,
+        statut == 'active' || statut == 'deja_active'
+            ? 'Pack ${pack.tailleGo} Go actif.'
+            : 'Paiement en vérification.',
+      );
+      setState(() {
+        _future = api.getEnseignementsAudio();
+      });
     } catch (e) {
-      if (mounted) showApiError(context, e);
+      if (mounted) {
+        showApiError(context, messageErreurPaiementPropre(e));
+      }
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
@@ -1890,6 +1934,7 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                             ),
                             const SizedBox(height: 12),
                             FilledButton(
+                              key: Key('choisir-pack-${pack.tailleGo}'),
                               onPressed: _enCours || !pack.prixConfigure
                                   ? null
                                   : () => _commander(pack),
@@ -2246,12 +2291,11 @@ class _VueAnnexe extends StatelessWidget {
         if (!surIosNatif) ...[
           const SizedBox(height: 14),
           FilledButton(
-            onPressed:
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const OffrirAbonnementScreen(),
-                  ),
-                ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const OffrirAbonnementScreen(),
+              ),
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: PaletteEsc.bleu,
               foregroundColor: PaletteEsc.blanc,

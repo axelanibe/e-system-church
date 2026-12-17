@@ -401,10 +401,11 @@ void main() {
   ) async {
     final api = await _apiMembre(tester);
     api.offrirMere = {
+      ...api.offrirMere,
       'est_annexe': true,
+      'eglise_cible_nom': 'Église Mère Shalom',
       'eglise_mere_nom': 'Église Mère Shalom',
       'pays': 'CI',
-      'devise': 'FCFA',
       'date_expiration_mere': '2027-01-01',
     };
     await _pomper(tester, const OffrirAbonnementScreen(), _Etat(api));
@@ -412,7 +413,8 @@ void main() {
     expect(find.text('1 an'), findsOneWidget);
     expect(find.text('3 ans'), findsOneWidget);
     expect(find.text('10 ans'), findsOneWidget);
-    expect(find.text('Monnaie, FCFA'), findsOneWidget);
+    expect(find.textContaining('540 000 FCFA, 1 232,82 CAD'), findsOneWidget);
+    expect(find.text('FCFA et CAD figés par le serveur'), findsOneWidget);
     await tester.tap(find.text('3 ans'));
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -442,6 +444,7 @@ void main() {
     expect(find.textContaining('payé, activation immédiate'), findsOneWidget);
     expect(api.derniereCarteId, 'carte-1');
     expect(api.derniereDureePaypal, 3);
+    expect(api.derniereFactureOffrir, 'facture-offrir-test');
     expect(tester.takeException(), isNull);
   });
 

@@ -24,6 +24,7 @@ import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
 import '../widgets/vitrine_esc.dart';
+import 'a_propos_screen.dart';
 import 'langue_donnees_screen.dart';
 import 'verrouillage_screen.dart';
 
@@ -4135,6 +4136,11 @@ class _ParametresPlateformeScreen extends StatelessWidget {
                       context,
                       _ReglagesPlateformeScreen(superAdmin: superAdmin),
                     ),
+              ),
+              _LigneListePlateforme(
+                icone: 'church',
+                titre: 'À propos',
+                onTap: () => _ouvrir(context, const AProposScreen()),
               ),
               _LigneListePlateforme(
                 icone: 'book-open',

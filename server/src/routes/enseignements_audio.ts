@@ -801,6 +801,18 @@ export function registerEnseignementsAudioRoutes(
         const catalogue = espace.catalogue_packs.find(
           (pack) => pack.taille_go === parsed.data.taille_go,
         );
+        if (
+          !catalogue ||
+          catalogue.etat !== "configure" ||
+          catalogue.prix_montant === null ||
+          catalogue.prix_montant <= 0 ||
+          !catalogue.prix_devise
+        ) {
+          return reply.code(409).send({
+            error: "prix_a_configurer",
+            message: "Prix à configurer par la plateforme.",
+          });
+        }
         const { rows } = await db.query(
           `INSERT INTO enseignements_audio_packs
              (church_id, taille_go, statut, origine, prix_montant,

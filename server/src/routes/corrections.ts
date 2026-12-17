@@ -13,6 +13,12 @@ export { ENTITES_CORRECTION, diffCorrection, normaliserHistorique };
 export type { EntiteCorrection };
 import { invalidInput } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import {
+  creerNotificationsActivite,
+  envoyerPushNotificationActivite,
+  type ActiviteNotifiable,
+  type NotificationActiviteCreee,
+} from "../notifications_activites.js";
 
 /**
  * Lot 8, correction des erreurs par l'église.
@@ -192,7 +198,7 @@ export const CONFIG_CORRECTIONS: Record<EntiteCorrection, ConfigEntite> = {
   activite: {
     table: "activites",
     roles: ["admin_eglise"],
-    colonnes: ["id", "titre", "description", "date_heure", "lieu", "responsable", "statut"],
+    colonnes: ["id", "church_id", "titre", "description", "date_heure", "lieu", "responsable", "statut"],
     champs: z.object({
       titre: z.string().trim().min(2).max(200).optional(),
       description: z.string().trim().max(1000).nullable().optional(),
@@ -440,7 +446,18 @@ export function registerCorrectionsRoutes(app: FastifyInstance, db: Pool) {
             apres,
           },
         });
+        // Même règle que le CRUD activité. Cloche dans la transaction,
+        // push après commit seulement.
+        let notificationActivite: NotificationActiviteCreee | null = null;
+        if (entite === "activite") {
+          notificationActivite = await creerNotificationsActivite(
+            client,
+            avantLigne as unknown as ActiviteNotifiable,
+            maj.rows[0] as unknown as ActiviteNotifiable,
+          );
+        }
         await client.query("COMMIT");
+        await envoyerPushNotificationActivite(db, notificationActivite);
         return reply.send({ ok: true, entite, id, avant, apres, ligne: maj.rows[0] });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);

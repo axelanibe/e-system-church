@@ -6,6 +6,7 @@ import '../models/announcement.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
+import '../utils/plateforme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/menu_esc.dart';
 import 'abonnement_screen.dart';
@@ -19,6 +20,8 @@ import 'rendez_vous_admin_screen.dart';
 import 'transferts_screen.dart';
 import 'notifications_screen.dart';
 import 'chaine_priere_screen.dart';
+import 'activites_screen.dart';
+import 'offrir_abonnement_screen.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 
 /// Une notification réelle. Le poids est sa part du compteur
@@ -96,16 +99,39 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
         final maintenant = DateTime.now();
         return [
           for (final n in notifications)
-            if (n.envoyerLe == null || !n.envoyerLe!.isAfter(maintenant))
+            if ((n.envoyerLe == null || !n.envoyerLe!.isAfter(maintenant)) &&
+                !(surIosNatif && n.type == 'offrir_abonnement'))
               ElementNotification(
-                icone: n.type == 'chaine_priere' ? 'flame' : 'bell',
+                icone: n.type == 'chaine_priere'
+                    ? 'flame'
+                    : n.type == 'offrir_abonnement'
+                    ? 'heart'
+                    : (n.type == 'activite_publiee' ||
+                              n.type == 'activite_modifiee')
+                    ? 'calendar-days'
+                    : 'bell',
                 titre: n.titre,
                 sousTitre: n.message,
                 poids: n.lue ? 0 : 1,
                 notificationId: n.lue ? null : n.id,
-                ecran: () => n.type == 'chaine_priere'
-                    ? const ChainePriereScreen()
-                    : const _AnnoncesFideleScreen(),
+                ecran: () {
+                  if (n.type == 'chaine_priere') {
+                    return const ChainePriereScreen();
+                  }
+                  if (n.type == 'offrir_abonnement') {
+                    return const OffrirAbonnementScreen();
+                  }
+                  final activiteId = n.referenceId;
+                  if ((n.type == 'activite_publiee' ||
+                          n.type == 'activite_modifiee') &&
+                      activiteId != null &&
+                      activiteId.isNotEmpty) {
+                    return ActiviteNotificationScreen(
+                      activiteId: activiteId,
+                    );
+                  }
+                  return const _AnnoncesFideleScreen();
+                },
               ),
         ];
       }),
@@ -117,6 +143,28 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
   final sources = <Future<List<ElementNotification>>>[];
 
   if (state.isAdmin) {
+    if (!surIosNatif) {
+      sources.add(
+        source(() async {
+          final notifications = await api.getMesNotifications();
+          final maintenant = DateTime.now();
+          return [
+            for (final n in notifications)
+              if (n.type == 'offrir_abonnement' &&
+                  (n.envoyerLe == null ||
+                      !n.envoyerLe!.isAfter(maintenant)))
+                ElementNotification(
+                  icone: 'heart',
+                  titre: n.titre,
+                  sousTitre: n.message,
+                  poids: n.lue ? 0 : 1,
+                  notificationId: n.lue ? null : n.id,
+                  ecran: () => const OffrirAbonnementScreen(),
+                ),
+          ];
+        }),
+      );
+    }
     sources.add(
       source(() async {
         final transferts = await api.getTransferts();

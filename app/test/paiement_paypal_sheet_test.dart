@@ -5,6 +5,7 @@ import 'package:esystem_church/screens/menu_fidele_screen.dart';
 import 'package:esystem_church/screens/parametres_fidele_screen.dart';
 import 'package:esystem_church/screens/recherche_globale_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/paypal_card_fields.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/services/verrouillage_securite.dart';
 import 'package:esystem_church/state/app_state.dart';
@@ -51,6 +52,67 @@ class _Etat extends AppState {
 
   @override
   String? get role => 'membre';
+}
+
+class _ChampsTest extends PaypalCardFieldsController {
+  _ChampsTest({this.erreurPreparation});
+
+  final Object? erreurPreparation;
+  Future<String> Function()? _creer;
+  Future<void> Function(String id, bool vault)? _approuve;
+  bool vaultSeulement = false;
+
+  @override
+  bool get disponible => true;
+
+  @override
+  bool get pret => _creer != null;
+
+  @override
+  Future<void> preparer({
+    required String clientId,
+    String? environnement,
+    String? userIdToken,
+    required bool vaultSeulement,
+    required Future<String> Function() creer,
+    required Future<void> Function(String id, bool vault) approuve,
+    required void Function(Object erreur) erreur,
+  }) async {
+    if (erreurPreparation != null) throw erreurPreparation!;
+    this.vaultSeulement = vaultSeulement;
+    _creer = creer;
+    _approuve = approuve;
+  }
+
+  @override
+  Future<void> soumettre() async {
+    final id = await _creer!();
+    await _approuve!(id, vaultSeulement);
+  }
+
+  @override
+  Widget champ(String type) {
+    final texte = switch (type) {
+      'number' => '1234 1234 1234 1234',
+      'expiry' => 'MM/AA',
+      _ => 'CVC',
+    };
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text(
+          texte,
+          maxLines: 1,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 16,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> _pomper(WidgetTester tester, Widget ecran, _Etat etat) async {
@@ -105,7 +167,8 @@ void main() {
                     capture = await montrerPaiementPaypalSheet(
                       context,
                       totalLibelle: '200 000 FCFA',
-                      monnaie: 'FCFA',
+                      totalSecondaireLibelle: '456,60 CAD',
+                      monnaie: 'CAD',
                       mentionBas: 'Activation immédiate',
                       creerCommande:
                           ({required enregistrerCarte, carteId}) =>
@@ -131,8 +194,10 @@ void main() {
     expect(find.text('Paiement'), findsOneWidget);
     expect(find.text('Total à payer'), findsOneWidget);
     expect(find.text('200 000 FCFA'), findsWidgets);
+    expect(find.text('Total PayPal'), findsOneWidget);
+    expect(find.text('456,60 CAD'), findsWidgets);
     expect(find.text('Monnaie'), findsOneWidget);
-    expect(find.text('FCFA'), findsOneWidget);
+    expect(find.text('CAD'), findsOneWidget);
     expect(find.text('Paiement sécurisé'), findsOneWidget);
     expect(find.text('Visa •••• 4242'), findsOneWidget);
     expect(find.text('Expire 12/30'), findsOneWidget);
@@ -141,7 +206,7 @@ void main() {
     expect(find.text('Date d’expiration'), findsOneWidget);
     expect(find.text('CVC'), findsWidgets);
     expect(find.text('Enregistrer la carte'), findsOneWidget);
-    expect(find.text('Payer 200 000 FCFA'), findsOneWidget);
+    expect(find.text('Payer 456,60 CAD'), findsOneWidget);
     expect(find.text('Activation immédiate'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(
@@ -160,6 +225,9 @@ void main() {
       find.byKey(const Key('champ-expiration-paypal')),
     );
     final cvc = tester.getRect(find.byKey(const Key('champ-cvc-paypal')));
+    expect(numero.height, 54);
+    expect(expiration.height, 54);
+    expect(cvc.height, 54);
     expect(numero.width, greaterThan(expiration.width));
     expect(expiration.top, cvc.top);
     expect(expiration.right, lessThan(cvc.left));
@@ -240,6 +308,103 @@ void main() {
       find.byKey(const Key('payer-total-paypal')),
     );
     expect(bouton.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('erreur paiement propre, jamais identifiant', () {
+    final message = messageErreurPaiementPropre(
+      'INSTRUMENT_DECLINED debug_id=DEBUG-123 order=ORDER-456',
+    );
+    expect(message, 'Paiement refusé. Vérifiez la carte et réessayez.');
+    expect(message, isNot(contains('DEBUG')));
+    expect(message, isNot(contains('ORDER')));
+    expect(
+      messageErreurPaiementPropre(
+        'CUSTOMER_NOT_FOUND CUST-SECRET',
+        ajoutCarte: true,
+      ),
+      'Carte non enregistrée. Réessayez.',
+    );
+  });
+
+  testWidgets('Paramètres ajout carte mock, aucun paiement, 390', (
+    tester,
+  ) async {
+    final api = FauxApiService()..cartesPaiement = [];
+    final champs = _ChampsTest();
+    await _pomper(
+      tester,
+      Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        body: Padding(
+          padding: const EdgeInsets.all(14),
+          child: CartesPaiementSection(champsTest: champs),
+        ),
+      ),
+      _Etat(api),
+    );
+    await tester.tap(find.text('Ajouter une carte'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Carte de paiement'), findsOneWidget);
+    expect(find.text('1234 1234 1234 1234'), findsOneWidget);
+    expect(find.text('MM/AA'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(champs.pret, isTrue);
+    expect(find.byType(TextField), findsNothing);
+    final bouton = tester.widget<FilledButton>(
+      find.byKey(const Key('payer-total-paypal')),
+    );
+    expect(bouton.onPressed, isNotNull);
+    await _golden(tester, 'parametres_ajout_carte_paypal_390');
+    await tester.tap(find.byKey(const Key('payer-total-paypal')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(api.appelsSetupCartePaypal, 1);
+    expect(api.appelsEnregistrerCartePaypal, 1);
+    expect(api.appelsCommandePaypal, 0);
+    expect(api.appelsCapturePaypal, 0);
+    expect(find.text('Mastercard •••• 4444'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Paramètres ajout carte erreur exacte propre, 390', (
+    tester,
+  ) async {
+    final api = FauxApiService()..cartesPaiement = [];
+    final champs = _ChampsTest(
+      erreurPreparation: StateError(
+        'SDK déjà chargé client=SECRET debug_id=DEBUG-123',
+      ),
+    );
+    await _pomper(
+      tester,
+      Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        body: Padding(
+          padding: const EdgeInsets.all(14),
+          child: CartesPaiementSection(champsTest: champs),
+        ),
+      ),
+      _Etat(api),
+    );
+    await tester.tap(find.text('Ajouter une carte'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.text('Nouvelle carte indisponible pour le moment.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('DEBUG'), findsNothing);
+    expect(find.textContaining('SECRET'), findsNothing);
+    final bouton = tester.widget<FilledButton>(
+      find.byKey(const Key('payer-total-paypal')),
+    );
+    expect(bouton.onPressed, isNull);
+    await _golden(tester, 'parametres_ajout_carte_erreur_390');
     expect(tester.takeException(), isNull);
   });
 

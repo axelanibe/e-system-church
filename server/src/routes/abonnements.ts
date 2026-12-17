@@ -7,6 +7,8 @@ import {
   lireReglages,
   tarifsDepuisReglages,
 } from "../reglages_plateforme.js";
+import type { FetchLike } from "../paiements_paypal.js";
+import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
 
 /**
  * Tranche P3 — Mon abonnement : abonnement annuel de l'église mère
@@ -99,9 +101,92 @@ export async function validerCodePromoAbonnement(
 export interface FactureAbonnementVerrouillee {
   id: string;
   church_id: string;
+  numero?: string;
   duree_annees: number;
   montant_fcfa: number;
+  devise?: string | null;
+  montant_devise?: string | number | null;
+  taux_change?: string | number | null;
+  taux_date?: string | null;
+  taux_source?: string | null;
+  donateur_user_id?: string | null;
+  donateur_nom?: string | null;
+  eglise_donatrice_id?: string | null;
   prolongation_appliquee: boolean;
+}
+
+function nombreOuNull(valeur: unknown): number | null {
+  if (valeur === null || valeur === undefined || valeur === "") return null;
+  const nombre = Number(valeur);
+  return Number.isFinite(nombre) ? nombre : null;
+}
+
+function montantLisible(montant: number, devise: string): string {
+  const fixe = montant.toFixed(devise === "FCFA" ? 0 : 2);
+  const [entier, decimales] = fixe.split(".");
+  const groupe = entier.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return decimales && decimales !== "00"
+    ? `${groupe},${decimales} ${devise}`
+    : `${groupe} ${devise}`;
+}
+
+function dateLisible(valeur: unknown): string | null {
+  if (!valeur) return null;
+  const texte = valeur instanceof Date ? valeur.toISOString() : String(valeur);
+  return texte.slice(0, 10);
+}
+
+/**
+ * Reçu donateur complet, relu depuis la facture réelle.
+ * Cible racine, église donatrice, FCFA, CAD figé, taux,
+ * moyen, statut et dates. Aucun montant reconstruit client.
+ */
+export async function lireRecuDonateur(
+  db: Pool | PoolClient,
+  factureId: string,
+) {
+  const { rows } = await db.query(
+    `SELECT * FROM factures_abonnement WHERE id = $1`,
+    [factureId],
+  );
+  const facture = rows[0] as Record<string, unknown> | undefined;
+  if (!facture) return null;
+  const ids = [facture.church_id, facture.eglise_donatrice_id].filter(
+    (id): id is string => typeof id === "string" && id.length > 0,
+  );
+  const { rows: eglises } = ids.length
+    ? await db.query(
+        `SELECT id, name, code FROM churches WHERE id = ANY($1::uuid[])`,
+        [ids],
+      )
+    : { rows: [] };
+  const parId = new Map(
+    (eglises as Array<{ id: string; name: string; code: string }>).map(
+      (eglise) => [eglise.id, eglise],
+    ),
+  );
+  const cible = parId.get(String(facture.church_id));
+  const donatrice = facture.eglise_donatrice_id
+    ? parId.get(String(facture.eglise_donatrice_id))
+    : undefined;
+  const montantDevise = nombreOuNull(facture.montant_devise);
+  return {
+    ...facture,
+    montant_fcfa: nombreOuNull(facture.montant_fcfa),
+    montant_devise: montantDevise,
+    montant_cad:
+      String(facture.devise ?? "").toUpperCase() === "CAD"
+        ? montantDevise
+        : null,
+    taux_change: nombreOuNull(facture.taux_change),
+    montant_recu_cad: nombreOuNull(facture.montant_recu_cad),
+    eglise_cible_nom: cible?.name ?? null,
+    eglise_cible_code: cible?.code ?? null,
+    eglise_mere_nom: cible?.name ?? null,
+    eglise_mere_code: cible?.code ?? null,
+    eglise_donatrice_nom: donatrice?.name ?? null,
+    eglise_donatrice_code: donatrice?.code ?? null,
+  };
 }
 
 /**
@@ -152,10 +237,87 @@ export async function appliquerPaiementFacture(
       paypalCaptureId ?? null,
     ],
   );
+  if (facture.donateur_user_id) {
+    // Reçu complet en notification, donateur et admins de
+    // l'église cible racine. Savepoint, un échec de
+    // notification ne défait jamais un paiement vérifié.
+    await client.query("SAVEPOINT avant_notifications_offrir");
+    try {
+      const ids = [facture.church_id, facture.eglise_donatrice_id].filter(
+        (id): id is string => Boolean(id),
+      );
+      const { rows: eglises } = await client.query<{
+        id: string;
+        name: string;
+      }>(`SELECT id, name FROM churches WHERE id = ANY($1::uuid[])`, [ids]);
+      const noms = new Map(eglises.map((eglise) => [eglise.id, eglise.name]));
+      const cibleNom = noms.get(facture.church_id) ?? "Église cible";
+      const donatriceNom = facture.eglise_donatrice_id
+        ? (noms.get(facture.eglise_donatrice_id) ?? "Église donatrice")
+        : cibleNom;
+      const montantDevise = nombreOuNull(facture.montant_devise);
+      const devise = String(facture.devise ?? "CAD").toUpperCase();
+      const expiration = dateLisible(aboRows[0].date_expiration);
+      const message = [
+        `Reçu ${facture.numero ?? maj[0].numero}, payé.`,
+        `Pour ${cibleNom}, depuis ${donatriceNom}.`,
+        `Donateur, ${facture.donateur_nom ?? "compte donateur"}.`,
+        `Durée, ${facture.duree_annees} an${facture.duree_annees > 1 ? "s" : ""}.`,
+        `Montant, ${montantLisible(Number(facture.montant_fcfa), "FCFA")}` +
+          (montantDevise !== null
+            ? `, ${montantLisible(montantDevise, devise)} figé.`
+            : "."),
+        `Moyen, ${moyenPaiement}.`,
+        ...(expiration ? [`Expiration, ${expiration}.`] : []),
+      ].join(" ");
+      await client.query(
+        `INSERT INTO notifications
+           (church_id, user_id, canal, titre, message, statut, type, reference_id)
+         VALUES ($1,$2,'application','Offrir l’abonnement',$3,'en_attente',
+                 'offrir_abonnement',$4)
+         ON CONFLICT DO NOTHING`,
+        [
+          facture.eglise_donatrice_id ?? facture.church_id,
+          facture.donateur_user_id,
+          message,
+          facture.id,
+        ],
+      );
+      await client.query(
+        `INSERT INTO notifications
+           (church_id, user_id, canal, titre, message, statut, type, reference_id)
+         SELECT $1, cu.user_id, 'application', 'Offrir l’abonnement', $2,
+                'en_attente', 'offrir_abonnement', $3
+           FROM church_users cu
+          WHERE cu.church_id = $1 AND cu.role = 'admin_eglise'
+         ON CONFLICT DO NOTHING`,
+        [facture.church_id, message, facture.id],
+      );
+      await client.query("RELEASE SAVEPOINT avant_notifications_offrir");
+    } catch {
+      await client
+        .query("ROLLBACK TO SAVEPOINT avant_notifications_offrir")
+        .catch(() => undefined);
+      await client
+        .query("RELEASE SAVEPOINT avant_notifications_offrir")
+        .catch(() => undefined);
+    }
+  }
   return { dejaAppliquee: false, facture: maj[0] };
 }
 
-export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
+export interface OptionsRoutesAbonnements {
+  fetchImpl?: FetchLike;
+  env?: NodeJS.ProcessEnv;
+}
+
+export function registerAbonnementsRoutes(
+  app: FastifyInstance,
+  db: Pool,
+  options: OptionsRoutesAbonnements = {},
+) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const env = options.env ?? process.env;
   // -- Mon abonnement (admin de l'église) : l'abonnement de mon église
   //    mère, ou la couverture par la mère si je suis une annexe. Sans
   //    ligne en base, l'application est vierge : statut Actif, plan
@@ -273,91 +435,159 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        // Admin mère, factures de sa propre église. Admin
+        // tutelle, ses reçus donateur vers la racine aussi.
+        // Aucune facture d'une autre église sans don personnel.
         const { rows } = await db.query(
-          `SELECT id, numero, montant_fcfa, devise, montant_devise, taux_change, taux_date, taux_source, moyen_paiement, montant_recu_cad, duree_annees, statut, code_promo, created_at
-             FROM factures_abonnement WHERE church_id = $1
-            ORDER BY created_at DESC`, [req.session.churchId]);
+          `SELECT f.id, f.church_id, f.numero, f.montant_fcfa, f.devise,
+                  f.montant_devise, f.taux_change, f.taux_date, f.taux_source,
+                  f.moyen_paiement, f.montant_recu_cad, f.duree_annees,
+                  f.statut, f.code_promo, f.donateur_user_id, f.donateur_nom,
+                  f.eglise_donatrice_id, f.payee_at, f.date_expiration_apres,
+                  f.created_at, cible.name AS eglise_cible_nom,
+                  cible.code AS eglise_cible_code,
+                  donatrice.name AS eglise_donatrice_nom,
+                  donatrice.code AS eglise_donatrice_code
+             FROM factures_abonnement f
+             LEFT JOIN churches cible ON cible.id = f.church_id
+             LEFT JOIN churches donatrice
+               ON donatrice.id = f.eglise_donatrice_id
+            WHERE f.church_id = $1 OR f.donateur_user_id = $2
+            ORDER BY f.created_at DESC`,
+          [req.session.churchId, req.session.userId],
+        );
         return reply.send({ items: rows });
       } catch (e) { return dbError(reply, e); }
     });
 
-  // -- Offrir l'abonnement à son église mère, fidèle annexe.
-  //    Devise verrouillée au pays de l'église donatrice, lue
-  //    serveur, jamais choisie librement par le client.
-  //    Création du reçu donateur en attente seulement.
-  //    Activation et prolongation après paiement vérifié,
-  //    confirmation Plateforme, aucun faux succès.
+  // -- Offrir l'abonnement. Fidèle mère, sa propre église.
+  //    Fidèle ou admin tutelle, la mère racine seulement.
+  //    Prix FCFA réglages serveur, CAD taux serveur. Aucun
+  //    montant, taux ou devise du client. Historique du
+  //    donateur relu ici, reçu complet par facture.
   const offreSchema = z.object({
     duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
-    montant_devise: z.number().positive().optional(),
-    taux_change: z.number().positive().optional(),
-    taux_date: z.string().max(80).optional(),
-    taux_source: z.string().max(80).optional(),
   });
 
   const racineMere = (churchId: string) => racineMereAbonnement(db, churchId);
+  const rolesOffrir = [
+    "membre",
+    "admin_eglise",
+    "tresorier",
+    "responsable_culte",
+  ] as const;
 
   app.get("/moi/abonnement/offrir-mere",
-    { preHandler: [requireAuth(db), requireRole("membre", "admin_eglise", "tresorier", "responsable_culte")] },
+    { preHandler: [requireAuth(db), requireRole(...rolesOffrir)] },
     async (req, reply) => {
       try {
         const mere = await racineMere(req.session.churchId);
-        if (!mere) return reply.code(404).send({ error: "not_found", message: "Église mère introuvable." });
+        if (!mere) return reply.code(404).send({ error: "not_found", message: "Église cible introuvable." });
         const { rows: donatrice } = await db.query(
-          `SELECT name, pays, devise FROM churches WHERE id = $1`,
+          `SELECT name, code, pays, devise FROM churches WHERE id = $1`,
           [req.session.churchId],
         );
         const { rows: abo } = await db.query(
           `SELECT statut, date_expiration FROM abonnements WHERE church_id = $1`,
           [mere.id],
         );
+        const { rows: historique } = await db.query(
+          `SELECT f.*, cible.name AS eglise_cible_nom,
+                  cible.code AS eglise_cible_code,
+                  cible.name AS eglise_mere_nom,
+                  cible.code AS eglise_mere_code,
+                  donatrice.name AS eglise_donatrice_nom,
+                  donatrice.code AS eglise_donatrice_code
+             FROM factures_abonnement f
+             LEFT JOIN churches cible ON cible.id = f.church_id
+             LEFT JOIN churches donatrice
+               ON donatrice.id = f.eglise_donatrice_id
+            WHERE f.donateur_user_id = $1
+            ORDER BY f.created_at DESC
+            LIMIT 50`,
+          [req.session.userId],
+        );
         const reglages = await lireReglages(db);
+        const tarifs = tarifsDepuisReglages(reglages);
+        const taux = await tauxCadDuJour(
+          fetchImpl,
+          env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+        );
+        const offres = [1, 3, 10].map((duree) => ({
+          duree_annees: duree,
+          montant_fcfa: tarifs[duree],
+          devise: "CAD",
+          montant_cad: taux
+            ? Number(totalCadFige(tarifs[duree], taux.taux))
+            : null,
+          taux_change: taux?.taux ?? null,
+          taux_date: taux?.dateTaux ?? null,
+          taux_source: taux?.source ?? null,
+        }));
         return reply.send({
           est_annexe: mere.id !== req.session.churchId,
+          est_mere: mere.id === req.session.churchId,
+          eglise_cible_nom: mere.name,
+          eglise_cible_code: mere.code,
           eglise_mere_nom: mere.name,
           eglise_mere_code: mere.code,
           eglise_donatrice_nom: donatrice[0]?.name ?? null,
+          eglise_donatrice_code: donatrice[0]?.code ?? null,
           pays: donatrice[0]?.pays ?? null,
-          devise: donatrice[0]?.devise ?? "FCFA",
+          devise: "CAD",
           statut_mere: abo[0]?.statut ?? null,
           date_expiration_mere: abo[0]?.date_expiration ?? null,
-          tarifs_fcfa: tarifsDepuisReglages(reglages),
+          tarifs_fcfa: tarifs,
+          offres,
+          taux_cad: taux
+            ? {
+                taux_change: taux.taux,
+                taux_date: taux.dateTaux,
+                taux_source: taux.source,
+              }
+            : null,
+          historique: historique.map((facture) => ({
+            ...facture,
+            montant_fcfa: nombreOuNull(facture.montant_fcfa),
+            montant_devise: nombreOuNull(facture.montant_devise),
+            montant_cad:
+              String(facture.devise ?? "").toUpperCase() === "CAD"
+                ? nombreOuNull(facture.montant_devise)
+                : null,
+            taux_change: nombreOuNull(facture.taux_change),
+            montant_recu_cad: nombreOuNull(facture.montant_recu_cad),
+          })),
         });
       } catch (e) { return dbError(reply, e); }
     });
 
   app.post("/moi/abonnement/offrir-mere",
-    { preHandler: [requireAuth(db), requireRole("membre", "admin_eglise", "tresorier", "responsable_culte")] },
+    { preHandler: [requireAuth(db), requireRole(...rolesOffrir)] },
     async (req, reply) => {
       const parsed = offreSchema.safeParse(req.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid_input", message: "Durée ou taux invalide." });
+        return reply.code(400).send({ error: "invalid_input", message: "Durée invalide." });
       }
       try {
         const mere = await racineMere(req.session.churchId);
-        if (!mere) return reply.code(404).send({ error: "not_found", message: "Église mère introuvable." });
-        if (mere.id === req.session.churchId) {
-          return reply.code(400).send({ error: "pas_annexe", message: "Votre église est déjà l'église mère." });
-        }
-        const { rows: donatrice } = await db.query(
-          `SELECT pays, devise FROM churches WHERE id = $1`,
-          [req.session.churchId],
-        );
-        const devise = (donatrice[0]?.devise as string | undefined) ?? "FCFA";
+        if (!mere) return reply.code(404).send({ error: "not_found", message: "Église cible introuvable." });
         const reglages = await lireReglages(db);
         const montantFcfa =
           tarifsDepuisReglages(reglages)[parsed.data.duree_annees];
-        const estFcfa = devise.toUpperCase() === "FCFA";
-        if (!estFcfa) {
-          const { montant_devise, taux_change, taux_source } = parsed.data;
-          if (!montant_devise || !taux_change || !taux_source) {
-            return reply.code(400).send({ error: "taux_absent", message: "Taux du jour indisponible, aucun taux inventé." });
-          }
-          const attendu = Math.round(montantFcfa * taux_change * 100) / 100;
-          if (Math.abs(attendu - montant_devise) > 0.02) {
-            return reply.code(400).send({ error: "montant_incoherent", message: "Montant converti incohérent avec le taux figé." });
-          }
+        if (!montantFcfa || montantFcfa <= 0) {
+          return reply.code(400).send({ error: "montant_invalide", message: "Montant invalide." });
         }
+        const taux = await tauxCadDuJour(
+          fetchImpl,
+          env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+        );
+        if (!taux) {
+          return reply.code(503).send({
+            error: "taux_indisponible",
+            message: "Taux du jour indisponible, aucun taux inventé.",
+          });
+        }
+        const montantCad = totalCadFige(montantFcfa, taux.taux);
         const { rows: user } = await db.query(
           `SELECT full_name FROM users WHERE id = $1`,
           [req.session.userId],
@@ -368,19 +598,22 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
              (church_id, numero, montant_fcfa, duree_annees, statut,
               devise, montant_devise, taux_change, taux_date, taux_source,
               donateur_user_id, donateur_nom, eglise_donatrice_id)
-           VALUES ($1,$2,$3,$4,'en_attente',$5,$6,$7,$8,$9,$10,$11,$12)
-           RETURNING id, numero, montant_fcfa, devise, montant_devise,
-                     taux_change, taux_date, taux_source, duree_annees,
-                     statut, donateur_nom, created_at`,
-          [mere.id, numero, montantFcfa, parsed.data.duree_annees, devise,
-           estFcfa ? montantFcfa : parsed.data.montant_devise,
-           estFcfa ? 1 : parsed.data.taux_change,
-           parsed.data.taux_date ?? null, parsed.data.taux_source ?? null,
+           VALUES ($1,$2,$3,$4,'en_attente','CAD',$5,$6,$7,$8,$9,$10,$11)
+           RETURNING id`,
+          [mere.id, numero, montantFcfa, parsed.data.duree_annees,
+           montantCad, taux.taux, taux.dateTaux, taux.source,
            req.session.userId, user[0]?.full_name ?? null, req.session.churchId],
         );
         return reply.code(201).send({
-          recu_donateur: rows[0],
+          recu_donateur: await lireRecuDonateur(db, rows[0].id),
+          eglise_cible_nom: mere.name,
           eglise_mere_nom: mere.name,
+          montant_fcfa: montantFcfa,
+          devise: "CAD",
+          montant_cad: Number(montantCad),
+          taux_change: taux.taux,
+          taux_date: taux.dateTaux,
+          taux_source: taux.source,
           activation: "en_attente_paiement_verifie",
         });
       } catch (e) { return dbError(reply, e); }
