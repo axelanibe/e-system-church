@@ -136,15 +136,19 @@ window.__escPaypalCardFields = window.__escPaypalCardFields || {
     if (!champs.isEligible()) {
       throw new Error('Nouvelle carte indisponible pour le moment.');
     }
+    var nom = document.getElementById(cfg.nameId);
     var numero = document.getElementById(cfg.numberId);
     var expiration = document.getElementById(cfg.expiryId);
     var cvc = document.getElementById(cfg.cvvId);
-    if (!numero || !expiration || !cvc) {
+    if (!nom || !numero || !expiration || !cvc) {
       throw new Error('Nouvelle carte indisponible pour le moment.');
     }
+    this.preparerCadre(nom);
     this.preparerCadre(numero);
     this.preparerCadre(expiration);
     this.preparerCadre(cvc);
+    await champs.NameField({ placeholder: 'Nom sur la carte' }).render(nom);
+    this.contraindreIframe(nom);
     await champs.NumberField({ placeholder: '1234 1234 1234 1234' })
       .render(numero);
     this.contraindreIframe(numero);
@@ -160,6 +164,11 @@ window.__escPaypalCardFields = window.__escPaypalCardFields || {
     var champs = this.instances[id];
     if (!champs) {
       throw new Error('Nouvelle carte indisponible pour le moment.');
+    }
+    var etat = await champs.getState();
+    var nom = etat && etat.fields ? etat.fields.cardNameField : null;
+    if (!nom || nom.isEmpty || !nom.isValid) {
+      throw new Error('Nom sur la carte requis.');
     }
     await champs.submit();
   },
@@ -177,7 +186,7 @@ window.__escPaypalCardFields = window.__escPaypalCardFields || {
 class PaypalCardFieldsController {
   PaypalCardFieldsController() {
     _numero = ++_compteur;
-    for (final type in const ['number', 'expiry', 'cvv']) {
+    for (final type in const ['name', 'number', 'expiry', 'cvv']) {
       ui_web.platformViewRegistry.registerViewFactory(
         _viewType(type),
         (int viewId) => _creerDiv(type),
@@ -236,6 +245,7 @@ class PaypalCardFieldsController {
       'userIdToken': userIdToken,
       'vaultSeulement': vaultSeulement,
       'hote': sandbox ? 'www.sandbox.paypal.com' : 'www.paypal.com',
+      'nameId': _elementId('name'),
       'numberId': _elementId('number'),
       'expiryId': _elementId('expiry'),
       'cvvId': _elementId('cvv'),

@@ -24,7 +24,7 @@ class _ApiOffrir extends FauxApiService {
       titre: 'Offrir l’abonnement',
       message:
           'Reçu DON-2026-TEST01, payé. Pour Église Mère Shalom, '
-          '200 000 FCFA, 456,60 CAD figé.',
+          '200 000 FCFA · 456,60 CAD.',
       type: 'offrir_abonnement',
       referenceId: 'facture-offrir-test',
     ),
@@ -113,7 +113,7 @@ Future<void> _capture(WidgetTester tester, String nom) async {
 }
 
 void main() {
-  testWidgets('fidèle mère, propre église, FCFA CAD serveur, capture 390', (
+  testWidgets('fidèle mère, Votre église, tarifs verrouillés, capture 390', (
     tester,
   ) async {
     final api = await _api(tester);
@@ -129,9 +129,13 @@ void main() {
       _Etat(api, admin: false, tutelle: false),
     );
     expect(find.text('Pour Église Mère Shalom'), findsOneWidget);
-    expect(find.text('Votre propre église'), findsOneWidget);
-    expect(find.textContaining('200 000 FCFA, 456,60 CAD'), findsOneWidget);
-    expect(find.textContaining('1 600 000 FCFA, 3 652,80 CAD'), findsOneWidget);
+    expect(find.text('Votre église'), findsOneWidget);
+    expect(find.textContaining('200 000 FCFA · 456,60 CAD'), findsOneWidget);
+    expect(find.textContaining('1 600 000 FCFA · 3 652,80 CAD'), findsOneWidget);
+    expect(find.textContaining('environ '), findsWidgets);
+    expect(find.textContaining('/mois'), findsWidgets);
+    expect(find.text('Tarifs verrouillés au paiement.'), findsOneWidget);
+    expect(find.textContaining('figés par le serveur'), findsNothing);
     await _capture(tester, 'offrir_fidele_mere_390');
   });
 

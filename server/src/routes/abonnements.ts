@@ -265,7 +265,7 @@ export async function appliquerPaiementFacture(
         `Durée, ${facture.duree_annees} an${facture.duree_annees > 1 ? "s" : ""}.`,
         `Montant, ${montantLisible(Number(facture.montant_fcfa), "FCFA")}` +
           (montantDevise !== null
-            ? `, ${montantLisible(montantDevise, devise)} figé.`
+            ? ` · ${montantLisible(montantDevise, devise)}.`
             : "."),
         `Moyen, ${moyenPaiement}.`,
         ...(expiration ? [`Expiration, ${expiration}.`] : []),

@@ -28,6 +28,7 @@ String messageErreurPaiementPropre(Object error, {bool ajoutCarte = false}) {
     'Paiement indisponible pour le moment. Réessayez.',
     'Paiement impossible pour le moment. Réessayez.',
     'Carte non enregistrée. Vérifiez la carte et réessayez.',
+    'Nom sur la carte requis.',
     'Carte non enregistrée. Réessayez.',
     'Nouvelle carte indisponible pour le moment.',
     'Nouvelle carte indisponible pour le moment. Réessayez.',
@@ -42,6 +43,9 @@ String messageErreurPaiementPropre(Object error, {bool ajoutCarte = false}) {
   };
   if (exacts.contains(brut)) return brut;
   final bas = brut.toLowerCase();
+  if (bas.contains('nom sur la carte requis')) {
+    return 'Nom sur la carte requis.';
+  }
   if (bas.contains('load failed') ||
       bas.contains('socketexception') ||
       bas.contains('failed host lookup') ||
@@ -727,6 +731,12 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _champHeberge(
+                    libelle: 'Nom sur la carte',
+                    type: 'name',
+                    cle: 'champ-nom-paypal',
+                  ),
+                  const SizedBox(height: 10),
                   _champHeberge(
                     libelle: 'Numéro de carte',
                     type: 'number',
