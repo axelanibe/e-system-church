@@ -4,29 +4,52 @@ import '../config/app_config.dart';
 
 /// Persistance locale : jeton JWT + jeton de rafraîchissement + URL de l'API.
 /// `flutter_secure_storage` fonctionne aussi sur le web.
+///
+/// Lot 6 pilote : trousseau système verrouillé ou absent, Linux
+/// notamment, ne bloque jamais le démarrage. Lecture en échec vaut
+/// aucune session, écriture en échec vaut session non persistée.
+/// Aucun jeton n'est gardé ailleurs en clair.
 class SessionStore {
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'esystem_token';
   static const _refreshTokenKey = 'esystem_refresh_token';
   static const _apiUrlKey = 'esystem_api_url';
 
-  Future<String?> readToken() => _storage.read(key: _tokenKey);
+  Future<String?> _lire(String cle) async {
+    try {
+      return await _storage.read(key: cle);
+    } catch (_) {
+      return null;
+    }
+  }
 
-  Future<void> saveToken(String token) =>
-      _storage.write(key: _tokenKey, value: token);
+  Future<void> _ecrire(String cle, String? valeur) async {
+    try {
+      if (valeur == null) {
+        await _storage.delete(key: cle);
+      } else {
+        await _storage.write(key: cle, value: valeur);
+      }
+    } catch (_) {
+      // Trousseau indisponible, session gardée en mémoire seulement.
+    }
+  }
 
-  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+  Future<String?> readToken() => _lire(_tokenKey);
 
-  Future<String?> readRefreshToken() => _storage.read(key: _refreshTokenKey);
+  Future<void> saveToken(String token) => _ecrire(_tokenKey, token);
+
+  Future<void> clearToken() => _ecrire(_tokenKey, null);
+
+  Future<String?> readRefreshToken() => _lire(_refreshTokenKey);
 
   Future<void> saveRefreshToken(String token) =>
-      _storage.write(key: _refreshTokenKey, value: token);
+      _ecrire(_refreshTokenKey, token);
 
-  Future<void> clearRefreshToken() => _storage.delete(key: _refreshTokenKey);
+  Future<void> clearRefreshToken() => _ecrire(_refreshTokenKey, null);
 
   Future<String> readApiUrl() async =>
-      (await _storage.read(key: _apiUrlKey)) ?? AppConfig.defaultApiBaseUrl;
+      (await _lire(_apiUrlKey)) ?? AppConfig.defaultApiBaseUrl;
 
-  Future<void> saveApiUrl(String url) =>
-      _storage.write(key: _apiUrlKey, value: url);
+  Future<void> saveApiUrl(String url) => _ecrire(_apiUrlKey, url);
 }
