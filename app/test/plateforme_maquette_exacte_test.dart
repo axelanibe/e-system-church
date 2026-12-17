@@ -383,10 +383,18 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Gratuit'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Base'),200,scrollable:find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      find.text('Base'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('5 000'), findsOneWidget);
     expect(find.text('200 000'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Grâce non renouvellement, jours'),200,scrollable:find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      find.text('Grâce non renouvellement, jours'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Grâce non renouvellement, jours'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Enregistrer'),
@@ -471,6 +479,19 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/integration_plateforme_reglages_390.png'),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Packs d’espace'), findsOneWidget);
+    expect(find.text('Pack 5 Go, FCFA par an'), findsOneWidget);
+    expect(find.text('10 000'), findsOneWidget);
+    expect(find.text('18 000'), findsOneWidget);
+    expect(find.text('40 000'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/integration_plateforme_packs_prix_390.png'),
     );
     expect(tester.takeException(), isNull);
   });

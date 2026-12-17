@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, tirerCodeFideleLibre, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
 import { creerEssai } from "../lecture_seule.js";
-import { lireReglages } from "../reglages_plateforme.js";
+import { lirePrixPacksEspace, lireReglages } from "../reglages_plateforme.js";
 import { lirePlansAbonnement, lireUsageAbonnement, planJson } from "../grille_abonnement.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
@@ -157,6 +157,10 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       prix_annuel_fcfa:z.number().int().min(0).max(100000000),
       publication_enseignements:z.boolean(),
     })).optional(),
+    packs_prix: z.array(z.object({
+      taille_go: z.union([z.literal(5),z.literal(10),z.literal(25)]),
+      montant_fcfa: z.number().int().min(0).max(100000000),
+    })).length(3).optional(),
   });
   app.get(
     "/plateforme/reglages",
@@ -164,7 +168,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     async (_req, reply) => {
       try {
         const reglages = await lireReglages(db);
-        return reply.send({ reglages, plans:(await lirePlansAbonnement(db)).map(planJson) });
+        return reply.send({ reglages, plans:(await lirePlansAbonnement(db)).map(planJson), packs_prix:await lirePrixPacksEspace(db) });
       } catch (e) {
         return dbError(reply, e);
       }
@@ -213,6 +217,14 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
             req.session.userId,
           ],
         );
+        for (const pack of d.packs_prix ?? []) {
+          await client.query(`INSERT INTO enseignements_audio_grille_prix
+            (pays,devise,taille_go,montant,actif,updated_at)
+            VALUES ('CI','FCFA',$1,$2,true,now())
+            ON CONFLICT (pays,devise,taille_go) DO UPDATE
+            SET montant=EXCLUDED.montant,actif=true,updated_at=now()`,
+            [pack.taille_go,pack.montant_fcfa]);
+        }
         for (const plan of d.plans ?? []) {
           await client.query(`UPDATE plans_abonnement SET membres_max=$2,annexes_max=$3,
             stockage_octets=$4,prix_annuel_fcfa=$5,publication_enseignements=$6,
@@ -224,10 +236,10 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "plateforme.reglages_modifies",
-          details: { avant, apres: rows[0] },
+          details: { avant, apres: rows[0], packs_prix:d.packs_prix ?? [] },
         });
         await client.query("COMMIT");
-        return reply.send({ reglages: rows[0], plans:(await lirePlansAbonnement(client)).map(planJson) });
+        return reply.send({ reglages: rows[0], plans:(await lirePlansAbonnement(client)).map(planJson), packs_prix:await lirePrixPacksEspace(client) });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);

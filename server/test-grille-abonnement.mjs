@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const exec = promisify(execFile);
-const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, planRecommande, GRACE_RENOUVELLEMENT_JOURS } =
+const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, planRecommande, GRACE_RENOUVELLEMENT_JOURS, statutAbonnementAffiche } =
   await import('./dist/grille_abonnement.js');
 
 assert.equal(GRACE_RENOUVELLEMENT_JOURS, 5);
@@ -21,6 +21,14 @@ assert.deepEqual(
 );
 assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 51, annexes: 0, stockage_octets: 0 }).code, 'mission');
 assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 5001, annexes: 0, stockage_octets: 0 }).code, 'croissance');
+assert.equal(statutAbonnementAffiche('essai','2026-12-07','2030-01-04',30),'actif');
+assert.equal(statutAbonnementAffiche('essai','2026-12-07','2027-01-06',30),'essai');
+const sqlPacks = fs.readFileSync(new URL('../db/migrations/084_prix_packs_espace.sql', import.meta.url), 'utf8');
+for (const texte of ["('CI', 'FCFA', 5, 10000", "('CI', 'FCFA', 10, 18000", "('CI', 'FCFA', 25, 40000"]) {
+  assert.ok(sqlPacks.includes(texte), texte);
+}
+const { PRIX_PACKS_ESPACE_DEFAUTS } = await import('./dist/reglages_plateforme.js');
+assert.deepEqual(PRIX_PACKS_ESPACE_DEFAUTS.map(p=>p.montant_fcfa),[10000,18000,40000]);
 const sql = fs.readFileSync(new URL('../db/migrations/083_grille_abonnement_mission.sql', import.meta.url), 'utf8');
 for (const texte of ['trg_plafond_membre', 'trg_plafond_annexe', 'trg_publication_enseignement', 'grace_jours=5', 'enseignements_gratuit_fermes']) {
   assert.ok(sql.includes(texte), texte);
@@ -129,6 +137,10 @@ if (process.env.DATABASE_URL) {
 
     const grace = await db.query(`SELECT grace_jours FROM reglages_plateforme WHERE id=1`);
     assert.equal(Number(grace.rows[0].grace_jours), 5);
+    const packs = await db.query(`SELECT taille_go,montant FROM enseignements_audio_grille_prix
+      WHERE pays='CI' AND devise='FCFA' AND actif=true ORDER BY taille_go`);
+    assert.deepEqual(packs.rows.map(r=>[Number(r.taille_go),Number(r.montant)]),
+      [[5,10000],[10,18000],[25,40000]]);
     console.log('Tests PostgreSQL grille abonnement réussis.');
   } finally {
     await db.end();

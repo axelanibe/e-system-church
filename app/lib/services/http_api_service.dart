@@ -6125,9 +6125,11 @@ class HttpApiService implements ApiService {
   @override
   Future<ReglagesPlateforme> getReglagesPlateforme() async {
     final data = await _call('GET', '/plateforme/reglages');
-    return ReglagesPlateforme.fromJson(
-      {...Map<String,dynamic>.from(data['reglages'] as Map), 'plans': data['plans']},
-    );
+    return ReglagesPlateforme.fromJson({
+      ...Map<String, dynamic>.from(data['reglages'] as Map),
+      'plans': data['plans'],
+      'packs_prix': data['packs_prix'],
+    });
   }
 
   @override
@@ -6139,9 +6141,11 @@ class HttpApiService implements ApiService {
       '/plateforme/reglages',
       body: reglages.toJson(),
     );
-    return ReglagesPlateforme.fromJson(
-      {...Map<String,dynamic>.from(data['reglages'] as Map), 'plans': data['plans']},
-    );
+    return ReglagesPlateforme.fromJson({
+      ...Map<String, dynamic>.from(data['reglages'] as Map),
+      'plans': data['plans'],
+      'packs_prix': data['packs_prix'],
+    });
   }
 
   @override
@@ -6308,9 +6312,7 @@ class HttpApiService implements ApiService {
   );
 
   @override
-  Future<void> sauvegarderDrivePersonnel(
-    Map<String, dynamic> contenu,
-  ) async {
+  Future<void> sauvegarderDrivePersonnel(Map<String, dynamic> contenu) async {
     await _call('POST', '/drive/personnel/sauvegarder', body: contenu);
   }
 

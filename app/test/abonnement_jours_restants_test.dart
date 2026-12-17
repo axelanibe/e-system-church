@@ -84,6 +84,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('essai prolongé 2030, actif sans essai trompeur', (
+      tester,
+    ) async {
+      final abonnement = Abonnement(
+        estAnnexe: false,
+        statut: 'essai',
+        plan: 'annuel',
+        montantFcfa: 200000,
+        dateDebut: DateTime(2026, 12, 7),
+        dateExpiration: DateTime(2030, 1, 4),
+        essaiJours: 30,
+        lectureSeule: false,
+      );
+      expect(abonnement.statutAffiche, 'actif');
+      expect(abonnement.statutLibelle, 'Actif');
+      expect(abonnement.joursRestantsLe(DateTime(2026, 12, 17)), 1114);
+      await pomper(tester, abonnement);
+      expect(find.text('Actif'), findsOneWidget);
+      expect(find.text('Essai gratuit'), findsNothing);
+      expect(find.text('30 jours gratuits'), findsNothing);
+      expect(find.text('Échéance, 04/01/2030'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('expiration dans 45 jours : 45', (tester) async {
       final jour = DateTime.now();
       final expiration = DateTime(

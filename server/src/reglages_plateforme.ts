@@ -83,3 +83,24 @@ export async function lireReglages(
     throw e;
   }
 }
+
+export interface PrixPackEspace { taille_go: number; montant_fcfa: number; }
+export const PRIX_PACKS_ESPACE_DEFAUTS: PrixPackEspace[] = [
+  { taille_go: 5, montant_fcfa: 10000 },
+  { taille_go: 10, montant_fcfa: 18000 },
+  { taille_go: 25, montant_fcfa: 40000 },
+];
+
+export async function lirePrixPacksEspace(db: Pool | PoolClient): Promise<PrixPackEspace[]> {
+  const { rows: tableRows } = await db.query<{ existe: boolean }>(
+    `SELECT to_regclass('enseignements_audio_grille_prix') IS NOT NULL AS existe`);
+  if (!tableRows[0]?.existe) return PRIX_PACKS_ESPACE_DEFAUTS.map(p => ({...p}));
+  const { rows } = await db.query<{ taille_go:number; montant:string }>(
+    `SELECT taille_go, montant FROM enseignements_audio_grille_prix
+      WHERE pays='CI' AND devise='FCFA' AND actif=true ORDER BY taille_go`);
+  return PRIX_PACKS_ESPACE_DEFAUTS.map(defaut => {
+    const ligne = rows.find(r => Number(r.taille_go) === defaut.taille_go);
+    return { taille_go: defaut.taille_go,
+      montant_fcfa: ligne ? Number(ligne.montant) : defaut.montant_fcfa };
+  });
+}

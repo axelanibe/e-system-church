@@ -1102,7 +1102,15 @@ class _DetailEglisePlateformeScreenState
   }
 
   String get _planDetail {
-    const noms={'gratuit':'Gratuit','mission':'Mission','base':'Base','croissance':'Croissance','grande':'Grande église','reseau':'Réseau','sur_mesure':'Sur mesure'};
+    const noms = {
+      'gratuit': 'Gratuit',
+      'mission': 'Mission',
+      'base': 'Base',
+      'croissance': 'Croissance',
+      'grande': 'Grande église',
+      'reseau': 'Réseau',
+      'sur_mesure': 'Sur mesure',
+    };
     return noms[_eglise['abonnement_plan_code']] ?? 'Gratuit';
   }
 
@@ -1284,8 +1292,16 @@ class _DetailEglisePlateformeScreenState
                         _PastilleStatutPlateforme(texte: _statutDetail),
                       ),
                       _ligneDetail('Plan', _valeurDetail(_planDetail)),
-                      _ligneDetail('Membres', _valeurDetail('${_eglise['membres_actifs'] ?? 0} / ${_eglise['membres_max'] ?? 50}')),
-                      _ligneDetail('Annexes maximum', _valeurDetail('${_eglise['annexes_max'] ?? 0}')),
+                      _ligneDetail(
+                        'Membres',
+                        _valeurDetail(
+                          '${_eglise['membres_actifs'] ?? 0} / ${_eglise['membres_max'] ?? 50}',
+                        ),
+                      ),
+                      _ligneDetail(
+                        'Annexes maximum',
+                        _valeurDetail('${_eglise['annexes_max'] ?? 0}'),
+                      ),
                       _ligneDetail(
                         'Jours restants',
                         _valeurDetail(
@@ -4214,9 +4230,12 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
   final _offre10 = TextEditingController();
   final _essai = TextEditingController();
   final _grace = TextEditingController();
-  List<PlanAbonnement> _plans=[];
-  final Map<String,TextEditingController> _prixPlans={};
-  final Map<String,TextEditingController> _membresPlans={};
+  final _pack5 = TextEditingController();
+  final _pack10 = TextEditingController();
+  final _pack25 = TextEditingController();
+  List<PlanAbonnement> _plans = [];
+  final Map<String, TextEditingController> _prixPlans = {};
+  final Map<String, TextEditingController> _membresPlans = {};
   bool _chargement = true;
   bool _envoi = false;
   String? _erreur;
@@ -4234,8 +4253,15 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
     _offre10.dispose();
     _essai.dispose();
     _grace.dispose();
-    for(final c in _prixPlans.values){c.dispose();}
-    for(final c in _membresPlans.values){c.dispose();}
+    _pack5.dispose();
+    _pack10.dispose();
+    _pack25.dispose();
+    for (final c in _prixPlans.values) {
+      c.dispose();
+    }
+    for (final c in _membresPlans.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -4255,10 +4281,16 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
     _offre10.text = _montant(r.offre10AnsFcfa);
     _essai.text = '${r.essaiJours}';
     _grace.text = '5';
-    _plans=r.plans;
-    for(final plan in r.plans){
-      (_prixPlans[plan.code] ??= TextEditingController()).text=_montant(plan.prixAnnuelFcfa);
-      (_membresPlans[plan.code] ??= TextEditingController()).text=plan.membresMax==null?'':_montant(plan.membresMax!);
+    _pack5.text = _montant(r.pack5GoFcfa);
+    _pack10.text = _montant(r.pack10GoFcfa);
+    _pack25.text = _montant(r.pack25GoFcfa);
+    _plans = r.plans;
+    for (final plan in r.plans) {
+      (_prixPlans[plan.code] ??= TextEditingController()).text = _montant(
+        plan.prixAnnuelFcfa,
+      );
+      (_membresPlans[plan.code] ??= TextEditingController()).text =
+          plan.membresMax == null ? '' : _montant(plan.membresMax!);
     }
   }
 
@@ -4289,11 +4321,17 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
     final offre10 = _nombre(_offre10);
     final essai = _nombre(_essai);
     final grace = _nombre(_grace);
+    final pack5 = _nombre(_pack5);
+    final pack10 = _nombre(_pack10);
+    final pack25 = _nombre(_pack25);
     if (offre1 == null ||
         offre3 == null ||
         offre10 == null ||
         essai == null ||
         grace == null ||
+        pack5 == null ||
+        pack10 == null ||
+        pack25 == null ||
         offre1 < 1000 ||
         offre3 < 1000 ||
         offre10 < 1000 ||
@@ -4317,12 +4355,25 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
               offre10AnsFcfa: offre10,
               essaiJours: essai,
               graceJours: 5,
-              plans:[for(final plan in _plans) PlanAbonnement(
-                code:plan.code,nom:plan.nom,
-                membresMax:plan.membresMax==null?null:_nombre(_membresPlans[plan.code]!),
-                annexesMax:plan.annexesMax,stockageOctets:plan.stockageOctets,
-                prixAnnuelFcfa:_nombre(_prixPlans[plan.code]!) ?? plan.prixAnnuelFcfa,
-                publicationEnseignements:plan.publicationEnseignements)],
+              pack5GoFcfa: pack5,
+              pack10GoFcfa: pack10,
+              pack25GoFcfa: pack25,
+              plans: [
+                for (final plan in _plans)
+                  PlanAbonnement(
+                    code: plan.code,
+                    nom: plan.nom,
+                    membresMax:
+                        plan.membresMax == null
+                            ? null
+                            : _nombre(_membresPlans[plan.code]!),
+                    annexesMax: plan.annexesMax,
+                    stockageOctets: plan.stockageOctets,
+                    prixAnnuelFcfa:
+                        _nombre(_prixPlans[plan.code]!) ?? plan.prixAnnuelFcfa,
+                    publicationEnseignements: plan.publicationEnseignements,
+                  ),
+              ],
             ),
           );
       if (!mounted) return;
@@ -4402,12 +4453,30 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for(final plan in _plans) ...[
-                    Text(plan.nom,style:MaquetteTokens.texte(taille:16,poids:FontWeight.w800)),
-                    const SizedBox(height:8),
-                    if(plan.membresMax!=null) _champ('Membres maximum',_membresPlans[plan.code]!),
-                    _champ('Prix annuel, FCFA',_prixPlans[plan.code]!),
+                  for (final plan in _plans) ...[
+                    Text(
+                      plan.nom,
+                      style: MaquetteTokens.texte(
+                        taille: 16,
+                        poids: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (plan.membresMax != null)
+                      _champ('Membres maximum', _membresPlans[plan.code]!),
+                    _champ('Prix annuel, FCFA', _prixPlans[plan.code]!),
                   ],
+                  Text(
+                    'Packs d’espace',
+                    style: MaquetteTokens.texte(
+                      taille: 16,
+                      poids: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _champ('Pack 5 Go, FCFA par an', _pack5),
+                  _champ('Pack 10 Go, FCFA par an', _pack10),
+                  _champ('Pack 25 Go, FCFA par an', _pack25),
                   _champ('Grâce non renouvellement, jours', _grace),
                 ],
               ),

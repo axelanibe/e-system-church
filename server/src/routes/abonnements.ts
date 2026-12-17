@@ -5,7 +5,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { LECTURE_SEULE_SQL, estClientIos } from "../lecture_seule.js";
 import { lireReglages } from "../reglages_plateforme.js";
 import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
-  planJson, planRecommande, prixPlanDuree, type CodePlanAbonnement } from "../grille_abonnement.js";
+  planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
 
@@ -397,7 +397,7 @@ export function registerAbonnementsRoutes(
                 publication_enseignements: ligne.publication_enseignements,
                 duree_annees: ligne.duree_annees,
                 montant_fcfa: ligne.montant_fcfa,
-                statut: ligne.statut,
+                statut: statutAbonnementAffiche(ligne.statut, ligne.date_debut, ligne.date_expiration, reglages.essai_jours),
                 date_debut: ligne.date_debut,
                 date_expiration: ligne.date_expiration,
                 essai_jours: reglages.essai_jours,
