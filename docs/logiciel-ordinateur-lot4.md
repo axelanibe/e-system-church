@@ -12,7 +12,7 @@ Chants de l'église, couplet refrain pont par ligne vide.
 Annonces et minuteur.
 File programme du culte, monter descendre retirer.
 Récents gardés.
-Noir, logo église, pause, précédent, suivant.
+Pause affiche le logo e-System Church intact, nom église discret, reprise exacte. Noir seulement choix explicite régie, jamais par défaut.
 Clavier flèches, espace, Entrée, B noir, L logo, Échap plein écran local.
 Taille texte, fond nuit blanc bleu, contraste or.
 Cache local chiffré par église, programme chants récents réglages.

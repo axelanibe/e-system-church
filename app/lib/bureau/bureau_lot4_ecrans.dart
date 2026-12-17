@@ -480,8 +480,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
+  /// Pause, logo e-System Church affiché, jamais noir vide.
+  /// Le direct dessous est gardé, reprise exacte au retour.
+  /// Noir seulement choix explicite régie.
+  BureauDiapo get _diapoAffichee => _pause ? BureauDiapo.logo : _direct;
+
   BureauEtatSortie get _etatSortie => BureauEtatSortie(
-    diapo: _direct,
+    diapo: _diapoAffichee,
     reglages: _reglages,
     eglise: widget.eglise,
   );
@@ -584,6 +589,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     if (touche == LogicalKeyboardKey.escape ||
         touche == LogicalKeyboardKey.keyB) {
       _mettreDirect(BureauDiapo.noir);
+      return KeyEventResult.handled;
+    }
+    if (touche == LogicalKeyboardKey.keyP) {
+      setState(() => _pause = !_pause);
+      _envoyerFenetre();
       return KeyEventResult.handled;
     }
     if (touche == LogicalKeyboardKey.keyL) {
@@ -1161,8 +1171,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             const SizedBox(height: 12),
             Expanded(
               child: _moniteur(
-                _pause ? 'Direct · pause' : 'Direct télévision',
-                _direct,
+                _pause ? 'Direct · pause logo' : 'Direct télévision',
+                _diapoAffichee,
                 BureauCouleurs.rouge,
               ),
             ),
@@ -1200,8 +1210,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     backgroundColor: BureauCouleurs.bleuDoux,
                     foregroundColor: BureauCouleurs.bleuFonce,
                   ),
-                  tooltip: _pause ? 'Reprendre' : 'Pause',
-                  onPressed: () => setState(() => _pause = !_pause),
+                  tooltip: _pause ? 'Reprendre' : 'Pause logo',
+                  onPressed: () {
+                    setState(() => _pause = !_pause);
+                    _envoyerFenetre();
+                  },
                   icon: Icon(
                     _pause ? Icons.play_arrow_rounded : Icons.pause_rounded,
                   ),
@@ -1228,7 +1241,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Flèches et espace, programme · Entrée, aperçu en direct · B, noir · L, logo',
+              'Flèches et espace, programme · Entrée, direct · P, pause logo · B, noir · L, logo',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue),
             ),

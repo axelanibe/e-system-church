@@ -205,6 +205,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
+    // Pause, logo pro affiché, jamais noir vide.
+    await tester.tap(find.byTooltip('Pause logo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Direct · pause logo'), findsOneWidget);
+    expect(find.text('Temple Exemple'), findsWidgets);
+    await _capture(tester, 'bureau_lot4_pause_logo_1440.png');
+    // Reprise exacte du verset en direct.
+    await tester.tap(find.byTooltip('Reprendre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Direct télévision'), findsOneWidget);
+    expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
+
     await tester.tap(find.byTooltip('Écran noir · B'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Logo église · L'));
@@ -223,6 +235,13 @@ void main() {
     expect(find.textContaining('Vue : Annexe'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
+    await tester.tap(find.byTooltip('Pause logo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Direct · pause logo'), findsOneWidget);
+    expect(find.text('Temple Exemple'), findsWidgets);
+    await _capture(tester, 'bureau_lot4_pause_logo_tutelle_1280.png');
+    await tester.tap(find.byTooltip('Reprendre'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Chants'));
     await tester.pumpAndSettle();
