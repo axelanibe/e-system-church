@@ -1,3 +1,4 @@
+import '../widgets/ecran_chargement_logo.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -82,6 +83,7 @@ class BureauRacine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
+    if (etat.deconnexionEnCours) return const EcranChargementLogo();
     if (!etat.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

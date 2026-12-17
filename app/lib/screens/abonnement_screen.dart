@@ -496,7 +496,7 @@ Widget _ligneFacture(
             infos.statut,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w800,
               color: PaletteEsc.bleuFonce,
             ),
@@ -1251,7 +1251,7 @@ class _VueMere extends StatelessWidget {
                       'Rappel, puis 30 jours de grâce en lecture seule.',
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: PaletteEsc.texteSecondaire,
                       ),
                     ),
@@ -1354,7 +1354,7 @@ class _VueMere extends StatelessWidget {
                               maxLines: 1,
                               style: const TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
                                 color: PaletteEsc.bleuFonce,
                               ),
@@ -1605,7 +1605,7 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                 children: [
                   for (final pack in quota.cataloguePacks)
                     Container(
-                      width: 150,
+                      width: 164,
                       margin: const EdgeInsets.only(right: 10),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -1618,23 +1618,36 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                         children: [
                           Text(
                             'Pack ${pack.tailleGo} Go',
+                            maxLines: 1,
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
                               color: PaletteEsc.texte,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Espace partagé',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13.5,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             pack.prixConfigure
                                 ? pack.prixLisible
-                                : 'Prix à configurer',
+                                : 'À configurer',
                             maxLines: 2,
                             style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 13,
-                              color: PaletteEsc.texteSecondaire,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                              color: PaletteEsc.bleuFonce,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -1650,7 +1663,13 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text('Choisir'),
+                            child: const Text(
+                              'Choisir',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ],
                       ),

@@ -1030,6 +1030,7 @@ class MaquetteGroupeMenu extends StatefulWidget {
     required this.lignes,
     this.compteur,
     this.badge = 0,
+    this.fixe = false,
   });
 
   final String icone;
@@ -1045,6 +1046,9 @@ class MaquetteGroupeMenu extends StatefulWidget {
   /// Badge total des portes du groupe, visible même fermé
   /// (maquette §5), plafonné à 99+, masqué à zéro.
   final int badge;
+
+  /// Groupe figé, toujours ouvert, en-tête non pliable.
+  final bool fixe;
 
   @override
   State<MaquetteGroupeMenu> createState() => _MaquetteGroupeMenuState();
@@ -1067,7 +1071,8 @@ class _MaquetteGroupeMenuState extends State<MaquetteGroupeMenu> {
           Material(
             color: MaquetteTokens.blanc,
             child: InkWell(
-              onTap: () => setState(() => _ouvert = !_ouvert),
+              onTap:
+                  widget.fixe ? null : () => setState(() => _ouvert = !_ouvert),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 52),
                 padding: const EdgeInsets.symmetric(
@@ -1120,7 +1125,7 @@ class _MaquetteGroupeMenuState extends State<MaquetteGroupeMenu> {
               ),
             ),
           ),
-          if (_ouvert)
+          if (widget.fixe || _ouvert)
             for (var i = 0; i < widget.lignes.length; i++) ...[
               const Divider(
                 height: 1,

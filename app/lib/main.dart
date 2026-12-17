@@ -79,6 +79,14 @@ class EsystemApp extends StatelessWidget {
               home: EcranChargementLogo(),
             );
           }
+          if (state.deconnexionEnCours) {
+            // Pile compte détruite, logo blanc, accueil ensuite.
+            // Aucun écran gris, aucun retour, aucune actualisation.
+            return const MaterialApp(
+              debugShowCheckedModeBanner: false,
+              home: EcranChargementLogo(),
+            );
+          }
           // Écran d'accueil selon la session : fidèle (rôle `membre`) ou
           // administration. Sur le web, un lien `?token=` (réinitialisation
           // ou invitation) ouvre directement l'écran de mot de passe.

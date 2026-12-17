@@ -948,24 +948,28 @@ void main() {
     }
     expect(find.text('Modèle de rapport'), findsOneWidget);
     expect(find.textContaining('Exercice'), findsWidgets);
+    // Année cliquable, sélection immédiate, mois combiné.
+    final anneePassee = '${DateTime.now().year - 1}';
+    await tester.ensureVisible(find.text(anneePassee).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(anneePassee).first);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsWidgets);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.textContaining('Exercice $anneePassee'), findsWidgets);
+    await tester.ensureVisible(find.text('Jan').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Jan').first);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cadre de l’export'), findsNothing);
-    for (
-      var i = 0;
-      i < 8 && find.text('Dépôt SYCEBNL').evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
+    await tester.scrollUntilVisible(
+      find.text('Registres SYCEBNL'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
-    for (
-      var i = 0;
-      i < 8 && find.text('Registres SYCEBNL').evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
     expect(find.text('Registres SYCEBNL'), findsOneWidget);
     expect(find.text('Générer mes états financiers'), findsNothing);
     expect(find.text('États financiers'), findsNothing);

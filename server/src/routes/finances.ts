@@ -562,6 +562,10 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
           values.push(to);
           conditions.push(`c.created_at < ($${values.length}::date + interval '1 day')`);
         }
+        if (annee && !from && !to) {
+          values.push(year);
+          conditions.push(`extract(year from c.created_at) = $${values.length}`);
+        }
         const where = `WHERE ${conditions.join(" AND ")}`;
         const { rows: parMois } = await db.query(
           `SELECT to_char(c.created_at, 'YYYY-MM') AS mois,
