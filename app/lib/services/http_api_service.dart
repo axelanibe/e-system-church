@@ -4260,12 +4260,33 @@ class HttpApiService implements ApiService {
   @override
   Future<QuotaAudio> poserLimiteAnnexeAudio(
     String churchId,
-    int? limiteOctets,
-  ) async => QuotaAudio.fromJson(
+    int? limiteOctets, {
+    int reserveOctets = 0,
+  }) async => QuotaAudio.fromJson(
     await _call(
       'PATCH',
       '/enseignements-audio/limites/$churchId',
-      body: {'limite_octets': limiteOctets},
+      body: {'limite_octets': limiteOctets, 'reserve_octets': reserveOctets},
+    ),
+  );
+  @override
+  Future<void> demanderEspaceAudio(int demandeOctets) async {
+    await _call(
+      'POST',
+      '/enseignements-audio/demandes-espace',
+      body: {'demande_octets': demandeOctets},
+    );
+  }
+
+  @override
+  Future<QuotaAudio> repondreDemandeEspaceAudio(
+    String id,
+    bool accepter,
+  ) async => QuotaAudio.fromJson(
+    await _call(
+      'PATCH',
+      '/enseignements-audio/demandes-espace/$id',
+      body: {'accepter': accepter},
     ),
   );
 

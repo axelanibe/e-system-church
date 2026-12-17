@@ -1546,7 +1546,13 @@ abstract class ApiService {
 
   /// Limite d'espace d'une annexe, admin de la mère seul.
   /// Limite null, limite retirée. Retourne l'espace du pool.
-  Future<QuotaAudio> poserLimiteAnnexeAudio(String churchId, int? limiteOctets);
+  Future<QuotaAudio> poserLimiteAnnexeAudio(
+    String churchId,
+    int? limiteOctets, {
+    int reserveOctets = 0,
+  });
+  Future<void> demanderEspaceAudio(int demandeOctets);
+  Future<QuotaAudio> repondreDemandeEspaceAudio(String id, bool accepter);
 
   /// Commande un pack d'espace, admin de la mère, au moment du
   /// paiement. Retourne la commande en attente de paiement.

@@ -10,6 +10,8 @@ import {
   LIMITE_CORPS_PUBLICATION_AUDIO_OCTETS,
   TAILLES_PACKS_GO,
   alerteEspace80,
+  alerteExpirationPack,
+  repartitionValide,
   cleStockageEnseignement,
   decoderEnseignementAudio,
   etatPrixPack,
@@ -65,13 +67,11 @@ const modererSchema = z.object({
 }).refine((d) => d.statut || d.visibilite, { message: "Action requise." });
 
 const limiteSchema = z.object({
-  limite_octets: z
-    .number()
-    .int()
-    .positive()
-    .max(1024 * 1024 * 1024 * 1024)
-    .nullable(),
-});
+  limite_octets: z.number().int().positive().max(1024**4).nullable(),
+  reserve_octets: z.number().int().min(0).max(1024**4).default(0),
+}).refine(d=>d.limite_octets===null ? d.reserve_octets===0 : d.reserve_octets<=d.limite_octets);
+const demandeEspaceSchema=z.object({demande_octets:z.number().int().positive().max(1024**4)});
+const reponseDemandeSchema=z.object({accepter:z.boolean()});
 
 const grillePrixSchema = z.object({
   pays: z.string().regex(/^[A-Z]{2}$/, "Pays au format ISO, deux lettres."),
@@ -142,6 +142,7 @@ interface EglisePool {
   parent_church_id: string | null;
   utilise: string;
   limite_octets: string | null;
+  reserve_octets: string | null;
 }
 
 /**
@@ -189,7 +190,9 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
                   WHERE p.church_id = d.id
                     AND p.audio_cle_stockage IS NOT NULL), 0) AS utilise,
        (SELECT l.limite_octets FROM enseignements_audio_limites l
-         WHERE l.church_id = d.id) AS limite_octets
+         WHERE l.church_id = d.id) AS limite_octets,
+       (SELECT l.reserve_octets FROM enseignements_audio_limites l
+         WHERE l.church_id = d.id) AS reserve_octets
        FROM descendantes d
       ORDER BY d.parent_church_id NULLS FIRST, d.name`,
     [mere.id],
@@ -236,6 +239,12 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
   const quotaPool = quotaPoolOctets(packsActifs.map((pack) => pack.taille_go));
   const etat = etatQuotaAudio(utilisePool, quotaPool);
   const mienne = eglises.find((e) => e.id === churchId);
+  const demandes = avecDetail ? (await db.query<any>(
+    `SELECT d.id,d.church_id,c.name AS nom,d.demande_octets,d.statut,d.created_at
+       FROM enseignements_audio_demandes_espace d JOIN churches c ON c.id=d.church_id
+      WHERE d.mere_id=$1 AND ($2::boolean OR d.church_id=$3)
+      ORDER BY d.created_at DESC LIMIT 50`,
+    [mere.id, mere.id===churchId, churchId])).rows : [];
   return {
     utilise_octets: etat.utiliseOctets,
     quota_octets: etat.quotaOctets,
@@ -251,13 +260,19 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     devise: mere.devise,
     utilise_eglise_octets: mienne ? Number(mienne.utilise) : 0,
     limite_eglise_octets:
-      mienne?.limite_octets === null || mienne?.limite_octets === undefined
-        ? null
-        : Number(mienne.limite_octets),
+      mienne?.limite_octets == null ? null : Number(mienne.limite_octets),
+    reserve_eglise_octets: Number(mienne?.reserve_octets ?? 0),
+    reserve_inutilisee_autres_octets: eglises.filter(e=>e.id!==churchId)
+      .reduce((a,e)=>a+Math.max(0,Number(e.reserve_octets??0)-Number(e.utilise)),0),
+    alerte_limite_80: mienne?.limite_octets != null &&
+      Number(mienne.utilise) >= Number(mienne.limite_octets)*0.8,
+    demandes_espace: demandes.map(d=>({id:d.id,church_id:d.church_id,nom:d.nom,
+      demande_octets:Number(d.demande_octets),statut:d.statut,created_at:d.created_at})),
     packs_actifs: packsActifs.map((pack) => ({
       id: pack.id,
       taille_go: pack.taille_go,
       date_expiration: pack.date_expiration,
+      alerte_expiration: alerteExpirationPack(pack.date_expiration),
       total_fige_montant:
         pack.total_fige_montant === null
           ? null
@@ -288,13 +303,13 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
       };
     }),
     detail_eglises: avecDetail
-      ? eglises.map((e) => ({
-          church_id: e.id,
-          nom: e.name,
-          est_mere: e.id === mere.id,
+      ? eglises.filter(e=>mere.id===churchId || e.id===churchId).map((e) => ({
+          church_id: e.id, nom: e.name, est_mere: e.id === mere.id,
           utilise_octets: Number(e.utilise),
-          limite_octets:
-            e.limite_octets === null ? null : Number(e.limite_octets),
+          limite_octets: e.limite_octets === null ? null : Number(e.limite_octets),
+          reserve_octets: Number(e.reserve_octets ?? 0),
+          restant_octets: e.limite_octets===null ? null :
+            Math.max(0,Number(e.limite_octets)-Number(e.utilise)),
         }))
       : [],
   };
@@ -398,6 +413,7 @@ export function registerEnseignementsAudioRoutes(
             utiliseEgliseOctets: espace.utilise_eglise_octets,
             limiteEgliseOctets: espace.limite_eglise_octets,
             tailleFichierOctets: decode.octets.length,
+            reserveInutiliseeAutresOctets: espace.reserve_inutilisee_autres_octets,
           })
         ) {
           const limiteAtteinte =
@@ -653,6 +669,11 @@ export function registerEnseignementsAudioRoutes(
             .code(404)
             .send({ error: "not_found", message: "Église hors du pool." });
         }
+        const limites=espace.detail_eglises.map(e=>e.church_id===cible?parsed.data.limite_octets:e.limite_octets);
+        const reserves=espace.detail_eglises.map(e=>e.church_id===cible?parsed.data.reserve_octets:e.reserve_octets);
+        if(!repartitionValide({quotaOctets:espace.quota_octets,limitesOctets:limites,reservesOctets:reserves})){
+          return reply.code(409).send({error:"quota_audio",message:"Somme des limites et réserves supérieure au stockage partagé."});
+        }
         if (parsed.data.limite_octets === null) {
           await db.query(
             `DELETE FROM enseignements_audio_limites WHERE church_id = $1`,
@@ -660,11 +681,12 @@ export function registerEnseignementsAudioRoutes(
           );
         } else {
           await db.query(
-            `INSERT INTO enseignements_audio_limites (church_id, limite_octets)
-             VALUES ($1, $2)
+            `INSERT INTO enseignements_audio_limites (church_id, limite_octets, reserve_octets)
+             VALUES ($1, $2, $3)
              ON CONFLICT (church_id) DO UPDATE
-               SET limite_octets = EXCLUDED.limite_octets, updated_at = now()`,
-            [cible, parsed.data.limite_octets],
+               SET limite_octets=EXCLUDED.limite_octets,
+                   reserve_octets=EXCLUDED.reserve_octets, updated_at=now()`,
+            [cible, parsed.data.limite_octets, parsed.data.reserve_octets],
           );
         }
         await auditLog(db, {
@@ -679,6 +701,48 @@ export function registerEnseignementsAudioRoutes(
       }
     },
   );
+
+  app.post("/enseignements-audio/demandes-espace",
+    {preHandler:[auth,requireRole("admin_eglise")]}, async(req,reply)=>{
+      try{
+        const parsed=demandeEspaceSchema.safeParse(req.body);
+        if(!parsed.success)return invalidInput(reply,parsed.error);
+        const espace=await espacePool(db,req.session.churchId,true);
+        if(espace.est_mere)return reply.code(403).send({error:"forbidden",message:"L'église mère augmente le stockage partagé."});
+        const {rows}=await db.query(
+         `INSERT INTO enseignements_audio_demandes_espace
+          (church_id,mere_id,demande_octets,demande_par) VALUES($1,$2,$3,$4)
+          RETURNING id,church_id,demande_octets,statut,created_at`,
+         [req.session.churchId,espace.eglise_mere_id,parsed.data.demande_octets,req.session.userId]);
+        return reply.code(201).send({...rows[0],demande_octets:Number(rows[0].demande_octets)});
+      }catch(e){return dbError(reply,e);}
+    });
+  app.patch("/enseignements-audio/demandes-espace/:id",
+    {preHandler:[auth,requireRole("admin_eglise")]}, async(req,reply)=>{
+      try{
+        const parsed=reponseDemandeSchema.safeParse(req.body);
+        if(!parsed.success)return invalidInput(reply,parsed.error);
+        const id=(req.params as {id:string}).id;
+        const espace=await espacePool(db,req.session.churchId,true);
+        if(!espace.est_mere)return reply.code(403).send({error:"forbidden",message:"Seule l'église mère répond aux demandes."});
+        const demande=espace.demandes_espace.find(d=>d.id===id&&d.statut==="en_attente");
+        if(!demande)return reply.code(404).send({error:"not_found",message:"Demande introuvable."});
+        if(parsed.data.accepter){
+          const detail=espace.detail_eglises.find(e=>e.church_id===demande.church_id)!;
+          const nouvelle=Math.max(detail.limite_octets??0,detail.utilise_octets+demande.demande_octets);
+          const limites=espace.detail_eglises.map(e=>e.church_id===demande.church_id?nouvelle:e.limite_octets);
+          const reserves=espace.detail_eglises.map(e=>e.church_id===demande.church_id?nouvelle:e.reserve_octets);
+          if(!repartitionValide({quotaOctets:espace.quota_octets,limitesOctets:limites,reservesOctets:reserves}))
+            return reply.code(409).send({error:"quota_audio",message:"Stockage partagé insuffisant pour cette demande."});
+          await db.query(`INSERT INTO enseignements_audio_limites(church_id,limite_octets,reserve_octets)
+            VALUES($1,$2,$2) ON CONFLICT(church_id) DO UPDATE SET limite_octets=EXCLUDED.limite_octets,reserve_octets=EXCLUDED.reserve_octets,updated_at=now()`,
+            [demande.church_id,nouvelle]);
+        }
+        await db.query(`UPDATE enseignements_audio_demandes_espace SET statut=$2,repondu_par=$3,updated_at=now() WHERE id=$1`,
+          [id,parsed.data.accepter?"acceptee":"refusee",req.session.userId]);
+        return reply.send(await espacePool(db,req.session.churchId,true));
+      }catch(e){return dbError(reply,e);}
+    });
 
   // -- Grille de prix des packs : plateforme seule. Aucun prix
   //    semé, la grille naît vide, état a_configurer partout.
