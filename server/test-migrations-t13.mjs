@@ -9,9 +9,9 @@
 //      après lui dans l'ordre global (db/schema.sql puis migrations
 //      triées). C'est le motif exact du bug 028.
 //   2. Statique, sans base : les numéros en double sont exactement
-//      001, 005 et 011, et les numéros manquants exactement 017, 038 et 078
-//      (documentés : 017 réservé à Phoenix, 038 à la phase 3 identité,
-//      078 réservé à PR 238 stockage, lot 5 en 079)
+//      001, 005 et 011, et les numéros manquants exactement 017 et 038
+//      (documentés : 017 réservé à Phoenix, 038 à la phase 3 identité ;
+//      078 stockage PR 238 et 079 lot 5 sont présents)
 //      (voir db/migrations/README.md). Tout nouveau doublon ou trou
 //      fait échouer le test : il faut alors le documenter dans le
 //      README avant de fusionner.
@@ -142,8 +142,8 @@ for (let i = 1; i <= max; i++) {
   if (!parNumero[i]) manquants.push(i);
 }
 check(
-  "numéro manquant exactement 017, 038 et 078 (documentés)",
-  JSON.stringify(manquants) === JSON.stringify([17, 38, 78]),
+  "numéro manquant exactement 017 et 038 (documentés)",
+  JSON.stringify(manquants) === JSON.stringify([17, 38]),
   `trouvés : ${manquants.join(", ") || "aucun"}`,
 );
 

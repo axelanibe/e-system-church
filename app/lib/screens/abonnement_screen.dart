@@ -165,15 +165,14 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         totalSecondaireLibelle: formatMontantDevise(montantCad, 'CAD'),
         monnaie: 'CAD',
         mentionBas: 'Activation immédiate',
-        creerCommande:
-            ({required enregistrerCarte, carteId}) =>
-                api.creerCommandePaypalAbonnement(
-                  dureeAnnees: dureeFigee,
-                  codePromo: codePromoFige,
-                  factureId: factureId,
-                  enregistrerCarte: enregistrerCarte,
-                  carteId: carteId,
-                ),
+        creerCommande: ({required enregistrerCarte, carteId}) =>
+            api.creerCommandePaypalAbonnement(
+              dureeAnnees: dureeFigee,
+              codePromo: codePromoFige,
+              factureId: factureId,
+              enregistrerCarte: enregistrerCarte,
+              carteId: carteId,
+            ),
         capturerCommande: api.capturerCommandePaypalAbonnement,
       );
       if (!mounted || capture == null) return;
@@ -231,78 +230,71 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                 ),
               ),
             Expanded(
-              child:
-                  !_surIos && _segment == 1
-                      ? _FacturesAbonnement(
-                        key: ValueKey(_facturesFuture),
-                        future: _facturesFuture,
-                        onRetry: _refreshFactures,
-                      )
-                      : FutureBuilder<Abonnement>(
-                        future: _future,
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const AppLoading();
-                          }
-                          if (snapshot.hasError || !snapshot.hasData) {
-                            return AppError(
-                              message: 'Impossible de charger l’abonnement.',
-                              onRetry: _refresh,
-                            );
-                          }
-                          final abonnement = snapshot.data!;
-                          final vueAnnexe =
-                              widget.vueAnnexe || abonnement.estAnnexe;
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 560,
-                                ),
-                                child:
-                                    _surIos
-                                        ? _VueIosStatut(abonnement: abonnement)
-                                        : vueAnnexe
-                                        ? _VueAnnexe(
-                                          egliseMereNom:
-                                              abonnement.egliseMereNom,
-                                        )
-                                        : _VueMere(
-                                          abonnement: abonnement,
-                                          dureeAnnees: _dureeAnnees,
-                                          totalAffiche: _totalAffiche,
-                                          promoValidee: _promoValidee,
-                                          promoErreur: _promoErreur,
-                                          codePromo: _codePromo,
-                                          envoiPromo: _envoiPromo,
-                                          onDuree:
-                                              (duree) => setState(() {
-                                                _dureeAnnees = duree;
-                                                _promoValidee = null;
-                                                _promoErreur = null;
-                                              }),
-                                          onAppliquer: _appliquerCodePromo,
-                                          onRetirerPromo:
-                                              () => setState(() {
-                                                _promoValidee = null;
-                                                _promoErreur = null;
-                                                _codePromo.clear();
-                                              }),
-                                          onRenouveler: _renouveler,
-                                          estMere:
-                                              context.read<AppState>().church !=
-                                              null,
-                                          devise: _devise,
-                                          tauxFige: _tauxFige,
-                                          tauxCharge: _tauxCharge,
-                                        ),
-                              ),
-                            ),
+              child: !_surIos && _segment == 1
+                  ? _FacturesAbonnement(
+                      key: ValueKey(_facturesFuture),
+                      future: _facturesFuture,
+                      onRetry: _refreshFactures,
+                    )
+                  : FutureBuilder<Abonnement>(
+                      future: _future,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const AppLoading();
+                        }
+                        if (snapshot.hasError || !snapshot.hasData) {
+                          return AppError(
+                            message: 'Impossible de charger l’abonnement.',
+                            onRetry: _refresh,
                           );
-                        },
-                      ),
+                        }
+                        final abonnement = snapshot.data!;
+                        final vueAnnexe =
+                            widget.vueAnnexe || abonnement.estAnnexe;
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: _surIos
+                                  ? _VueIosStatut(abonnement: abonnement)
+                                  : vueAnnexe
+                                  ? _VueAnnexe(
+                                      egliseMereNom: abonnement.egliseMereNom,
+                                    )
+                                  : _VueMere(
+                                      abonnement: abonnement,
+                                      dureeAnnees: _dureeAnnees,
+                                      totalAffiche: _totalAffiche,
+                                      promoValidee: _promoValidee,
+                                      promoErreur: _promoErreur,
+                                      codePromo: _codePromo,
+                                      envoiPromo: _envoiPromo,
+                                      onDuree: (duree) => setState(() {
+                                        _dureeAnnees = duree;
+                                        _promoValidee = null;
+                                        _promoErreur = null;
+                                      }),
+                                      onAppliquer: _appliquerCodePromo,
+                                      onRetirerPromo: () => setState(() {
+                                        _promoValidee = null;
+                                        _promoErreur = null;
+                                        _codePromo.clear();
+                                      }),
+                                      onRenouveler: _renouveler,
+                                      estMere:
+                                          context.read<AppState>().church !=
+                                          null,
+                                      devise: _devise,
+                                      tauxFige: _tauxFige,
+                                      tauxCharge: _tauxCharge,
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -407,26 +399,25 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
         final requete = normaliserSansAccentsMaquette(_requete.trim());
         final affichees =
             toutes.where((f) {
-                if (_filtre == 'payees' && !estPayee(f)) return false;
-                if (_filtre == 'en_attente' && estPayee(f)) return false;
-                if (requete.isEmpty) return true;
-                final infos = _infosFacture(f, paysIso);
-                return normaliserSansAccentsMaquette(
-                  '${f['numero'] ?? ''} ${infos.montant} ${infos.statut} ${infos.detail}',
-                ).contains(requete);
-              }).toList()
-              ..sort((a, b) {
-                final da = DateTime.tryParse(
-                  '${a['created_at'] ?? a['date'] ?? ''}',
-                );
-                final db = DateTime.tryParse(
-                  '${b['created_at'] ?? b['date'] ?? ''}',
-                );
-                if (da != null && db != null) return db.compareTo(da);
-                if (da != null) return -1;
-                if (db != null) return 1;
-                return '${b['numero'] ?? ''}'.compareTo('${a['numero'] ?? ''}');
-              });
+              if (_filtre == 'payees' && !estPayee(f)) return false;
+              if (_filtre == 'en_attente' && estPayee(f)) return false;
+              if (requete.isEmpty) return true;
+              final infos = _infosFacture(f, paysIso);
+              return normaliserSansAccentsMaquette(
+                '${f['numero'] ?? ''} ${infos.montant} ${infos.statut} ${infos.detail}',
+              ).contains(requete);
+            }).toList()..sort((a, b) {
+              final da = DateTime.tryParse(
+                '${a['created_at'] ?? a['date'] ?? ''}',
+              );
+              final db = DateTime.tryParse(
+                '${b['created_at'] ?? b['date'] ?? ''}',
+              );
+              if (da != null && db != null) return db.compareTo(da);
+              if (da != null) return -1;
+              if (db != null) return 1;
+              return '${b['numero'] ?? ''}'.compareTo('${a['numero'] ?? ''}');
+            });
         return ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
           children: [
@@ -486,18 +477,17 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
   String? paysIso,
 ) {
   final prix = PrixAbonnementMaquette.depuisFacture(f, paysIsoRepli: paysIso);
-  final totalFige =
-      ((f['montant_devise'] ?? f['total_devise']) as num?)?.toDouble();
-  final cad =
-      ((f['montant_recu_cad'] ?? f['montant_cad_paypal']) as num?)?.toDouble();
+  final totalFige = ((f['montant_devise'] ?? f['total_devise']) as num?)
+      ?.toDouble();
+  final cad = ((f['montant_recu_cad'] ?? f['montant_cad_paypal']) as num?)
+      ?.toDouble();
   final deviseCode =
       (f['devise'] as String?) ??
       (f['devise_pays'] as String?) ??
       prix?.devise.code;
-  final montant =
-      totalFige != null && deviseCode != null
-          ? formatMontantDeviseMaquette(totalFige, deviseCode)
-          : formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt());
+  final montant = totalFige != null && deviseCode != null
+      ? formatMontantDeviseMaquette(totalFige, deviseCode)
+      : formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt());
   final statutBrut = '${f['statut'] ?? ''}';
   final statut = switch (statutBrut) {
     'payee' || 'payée' || 'paid' => 'Payée',
@@ -559,12 +549,9 @@ Widget _ligneFacture(
         ),
       ],
     ),
-    onTap:
-        () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => _FactureDetailScreen(facture: f),
-          ),
-        ),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => _FactureDetailScreen(facture: f)),
+    ),
   );
 }
 
@@ -608,15 +595,14 @@ class _FactureDetailScreen extends StatelessWidget {
         title: const Text('Facture'),
         actions: [
           BoutonImprimer(
-            onPressed:
-                () => SharePlus.instance.share(
-                  ShareParams(
-                    text:
-                        'Facture ${facture['numero'] ?? ''}\n'
-                        '${infos.montant}\n${infos.statut}\n${infos.detail}',
-                    subject: 'Facture ${facture['numero'] ?? ''}',
-                  ),
-                ),
+            onPressed: () => SharePlus.instance.share(
+              ShareParams(
+                text:
+                    'Facture ${facture['numero'] ?? ''}\n'
+                    '${infos.montant}\n${infos.statut}\n${infos.detail}',
+                subject: 'Facture ${facture['numero'] ?? ''}',
+              ),
+            ),
           ),
         ],
       ),
@@ -925,17 +911,15 @@ class _AnneauPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final piste =
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.24)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7;
-    final prog =
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
-          ..strokeCap = StrokeCap.round;
+    final piste = Paint()
+      ..color = Colors.white.withValues(alpha: 0.24)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7;
+    final prog = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect.deflate(4), 0, math.pi * 2, false, piste);
     canvas.drawArc(
       rect.deflate(4),
@@ -1063,29 +1047,28 @@ class _VueMere extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder:
-          (ctx) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Avantages · 9',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.texte,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _avantages(),
-                ],
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Avantages · 9',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texte,
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              _avantages(),
+            ],
           ),
+        ),
+      ),
     );
   }
 
@@ -1100,18 +1083,16 @@ class _VueMere extends StatelessWidget {
       children: [
         _HeroAbonnement(
           pastilles: [abonnement.statutLibelle, if (essai) 'Sans carte'],
-          titre:
-              essai
-                  ? '${abonnement.essaiJours} jours gratuits'
-                  : abonnement.statut == 'annule'
-                  ? 'Annulé'
-                  : 'Plan annuel',
+          titre: essai
+              ? '${abonnement.essaiJours} jours gratuits'
+              : abonnement.statut == 'annule'
+              ? 'Annulé'
+              : 'Plan annuel',
           jours: abonnement.joursRestants,
           totalJours: essai ? abonnement.essaiJours : 365,
-          pied:
-              abonnement.dateExpiration == null
-                  ? 'Échéance, À compléter'
-                  : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+          pied: abonnement.dateExpiration == null
+              ? 'Échéance, À compléter'
+              : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
         ),
         ListeMaquette(
           bas: 8,
@@ -1128,7 +1109,7 @@ class _VueMere extends StatelessWidget {
         DeviseVerrouilleeLigneMaquette(paysIso: state.church?.paysIso),
         const TitreSectionMaquette(titre: 'Offres', haut: 14),
         for (final duree in [1, 3, 10]) _offre(duree),
-        if (estMere) const _PacksEspaceSection(),
+        const _PacksEspaceSection(),
         const SizedBox(height: 4),
         if (promoValidee != null)
           Container(
@@ -1392,16 +1373,15 @@ class _VueMere extends StatelessWidget {
                       width: 2,
                     ),
                   ),
-                  child:
-                      selectionnee
-                          ? const Center(
-                            child: IconeLucide(
-                              nom: 'check',
-                              taille: 14,
-                              couleur: PaletteEsc.blanc,
-                            ),
-                          )
-                          : null,
+                  child: selectionnee
+                      ? const Center(
+                          child: IconeLucide(
+                            nom: 'check',
+                            taille: 14,
+                            couleur: PaletteEsc.blanc,
+                          ),
+                        )
+                      : null,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1426,10 +1406,9 @@ class _VueMere extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                duree == 10
-                                    ? PaletteEsc.blanc
-                                    : PaletteEsc.bleuPale,
+                            color: duree == 10
+                                ? PaletteEsc.blanc
+                                : PaletteEsc.bleuPale,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: FittedBox(
@@ -1511,13 +1490,13 @@ class _VueIosStatut extends StatelessWidget {
         _HeroAbonnement(
           pastilles: [abonnement.statutLibelle],
           titre: abonnement.statutLibelle,
-          sousTitre:
-              abonnement.dateExpiration == null
-                  ? 'Échéance, À compléter'
-                  : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+          sousTitre: abonnement.dateExpiration == null
+              ? 'Échéance, À compléter'
+              : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
           jours: abonnement.joursRestants,
-          totalJours:
-              abonnement.statut == 'essai' ? abonnement.essaiJours : 365,
+          totalJours: abonnement.statut == 'essai'
+              ? abonnement.essaiJours
+              : 365,
         ),
         const SizedBox(height: 12),
         _AnnulationSupportSection(abonnement: abonnement),
@@ -1563,14 +1542,13 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
         totalSecondaireLibelle: formatMontantDevise(montantCad, 'CAD'),
         monnaie: 'CAD',
         mentionBas: 'Activation immédiate',
-        creerCommande:
-            ({required enregistrerCarte, carteId}) =>
-                api.creerCommandePaypalPack(
-                  tailleGo: pack.tailleGo,
-                  packId: packId,
-                  enregistrerCarte: enregistrerCarte,
-                  carteId: carteId,
-                ),
+        creerCommande: ({required enregistrerCarte, carteId}) =>
+            api.creerCommandePaypalPack(
+              tailleGo: pack.tailleGo,
+              packId: packId,
+              enregistrerCarte: enregistrerCarte,
+              carteId: carteId,
+            ),
         capturerCommande: api.capturerCommandePaypalPack,
       );
       if (!mounted || capture == null) return;
@@ -1590,6 +1568,143 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
       }
     } finally {
       if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  void _recharger() {
+    setState(
+      () => _future = context.read<AppState>().api.getEnseignementsAudio(),
+    );
+  }
+
+  Future<void> _repartir(QuotaAudio quota, EglisePoolDetail detail) async {
+    const goOctets = 1024 * 1024 * 1024;
+    final autresLimites = quota.detailEglises
+        .where((e) => e.churchId != detail.churchId)
+        .fold<int>(0, (a, e) => a + (e.limiteOctets ?? 0));
+    final maxGo = math.max(0.5, (quota.quotaOctets - autresLimites) / goOctets);
+    var limiteGo = ((detail.limiteOctets ?? detail.utiliseOctets) / goOctets)
+        .clamp(0.5, maxGo)
+        .toDouble();
+    var reserveGo = (detail.reserveOctets / goOctets)
+        .clamp(0, limiteGo)
+        .toDouble();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(detail.nom),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Limite ${limiteGo.toStringAsFixed(1).replaceAll('.', ',')} Go',
+              ),
+              Slider(
+                value: limiteGo,
+                min: 0.5,
+                max: maxGo,
+                divisions: math.max(1, (maxGo * 2).round() - 1),
+                onChanged: (v) => setLocal(() {
+                  limiteGo = v;
+                  reserveGo = math.min(reserveGo, v);
+                }),
+              ),
+              Text(
+                'Réserve ${reserveGo.toStringAsFixed(1).replaceAll('.', ',')} Go',
+              ),
+              Slider(
+                value: reserveGo,
+                min: 0,
+                max: limiteGo,
+                divisions: math.max(1, (limiteGo * 2).round()),
+                onChanged: (v) => setLocal(() => reserveGo = v),
+              ),
+              Text(
+                'Somme limites ${((autresLimites + limiteGo * goOctets) / goOctets).toStringAsFixed(1).replaceAll('.', ',')} / ${(quota.quotaOctets / goOctets).toStringAsFixed(1).replaceAll('.', ',')} Go',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.poserLimiteAnnexeAudio(
+        detail.churchId,
+        (limiteGo * goOctets).round(),
+        reserveOctets: (reserveGo * goOctets).round(),
+      );
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _demander() async {
+    var go = 1.0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Demander espace'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${go.toStringAsFixed(1).replaceAll('.', ',')} Go'),
+              Slider(
+                value: go,
+                min: 0.5,
+                max: 10,
+                divisions: 19,
+                onChanged: (v) => setLocal(() => go = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Envoyer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.demanderEspaceAudio(
+        (go * 1024 * 1024 * 1024).round(),
+      );
+      if (mounted) showSuccess(context, 'Demande envoyée.');
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _repondre(DemandeEspace d, bool accepter) async {
+    try {
+      await context.read<AppState>().api.repondreDemandeEspaceAudio(
+        d.id,
+        accepter,
+      );
+      _recharger();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
     }
   }
 
@@ -1668,7 +1783,7 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                           ),
                         ),
                         Text(
-                          go(detail.utiliseOctets),
+                          '${go(detail.utiliseOctets)}${detail.limiteOctets == null ? '' : ' / ${go(detail.limiteOctets!)}'}${detail.reserveOctets > 0 ? ' · réserve ${go(detail.reserveOctets)}' : ''}',
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 13,
@@ -1679,103 +1794,171 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                       ],
                     ),
                   ],
-                ],
-              ),
-            ),
-            const TitreSectionMaquette(titre: 'Packs d’espace', haut: 14),
-            for (final pack in quota.packsActifs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Pack ${pack.tailleGo} Go actif',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteEsc.bleuFonce,
-                  ),
-                ),
-              ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final pack in quota.cataloguePacks)
-                    Container(
-                      width: 164,
-                      margin: const EdgeInsets.only(right: 10),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: PaletteEsc.blanc,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: PaletteEsc.ligne),
+                  if (quota.alerte80 || quota.alerteLimite80)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 10),
+                      child: Text(
+                        'Espace presque plein, 80 % atteint.',
+                        style: TextStyle(
+                          color: PaletteEsc.rouge,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Pack ${pack.tailleGo} Go',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: PaletteEsc.texte,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Espace partagé',
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13.5,
-                              color: PaletteEsc.texteSecondaire,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            pack.prixConfigure
-                                ? pack.prixLisible
-                                : 'À configurer',
-                            maxLines: 2,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              height: 1.2,
-                              color: PaletteEsc.bleuFonce,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            key: Key('choisir-pack-${pack.tailleGo}'),
-                            onPressed:
-                                _enCours || !pack.prixConfigure
-                                    ? null
-                                    : () => _commander(pack),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: PaletteEsc.bleu,
-                              minimumSize: const Size(44, 44),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Text(
-                              'Choisir',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
+                    ),
+                  for (final pack in quota.packsActifs.where(
+                    (p) => p.alerteExpiration,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Pack ${pack.tailleGo} Go expire ${pack.dateExpiration}.',
+                        style: const TextStyle(
+                          color: PaletteEsc.rouge,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
+                    ),
+                  if (quota.estMere)
+                    for (final detail in quota.detailEglises.where(
+                      (e) => !e.estMere,
+                    ))
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => _repartir(quota, detail),
+                          child: Text('Répartir ${detail.nom}'),
+                        ),
+                      ),
+                  if (!quota.estMere)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _demander,
+                        child: const Text('Demander espace'),
+                      ),
+                    ),
+                  for (final demande in quota.demandesEspace.where(
+                    (d) => d.statut == 'en_attente',
+                  ))
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${demande.nom} · ${go(demande.demandeOctets)}',
+                          ),
+                        ),
+                        if (quota.estMere) ...[
+                          TextButton(
+                            onPressed: () => _repondre(demande, false),
+                            child: const Text('Refuser'),
+                          ),
+                          TextButton(
+                            onPressed: () => _repondre(demande, true),
+                            child: const Text('Accepter'),
+                          ),
+                        ] else
+                          const Text('En attente'),
+                      ],
                     ),
                 ],
               ),
             ),
+            if (quota.estMere)
+              const TitreSectionMaquette(titre: 'Packs d’espace', haut: 14),
+            if (quota.estMere)
+              for (final pack in quota.packsActifs)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Pack ${pack.tailleGo} Go actif',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.bleuFonce,
+                    ),
+                  ),
+                ),
+            if (quota.estMere)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final pack in quota.cataloguePacks)
+                      Container(
+                        width: 164,
+                        margin: const EdgeInsets.only(right: 10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: PaletteEsc.blanc,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: PaletteEsc.ligne),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Pack ${pack.tailleGo} Go',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: PaletteEsc.texte,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Espace partagé',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13.5,
+                                color: PaletteEsc.texteSecondaire,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              pack.prixConfigure
+                                  ? pack.prixLisible
+                                  : 'À configurer',
+                              maxLines: 2,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                                color: PaletteEsc.bleuFonce,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              key: Key('choisir-pack-${pack.tailleGo}'),
+                              onPressed: _enCours || !pack.prixConfigure
+                                  ? null
+                                  : () => _commander(pack),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: PaletteEsc.bleu,
+                                minimumSize: const Size(44, 44),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text(
+                                'Choisir',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ],
         );
       },
@@ -1797,35 +1980,33 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
   bool _enCours = false;
   String? _resultat;
 
-  String get _finAcces =>
-      widget.abonnement.dateExpiration == null
-          ? 'date à compléter'
-          : formatDate(widget.abonnement.dateExpiration);
+  String get _finAcces => widget.abonnement.dateExpiration == null
+      ? 'date à compléter'
+      : formatDate(widget.abonnement.dateExpiration);
 
   Future<void> _annuler() async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Annuler l’abonnement ?'),
-            content: Text(
-              'Accès gardé jusqu’au $_finAcces. '
-              'Annexes couvertes jusqu’à la fin. '
-              'Ensuite 30 jours de grâce. '
-              'Après la grâce, lecture seule. '
-              'Vos données sont gardées, rien n’est effacé.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Garder mon abonnement'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Confirmer l’annulation'),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Annuler l’abonnement ?'),
+        content: Text(
+          'Accès gardé jusqu’au $_finAcces. '
+          'Annexes couvertes jusqu’à la fin. '
+          'Ensuite 30 jours de grâce. '
+          'Après la grâce, lecture seule. '
+          'Vos données sont gardées, rien n’est effacé.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Garder mon abonnement'),
           ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Confirmer l’annulation'),
+          ),
+        ],
+      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _enCours = true);
@@ -1856,12 +2037,11 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
             LigneMaquette(
               icone: 'message-circle',
               titre: 'Nous joindre',
-              onTap:
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const _SupportAbonnementScreen(),
-                    ),
-                  ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const _SupportAbonnementScreen(),
+                ),
+              ),
             ),
             LigneMaquette(
               icone: 'log-out',
@@ -1905,8 +2085,10 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
   @override
   void initState() {
     super.initState();
-    _demandesFuture =
-        context.read<AppState>().api.getDemandesSupportAbonnement();
+    _demandesFuture = context
+        .read<AppState>()
+        .api
+        .getDemandesSupportAbonnement();
   }
 
   @override
@@ -1916,9 +2098,10 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
   }
 
   void _recharger() => setState(
-    () =>
-        _demandesFuture =
-            context.read<AppState>().api.getDemandesSupportAbonnement(),
+    () => _demandesFuture = context
+        .read<AppState>()
+        .api
+        .getDemandesSupportAbonnement(),
   );
 
   Future<void> _envoyer() async {
@@ -1972,10 +2155,9 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
                           labelStyle: TextStyle(
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w700,
-                            color:
-                                _sujet == s
-                                    ? PaletteEsc.blanc
-                                    : PaletteEsc.texte,
+                            color: _sujet == s
+                                ? PaletteEsc.blanc
+                                : PaletteEsc.texte,
                           ),
                           backgroundColor: PaletteEsc.blanc,
                           side: const BorderSide(color: PaletteEsc.ligne),
@@ -2066,10 +2248,9 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
                                   sousTitre:
                                       '${demandes[i]['message'] ?? ''}'
                                       '${'${demandes[i]['reponse'] ?? ''}'.trim().isEmpty ? '' : '\nPlateforme, ${demandes[i]['reponse']}'}',
-                                  valeur:
-                                      demandes[i]['statut'] == 'repondue'
-                                          ? 'Répondu'
-                                          : 'Ouverte',
+                                  valeur: demandes[i]['statut'] == 'repondue'
+                                      ? 'Répondu'
+                                      : 'Ouverte',
                                   separateur: i < demandes.length - 1,
                                 ),
                             ],
@@ -2101,21 +2282,20 @@ class _VueAnnexe extends StatelessWidget {
         _HeroAbonnement(
           pastilles: const ['Couverte', 'Église mère'],
           titre: 'Annexe couverte',
-          sousTitre:
-              egliseMereNom == null
-                  ? 'Annexes incluses'
-                  : 'Couverte par $egliseMereNom',
+          sousTitre: egliseMereNom == null
+              ? 'Annexes incluses'
+              : 'Couverte par $egliseMereNom',
         ),
+        const _PacksEspaceSection(),
         _avantages(),
         if (!surIosNatif) ...[
           const SizedBox(height: 14),
           FilledButton(
-            onPressed:
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const OffrirAbonnementScreen(),
-                  ),
-                ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const OffrirAbonnementScreen(),
+              ),
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: PaletteEsc.bleu,
               foregroundColor: PaletteEsc.blanc,

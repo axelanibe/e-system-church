@@ -69,6 +69,37 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
         '${deux(d.hour)}:${deux(d.minute)}';
   }
 
+  String _dateLisible(String brut) {
+    final d = DateTime.tryParse(brut);
+    return d == null ? brut : _date(d);
+  }
+
+  String _valeurLisible(String v) {
+    if (RegExp(r'^[0-9a-f]{12,}$').hasMatch(v)) {
+      return 'Protégée et vérifiée';
+    }
+    return switch (v) {
+      'present' => 'Présent',
+      'absent' => 'Absent',
+      'excuse' => 'Excusé',
+      'especes' => 'Espèces',
+      _ => v,
+    };
+  }
+
+  String _texteLisible(String v) => v
+      .replaceAll('especes', 'espèces')
+      .replaceAll('present', 'présent')
+      .replaceAll('excuse', 'excusé');
+
+  String _avantApres(BureauHistorique h) {
+    final avant = _valeurLisible(h.avant);
+    final apres = _valeurLisible(h.apres);
+    if (avant.isEmpty) return apres;
+    if (apres.isEmpty) return avant;
+    return '$avant → $apres';
+  }
+
   Widget _chiffre(String valeur, String libelle, Color couleur) => Expanded(
     child: Container(
       height: 76,
@@ -128,17 +159,19 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                 ),
                 Text(
                   '${_date(a.creeeLe)} · ${a.auteur} · '
-                  '${a.tentatives} tentative(s)',
+                  '${conflit ? 'Conflit à résoudre' : 'En attente d\'envoi'}',
                   style: const TextStyle(
                     fontSize: 12,
                     color: BureauCouleurs.attenue,
                   ),
                 ),
-                if (a.avant.isNotEmpty) Text('Avant : ${a.avant}', maxLines: 2),
-                if (a.apres.isNotEmpty) Text('Local : ${a.apres}', maxLines: 2),
+                if (a.avant.isNotEmpty)
+                  Text('Avant : ${_texteLisible(a.avant)}', maxLines: 2),
+                if (a.apres.isNotEmpty)
+                  Text('Local : ${_texteLisible(a.apres)}', maxLines: 2),
                 if (a.serveur.isNotEmpty)
                   Text(
-                    'Serveur : ${a.serveur}',
+                    'Serveur : ${_texteLisible(a.serveur)}',
                     maxLines: 2,
                     style: const TextStyle(color: BureauCouleurs.rouge),
                   ),
@@ -199,6 +232,21 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
     final sauvegarde = _etat.sauvegardes.firstOrNull;
+    // Panneaux resserrés sur le contenu, aucun grand vide bas.
+    final hauteurFile =
+        _charge || _etat.actions.isEmpty
+            ? 150.0
+            : (47.0 +
+                    _etat.actions.fold<double>(
+                      0,
+                      (t, a) =>
+                          t + (a.etat == BureauEtatAction.conflit ? 136 : 82),
+                    ))
+                .clamp(150.0, 470.0);
+    final hauteurHistorique =
+        _etat.historique.isEmpty
+            ? 130.0
+            : (47.0 + _etat.historique.length * 66.0).clamp(130.0, 330.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -232,26 +280,29 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
           ],
         ),
         const SizedBox(height: 12),
-        Expanded(
+        Flexible(
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 flex: 3,
-                child: widget.panneau(
-                  'File et conflits',
-                  enfant:
-                      _charge
-                          ? const Center(child: CircularProgressIndicator())
-                          : _etat.actions.isEmpty
-                          ? const Center(
-                            child: Text('Aucune action en attente.'),
-                          )
-                          : ListView(
-                            children: [
-                              for (final a in _etat.actions) _ligneAction(a),
-                            ],
-                          ),
+                child: SizedBox(
+                  height: hauteurFile,
+                  child: widget.panneau(
+                    'File et conflits',
+                    enfant:
+                        _charge
+                            ? const Center(child: CircularProgressIndicator())
+                            : _etat.actions.isEmpty
+                            ? const Center(
+                              child: Text('Aucune action en attente.'),
+                            )
+                            : ListView(
+                              children: [
+                                for (final a in _etat.actions) _ligneAction(a),
+                              ],
+                            ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -261,7 +312,7 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      height: 214,
+                      height: 206,
                       child: widget.panneau(
                         'Sauvegarde locale',
                         enfant: Padding(
@@ -273,8 +324,8 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                                 sauvegarde == null
                                     ? 'Aucune sauvegarde valide.'
                                     : '${sauvegarde.automatique ? 'Automatique' : 'Manuelle'} · '
-                                        '${sauvegarde.tailleOctets} octets · '
-                                        '${sauvegarde.empreinte}',
+                                        '${_date(sauvegarde.date)} · '
+                                        'Protégée et vérifiée',
                               ),
                               const SizedBox(height: 10),
                               FilledButton.icon(
@@ -322,7 +373,8 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Expanded(
+                    SizedBox(
+                      height: hauteurHistorique,
                       child: widget.panneau(
                         'Historique',
                         enfant:
@@ -343,15 +395,13 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                                       ),
                                       subtitle: Text(
                                         '${h.cible} · ${h.auteur}\n'
-                                        '${h.avant} → ${h.apres}'
+                                        '${_avantApres(h)}'
                                         '${h.motif.isEmpty ? '' : ' · ${h.motif}'}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       trailing: Text(
-                                        h.date.length > 16
-                                            ? h.date.substring(0, 16)
-                                            : h.date,
+                                        _dateLisible(h.date),
                                         style: const TextStyle(fontSize: 11),
                                       ),
                                     );

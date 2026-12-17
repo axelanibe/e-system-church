@@ -6805,7 +6805,8 @@ class FauxApiService implements ApiService {
       baseOctets: base,
       packsOctets: packs,
       alerte80: quota > 0 && utilise / quota >= 0.8,
-      estMere: true,
+      estMere: estMerePoolTest,
+      demandesEspace: demandesEspaceTest,
       pays: 'CI',
       devise: 'FCFA',
       utiliseEgliseOctets: utilise,
@@ -6830,11 +6831,14 @@ class FauxApiService implements ApiService {
     );
   }
 
+  bool estMerePoolTest = true;
+  List<DemandeEspace> demandesEspaceTest = [];
   @override
   Future<QuotaAudio> poserLimiteAnnexeAudio(
     String churchId,
-    int? limiteOctets,
-  ) async {
+    int? limiteOctets, {
+    int reserveOctets = 0,
+  }) async {
     await _latence();
     _requireAuth();
     detailPoolTest = [
@@ -6846,9 +6850,43 @@ class FauxApiService implements ApiService {
             estMere: e.estMere,
             utiliseOctets: e.utiliseOctets,
             limiteOctets: limiteOctets,
+            reserveOctets: reserveOctets,
+            restantOctets: limiteOctets == null
+                ? null
+                : (limiteOctets - e.utiliseOctets).clamp(0, limiteOctets),
           )
         else
           e,
+    ];
+    return _espacePoolTest();
+  }
+
+  @override
+  Future<void> demanderEspaceAudio(int demandeOctets) async {
+    demandesEspaceTest = [
+      DemandeEspace(
+        id: 'demande-test',
+        churchId: 'tutelle',
+        nom: 'Tutelle',
+        demandeOctets: demandeOctets,
+      ),
+    ];
+  }
+
+  @override
+  Future<QuotaAudio> repondreDemandeEspaceAudio(
+    String id,
+    bool accepter,
+  ) async {
+    demandesEspaceTest = [
+      for (final d in demandesEspaceTest)
+        DemandeEspace(
+          id: d.id,
+          churchId: d.churchId,
+          nom: d.nom,
+          demandeOctets: d.demandeOctets,
+          statut: accepter ? 'acceptee' : 'refusee',
+        ),
     ];
     return _espacePoolTest();
   }

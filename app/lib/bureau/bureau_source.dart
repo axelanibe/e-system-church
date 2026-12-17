@@ -1579,7 +1579,7 @@ class BureauSourceApi
       etat,
       automatique ? 'Sauvegarde automatique' : 'Sauvegarde locale',
       etat.church?.nomAffiche ?? '',
-      apres: base.info.empreinte,
+      apres: 'Protégée et vérifiée',
     );
     return base.info;
   }
@@ -1613,7 +1613,7 @@ class BureauSourceApi
       etat,
       'Restauration locale',
       etat.church?.nomAffiche ?? '',
-      apres: base.info.empreinte,
+      apres: 'Protégée et vérifiée',
     );
   }
 }

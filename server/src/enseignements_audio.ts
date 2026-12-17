@@ -260,10 +260,12 @@ export function tientDansPoolEtLimite(options: {
   utiliseEgliseOctets: number;
   limiteEgliseOctets: number | null;
   tailleFichierOctets: number;
+  reserveInutiliseeAutresOctets?: number;
 }): boolean {
   if (
     options.utilisePoolOctets + options.tailleFichierOctets >
-    options.quotaPoolOctets
+    options.quotaPoolOctets -
+      Math.max(0, options.reserveInutiliseeAutresOctets ?? 0)
   ) {
     return false;
   }
@@ -314,4 +316,20 @@ export function changementPackExigeNouveauPaiement(
   statut: string,
 ): boolean {
   return statut === "actif" || statut === "en_attente_paiement";
+}
+
+export function repartitionValide(options:{
+ quotaOctets:number;
+ limitesOctets:(number|null)[];
+ reservesOctets:number[];
+}):boolean{
+ const limites=options.limitesOctets.filter((v):v is number=>v!==null);
+ return limites.reduce((a,b)=>a+b,0)<=options.quotaOctets &&
+  options.reservesOctets.reduce((a,b)=>a+Math.max(0,b),0)<=options.quotaOctets;
+}
+export function alerteExpirationPack(dateExpiration:string|null, aujourdHui=new Date()):boolean{
+ if(!dateExpiration)return false;
+ const fin=new Date(`${dateExpiration}T23:59:59Z`).getTime();
+ const jours=(fin-aujourdHui.getTime())/86400000;
+ return jours>=0&&jours<=30;
 }

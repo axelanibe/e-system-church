@@ -101,10 +101,9 @@ class PackCatalogue {
   String get prixLisible {
     if (!prixConfigure) return 'Prix à configurer par la plateforme';
     final montant = prixMontant!;
-    final texte =
-        montant == montant.roundToDouble()
-            ? montant.toInt().toString()
-            : montant.toStringAsFixed(2).replaceAll('.', ',');
+    final texte = montant == montant.roundToDouble()
+        ? montant.toInt().toString()
+        : montant.toStringAsFixed(2).replaceAll('.', ',');
     return '$texte ${prixDevise ?? ''}'.trim();
   }
 }
@@ -118,6 +117,7 @@ class PackActif {
   final num? totalFigeMontant;
   final String? totalFigeDevise;
   final num? tauxChange;
+  final bool alerteExpiration;
 
   const PackActif({
     required this.id,
@@ -126,6 +126,7 @@ class PackActif {
     this.totalFigeMontant,
     this.totalFigeDevise,
     this.tauxChange,
+    this.alerteExpiration = false,
   });
 
   factory PackActif.fromJson(Map<String, dynamic> json) => PackActif(
@@ -135,15 +136,15 @@ class PackActif {
     totalFigeMontant: json['total_fige_montant'] as num?,
     totalFigeDevise: json['total_fige_devise'] as String?,
     tauxChange: json['taux_change'] as num?,
+    alerteExpiration: json['alerte_expiration'] as bool? ?? false,
   );
 
   String get totalFigeLisible {
     if (totalFigeMontant == null) return '';
     final montant = totalFigeMontant!;
-    final texte =
-        montant == montant.roundToDouble()
-            ? montant.toInt().toString()
-            : montant.toStringAsFixed(2).replaceAll('.', ',');
+    final texte = montant == montant.roundToDouble()
+        ? montant.toInt().toString()
+        : montant.toStringAsFixed(2).replaceAll('.', ',');
     return 'Total figé $texte ${totalFigeDevise ?? ''}'.trim();
   }
 }
@@ -181,6 +182,8 @@ class EglisePoolDetail {
   final bool estMere;
   final int utiliseOctets;
   final int? limiteOctets;
+  final int reserveOctets;
+  final int? restantOctets;
 
   const EglisePoolDetail({
     required this.churchId,
@@ -188,6 +191,8 @@ class EglisePoolDetail {
     this.estMere = false,
     this.utiliseOctets = 0,
     this.limiteOctets,
+    this.reserveOctets = 0,
+    this.restantOctets,
   });
 
   factory EglisePoolDetail.fromJson(Map<String, dynamic> json) =>
@@ -197,7 +202,31 @@ class EglisePoolDetail {
         estMere: json['est_mere'] as bool? ?? false,
         utiliseOctets: (json['utilise_octets'] as num?)?.toInt() ?? 0,
         limiteOctets: (json['limite_octets'] as num?)?.toInt(),
+        reserveOctets: (json['reserve_octets'] as num?)?.toInt() ?? 0,
+        restantOctets: (json['restant_octets'] as num?)?.toInt(),
       );
+}
+
+class DemandeEspace {
+  final String id;
+  final String churchId;
+  final String nom;
+  final int demandeOctets;
+  final String statut;
+  const DemandeEspace({
+    required this.id,
+    required this.churchId,
+    this.nom = '',
+    required this.demandeOctets,
+    this.statut = 'en_attente',
+  });
+  factory DemandeEspace.fromJson(Map<String, dynamic> json) => DemandeEspace(
+    id: json['id'] as String,
+    churchId: json['church_id'] as String,
+    nom: json['nom'] as String? ?? '',
+    demandeOctets: (json['demande_octets'] as num).toInt(),
+    statut: json['statut'] as String? ?? 'en_attente',
+  );
 }
 
 /// Espace enseignements du pool, base 2 Go mère et annexes,
@@ -219,6 +248,9 @@ class QuotaAudio {
   final List<PackEnAttente> packsEnAttente;
   final List<PackCatalogue> cataloguePacks;
   final List<EglisePoolDetail> detailEglises;
+  final int reserveEgliseOctets;
+  final bool alerteLimite80;
+  final List<DemandeEspace> demandesEspace;
 
   const QuotaAudio({
     this.utiliseOctets = 0,
@@ -236,6 +268,9 @@ class QuotaAudio {
     this.packsEnAttente = const [],
     this.cataloguePacks = const [],
     this.detailEglises = const [],
+    this.reserveEgliseOctets = 0,
+    this.alerteLimite80 = false,
+    this.demandesEspace = const [],
   });
 
   factory QuotaAudio.fromJson(Map<String, dynamic>? json) {
@@ -253,34 +288,32 @@ class QuotaAudio {
       devise: json['devise'] as String?,
       utiliseEgliseOctets: entier('utilise_eglise_octets'),
       limiteEgliseOctets: (json['limite_eglise_octets'] as num?)?.toInt(),
-      packsActifs:
-          ((json['packs_actifs'] as List?) ?? const [])
-              .map(
-                (e) => PackActif.fromJson(Map<String, dynamic>.from(e as Map)),
-              )
-              .toList(),
-      packsEnAttente:
-          ((json['packs_en_attente'] as List?) ?? const [])
-              .map(
-                (e) =>
-                    PackEnAttente.fromJson(Map<String, dynamic>.from(e as Map)),
-              )
-              .toList(),
-      cataloguePacks:
-          ((json['catalogue_packs'] as List?) ?? const [])
-              .map(
-                (e) =>
-                    PackCatalogue.fromJson(Map<String, dynamic>.from(e as Map)),
-              )
-              .toList(),
-      detailEglises:
-          ((json['detail_eglises'] as List?) ?? const [])
-              .map(
-                (e) => EglisePoolDetail.fromJson(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList(),
+      reserveEgliseOctets: entier('reserve_eglise_octets'),
+      alerteLimite80: json['alerte_limite_80'] as bool? ?? false,
+      demandesEspace: ((json['demandes_espace'] as List?) ?? const [])
+          .map(
+            (e) => DemandeEspace.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      packsActifs: ((json['packs_actifs'] as List?) ?? const [])
+          .map((e) => PackActif.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      packsEnAttente: ((json['packs_en_attente'] as List?) ?? const [])
+          .map(
+            (e) => PackEnAttente.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      cataloguePacks: ((json['catalogue_packs'] as List?) ?? const [])
+          .map(
+            (e) => PackCatalogue.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      detailEglises: ((json['detail_eglises'] as List?) ?? const [])
+          .map(
+            (e) =>
+                EglisePoolDetail.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
     );
   }
 
@@ -308,14 +341,13 @@ class EnseignementsAudioPage {
 
   factory EnseignementsAudioPage.fromJson(Map<String, dynamic> json) =>
       EnseignementsAudioPage(
-        items:
-            ((json['items'] as List?) ?? const [])
-                .map(
-                  (e) => EnseignementAudio.fromJson(
-                    Map<String, dynamic>.from(e as Map),
-                  ),
-                )
-                .toList(),
+        items: ((json['items'] as List?) ?? const [])
+            .map(
+              (e) => EnseignementAudio.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
         quota: QuotaAudio.fromJson(
           json['quota'] == null
               ? null
