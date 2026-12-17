@@ -69,9 +69,9 @@ async function main() {
   await direct.connect();
 
   const migration = await direct.query(
-    `SELECT 1 FROM schema_migrations WHERE name = '078_notifications_activites'`,
+    `SELECT 1 FROM schema_migrations WHERE name = '080_notifications_activites'`,
   );
-  verifier('migration 078 enregistrée', migration.rowCount === 1);
+  verifier('migration 080 enregistrée', migration.rowCount === 1);
 
   const eglise = async (code, nom, parent) => (
     await direct.query(
