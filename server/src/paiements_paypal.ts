@@ -155,7 +155,7 @@ async function demandeOauthPaypal(
   const corps = (await reponse.json().catch(() => ({}))) as ReponseOauthPaypal;
   if (!reponse.ok || !corps.access_token) {
     throw new PaypalError(
-      `PayPal a refusé l'authentification (HTTP ${reponse.status}).`,
+      "Paiement indisponible pour le moment. Réessayez.",
       reponse.status,
     );
   }
@@ -199,7 +199,7 @@ export async function genererUserIdTokenPaypal(
   });
   if (!corps.id_token) {
     throw new PaypalError(
-      "Réponse PayPal incomplète, user_id_token absent.",
+      "Nouvelle carte indisponible pour le moment. Réessayez.",
       502,
     );
   }
@@ -262,11 +262,28 @@ function erreurPaypal(action: string, reponse: ReponsePaypal): PaypalError {
     | Array<{ issue?: string }>
     | undefined;
   const code =
-    (typeof reponse.corps.name === "string" ? reponse.corps.name : null) ??
     details?.[0]?.issue ??
-    null;
+    (typeof reponse.corps.name === "string" ? reponse.corps.name : null);
+  // Message client propre. Le code reste interne, jamais affiché.
+  // Aucun identifiant, aucun statut HTTP, aucun détail prestataire.
+  const refusCarte =
+    code === "INSTRUMENT_DECLINED" ||
+    code === "CARD_EXPIRED" ||
+    code === "INVALID_CARD_NUMBER" ||
+    code === "INVALID_CVV" ||
+    code === "INVALID_EXPIRY_DATE" ||
+    action === "la capture";
+  const actionCarte =
+    action.includes("setup token") ||
+    action.includes("payment token") ||
+    action.includes("cartes Vault") ||
+    action.includes("carte Vault");
   return new PaypalError(
-    `PayPal a refusé ${action} (HTTP ${reponse.status}${code ? `, ${code}` : ""}).`,
+    actionCarte
+      ? "Carte non enregistrée. Vérifiez la carte et réessayez."
+      : refusCarte
+        ? "Paiement refusé. Vérifiez la carte et réessayez."
+        : "Paiement indisponible pour le moment. Réessayez.",
     reponse.status,
     code,
   );
@@ -293,6 +310,8 @@ export interface CreationCommandePaypal {
   vaultId?: string | null;
   /** customer.id PayPal déjà lié à l'utilisateur, si connu. */
   paypalCustomerId?: string | null;
+  /** Idempotence distincte si le choix carte change. */
+  requestId?: string;
 }
 
 function sourceCarteCommande(
@@ -361,14 +380,14 @@ export async function creerCommandePaypal(
         ? { payment_source: sourceCarteCommande(input) }
         : {}),
     },
-    input.referenceFacture,
+    input.requestId ?? input.referenceFacture,
   );
   if (reponse.status < 200 || reponse.status >= 300) {
     throw erreurPaypal("la création de la commande", reponse);
   }
   const orderId = reponse.corps.id;
   if (typeof orderId !== "string" || !orderId) {
-    throw new PaypalError("Réponse PayPal incomplète, commande sans identifiant.", reponse.status);
+    throw new PaypalError("Paiement indisponible pour le moment. Réessayez.", reponse.status);
   }
   const liens = Array.isArray(reponse.corps.links)
     ? (reponse.corps.links as Array<{ rel?: string; href?: string }>)
@@ -605,7 +624,7 @@ export async function creerSetupTokenCartePaypal(
   const setupToken = texteOuNull(reponse.corps.id);
   if (!setupToken) {
     throw new PaypalError(
-      "Réponse PayPal incomplète, setup token sans identifiant.",
+      "Carte non enregistrée. Réessayez.",
       reponse.status,
     );
   }
@@ -646,7 +665,7 @@ export async function echangerSetupTokenPaypal(
   const carte = lireCarteVaultPaypal(reponse.corps);
   if (!carte.vaultId) {
     throw new PaypalError(
-      "Réponse PayPal incomplète, payment token sans identifiant.",
+      "Carte non enregistrée. Réessayez.",
       reponse.status,
     );
   }

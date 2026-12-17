@@ -13,16 +13,31 @@ external JSAny? _eval(JSString code);
 const String _pontJs = r'''
 window.__escPaypalCardFields = window.__escPaypalCardFields || {
   instances: {},
+  sdkParCle: {},
   seq: 0,
+  sdkSeq: 0,
+  installerStyles: function () {
+    if (document.getElementById('esc-paypal-field-styles')) return;
+    var style = document.createElement('style');
+    style.id = 'esc-paypal-field-styles';
+    style.textContent =
+      '.esc-paypal-field{box-sizing:border-box!important;width:100%!important;' +
+      'height:52px!important;min-height:52px!important;max-height:52px!important;' +
+      'overflow:hidden!important;position:relative!important;display:block!important;' +
+      'margin:0!important;padding:0!important;border:0!important;background:transparent!important}' +
+      '.esc-paypal-field iframe{box-sizing:border-box!important;width:100%!important;' +
+      'height:52px!important;min-height:52px!important;max-height:52px!important;' +
+      'display:block!important;margin:0!important;padding:0!important;border:0!important;' +
+      'outline:0!important;box-shadow:none!important;background:transparent!important}';
+    document.head.appendChild(style);
+  },
   chargerSdk: function (cfg) {
+    this.installerStyles();
     var cle = cfg.clientId + '|' + (cfg.userIdToken || '') + '|' + cfg.hote;
-    if (window.paypal && window.__escPaypalSdkCle === cle) {
-      return Promise.resolve();
-    }
-    if (window.paypal && window.__escPaypalSdkCle !== cle) {
-      return Promise.reject(new Error('SDK PayPal déjà chargé.'));
-    }
-    return new Promise(function (resolve, reject) {
+    if (this.sdkParCle[cle]) return this.sdkParCle[cle];
+    var self = this;
+    var namespace = 'escPaypalSdk' + (++this.sdkSeq);
+    var promesse = new Promise(function (resolve, reject) {
       var script = document.createElement('script');
       var params = new URLSearchParams({
         'client-id': cfg.clientId,
@@ -31,35 +46,75 @@ window.__escPaypalCardFields = window.__escPaypalCardFields || {
         intent: 'capture'
       });
       script.src = 'https://' + cfg.hote + '/sdk/js?' + params.toString();
+      script.setAttribute('data-namespace', namespace);
       if (cfg.userIdToken) {
         script.setAttribute('data-user-id-token', cfg.userIdToken);
       }
       script.onload = function () {
-        window.__escPaypalSdkCle = cle;
-        resolve();
+        var sdk = window[namespace];
+        if (!sdk || !sdk.CardFields) {
+          delete self.sdkParCle[cle];
+          reject(new Error('Nouvelle carte indisponible pour le moment.'));
+          return;
+        }
+        resolve(sdk);
       };
       script.onerror = function () {
-        reject(new Error('SDK PayPal impossible à charger.'));
+        delete self.sdkParCle[cle];
+        reject(new Error('Nouvelle carte indisponible pour le moment.'));
       };
       document.head.appendChild(script);
     });
+    this.sdkParCle[cle] = promesse;
+    return promesse;
+  },
+  preparerCadre: function (element) {
+    element.innerHTML = '';
+    element.style.cssText =
+      'box-sizing:border-box;width:100%;height:52px;min-height:52px;' +
+      'max-height:52px;overflow:hidden;position:relative;display:block;' +
+      'margin:0;padding:0;border:0;background:transparent;';
+  },
+  contraindreIframe: function (element) {
+    var iframe = element.querySelector('iframe');
+    if (!iframe) return;
+    iframe.style.cssText =
+      'box-sizing:border-box;width:100%;height:52px;min-height:52px;' +
+      'max-height:52px;display:block;margin:0;padding:0;border:0;' +
+      'outline:0;box-shadow:none;background:transparent;';
+    iframe.setAttribute('scrolling', 'no');
   },
   init: async function (cfg, creer, approuve, erreur) {
-    await this.chargerSdk(cfg);
-    if (!window.paypal || !window.paypal.CardFields) {
-      throw new Error('Champs carte PayPal indisponibles.');
-    }
+    var sdk = await this.chargerSdk(cfg);
     var options = {
       style: {
         input: {
           'font-size': '16px',
           'font-family': 'Inter, sans-serif',
+          'line-height': '52px',
+          height: '52px',
+          padding: '0 12px',
+          margin: '0',
+          border: 'none',
+          'border-radius': '0',
+          background: 'transparent',
+          'box-shadow': 'none',
+          outline: 'none',
+          appearance: 'none',
+          '-webkit-appearance': 'none',
           color: '#050505'
+        },
+        ':focus': {
+          border: 'none',
+          'box-shadow': 'none',
+          outline: 'none'
         },
         '.invalid': { color: '#B3261E' }
       },
-      onError: function (err) {
-        erreur(String((err && err.message) || err || 'Paiement refusé.'));
+      onError: function () {
+        erreur(cfg.vaultSeulement
+          ? 'Carte non enregistrée. Vérifiez la carte et réessayez.'
+          : 'Paiement refusé. Vérifiez la carte et réessayez.');
       }
     };
     if (cfg.vaultSeulement) {
@@ -77,31 +132,43 @@ window.__escPaypalCardFields = window.__escPaypalCardFields || {
         await approuve(data.orderID, false);
       };
     }
-    var champs = window.paypal.CardFields(options);
+    var champs = sdk.CardFields(options);
     if (!champs.isEligible()) {
-      throw new Error('Champs carte PayPal non éligibles.');
+      throw new Error('Nouvelle carte indisponible pour le moment.');
     }
     var numero = document.getElementById(cfg.numberId);
     var expiration = document.getElementById(cfg.expiryId);
     var cvc = document.getElementById(cfg.cvvId);
     if (!numero || !expiration || !cvc) {
-      throw new Error('Cadres carte absents.');
+      throw new Error('Nouvelle carte indisponible pour le moment.');
     }
+    this.preparerCadre(numero);
+    this.preparerCadre(expiration);
+    this.preparerCadre(cvc);
     await champs.NumberField({ placeholder: '1234 1234 1234 1234' })
       .render(numero);
+    this.contraindreIframe(numero);
     await champs.ExpiryField({ placeholder: 'MM/AA' }).render(expiration);
+    this.contraindreIframe(expiration);
     await champs.CVVField({ placeholder: 'CVC' }).render(cvc);
+    this.contraindreIframe(cvc);
     var id = 'esc-paypal-' + (++this.seq);
     this.instances[id] = champs;
     return id;
   },
   submit: async function (id) {
     var champs = this.instances[id];
-    if (!champs) throw new Error('Champs carte PayPal absents.');
+    if (!champs) {
+      throw new Error('Nouvelle carte indisponible pour le moment.');
+    }
     await champs.submit();
   },
   dispose: function (id) {
+    var champs = this.instances[id];
     delete this.instances[id];
+    try {
+      if (champs && champs.close) champs.close();
+    } catch (_) {}
   }
 };
 ''';
@@ -136,7 +203,8 @@ class PaypalCardFieldsController {
     final style = div.getProperty<JSObject>('style'.toJS);
     style.setProperty(
       'cssText'.toJS,
-      'width:100%;height:100%;display:flex;align-items:center;'.toJS,
+      'box-sizing:border-box;width:100%;height:52px;min-height:52px;max-height:52px;overflow:hidden;position:relative;display:block;margin:0;padding:0;border:0;background:transparent;'
+          .toJS,
     );
     return div;
   }
@@ -194,7 +262,7 @@ class PaypalCardFieldsController {
   Future<void> soumettre() async {
     final id = _instanceId;
     if (id == null) {
-      throw StateError('Champs carte PayPal non prêts.');
+      throw StateError('Nouvelle carte indisponible pour le moment.');
     }
     final promesse = _pont.callMethod<JSPromise<JSAny?>>(
       'submit'.toJS,
@@ -216,9 +284,13 @@ class PaypalCardFieldsController {
   }
 
   Widget champ(String type) {
-    return HtmlElementView(
-      key: ValueKey<String>(_viewType(type)),
-      viewType: _viewType(type),
+    return SizedBox.expand(
+      child: ClipRect(
+        child: HtmlElementView(
+          key: ValueKey<String>(_viewType(type)),
+          viewType: _viewType(type),
+        ),
+      ),
     );
   }
 }

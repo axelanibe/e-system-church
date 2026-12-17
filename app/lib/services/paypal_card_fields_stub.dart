@@ -18,11 +18,11 @@ class PaypalCardFieldsController {
     required Future<void> Function(String id, bool vault) approuve,
     required void Function(Object erreur) erreur,
   }) async {
-    throw StateError('Champs carte hébergés indisponibles ici.');
+    throw StateError('Nouvelle carte indisponible pour le moment.');
   }
 
   Future<void> soumettre() async {
-    throw StateError('Champs carte hébergés indisponibles ici.');
+    throw StateError('Nouvelle carte indisponible pour le moment.');
   }
 
   void dispose() {}
@@ -36,13 +36,16 @@ class PaypalCardFieldsController {
     };
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(
-        texte,
-        maxLines: 1,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 16,
-          color: PaletteEsc.texteSecondaire,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text(
+          texte,
+          maxLines: 1,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 16,
+            color: PaletteEsc.texteSecondaire,
+          ),
         ),
       ),
     );

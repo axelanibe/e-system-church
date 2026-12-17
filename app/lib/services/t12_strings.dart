@@ -117,6 +117,7 @@ class T12Strings {
   String get aujourdhui => _t('aujourd’hui', 'today');
   String get masquer => _t('Ne pas rappeler', 'Do not remind');
   String get masquesEnregistres => _t('Choix enregistrés.', 'Choices saved.');
+  String get activites => _t('Activités', 'Activities');
 
   // -- Transparence (US8) -------------------------------------------------------
   String get recettes => _t('Entrées du mois', 'Income for the month');

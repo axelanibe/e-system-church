@@ -84,8 +84,7 @@ class ParametresFideleScreen extends StatelessWidget {
               LigneMaquette(
                 icone: 'church',
                 titre: 'À propos',
-                onTap:
-                    () => _ouvrir(context, const AProposScreen(fidele: true)),
+                onTap: () => _ouvrir(context, const AProposScreen()),
               ),
               LigneMaquette(
                 icone: 'book-open',
