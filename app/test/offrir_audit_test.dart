@@ -133,6 +133,7 @@ void main() {
     expect(find.textContaining('200 000 FCFA · 456,60 CAD'), findsOneWidget);
     expect(find.textContaining('1 600 000 FCFA · 3 652,80 CAD'), findsOneWidget);
     expect(find.textContaining('environ '), findsWidgets);
+    expect(find.textContaining('Soit'), findsNothing);
     expect(find.textContaining('/mois'), findsWidgets);
     expect(find.text('Tarifs verrouillés au paiement.'), findsOneWidget);
     expect(find.textContaining('figés par le serveur'), findsNothing);
