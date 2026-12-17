@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -81,6 +81,7 @@ const apercuSchema = z.object({
 
 const commandeSchema = apercuSchema.extend({
   facture_id: z.string().uuid().optional(),
+  apercu_token: z.string().min(20).max(4000).optional(),
   enregistrer_carte: z.boolean().optional(),
   carte_id: z.string().uuid().optional(),
 });
@@ -393,6 +394,16 @@ export function registerPaiementsPaypalRoutes(
     factureId: string,
     orderId: string,
   ): Promise<ResultatCapturePaypal> {
+    const { rows: avant } = await db.query<FacturePaypalRow>(
+      `SELECT * FROM factures_abonnement WHERE id = $1`,
+      [factureId],
+    );
+    if (!avant[0]) {
+      return { statut: "introuvable", carteId: null, enregistrementCarte: "non_demandee" };
+    }
+    if (avant[0].statut === "annulee") {
+      return { statut: "non_conforme", carteId: null, enregistrementCarte: "non_demandee" };
+    }
     const capture = await capturerCommandePaypal(config, orderId, fetchImpl);
     const client = await db.connect();
     try {
@@ -711,6 +722,7 @@ export function registerPaiementsPaypalRoutes(
     donateurNom?: string | null;
     egliseDonatriceId?: string | null;
     reutiliser?: boolean;
+    figes?: { montantCad: string; taux: number; tauxDate: string | null; tauxSource: string | null };
   }): Promise<ApercuFacture | null> {
     const { rows: recentes } = params.reutiliser === false
       ? { rows: [] as FacturePaypalRow[] }
@@ -722,6 +734,7 @@ export function registerPaiementsPaypalRoutes(
           AND code_promo IS NOT DISTINCT FROM $4
           AND donateur_user_id IS NOT DISTINCT FROM $5
           AND eglise_donatrice_id IS NOT DISTINCT FROM $6
+          AND COALESCE(plan_code, 'base') = $7
           AND created_at >= now() - INTERVAL '30 minutes'
         ORDER BY created_at DESC LIMIT 1`,
       [
@@ -745,12 +758,14 @@ export function registerPaiementsPaypalRoutes(
         tauxSource: recente.taux_source ?? null,
       };
     }
-    const taux = await tauxCadDuJour(
-      fetchImpl,
-      env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
-    );
+    const taux = params.figes
+      ? { taux: params.figes.taux, dateTaux: params.figes.tauxDate, source: params.figes.tauxSource }
+      : await tauxCadDuJour(
+          fetchImpl,
+          env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+        );
     if (!taux) return null;
-    const montantCad = totalCadFige(params.montantFcfa, taux.taux);
+    const montantCad = params.figes?.montantCad ?? totalCadFige(params.montantFcfa, taux.taux);
     const numero = `${params.numeroPrefixe}-${new Date().getFullYear()}-${Math.random()
       .toString(36)
       .slice(2, 8)
@@ -803,6 +818,123 @@ export function registerPaiementsPaypalRoutes(
       taux_date: apercu.tauxDate,
       taux_source: apercu.tauxSource,
       statut: apercu.facture.statut,
+    };
+  }
+
+  // Aperçu signé sans facture. Payer ouvre la carte avant
+  // toute demande en attente. La facture naît à la commande,
+  // quand la carte est soumise, total de l'aperçu gardé.
+  interface ApercuSigne {
+    church_id: string;
+    donateur_user_id: string | null;
+    eglise_donatrice_id: string | null;
+    duree_annees: number;
+    plan_code: string;
+    code_promo: string | null;
+    montant_fcfa: number;
+    montant_cad: string;
+    taux_change: number;
+    taux_date: string | null;
+    taux_source: string | null;
+    exp: number;
+  }
+  function secretApercu(): string {
+    return env.JWT_SECRET?.trim() || env.PAYMENT_SECRETS_KEY?.trim() || "apercu-e-system";
+  }
+  function signerApercu(payload: ApercuSigne): string {
+    const corps = Buffer.from(JSON.stringify(payload)).toString("base64url");
+    const signature = createHmac("sha256", secretApercu()).update(corps).digest("base64url");
+    return `${corps}.${signature}`;
+  }
+  function verifierApercu(token: string | undefined): ApercuSigne | null {
+    if (!token) return null;
+    const [corps, signature] = token.split(".");
+    if (!corps || !signature) return null;
+    const attendue = createHmac("sha256", secretApercu()).update(corps).digest("base64url");
+    const a = Buffer.from(signature);
+    const b = Buffer.from(attendue);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    try {
+      const payload = JSON.parse(Buffer.from(corps, "base64url").toString()) as ApercuSigne;
+      if (!payload.exp || payload.exp < Date.now()) return null;
+      return payload;
+    } catch {
+      return null;
+    }
+  }
+  async function quoteSigne(params: {
+    churchId: string;
+    donateurUserId?: string | null;
+    egliseDonatriceId?: string | null;
+    dureeAnnees: number;
+    planCode: string;
+    codePromo: string | null;
+    montantFcfa: number;
+  }) {
+    const taux = await tauxCadDuJour(
+      fetchImpl,
+      env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+    );
+    if (!taux) return null;
+    const payload: ApercuSigne = {
+      church_id: params.churchId,
+      donateur_user_id: params.donateurUserId ?? null,
+      eglise_donatrice_id: params.egliseDonatriceId ?? null,
+      duree_annees: params.dureeAnnees,
+      plan_code: params.planCode,
+      code_promo: params.codePromo,
+      montant_fcfa: params.montantFcfa,
+      montant_cad: totalCadFige(params.montantFcfa, taux.taux),
+      taux_change: taux.taux,
+      taux_date: taux.dateTaux,
+      taux_source: taux.source,
+      exp: Date.now() + 30 * 60 * 1000,
+    };
+    return {
+      facture_id: null,
+      apercu_token: signerApercu(payload),
+      duree_annees: payload.duree_annees,
+      plan_code: payload.plan_code,
+      montant_fcfa: payload.montant_fcfa,
+      devise: "CAD",
+      montant_cad: Number(payload.montant_cad),
+      taux_change: payload.taux_change,
+      taux_date: payload.taux_date,
+      taux_source: payload.taux_source,
+      statut: "apercu",
+    };
+  }
+  function figesDepuisToken(
+    token: string | undefined,
+    attendu: {
+      churchId: string;
+      donateurUserId: string | null;
+      egliseDonatriceId: string | null;
+      dureeAnnees: number;
+      planCode: string;
+      codePromo: string | null;
+    },
+  ) {
+    const payload = verifierApercu(token);
+    if (
+      !payload ||
+      payload.church_id !== attendu.churchId ||
+      payload.donateur_user_id !== attendu.donateurUserId ||
+      payload.eglise_donatrice_id !== attendu.egliseDonatriceId ||
+      payload.duree_annees !== attendu.dureeAnnees ||
+      payload.plan_code !== attendu.planCode ||
+      (payload.code_promo ?? null) !== (attendu.codePromo ?? null)
+    ) {
+      return null;
+    }
+    return {
+      montantFcfa: payload.montant_fcfa,
+      figes: {
+        montantCad: payload.montant_cad,
+        taux: payload.taux_change,
+        tauxDate: payload.taux_date,
+        tauxSource: payload.taux_source,
+      },
     };
   }
 
@@ -989,21 +1121,20 @@ export function registerPaiementsPaypalRoutes(
             message: "Montant invalide.",
           });
         }
-        const apercu = await apercuFacture({
+        const quote = await quoteSigne({
           churchId: mere.id,
           dureeAnnees: parsed.data.duree_annees,
           planCode: parsed.data.plan_code,
           montantFcfa,
-          codePromo: codePromoApplique,
-          numeroPrefixe: "ABO",
+          codePromo: codePromoApplique?.toUpperCase() ?? null,
         });
-        if (!apercu) {
+        if (!quote) {
           return reply.code(503).send({
             error: "taux_indisponible",
             message: "Taux du jour indisponible, aucun taux inventé.",
           });
         }
-        return reply.code(201).send(reponseApercuFacture(apercu));
+        return reply.code(201).send(quote);
       } catch (e) {
         if (e instanceof PaypalError) {
           return reply.code(502).send({
@@ -1124,7 +1255,32 @@ export function registerPaiementsPaypalRoutes(
           });
         }
         let apercu: ApercuFacture | null;
-        if (parsed.data.facture_id) {
+        if (parsed.data.apercu_token) {
+          const signe = figesDepuisToken(parsed.data.apercu_token, {
+            churchId: mere.id,
+            donateurUserId: null,
+            egliseDonatriceId: null,
+            dureeAnnees: duree_annees,
+            planCode: parsed.data.plan_code,
+            codePromo: code_promo?.trim().toUpperCase() ?? null,
+          });
+          if (!signe) {
+            return reply.code(409).send({
+              error: "apercu_invalide",
+              message: "Total à recalculer. Fermez puis rouvrez le paiement.",
+            });
+          }
+          apercu = await apercuFacture({
+            churchId: mere.id,
+            dureeAnnees: duree_annees,
+            planCode: parsed.data.plan_code,
+            montantFcfa: signe.montantFcfa,
+            codePromo: code_promo?.trim().toUpperCase() ?? null,
+            numeroPrefixe: "ABO",
+            reutiliser: false,
+            figes: signe.figes,
+          });
+        } else if (parsed.data.facture_id) {
           const { rows } = await db.query<FacturePaypalRow>(
             `SELECT * FROM factures_abonnement
               WHERE id = $1 AND church_id = $2`,
@@ -1354,12 +1510,22 @@ export function registerPaiementsPaypalRoutes(
         });
       }
       try {
-        const { mere, apercu, montantInvalide } = await apercuOffrir(
-          req.session.churchId,
-          req.session.userId,
-          parsed.data.duree_annees,
-          parsed.data.plan_code,
-        );
+        const mere = await racineMereAbonnement(db, req.session.churchId);
+        const montantFcfaOffrir = mere
+          ? prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), parsed.data.duree_annees)
+          : 0;
+        const montantInvalide = !montantFcfaOffrir || montantFcfaOffrir <= 0;
+        const apercu = mere && !montantInvalide
+          ? await quoteSigne({
+              churchId: mere.id,
+              donateurUserId: req.session.userId,
+              egliseDonatriceId: req.session.churchId,
+              dureeAnnees: parsed.data.duree_annees,
+              planCode: parsed.data.plan_code,
+              montantFcfa: montantFcfaOffrir,
+              codePromo: null,
+            })
+          : null;
         if (!mere) {
           return reply.code(404).send({
             error: "not_found",
@@ -1379,8 +1545,7 @@ export function registerPaiementsPaypalRoutes(
           });
         }
         return reply.code(201).send({
-          ...reponseApercuFacture(apercu),
-          recu_donateur: await lireRecuDonateur(db, apercu.facture.id),
+          ...apercu,
           eglise_cible_nom: mere.name,
           eglise_cible_code: mere.code,
           eglise_mere_nom: mere.name,
@@ -1443,7 +1608,39 @@ export function registerPaiementsPaypalRoutes(
           });
         }
         let apercu: ApercuFacture | null;
-        if (parsed.data.facture_id) {
+        if (parsed.data.apercu_token) {
+          const signe = figesDepuisToken(parsed.data.apercu_token, {
+            churchId: mere.id,
+            donateurUserId: req.session.userId,
+            egliseDonatriceId: req.session.churchId,
+            dureeAnnees: parsed.data.duree_annees,
+            planCode: parsed.data.plan_code,
+            codePromo: null,
+          });
+          if (!signe) {
+            return reply.code(409).send({
+              error: "apercu_invalide",
+              message: "Total à recalculer. Fermez puis rouvrez le paiement.",
+            });
+          }
+          const { rows: user } = await db.query<{ full_name: string | null }>(
+            `SELECT full_name FROM users WHERE id = $1`,
+            [req.session.userId],
+          );
+          apercu = await apercuFacture({
+            churchId: mere.id,
+            dureeAnnees: parsed.data.duree_annees,
+            planCode: parsed.data.plan_code,
+            montantFcfa: signe.montantFcfa,
+            codePromo: null,
+            numeroPrefixe: "DON",
+            donateurUserId: req.session.userId,
+            donateurNom: user[0]?.full_name ?? null,
+            egliseDonatriceId: req.session.churchId,
+            reutiliser: false,
+            figes: signe.figes,
+          });
+        } else if (parsed.data.facture_id) {
           const { rows } = await db.query<FacturePaypalRow>(
             `SELECT * FROM factures_abonnement
               WHERE id = $1 AND church_id = $2`,
@@ -1597,6 +1794,54 @@ export function registerPaiementsPaypalRoutes(
         }
         return dbError(reply, e);
       }
+    },
+  );
+
+  // -- Annuler une demande en attente, jamais un paiement payé.
+  const annulerSchema = z.object({ facture_id: z.string().uuid() });
+  app.post(
+    "/moi/abonnement/paypal/annuler",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      const parsed = annulerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", message: "Demande invalide." });
+      }
+      try {
+        const { rows } = await db.query(
+          `UPDATE factures_abonnement SET statut = 'annulee'
+            WHERE id = $1 AND church_id = $2 AND donateur_user_id IS NULL
+              AND statut = 'en_attente'
+            RETURNING id, numero, statut`,
+          [parsed.data.facture_id, req.session.churchId],
+        );
+        if (!rows[0]) {
+          return reply.code(404).send({ error: "not_found", message: "Demande en attente introuvable." });
+        }
+        return reply.send({ ...rows[0], annulee: true });
+      } catch (e) { return dbError(reply, e); }
+    },
+  );
+  app.post(
+    "/moi/abonnement/offrir-mere/paypal/annuler",
+    { preHandler: [requireAuth(db), requireRole(...rolesOffrir)] },
+    async (req, reply) => {
+      const parsed = annulerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", message: "Demande invalide." });
+      }
+      try {
+        const { rows } = await db.query(
+          `UPDATE factures_abonnement SET statut = 'annulee'
+            WHERE id = $1 AND donateur_user_id = $2 AND statut = 'en_attente'
+            RETURNING id, numero, statut`,
+          [parsed.data.facture_id, req.session.userId],
+        );
+        if (!rows[0]) {
+          return reply.code(404).send({ error: "not_found", message: "Demande en attente introuvable." });
+        }
+        return reply.send({ ...rows[0], annulee: true });
+      } catch (e) { return dbError(reply, e); }
     },
   );
 

@@ -166,8 +166,8 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       );
       final montantFcfa = (apercu['montant_fcfa'] as num?)?.toInt();
       final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
-      final factureId = apercu['facture_id'] as String?;
-      if (montantFcfa == null || montantCad == null || factureId == null) {
+      final apercuToken = apercu['apercu_token'] as String?;
+      if (montantFcfa == null || montantCad == null || apercuToken == null) {
         throw StateError('Paiement indisponible pour le moment. Réessayez.');
       }
       if (!mounted) return;
@@ -183,13 +183,17 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                   dureeAnnees: dureeFigee,
                   planCode: planFige,
                   codePromo: codePromoFige,
-                  factureId: factureId,
+                  apercuToken: apercuToken,
                   enregistrerCarte: enregistrerCarte,
                   carteId: carteId,
                 ),
         capturerCommande: api.capturerCommandePaypalAbonnement,
       );
-      if (!mounted || capture == null) return;
+      if (!mounted) return;
+      if (capture == null) {
+        _refreshFactures();
+        return;
+      }
       final statut = capture['statut'] as String?;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -378,6 +382,50 @@ class _FacturesAbonnement extends StatefulWidget {
 }
 
 class _FacturesAbonnementState extends State<_FacturesAbonnement> {
+  bool _annulationEnCours = false;
+
+  Future<void> _annulerDemande(Map<String, dynamic> facture) async {
+    final factureId = facture['id'] as String?;
+    if (factureId == null || _annulationEnCours) return;
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Annuler la demande ?'),
+            content: const Text(
+              'Aucun paiement ne sera prélevé pour cette demande.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Garder'),
+              ),
+              FilledButton(
+                key: const Key('confirmer-annuler-demande'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Annuler la demande'),
+              ),
+            ],
+          ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _annulationEnCours = true);
+    try {
+      await context.read<AppState>().api.annulerDemandePaypalAbonnement(
+        factureId,
+      );
+      if (!mounted) return;
+      widget.onRetry();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Demande annulée.')));
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _annulationEnCours = false);
+    }
+  }
+
   final _rechercheController = TextEditingController();
   String _requete = '';
   String _filtre = 'toutes';
@@ -498,6 +546,13 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
                               affichees[i],
                               paysIso,
                               separateur: i < affichees.length - 1,
+                              onAnnuler:
+                                  affichees[i]['statut'] == 'en_attente' &&
+                                          affichees[i]['id'] != null &&
+                                          affichees[i]['donateur_user_id'] ==
+                                              null
+                                      ? () => _annulerDemande(affichees[i])
+                                      : null,
                             ),
                         ],
                       ),
@@ -533,6 +588,7 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
   final statut = switch (statutBrut) {
     'payee' || 'payée' || 'paid' => 'Payée',
     'en_attente' => 'En attente',
+    'annulee' => 'Annulée',
     _ => statutBrut.isEmpty ? 'Payée' : statutBrut,
   };
   final date = DateTime.tryParse('${f['created_at'] ?? f['date'] ?? ''}');
@@ -551,6 +607,7 @@ Widget _ligneFacture(
   Map<String, dynamic> f,
   String? paysIso, {
   required bool separateur,
+  VoidCallback? onAnnuler,
 }) {
   final infos = _infosFacture(f, paysIso);
   return LigneMaquette(
@@ -588,6 +645,17 @@ Widget _ligneFacture(
             ),
           ),
         ),
+        if (onAnnuler != null)
+          TextButton(
+            key: Key('annuler-demande-${f['id']}'),
+            onPressed: onAnnuler,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              foregroundColor: PaletteEsc.rouge,
+              padding: EdgeInsets.zero,
+            ),
+            child: const Text('Annuler la demande'),
+          ),
       ],
     ),
     onTap:
@@ -1154,7 +1222,10 @@ class _VueMere extends StatelessWidget {
                   : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
         ),
         PlanAbonnementSmart(
-          actuel: abonnement.planActuel,
+          titrePlan: 'Forfait choisi',
+          actuel: abonnement.plans
+              .where((p) => p.code == planCode)
+              .firstOrNull,
           recommande: abonnement.recommande,
           usage: abonnement.usage,
           plans: abonnement.plans,
@@ -1174,8 +1245,10 @@ class _VueMere extends StatelessWidget {
           ],
         ),
         DeviseVerrouilleeLigneMaquette(paysIso: state.church?.paysIso),
-        const TitreSectionMaquette(titre: 'Offres', haut: 14),
-        for (final duree in [1, 3, 10]) _offre(duree),
+        const TitreSectionMaquette(titre: 'Durée', haut: 14),
+        DureeSegmentee(duree: dureeAnnees, onChoisir: onDuree),
+        const SizedBox(height: 10),
+        _offre(dureeAnnees),
         const _PacksEspaceSection(),
         const SizedBox(height: 4),
         if (promoValidee != null)
@@ -1416,12 +1489,9 @@ class _VueMere extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: duree == 10 ? PaletteEsc.bleuPale : PaletteEsc.blanc,
+        color: PaletteEsc.bleuPale,
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () => onDuree(duree),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
+        child: Container(
             constraints: const BoxConstraints(minHeight: 64),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
@@ -1545,7 +1615,6 @@ class _VueMere extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

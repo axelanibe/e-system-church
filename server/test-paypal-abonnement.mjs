@@ -190,8 +190,16 @@ async function fausseRequete(sql, params = []) {
     return { rows: [] };
   }
   if (q.includes("statut = 'annulee'")) {
-    factures.get(params[0]).statut = "annulee";
-    return { rows: [] };
+    const facture = factures.get(params[0]);
+    if (!facture || facture.statut !== "en_attente") return { rows: [] };
+    if (q.includes("RETURNING") &&
+        (facture.church_id !== params[1] || facture.donateur_user_id)) {
+      return { rows: [] };
+    }
+    facture.statut = "annulee";
+    return q.includes("RETURNING")
+      ? { rows: [{ id: facture.id, numero: facture.numero, statut: "annulee" }] }
+      : { rows: [] };
   }
   if (q.includes("FROM factures_abonnement WHERE paypal_order_id")) {
     const f = [...factures.values()].find(
@@ -350,15 +358,19 @@ const apercu2 = await appApercu.inject({
   payload: { duree_annees: 1 },
 });
 verifier(
-  "aperçu réutilisé sans doublon",
-  JSON.parse(apercu2.body).facture_id === corpsApercu.facture_id,
+  "aperçu sans facture, aucune attente avant carte",
+  corpsApercu.facture_id === null &&
+    Boolean(corpsApercu.apercu_token) &&
+    JSON.parse(apercu2.body).facture_id === null &&
+    factures.size === 0,
+  apercu.body,
 );
 echecCommande = true;
 const commandeRefusee = await appApercu.inject({
   method: "POST",
   url: "/moi/abonnement/paypal/commande",
   headers: { authorization: `Bearer ${jeton("user-admin")}` },
-  payload: { duree_annees: 1, facture_id: corpsApercu.facture_id },
+  payload: { duree_annees: 1, apercu_token: corpsApercu.apercu_token },
 });
 verifier(
   "commande refusée erreur exacte sans identifiant",
@@ -374,14 +386,26 @@ const commandeApercu = await appApercu.inject({
   method: "POST",
   url: "/moi/abonnement/paypal/commande",
   headers: { authorization: `Bearer ${jeton("user-admin")}` },
-  payload: { duree_annees: 1, facture_id: corpsApercu.facture_id },
+  payload: { duree_annees: 1, apercu_token: corpsApercu.apercu_token },
 });
 verifier(
   "commande sur aperçu même CAD",
   commandeApercu.statusCode === 201 &&
     JSON.parse(commandeApercu.body).montant_cad === corpsApercu.montant_cad &&
-    JSON.parse(commandeApercu.body).facture_id === corpsApercu.facture_id,
+    Boolean(JSON.parse(commandeApercu.body).facture_id),
   commandeApercu.body,
+);
+const annulAbo = await appApercu.inject({
+  method: "POST",
+  url: "/moi/abonnement/paypal/annuler",
+  headers: { authorization: `Bearer ${jeton("user-admin")}` },
+  payload: { facture_id: JSON.parse(commandeApercu.body).facture_id },
+});
+verifier(
+  "demande abonnement en attente annulable",
+  annulAbo.statusCode === 200 &&
+    JSON.parse(annulAbo.body).statut === "annulee",
+  annulAbo.body,
 );
 await appApercu.close();
 

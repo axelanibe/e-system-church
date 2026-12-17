@@ -343,9 +343,13 @@ abstract class ApiService {
     String planCode = 'base',
     String? codePromo,
     String? factureId,
+    String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   });
+
+  /// Annuler une demande abonnement en attente, jamais payée.
+  Future<Map<String, dynamic>> annulerDemandePaypalAbonnement(String factureId);
 
   /// Capture serveur après approbation PayPal.
   /// Activation seulement après vérification serveur.
@@ -366,9 +370,13 @@ abstract class ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? factureId,
+    String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   });
+
+  /// Annuler une demande Offrir en attente, jamais payée.
+  Future<Map<String, dynamic>> annulerDemandePaypalOffrir(String factureId);
 
   /// Capture Offrir serveur. Reçu donateur et activation
   /// seulement après vérification serveur.

@@ -176,6 +176,16 @@ async function fausseRequete(sql, params = []) {
     factures.set(facture.id, facture);
     return { rows: [facture] };
   }
+  if (q.includes("UPDATE factures_abonnement SET statut = 'annulee'")) {
+    const facture = factures.get(params[0]);
+    const ok = facture && facture.statut === "en_attente" &&
+      (q.includes("donateur_user_id = $2")
+        ? facture.donateur_user_id === params[1]
+        : facture.church_id === params[1] && !facture.donateur_user_id);
+    if (!ok) return { rows: [] };
+    facture.statut = "annulee";
+    return { rows: [{ id: facture.id, numero: facture.numero, statut: "annulee" }] };
+  }
   if (q.includes("UPDATE factures_abonnement SET paypal_order_id")) {
     factures.get(params[0]).paypal_order_id = params[1];
     return { rows: [] };
@@ -389,13 +399,14 @@ async function offrir(userId, churchId, duree = 1) {
     payload: { duree_annees: duree, montant_cad: 1, taux_change: 99 },
   });
   const corpsApercu = JSON.parse(apercu.body);
+  const facturesApresApercu = factures.size;
   const commande = await app.inject({
     method: "POST",
     url: "/moi/abonnement/offrir-mere/paypal/commande",
     headers: auth(userId, churchId),
     payload: {
       duree_annees: duree,
-      facture_id: corpsApercu.facture_id,
+      apercu_token: corpsApercu.apercu_token,
       montant_devise: 1,
       taux_change: 99,
     },
@@ -407,7 +418,7 @@ async function offrir(userId, churchId, duree = 1) {
     headers: auth(userId, churchId),
     payload: { order_id: corpsCommande.order_id },
   });
-  return { apercu, corpsApercu, commande, corpsCommande, capture };
+  return { apercu, corpsApercu, facturesApresApercu, commande, corpsCommande, capture };
 }
 
 const getMere = await app.inject({
@@ -431,6 +442,9 @@ const recuMere = JSON.parse(mere.capture.body).recu_donateur;
 verifier(
   "fidèle mère paie sa propre église, reçu complet",
   mere.apercu.statusCode === 201 &&
+    mere.corpsApercu.facture_id === null &&
+    Boolean(mere.corpsApercu.apercu_token) &&
+    mere.facturesApresApercu === 0 &&
     mere.commande.statusCode === 201 &&
     mere.capture.statusCode === 200 &&
     recuMere.church_id === "eglise-mere" &&
@@ -532,6 +546,56 @@ verifier(
       (n) => n.type === "offrir_abonnement",
     ),
   notifsAdmin.body,
+);
+
+// Demande en attente annulable par le donateur seul.
+const apercuAnnul = await app.inject({
+  method: "POST",
+  url: "/moi/abonnement/offrir-mere/paypal/apercu",
+  headers: auth("user-mere", "eglise-mere"),
+  payload: { duree_annees: 1 },
+});
+const commandeAnnul = await app.inject({
+  method: "POST",
+  url: "/moi/abonnement/offrir-mere/paypal/commande",
+  headers: auth("user-mere", "eglise-mere"),
+  payload: {
+    duree_annees: 1,
+    apercu_token: JSON.parse(apercuAnnul.body).apercu_token,
+  },
+});
+const factureAnnul = JSON.parse(commandeAnnul.body).facture_id;
+const annulAutre = await app.inject({
+  method: "POST",
+  url: "/moi/abonnement/offrir-mere/paypal/annuler",
+  headers: auth("user-tutelle", "eglise-tutelle"),
+  payload: { facture_id: factureAnnul },
+});
+const annul = await app.inject({
+  method: "POST",
+  url: "/moi/abonnement/offrir-mere/paypal/annuler",
+  headers: auth("user-mere", "eglise-mere"),
+  payload: { facture_id: factureAnnul },
+});
+verifier(
+  "demande en attente annulée par donateur seul",
+  commandeAnnul.statusCode === 201 &&
+    annulAutre.statusCode === 404 &&
+    annul.statusCode === 200 &&
+    JSON.parse(annul.body).statut === "annulee" &&
+    factures.get(factureAnnul).statut === "annulee",
+  annul.body,
+);
+const captureAnnulee = await app.inject({
+  method: "POST",
+  url: "/moi/abonnement/offrir-mere/paypal/capture",
+  headers: auth("user-mere", "eglise-mere"),
+  payload: { order_id: JSON.parse(commandeAnnul.body).order_id },
+});
+verifier(
+  "capture demande annulée refusée, aucune prolongation",
+  captureAnnulee.statusCode === 409 && prolongations === 3,
+  captureAnnulee.body,
 );
 
 const autreCapture = await app.inject({
