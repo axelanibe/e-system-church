@@ -55,9 +55,10 @@ class _Etat extends AppState {
 }
 
 class _ChampsTest extends PaypalCardFieldsController {
-  _ChampsTest({this.erreurPreparation});
+  _ChampsTest({this.erreurPreparation, this.nomValide = true});
 
   final Object? erreurPreparation;
+  final bool nomValide;
   Future<String> Function()? _creer;
   Future<void> Function(String id, bool vault)? _approuve;
   bool vaultSeulement = false;
@@ -86,6 +87,7 @@ class _ChampsTest extends PaypalCardFieldsController {
 
   @override
   Future<void> soumettre() async {
+    if (!nomValide) throw StateError('Nom sur la carte requis.');
     final id = await _creer!();
     await _approuve!(id, vaultSeulement);
   }
@@ -93,6 +95,7 @@ class _ChampsTest extends PaypalCardFieldsController {
   @override
   Widget champ(String type) {
     final texte = switch (type) {
+      'name' => 'Nom sur la carte',
       'number' => '1234 1234 1234 1234',
       'expiry' => 'MM/AA',
       _ => 'CVC',
@@ -202,6 +205,8 @@ void main() {
     expect(find.text('Visa •••• 4242'), findsOneWidget);
     expect(find.text('Expire 12/30'), findsOneWidget);
     expect(find.text('Autre carte'), findsOneWidget);
+    expect(find.text('Nom sur la carte'), findsWidgets);
+    expect(find.byKey(const Key('champ-nom-paypal')), findsOneWidget);
     expect(find.text('Numéro de carte'), findsOneWidget);
     expect(find.text('Date d’expiration'), findsOneWidget);
     expect(find.text('CVC'), findsWidgets);
@@ -220,7 +225,11 @@ void main() {
       find.byKey(const Key('carte-enregistree-carte-1')),
     );
     expect(carte.height, greaterThanOrEqualTo(60));
+    final nom = tester.getRect(find.byKey(const Key('champ-nom-paypal')));
     final numero = tester.getRect(find.byKey(const Key('champ-numero-paypal')));
+    expect(nom.height, 54);
+    expect(nom.width, numero.width);
+    expect(nom.bottom, lessThan(numero.top));
     final expiration = tester.getRect(
       find.byKey(const Key('champ-expiration-paypal')),
     );
@@ -347,6 +356,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Carte de paiement'), findsOneWidget);
+    expect(find.text('Nom sur la carte'), findsWidgets);
+    expect(find.byKey(const Key('champ-nom-paypal')), findsOneWidget);
     expect(find.text('1234 1234 1234 1234'), findsOneWidget);
     expect(find.text('MM/AA'), findsOneWidget);
     await tester.pump();
@@ -406,6 +417,98 @@ void main() {
     expect(bouton.onPressed, isNull);
     await _golden(tester, 'parametres_ajout_carte_erreur_390');
     expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('paiement nouvelle carte, nom absent refusé, 390', (tester) async {
+    final api = FauxApiService()..cartesPaiement = [];
+    final champs = _ChampsTest(nomValide: false);
+    await _pomper(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder:
+              (context) => Center(
+                child: FilledButton(
+                  onPressed:
+                      () => montrerPaiementPaypalSheet(
+                        context,
+                        totalLibelle: '200 000 FCFA · 456,60 CAD',
+                        monnaie: 'CAD',
+                        mentionBas: 'Activation immédiate',
+                        creerCommande:
+                            ({required enregistrerCarte, carteId}) =>
+                                api.creerCommandePaypalAbonnement(
+                                  dureeAnnees: 1,
+                                  enregistrerCarte: enregistrerCarte,
+                                  carteId: carteId,
+                                ),
+                        capturerCommande: api.capturerCommandePaypalAbonnement,
+                        champsTest: champs,
+                      ),
+                  child: const Text('Ouvrir'),
+                ),
+              ),
+        ),
+      ),
+      _Etat(api),
+    );
+    await tester.tap(find.text('Ouvrir'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Nom sur la carte'), findsWidgets);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(champs.pret, isTrue);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('payer-total-paypal')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('payer-total-paypal')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Nom sur la carte requis.'), findsOneWidget);
+    expect(api.appelsCommandePaypal, 0);
+    expect(api.appelsCapturePaypal, 0);
+    await _golden(tester, 'paiement_nom_carte_requis_390');
+  });
+
+  testWidgets('Paramètres ajout carte, nom absent refusé, 390', (tester) async {
+    final api = FauxApiService()..cartesPaiement = [];
+    final champs = _ChampsTest(nomValide: false);
+    await _pomper(
+      tester,
+      Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        body: Padding(
+          padding: const EdgeInsets.all(14),
+          child: CartesPaiementSection(champsTest: champs),
+        ),
+      ),
+      _Etat(api),
+    );
+    await tester.tap(find.text('Ajouter une carte'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Nom sur la carte'), findsWidgets);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(champs.pret, isTrue);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('payer-total-paypal')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('payer-total-paypal')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Nom sur la carte requis.'), findsOneWidget);
+    expect(api.appelsSetupCartePaypal, 0);
+    expect(api.appelsEnregistrerCartePaypal, 0);
+    await _golden(tester, 'parametres_nom_carte_requis_390');
   });
 
   testWidgets('iOS, aucune Carte, aucun Offrir menu recherche', (tester) async {

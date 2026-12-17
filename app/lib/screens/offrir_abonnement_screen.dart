@@ -13,7 +13,7 @@ import '../widgets/paiement_paypal_sheet.dart';
 
 /// Offrir l'abonnement, même feuille carte maquette.
 /// Fidèle mère, sa propre église. Fidèle ou admin tutelle,
-/// la mère racine. Prix FCFA et CAD figés par le serveur,
+/// la mère racine. Tarifs verrouillés au paiement.
 /// aperçu avant Payer, reçu complet et historique donateur.
 /// iOS absent, statut seulement.
 class OffrirAbonnementScreen extends StatefulWidget {
@@ -73,7 +73,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
     return formatMontantDevise(montant, 'CAD');
   }
 
-  /// Aperçu serveur d'abord. Son FCFA et son CAD figés sont
+  /// Aperçu serveur d'abord. Ses tarifs verrouillés sont
   /// affichés dans la feuille, puis la même facture part en
   /// commande. Aucun prix calculé ou inventé côté client.
   Future<void> _payer() async {
@@ -93,7 +93,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
       final capture = await montrerPaiementPaypalSheet(
         context,
         totalLibelle:
-            '${formatFcfa(montantFcfa)}, '
+            '${formatFcfa(montantFcfa)} · '
             '${formatMontantDevise(montantCad, 'CAD')}',
         monnaie: 'CAD',
         mentionBas: 'Reçu immédiat',
@@ -172,7 +172,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
               Text(
                 data['est_annexe'] == true
                     ? 'Église mère racine'
-                    : 'Votre propre église',
+                    : 'Votre église',
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
@@ -186,7 +186,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                 for (final offre in offres) _carteOffre(offre),
               const SizedBox(height: 4),
               const Text(
-                'FCFA et CAD figés par le serveur',
+                'Tarifs verrouillés au paiement.',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
@@ -263,7 +263,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '${formatFcfa(montantFcfa)}, ${_cad(offre)}',
+                          '${formatFcfa(montantFcfa)} · ${_cad(offre)}',
                           maxLines: 1,
                           style: const TextStyle(
                             fontFamily: 'Inter',
@@ -274,7 +274,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                         ),
                       ),
                       Text(
-                        '${formatFcfa((montantFcfa / (duree * 12)).round())}/mois',
+                        'environ ${formatFcfa((montantFcfa / (duree * 12)).round())}/mois',
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
@@ -343,7 +343,7 @@ class _RecuOffrir extends StatelessWidget {
             montantFcfa == null ? null : formatFcfa(montantFcfa),
           ),
           (
-            'Montant CAD figé',
+            'Montant CAD',
             montantCad == null ? null : formatMontantDevise(montantCad, 'CAD'),
           ),
           ('Taux', _texte('taux_change')),

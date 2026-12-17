@@ -9549,6 +9549,102 @@ class FauxApiService implements ApiService {
     driveStatut = const DriveStatut(configure: true, connecte: false);
   }
 
+  DriveStatut drivePersonnelStatut =
+      const DriveStatut(configure: true, connecte: false);
+  List<DriveFichier> driveFichiersTest = const [];
+  List<DriveFichier> driveFichiersPersonnelTest = const [];
+  Map<String, dynamic>? drivePersonnelContenu;
+  final List<String> driveRestaurations = [];
+  final List<String> driveRestaurationsPersonnel = [];
+  int driveSauvegardesMaintenant = 0;
+
+  @override
+  Future<DriveStatut> patchPreferencesDrive({
+    String? sauvegardeFrequence,
+    String? sauvegardeHeure,
+  }) async {
+    driveStatut = DriveStatut(
+      configure: driveStatut.configure,
+      connecte: driveStatut.connecte,
+      email: driveStatut.email,
+      dossierId: driveStatut.dossierId,
+      derniereSynchroAt: driveStatut.derniereSynchroAt,
+      dernierStatut: driveStatut.dernierStatut,
+      derniereErreur: driveStatut.derniereErreur,
+      sauvegardeFrequence:
+          sauvegardeFrequence ?? driveStatut.sauvegardeFrequence,
+      sauvegardeHeure: sauvegardeHeure ?? driveStatut.sauvegardeHeure,
+    );
+    return driveStatut;
+  }
+
+  @override
+  Future<void> sauvegarderMaintenantDrive() async {
+    driveSauvegardesMaintenant++;
+  }
+
+  @override
+  Future<List<DriveFichier>> getFichiersDrive() async => driveFichiersTest;
+
+  @override
+  Future<void> restaurerDepuisDrive(String fichierId) async {
+    driveRestaurations.add(fichierId);
+  }
+
+  @override
+  Future<DriveStatut> getStatutDrivePersonnel() async =>
+      drivePersonnelStatut;
+
+  @override
+  Future<String> getUrlAutorisationDrivePersonnel() async =>
+      'https://accounts.google.com/o/oauth2/v2/auth?client_id=EXEMPLE';
+
+  @override
+  Future<DriveStatut> patchPreferencesDrivePersonnel({
+    String? sauvegardeFrequence,
+    String? sauvegardeHeure,
+  }) async {
+    drivePersonnelStatut = DriveStatut(
+      configure: drivePersonnelStatut.configure,
+      connecte: drivePersonnelStatut.connecte,
+      email: drivePersonnelStatut.email,
+      dossierId: drivePersonnelStatut.dossierId,
+      derniereSynchroAt: drivePersonnelStatut.derniereSynchroAt,
+      dernierStatut: drivePersonnelStatut.dernierStatut,
+      derniereErreur: drivePersonnelStatut.derniereErreur,
+      sauvegardeFrequence:
+          sauvegardeFrequence ?? drivePersonnelStatut.sauvegardeFrequence,
+      sauvegardeHeure:
+          sauvegardeHeure ?? drivePersonnelStatut.sauvegardeHeure,
+    );
+    return drivePersonnelStatut;
+  }
+
+  @override
+  Future<void> sauvegarderDrivePersonnel(
+    Map<String, dynamic> contenu,
+  ) async {
+    drivePersonnelContenu = contenu;
+  }
+
+  @override
+  Future<List<DriveFichier>> getFichiersDrivePersonnel() async =>
+      driveFichiersPersonnelTest;
+
+  @override
+  Future<Map<String, dynamic>> restaurerDrivePersonnel(
+    String fichierId,
+  ) async {
+    driveRestaurationsPersonnel.add(fichierId);
+    return drivePersonnelContenu ?? {'notes': [], 'preferences': {}};
+  }
+
+  @override
+  Future<void> deconnecterDrivePersonnel() async {
+    drivePersonnelStatut =
+        const DriveStatut(configure: true, connecte: false);
+  }
+
   @override
   Future<void> restaurerSauvegarde(String id) async {
     throw UnimplementedError('Sauvegarde non gérée en démo.');

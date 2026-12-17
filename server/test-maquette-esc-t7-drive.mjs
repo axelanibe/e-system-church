@@ -26,6 +26,7 @@
 // (utilisateur postgres / postgres).
 
 import { spawn, execFile } from 'node:child_process';
+import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -36,6 +37,7 @@ import {
   construireUrlAutorisation,
   signerEtatDrive,
   verifierEtatDrive,
+  verifierEtatDriveCible,
   DRIVE_REDIRECT_URI_PAR_DEFAUT,
   DRIVE_SCOPE,
 } from './dist/routes/drive.js';
@@ -62,6 +64,135 @@ function verifier(nom, condition, detail = '') {
   }
 }
 
+
+// Faux Google local. Aucun appel externe, aucun identifiant réel.
+const fauxGoogle = {
+  fichiers: new Map(),
+  dossiers: new Map(),
+  revocations: [],
+  compteur: 0,
+  echouerProchainEnvoi: false,
+  expirerMere: false,
+  serveur: null,
+  base: '',
+};
+
+function compteDepuisJeton(entete = '') {
+  return entete.replace('Bearer access-', '');
+}
+
+async function demarrerFauxGoogle(port) {
+  fauxGoogle.serveur = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    const morceaux = [];
+    for await (const morceau of req) morceaux.push(morceau);
+    const corps = Buffer.concat(morceaux);
+    const json = (statut, valeur) => {
+      res.writeHead(statut, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(valeur));
+    };
+
+    if (req.method === 'POST' && url.pathname === '/token') {
+      const params = new URLSearchParams(corps.toString('utf8'));
+      if (params.get('grant_type') === 'authorization_code') {
+        const compte = (params.get('code') ?? '').replace('code-', '');
+        return json(200, {
+          access_token: `access-${compte}`,
+          refresh_token: `refresh-${compte}`,
+          expires_in: 3600,
+        });
+      }
+      const compte = (params.get('refresh_token') ?? '').replace('refresh-', '');
+      if (compte === 'mere' && fauxGoogle.expirerMere) {
+        return json(400, { error: 'invalid_grant' });
+      }
+      return json(200, { access_token: `access-${compte}`, expires_in: 3600 });
+    }
+    if (req.method === 'POST' && url.pathname === '/revoke') {
+      const params = new URLSearchParams(corps.toString('utf8'));
+      fauxGoogle.revocations.push(params.get('token'));
+      return json(200, {});
+    }
+    if (req.method === 'GET' && url.pathname === '/drive/v3/about') {
+      const compte = compteDepuisJeton(req.headers.authorization);
+      return json(200, { user: { emailAddress: `${compte}@exemple.com` } });
+    }
+    if (req.method === 'GET' && url.pathname === '/drive/v3/files') {
+      const compte = compteDepuisJeton(req.headers.authorization);
+      const q = url.searchParams.get('q') ?? '';
+      if (q.includes('application/vnd.google-apps.folder')) {
+        const dossier = fauxGoogle.dossiers.get(compte);
+        return json(200, { files: dossier ? [{ id: dossier, name: 'e-System Church' }] : [] });
+      }
+      const dossier = q.match(/'([^']+)' in parents/)?.[1];
+      const files = [...fauxGoogle.fichiers.values()]
+        .filter((f) => f.parents.includes(dossier))
+        .map((f) => ({
+          id: f.id,
+          name: f.name,
+          size: String(f.content.length),
+          createdTime: f.createdTime,
+          modifiedTime: f.createdTime,
+          appProperties: f.appProperties,
+        }));
+      return json(200, { files });
+    }
+    if (req.method === 'POST' && url.pathname === '/drive/v3/files') {
+      const compte = compteDepuisJeton(req.headers.authorization);
+      const dossier = `dossier-${compte}`;
+      fauxGoogle.dossiers.set(compte, dossier);
+      return json(200, { id: dossier, name: 'e-System Church' });
+    }
+    if (req.method === 'POST' && url.pathname === '/upload/drive/v3/files') {
+      if (fauxGoogle.echouerProchainEnvoi) {
+        fauxGoogle.echouerProchainEnvoi = false;
+        return json(500, { error: 'backendError' });
+      }
+      const texte = corps.toString('utf8');
+      const metaBrute = texte.match(/\r\n\r\n(\{.*?\})\r\n--/s)?.[1] ?? '{}';
+      const meta = JSON.parse(metaBrute);
+      const debut = texte.indexOf('\r\n\r\n', texte.indexOf(metaBrute)) + 4;
+      const fin = texte.lastIndexOf('\r\n--');
+      const contenu = Buffer.from(texte.slice(debut, fin), 'utf8');
+      fauxGoogle.compteur += 1;
+      const id = `fichier-${fauxGoogle.compteur}`;
+      fauxGoogle.fichiers.set(id, {
+        id,
+        name: meta.name,
+        parents: meta.parents ?? [],
+        appProperties: meta.appProperties ?? {},
+        content: contenu,
+        createdTime: new Date().toISOString(),
+      });
+      return json(200, { id });
+    }
+    const telechargement = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/);
+    if (req.method === 'GET' && telechargement) {
+      const fichier = fauxGoogle.fichiers.get(decodeURIComponent(telechargement[1]));
+      if (!fichier) return json(404, { error: 'notFound' });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(fichier.content);
+    }
+    return json(404, { error: 'route_inconnue', path: url.pathname });
+  });
+  await new Promise((resolve) => fauxGoogle.serveur.listen(port, '127.0.0.1', resolve));
+  fauxGoogle.base = `http://127.0.0.1:${port}`;
+}
+
+function injecterFichier(dossier, contenu, appProperties = {}) {
+  fauxGoogle.compteur += 1;
+  const id = `fichier-${fauxGoogle.compteur}`;
+  fauxGoogle.fichiers.set(id, {
+    id,
+    name: `injecte-${id}.json`,
+    parents: [dossier],
+    appProperties,
+    content: Buffer.isBuffer(contenu) ? contenu : Buffer.from(contenu, 'utf8'),
+    createdTime: new Date().toISOString(),
+  });
+  return id;
+}
+
 async function creerBase(nomDb) {
   const admin = new Client({ connectionString: ADMIN });
   await admin.connect();
@@ -86,6 +217,8 @@ async function demarrerApi(port, databaseUrl, avecGoogle) {
     PORT: String(port),
     JWT_SECRET,
     PAYMENT_SECRETS_KEY,
+    GOOGLE_OAUTH_BASE_URL: fauxGoogle.base,
+    GOOGLE_DRIVE_API_BASE_URL: fauxGoogle.base,
   };
   if (avecGoogle) {
     env.GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID;
@@ -116,6 +249,7 @@ async function demarrerApi(port, databaseUrl, avecGoogle) {
 async function main() {
   const port = Number(process.env.PORT ?? 4126);
   const databaseUrl = `postgres://postgres:postgres@127.0.0.1:5432/${NOM_DB}`;
+  await demarrerFauxGoogle(port + 1);
   await creerBase(NOM_DB);
 
   const pool = new Client({ connectionString: databaseUrl });
@@ -186,6 +320,29 @@ async function main() {
       ]) {
         verifier(`migration 048 : colonne ${attendue}`, noms.includes(attendue));
       }
+      for (const table082 of [
+        'drive_connexions_personnelles',
+        'drive_preferences_personnelles',
+      ]) {
+        const presente = await pool.query(
+          `SELECT 1 FROM information_schema.tables WHERE table_name = $1`,
+          [table082],
+        );
+        verifier(`migration 082 : table ${table082}`, presente.rowCount === 1);
+      }
+      const colonnesPerso = await pool.query(
+        `SELECT column_name FROM information_schema.columns
+          WHERE table_name = 'drive_connexions_personnelles'`,
+      );
+      const nomsPerso = colonnesPerso.rows.map((r) => r.column_name);
+      verifier(
+        'migration 082 : personnel sans church_id',
+        nomsPerso.includes('user_id') && !nomsPerso.includes('church_id'),
+      );
+      const migration082 = await pool.query(
+        `SELECT 1 FROM schema_migrations WHERE name = '082_drive_personnel_restauration'`,
+      );
+      verifier('migration 082 enregistrée', migration082.rowCount === 1);
     } finally {
       api.kill();
       await once(api, 'exit').catch(() => {});
@@ -428,6 +585,360 @@ async function main() {
           deconnecter.statut === 404,
           deconnecter.texte,
         );
+
+        // --- E. Faux Google, mère tutelle membre, restauration -------
+        console.log('E. Drive complet avec faux Google :');
+        async function connecter(cheminAutorisation, jeton, code) {
+          const autorisation = await appel(base2, 'GET', cheminAutorisation, jeton);
+          const etat = new URL(autorisation.json.authorize_url).searchParams.get('state');
+          const retour = await appel(
+            base2,
+            'GET',
+            `/drive/oauth/callback?code=${code}&state=${encodeURIComponent(etat)}`,
+            null,
+          );
+          return { autorisation, etat, retour };
+        }
+
+        const connexionMere = await connecter(
+          '/drive/oauth/authorize',
+          jetonAdmin2,
+          'code-mere',
+        );
+        verifier(
+          'mère connectée par retour OAuth',
+          connexionMere.retour.statut === 200 &&
+            connexionMere.retour.texte.includes('mere@exemple.com'),
+          connexionMere.retour.texte,
+        );
+        const statutMere = await appel(base2, 'GET', '/drive/statut', jetonAdmin2);
+        verifier(
+          'mère statut connecté, dossier nommé',
+          statutMere.json?.connecte === true &&
+            statutMere.json?.email === 'mere@exemple.com' &&
+            statutMere.json?.dossier_nom === 'e-System Church',
+          statutMere.texte,
+        );
+        const prefsMere = await appel(base2, 'PATCH', '/drive/preferences', jetonAdmin2, {
+          sauvegarde_frequence: 'hebdomadaire',
+          sauvegarde_heure: '06:00',
+        });
+        verifier(
+          'mère préférences enregistrées',
+          prefsMere.json?.sauvegarde_frequence === 'hebdomadaire' &&
+            prefsMere.json?.sauvegarde_heure === '06:00',
+          prefsMere.texte,
+        );
+        const sauvegardeMere = await appel(
+          base2,
+          'POST',
+          '/drive/sauvegarder-maintenant',
+          jetonAdmin2,
+        );
+        verifier(
+          'mère sauvegarder maintenant',
+          sauvegardeMere.statut === 201 && Boolean(sauvegardeMere.json?.fichier_id),
+          sauvegardeMere.texte,
+        );
+        const fichierMereId = sauvegardeMere.json.fichier_id;
+        const enveloppeMere = JSON.parse(
+          fauxGoogle.fichiers.get(fichierMereId).content.toString('utf8'),
+        );
+        verifier(
+          'mère enveloppe chiffrée restaurable',
+          enveloppeMere.format === 'esystem-drive-v2' &&
+            enveloppeMere.type === 'eglise' &&
+            enveloppeMere.proprietaire_id === egliseId &&
+            Boolean(enveloppeMere.iv) &&
+            Boolean(enveloppeMere.tag) &&
+            !fauxGoogle.fichiers.get(fichierMereId).content.toString('utf8').includes('Église mère T7'),
+        );
+        const fichiersMere = await appel(base2, 'GET', '/drive/fichiers', jetonAdmin2);
+        verifier(
+          'mère liste Drive',
+          fichiersMere.json?.items?.some((f) => f.id === fichierMereId && f.type === 'eglise'),
+          fichiersMere.texte,
+        );
+        const restaurationSansConfirmation = await appel(
+          base2,
+          'POST',
+          '/drive/restaurer',
+          jetonAdmin2,
+          { fichier_id: fichierMereId, confirmation: 'oui' },
+        );
+        verifier(
+          'mère restauration sans RESTAURER refusée',
+          restaurationSansConfirmation.statut === 400,
+          restaurationSansConfirmation.texte,
+        );
+        const restaurationMere = await appel(
+          base2,
+          'POST',
+          '/drive/restaurer',
+          jetonAdmin2,
+          { fichier_id: fichierMereId, confirmation: 'RESTAURER' },
+        );
+        verifier(
+          'mère restauration confirmée',
+          restaurationMere.statut === 200 && restaurationMere.json?.ok === true,
+          restaurationMere.texte,
+        );
+
+        const tutelle = await appel(base2, 'POST', '/auth/register', null, {
+          eglise: { name: 'Église tutelle T7', city: 'Abidjan' },
+          admin: {
+            full_name: 'Admin tutelle T7',
+            email: 'admin-tutelle-t7@example.com',
+            password: 'Test1234!',
+          },
+        });
+        verifier('inscription tutelle', tutelle.statut === 201, tutelle.texte);
+        const jetonTutelle = tutelle.json.token;
+        const tutelleId = tutelle.json.church.id;
+        await pool.query(
+          `UPDATE churches SET parent_church_id = $2 WHERE id = $1`,
+          [tutelleId, egliseId],
+        );
+        await connecter('/drive/oauth/authorize', jetonTutelle, 'code-tutelle');
+        const sauvegardeTutelle = await appel(
+          base2,
+          'POST',
+          '/drive/sauvegarder-maintenant',
+          jetonTutelle,
+        );
+        verifier(
+          'tutelle compte séparé, sauvegarde propre',
+          sauvegardeTutelle.statut === 201,
+          sauvegardeTutelle.texte,
+        );
+        const fichiersTutelle = await appel(base2, 'GET', '/drive/fichiers', jetonTutelle);
+        verifier(
+          'tutelle ne liste pas le fichier mère',
+          !fichiersTutelle.json?.items?.some((f) => f.id === fichierMereId),
+          fichiersTutelle.texte,
+        );
+        const copieMereChezTutelle = injecterFichier(
+          'dossier-tutelle',
+          fauxGoogle.fichiers.get(fichierMereId).content,
+          { esystem_type: 'eglise', esystem_format: 'v2' },
+        );
+        const restaurationCroisee = await appel(
+          base2,
+          'POST',
+          '/drive/restaurer',
+          jetonTutelle,
+          { fichier_id: copieMereChezTutelle, confirmation: 'RESTAURER' },
+        );
+        verifier(
+          'tutelle restauration mère refusée',
+          restaurationCroisee.statut === 403,
+          restaurationCroisee.texte,
+        );
+
+        const connexionMembre = await connecter(
+          '/drive/personnel/oauth/authorize',
+          jetonFidele,
+          'code-membre',
+        );
+        const cibleMembre = verifierEtatDriveCible(connexionMembre.etat);
+        verifier(
+          'membre état OAuth personnel isolé',
+          cibleMembre?.type === 'personnel' && cibleMembre?.id === users[0].id,
+        );
+        verifier(
+          'membre connecté personnel',
+          connexionMembre.retour.statut === 200,
+          connexionMembre.retour.texte,
+        );
+        const prefsMembre = await appel(
+          base2,
+          'PATCH',
+          '/drive/personnel/preferences',
+          jetonFidele,
+          { sauvegarde_frequence: 'quotidienne', sauvegarde_heure: '07:30' },
+        );
+        verifier(
+          'membre préférences personnelles',
+          prefsMembre.json?.sauvegarde_frequence === 'quotidienne' &&
+            prefsMembre.json?.sauvegarde_heure === '07:30',
+          prefsMembre.texte,
+        );
+        const contenuPersonnel = {
+          notes: [{
+            id: 'note-exemple',
+            titre: 'Note EXEMPLE',
+            texte: 'Texte personnel EXEMPLE',
+            categorie: 'note',
+            created_at: '2026-12-17T06:00:00.000Z',
+            updated_at: '2026-12-17T06:00:00.000Z',
+          }],
+          preferences: { langue: 'fr', favoris_bible: [] },
+        };
+        const sauvegardeMembre = await appel(
+          base2,
+          'POST',
+          '/drive/personnel/sauvegarder',
+          jetonFidele,
+          contenuPersonnel,
+        );
+        verifier(
+          'membre sauvegarde personnelle',
+          sauvegardeMembre.statut === 201,
+          sauvegardeMembre.texte,
+        );
+        const fichierMembreId = sauvegardeMembre.json.fichier_id;
+        verifier(
+          'membre contenu chiffré sur Drive',
+          !fauxGoogle.fichiers.get(fichierMembreId).content.toString('utf8')
+            .includes('Texte personnel EXEMPLE'),
+        );
+        const fichiersMembre = await appel(
+          base2,
+          'GET',
+          '/drive/personnel/fichiers',
+          jetonFidele,
+        );
+        verifier(
+          'membre liste personnelle seulement',
+          fichiersMembre.json?.items?.length === 1 &&
+            fichiersMembre.json.items[0].type === 'personnel',
+          fichiersMembre.texte,
+        );
+        const restaurationMembreSansConfirmation = await appel(
+          base2,
+          'POST',
+          '/drive/personnel/restaurer',
+          jetonFidele,
+          { fichier_id: fichierMembreId, confirmation: 'oui' },
+        );
+        verifier(
+          'membre restauration sans RESTAURER refusée',
+          restaurationMembreSansConfirmation.statut === 400,
+        );
+        const restaurationMembre = await appel(
+          base2,
+          'POST',
+          '/drive/personnel/restaurer',
+          jetonFidele,
+          { fichier_id: fichierMembreId, confirmation: 'RESTAURER' },
+        );
+        verifier(
+          'membre restauration confirmée',
+          restaurationMembre.statut === 200 &&
+            restaurationMembre.json?.notes?.[0]?.id === 'note-exemple',
+          restaurationMembre.texte,
+        );
+
+        const { rows: autres } = await pool.query(
+          `INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id`,
+          ['autre-t7@example.com', hash, 'Autre membre T7'],
+        );
+        await pool.query(
+          `INSERT INTO church_users (user_id, church_id, role) VALUES ($1, $2, 'membre')`,
+          [autres[0].id, egliseId],
+        );
+        const jetonAutre = await login(base2, 'autre-t7@example.com');
+        await connecter('/drive/personnel/oauth/authorize', jetonAutre, 'code-autre');
+        const copieMembreChezAutre = injecterFichier(
+          'dossier-autre',
+          fauxGoogle.fichiers.get(fichierMembreId).content,
+          { esystem_type: 'personnel', esystem_format: 'v2' },
+        );
+        const restaurationAutre = await appel(
+          base2,
+          'POST',
+          '/drive/personnel/restaurer',
+          jetonAutre,
+          { fichier_id: copieMembreChezAutre, confirmation: 'RESTAURER' },
+        );
+        verifier(
+          'autre membre restauration croisée refusée',
+          restaurationAutre.statut === 403,
+          restaurationAutre.texte,
+        );
+
+        const ancienId = injecterFichier('dossier-mere', 'ancien-chiffre-sans-enveloppe');
+        const restaurationAncienne = await appel(
+          base2,
+          'POST',
+          '/drive/restaurer',
+          jetonAdmin2,
+          { fichier_id: ancienId, confirmation: 'RESTAURER' },
+        );
+        verifier(
+          'ancien fichier sans enveloppe refusé proprement',
+          restaurationAncienne.statut === 422,
+          restaurationAncienne.texte,
+        );
+
+        fauxGoogle.echouerProchainEnvoi = true;
+        const envoiEchoue = await appel(
+          base2,
+          'POST',
+          '/drive/sauvegarder-maintenant',
+          jetonAdmin2,
+        );
+        const statutEchec = await appel(base2, 'GET', '/drive/statut', jetonAdmin2);
+        verifier(
+          'échec envoi enregistré, erreur visible',
+          envoiEchoue.statut === 502 &&
+            statutEchec.json?.dernier_statut === 'echouee' &&
+            Boolean(statutEchec.json?.derniere_erreur),
+          `${envoiEchoue.texte} ${statutEchec.texte}`,
+        );
+        const reessai = await appel(
+          base2,
+          'POST',
+          '/drive/sauvegarder-maintenant',
+          jetonAdmin2,
+        );
+        const statutReessai = await appel(base2, 'GET', '/drive/statut', jetonAdmin2);
+        verifier(
+          'réessayer réussit, statut rétabli',
+          reessai.statut === 201 && statutReessai.json?.dernier_statut === 'reussie',
+          `${reessai.texte} ${statutReessai.texte}`,
+        );
+
+        fauxGoogle.expirerMere = true;
+        const fichiersExpires = await appel(base2, 'GET', '/drive/fichiers', jetonAdmin2);
+        const statutExpire = await appel(base2, 'GET', '/drive/statut', jetonAdmin2);
+        verifier(
+          'connexion expirée signalée',
+          fichiersExpires.statut === 409 &&
+            fichiersExpires.json?.error === 'drive_connexion_expiree' &&
+            statutExpire.json?.dernier_statut === 'echouee',
+          `${fichiersExpires.texte} ${statutExpire.texte}`,
+        );
+        fauxGoogle.expirerMere = false;
+
+        const deconnexionMembre = await appel(
+          base2,
+          'DELETE',
+          '/drive/personnel/connexion',
+          jetonFidele,
+        );
+        verifier(
+          'membre déconnexion, fichiers conservés',
+          deconnexionMembre.statut === 200 &&
+            deconnexionMembre.json?.fichiers_conserves === true &&
+            fauxGoogle.fichiers.has(fichierMembreId) &&
+            fauxGoogle.revocations.includes('refresh-membre'),
+          deconnexionMembre.texte,
+        );
+        const deconnexionMere = await appel(
+          base2,
+          'DELETE',
+          '/drive/connexion',
+          jetonAdmin2,
+        );
+        verifier(
+          'mère déconnexion, fichiers conservés',
+          deconnexionMere.statut === 200 &&
+            deconnexionMere.json?.fichiers_conserves === true &&
+            fauxGoogle.fichiers.has(fichierMereId) &&
+            fauxGoogle.revocations.includes('refresh-mere'),
+          deconnexionMere.texte,
+        );
       } finally {
         demarre2.api.kill();
         await once(demarre2.api, 'exit').catch(() => {});
@@ -438,6 +949,7 @@ async function main() {
   }
 
   await pool.end();
+  fauxGoogle.serveur?.close();
   console.log(echecs === 0 ? 'TOUS LES TESTS T7 REUSSIS' : `${echecs} ECHEC(S)`);
   process.exit(echecs === 0 ? 0 : 1);
 }

@@ -281,7 +281,7 @@ void main() {
     expect(find.text('Non configurée.'), findsNothing);
     expect(find.textContaining('GOOGLE_CLIENT'), findsNothing);
     expect(find.text('Connecter mon compte Google'), findsNothing);
-    expect(find.text('Créer une sauvegarde'), findsOneWidget);
+    expect(find.text('Créer une sauvegarde locale'), findsOneWidget);
     await _golden(tester, 'sauvegarde_390');
   });
 }

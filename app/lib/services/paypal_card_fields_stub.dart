@@ -30,6 +30,7 @@ class PaypalCardFieldsController {
   /// Cadre désactivé, même forme que le champ hébergé web.
   Widget champ(String type) {
     final texte = switch (type) {
+      'name' => 'Nom sur la carte',
       'number' => '1234 1234 1234 1234',
       'expiry' => 'MM/AA',
       _ => 'CVC',
