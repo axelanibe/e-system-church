@@ -157,7 +157,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Consultations sensibles'), findsNothing);
       expect(find.text('Sauvegarde'), findsWidgets);
-      expect(find.text('Sauvegarde automatique'), findsOneWidget);
+      expect(find.text('Automatique'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
