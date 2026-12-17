@@ -83,7 +83,7 @@ Future<void> _capture(WidgetTester tester, String nom) async {
       tester.element(find.byType(BureauCoquille)),
     );
   });
-  await tester.pumpAndSettle();
+  await tester.pump();
   // Captures bureau locales, hors dépôt comme les lots 1 à 3.
   if (File('test/goldens/$nom').existsSync()) {
     await expectLater(
@@ -91,6 +91,12 @@ Future<void> _capture(WidgetTester tester, String nom) async {
       matchesGoldenFile('goldens/$nom'),
     );
   }
+}
+
+Future<void> _stabiliser(WidgetTester tester) async {
+  // Logo pause animé en boucle calme, aucun pumpAndSettle.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
 }
 
 Future<void> _attendre(WidgetTester tester) async {
@@ -108,7 +114,7 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
     await bible.getChapitreBible(code: 'GEN', chapitre: 1);
     await bible.getChapitreBible(code: 'JHN', chapitre: 3);
   });
-  await tester.pumpAndSettle();
+  await _stabiliser(tester);
   await tester.tap(find.text('Projection').first);
   await _attendre(tester);
   expect(find.text('Programme du culte'), findsOneWidget);
@@ -202,29 +208,33 @@ void main() {
     await _attendre(tester);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
     await tester.tap(find.text('Envoyer en direct'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
-    // Pause, logo pro affiché, jamais noir vide.
+    // Pause, logo pro blanc animé, jamais noir vide.
     await tester.tap(find.byTooltip('Pause logo'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 140));
     expect(find.text('Direct · pause logo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
+    expect(find.byKey(const ValueKey('logo-pause-blanc-anime')), findsWidgets);
     expect(find.text('Temple Exemple'), findsWidgets);
+    await _capture(tester, 'bureau_lot4_pause_logo_debut_1440.png');
+    await tester.pump(const Duration(milliseconds: 1700));
     await _capture(tester, 'bureau_lot4_pause_logo_1440.png');
     // Reprise exacte du verset en direct.
     await tester.tap(find.byTooltip('Reprendre'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.text('Direct télévision'), findsOneWidget);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
 
     await tester.tap(find.byTooltip('Écran noir · B'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     await tester.tap(find.byTooltip('Logo église · L'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.text('Temple Exemple'), findsWidgets);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(tester.takeException(), isNull);
   });
 
@@ -236,15 +246,18 @@ void main() {
     expect(tester.takeException(), isNull);
     await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
     await tester.tap(find.byTooltip('Pause logo'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 140));
     expect(find.text('Direct · pause logo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
     expect(find.text('Temple Exemple'), findsWidgets);
+    await _capture(tester, 'bureau_lot4_pause_logo_debut_tutelle_1280.png');
+    await tester.pump(const Duration(milliseconds: 1700));
     await _capture(tester, 'bureau_lot4_pause_logo_tutelle_1280.png');
     await tester.tap(find.byTooltip('Reprendre'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
 
     await tester.tap(find.text('Chants'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     final champs = find.byType(TextField);
     await tester.enterText(champs.at(0), 'Chant Exemple');
     await tester.enterText(
@@ -252,16 +265,16 @@ void main() {
       'Couplet 1\nParole exemple un\n\nRefrain\nParole exemple refrain',
     );
     await tester.tap(find.text('Enregistrer'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.text('Chant Exemple'), findsWidgets);
     await tester.tap(find.text('Au programme'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.textContaining('Couplet 1'), findsWidgets);
 
     await tester.tap(find.text('Annonce'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     await tester.tap(find.text('Minuteur au programme'));
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.textContaining('Le culte commence'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -283,12 +296,49 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _stabiliser(tester);
     expect(find.textContaining('Louis Segond 1910'), findsOneWidget);
     if (File('test/goldens/bureau_lot4_sortie_tv.png').existsSync()) {
       await expectLater(
         find.byType(BureauRenduDiapo),
         matchesGoldenFile('goldens/bureau_lot4_sortie_tv.png'),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sortie télévision pause logo blanc animé', (tester) async {
+    await _taille(tester, const Size(1280, 720));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BureauRenduDiapo(
+            diapo: BureauDiapo.logo,
+            reglages: BureauReglagesProjection(),
+            eglise: 'Temple Exemple',
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 140));
+    final fond = tester.widget<ColoredBox>(
+      find.byKey(const ValueKey('logo-pause-fond-blanc')),
+    );
+    expect(fond.color, Colors.white);
+    expect(find.text('Temple Exemple'), findsOneWidget);
+    if (File('test/goldens/bureau_lot4_sortie_tv_pause_debut.png')
+        .existsSync()) {
+      await expectLater(
+        find.byType(BureauRenduDiapo),
+        matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_debut.png'),
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 1700));
+    if (File('test/goldens/bureau_lot4_sortie_tv_pause_milieu.png')
+        .existsSync()) {
+      await expectLater(
+        find.byType(BureauRenduDiapo),
+        matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_milieu.png'),
       );
     }
     expect(tester.takeException(), isNull);

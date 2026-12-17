@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -52,6 +53,28 @@ class BureauRenduDiapo extends StatelessWidget {
     if (diapo.type == BureauDiapoType.noir) {
       return const ColoredBox(color: Colors.black);
     }
+    if (diapo.type == BureauDiapoType.logo) {
+      // Pause et logo direct, fond blanc pur toujours.
+      // Noir seulement par choix explicite de la régie.
+      return ColoredBox(
+        key: const ValueKey('logo-pause-fond-blanc'),
+        color: Colors.white,
+        child: LayoutBuilder(
+          builder: (context, contraintes) {
+            final base =
+                (contraintes.maxHeight / (compact ? 9.5 : 11)) *
+                reglages.taille;
+            return _LogoPauseAnime(
+              eglise: eglise,
+              hauteur: contraintes.maxHeight,
+              largeur: contraintes.maxWidth,
+              tailleTexte: base.clamp(13.0, 96.0),
+              compact: compact,
+            );
+          },
+        ),
+      );
+    }
     final fond = _fondSortie(reglages);
     final texte = _texteSortie(reglages);
     final alignement = reglages.centre ? TextAlign.center : TextAlign.left;
@@ -63,30 +86,6 @@ class BureauRenduDiapo extends StatelessWidget {
               (contraintes.maxHeight / (compact ? 9.5 : 11)) * reglages.taille;
           final tailleTexte = base.clamp(13.0, 96.0);
           final marge = contraintes.maxWidth * 0.07;
-          if (diapo.type == BureauDiapoType.logo) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset(
-                    'assets/logo-e-system-pro-transparent.png',
-                    height: contraintes.maxHeight * 0.42,
-                    fit: BoxFit.contain,
-                  ),
-                  SizedBox(height: contraintes.maxHeight * 0.04),
-                  Text(
-                    eglise,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: texte,
-                      fontSize: tailleTexte * 0.8,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
           return Padding(
             padding: EdgeInsets.symmetric(
               horizontal: marge,
@@ -161,6 +160,163 @@ class BureauRenduDiapo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Logo pro intact, grand centré, fond blanc pur.
+/// Fondu entrée, pulsation légère, arcs discrets, boucle calme.
+class _LogoPauseAnime extends StatefulWidget {
+  const _LogoPauseAnime({
+    required this.eglise,
+    required this.hauteur,
+    required this.largeur,
+    required this.tailleTexte,
+    required this.compact,
+  });
+
+  final String eglise;
+  final double hauteur;
+  final double largeur;
+  final double tailleTexte;
+  final bool compact;
+
+  @override
+  State<_LogoPauseAnime> createState() => _LogoPauseAnimeState();
+}
+
+class _LogoPauseAnimeState extends State<_LogoPauseAnime>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controleur;
+
+  @override
+  void initState() {
+    super.initState();
+    _controleur = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controleur.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final animationsReduites =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final hauteurLogo = widget.hauteur * (widget.compact ? 0.56 : 0.62);
+    final largeurLogo = math.min(hauteurLogo, widget.largeur * 0.72);
+    return AnimatedBuilder(
+      animation: _controleur,
+      builder: (context, _) {
+        final phase = animationsReduites ? 0.5 : _controleur.value;
+        final fondu = animationsReduites
+            ? 1.0
+            : Curves.easeOut.transform((phase / 0.22).clamp(0.0, 1.0));
+        final pulsation = animationsReduites
+            ? 1.0
+            : 1 + math.sin(phase * math.pi * 2) * 0.012;
+        return Opacity(
+          key: const ValueKey('logo-pause-blanc-anime'),
+          opacity: fondu,
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.largeur * 0.06,
+                vertical: widget.hauteur * 0.035,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: largeurLogo * 1.18,
+                    height: hauteurLogo * 1.08,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        CustomPaint(
+                          size: Size(largeurLogo * 1.14, hauteurLogo * 1.04),
+                          painter: _ArcsLogoPainter(
+                            phase: phase,
+                            animationsReduites: animationsReduites,
+                          ),
+                        ),
+                        Transform.scale(
+                          scale: pulsation,
+                          child: Image.asset(
+                            'assets/logo-e-system-pro-transparent.png',
+                            width: largeurLogo,
+                            height: hauteurLogo,
+                            fit: BoxFit.contain,
+                            semanticLabel: 'Logo e-System Church',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: widget.hauteur * 0.025),
+                  Text(
+                    widget.eglise,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: BureauCouleurs.texte,
+                      fontSize: widget.tailleTexte * 0.78,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ArcsLogoPainter extends CustomPainter {
+  const _ArcsLogoPainter({
+    required this.phase,
+    required this.animationsReduites,
+  });
+
+  final double phase;
+  final bool animationsReduites;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = Offset(size.width / 2, size.height / 2);
+    final rayon = math.min(size.width, size.height) * 0.48;
+    final rotation = animationsReduites ? 0.0 : phase * math.pi * 2;
+    final arcs = <(Color, double, double, double)>[
+      (BureauCouleurs.bleu, 0.34, rotation, 1.15),
+      (_or, 0.28, -rotation * 0.72 + 2.2, 0.82),
+      (BureauCouleurs.nuit2, 0.18, rotation * 0.55 + 4.1, 0.58),
+    ];
+    for (final (couleur, opacite, debut, balayage) in arcs) {
+      final pinceau = Paint()
+        ..color = couleur.withValues(alpha: opacite)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.4, rayon * 0.018)
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        Rect.fromCircle(center: centre, radius: rayon),
+        debut,
+        balayage,
+        false,
+        pinceau,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArcsLogoPainter ancien) =>
+      ancien.phase != phase || ancien.animationsReduites != animationsReduites;
 }
 
 class _MinuteurTexte extends StatefulWidget {
