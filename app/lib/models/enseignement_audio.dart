@@ -91,7 +91,11 @@ class PackCatalogue {
     etat: json['etat'] as String? ?? 'a_configurer',
   );
 
-  bool get prixConfigure => etat == 'configure' && prixMontant != null;
+  bool get prixConfigure =>
+      etat == 'configure' &&
+      prixMontant != null &&
+      prixMontant! > 0 &&
+      (prixDevise?.trim().isNotEmpty ?? false);
 
   /// Prix lisible avec devise, ou état à configurer.
   String get prixLisible {

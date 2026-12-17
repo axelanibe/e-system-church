@@ -21,6 +21,7 @@ class _ApiConsentements extends FauxApiService {
   List<String> masquesSauves = [];
   bool? whatsappSauve;
   bool? smsSauve;
+  bool? activitesNePasRappelerSauve;
 
   @override
   Future<MesConsentements> getMesConsentements() async {
@@ -36,13 +37,16 @@ class _ApiConsentements extends FauxApiService {
   Future<MesConsentements> saveMesConsentements({
     bool? whatsapp,
     bool? smsRepli,
+    bool? activitesNePasRappeler,
   }) async {
     whatsappSauve = whatsapp;
     smsSauve = smsRepli;
+    activitesNePasRappelerSauve = activitesNePasRappeler;
     return MesConsentements(
       whatsapp: whatsapp ?? false,
       smsRepli: smsRepli ?? false,
       evenementsVieMasques: masquesSauves,
+      activitesNePasRappeler: activitesNePasRappeler ?? false,
     );
   }
 
@@ -139,9 +143,15 @@ void main() {
     await _pomper(tester, api, 'membre');
 
     expect(find.byType(Checkbox), findsNothing);
-    // Mode économique, WhatsApp, SMS, quatre événements de vie.
-    expect(find.byType(Switch), findsNWidgets(7));
+    // Mode économique, WhatsApp, SMS, activités, quatre événements de vie.
+    expect(find.byType(Switch), findsNWidgets(8));
     expect(find.text('Ne pas rappeler'), findsOneWidget);
+    expect(find.text('Activités'), findsOneWidget);
+
+    await tester.tap(find.text('Activités'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.activitesNePasRappelerSauve, isTrue);
 
     await tester.tap(find.text('Mariage'));
     await tester.pump();

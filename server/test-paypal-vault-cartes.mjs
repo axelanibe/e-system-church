@@ -42,6 +42,8 @@ const appels = [];
 let compteurSetup = 0;
 let compteurCommande = 0;
 let listeDistante = [];
+let echecUserToken = false;
+let echecSetup = false;
 let vaultCapture = {
   id: "VAULT-CAPTURE",
   customer: { id: "CUST-1" },
@@ -72,6 +74,13 @@ async function fauxFetch(url, init = {}) {
   appels.push({ url: u, methode, corps });
   if (u.includes("api.stripe.com")) return reponse(200, { id: "pm_legacy" });
   if (u.endsWith("/v1/oauth2/token")) {
+    if (echecUserToken && corps.response_type === "id_token") {
+      return reponse(401, {
+        name: "INVALID_CLIENT",
+        debug_id: "DEBUG-SECRET-123",
+        message: "client_id invalide DEBUG-SECRET-123",
+      });
+    }
     return reponse(200, {
       access_token: "jeton-test",
       expires_in: 3600,
@@ -81,6 +90,13 @@ async function fauxFetch(url, init = {}) {
     });
   }
   if (u.endsWith("/v3/vault/setup-tokens") && methode === "POST") {
+    if (echecSetup) {
+      return reponse(422, {
+        name: "UNPROCESSABLE_ENTITY",
+        debug_id: "DEBUG-SETUP-456",
+        details: [{ issue: "CUSTOMER_NOT_FOUND", description: "CUST-SECRET" }],
+      });
+    }
     compteurSetup += 1;
     return reponse(201, {
       id: `SETUP-${compteurSetup}`,
@@ -295,15 +311,15 @@ async function fausseRequete(sql, params = []) {
     return { rows: [] };
   }
   if (q.includes("INSERT INTO intentions_vault")) {
-    if (!intentions.has(params[0])) {
-      intentions.set(params[0], {
-        facture_abonnement_id: params[0],
-        user_id: params[1],
-        enregistrer_carte: params[2],
-        carte_id: params[3],
-        paypal_order_id: null,
-      });
-    }
+    const existante = intentions.get(params[0]);
+    intentions.set(params[0], {
+      facture_abonnement_id: q.includes("pack_espace_id") ? null : params[0],
+      pack_espace_id: q.includes("pack_espace_id") ? params[0] : null,
+      user_id: params[1],
+      enregistrer_carte: params[2],
+      carte_id: params[3],
+      paypal_order_id: existante?.paypal_order_id ?? null,
+    });
     return { rows: [] };
   }
   if (q.includes("UPDATE intentions_vault")) {
@@ -317,41 +333,46 @@ async function fausseRequete(sql, params = []) {
   }
   if (q.includes("INSERT INTO factures_abonnement")) {
     compteurFacture += 1;
-    const offrir = q.includes("donateur_user_id");
-    const facture = offrir
-      ? {
-          id: `facture-${compteurFacture}`,
-          church_id: params[0],
-          numero: params[1],
-          montant_fcfa: params[2],
-          duree_annees: params[3],
-          devise: "CAD",
-          montant_devise: params[4],
-          taux_change: params[5],
-          statut: "en_attente",
-          donateur_user_id: params[8],
-          donateur_nom: params[9],
-          eglise_donatrice_id: params[10],
-          prolongation_appliquee: false,
-          paypal_order_id: null,
-        }
-      : {
-          id: `facture-${compteurFacture}`,
-          church_id: params[0],
-          numero: params[1],
-          montant_fcfa: params[2],
-          duree_annees: params[3],
-          code_promo: params[4],
-          devise: "CAD",
-          montant_devise: params[5],
-          taux_change: params[6],
-          statut: "en_attente",
-          donateur_user_id: null,
-          prolongation_appliquee: false,
-          paypal_order_id: null,
-        };
+    const facture = {
+      id: `00000000-0000-4000-8000-${String(1000 + compteurFacture).padStart(12, "0")}`,
+      church_id: params[0],
+      numero: params[1],
+      montant_fcfa: params[2],
+      duree_annees: params[3],
+      code_promo: params[4],
+      devise: "CAD",
+      montant_devise: params[5],
+      taux_change: params[6],
+      taux_date: params[7],
+      taux_source: params[8],
+      statut: "en_attente",
+      donateur_user_id: params[9],
+      donateur_nom: params[10],
+      eglise_donatrice_id: params[11],
+      prolongation_appliquee: false,
+      paypal_order_id: null,
+      created_at: new Date().toISOString(),
+    };
     factures.set(facture.id, facture);
     return { rows: [facture] };
+  }
+  if (
+    q.includes("FROM factures_abonnement") &&
+    q.includes("created_at >=")
+  ) {
+    const facture = [...factures.values()]
+      .filter(
+        (f) =>
+          f.church_id === params[0] &&
+          f.duree_annees === params[1] &&
+          f.montant_fcfa === params[2] &&
+          f.statut === "en_attente" &&
+          (f.code_promo ?? null) === params[3] &&
+          (f.donateur_user_id ?? null) === params[4] &&
+          (f.eglise_donatrice_id ?? null) === params[5],
+      )
+      .at(-1);
+    return { rows: facture ? [facture] : [] };
   }
   if (q.includes("UPDATE factures_abonnement SET paypal_order_id")) {
     factures.get(params[0]).paypal_order_id = params[1];
@@ -460,6 +481,47 @@ verifier(
     !config1.body.includes("stripe-test"),
 );
 
+echecUserToken = true;
+const configSansUserToken = await app.inject({
+  method: "GET",
+  url: "/moi/cartes-paiement/config",
+  headers: authAdmin,
+});
+const corpsSansUserToken = JSON.parse(configSansUserToken.body);
+verifier(
+  "config client_id gardé si user token échoue",
+  configSansUserToken.statusCode === 200 &&
+    corpsSansUserToken.client_id === "client-test" &&
+    corpsSansUserToken.user_id_token === null &&
+    corpsSansUserToken.user_id_token_disponible === false &&
+    Array.isArray(corpsSansUserToken.items),
+  configSansUserToken.body,
+);
+verifier(
+  "config erreur sans identifiant",
+  !configSansUserToken.body.includes("DEBUG-SECRET") &&
+    !configSansUserToken.body.includes("INVALID_CLIENT"),
+);
+echecUserToken = false;
+echecSetup = true;
+const setupRefuse = await app.inject({
+  method: "POST",
+  url: "/moi/cartes-paiement/paypal/setup-token",
+  headers: authAdmin,
+  payload: {},
+});
+verifier(
+  "setup refusé erreur exacte propre",
+  setupRefuse.statusCode === 502 &&
+    JSON.parse(setupRefuse.body).message ===
+      "Carte non enregistrée. Vérifiez la carte et réessayez." &&
+    !setupRefuse.body.includes("DEBUG-SETUP") &&
+    !setupRefuse.body.includes("CUSTOMER_NOT_FOUND") &&
+    !setupRefuse.body.includes("CUST-SECRET"),
+  setupRefuse.body,
+);
+echecSetup = false;
+
 // -- Setup token lié user, empreinte, expiration ------------------------------
 const brutRefuse = await app.inject({
   method: "POST",
@@ -469,8 +531,8 @@ const brutRefuse = await app.inject({
 });
 verifier("donnée carte brute refusée 400", brutRefuse.statusCode === 400);
 verifier(
-  "aucun setup PayPal sur donnée brute",
-  compteAppels("/v3/vault/setup-tokens", "POST") === 0,
+  "aucun setup PayPal supplémentaire sur donnée brute",
+  compteAppels("/v3/vault/setup-tokens", "POST") === 1,
 );
 const setup = await app.inject({
   method: "POST",
@@ -816,7 +878,7 @@ const offrirMere = await app.inject({
   headers: authAdmin,
   payload: { duree_annees: 1 },
 });
-verifier("offrir depuis mère refusé", offrirMere.statusCode === 400);
+verifier("offrir depuis mère accepté", offrirMere.statusCode === 201, offrirMere.body);
 
 // -- Vault APPROVED sans id, en attente puis synchroniser ---------------------
 vaultCapture = { customer: { id: "CUST-1" }, status: "APPROVED" };

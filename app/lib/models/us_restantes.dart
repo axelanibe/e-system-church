@@ -388,10 +388,14 @@ class MesConsentements {
   final bool smsRepli;
   final List<String> evenementsVieMasques;
 
+  /// Ne pas rappeler les activités publiées de mon église.
+  final bool activitesNePasRappeler;
+
   const MesConsentements({
     required this.whatsapp,
     required this.smsRepli,
     required this.evenementsVieMasques,
+    this.activitesNePasRappeler = false,
   });
 
   factory MesConsentements.fromJson(Map<String, dynamic> json) =>
@@ -399,5 +403,7 @@ class MesConsentements {
         whatsapp: json['whatsapp_consentement'] as bool? ?? false,
         smsRepli: json['sms_repli_consentement'] as bool? ?? false,
         evenementsVieMasques: _textes(json['evenements_vie_masques']),
+        activitesNePasRappeler:
+            json['activites_ne_pas_rappeler'] as bool? ?? false,
       );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../services/paypal_card_fields.dart';
 import '../state/app_state.dart';
 import 'carte_paiement_visuel.dart';
 import 'common_widgets.dart';
@@ -13,7 +14,8 @@ import 'paiement_paypal_sheet.dart';
 /// ajout par feuille vault PayPal seulement. Aucun numéro
 /// complet ni CVC dans Flutter.
 class CartesPaiementSection extends StatefulWidget {
-  const CartesPaiementSection({super.key});
+  final PaypalCardFieldsController? champsTest;
+  const CartesPaiementSection({super.key, this.champsTest});
 
   @override
   State<CartesPaiementSection> createState() => _CartesPaiementSectionState();
@@ -63,7 +65,10 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
   }
 
   Future<void> _ajouter() async {
-    final ajoute = await montrerAjoutCartePaypalSheet(context);
+    final ajoute = await montrerAjoutCartePaypalSheet(
+      context,
+      champsTest: widget.champsTest,
+    );
     if (ajoute && mounted) await _charger();
   }
 

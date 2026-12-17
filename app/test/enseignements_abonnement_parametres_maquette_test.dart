@@ -157,12 +157,47 @@ void main() {
     expect(find.text('5000 FCFA'), findsOneWidget);
     expect(find.text('Choisir'), findsNWidgets(3));
     expect(find.text('Espace partagé'), findsNWidgets(3));
+    final choisir5 = tester.widget<FilledButton>(
+      find.byKey(const Key('choisir-pack-5')),
+    );
+    final choisir10 = tester.widget<FilledButton>(
+      find.byKey(const Key('choisir-pack-10')),
+    );
+    final choisir25 = tester.widget<FilledButton>(
+      find.byKey(const Key('choisir-pack-25')),
+    );
+    expect(choisir5.onPressed, isNotNull);
+    expect(choisir10.onPressed, isNull);
+    expect(choisir25.onPressed, isNull);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -520));
     await tester.pump(const Duration(milliseconds: 400));
     await expectLater(
       find.byType(AbonnementScreen),
       matchesGoldenFile('goldens/abonnement_packs_390.png'),
     );
+    await tester.ensureVisible(find.byKey(const Key('choisir-pack-5')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('choisir-pack-5')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Paiement'), findsOneWidget);
+    expect(find.text('5 000 FCFA'), findsOneWidget);
+    expect(find.text('Total PayPal'), findsOneWidget);
+    expect(find.text('11,42 CAD'), findsWidgets);
+    expect(find.text('Payer 11,42 CAD'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('payer-total-paypal')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('payer-total-paypal')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(api.dernierPackPaypalGo, 5);
+    expect(api.appelsCommandePaypal, 1);
+    expect(api.appelsCapturePaypal, 1);
+    expect(find.text('Pack 5 Go actif'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

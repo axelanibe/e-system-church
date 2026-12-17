@@ -198,15 +198,21 @@ export function registerCartesPaiementRoutes(
       const items = await listerCartesPaiement(db, req.session.userId);
       let userIdToken: string | null = null;
       if (config) {
-        const customerId = await lireCustomerIdPaypal(
-          db,
-          req.session.userId,
-        );
-        userIdToken = await genererUserIdTokenPaypal(
-          config,
-          customerId,
-          fetchImpl,
-        );
+        try {
+          const customerId = await lireCustomerIdPaypal(
+            db,
+            req.session.userId,
+          );
+          userIdToken = await genererUserIdTokenPaypal(
+            config,
+            customerId,
+            fetchImpl,
+          );
+        } catch {
+          // Le jeton utilisateur aide Vault, il ne bloque pas les
+          // champs hébergés. client_id et cartes restent rendus.
+          userIdToken = null;
+        }
       }
       return reply.send({
         prestataire: "paypal",
@@ -214,6 +220,7 @@ export function registerCartesPaiementRoutes(
         client_id: config?.clientId ?? null,
         environnement: config?.environnement ?? etat.environnement,
         user_id_token: userIdToken,
+        user_id_token_disponible: userIdToken !== null,
         items,
       });
     } catch (e) {
@@ -266,7 +273,7 @@ export function registerCartesPaiementRoutes(
         ) {
           return reply.code(409).send({
             error: "customer_incoherent",
-            message: "Compte PayPal incohérent, carte non enregistrée.",
+            message: "Carte non enregistrée. Réessayez.",
           });
         }
         await db.query(
@@ -316,7 +323,7 @@ export function registerCartesPaiementRoutes(
       if (!parsed.success) {
         return reply.code(400).send({
           error: "invalid_input",
-          message: "Setup token requis, aucune donnée de carte acceptée.",
+          message: "Carte non enregistrée. Réessayez.",
         });
       }
       const config = configOuNull();
@@ -339,7 +346,7 @@ export function registerCartesPaiementRoutes(
         if (!intention) {
           return reply.code(404).send({
             error: "setup_token_introuvable",
-            message: "Setup token introuvable pour votre compte.",
+            message: "Carte non enregistrée. Réessayez.",
           });
         }
         if (intention.statut === "consomme" && intention.carte_id) {
@@ -362,7 +369,7 @@ export function registerCartesPaiementRoutes(
           );
           return reply.code(410).send({
             error: "setup_token_expire",
-            message: "Setup token expiré, recommencez l'enregistrement.",
+            message: "Délai dépassé. Recommencez l'enregistrement de la carte.",
           });
         }
 
@@ -379,13 +386,13 @@ export function registerCartesPaiementRoutes(
         ) {
           return reply.code(409).send({
             error: "customer_incoherent",
-            message: "Compte PayPal incohérent, carte non enregistrée.",
+            message: "Carte non enregistrée. Réessayez.",
           });
         }
         if (!carteVault.derniersQuatre) {
           return reply.code(502).send({
             error: "provider_error",
-            message: "Réponse PayPal incomplète, carte non enregistrée.",
+            message: "Carte non enregistrée. Réessayez.",
           });
         }
 
@@ -401,7 +408,7 @@ export function registerCartesPaiementRoutes(
             await client.query("ROLLBACK");
             return reply.code(409).send({
               error: "customer_incoherent",
-              message: "Compte PayPal incohérent, carte non enregistrée.",
+              message: "Carte non enregistrée. Réessayez.",
             });
           }
           await client.query(
@@ -562,13 +569,13 @@ export function registerCartesPaiementRoutes(
           if (!reponse.ok && !dejaDetachee) {
             return reply.code(502).send({
               error: "provider_error",
-              message: "Suppression refusée par le prestataire.",
+              message: "Carte non supprimée. Réessayez.",
             });
           }
         } else {
           return reply.code(409).send({
             error: "prestataire_inconnu",
-            message: "Carte d'un prestataire inconnu.",
+            message: "Carte non supprimée. Réessayez.",
           });
         }
         await db.query(

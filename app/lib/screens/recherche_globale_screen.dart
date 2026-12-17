@@ -573,6 +573,14 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'État et renouvellement de l’abonnement',
         () => const AbonnementScreen(),
       ),
+      if (!surIosNatif &&
+          !(state.church?.isMere ?? true))
+        _EcranCherchable(
+          'heart',
+          'Offrir l’abonnement',
+          'Offrir à l’église mère racine',
+          () => const OffrirAbonnementScreen(),
+        ),
     ];
   }
 

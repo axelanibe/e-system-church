@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,7 +6,6 @@ import '../config/icones_lucide.dart';
 import '../services/paypal_card_fields.dart';
 import '../state/app_state.dart';
 import 'carte_paiement_visuel.dart';
-import 'common_widgets.dart';
 
 /// Création commande serveur. Total déjà figé avant la feuille,
 /// aucun montant envoyé par le client.
@@ -21,6 +19,72 @@ typedef CreerCommandePaypal =
 typedef CapturerCommandePaypal =
     Future<Map<String, dynamic>> Function(String orderId);
 
+/// Erreur paiement propre. Jamais identifiant, code, statut
+/// technique ni message brut du prestataire.
+String messageErreurPaiementPropre(Object error, {bool ajoutCarte = false}) {
+  final brut = error.toString().trim();
+  const exacts = {
+    'Paiement refusé. Vérifiez la carte et réessayez.',
+    'Paiement indisponible pour le moment. Réessayez.',
+    'Paiement impossible pour le moment. Réessayez.',
+    'Carte non enregistrée. Vérifiez la carte et réessayez.',
+    'Carte non enregistrée. Réessayez.',
+    'Nouvelle carte indisponible pour le moment.',
+    'Nouvelle carte indisponible pour le moment. Réessayez.',
+    'Prix à configurer par la plateforme.',
+    'Taux du jour indisponible, aucun taux inventé.',
+    'Total à recalculer. Fermez puis rouvrez le paiement.',
+    'Choisissez enregistrer ou une carte existante.',
+    'Carte introuvable pour votre compte.',
+    'Délai dépassé. Recommencez l’enregistrement de la carte.',
+    'Paiement non confirmé, aucun abonnement activé.',
+    'Paiement non confirmé, aucun pack activé.',
+  };
+  if (exacts.contains(brut)) return brut;
+  final bas = brut.toLowerCase();
+  if (bas.contains('load failed') ||
+      bas.contains('socketexception') ||
+      bas.contains('failed host lookup') ||
+      bas.contains('network is unreachable') ||
+      bas.contains('connection refused') ||
+      bas.contains('clientexception')) {
+    return 'Pas de connexion internet. Vérifiez votre connexion et réessayez.';
+  }
+  if (bas.contains('prix à configurer')) {
+    return 'Prix à configurer par la plateforme.';
+  }
+  if (bas.contains('taux du jour indisponible')) {
+    return 'Taux du jour indisponible, aucun taux inventé.';
+  }
+  if (bas.contains('total à recalculer')) {
+    return 'Total à recalculer. Fermez puis rouvrez le paiement.';
+  }
+  if (bas.contains('délai dépassé') || bas.contains('expiré')) {
+    return ajoutCarte
+        ? 'Délai dépassé. Recommencez l’enregistrement de la carte.'
+        : 'Paiement refusé. Vérifiez la carte et réessayez.';
+  }
+  if (bas.contains('refus') ||
+      bas.contains('declin') ||
+      bas.contains('invalid') ||
+      bas.contains('invalide') ||
+      bas.contains('incorrect')) {
+    return ajoutCarte
+        ? 'Carte non enregistrée. Vérifiez la carte et réessayez.'
+        : 'Paiement refusé. Vérifiez la carte et réessayez.';
+  }
+  if (bas.contains('indisponible') ||
+      bas.contains('non configur') ||
+      bas.contains('unavailable')) {
+    return ajoutCarte
+        ? 'Nouvelle carte indisponible pour le moment.'
+        : 'Paiement indisponible pour le moment. Réessayez.';
+  }
+  return ajoutCarte
+      ? 'Carte non enregistrée. Réessayez.'
+      : 'Paiement impossible pour le moment. Réessayez.';
+}
+
 /// Feuille Paiement maquette. Total figé, carte enregistrée
 /// ou Autre carte, champs hébergés PayPal sur le web.
 /// Hors web, cadres désactivés, carte enregistrée payable.
@@ -28,10 +92,12 @@ typedef CapturerCommandePaypal =
 Future<Map<String, dynamic>?> montrerPaiementPaypalSheet(
   BuildContext context, {
   required String totalLibelle,
+  String? totalSecondaireLibelle,
   required String monnaie,
   required String mentionBas,
   required CreerCommandePaypal creerCommande,
   required CapturerCommandePaypal capturerCommande,
+  PaypalCardFieldsController? champsTest,
 }) {
   return showModalBottomSheet<Map<String, dynamic>>(
     context: context,
@@ -40,44 +106,54 @@ Future<Map<String, dynamic>?> montrerPaiementPaypalSheet(
     builder:
         (_) => _PaiementPaypalSheet(
           totalLibelle: totalLibelle,
+          totalSecondaireLibelle: totalSecondaireLibelle,
           monnaie: monnaie,
           mentionBas: mentionBas,
           creerCommande: creerCommande,
           capturerCommande: capturerCommande,
+          champsTest: champsTest,
         ),
   );
 }
 
 /// Ajout carte Paramètres, vault seulement, aucun achat.
 /// Retourne vrai si la carte est enregistrée serveur.
-Future<bool> montrerAjoutCartePaypalSheet(BuildContext context) async {
+Future<bool> montrerAjoutCartePaypalSheet(
+  BuildContext context, {
+  PaypalCardFieldsController? champsTest,
+}) async {
   final resultat = await showModalBottomSheet<Map<String, dynamic>>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => const _PaiementPaypalSheet.ajoutCarte(),
+    builder: (_) => _PaiementPaypalSheet.ajoutCarte(champsTest: champsTest),
   );
   return resultat != null;
 }
 
 class _PaiementPaypalSheet extends StatefulWidget {
   final String? totalLibelle;
+  final String? totalSecondaireLibelle;
   final String? monnaie;
   final String? mentionBas;
   final CreerCommandePaypal? creerCommande;
   final CapturerCommandePaypal? capturerCommande;
   final bool ajoutCarte;
+  final PaypalCardFieldsController? champsTest;
 
   const _PaiementPaypalSheet({
     required this.totalLibelle,
+    this.totalSecondaireLibelle,
     required this.monnaie,
     required this.mentionBas,
     required this.creerCommande,
     required this.capturerCommande,
+    this.champsTest,
   }) : ajoutCarte = false;
 
-  const _PaiementPaypalSheet.ajoutCarte()
+  const _PaiementPaypalSheet.ajoutCarte({this.champsTest})
     : totalLibelle = null,
+      totalSecondaireLibelle = null,
       monnaie = null,
       mentionBas = null,
       creerCommande = null,
@@ -89,7 +165,8 @@ class _PaiementPaypalSheet extends StatefulWidget {
 }
 
 class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
-  final PaypalCardFieldsController _champs = PaypalCardFieldsController();
+  late final PaypalCardFieldsController _champs =
+      widget.champsTest ?? PaypalCardFieldsController();
   List<CartePaiementInfo> _cartes = const [];
   String? _clientId;
   String? _environnement;
@@ -141,7 +218,7 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
         } else {
           _autreCarte = true;
         }
-        if (!kIsWeb) {
+        if (!_champs.disponible) {
           _messageChamps =
               'Nouvelle carte sur le site seulement. '
               'Aucune saisie carte ici.';
@@ -149,14 +226,14 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
           _messageChamps = 'Nouvelle carte indisponible pour le moment.';
         }
       });
-      if (kIsWeb && _clientId != null) {
+      if (_champs.disponible && _clientId != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _preparerSdk());
       }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _charge = true;
-        _erreur = messageErreurSimple(e);
+        _erreur = messageErreurPaiementPropre(e, ajoutCarte: widget.ajoutCarte);
         _messageChamps = 'Nouvelle carte indisponible pour le moment.';
       });
     }
@@ -187,7 +264,10 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
           if (!mounted) return;
           setState(() {
             _enCours = false;
-            _erreur = messageErreurSimple(erreur);
+            _erreur = messageErreurPaiementPropre(
+              erreur,
+              ajoutCarte: widget.ajoutCarte,
+            );
           });
         },
       );
@@ -208,37 +288,65 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
 
   /// Callback createOrder ou createVaultSetupToken du SDK.
   Future<String> _creerDepuisSdk() async {
-    final api = context.read<AppState>().api;
-    if (widget.ajoutCarte) {
-      final data = await api.creerSetupTokenCartePaypal();
-      final token = _texte(data, ['setup_token', 'vault_setup_token', 'id']);
-      if (token == null) {
-        throw StateError('Enregistrement indisponible pour le moment.');
+    try {
+      final api = context.read<AppState>().api;
+      if (widget.ajoutCarte) {
+        final data = await api.creerSetupTokenCartePaypal();
+        final token = _texte(data, ['setup_token', 'vault_setup_token', 'id']);
+        if (token == null) {
+          throw StateError('Carte non enregistrée. Réessayez.');
+        }
+        return token;
       }
-      return token;
+      final commande = await widget.creerCommande!(
+        enregistrerCarte: _enregistrer,
+        carteId: null,
+      );
+      final orderId = _texte(commande, ['order_id', 'id']);
+      if (orderId == null) {
+        throw StateError('Paiement indisponible pour le moment. Réessayez.');
+      }
+      return orderId;
+    } catch (e) {
+      final message = messageErreurPaiementPropre(
+        e,
+        ajoutCarte: widget.ajoutCarte,
+      );
+      if (mounted) {
+        setState(() {
+          _enCours = false;
+          _erreur = message;
+        });
+      }
+      throw StateError(message);
     }
-    final commande = await widget.creerCommande!(
-      enregistrerCarte: _enregistrer,
-      carteId: null,
-    );
-    final orderId = _texte(commande, ['order_id', 'id']);
-    if (orderId == null) {
-      throw StateError('Paiement indisponible pour le moment.');
-    }
-    return orderId;
   }
 
   /// Callback onApprove du SDK, capture ou vault serveur.
   Future<void> _approuveDepuisSdk(String id, bool vault) async {
-    final api = context.read<AppState>().api;
-    final Map<String, dynamic> resultat;
-    if (vault || widget.ajoutCarte) {
-      resultat = await api.enregistrerCartePaypal(id);
-    } else {
-      resultat = await widget.capturerCommande!(id);
+    try {
+      final api = context.read<AppState>().api;
+      final Map<String, dynamic> resultat;
+      if (vault || widget.ajoutCarte) {
+        resultat = await api.enregistrerCartePaypal(id);
+      } else {
+        resultat = await widget.capturerCommande!(id);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(resultat);
+    } catch (e) {
+      final message = messageErreurPaiementPropre(
+        e,
+        ajoutCarte: widget.ajoutCarte,
+      );
+      if (mounted) {
+        setState(() {
+          _enCours = false;
+          _erreur = message;
+        });
+      }
+      throw StateError(message);
     }
-    if (!mounted) return;
-    Navigator.of(context).pop(resultat);
   }
 
   bool get _peutPayer {
@@ -282,7 +390,7 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
       if (!mounted) return;
       setState(() {
         _enCours = false;
-        _erreur = messageErreurSimple(e);
+        _erreur = messageErreurPaiementPropre(e, ajoutCarte: widget.ajoutCarte);
       });
     }
   }
@@ -414,7 +522,7 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
                             : Text(
                               widget.ajoutCarte
                                   ? 'Enregistrer la carte'
-                                  : 'Payer ${widget.totalLibelle}',
+                                  : 'Payer ${widget.totalSecondaireLibelle ?? widget.totalLibelle}',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 16,
@@ -480,6 +588,33 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
               ),
             ],
           ),
+          if (widget.totalSecondaireLibelle != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Total PayPal',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 15,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+                ),
+                Text(
+                  widget.totalSecondaireLibelle!,
+                  key: const Key('total-cad-fige-paypal'),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [
@@ -673,7 +808,7 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
         Container(
           key: Key(cle),
           height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: PaletteEsc.blanc,
             borderRadius: BorderRadius.circular(12),
@@ -684,7 +819,10 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
                       : PaletteEsc.ligne,
             ),
           ),
-          child: _champs.champ(type),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: SizedBox(height: 52, child: _champs.champ(type)),
+          ),
         ),
       ],
     );

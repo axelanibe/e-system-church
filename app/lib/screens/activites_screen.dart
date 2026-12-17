@@ -614,6 +614,57 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
   }
 }
 
+/// Activité ouverte depuis la cloche ou le push. Charge le détail
+/// réel de mon église, publiée seulement. Retirée ou dépubliée,
+/// erreur honnête, aucun détail inventé.
+class ActiviteNotificationScreen extends StatefulWidget {
+  final String activiteId;
+  const ActiviteNotificationScreen({super.key, required this.activiteId});
+
+  @override
+  State<ActiviteNotificationScreen> createState() =>
+      _ActiviteNotificationScreenState();
+}
+
+class _ActiviteNotificationScreenState
+    extends State<ActiviteNotificationScreen> {
+  late Future<Activite> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().api.getMonActivite(widget.activiteId);
+  }
+
+  void _reessayer() {
+    setState(() {
+      _future = context.read<AppState>().api.getMonActivite(widget.activiteId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Activite>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: AppLoading());
+        }
+        if (snapshot.hasError || snapshot.data == null) {
+          return Scaffold(
+            appBar: const AppBarMaquette(title: Text('Activité')),
+            body: AppError(
+              message: 'Activité introuvable ou non publiée.',
+              onRetry: _reessayer,
+            ),
+          );
+        }
+        return ActiviteDetailScreen(activite: snapshot.data!);
+      },
+    );
+  }
+}
+
 /// Détail activité, lecture seule. Modifier et supprimer vivent
 /// ici, trois points, admin seulement. Accueil et liste ouvrent
 /// seulement ce détail, aucun bouton direct.

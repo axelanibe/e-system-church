@@ -227,6 +227,9 @@ abstract class ApiService {
   /// Mes activités à venir publiées (V1, migration 039).
   Future<List<Activite>> getMesActivites();
 
+  /// Une activité publiée de mon église, depuis cloche ou push.
+  Future<Activite> getMonActivite(String id);
+
   Future<List<Presence>> getMesPresences();
 
   Future<List<Contribution>> getMesContributions();
@@ -324,14 +327,20 @@ abstract class ApiService {
   Future<Abonnement> getMonAbonnement();
   Future<List<Map<String, dynamic>>> getFacturesAbonnement();
 
-  /// Commande PayPal abonnement, Android et site seulement.
-  /// Durée et code promo seulement, aucun montant client.
-  /// Total figé serveur avant paiement. Carte enregistrée par
-  /// carteId, ou nouvelle carte hébergée avec enregistrement
-  /// vault si enregistrerCarte. Réponse, order_id serveur.
+  /// Aperçu PayPal abonnement. FCFA et CAD figés serveur
+  /// avant la feuille, avant Payer. Aucun montant client.
+  Future<Map<String, dynamic>> apercuPaypalAbonnement({
+    required int dureeAnnees,
+    String? codePromo,
+  });
+
+  /// Commande PayPal abonnement sur la facture de l'aperçu.
+  /// Carte enregistrée par carteId, ou nouvelle carte hébergée
+  /// avec enregistrement vault si enregistrerCarte.
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
     String? codePromo,
+    String? factureId,
     bool enregistrerCarte = false,
     String? carteId,
   });
@@ -340,15 +349,17 @@ abstract class ApiService {
   /// Activation seulement après vérification serveur.
   Future<Map<String, dynamic>> capturerCommandePaypalAbonnement(String orderId);
 
-  /// Commande PayPal Offrir, fidèle annexe vers église mère.
+  /// Aperçu PayPal Offrir, FCFA et CAD figés serveur avant
+  /// la feuille carte. Fidèle mère vers sa propre église,
+  /// fidèle ou admin tutelle vers la mère racine.
+  Future<Map<String, dynamic>> apercuPaypalOffrir({required int dureeAnnees});
+
+  /// Commande PayPal Offrir sur la facture de l'aperçu.
   /// Même feuille, carte enregistrée ou Autre carte.
-  /// Réponse, order_id serveur, total figé serveur.
+  /// Aucun montant, taux ou devise du client.
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
-    double? montantDevise,
-    double? tauxChange,
-    String? tauxDate,
-    String? tauxSource,
+    String? factureId,
     bool enregistrerCarte = false,
     String? carteId,
   });
@@ -1558,6 +1569,22 @@ abstract class ApiService {
   /// paiement. Retourne la commande en attente de paiement.
   Future<PackEnAttente> commanderPackAudio(int tailleGo);
 
+  /// Aperçu pack PayPal. Prix grille serveur, FCFA et CAD
+  /// figés avant la feuille, avant Payer.
+  Future<Map<String, dynamic>> apercuPaypalPack(int tailleGo);
+
+  /// Commande pack PayPal sur le pack de l'aperçu.
+  Future<Map<String, dynamic>> creerCommandePaypalPack({
+    required int tailleGo,
+    String? packId,
+    bool enregistrerCarte = false,
+    String? carteId,
+  });
+
+  /// Capture pack serveur. Pack actif seulement après
+  /// vérification du CAD figé.
+  Future<Map<String, dynamic>> capturerCommandePaypalPack(String orderId);
+
   /// Adresse d'écoute relayée par le serveur, jeton joint.
   String urlAudioEnseignement(EnseignementAudio enseignement);
 
@@ -2455,6 +2482,7 @@ abstract class ApiService {
   Future<MesConsentements> saveMesConsentements({
     bool? whatsapp,
     bool? smsRepli,
+    bool? activitesNePasRappeler,
   });
   Future<List<WhatsappConsentement>> getWhatsappConsentements();
 
