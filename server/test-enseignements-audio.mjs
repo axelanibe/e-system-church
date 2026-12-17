@@ -10,6 +10,8 @@ import {
   QUOTA_AUDIO_DEFAUT_OCTETS,
   TAILLES_PACKS_GO,
   alerteEspace80,
+  alerteExpirationPack,
+  repartitionValide,
   etatPrixPack,
   quotaPoolOctets,
   taillePackValide,
@@ -82,6 +84,10 @@ check(
 );
 
 const etat = etatQuotaAudio(3 * 1024 * 1024 * 1024, QUOTA_AUDIO_DEFAUT_OCTETS);
+check("somme limites contrôlée", repartitionValide({quotaOctets:100,limitesOctets:[60,40],reservesOctets:[20,20]}));
+check("somme limites dépassée refusée", !repartitionValide({quotaOctets:100,limitesOctets:[60,50],reservesOctets:[]}));
+check("réserve autre église protégée", !tientDansPoolEtLimite({utilisePoolOctets:70,quotaPoolOctets:100,utiliseEgliseOctets:70,limiteEgliseOctets:null,tailleFichierOctets:20,reserveInutiliseeAutresOctets:20}));
+check("expiration pack 30 jours", alerteExpirationPack("2027-01-10",new Date("2026-12-20T00:00:00Z")));
 check("restant jamais négatif", etat.restantOctets === 0);
 check("tient dans le quota", tientDansQuota(100, 1000, 900));
 check("dépassement refusé", !tientDansQuota(100, 1000, 901));
