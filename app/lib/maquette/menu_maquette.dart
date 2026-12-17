@@ -11,6 +11,7 @@ import '../screens/calendrier_annuel_screen.dart';
 import '../screens/compte_lot7_screens.dart';
 import '../screens/enseignements_audio_screen.dart';
 import '../screens/mon_eglise_identite_screen.dart';
+import '../screens/offrir_abonnement_screen.dart';
 import '../screens/patrimoine_screen.dart';
 import '../screens/prieres_screen.dart';
 import '../screens/rattachements_screen.dart';
@@ -19,6 +20,7 @@ import '../screens/reunions_conseil_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/temoignages_screen.dart';
 import '../state/app_state.dart';
+import '../utils/plateforme.dart';
 import '../widgets/menu_esc.dart';
 import 'composants.dart';
 import 'tokens.dart';
@@ -396,6 +398,13 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               const AbonnementScreen(),
               badgeTexte: estMere && jours != null ? '$jours j' : null,
             ),
+            if (!estMere && !surIosNatif)
+              _ligne(
+                context,
+                'heart',
+                'Offrir l’abonnement',
+                const OffrirAbonnementScreen(),
+              ),
             _ligne(
               context,
               'sparkles',

@@ -224,8 +224,10 @@ export async function notifierAdminsEglise(
 ): Promise<void> {
   await client.query(
     `INSERT INTO notifications
-       (church_id, user_id, canal, titre, message, statut, type, reference_id)
-     SELECT $1, cu.user_id, 'application', $2, $3, 'en_attente', $4, $5
+       (church_id, user_id, canal, titre, message, statut, type, reference_id,
+        cle_dedoublonnage)
+     SELECT $1, cu.user_id, 'application', $2, $3, 'en_attente', $4, $5,
+            $6
        FROM church_users cu
       WHERE cu.church_id = $1 AND cu.role = 'admin_eglise'
      ON CONFLICT DO NOTHING`,
@@ -235,6 +237,7 @@ export async function notifierAdminsEglise(
       entree.message,
       entree.type,
       entree.referenceId,
+      `${entree.type}:${entree.referenceId}`,
     ],
   );
 }

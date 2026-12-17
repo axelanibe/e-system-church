@@ -41,6 +41,7 @@ function verifier(nom, condition, detail = "") {
 let tauxDisponible = true;
 let captureMontant = "456.60";
 let compteurCommande = 0;
+let echecCommande = false;
 const appelsPaypal = [];
 
 async function fauxFetch(url, init = {}) {
@@ -69,6 +70,13 @@ async function fauxFetch(url, init = {}) {
     return reponse(200, { access_token: "jeton-test", expires_in: 3600 });
   }
   if (u.endsWith("/v2/checkout/orders")) {
+    if (echecCommande) {
+      return reponse(422, {
+        name: "UNPROCESSABLE_ENTITY",
+        debug_id: "DEBUG-ORDER-789",
+        details: [{ issue: "INSTRUMENT_DECLINED" }],
+      });
+    }
     compteurCommande += 1;
     return reponse(201, {
       id: `ORDER-${compteurCommande}`,
@@ -132,7 +140,7 @@ async function fausseRequete(sql, params = []) {
   if (q.includes("INSERT INTO factures_abonnement")) {
     compteurFacture += 1;
     const facture = {
-      id: `facture-${compteurFacture}`,
+      id: `00000000-0000-4000-8000-${String(2000 + compteurFacture).padStart(12, "0")}`,
       church_id: params[0],
       numero: params[1],
       montant_fcfa: params[2],
@@ -141,13 +149,37 @@ async function fausseRequete(sql, params = []) {
       devise: "CAD",
       montant_devise: params[5],
       taux_change: params[6],
+      taux_date: params[7],
+      taux_source: params[8],
       statut: "en_attente",
       prolongation_appliquee: false,
       paypal_order_id: null,
       montant_recu_cad: null,
+      donateur_user_id: params[9],
+      donateur_nom: params[10],
+      eglise_donatrice_id: params[11],
+      created_at: new Date().toISOString(),
     };
     factures.set(facture.id, facture);
-    return { rows: [{ id: facture.id, numero: facture.numero }] };
+    return { rows: [facture] };
+  }
+  if (
+    q.includes("FROM factures_abonnement") &&
+    q.includes("created_at >=")
+  ) {
+    const facture = [...factures.values()]
+      .filter(
+        (f) =>
+          f.church_id === params[0] &&
+          f.duree_annees === params[1] &&
+          f.montant_fcfa === params[2] &&
+          f.statut === "en_attente" &&
+          (f.code_promo ?? null) === params[3] &&
+          (f.donateur_user_id ?? null) === params[4] &&
+          (f.eglise_donatrice_id ?? null) === params[5],
+      )
+      .at(-1);
+    return { rows: facture ? [facture] : [] };
   }
   if (q.includes("SET paypal_order_id")) {
     factures.get(params[0]).paypal_order_id = params[1];
@@ -291,6 +323,63 @@ verifier(
     !refus.body.includes("PAYPAL_WEBHOOK_ID"),
 );
 await appSansConfig.close();
+
+// -- Aperçu, FCFA et CAD figés avant Payer -----------------------------------
+viderCacheTaux();
+const appApercu = construireApp(envComplet);
+const apercu = await appApercu.inject({
+  method: "POST",
+  url: "/moi/abonnement/paypal/apercu",
+  headers: { authorization: `Bearer ${jeton("user-admin")}` },
+  payload: { duree_annees: 1, montant_cad: 1 },
+});
+const corpsApercu = JSON.parse(apercu.body);
+verifier("aperçu 201", apercu.statusCode === 201, apercu.body);
+verifier(
+  "aperçu FCFA et CAD figés",
+  corpsApercu.montant_fcfa === 200000 && corpsApercu.montant_cad === 456.6,
+);
+const apercu2 = await appApercu.inject({
+  method: "POST",
+  url: "/moi/abonnement/paypal/apercu",
+  headers: { authorization: `Bearer ${jeton("user-admin")}` },
+  payload: { duree_annees: 1 },
+});
+verifier(
+  "aperçu réutilisé sans doublon",
+  JSON.parse(apercu2.body).facture_id === corpsApercu.facture_id,
+);
+echecCommande = true;
+const commandeRefusee = await appApercu.inject({
+  method: "POST",
+  url: "/moi/abonnement/paypal/commande",
+  headers: { authorization: `Bearer ${jeton("user-admin")}` },
+  payload: { duree_annees: 1, facture_id: corpsApercu.facture_id },
+});
+verifier(
+  "commande refusée erreur exacte sans identifiant",
+  commandeRefusee.statusCode === 502 &&
+    JSON.parse(commandeRefusee.body).message ===
+      "Paiement refusé. Vérifiez la carte et réessayez." &&
+    !commandeRefusee.body.includes("DEBUG-ORDER") &&
+    !commandeRefusee.body.includes("INSTRUMENT_DECLINED"),
+  commandeRefusee.body,
+);
+echecCommande = false;
+const commandeApercu = await appApercu.inject({
+  method: "POST",
+  url: "/moi/abonnement/paypal/commande",
+  headers: { authorization: `Bearer ${jeton("user-admin")}` },
+  payload: { duree_annees: 1, facture_id: corpsApercu.facture_id },
+});
+verifier(
+  "commande sur aperçu même CAD",
+  commandeApercu.statusCode === 201 &&
+    JSON.parse(commandeApercu.body).montant_cad === corpsApercu.montant_cad &&
+    JSON.parse(commandeApercu.body).facture_id === corpsApercu.facture_id,
+  commandeApercu.body,
+);
+await appApercu.close();
 
 // -- Commande, total figé serveur, montant client ignoré ----------------------
 viderCacheTaux();

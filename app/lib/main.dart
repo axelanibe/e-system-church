@@ -12,6 +12,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_fidele_screen.dart';
 import 'screens/messagerie_liste_screen.dart';
+import 'screens/activites_screen.dart';
 import 'screens/plateforme_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'services/api_service.dart';
@@ -198,7 +199,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
   NotificationsPushService? _service;
   StreamSubscription? _abonnementAvantPlan;
   StreamSubscription? _abonnementAOuvrir;
-  String? _derniereConversationOuverte;
+  String? _derniereOuvertureCle;
   DateTime? _derniereOuverture;
 
   GlobalKey<NavigatorState> get _cle => widget.cleNavigateur ?? _cleNavigateur;
@@ -262,7 +263,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              message.titre ?? 'Nouveau message',
+              message.titre ?? 'Notification',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             if (message.corps != null && message.corps!.isNotEmpty)
@@ -282,15 +283,31 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
     final navigateur = _cle.currentState;
     if (navigateur == null || !mounted) return;
     final maintenant = DateTime.now();
-    final id = message.conversationId;
-    if (id != null &&
-        id == _derniereConversationOuverte &&
+    final cle = message.activiteId != null
+        ? 'activite:${message.activiteId}'
+        : message.conversationId != null
+            ? 'conversation:${message.conversationId}'
+            : null;
+    if (cle != null &&
+        cle == _derniereOuvertureCle &&
         _derniereOuverture != null &&
         maintenant.difference(_derniereOuverture!).inSeconds < 5) {
       return;
     }
-    _derniereConversationOuverte = id;
+    _derniereOuvertureCle = cle;
     _derniereOuverture = maintenant;
+    final activiteId = message.activiteId;
+    if (activiteId != null &&
+        (message.type == 'activite_publiee' ||
+            message.type == 'activite_modifiee')) {
+      navigateur.push(
+        MaterialPageRoute(
+          builder: (_) =>
+              ActiviteNotificationScreen(activiteId: activiteId),
+        ),
+      );
+      return;
+    }
     navigateur.push(
       MaterialPageRoute(builder: (_) => ecranMessagesPourRole(_etat.role)),
     );
