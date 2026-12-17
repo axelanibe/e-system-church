@@ -133,20 +133,25 @@ async function demandeOauthPaypal(
   fetchImpl: FetchLike,
   parametres: Record<string, string>,
 ): Promise<ReponseOauthPaypal> {
-  const reponse = await fetchImpl(`${config.baseUrl}/v1/oauth2/token`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(
-        `${config.clientId}:${config.clientSecret}`,
-      ).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({
-      grant_type: "client_credentials",
-      ...parametres,
-    }).toString(),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let reponse: Response;
+  try {
+    reponse = await fetchImpl(`${config.baseUrl}/v1/oauth2/token`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(
+          `${config.clientId}:${config.clientSecret}`,
+        ).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        ...parametres,
+      }).toString(),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new PaypalError("PayPal injoignable pour l'authentification.", 502);
+  }
   const corps = (await reponse.json().catch(() => ({}))) as ReponseOauthPaypal;
   if (!reponse.ok || !corps.access_token) {
     throw new PaypalError(
@@ -164,10 +169,13 @@ async function demandeOauthPaypal(
 async function jetonAcces(
   config: PaypalConfig,
   fetchImpl: FetchLike,
+  forcer = false,
 ): Promise<string> {
   const cle = `${config.baseUrl}|${config.clientId}`;
   const enCache = jetons.get(cle);
-  if (enCache && enCache.expireAt > Date.now() + 30_000) return enCache.valeur;
+  if (!forcer && enCache && enCache.expireAt > Date.now() + 30_000) {
+    return enCache.valeur;
+  }
   const corps = await demandeOauthPaypal(config, fetchImpl, {});
   return corps.access_token!;
 }
@@ -196,6 +204,26 @@ export async function genererUserIdTokenPaypal(
     );
   }
   return corps.id_token;
+}
+
+export interface ResultatTestOauthPaypal {
+  environnement: "sandbox" | "live";
+  oauth_ok: true;
+}
+
+/**
+ * Diagnostic OAuth seulement, super_admin côté route.
+ * Authentification forcée hors cache, preuve que client et secret
+ * actuels sont acceptés par PayPal dans cet environnement.
+ * Aucun jeton rendu, aucune commande, aucune capture, aucun paiement.
+ * Échec, PaypalError avec statut HTTP PayPal seulement.
+ */
+export async function testerOauthPaypal(
+  config: PaypalConfig,
+  fetchImpl: FetchLike = fetch,
+): Promise<ResultatTestOauthPaypal> {
+  await jetonAcces(config, fetchImpl, true);
+  return { environnement: config.environnement, oauth_ok: true };
 }
 
 interface ReponsePaypal {

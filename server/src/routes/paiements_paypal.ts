@@ -9,6 +9,7 @@ import {
   creerCommandePaypal,
   etatConfigurationPaypal,
   lireConfigPaypal,
+  testerOauthPaypal,
   verifierSignatureWebhookPaypal,
   PaypalError,
   type CapturePaypal,
@@ -50,6 +51,9 @@ import {
  *   complétée, confirmation. Idempotent par événement.
  * GET  /plateforme/paypal/configuration super_admin.
  *   Noms de variables et booléens seulement, aucune valeur.
+ * POST /plateforme/paypal/test-oauth    super_admin.
+ *   Diagnostic OAuth forcé, environnement et succès seulement.
+ *   Aucun jeton, aucune valeur, aucune commande, aucun paiement.
  *
  * iOS ne voit rien de ceci. Statut seulement côté client.
  * Android et site seulement pour commander et payer.
@@ -375,6 +379,55 @@ export function registerPaiementsPaypalRoutes(
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
     async (_req, reply) => {
       return reply.send(etatConfigurationPaypal(env));
+    },
+  );
+
+  // -- Diagnostic OAuth, super_admin, aucun jeton ni paiement.
+  app.post(
+    "/plateforme/paypal/test-oauth",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (_req, reply) => {
+      const etat = etatConfigurationPaypal(env);
+      const config = configOuNull();
+      if (!config) {
+        return reply.code(503).send({
+          error: "paypal_non_configure",
+          message: "Paiement indisponible pour le moment.",
+          environnement: etat.environnement,
+          oauth_ok: false,
+          webhook_configure: etat.webhook_configure,
+          variables_manquantes: Object.entries(etat.variables)
+            .filter(
+              ([nom, present]) =>
+                !present && nom !== "PAYPAL_MODE" && nom !== "PAYPAL_WEBHOOK_ID",
+            )
+            .map(([nom]) => nom),
+        });
+      }
+      try {
+        const resultat = await testerOauthPaypal(config, fetchImpl);
+        return reply.send({
+          ...resultat,
+          webhook_configure: etat.webhook_configure,
+        });
+      } catch (e) {
+        if (e instanceof PaypalError) {
+          return reply.code(502).send({
+            error: "oauth_refuse",
+            message: e.message,
+            environnement: config.environnement,
+            oauth_ok: false,
+            webhook_configure: etat.webhook_configure,
+          });
+        }
+        return reply.code(502).send({
+          error: "oauth_refuse",
+          message: "Authentification PayPal impossible.",
+          environnement: config.environnement,
+          oauth_ok: false,
+          webhook_configure: etat.webhook_configure,
+        });
+      }
     },
   );
 
