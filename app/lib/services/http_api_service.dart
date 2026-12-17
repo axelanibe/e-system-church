@@ -6232,6 +6232,99 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<DriveStatut> patchPreferencesDrive({
+    String? sauvegardeFrequence,
+    String? sauvegardeHeure,
+  }) async => DriveStatut.fromJson(
+    await _call(
+      'PATCH',
+      '/drive/preferences',
+      body: {
+        if (sauvegardeFrequence != null)
+          'sauvegarde_frequence': sauvegardeFrequence,
+        if (sauvegardeHeure != null) 'sauvegarde_heure': sauvegardeHeure,
+      },
+    ),
+  );
+
+  @override
+  Future<void> sauvegarderMaintenantDrive() async {
+    await _call('POST', '/drive/sauvegarder-maintenant');
+  }
+
+  @override
+  Future<List<DriveFichier>> getFichiersDrive() async =>
+      _items(await _call('GET', '/drive/fichiers'), DriveFichier.fromJson);
+
+  @override
+  Future<void> restaurerDepuisDrive(String fichierId) async {
+    await _call(
+      'POST',
+      '/drive/restaurer',
+      body: {'fichier_id': fichierId, 'confirmation': 'RESTAURER'},
+    );
+  }
+
+  @override
+  Future<DriveStatut> getStatutDrivePersonnel() async =>
+      DriveStatut.fromJson(await _call('GET', '/drive/personnel/statut'));
+
+  @override
+  Future<String> getUrlAutorisationDrivePersonnel() async {
+    final data = await _call('GET', '/drive/personnel/oauth/authorize');
+    final url = data['authorize_url'] as String?;
+    if (url == null || url.isEmpty) {
+      throw const ApiException(
+        'Le serveur n’a pas renvoyé d’URL d’autorisation.',
+      );
+    }
+    return url;
+  }
+
+  @override
+  Future<DriveStatut> patchPreferencesDrivePersonnel({
+    String? sauvegardeFrequence,
+    String? sauvegardeHeure,
+  }) async => DriveStatut.fromJson(
+    await _call(
+      'PATCH',
+      '/drive/personnel/preferences',
+      body: {
+        if (sauvegardeFrequence != null)
+          'sauvegarde_frequence': sauvegardeFrequence,
+        if (sauvegardeHeure != null) 'sauvegarde_heure': sauvegardeHeure,
+      },
+    ),
+  );
+
+  @override
+  Future<void> sauvegarderDrivePersonnel(
+    Map<String, dynamic> contenu,
+  ) async {
+    await _call('POST', '/drive/personnel/sauvegarder', body: contenu);
+  }
+
+  @override
+  Future<List<DriveFichier>> getFichiersDrivePersonnel() async => _items(
+    await _call('GET', '/drive/personnel/fichiers'),
+    DriveFichier.fromJson,
+  );
+
+  @override
+  Future<Map<String, dynamic>> restaurerDrivePersonnel(
+    String fichierId,
+  ) async => _call(
+    'POST',
+    '/drive/personnel/restaurer',
+    body: {'fichier_id': fichierId, 'confirmation': 'RESTAURER'},
+  );
+
+  @override
+  Future<void> deconnecterDrivePersonnel() async {
+    await _call('DELETE', '/drive/personnel/connexion');
+  }
+
+  @override
   Future<ParametresConfiance> getParametresConfiance() async =>
       ParametresConfiance.fromJson(await _call('GET', '/confiance/parametres'));
 

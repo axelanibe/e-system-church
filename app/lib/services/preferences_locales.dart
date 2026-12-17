@@ -246,6 +246,23 @@ class PreferencesLocales extends ChangeNotifier {
     return i < 0;
   }
 
+  /// Restaure les favoris Bible depuis Drive personnel.
+  Future<void> definirFavorisBible(List<VersetFavori> favoris) async {
+    final uniques = <String, VersetFavori>{};
+    for (final favori in favoris) {
+      if (favori.code.isEmpty || favori.chapitre < 1 || favori.verset < 1) {
+        continue;
+      }
+      uniques[favori.cle] = favori;
+    }
+    _favorisBible = uniques.values.toList();
+    await _stockage.write(
+      key: _cleFavorisBible,
+      value: _favorisBible.map((f) => f.cle).join(';'),
+    );
+    notifyListeners();
+  }
+
   static List<String> _portesDepuisValeur(String? valeur) {
     if (valeur == null || valeur.isEmpty) return const [];
     final portes = <String>[];

@@ -2355,6 +2355,25 @@ abstract class ApiService {
   /// Déconnecte le compte Google (`DELETE /drive/connexion`, T7).
   Future<void> deconnecterDrive();
 
+  Future<DriveStatut> patchPreferencesDrive({
+    String? sauvegardeFrequence,
+    String? sauvegardeHeure,
+  });
+  Future<void> sauvegarderMaintenantDrive();
+  Future<List<DriveFichier>> getFichiersDrive();
+  Future<void> restaurerDepuisDrive(String fichierId);
+
+  Future<DriveStatut> getStatutDrivePersonnel();
+  Future<String> getUrlAutorisationDrivePersonnel();
+  Future<DriveStatut> patchPreferencesDrivePersonnel({
+    String? sauvegardeFrequence,
+    String? sauvegardeHeure,
+  });
+  Future<void> sauvegarderDrivePersonnel(Map<String, dynamic> contenu);
+  Future<List<DriveFichier>> getFichiersDrivePersonnel();
+  Future<Map<String, dynamic>> restaurerDrivePersonnel(String fichierId);
+  Future<void> deconnecterDrivePersonnel();
+
   /// Modifie les paramètres de confiance : fréquence de sauvegarde,
   /// fournisseur de notification, clé, plafond mensuel.
   Future<ParametresConfiance> patchParametresConfiance({

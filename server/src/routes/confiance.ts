@@ -130,7 +130,7 @@ async function lireParametres(db: Pool, churchId: string): Promise<ParametresCon
 async function listerTablesEglise(client: Pool | PoolClient): Promise<string[]> {
   // Seulement les vraies tables (BASE TABLE) : information_schema.columns
   // liste aussi les vues (v_radar_absences…), qu'on ne peut pas supprimer.
-  // audit_logs est exclu : journal immuable, il ne se restaure pas
+  // audit_logs et drive_connexions exclus, historique et jeton Drive gardés
   // (le déclencheur refuse DELETE, et réécrire l'historique casserait
   // la chaîne) ; il reste consultable, la sauvegarde archive le reste.
   const { rows } = await client.query<{ table_name: string }>(
@@ -139,7 +139,7 @@ async function listerTablesEglise(client: Pool | PoolClient): Promise<string[]> 
         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
       WHERE c.table_schema = 'public' AND c.column_name = 'church_id'
         AND t.table_type = 'BASE TABLE'
-        AND c.table_name NOT IN ('sauvegardes', 'audit_logs')
+        AND c.table_name NOT IN ('sauvegardes', 'audit_logs', 'drive_connexions')
       ORDER BY c.table_name`,
   );
   return rows.map((r) => r.table_name).filter(nomTableValide);

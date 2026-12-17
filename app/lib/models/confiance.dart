@@ -43,15 +43,20 @@ class Sauvegarde {
       );
 }
 
-/// État de la synchronisation Google Drive d’une église (T7, maquette
-/// admin ESC) : chaque église connecte son propre compte Google, le
-/// serveur y envoie la sauvegarde chiffrée.
+/// État Drive église ou personnel.
 class DriveStatut {
   final bool configure;
   final bool connecte;
   final String? email;
   final String? dossierId;
+  final String dossierNom;
   final DateTime? derniereSynchroAt;
+  final DateTime? derniereTentativeAt;
+  final String dernierStatut;
+  final String? derniereErreur;
+  final String sauvegardeFrequence;
+  final String sauvegardeHeure;
+  final bool sauvegardeChiffree;
   final String? message;
 
   const DriveStatut({
@@ -59,7 +64,14 @@ class DriveStatut {
     required this.connecte,
     this.email,
     this.dossierId,
+    this.dossierNom = 'e-System Church',
     this.derniereSynchroAt,
+    this.derniereTentativeAt,
+    this.dernierStatut = 'jamais',
+    this.derniereErreur,
+    this.sauvegardeFrequence = 'jamais',
+    this.sauvegardeHeure = '06:00',
+    this.sauvegardeChiffree = true,
     this.message,
   });
 
@@ -69,14 +81,60 @@ class DriveStatut {
     return 'Non connecté';
   }
 
+  String get dernierStatutLabel => switch (dernierStatut) {
+        'reussie' => 'Réussie',
+        'echouee' => 'Échouée',
+        'en_cours' => 'En cours',
+        'connectee' => 'Connectée',
+        _ => 'Jamais',
+      };
+
   factory DriveStatut.fromJson(Map<String, dynamic> json) => DriveStatut(
         configure: json['configure'] as bool? ?? false,
         connecte: json['connecte'] as bool? ?? false,
         email: json['email'] as String?,
         dossierId: json['dossier_id'] as String?,
-        derniereSynchroAt:
-            parseDate(json['derniere_synchro_at'] as String?),
+        dossierNom: json['dossier_nom'] as String? ?? 'e-System Church',
+        derniereSynchroAt: parseDate(json['derniere_synchro_at'] as String?),
+        derniereTentativeAt:
+            parseDate(json['derniere_tentative_at'] as String?),
+        dernierStatut: json['dernier_statut'] as String? ?? 'jamais',
+        derniereErreur: json['derniere_erreur'] as String?,
+        sauvegardeFrequence:
+            json['sauvegarde_frequence'] as String? ?? 'jamais',
+        sauvegardeHeure: json['sauvegarde_heure'] as String? ?? '06:00',
+        sauvegardeChiffree: json['sauvegarde_chiffree'] as bool? ?? true,
         message: json['message'] as String?,
+      );
+}
+
+/// Fichier sauvegarde dans dossier Drive application.
+class DriveFichier {
+  final String id;
+  final String nom;
+  final int? tailleOctets;
+  final DateTime? createdAt;
+  final DateTime? modifiedAt;
+  final String type;
+
+  const DriveFichier({
+    required this.id,
+    required this.nom,
+    this.tailleOctets,
+    this.createdAt,
+    this.modifiedAt,
+    this.type = 'ancien',
+  });
+
+  bool get restaurable => type != 'ancien';
+
+  factory DriveFichier.fromJson(Map<String, dynamic> json) => DriveFichier(
+        id: json['id'] as String? ?? '',
+        nom: json['nom'] as String? ?? '',
+        tailleOctets: (json['taille_octets'] as num?)?.toInt(),
+        createdAt: parseDate(json['created_at'] as String?),
+        modifiedAt: parseDate(json['modified_at'] as String?),
+        type: json['type'] as String? ?? 'ancien',
       );
 }
 
