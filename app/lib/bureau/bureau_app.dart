@@ -52,8 +52,103 @@ abstract final class BureauCouleurs {
 /// navigation latérale 236 px repliable, colonne principale,
 /// rail droit, pied d'état 28 px. Jamais un écran téléphone
 /// ou tablette étiré, aucune deuxième rangée de boutons.
+ThemeData get _themeBureau => ThemeData(
+  useMaterial3: true,
+  fontFamily: 'Inter',
+  scaffoldBackgroundColor: BureauCouleurs.fond,
+  // Palette maquette explicite, bleu nuit blanc bleu action or.
+  // Aucun violet, le schéma par graine en générait en pastilles.
+  colorScheme: const ColorScheme.light(
+    primary: BureauCouleurs.bleu,
+    onPrimary: Colors.white,
+    primaryContainer: BureauCouleurs.bleuDoux,
+    onPrimaryContainer: BureauCouleurs.bleuFonce,
+    secondary: BureauCouleurs.bleuFonce,
+    onSecondary: Colors.white,
+    secondaryContainer: BureauCouleurs.bleuDoux,
+    onSecondaryContainer: BureauCouleurs.bleuFonce,
+    tertiary: BureauCouleurs.orange,
+    onTertiary: Colors.white,
+    tertiaryContainer: BureauCouleurs.ambreFond,
+    onTertiaryContainer: BureauCouleurs.texte,
+    surface: Colors.white,
+    onSurface: BureauCouleurs.texte,
+    onSurfaceVariant: BureauCouleurs.attenue,
+    outline: BureauCouleurs.bordure,
+    outlineVariant: BureauCouleurs.bordure,
+    error: BureauCouleurs.rouge,
+    onError: Colors.white,
+  ),
+  focusColor: BureauCouleurs.bleuDoux,
+  chipTheme: const ChipThemeData(
+    backgroundColor: Colors.white,
+    selectedColor: BureauCouleurs.bleuDoux,
+    checkmarkColor: BureauCouleurs.bleuFonce,
+    side: BorderSide(color: BureauCouleurs.bordure),
+    labelStyle: TextStyle(color: BureauCouleurs.texte),
+    secondaryLabelStyle: TextStyle(
+      color: BureauCouleurs.bleuFonce,
+      fontWeight: FontWeight.w700,
+    ),
+  ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: BureauCouleurs.bleuFonce,
+      side: const BorderSide(color: BureauCouleurs.bordure),
+    ),
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      foregroundColor: BureauCouleurs.bleuFonce,
+    ),
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: BureauCouleurs.bleu,
+      foregroundColor: Colors.white,
+    ),
+  ),
+  progressIndicatorTheme: const ProgressIndicatorThemeData(
+    color: BureauCouleurs.bleu,
+  ),
+  switchTheme: SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? Colors.white
+              : BureauCouleurs.attenue,
+    ),
+    trackColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.bordure,
+    ),
+  ),
+  checkboxTheme: CheckboxThemeData(
+    fillColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : Colors.white,
+    ),
+    checkColor: const WidgetStatePropertyAll(Colors.white),
+    side: const BorderSide(color: BureauCouleurs.bordure),
+  ),
+  radioTheme: RadioThemeData(
+    fillColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.attenue,
+    ),
+  ),
+);
+
 class BureauApp extends StatelessWidget {
   const BureauApp({super.key, this.source});
+
+  static ThemeData get theme => _themeBureau;
 
   final BureauSource? source;
 
@@ -64,98 +159,7 @@ class BureauApp extends StatelessWidget {
       child: MaterialApp(
         title: 'e-System Church',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          fontFamily: 'Inter',
-          scaffoldBackgroundColor: BureauCouleurs.fond,
-          // Palette maquette explicite, bleu nuit blanc bleu action or.
-          // Aucun violet, le schéma par graine en générait en pastilles.
-          colorScheme: const ColorScheme.light(
-            primary: BureauCouleurs.bleu,
-            onPrimary: Colors.white,
-            primaryContainer: BureauCouleurs.bleuDoux,
-            onPrimaryContainer: BureauCouleurs.bleuFonce,
-            secondary: BureauCouleurs.bleuFonce,
-            onSecondary: Colors.white,
-            secondaryContainer: BureauCouleurs.bleuDoux,
-            onSecondaryContainer: BureauCouleurs.bleuFonce,
-            tertiary: BureauCouleurs.orange,
-            onTertiary: Colors.white,
-            tertiaryContainer: BureauCouleurs.ambreFond,
-            onTertiaryContainer: BureauCouleurs.texte,
-            surface: Colors.white,
-            onSurface: BureauCouleurs.texte,
-            onSurfaceVariant: BureauCouleurs.attenue,
-            outline: BureauCouleurs.bordure,
-            outlineVariant: BureauCouleurs.bordure,
-            error: BureauCouleurs.rouge,
-            onError: Colors.white,
-          ),
-          focusColor: BureauCouleurs.bleuDoux,
-          chipTheme: const ChipThemeData(
-            backgroundColor: Colors.white,
-            selectedColor: BureauCouleurs.bleuDoux,
-            checkmarkColor: BureauCouleurs.bleuFonce,
-            side: BorderSide(color: BureauCouleurs.bordure),
-            labelStyle: TextStyle(color: BureauCouleurs.texte),
-            secondaryLabelStyle: TextStyle(
-              color: BureauCouleurs.bleuFonce,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          outlinedButtonTheme: OutlinedButtonThemeData(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: BureauCouleurs.bleuFonce,
-              side: const BorderSide(color: BureauCouleurs.bordure),
-            ),
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(
-              foregroundColor: BureauCouleurs.bleuFonce,
-            ),
-          ),
-          filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(
-              backgroundColor: BureauCouleurs.bleu,
-              foregroundColor: Colors.white,
-            ),
-          ),
-          progressIndicatorTheme: const ProgressIndicatorThemeData(
-            color: BureauCouleurs.bleu,
-          ),
-          switchTheme: SwitchThemeData(
-            thumbColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? Colors.white
-                      : BureauCouleurs.attenue,
-            ),
-            trackColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? BureauCouleurs.bleu
-                      : BureauCouleurs.bordure,
-            ),
-          ),
-          checkboxTheme: CheckboxThemeData(
-            fillColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? BureauCouleurs.bleu
-                      : Colors.white,
-            ),
-            checkColor: const WidgetStatePropertyAll(Colors.white),
-            side: const BorderSide(color: BureauCouleurs.bordure),
-          ),
-          radioTheme: RadioThemeData(
-            fillColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected)
-                      ? BureauCouleurs.bleu
-                      : BureauCouleurs.attenue,
-            ),
-          ),
-        ),
+        theme: theme,
         home: BureauRacine(source: source ?? BureauSourceApi()),
       ),
     );
@@ -1208,6 +1212,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: const Size(0, 24),
+                foregroundColor: BureauCouleurs.bleuFonce,
               ),
               child: const Text('Envoyer', style: TextStyle(fontSize: 11.5)),
             ),

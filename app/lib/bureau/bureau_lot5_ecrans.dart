@@ -164,6 +164,10 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                         ),
                         'Version serveur gardée.',
                       ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BureauCouleurs.bleuFonce,
+                side: const BorderSide(color: BureauCouleurs.bordure),
+              ),
               child: const Text('Garder serveur'),
             ),
             const SizedBox(width: 8),
@@ -303,6 +307,12 @@ class _PageSynchroLot5State extends State<_PageSynchroLot5> {
                                 icon: const Icon(
                                   Icons.restore_rounded,
                                   size: 17,
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: BureauCouleurs.bleuFonce,
+                                  side: const BorderSide(
+                                    color: BureauCouleurs.bordure,
+                                  ),
                                 ),
                                 label: const Text('Restaurer la dernière'),
                               ),
