@@ -16,21 +16,21 @@ import '../models/bible.dart';
 import 'api_service.dart';
 
 /// Bible hors ligne : lectures depuis les assets bundlés, avec cache
-/// en mémoire (un livre chargé le reste ; la recherche parcourt le
-/// canon chargé).
+/// en mémoire partagée entre instances (un livre chargé le reste ;
+/// la recherche parcourt le canon chargé).
 class BibleHorsLigneService {
   /// Canon (métadonnées des 66 livres) lu depuis l'asset livres.json,
   /// par version (lsg1910, kjv).
-  final Map<String, List<LivreBible>> _canonBible = {};
+  static final Map<String, List<LivreBible>> _canonBible = {};
 
   /// Livres déjà chargés depuis les assets (« version:CODE » -> contenu).
-  final Map<String, LivreBibleAsset> _livresBible = {};
+  static final Map<String, LivreBibleAsset> _livresBible = {};
 
   /// Lexiques Strong déjà chargés (grec, hebreu).
-  final Map<String, Map<String, dynamic>> _lexiquesStrong = {};
+  static final Map<String, Map<String, dynamic>> _lexiquesStrong = {};
 
   /// Dictionnaires déjà chargés (fra, eng).
-  final Map<String, List<ArticleDictionnaire>> _dictionnaires = {};
+  static final Map<String, List<ArticleDictionnaire>> _dictionnaires = {};
 
   Future<List<LivreBible>> _canon({String version = 'lsg1910'}) async {
     final enCache = _canonBible[version];
