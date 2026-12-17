@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
 import '../state/app_state.dart';
+import 'carte_paiement_visuel.dart';
 import 'common_widgets.dart';
+import 'paiement_paypal_sheet.dart';
 
-/// Carte de crédit enregistrée chez le prestataire sécurisé.
-/// Saisie sur page hébergée Stripe seulement. Application et
-/// serveur ne reçoivent jamais numéro complet ni CVC.
-/// Affichage quatre derniers chiffres, suppression possible.
+/// Carte de paiement Paramètres, maquette exacte. Carte
+/// blanche, carte enregistrée sur surface, Statut Enregistrée,
+/// Supprimer la carte rouge pâle pleine largeur. Aucune carte,
+/// ajout par feuille vault PayPal seulement. Aucun numéro
+/// complet ni CVC dans Flutter.
 class CartesPaiementSection extends StatefulWidget {
   const CartesPaiementSection({super.key});
 
@@ -18,9 +20,10 @@ class CartesPaiementSection extends StatefulWidget {
 }
 
 class _CartesPaiementSectionState extends State<CartesPaiementSection> {
-  List<Map<String, dynamic>> _cartes = const [];
+  List<CartePaiementInfo> _cartes = const [];
   bool _configure = false;
   bool _charge = false;
+  bool _erreur = false;
   bool _enCours = false;
 
   @override
@@ -34,89 +37,59 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
       final data = await context.read<AppState>().api.getCartesPaiement();
       if (!mounted) return;
       setState(() {
-        _configure = data['prestataire_configure'] == true;
-        _cartes = (data['items'] as List<dynamic>? ?? const [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
+        _configure =
+            data['prestataire_configure'] == true ||
+            (data['client_id'] as String?)?.isNotEmpty == true;
+        _cartes =
+            (data['items'] as List<dynamic>? ?? const [])
+                .whereType<Map>()
+                .map(
+                  (e) => CartePaiementInfo.depuisJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .where((carte) => carte.id.isNotEmpty)
+                .toList();
         _charge = true;
+        _erreur = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _charge = true);
+      if (!mounted) return;
+      setState(() {
+        _charge = true;
+        _erreur = true;
+      });
     }
   }
 
   Future<void> _ajouter() async {
-    setState(() => _enCours = true);
-    try {
-      final data = await context
-          .read<AppState>()
-          .api
-          .ajouterCartePaiement();
-      final url = data['url_prestataire'] as String?;
-      if (url == null || url.isEmpty) {
-        throw Exception('Indisponible pour le moment.');
-      }
-      final ouvert = await launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!ouvert && mounted) {
-        showApiError(context, 'Indisponible pour le moment.');
-      }
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _enCours = false);
-    }
+    final ajoute = await montrerAjoutCartePaypalSheet(context);
+    if (ajoute && mounted) await _charger();
   }
 
-  Future<void> _synchroniser() async {
-    setState(() => _enCours = true);
-    try {
-      final data = await context
-          .read<AppState>()
-          .api
-          .synchroniserCartesPaiement();
-      if (!mounted) return;
-      setState(() {
-        _cartes = (data['items'] as List<dynamic>? ?? const [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
-      });
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _enCours = false);
-    }
-  }
-
-  Future<void> _supprimer(Map<String, dynamic> carte) async {
+  Future<void> _supprimer(CartePaiementInfo carte) async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Supprimer cette carte ?'),
-        content: Text(
-          '${carte['marque']} •••• ${carte['derniers_quatre']} sera retirée.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler'),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Supprimer cette carte ?'),
+            content: Text('${carte.libelle} sera retirée.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Supprimer'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _enCours = true);
     try {
-      await context
-          .read<AppState>()
-          .api
-          .supprimerCartePaiement('${carte['id']}');
+      await context.read<AppState>().api.supprimerCartePaiement(carte.id);
       await _charger();
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -127,105 +100,139 @@ class _CartesPaiementSectionState extends State<CartesPaiementSection> {
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      key: const Key('cartes-paiement-section'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child:
+          !_charge
+              ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: CircularProgressIndicator()),
+              )
+              : _cartes.isEmpty
+              ? _aucuneCarte()
+              : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < _cartes.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 14),
+                    _carteEnregistree(_cartes[i]),
+                  ],
+                ],
+              ),
+    );
+  }
+
+  Widget _aucuneCarte() {
+    if (_erreur || !_configure) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'Indisponible pour le moment.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 14,
+            color: PaletteEsc.texteSecondaire,
+          ),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!_charge)
-          const Center(child: CircularProgressIndicator())
-        else if (_cartes.isEmpty)
-          Text(
-            _configure
-                ? 'Aucune carte enregistrée.'
-                : 'Indisponible pour le moment.',
-            style: const TextStyle(
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'Aucune carte',
+            textAlign: TextAlign.center,
+            style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 14,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
               color: PaletteEsc.texteSecondaire,
             ),
-          )
-        else
-          for (final carte in _cartes)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-              decoration: BoxDecoration(
-                color: PaletteEsc.blanc,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: PaletteEsc.ligne),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.credit_card_outlined, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${carte['marque']} •••• ${carte['derniers_quatre']}',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: PaletteEsc.texte,
-                          ),
-                        ),
-                        Text(
-                          'Expire ${carte['exp_mois']}/${carte['exp_annee']}',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Supprimer la carte',
-                    iconSize: 22,
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    onPressed: _enCours ? null : () => _supprimer(carte),
-                    icon: const Icon(Icons.delete_outline),
-                  ),
-                ],
-              ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const Key('ajouter-carte-paypal'),
+          onPressed: _enCours ? null : _ajouter,
+          style: FilledButton.styleFrom(
+            backgroundColor: PaletteEsc.bleu,
+            foregroundColor: PaletteEsc.blanc,
+            minimumSize: const Size(44, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
-        if (_charge && _configure) ...[
-          const SizedBox(height: 8),
-          Row(
+          ),
+          child: const Text(
+            'Ajouter une carte',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _carteEnregistree(CartePaiementInfo carte) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CartePaiementLigne(carte: carte, fond: PaletteEsc.surface),
+        const SizedBox(height: 12),
+        const Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                onPressed: _enCours ? null : _ajouter,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(44, 52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+              child: Text(
+                'Statut',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
                 ),
-                child: const Text('Ajouter une carte'),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _enCours ? null : _synchroniser,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(44, 52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text('Actualiser'),
+            Text(
+              'Enregistrée',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: PaletteEsc.texte,
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: Key('supprimer-carte-${carte.id}'),
+          onPressed: _enCours ? null : () => _supprimer(carte),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFFDECEA),
+            foregroundColor: PaletteEsc.rouge,
+            minimumSize: const Size(44, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-        ],
+          child: const Text(
+            'Supprimer la carte',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ],
     );
   }

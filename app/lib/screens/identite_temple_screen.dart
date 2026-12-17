@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../state/app_state.dart';
+import '../utils/format.dart';
 import '../utils/organes_eglise.dart';
 import '../utils/villes_pays.dart';
 import '../maquette/bouton_flottant_maquette.dart';
@@ -34,6 +35,17 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
   late final TextEditingController _abreviation;
   late final TextEditingController _commune;
   String _paysIso = 'CI';
+
+  /// Pays de facturation, section séparée du pays du temple.
+  /// Changé seulement après confirmation avec date d'effet,
+  /// par `changerPaysFacturation`, jamais par Enregistrer.
+  String _paysFacturationIso = 'CI';
+  DateTime? _paysFacturationDate;
+  bool _facturationEnvoi = false;
+
+  /// Force la reconstruction du sélecteur facturation après
+  /// annulation, échec ou succès, texte revenu à la valeur réelle.
+  int _facturationVersion = 0;
   bool _prefereReduit = false;
   String _modele = 'generique';
   bool _envoi = false;
@@ -50,6 +62,9 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
       text: eglise?.commune ?? eglise?.city ?? '',
     );
     _paysIso = eglise?.paysIso ?? 'CI';
+    _paysFacturationIso =
+        eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
+    _paysFacturationDate = eglise?.paysFacturationDate;
     _prefereReduit = eglise?.prefereTempleReduit ?? false;
     _modele = RapportVerrouilleMaquette.codeModelePourPays(_paysIso);
     for (final c in [_nom, _temple, _reduit, _abreviation]) {
@@ -105,6 +120,206 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
+  }
+
+  /// Confirmation avant tout appel API. Date d'effet affichée et
+  /// modifiable dans le dialogue, aujourd'hui par défaut.
+  /// Renvoie la date confirmée, null si annulé.
+  Future<DateTime?> _confirmerPaysFacturation(IndicatifPays pays) async {
+    var dateEffet = DateTime.now();
+    dateEffet = DateTime(dateEffet.year, dateEffet.month, dateEffet.day);
+    return showDialog<DateTime>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text(
+            'Pays de facturation',
+            style: TextStyle(fontSize: 17),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${drapeauPays(pays.iso)} ${pays.nom}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Date d’effet',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () async {
+                  final choisie = await showDatePicker(
+                    context: dialogContext,
+                    initialDate: dateEffet,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (choisie != null) {
+                    setDialogState(() => dateEffet = choisie);
+                  }
+                },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(44, 48),
+                  alignment: Alignment.centerLeft,
+                ),
+                child: Text(formatDateSeule(dateEffet)),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(dateEffet),
+              child: const Text('Confirmer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changerPaysFacturation(IndicatifPays pays) async {
+    final state = context.read<AppState>();
+    final eglise = state.church;
+    // Annexe, lecture seule. Même pays, rien à confirmer.
+    if (eglise == null ||
+        eglise.parentChurchId != null ||
+        pays.iso == _paysFacturationIso ||
+        _facturationEnvoi) {
+      setState(() => _facturationVersion++);
+      return;
+    }
+    final dateEffet = await _confirmerPaysFacturation(pays);
+    if (!mounted) return;
+    if (dateEffet == null) {
+      setState(() => _facturationVersion++);
+      return;
+    }
+    setState(() => _facturationEnvoi = true);
+    try {
+      final maj = await state.api.changerPaysFacturation(
+        churchId: eglise.id,
+        paysFacturationIso: pays.iso,
+        dateEffet: dateEffet,
+      );
+      if (!mounted) return;
+      setState(() {
+        _paysFacturationIso = maj.paysFacturationIso ?? pays.iso;
+        _paysFacturationDate = maj.paysFacturationDate ?? dateEffet;
+        _facturationVersion++;
+      });
+      await state.refreshMe();
+      if (mounted) showSuccess(context, 'Pays de facturation enregistré.');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _facturationVersion++);
+        showApiError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _facturationEnvoi = false);
+    }
+  }
+
+  /// Section séparée, sélecteur propre. Annexe, lecture seule,
+  /// valeur de l'église mère affichée, aucun geste possible.
+  Widget _sectionPaysFacturation() {
+    final eglise = context.read<AppState>().church;
+    final annexe = eglise?.parentChurchId != null;
+    final pays = indicatifParIso(_paysFacturationIso);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Pays de facturation',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        if (annexe)
+          BlocGrisEsc(
+            enfant: Row(
+              children: [
+                Text(drapeauPays(pays.iso),
+                    style: const TextStyle(fontSize: 20)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(pays.nom, style: const TextStyle(fontSize: 16)),
+                ),
+                const Icon(Icons.lock_outline, size: 20),
+              ],
+            ),
+          )
+        else
+          Autocomplete<IndicatifPays>(
+            key: ValueKey(
+                'pays-facturation-$_paysFacturationIso-$_facturationVersion'),
+            initialValue: TextEditingValue(text: pays.nom),
+            displayStringForOption: (p) => p.nom,
+            optionsBuilder: (v) {
+              final q = v.text.trim().toLowerCase();
+              if (q.isEmpty || q == pays.nom.toLowerCase()) {
+                return indicatifsPays;
+              }
+              return indicatifsPays.where(
+                (p) =>
+                    p.nom.toLowerCase().contains(q) ||
+                    p.iso.toLowerCase() == q,
+              );
+            },
+            onSelected: _changerPaysFacturation,
+            fieldViewBuilder: (context, controller, focus, onSubmit) =>
+                TextField(
+              controller: controller,
+              focusNode: focus,
+              enabled: !_facturationEnvoi,
+              style: const TextStyle(fontSize: 16),
+              decoration: InputDecoration(
+                hintText: 'Rechercher un pays',
+                prefixIcon: SizedBox(
+                  width: 52,
+                  child: Center(
+                    child: Text(
+                      drapeauPays(_paysFacturationIso),
+                      style: const TextStyle(fontSize: 20),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (_paysFacturationDate != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Depuis le ${formatDateSeule(_paysFacturationDate)}',
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+        if (annexe)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Défini par l’église mère.',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   @override
@@ -253,6 +468,8 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           const SizedBox(height: 8),
           RapportVerrouilleMaquette(paysIso: _paysIso),
           const SizedBox(height: 8),
+          const SizedBox(height: 20),
+          _sectionPaysFacturation(),
           const SizedBox(height: 8),
           const TutelleIdentiteEsc(),
         ],

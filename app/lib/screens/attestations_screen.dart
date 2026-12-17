@@ -13,6 +13,7 @@ import '../models/member.dart';
 import '../models/pastoral.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
+import '../utils/annees_reelles.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
@@ -39,6 +40,16 @@ const _typesEvenement = ['bapteme', 'naissance', 'mariage'];
 
 class _AttestationsScreenState extends State<AttestationsScreen> {
   late int _annee;
+
+  /// Années réelles connues, union monotone, aucune retirée.
+  final Set<int> _anneesConnues = {};
+  Future<void>? _anneesFuture;
+
+  List<int> get _annees => anneesReelles(
+        anneesContributions: _anneesConnues,
+        anneeCourante: DateTime.now().year,
+        anneeSelectionnee: _annee,
+      ).reversed.toList();
   int _onglet = 0;
   String get _typeFiltre => _typesEvenement[_onglet];
   String get _libelleOnglet =>
@@ -67,6 +78,14 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
           if (mounted) setState(() => _membres = page.membres);
         })
         .catchError((_) {});
+    _anneesFuture = _chargerAnnees();
+  }
+
+  Future<void> _chargerAnnees() async {
+    final annees =
+        await chargerAnneesContributions(context.read<AppState>().api);
+    if (!mounted || annees.isEmpty) return;
+    setState(() => _anneesConnues.addAll(annees));
   }
 
   Future<List<Attestation>> _load() =>
@@ -916,7 +935,10 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
   }
 
   Future<void> _feuilleReglages() async {
-    final annees = [for (var i = 0; i < 3; i++) DateTime.now().year - i];
+    // Années réelles chargées avant l'ouverture, union complète.
+    await _anneesFuture;
+    if (!mounted) return;
+    final annees = _annees;
     final choix = await montrerFeuilleEsc<int>(
       context: context,
       titre: 'Réglages Actes',
@@ -945,6 +967,7 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
     if (!mounted || choix == null || choix == _annee) return;
     setState(() {
       _annee = choix;
+      _anneesConnues.add(choix);
       _future = _load();
     });
   }

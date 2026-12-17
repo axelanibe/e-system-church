@@ -62,6 +62,13 @@ class Church {
   final bool prefereTempleReduit;
   final String? modeleFinancier;
 
+  /// Pays de facturation (ISO alpha-2), distinct du pays du temple
+  /// ([paysIso]). Null tant que le serveur ne le renvoie pas.
+  final String? paysFacturationIso;
+
+  /// Date d'effet du pays de facturation courant. Null si inconnue.
+  final DateTime? paysFacturationDate;
+
   /// Nom affiché, temple jusqu'à 24 caractères, sinon choix de
   /// l'église, abréviation par défaut.
   String get nomAffiche => nomAfficheEglise(
@@ -98,6 +105,8 @@ class Church {
     this.country,
     this.prefereTempleReduit = false,
     this.modeleFinancier,
+    this.paysFacturationIso,
+    this.paysFacturationDate,
   });
 
   factory Church.fromJson(Map<String, dynamic> json) => Church(
@@ -128,6 +137,10 @@ class Church {
     country: texteOptionnelJson(json['country']),
     prefereTempleReduit: boolJson(json['prefere_temple_reduit']),
     modeleFinancier: texteOptionnelJson(json['modele_financier']),
+    paysFacturationIso: texteOptionnelJson(
+      json['pays_facturation_iso'] ?? json['pays_facturation'],
+    ),
+    paysFacturationDate: _dateFacturationJson(json),
   );
 
   /// Une église sans mère est une église mère (racine de son réseau).
@@ -231,6 +244,8 @@ class ChurchNode extends Church {
     super.country,
     super.prefereTempleReduit,
     super.modeleFinancier,
+    super.paysFacturationIso,
+    super.paysFacturationDate,
     this.membresActifs = 0,
     this.children = const [],
   });
@@ -263,6 +278,10 @@ class ChurchNode extends Church {
     country: texteOptionnelJson(json['country']),
     prefereTempleReduit: boolJson(json['prefere_temple_reduit']),
     modeleFinancier: texteOptionnelJson(json['modele_financier']),
+    paysFacturationIso: texteOptionnelJson(
+      json['pays_facturation_iso'] ?? json['pays_facturation'],
+    ),
+    paysFacturationDate: _dateFacturationJson(json),
     membresActifs: entierJson(json['membres_actifs']),
     children: listeMapsJson(json['children']).map(ChurchNode.fromJson).toList(),
   );
@@ -354,4 +373,15 @@ class TreeResult {
   final List<Rattachement> demandesRattachement;
 
   const TreeResult({required this.arbre, required this.demandesRattachement});
+}
+
+/// Date d'effet du pays de facturation, clés serveur tolérées :
+/// `pays_facturation_date_effet`, `pays_facturation_date` ou
+/// `date_effet_pays_facturation`. Null si absente ou illisible.
+DateTime? _dateFacturationJson(Map<String, dynamic> json) {
+  final valeur = json['pays_facturation_date_effet'] ??
+      json['pays_facturation_date'] ??
+      json['date_effet_pays_facturation'];
+  if (valeur is String) return DateTime.tryParse(valeur);
+  return null;
 }

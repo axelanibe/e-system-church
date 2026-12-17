@@ -47,12 +47,32 @@ Mêmes routes dans chaque application, montées sur son propre serveur.
 
 | Route | Accès | Rôle |
 |---|---|---|
-| `POST /moi/abonnement/paypal/commande` | session, rôle payeur de l'application | Crée la facture en attente et la commande PayPal. Corps, durée et code promo seulement, aucun montant. Réponse, total CAD figé, taux, date, source, lien d'approbation PayPal. |
-| `POST /moi/abonnement/paypal/capture` | session, rôle payeur de l'application | Capture côté serveur après approbation, vérifie montant et devise contre le total figé, active une seule fois. Corps, identifiant de commande seulement. |
+| `POST /moi/abonnement/paypal/commande` | session, rôle payeur de l'application | Crée la facture en attente et la commande PayPal. Corps, durée, code promo, `enregistrer_carte`, `carte_id`. Aucun montant, aucune donnée de carte. Réponse, total CAD figé, taux, date, source, lien d'approbation PayPal. |
+| `POST /moi/abonnement/paypal/capture` | session, rôle payeur de l'application | Capture côté serveur après approbation, vérifie montant et devise contre le total figé, active une seule fois. Corps, identifiant de commande seulement. Carte Vault stockée seulement si consentement figé à la commande. |
+| `POST /moi/abonnement/offrir-mere/paypal/commande` | session, fidèle annexe | Facture donateur pour l'église mère. CAD réel calculé et figé côté serveur. Corps, durée, `enregistrer_carte`, `carte_id`. Aucun montant, taux ou devise du client. |
+| `POST /moi/abonnement/offrir-mere/paypal/capture` | session, donateur de la facture seulement | Capture serveur, vérification du total CAD figé, prolongation de la mère une seule fois. |
+| `GET /moi/cartes-paiement` et `GET /moi/cartes-paiement/config` | session | Configuration SDK PayPal, `client_id` public, `environnement`, `user_id_token` court, cartes `items`. Aucun secret. |
+| `POST /moi/cartes-paiement/setup-token`, alias `/paypal/setup-token` | session | Setup token carte hébergée PayPal. Lié à l'utilisateur, empreinte SHA-256 en base, expiration locale 30 minutes. |
+| `POST /moi/cartes-paiement/payment-token`, alias `/paypal/enregistrer` | session | Échange du setup token approuvé contre un payment token Vault. Stockage marque, quatre derniers chiffres, expiration. |
+| `POST /moi/cartes-paiement/synchroniser` | session | Réconciliation avec la liste Vault PayPal du `customer.id` lié. |
+| `DELETE /moi/cartes-paiement/:id` | session, propriétaire | Suppression Vault PayPal puis locale. Ancienne carte Stripe existante, détachement Stripe seulement. |
 | `POST /webhooks/paypal` | public, signature vérifiée par l'API PayPal | `CHECKOUT.ORDER.APPROVED` déclenche la capture serveur. `PAYMENT.CAPTURE.COMPLETED` confirme. Idempotent par identifiant d'événement. |
 | `GET /plateforme/paypal/configuration` | super admin de l'application | Présence des variables par nom, booléens seulement, aucune valeur. |
 
 Produit, devise et total par application. e-System, abonnement église mère, prix de base FCFA des réglages Plateforme, conversion CAD au taux du jour, total CAD figé sur la facture. CP déclarera ses propres produits, par exemple carte physique et camp, avec ses propres prix et sa propre devise de règlement, dans son propre lot. Aucun produit CP n'est codé ici.
+
+## Cartes hébergées PayPal Vault
+
+- Champs carte hébergés PayPal côté client. Numéro et CVC chez PayPal seulement. Application et serveur ne les reçoivent jamais et les refusent dans les corps des routes cartes.
+- Payment Method Tokens v3. Setup token vide, échange contre payment token permanent, liste par `customer.id`, suppression par `vault_id`.
+- `user_id_token` généré côté serveur par OAuth `response_type=id_token`. Payeur connu, `target_customer_id` vaut le `customer.id` PayPal déjà lié. Premier payeur, paramètre absent.
+- Setup token brut jamais stocké. Base, empreinte SHA-256, utilisateur lié, expiration locale 30 minutes, consommation unique. Renvoi après succès, même carte rendue.
+- Commande avec `enregistrer_carte`, `payment_source.card.attributes.vault.store_in_vault` vaut `ON_SUCCESS`. Commande avec `carte_id`, `payment_source.card.vault_id` vaut la référence Vault de la carte du payeur. Les deux ensemble, refus.
+- Intention Vault figée en base à la commande, payeur, consentement, carte choisie. Capture client et webhook retrouvent le payeur sans session. Aucune carte stockée sans consentement figé.
+- Capture, carte extraite de `payment_source.card` et `attributes.vault`. Statut `VAULTED` avec `vault.id`, stockage local. Statut `APPROVED` sans identifiant, réponse `enregistrement_carte` vaut `en_attente`, puis `synchroniser` réconcilie. Aucune fausse carte.
+- Capture PayPal rend marque et quatre derniers chiffres sans expiration. Expiration locale nulle jusqu'à la synchronisation Vault. Aucune expiration inventée.
+- Migration 077. Client prestataire par utilisateur et prestataire. Tables setup tokens et intentions Vault. Anciennes cartes Stripe visibles pour suppression seulement. Aucune création Stripe.
+- Compte marchand à préparer hors code. Fonction Vault activée dans l'application PayPal, paiements carte avancés approuvés par PayPal. Sans cette préparation, PayPal refuse et le serveur rend une erreur prestataire claire.
 
 ## Total figé et preuve
 
@@ -95,3 +115,4 @@ iOS affiche le statut seulement. Aucun prix, aucun bouton d'achat, aucun lien, a
 - Deux webhooks PayPal à déclarer, un par URL d'application, chacun avec son `PAYPAL_WEBHOOK_ID`. Tant que l'identifiant e-System est absent, le webhook répond indisponible, aucune activation par webhook, la capture serveur après approbation reste le chemin de confirmation.
 - Le compte PayPal ivoirien reste en envoi seulement selon l'état connu. La réception CAD suppose le compte marchand décidé par Axel, hors code.
 - Remboursements et litiges, hors périmètre. Le webhook les journalise ignorés, aucun effet automatique.
+- Événement `VAULT.PAYMENT-TOKEN.CREATED` non branché dans ce lot. La synchronisation Vault couvre le statut `APPROVED` sans identifiant.
