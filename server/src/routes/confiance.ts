@@ -2,12 +2,14 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { auditLog, logConsultationSensible, recordFailedAttempt, verifierChaineAudit } from "../auth.js";
+import { auditLog, generateMatricule, logConsultationSensible, recordFailedAttempt, verifierChaineAudit } from "../auth.js";
 import { ErreurMetier } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { decryptSecret, encryptSecret } from "../paiements_crypto.js";
 import { genererSecretTOTP, uriTOTP, verifierCodeTOTP } from "../totp.js";
-import { creerContribution } from "./contributions.js";
+import { confirmerContribution, creerContribution } from "./contributions.js";
+import { statutsRichesAutorises } from "./us_restantes.js";
+import { matriculeDepuisQrCarte } from "../qr_carte.js";
 import { envoyerSauvegardeSurDrive } from "./drive.js";
 import { pointerPresence, pointerSchema } from "./presences.js";
 
@@ -387,63 +389,1547 @@ function demarrerPlanificateurSauvegarde(db: Pool): void {
 }
 
 // -- Rejeu hors ligne ----------------------------------------------------------
+//
+// Lot 5 bureau : POST /file-hors-ligne exécute immédiatement, dans une
+// transaction, et marque l'action rejouee dans la même transaction.
+// Même cle_client déjà rejouee : succès sans réappliquer. Échec ou
+// conflit : action echouee gardée avec la charge reçue, réponse 409
+// exploitable, nouvel essai même cle_client avec charge mise à jour
+// possible. Conflit de modification : charge.avant non vide et état
+// serveur différent de avant et de apres. Jamais d'écrasement, sauf
+// charge._resolution = "local" (force le conflit avant/apres seulement,
+// jamais les rôles, la validation ni les machines à états finances).
+// Périmètre : église de la session toujours, charge.eglise_id différent
+// refusé. Rôles bureau seulement : finances admin/trésorier, autres
+// admin/responsable_culte.
 
-const chargePointageSchema = pointerSchema;
-const chargeContributionSchema = z.object({
-  type: z.enum(["dime", "offrande", "don", "depense", "cotisation"]),
-  amount_fcfa: z.number().int().positive().max(100_000_000),
-  payment_method: z.enum(["wave", "orange_money", "mtn_momo", "especes", "virement"]),
-  payment_ref: z.string().min(1).max(120).optional(),
-  member_id: z.string().uuid().optional(),
-  campagne_id: z.string().uuid().optional(),
-  note: z.string().max(500).optional(),
-});
+export const TYPES_REJEU_HORS_LIGNE = [
+  "bureau.membre.creer",
+  "bureau.membre.modifier",
+  "bureau.membre.statut",
+  "bureau.groupe.departement",
+  "bureau.groupe.famille",
+  "bureau.groupe.cellule",
+  "bureau.groupe.affectation",
+  "bureau.culte.creer",
+  "bureau.culte.modifier",
+  "presence.pointer",
+  "bureau.presence.retirer",
+  "bureau.visiteur.creer",
+  "bureau.visiteur.modifier",
+  "bureau.visiteur.membre",
+  "contribution.creer",
+  "bureau.depense.creer",
+  "bureau.contribution.statut",
+  "bureau.depense.statut",
+  "bureau.caisse.mouvement",
+] as const;
+export type TypeRejeuHorsLigne = (typeof TYPES_REJEU_HORS_LIGNE)[number];
 
-/** Exécute une action mise en file (même code métier que la route directe). */
-async function executerAction(
-  db: Pool,
-  churchId: string,
-  userId: string,
+const TYPES_FINANCES_REJEU = new Set<string>([
+  "contribution.creer",
+  "bureau.depense.creer",
+  "bureau.contribution.statut",
+  "bureau.depense.statut",
+  "bureau.caisse.mouvement",
+]);
+
+/** Rôles bureau autorisés pour un type d'action. Type inconnu : aucun. */
+export function rolesRejeuHorsLigne(typeAction: string): string[] {
+  if (!(TYPES_REJEU_HORS_LIGNE as readonly string[]).includes(typeAction)) {
+    return [];
+  }
+  return TYPES_FINANCES_REJEU.has(typeAction)
+    ? ["admin_eglise", "tresorier"]
+    : ["admin_eglise", "responsable_culte"];
+}
+
+type ChargeRejeu = Record<string, any>;
+
+class ErreurRejeuDetails extends ErreurMetier {
+  readonly details: unknown;
+  constructor(code: string, message: string, details: unknown, statut = 409) {
+    super(code, message, statut);
+    this.details = details;
+  }
+}
+
+function normaliserEtatRejeu(valeur: unknown): string {
+  return String(valeur ?? "").trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Conflit avant/apres, fonction pure. Vrai seulement si avant est non
+ * vide, sans résolution locale, et si aucun état serveur connu ne vaut
+ * avant (rien n'a bougé) ni apres (déjà appliqué).
+ */
+export function conflitRejeuHorsLigne(
+  avant: unknown,
+  apres: unknown,
+  etatsServeur: readonly string[],
+  resolution?: unknown,
+): boolean {
+  const avantNorm = normaliserEtatRejeu(avant);
+  if (avantNorm === "" || resolution === "local") return false;
+  const apresNorm = normaliserEtatRejeu(apres);
+  return !etatsServeur.some((etat) => {
+    const etatNorm = normaliserEtatRejeu(etat);
+    return etatNorm === avantNorm || etatNorm === apresNorm;
+  });
+}
+
+function verifierConflitRejeu(
+  data: ChargeRejeu,
+  etatsServeur: string[],
+  libelle: string,
+): void {
+  if (
+    conflitRejeuHorsLigne(data.avant, data.apres, etatsServeur, data._resolution)
+  ) {
+    throw new ErreurRejeuDetails(
+      "conflit_synchro",
+      `Conflit de modification (${libelle}). Serveur : ${etatsServeur[0] ?? ""}. Local : ${data.apres}. Rien n'a été écrasé.`,
+      {
+        avant: data.avant,
+        apres: data.apres,
+        serveur: etatsServeur[0] ?? "",
+        etats_serveur: etatsServeur,
+        resolution_possible: true,
+      },
+    );
+  }
+}
+
+// -- Validation stricte des charges -------------------------------------------
+
+const metaTexte = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? "");
+const texteVideNull = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v == null || v.trim() === "" ? null : v));
+const texteMinVideNull = (min: number, max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .optional()
+    .refine((v) => v == null || v.trim() === "" || v.trim().length >= min, {
+      message: `Texte de ${min} caractères minimum, ou vide.`,
+    })
+    .transform((v) => (v == null || v.trim() === "" ? null : v));
+const uuidVideNull = z
+  .string()
+  .max(36)
+  .nullable()
+  .optional()
+  .refine((v) => v == null || v === "" || uuid.safeParse(v).success, {
+    message: "Identifiant invalide.",
+  })
+  .transform((v) => (v ? v : null));
+const dateVideNull = z
+  .string()
+  .max(10)
+  .nullable()
+  .optional()
+  .refine(
+    (v) =>
+      v == null ||
+      v === "" ||
+      (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))),
+    { message: "Date au format AAAA-MM-JJ." },
+  )
+  .transform((v) => (v ? v : null));
+const telephoneVideNull = z
+  .string()
+  .max(30)
+  .nullable()
+  .optional()
+  .refine((v) => v == null || v.trim() === "" || v.trim().length >= 8, {
+    message: "Téléphone de 8 caractères minimum, ou vide.",
+  })
+  .transform((v) => (v == null || v.trim() === "" ? null : v));
+const emailVideNull = z
+  .string()
+  .max(254)
+  .nullable()
+  .optional()
+  .refine(
+    (v) => v == null || v.trim() === "" || z.string().email().safeParse(v.trim()).success,
+    { message: "E-mail invalide." },
+  )
+  .transform((v) => (v == null || v.trim() === "" ? null : v.trim()));
+const montantRejeu = z.number().int().positive().max(100_000_000);
+
+const metaCharge = {
+  avant: metaTexte(1000),
+  apres: metaTexte(1000),
+  motif: metaTexte(500),
+  auteur: metaTexte(200),
+  eglise_id: uuidVideNull,
+  _resolution: z.enum(["local"]).optional(),
+};
+
+const membreCharge = {
+  nom: z.string().trim().min(2).max(200),
+  telephone: telephoneVideNull,
+  email: emailVideNull,
+  departement: texteMinVideNull(2, 120),
+  fonction: texteMinVideNull(2, 120),
+  cellule: texteMinVideNull(2, 120),
+  statut: z.enum(["actif", "nouveau_converti", "inactif"]).default("actif"),
+  ...metaCharge,
+};
+const groupeCharge = {
+  id: uuidVideNull,
+  nom: z.string().trim().min(2).max(200),
+  detail: z.string().max(500).nullable().optional(),
+  responsable_id: uuidVideNull,
+  effacer: z.boolean().default(false),
+  ...metaCharge,
+};
+const culteCharge = {
+  titre: z.string().trim().min(2).max(200),
+  debut: z.string().min(10).max(40),
+  fin: z.string().min(10).max(40),
+  lieu: texteVideNull(200),
+  dirigeant: texteVideNull(200),
+  orateur: texteVideNull(200).optional(),
+  theme: texteVideNull(300).optional(),
+  ...metaCharge,
+};
+const visiteurCharge = {
+  nom: z.string().trim().min(2).max(200),
+  telephone: texteVideNull(30),
+  habitation: texteVideNull(300),
+  salue: z.boolean().default(false),
+  suivi: z.enum(["aucun", "appel", "message", "visite"]).default("aucun"),
+  responsable_id: uuidVideNull,
+  culte_id: uuidVideNull,
+  ...metaCharge,
+};
+
+const schemasChargeRejeu: Record<TypeRejeuHorsLigne, z.ZodTypeAny> = {
+  "bureau.membre.creer": z
+    .object({ id: uuidVideNull.refine((v) => v === null), ...membreCharge })
+    .strict(),
+  "bureau.membre.modifier": z.object({ id: uuid, ...membreCharge }).strict(),
+  "bureau.membre.statut": z
+    .object({ id: uuid, statut: z.string().trim().min(2).max(120), ...metaCharge })
+    .strict(),
+  "bureau.groupe.departement": z.object(groupeCharge).strict(),
+  "bureau.groupe.famille": z.object(groupeCharge).strict(),
+  "bureau.groupe.cellule": z.object(groupeCharge).strict(),
+  "bureau.groupe.affectation": z
+    .object({
+      type: z.enum(["departement", "famille", "cellule"]),
+      membre_id: uuid,
+      groupe_id: uuid,
+      affectation_id: uuidVideNull,
+      ...metaCharge,
+    })
+    .strict(),
+  "bureau.culte.creer": z
+    .object({ id: uuidVideNull.refine((v) => v === null), ...culteCharge })
+    .strict(),
+  "bureau.culte.modifier": z.object({ id: uuid, ...culteCharge }).strict(),
+  "presence.pointer": z
+    .object({
+      culte_id: uuidVideNull,
+      event_id: uuidVideNull.optional(),
+      member_id: uuidVideNull,
+      matricule: texteVideNull(200),
+      statut: z.enum(["present", "absent", "excuse"]).default("present"),
+      mode: z.enum(["manuel", "liste", "scan_qr"]).default("manuel"),
+      ...metaCharge,
+    })
+    .strict(),
+  "bureau.presence.retirer": z.object({ id: uuid, ...metaCharge }).strict(),
+  "bureau.visiteur.creer": z
+    .object({ id: uuidVideNull.refine((v) => v === null), ...visiteurCharge })
+    .strict(),
+  "bureau.visiteur.modifier": z.object({ id: uuid, ...visiteurCharge }).strict(),
+  "bureau.visiteur.membre": z
+    .object({ visiteur_id: uuid, accord: z.literal(true), ...metaCharge })
+    .strict(),
+  "contribution.creer": z
+    .object({
+      type: z.enum([
+        "dime",
+        "offrande",
+        "don",
+        "depense",
+        "cotisation",
+        "engagement",
+        "appel_fonds",
+        "don_nature",
+      ]),
+      amount_fcfa: montantRejeu,
+      payment_method: z.enum([
+        "wave",
+        "orange_money",
+        "mtn_momo",
+        "especes",
+        "virement",
+        "cheque",
+        "en_nature",
+        "mobile_money",
+      ]),
+      payment_ref: texteVideNull(120),
+      member_id: uuidVideNull,
+      campagne_id: uuidVideNull,
+      note: texteVideNull(500),
+      date_contribution: dateVideNull,
+      lieu_collecte: z
+        .enum(["culte", "cellule", "campagne", "bureau", "autre"])
+        .nullable()
+        .optional()
+        .transform((v) => v ?? null),
+      lieu_collecte_id: uuidVideNull.optional(),
+      ...metaCharge,
+    })
+    .strict(),
+  "bureau.depense.creer": z
+    .object({
+      montant_fcfa: montantRejeu,
+      mode_paiement: z
+        .enum(["especes", "wave", "orange_money", "mtn_money", "mtn_momo", "virement", "cheque"])
+        .nullable()
+        .optional()
+        .transform((v) => (v === "mtn_momo" ? "mtn_money" : (v ?? null))),
+      justificatif_ref: texteVideNull(120),
+      date_depense: dateVideNull,
+      fournisseur_beneficiaire: texteVideNull(200),
+      poste_id: uuidVideNull.optional(),
+      departement_id: uuidVideNull.optional(),
+      responsable_depense: texteVideNull(200).optional(),
+      responsable_autorisation: texteVideNull(200).optional(),
+      devise: z.string().trim().min(2).max(10).nullable().optional(),
+      ...metaCharge,
+    })
+    .strict(),
+  "bureau.contribution.statut": z
+    .object({ id: uuid, statut: z.enum(["confirme", "annule"]), ...metaCharge })
+    .strict(),
+  "bureau.depense.statut": z
+    .object({
+      id: uuid,
+      statut: z.enum(["validee_tresorier", "validee_pasteur", "payee", "refusee"]),
+      ...metaCharge,
+    })
+    .strict(),
+  "bureau.caisse.mouvement": z
+    .object({
+      type: z.enum(["entree", "sortie"]),
+      montant_fcfa: montantRejeu,
+      reference: texteVideNull(120),
+      canal: z
+        .enum(["wave", "orange_money", "mtn_momo", "especes", "virement", "cheque"])
+        .nullable()
+        .optional()
+        .transform((v) => v ?? null),
+      ...metaCharge,
+    })
+    .strict(),
+};
+
+/**
+ * Motif dépense : la charge bureau écrase motif par le motif de
+ * journalisation, souvent vide. Le libellé reste dans apres
+ * (« motif · montant · canal »), on le récupère sans l'inventer.
+ */
+export function motifDepenseRejeu(charge: ChargeRejeu): string {
+  const motif = String(charge.motif ?? "").trim();
+  if (motif !== "") return motif;
+  const apres = String(charge.apres ?? "").trim();
+  const suffixe = new RegExp(
+    `\\s*·\\s*${charge.montant_fcfa}\\s*·.*$`,
+  );
+  const recupere = apres.replace(suffixe, "").trim();
+  return recupere === apres && apres.includes(" · ")
+    ? apres.split(" · ")[0].trim()
+    : recupere;
+}
+
+export type ValidationChargeRejeu =
+  | { ok: true; data: ChargeRejeu }
+  | { ok: false; message: string; details: string[] };
+
+/** Validation zod stricte d'une charge, fonction pure. */
+export function validerChargeRejeuHorsLigne(
   typeAction: string,
   charge: unknown,
-): Promise<unknown> {
+): ValidationChargeRejeu {
+  const schema = schemasChargeRejeu[typeAction as TypeRejeuHorsLigne];
+  if (!schema) {
+    return { ok: false, message: "Type d'action inconnu.", details: [typeAction] };
+  }
+  if (charge === null || typeof charge !== "object" || Array.isArray(charge)) {
+    return { ok: false, message: "Charge invalide.", details: ["charge"] };
+  }
+  const parsed = schema.safeParse(charge);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Charge invalide pour ce type d'action.",
+      details: parsed.error.issues.map(
+        (i) => `${i.path.join(".") || "charge"} : ${i.message}`,
+      ),
+    };
+  }
+  const data = parsed.data as ChargeRejeu;
+  if (typeAction === "bureau.culte.creer" || typeAction === "bureau.culte.modifier") {
+    const debut = Date.parse(data.debut);
+    const fin = Date.parse(data.fin);
+    if (Number.isNaN(debut) || Number.isNaN(fin) || fin <= debut) {
+      return {
+        ok: false,
+        message: "L'heure de fin du culte doit être après le début.",
+        details: ["debut", "fin"],
+      };
+    }
+  }
   if (typeAction === "presence.pointer") {
-    const parsed = chargePointageSchema.safeParse(charge);
-    if (!parsed.success) {
-      throw new ErreurMetier("invalid_input", "Charge de pointage invalide.");
+    if (!data.member_id && !data.matricule) {
+      return { ok: false, message: "Matricule ou membre requis.", details: ["member_id"] };
     }
-    return pointerPresence(db, churchId, userId, parsed.data);
-  }
-  if (typeAction === "contribution.creer") {
-    const parsed = chargeContributionSchema.safeParse(charge);
-    if (!parsed.success) {
-      throw new ErreurMetier("invalid_input", "Charge de contribution invalide.");
+    if (!data.culte_id && !data.event_id) {
+      return { ok: false, message: "Culte ou événement requis.", details: ["culte_id"] };
     }
-    return creerContribution(db, churchId, userId, parsed.data);
+    if (data.culte_id && data.event_id) {
+      return {
+        ok: false,
+        message: "Un seul pointage à la fois : culte ou événement, pas les deux.",
+        details: ["culte_id", "event_id"],
+      };
+    }
   }
-  throw new ErreurMetier("invalid_input", "Type d'action inconnu.");
+  if (typeAction === "bureau.depense.creer") {
+    data.motif = motifDepenseRejeu(data);
+    if (data.motif.length < 2) {
+      return {
+        ok: false,
+        message: "Motif de dépense manquant. Corrigez la charge puis réessayez avec la même clé.",
+        details: ["motif"],
+      };
+    }
+  }
+  if (typeAction === "bureau.caisse.mouvement" && String(data.motif).trim().length < 2) {
+    // Même écrasement côté bureau, sans libellé récupérable dans apres
+    // (« type · montant »). Libellé générique assumé, montant et
+    // référence gardés, auteur journalisé dans l'audit.
+    data.motif = `Mouvement de caisse ${data.type} (hors ligne)`;
+  }
+  return { ok: true, data };
 }
 
-async function rejouerAction(
-  db: Pool,
-  action: { id: string; church_id: string; user_id: string | null; type_action: string; charge: unknown },
-): Promise<{ ok: boolean; erreur?: string }> {
-  try {
-    await executerAction(db, action.church_id, action.user_id ?? "", action.type_action, action.charge);
-    await db.query(
-      `UPDATE actions_hors_ligne SET statut = 'rejouee', rejoue_at = now(), erreur = NULL WHERE id = $1`,
-      [action.id],
-    );
-    return { ok: true };
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "Erreur inconnue.";
-    await db.query(
-      `UPDATE actions_hors_ligne SET statut = 'echouee', erreur = $2 WHERE id = $1`,
-      [action.id, message],
-    );
-    return { ok: false, erreur: message };
+// -- Exécution métier, dans la transaction du rejeu ----------------------------
+
+interface ContexteRejeu {
+  churchId: string;
+  userId: string;
+  role: string;
+  typeAction: string;
+  cleClient: string;
+  data: ChargeRejeu;
+}
+
+async function auditRejeu(
+  client: PoolClient,
+  ctx: ContexteRejeu,
+  action: string,
+  details: Record<string, unknown>,
+): Promise<void> {
+  await auditLog(client, {
+    churchId: ctx.churchId,
+    userId: ctx.userId,
+    action,
+    details: {
+      ...details,
+      hors_ligne: {
+        cle_client: ctx.cleClient,
+        type_action: ctx.typeAction,
+        avant: ctx.data.avant,
+        apres: ctx.data.apres,
+        motif: ctx.data.motif,
+        auteur: ctx.data.auteur,
+        resolution: ctx.data._resolution ?? null,
+      },
+    },
+  });
+}
+
+async function exigerMembreRejeu(
+  client: PoolClient,
+  churchId: string,
+  membreId: string,
+  libelle = "Ce membre n'appartient pas à votre église.",
+): Promise<Record<string, unknown>> {
+  const { rows } = await client.query(
+    `SELECT id, full_name FROM members WHERE id = $1 AND church_id = $2`,
+    [membreId, churchId],
+  );
+  if (rows.length === 0) throw new ErreurMetier("invalid_reference", libelle, 409);
+  return rows[0];
+}
+
+async function exigerLigneRejeu(
+  client: PoolClient,
+  table: string,
+  churchId: string,
+  id: string,
+  message: string,
+): Promise<void> {
+  const { rows } = await client.query(
+    `SELECT 1 FROM ${table} WHERE id = $1 AND church_id = $2`,
+    [id, churchId],
+  );
+  if (rows.length === 0) throw new ErreurMetier("invalid_reference", message, 409);
+}
+
+async function creerMembreRejeu(
+  client: PoolClient,
+  ctx: ContexteRejeu,
+  valeurs: {
+    nom: string;
+    telephone: string | null;
+    email: string | null;
+    departement: string | null;
+    fonction: string | null;
+    cellule: string | null;
+    statut: string;
+  },
+): Promise<Record<string, unknown>> {
+  let derniereErreur: unknown = null;
+  for (let essai = 0; essai < 3; essai += 1) {
+    await client.query("SAVEPOINT rejeu_membre");
+    try {
+      const matricule = await generateMatricule(client, valeurs.nom, null, null);
+      const { rows } = await client.query(
+        `INSERT INTO members
+           (church_id, matricule, full_name, phone, email, department, fonction, cell_group, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id, church_id, matricule, full_name, phone, email,
+                   department, fonction, cell_group, status, created_at`,
+        [
+          ctx.churchId,
+          matricule,
+          valeurs.nom,
+          valeurs.telephone,
+          valeurs.email,
+          valeurs.departement,
+          valeurs.fonction,
+          valeurs.cellule,
+          valeurs.statut,
+        ],
+      );
+      await client.query("RELEASE SAVEPOINT rejeu_membre");
+      await auditRejeu(client, ctx, "membre.cree", {
+        membre_id: rows[0].id,
+        matricule,
+        nom: valeurs.nom,
+      });
+      return rows[0];
+    } catch (e) {
+      await client.query("ROLLBACK TO SAVEPOINT rejeu_membre");
+      await client.query("RELEASE SAVEPOINT rejeu_membre");
+      derniereErreur = e;
+      if ((e as { code?: string }).code !== "23505") throw e;
+    }
+  }
+  throw derniereErreur ?? new Error("Création du membre impossible.");
+}
+
+function libelleStatutMembre(statut: unknown): string {
+  switch (statut) {
+    case "actif":
+      return "Actif";
+    case "nouveau_converti":
+      return "Nouveau converti";
+    case "inactif":
+      return "Inactif";
+    case "ancien":
+      return "Ancien";
+    default:
+      return String(statut ?? "");
   }
 }
+
+const GROUPES_REJEU: Record<
+  string,
+  { table: string; detail: string; responsable: string; audit: string; detailMax: number }
+> = {
+  departement: {
+    table: "departements",
+    detail: "description",
+    responsable: "responsable_member_id",
+    audit: "departement",
+    detailMax: 500,
+  },
+  famille: {
+    table: "familles",
+    detail: "adresse",
+    responsable: "chef_famille_id",
+    audit: "famille",
+    detailMax: 300,
+  },
+  cellule: {
+    table: "cellules",
+    detail: "quartier",
+    responsable: "responsable_member_id",
+    audit: "cellule",
+    detailMax: 120,
+  },
+};
+
+const AFFECTATIONS_REJEU: Record<
+  string,
+  { table: string; colonneGroupe: string; tableGroupe: string; audit: string }
+> = {
+  departement: {
+    table: "membre_departements",
+    colonneGroupe: "departement_id",
+    tableGroupe: "departements",
+    audit: "membre_departement",
+  },
+  famille: {
+    table: "membre_familles",
+    colonneGroupe: "famille_id",
+    tableGroupe: "familles",
+    audit: "membre_famille",
+  },
+  cellule: {
+    table: "membre_cellules",
+    colonneGroupe: "cellule_id",
+    tableGroupe: "cellules",
+    audit: "membre_cellule",
+  },
+};
+
+function variantesDateRejeu(valeur: unknown): string[] {
+  if (valeur == null || valeur === "") return [""];
+  const date = valeur instanceof Date ? valeur : new Date(String(valeur));
+  if (Number.isNaN(date.getTime())) return [String(valeur)];
+  const iso = date.toISOString();
+  return [iso, iso.replace(/\.000Z$/, "Z"), iso.slice(0, 19), iso.slice(0, 16)];
+}
+
+async function executerChargeRejeu(
+  client: PoolClient,
+  ctx: ContexteRejeu,
+): Promise<unknown> {
+  const { data } = ctx;
+  const churchId = ctx.churchId;
+  switch (ctx.typeAction) {
+    case "bureau.membre.creer":
+      return creerMembreRejeu(client, ctx, {
+        nom: data.nom,
+        telephone: data.telephone,
+        email: data.email,
+        departement: data.departement,
+        fonction: data.fonction,
+        cellule: data.cellule,
+        statut: data.statut,
+      });
+
+    case "bureau.membre.modifier": {
+      const { rows: avantRows } = await client.query(
+        `SELECT id, full_name, phone, email, department, fonction, cell_group, status
+           FROM members WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+        [data.id, churchId],
+      );
+      if (avantRows.length === 0) {
+        throw new ErreurMetier("not_found", "Membre introuvable dans votre église.", 409);
+      }
+      const avant = avantRows[0];
+      verifierConflitRejeu(
+        data,
+        [
+          `${avant.full_name} · ${avant.department ?? ""} · ${avant.fonction ?? ""}`,
+          `${avant.full_name} · ${avant.department ?? ""} · ${avant.fonction ?? ""} · ${avant.status}`,
+          `${avant.full_name} · ${avant.department ?? ""} · ${avant.fonction ?? ""} · ${libelleStatutMembre(avant.status)}`,
+        ],
+        "membre",
+      );
+      const { rows } = await client.query(
+        `UPDATE members
+            SET full_name = $3, phone = $4, email = $5, department = $6,
+                fonction = $7, cell_group = $8, status = $9, updated_at = now()
+          WHERE id = $1 AND church_id = $2
+          RETURNING id, church_id, matricule, full_name, phone, email,
+                    department, fonction, cell_group, status, created_at`,
+        [
+          data.id,
+          churchId,
+          data.nom,
+          data.telephone,
+          data.email,
+          data.departement,
+          data.fonction,
+          data.cellule,
+          data.statut,
+        ],
+      );
+      await auditRejeu(client, ctx, "membre.modifie", {
+        membre_id: data.id,
+        avant,
+        apres: {
+          full_name: data.nom,
+          phone: data.telephone,
+          email: data.email,
+          department: data.departement,
+          fonction: data.fonction,
+          cell_group: data.cellule,
+          status: data.statut,
+        },
+      });
+      return rows[0];
+    }
+
+    case "bureau.membre.statut": {
+      const { rows } = await client.query(
+        `SELECT m.id, m.status,
+                (SELECT ms.statut FROM membre_statuts ms
+                  WHERE ms.member_id = m.id AND ms.church_id = $2
+                  ORDER BY ms.created_at DESC, ms.id DESC LIMIT 1) AS statut_riche
+           FROM members m WHERE m.id = $1 AND m.church_id = $2
+           FOR UPDATE OF m`,
+        [data.id, churchId],
+      );
+      if (rows.length === 0) {
+        throw new ErreurMetier("not_found", "Membre introuvable dans votre église.", 409);
+      }
+      const membre = rows[0];
+      if (membre.statut_riche === data.statut) {
+        return {
+          membre_id: data.id,
+          statut: data.statut,
+          statut_simple: membre.status,
+          deja: true,
+        };
+      }
+      verifierConflitRejeu(
+        data,
+        [
+          String(membre.statut_riche ?? ""),
+          String(membre.status ?? ""),
+          libelleStatutMembre(membre.statut_riche),
+          libelleStatutMembre(membre.status),
+        ].filter((e) => e !== ""),
+        "statut membre",
+      );
+      const autorises = await statutsRichesAutorises(client as unknown as Pool, churchId);
+      if (!autorises.includes(data.statut)) {
+        throw new ErreurMetier(
+          "invalid_input",
+          "Statut non configuré pour cette église.",
+          409,
+        );
+      }
+      const simple =
+        data.statut === "nouveau_converti"
+          ? "nouveau_converti"
+          : ["suspendu", "parti", "ancien"].includes(data.statut)
+            ? "inactif"
+            : "actif";
+      await client.query(
+        `INSERT INTO membre_statuts (church_id, member_id, statut, ancien_statut, motif, change_par)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [churchId, data.id, data.statut, membre.status, data.motif || null, ctx.userId],
+      );
+      await client.query(
+        `UPDATE members SET status = $3, updated_at = now()
+          WHERE id = $1 AND church_id = $2`,
+        [data.id, churchId, simple],
+      );
+      await auditRejeu(client, ctx, "membre.statut_change", {
+        membre_id: data.id,
+        statut: data.statut,
+      });
+      return { membre_id: data.id, statut: data.statut, statut_simple: simple };
+    }
+
+    case "bureau.groupe.departement":
+    case "bureau.groupe.famille":
+    case "bureau.groupe.cellule": {
+      const typeGroupe = ctx.typeAction.split(".")[2];
+      const config = GROUPES_REJEU[typeGroupe];
+      if (typeof data.detail === "string" && data.detail.length > config.detailMax) {
+        throw new ErreurMetier(
+          "invalid_input",
+          `Détail trop long pour ce groupe (${config.detailMax} caractères maximum).`,
+          409,
+        );
+      }
+      if (data.responsable_id) {
+        await exigerMembreRejeu(
+          client,
+          churchId,
+          data.responsable_id,
+          "Le responsable n'appartient pas à votre église.",
+        );
+      }
+      const detail =
+        data.detail === undefined || data.detail === null || String(data.detail).trim() === ""
+          ? null
+          : data.detail;
+      if (!data.id) {
+        const { rows } = await client.query(
+          `INSERT INTO ${config.table} (church_id, nom, ${config.detail}, ${config.responsable})
+           VALUES ($1, $2, $3, $4) RETURNING *`,
+          [churchId, data.nom, detail, data.effacer ? null : data.responsable_id],
+        );
+        await auditRejeu(client, ctx, `${config.audit}.cree`, { id: rows[0].id });
+        return rows[0];
+      }
+      const { rows: avantRows } = await client.query(
+        `SELECT g.*, r.full_name AS responsable_nom
+           FROM ${config.table} g
+           LEFT JOIN members r
+             ON r.id = g.${config.responsable} AND r.church_id = g.church_id
+          WHERE g.id = $1 AND g.church_id = $2
+          FOR UPDATE OF g`,
+        [data.id, churchId],
+      );
+      if (avantRows.length === 0) {
+        throw new ErreurMetier("not_found", "Groupe introuvable dans votre église.", 409);
+      }
+      const avant = avantRows[0];
+      verifierConflitRejeu(
+        data,
+        [
+          `${avant.nom} · ${avant.responsable_nom ?? ""}`,
+          `${avant.nom} · ${avant[config.responsable] ?? ""}`,
+        ],
+        "groupe",
+      );
+      const responsable = data.effacer
+        ? null
+        : (data.responsable_id ?? avant[config.responsable] ?? null);
+      const detailFinal = data.detail === undefined ? avant[config.detail] : detail;
+      const { rows } = await client.query(
+        `UPDATE ${config.table}
+            SET nom = $3, ${config.detail} = $4, ${config.responsable} = $5
+          WHERE id = $1 AND church_id = $2 RETURNING *`,
+        [data.id, churchId, data.nom, detailFinal, responsable],
+      );
+      await auditRejeu(client, ctx, `${config.audit}.modifie`, {
+        id: data.id,
+        avant: {
+          nom: avant.nom,
+          [config.detail]: avant[config.detail],
+          [config.responsable]: avant[config.responsable],
+        },
+        apres: { nom: data.nom, [config.detail]: detailFinal, [config.responsable]: responsable },
+      });
+      return rows[0];
+    }
+
+    case "bureau.groupe.affectation": {
+      const config = AFFECTATIONS_REJEU[data.type as string];
+      await exigerMembreRejeu(client, churchId, data.membre_id);
+      await exigerLigneRejeu(
+        client,
+        config.tableGroupe,
+        churchId,
+        data.groupe_id,
+        "Groupe introuvable dans votre église.",
+      );
+      if (data.affectation_id) {
+        const { rows } = await client.query(
+          `SELECT * FROM ${config.table} WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+          [data.affectation_id, churchId],
+        );
+        if (rows.length === 0) {
+          return { id: data.affectation_id, retiree: false, deja_retiree: true };
+        }
+        if (rows[0].member_id !== data.membre_id || rows[0][config.colonneGroupe] !== data.groupe_id) {
+          throw new ErreurRejeuDetails(
+            "conflit_synchro",
+            "Cette affectation ne correspond plus au membre et au groupe de la charge. Rien n'a été retiré.",
+            {
+              serveur: `${rows[0].member_id} · ${rows[0][config.colonneGroupe]}`,
+              resolution_possible: false,
+            },
+          );
+        }
+        await client.query(
+          `DELETE FROM ${config.table} WHERE id = $1 AND church_id = $2`,
+          [data.affectation_id, churchId],
+        );
+        await auditRejeu(client, ctx, `${config.audit}.supprime`, {
+          id: data.affectation_id,
+        });
+        return { id: data.affectation_id, retiree: true };
+      }
+      const { rows: existantes } = await client.query(
+        `SELECT * FROM ${config.table}
+          WHERE church_id = $1 AND member_id = $2 AND ${config.colonneGroupe} = $3`,
+        [churchId, data.membre_id, data.groupe_id],
+      );
+      if (existantes.length > 0) {
+        if (existantes[0].statut === "terminee") {
+          const { rows: reactivees } = await client.query(
+            `UPDATE ${config.table} SET statut = 'active', date_fin = NULL
+              WHERE id = $1 AND church_id = $2 RETURNING *`,
+            [existantes[0].id, churchId],
+          );
+          await auditRejeu(client, ctx, `${config.audit}.cree`, {
+            id: existantes[0].id,
+            reactivee: true,
+          });
+          return { ...reactivees[0], reactivee: true };
+        }
+        return { ...existantes[0], deja: true };
+      }
+      const { rows } = await client.query(
+        `INSERT INTO ${config.table} (church_id, member_id, ${config.colonneGroupe})
+         VALUES ($1, $2, $3) RETURNING *`,
+        [churchId, data.membre_id, data.groupe_id],
+      );
+      await auditRejeu(client, ctx, `${config.audit}.cree`, { id: rows[0].id });
+      return rows[0];
+    }
+
+    case "bureau.culte.creer": {
+      const { rows } = await client.query(
+        `INSERT INTO cultes (church_id, titre, date_heure, date_heure_fin, lieu, dirigeant, orateur, theme)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [
+          churchId,
+          data.titre,
+          data.debut,
+          data.fin,
+          data.lieu,
+          data.dirigeant,
+          data.orateur ?? null,
+          data.theme ?? null,
+        ],
+      );
+      await auditRejeu(client, ctx, "culte.cree", { id: rows[0].id });
+      return rows[0];
+    }
+
+    case "bureau.culte.modifier": {
+      const { rows: avantRows } = await client.query(
+        `SELECT * FROM cultes WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+        [data.id, churchId],
+      );
+      if (avantRows.length === 0) {
+        throw new ErreurMetier("not_found", "Culte introuvable dans votre église.", 409);
+      }
+      const avant = avantRows[0];
+      const etats: string[] = [];
+      for (const debut of variantesDateRejeu(avant.date_heure)) {
+        for (const fin of variantesDateRejeu(avant.date_heure_fin)) {
+          etats.push(`${debut} → ${fin} · ${avant.lieu ?? ""}`);
+        }
+      }
+      verifierConflitRejeu(data, etats, "culte");
+      const { rows } = await client.query(
+        `UPDATE cultes
+            SET titre = $3, date_heure = $4, date_heure_fin = $5, lieu = $6,
+                dirigeant = $7, orateur = $8, theme = $9
+          WHERE id = $1 AND church_id = $2 RETURNING *`,
+        [
+          data.id,
+          churchId,
+          data.titre,
+          data.debut,
+          data.fin,
+          data.lieu,
+          data.dirigeant,
+          data.orateur === undefined ? avant.orateur : data.orateur,
+          data.theme === undefined ? avant.theme : data.theme,
+        ],
+      );
+      await auditRejeu(client, ctx, "culte.modifie", {
+        id: data.id,
+        avant: {
+          titre: avant.titre,
+          date_heure: avant.date_heure,
+          date_heure_fin: avant.date_heure_fin,
+          lieu: avant.lieu,
+          dirigeant: avant.dirigeant,
+        },
+        apres: {
+          titre: data.titre,
+          date_heure: data.debut,
+          date_heure_fin: data.fin,
+          lieu: data.lieu,
+          dirigeant: data.dirigeant,
+        },
+      });
+      return rows[0];
+    }
+
+    case "presence.pointer": {
+      // Déjà pointé : même statut, succès sans double pointage.
+      // Statut différent : conflit, force locale met à jour.
+      let membrePointe: string | null = data.member_id ?? null;
+      if (!membrePointe && data.matricule) {
+        try {
+          const matricule = await matriculeDepuisQrCarte(
+            client as unknown as Pool,
+            churchId,
+            data.matricule,
+          );
+          const { rows: membres } = await client.query(
+            `SELECT id FROM members WHERE matricule = $1 AND church_id = $2`,
+            [matricule, churchId],
+          );
+          membrePointe = membres[0]?.id ?? null;
+        } catch {
+          membrePointe = null; // pointerPresence donnera la vraie erreur.
+        }
+      }
+      if (membrePointe) {
+        const { rows: existantes } = await client.query(
+          `SELECT * FROM presences
+            WHERE church_id = $1 AND member_id = $2
+              AND (($3::uuid IS NOT NULL AND culte_id = $3)
+                OR ($4::uuid IS NOT NULL AND event_id = $4))
+            FOR UPDATE`,
+          [churchId, membrePointe, data.culte_id ?? null, data.event_id ?? null],
+        );
+        if (existantes.length > 0) {
+          if (existantes[0].statut === data.statut) {
+            return { ...existantes[0], deja: true };
+          }
+          if (data._resolution !== "local") {
+            throw new ErreurRejeuDetails(
+              "conflit_synchro",
+              `Présence déjà pointée. Serveur : ${existantes[0].statut}. Local : ${data.statut}. Rien n'a été écrasé.`,
+              {
+                avant: data.avant,
+                apres: data.statut,
+                serveur: String(existantes[0].statut),
+                resolution_possible: true,
+              },
+            );
+          }
+          const { rows: maj } = await client.query(
+            `UPDATE presences SET statut = $3, mode = $4, pointe_par = $5
+              WHERE id = $1 AND church_id = $2 RETURNING *`,
+            [existantes[0].id, churchId, data.statut, data.mode, ctx.userId],
+          );
+          await auditRejeu(client, ctx, "presence.pointee", {
+            membre_id: membrePointe,
+            statut: data.statut,
+            mode: data.mode,
+            forcee: true,
+          });
+          return maj[0];
+        }
+      }
+      return pointerPresence(client as unknown as Pool, churchId, ctx.userId, {
+        culte_id: data.culte_id ?? undefined,
+        event_id: data.event_id ?? undefined,
+        member_id: data.member_id ?? undefined,
+        matricule: data.matricule ?? undefined,
+        statut: data.statut,
+        mode: data.mode,
+      });
+    }
+
+    case "bureau.presence.retirer": {
+      const { rows } = await client.query(
+        `DELETE FROM presences WHERE id = $1 AND church_id = $2 RETURNING id`,
+        [data.id, churchId],
+      );
+      if (rows.length > 0) {
+        await auditRejeu(client, ctx, "presence.supprime", { id: data.id });
+      }
+      return { id: data.id, retiree: rows.length > 0, deja_absente: rows.length === 0 };
+    }
+
+    case "bureau.visiteur.creer":
+    case "bureau.visiteur.modifier": {
+      if (data.responsable_id) {
+        await exigerMembreRejeu(
+          client,
+          churchId,
+          data.responsable_id,
+          "Le responsable n'appartient pas à votre église.",
+        );
+      }
+      if (data.culte_id) {
+        await exigerLigneRejeu(
+          client,
+          "cultes",
+          churchId,
+          data.culte_id,
+          "Culte introuvable dans votre église.",
+        );
+      }
+      if (ctx.typeAction === "bureau.visiteur.creer") {
+        const { rows } = await client.query(
+          `INSERT INTO visiteurs
+             (church_id, nom, telephone, lieu_habitation, salue, suivi, responsable_member_id, culte_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+          [
+            churchId,
+            data.nom,
+            data.telephone,
+            data.habitation,
+            data.salue,
+            data.suivi,
+            data.responsable_id,
+            data.culte_id,
+          ],
+        );
+        await auditRejeu(client, ctx, "visiteur.cree", { id: rows[0].id });
+        return rows[0];
+      }
+      const { rows: avantRows } = await client.query(
+        `SELECT * FROM visiteurs WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+        [data.id, churchId],
+      );
+      if (avantRows.length === 0) {
+        throw new ErreurMetier("not_found", "Visiteur introuvable dans votre église.", 409);
+      }
+      const avant = avantRows[0];
+      verifierConflitRejeu(
+        data,
+        [`salué ${avant.salue === true} · suivi ${avant.suivi ?? "aucun"}`],
+        "visiteur",
+      );
+      const { rows } = await client.query(
+        `UPDATE visiteurs
+            SET nom = $3, telephone = $4, lieu_habitation = $5, salue = $6,
+                suivi = $7, responsable_member_id = $8, culte_id = $9
+          WHERE id = $1 AND church_id = $2 RETURNING *`,
+        [
+          data.id,
+          churchId,
+          data.nom,
+          data.telephone,
+          data.habitation,
+          data.salue,
+          data.suivi,
+          data.responsable_id,
+          data.culte_id,
+        ],
+      );
+      await auditRejeu(client, ctx, "visiteur.modifie", { id: data.id });
+      return rows[0];
+    }
+
+    case "bureau.visiteur.membre": {
+      const { rows: visiteurRows } = await client.query(
+        `SELECT * FROM visiteurs WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+        [data.visiteur_id, churchId],
+      );
+      if (visiteurRows.length === 0) {
+        throw new ErreurMetier("not_found", "Visiteur introuvable dans votre église.", 409);
+      }
+      const visiteur = visiteurRows[0];
+      if (visiteur.statut === "devenu_membre") {
+        throw new ErreurRejeuDetails(
+          "conflit_synchro",
+          "Ce visiteur est déjà devenu membre. Aucun second membre n'a été créé, même en résolution locale.",
+          { serveur: String(visiteur.member_id ?? ""), resolution_possible: false },
+        );
+      }
+      const membre = await creerMembreRejeu(client, ctx, {
+        nom: visiteur.nom,
+        telephone: visiteur.telephone ?? null,
+        email: visiteur.email ?? null,
+        departement: null,
+        fonction: null,
+        cellule: null,
+        statut: "nouveau_converti",
+      });
+      const { rows } = await client.query(
+        `UPDATE visiteurs SET statut = 'devenu_membre', member_id = $3
+          WHERE id = $1 AND church_id = $2 RETURNING *`,
+        [data.visiteur_id, churchId, membre.id],
+      );
+      await auditRejeu(client, ctx, "visiteur.devenu_membre", {
+        visiteur_id: data.visiteur_id,
+        member_id: membre.id,
+      });
+      return { ...rows[0], membre };
+    }
+
+    case "contribution.creer":
+      return creerContribution(client as unknown as Pool, churchId, ctx.userId, {
+        type: data.type,
+        amount_fcfa: data.amount_fcfa,
+        payment_method: data.payment_method,
+        payment_ref: data.payment_ref ?? undefined,
+        member_id: data.member_id ?? undefined,
+        campagne_id: data.campagne_id ?? undefined,
+        note: data.note ?? undefined,
+        date_contribution: data.date_contribution ?? undefined,
+        lieu_collecte: data.lieu_collecte ?? undefined,
+        lieu_collecte_id: data.lieu_collecte_id ?? undefined,
+      });
+
+    case "bureau.depense.creer": {
+      if (data.poste_id) {
+        await exigerLigneRejeu(
+          client,
+          "postes_budgetaires",
+          churchId,
+          data.poste_id,
+          "Poste budgétaire introuvable dans votre église.",
+        );
+      }
+      if (data.departement_id) {
+        await exigerLigneRejeu(
+          client,
+          "departements",
+          churchId,
+          data.departement_id,
+          "Département introuvable dans votre église.",
+        );
+      }
+      const dateDepense = data.date_depense ?? new Date().toISOString().slice(0, 10);
+      const annee = Number(dateDepense.slice(0, 4));
+      let derniereErreur: unknown = null;
+      for (let essai = 0; essai < 3; essai += 1) {
+        await client.query("SAVEPOINT rejeu_depense");
+        try {
+          const { rows: refRows } = await client.query(
+            `SELECT coalesce(max(CAST(substr(reference, 10) AS int)), 0)::int AS n
+               FROM depenses WHERE church_id = $1 AND reference LIKE $2`,
+            [churchId, `DEP-${annee}-%`],
+          );
+          const reference = `DEP-${annee}-${String(refRows[0].n + 1).padStart(4, "0")}`;
+          const { rows } = await client.query(
+            `INSERT INTO depenses (church_id, poste_id, montant_fcfa, motif,
+                justificatif_ref, statut, demande_par, date_depense, reference,
+                departement_id, mode_paiement, fournisseur_beneficiaire,
+                responsable_depense, responsable_autorisation, devise)
+             VALUES ($1, $2, $3, $4, $5, 'soumise', $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             RETURNING *`,
+            [
+              churchId,
+              data.poste_id ?? null,
+              data.montant_fcfa,
+              data.motif,
+              data.justificatif_ref,
+              ctx.userId,
+              dateDepense,
+              reference,
+              data.departement_id ?? null,
+              data.mode_paiement,
+              data.fournisseur_beneficiaire,
+              data.responsable_depense ?? null,
+              data.responsable_autorisation ?? null,
+              data.devise ?? "FCFA",
+            ],
+          );
+          await client.query("RELEASE SAVEPOINT rejeu_depense");
+          await auditRejeu(client, ctx, "depense.plan_comptable_creee", {
+            depense_id: rows[0].id,
+            reference,
+          });
+          return rows[0];
+        } catch (e) {
+          await client.query("ROLLBACK TO SAVEPOINT rejeu_depense");
+          await client.query("RELEASE SAVEPOINT rejeu_depense");
+          derniereErreur = e;
+          if ((e as { code?: string }).code !== "23505") throw e;
+        }
+      }
+      throw derniereErreur ?? new Error("Création de la dépense impossible.");
+    }
+
+    case "bureau.contribution.statut": {
+      const { rows } = await client.query(
+        `SELECT id, type, amount_fcfa, status FROM contributions
+          WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+        [data.id, churchId],
+      );
+      if (rows.length === 0) {
+        throw new ErreurMetier(
+          "not_found",
+          "Contribution introuvable dans votre église.",
+          409,
+        );
+      }
+      const contribution = rows[0];
+      if (contribution.status === data.statut) {
+        return { ...contribution, deja: true };
+      }
+      verifierConflitRejeu(data, [String(contribution.status)], "statut contribution");
+      if (contribution.status !== "en_attente") {
+        throw new ErreurRejeuDetails(
+          "conflit_synchro",
+          "Contribution déjà confirmée ou annulée. Son statut ne se renverse pas, même en résolution locale.",
+          { serveur: String(contribution.status), resolution_possible: false },
+        );
+      }
+      if (data.statut === "confirme") {
+        if (ctx.role !== "admin_eglise") {
+          throw new ErreurMetier(
+            "forbidden",
+            "Seul le pasteur (admin de l'église) valide une contribution. Action gardée en échec, un admin peut la rejouer avec la même clé.",
+            409,
+          );
+        }
+        const confirme = await confirmerContribution(client, churchId, data.id, {
+          validePar: ctx.userId,
+        });
+        if (!confirme.ok) {
+          throw new ErreurMetier(
+            "conflit_synchro",
+            "Contribution introuvable, ou déjà confirmée / annulée.",
+            409,
+          );
+        }
+        return confirme.contribution;
+      }
+      const { rows: annulees } = await client.query(
+        `UPDATE contributions SET status = 'annule'
+          WHERE id = $1 AND church_id = $2
+          RETURNING id, type, amount_fcfa, status, recu_numero`,
+        [data.id, churchId],
+      );
+      await auditRejeu(client, ctx, "contribution.annulee", {
+        contribution_id: data.id,
+        type: annulees[0].type,
+        amount_fcfa: annulees[0].amount_fcfa,
+      });
+      return annulees[0];
+    }
+
+    case "bureau.depense.statut": {
+      const transitions: Record<string, { from: string; roles: string[] }> = {
+        validee_tresorier: { from: "soumise", roles: ["tresorier", "admin_eglise"] },
+        validee_pasteur: { from: "validee_tresorier", roles: ["admin_eglise"] },
+        payee: { from: "validee_pasteur", roles: ["tresorier", "admin_eglise"] },
+        refusee: { from: "soumise", roles: ["tresorier", "admin_eglise"] },
+      };
+      const regle = transitions[data.statut as string];
+      const { rows } = await client.query(
+        `SELECT id, montant_fcfa, statut, motif, reference, mode_paiement
+           FROM depenses WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+        [data.id, churchId],
+      );
+      if (rows.length === 0) {
+        throw new ErreurMetier("not_found", "Dépense introuvable dans votre église.", 409);
+      }
+      const depense = rows[0];
+      if (depense.statut === data.statut) return { ...depense, deja: true };
+      verifierConflitRejeu(data, [String(depense.statut)], "statut dépense");
+      if (depense.statut !== regle.from) {
+        throw new ErreurRejeuDetails(
+          "conflit_synchro",
+          `Dépense à l'étape « ${depense.statut} », étape « ${regle.from} » requise avant « ${data.statut} ». Rien n'a été forcé.`,
+          { serveur: String(depense.statut), resolution_possible: false },
+        );
+      }
+      if (!regle.roles.includes(ctx.role)) {
+        throw new ErreurMetier(
+          "forbidden",
+          `Cette étape exige le rôle ${regle.roles.join(" ou ")}. Action gardée en échec, un rôle autorisé peut la rejouer avec la même clé.`,
+          409,
+        );
+      }
+      const { rows: maj } = await client.query(
+        `UPDATE depenses SET statut = $3, valide_par = $4
+          WHERE id = $1 AND church_id = $2 AND statut = $5
+          RETURNING id, montant_fcfa, statut, motif, reference, mode_paiement`,
+        [data.id, churchId, data.statut, ctx.userId, regle.from],
+      );
+      if (data.statut === "payee") {
+        const canal =
+          maj[0].mode_paiement === "mtn_money" ? "mtn_momo" : maj[0].mode_paiement;
+        await client.query(
+          `INSERT INTO caisse_mouvements
+             (church_id, type, montant_fcfa, motif, reference, source, source_id, canal)
+           VALUES ($1, 'sortie', $2, $3, $4, 'depense', $5, $6)`,
+          [
+            churchId,
+            maj[0].montant_fcfa,
+            `Dépense payée — ${maj[0].motif}${maj[0].reference ? ` (${maj[0].reference})` : ""}`,
+            maj[0].reference ?? null,
+            maj[0].id,
+            canal,
+          ],
+        );
+      }
+      await auditRejeu(client, ctx, `depense.${data.statut}`, {
+        depense_id: data.id,
+        montant_fcfa: maj[0].montant_fcfa,
+      });
+      return maj[0];
+    }
+
+    case "bureau.caisse.mouvement": {
+      const { rows } = await client.query(
+        `INSERT INTO caisse_mouvements (church_id, type, montant_fcfa, motif, reference, canal)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [churchId, data.type, data.montant_fcfa, data.motif, data.reference, data.canal],
+      );
+      await auditRejeu(client, ctx, "caisse.cree", { id: rows[0].id });
+      return rows[0];
+    }
+
+    default:
+      throw new ErreurMetier("invalid_input", "Type d'action inconnu.", 409);
+  }
+}
+
+/** Erreur de rejeu exploitable, sans détail SQL interne. Fonction pure. */
+export function erreurRejeuHorsLigne(e: unknown): {
+  error: string;
+  message: string;
+  details?: unknown;
+} {
+  if (e instanceof ErreurMetier) {
+    return {
+      error: e.code,
+      message: e.message,
+      details: (e as ErreurRejeuDetails).details,
+    };
+  }
+  const code = (e as { code?: string })?.code;
+  if (code === "23505") {
+    return {
+      error: "duplicate",
+      message:
+        "Doublon refusé par le serveur. Corrigez la charge puis réessayez avec la même clé.",
+    };
+  }
+  if (code === "23503" || code === "23514" || code === "22P02") {
+    return {
+      error: "invalid_reference",
+      message:
+        "Référence ou valeur refusée par le serveur. Corrigez la charge puis réessayez avec la même clé.",
+    };
+  }
+  return {
+    error: "echec_rejeu",
+    message:
+      "Échec du rejeu. Action gardée en échec, réessayez avec la même clé.",
+  };
+}
+
+export interface ResultatRejeuStocke {
+  ok: boolean;
+  deja_rejouee?: boolean;
+  action?: Record<string, unknown>;
+  resultat?: unknown;
+  error?: string;
+  message?: string;
+  details?: unknown;
+}
+
+/**
+ * Exécute une action stockée, une seule fois. Transaction unique :
+ * verrou de la ligne, écritures métier, audit, marque rejouee.
+ * Échec : rollback métier, puis marque echouee avec la raison.
+ */
+export async function executerActionHorsLigneStockee(
+  db: Pool,
+  actionId: string,
+  churchId: string,
+  acteur: { userId: string; role: string },
+): Promise<ResultatRejeuStocke> {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `SELECT * FROM actions_hors_ligne
+        WHERE id = $1 AND church_id = $2 FOR UPDATE`,
+      [actionId, churchId],
+    );
+    if (rows.length === 0) {
+      await client.query("ROLLBACK");
+      return { ok: false, error: "not_found", message: "Action introuvable." };
+    }
+    const action = rows[0];
+    if (action.statut === "rejouee") {
+      await client.query("COMMIT");
+      return { ok: true, deja_rejouee: true, action };
+    }
+    const typeAction = action.type_action as string;
+    if (!rolesRejeuHorsLigne(typeAction).includes(acteur.role)) {
+      throw new ErreurMetier(
+        "forbidden",
+        `Action non autorisée pour le rôle « ${acteur.role} ».`,
+        409,
+      );
+    }
+    const validation = validerChargeRejeuHorsLigne(typeAction, action.charge);
+    if (!validation.ok) {
+      throw new ErreurRejeuDetails("invalid_input", validation.message, {
+        champs: validation.details,
+        resolution_possible: true,
+      });
+    }
+    const data = validation.data;
+    if (data.eglise_id && data.eglise_id !== churchId) {
+      throw new ErreurRejeuDetails(
+        "eglise_differente",
+        "Charge saisie pour une autre église que celle de la session. Rien n'a été appliqué.",
+        { resolution_possible: true },
+      );
+    }
+    const ctx: ContexteRejeu = {
+      churchId,
+      userId: acteur.userId,
+      role: acteur.role,
+      typeAction,
+      cleClient: action.cle_client as string,
+      data,
+    };
+    const resultat = await executerChargeRejeu(client, ctx);
+    const { rows: maj } = await client.query(
+      `UPDATE actions_hors_ligne
+          SET statut = 'rejouee', rejoue_at = now(), erreur = NULL
+        WHERE id = $1 AND church_id = $2 RETURNING *`,
+      [actionId, churchId],
+    );
+    await auditRejeu(client, ctx, "action_hors_ligne.rejouee", {
+      action_id: actionId,
+    });
+    await client.query("COMMIT");
+    return { ok: true, deja_rejouee: false, action: maj[0], resultat };
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    const erreur = erreurRejeuHorsLigne(e);
+    let action: Record<string, unknown> | undefined;
+    try {
+      const { rows } = await db.query(
+        `UPDATE actions_hors_ligne SET statut = 'echouee', erreur = $3
+          WHERE id = $1 AND church_id = $2 AND statut <> 'rejouee'
+          RETURNING *`,
+        [actionId, churchId, erreur.message],
+      );
+      action = rows[0];
+      if (!action) {
+        const relu = await db.query(
+          `SELECT * FROM actions_hors_ligne WHERE id = $1 AND church_id = $2`,
+          [actionId, churchId],
+        );
+        action = relu.rows[0];
+        if (action?.statut === "rejouee") {
+          return { ok: true, deja_rejouee: true, action };
+        }
+      }
+    } catch {
+      // Le marquage echouee a lui-même échoué : l'erreur d'origine
+      // reste la réponse, l'action demeure en_attente et rejouable.
+    }
+    return { ok: false, action, ...erreur };
+  } finally {
+    client.release();
+  }
+}
+
 
 export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
   demarrerPlanificateurSauvegarde(db);
@@ -992,33 +2478,171 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
 
   // -- File d'actions hors ligne ----------------------------------------------------
   // Alias « /file-hors-ligne* » : l'application appelle la file par ce nom, le serveur ne définissait que « /actions-hors-ligne* » (Route inconnue).
+  // Lot 5 : POST exécute immédiatement. Doublon déjà rejoué : succès
+  // sans réappliquer. Échec ou conflit : 409, action echouee gardée,
+  // nouvel essai même cle_client avec charge mise à jour possible.
+  const reponseRejeu = (
+    reply: FastifyReply,
+    resultat: ResultatRejeuStocke,
+    codeSucces: number,
+    extra: Record<string, unknown> = {},
+  ) => {
+    if (resultat.ok) {
+      return reply.code(codeSucces).send({
+        ...(resultat.action ?? {}),
+        ok: true,
+        deja_rejouee: resultat.deja_rejouee === true,
+        ...extra,
+        resultat: resultat.resultat ?? null,
+      });
+    }
+    const details = resultat.details as Record<string, unknown> | undefined;
+    return reply.code(409).send({
+      ...(resultat.action ?? {}),
+      ok: false,
+      error: resultat.error ?? "echec_rejeu",
+      message: resultat.message ?? "Échec du rejeu.",
+      erreur: resultat.message ?? "Échec du rejeu.",
+      details: resultat.details ?? null,
+      conflit:
+        resultat.error === "conflit_synchro" ? (resultat.details ?? null) : null,
+      serveur: typeof details?.serveur === "string" ? details.serveur : null,
+      avant: typeof details?.avant === "string" ? details.avant : null,
+      apres: typeof details?.apres === "string" ? details.apres : null,
+      resolution_possible: details?.resolution_possible === true,
+      ...extra,
+    });
+  };
+
   const creerActionHorsLigne = async (req: FastifyRequest, reply: FastifyReply) => {
     const parsed = z
       .object({
-        type_action: z.enum(["presence.pointer", "contribution.creer"]),
+        type_action: z.enum(TYPES_REJEU_HORS_LIGNE),
         charge: z.record(z.string(), z.unknown()),
         cle_client: z.string().min(8).max(120),
+        _resolution: z.enum(["local"]).optional(),
       })
+      .strict()
       .safeParse(req.body);
     if (!parsed.success) {
-      return reply.code(400).send({ error: "invalid_input", message: "Action hors ligne invalide." });
+      return reply.code(400).send({
+        error: "invalid_input",
+        message: "Action hors ligne invalide.",
+        details: parsed.error.issues.map((i) => i.message),
+      });
     }
     const data = parsed.data;
+    const charge: Record<string, unknown> = {
+      ...data.charge,
+      ...(data._resolution ? { _resolution: data._resolution } : {}),
+    };
+    if (JSON.stringify(charge).length > 20_000) {
+      return reply.code(400).send({
+        error: "invalid_input",
+        message: "Charge trop volumineuse.",
+      });
+    }
+    if (!rolesRejeuHorsLigne(data.type_action).includes(req.session.role)) {
+      return reply.code(403).send({
+        error: "forbidden",
+        message: `Action non autorisée pour le rôle « ${req.session.role} ».`,
+      });
+    }
     try {
       const { rows } = await db.query(
         `INSERT INTO actions_hors_ligne (church_id, user_id, type_action, charge, cle_client)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (church_id, cle_client) DO NOTHING RETURNING *`,
-        [req.session.churchId, req.session.userId, data.type_action, JSON.stringify(data.charge), data.cle_client],
+        [
+          req.session.churchId,
+          req.session.userId,
+          data.type_action,
+          JSON.stringify(charge),
+          data.cle_client,
+        ],
       );
-      if (rows.length > 0) {
-        return reply.code(201).send(rows[0]);
+      let action = rows[0];
+      const nouvelle = rows.length > 0;
+      if (!nouvelle) {
+        const existant = await db.query(
+          `SELECT * FROM actions_hors_ligne WHERE church_id = $1 AND cle_client = $2`,
+          [req.session.churchId, data.cle_client],
+        );
+        action = existant.rows[0];
+        if (!action) {
+          return reply.code(409).send({
+            error: "echec_rejeu",
+            message: "Action introuvable après conflit de clé. Réessayez.",
+          });
+        }
+        if (
+          req.session.role !== "admin_eglise" &&
+          action.user_id !== req.session.userId
+        ) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Cette clé appartient à un autre utilisateur.",
+          });
+        }
+        if (action.type_action !== data.type_action) {
+          return reply.code(409).send({
+            ...action,
+            ok: false,
+            error: "cle_reutilisee",
+            message:
+              "Cette clé cliente porte déjà un autre type d'action. Rien n'a été appliqué.",
+            erreur:
+              "Cette clé cliente porte déjà un autre type d'action. Rien n'a été appliqué.",
+            resolution_possible: false,
+          });
+        }
+        if (action.statut === "rejouee") {
+          return reply.send({
+            ...action,
+            ok: true,
+            deja_enregistree: true,
+            deja_rejouee: true,
+            resultat: null,
+          });
+        }
+        // Nouvel essai : la charge mise à jour remplace l'ancienne,
+        // gardée même si ce nouvel essai échoue encore.
+        const maj = await db.query(
+          `UPDATE actions_hors_ligne SET charge = $3, erreur = NULL
+            WHERE id = $1 AND church_id = $2 AND statut IN ('en_attente', 'echouee')
+            RETURNING *`,
+          [action.id, req.session.churchId, JSON.stringify(charge)],
+        );
+        if (maj.rows.length === 0) {
+          const relu = await db.query(
+            `SELECT * FROM actions_hors_ligne WHERE id = $1 AND church_id = $2`,
+            [action.id, req.session.churchId],
+          );
+          if (relu.rows[0]?.statut === "rejouee") {
+            return reply.send({
+              ...relu.rows[0],
+              ok: true,
+              deja_enregistree: true,
+              deja_rejouee: true,
+              resultat: null,
+            });
+          }
+          return reply.code(409).send({
+            error: "echec_rejeu",
+            message: "Action en cours de rejeu. Réessayez avec la même clé.",
+          });
+        }
+        action = maj.rows[0];
       }
-      const existant = await db.query(
-        `SELECT * FROM actions_hors_ligne WHERE church_id = $1 AND cle_client = $2`,
-        [req.session.churchId, data.cle_client],
+      const resultat = await executerActionHorsLigneStockee(
+        db,
+        action.id as string,
+        req.session.churchId,
+        { userId: req.session.userId, role: req.session.role },
       );
-      return reply.send({ ...existant.rows[0], deja_enregistree: true });
+      return reponseRejeu(reply, resultat, nouvelle ? 201 : 200, {
+        deja_enregistree: !nouvelle,
+      });
     } catch (e) {
       return dbError(reply, e);
     }
@@ -1070,15 +2694,35 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
   const rejouerToutHorsLigne = async (req: FastifyRequest, reply: FastifyReply) => {
     try {
       const { rows } = await db.query(
-        `SELECT * FROM actions_hors_ligne
+        `SELECT id, type_action, cle_client FROM actions_hors_ligne
           WHERE church_id = $1 AND statut IN ('en_attente', 'echouee')
           ORDER BY created_at ASC`,
         [req.session.churchId],
       );
-      const details: { id: string; ok: boolean; erreur?: string }[] = [];
+      const details: Record<string, unknown>[] = [];
       for (const action of rows) {
-        const resultat = await rejouerAction(db, action);
-        details.push({ id: action.id as string, ...resultat });
+        const resultat = await executerActionHorsLigneStockee(
+          db,
+          action.id as string,
+          req.session.churchId,
+          { userId: req.session.userId, role: req.session.role },
+        );
+        details.push({
+          id: action.id,
+          type_action: action.type_action,
+          cle_client: action.cle_client,
+          ok: resultat.ok,
+          statut: resultat.action?.statut ?? (resultat.ok ? "rejouee" : "echouee"),
+          deja_rejouee: resultat.deja_rejouee === true,
+          ...(resultat.ok
+            ? {}
+            : {
+                error: resultat.error,
+                message: resultat.message,
+                erreur: resultat.message,
+                details: resultat.details ?? null,
+              }),
+        });
       }
       const rejouees = details.filter((d) => d.ok).length;
       await auditLog(db, {
@@ -1109,8 +2753,19 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
       if (req.session.role !== "admin_eglise" && action.user_id !== req.session.userId) {
         return reply.code(403).send({ error: "forbidden", message: "Cette action appartient à un autre utilisateur." });
       }
-      const resultat = await rejouerAction(db, action);
-      return reply.send({ id: action.id, ...resultat });
+      if (!rolesRejeuHorsLigne(action.type_action as string).includes(req.session.role)) {
+        return reply.code(403).send({
+          error: "forbidden",
+          message: `Action non autorisée pour le rôle « ${req.session.role} ».`,
+        });
+      }
+      const resultat = await executerActionHorsLigneStockee(
+        db,
+        action.id as string,
+        req.session.churchId,
+        { userId: req.session.userId, role: req.session.role },
+      );
+      return reponseRejeu(reply, resultat, 200);
     } catch (e) {
       return dbError(reply, e);
     }
