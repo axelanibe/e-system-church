@@ -22,6 +22,11 @@ import {
   racineMereAbonnement,
   validerCodePromoAbonnement,
 } from "./abonnements.js";
+import {
+  enregistrerCarteVaultPaypal,
+  lierCustomerIdPaypal,
+  lireCustomerIdPaypal,
+} from "./cartes_paiement.js";
 
 /**
  * PayPal, abonnement église mère, e-System Church seulement.
@@ -29,12 +34,17 @@ import {
  * séparées, voir docs/adr-paiement-partage-paypal.md.
  *
  * POST /moi/abonnement/paypal/commande  admin église mère.
- *   Corps, durée et code promo seulement. Aucun montant client.
+ *   Corps, durée, code promo, enregistrer_carte, carte_id.
+ *   Aucun montant client, aucune donnée de carte.
  *   Prix FCFA des réglages Plateforme, taux CAD du jour source
  *   nommée, total CAD figé sur la facture avant la commande.
  * POST /moi/abonnement/paypal/capture   admin église mère.
  *   Capture serveur après approbation PayPal, vérification du
  *   montant contre le total figé, activation une seule fois.
+ *   Carte Vault stockée seulement si consentement figé.
+ * POST /moi/abonnement/offrir-mere/paypal/commande  fidèle annexe.
+ *   Facture donateur pour l'église mère, CAD réel figé serveur.
+ * POST /moi/abonnement/offrir-mere/paypal/capture   donateur seul.
  * POST /webhooks/paypal                 public, signature vérifiée
  *   par l'API PayPal. Approbation, capture serveur. Capture
  *   complétée, confirmation. Idempotent par événement.
@@ -48,7 +58,11 @@ import {
 const commandeSchema = z.object({
   duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
   code_promo: z.string().min(1).max(50).optional(),
+  enregistrer_carte: z.boolean().optional(),
+  carte_id: z.string().uuid().optional(),
 });
+
+const offrirCommandeSchema = commandeSchema.omit({ code_promo: true });
 
 const captureSchema = z.object({
   order_id: z.string().min(1).max(64),
@@ -65,6 +79,26 @@ interface FacturePaypalRow {
   montant_devise: string | number | null;
   prolongation_appliquee: boolean;
   paypal_order_id: string | null;
+  donateur_user_id?: string | null;
+  donateur_nom?: string | null;
+  eglise_donatrice_id?: string | null;
+}
+
+interface ChoixCartePaypal {
+  enregistrerCarte: boolean;
+  carteId: string | null;
+  vaultId: string | null;
+  paypalCustomerId: string | null;
+}
+
+interface ResultatCapturePaypal {
+  statut: "active" | "deja_active" | "non_conforme" | "introuvable";
+  carteId: string | null;
+  enregistrementCarte:
+    | "enregistree"
+    | "en_attente"
+    | "non_demandee"
+    | "echouee";
 }
 
 /** Montant figé en centimes, comparaison exacte sans flottant. */
@@ -121,15 +155,111 @@ export function registerPaiementsPaypalRoutes(
   }
 
   /**
+   * Choix carte figé à la commande. carte_id doit appartenir au
+   * payeur et être une carte PayPal Vault. enregistrer_carte et
+   * carte_id ensemble, choix incohérent refusé par l'appelant.
+   */
+  async function resoudreChoixCarte(
+    userId: string,
+    enregistrerCarte: boolean | undefined,
+    carteId: string | undefined,
+  ): Promise<ChoixCartePaypal | "incoherent" | "introuvable"> {
+    if (enregistrerCarte && carteId) return "incoherent";
+    const paypalCustomerId = await lireCustomerIdPaypal(db, userId);
+    if (!carteId) {
+      return {
+        enregistrerCarte: enregistrerCarte === true,
+        carteId: null,
+        vaultId: null,
+        paypalCustomerId,
+      };
+    }
+    const { rows } = await db.query<{ reference_prestataire: string }>(
+      `SELECT reference_prestataire FROM cartes_paiement_utilisateur
+        WHERE id = $1 AND user_id = $2 AND prestataire = 'paypal'`,
+      [carteId, userId],
+    );
+    if (!rows[0]) return "introuvable";
+    return {
+      enregistrerCarte: false,
+      carteId,
+      vaultId: rows[0].reference_prestataire,
+      paypalCustomerId,
+    };
+  }
+
+  /**
+   * Intention Vault puis commande PayPal pour une facture déjà
+   * créée, total CAD déjà figé. Échec PayPal, facture annulée.
+   */
+  async function creerCommandePourFacture(
+    config: PaypalConfig,
+    facture: { id: string; numero: string },
+    userId: string,
+    choix: ChoixCartePaypal,
+    montantCad: string,
+    description: string,
+  ) {
+    await db.query(
+      `INSERT INTO intentions_vault_paypal
+         (facture_abonnement_id, user_id, enregistrer_carte, carte_id)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (facture_abonnement_id) DO NOTHING`,
+      [facture.id, userId, choix.enregistrerCarte, choix.carteId],
+    );
+    let commande;
+    try {
+      commande = await creerCommandePaypal(
+        config,
+        {
+          montantCad,
+          referenceFacture: facture.id,
+          numeroFacture: facture.numero,
+          description,
+          returnUrl: env.PAYPAL_RETURN_URL?.trim() || null,
+          cancelUrl: env.PAYPAL_CANCEL_URL?.trim() || null,
+          enregistrerCarte: choix.enregistrerCarte,
+          vaultId: choix.vaultId,
+          paypalCustomerId: choix.paypalCustomerId,
+        },
+        fetchImpl,
+      );
+    } catch (e) {
+      await db
+        .query(
+          `UPDATE factures_abonnement SET statut = 'annulee'
+            WHERE id = $1 AND statut = 'en_attente'`,
+          [facture.id],
+        )
+        .catch(() => undefined);
+      throw e;
+    }
+    await db.query(
+      `UPDATE factures_abonnement SET paypal_order_id = $2 WHERE id = $1`,
+      [facture.id, commande.orderId],
+    );
+    await db.query(
+      `UPDATE intentions_vault_paypal
+          SET paypal_order_id = $2, updated_at = now()
+        WHERE facture_abonnement_id = $1`,
+      [facture.id, commande.orderId],
+    );
+    return commande;
+  }
+
+  /**
    * Capture puis activation, chemin commun capture client et
    * webhook. La facture est relue verrouillée après la capture,
-   * prolongation une seule fois. Retourne le statut du traitement.
+   * prolongation une seule fois. Carte Vault stockée dans la
+   * même transaction seulement si l'intention figée demande
+   * l'enregistrement. Échec de stockage carte, savepoint annulé,
+   * activation payée jamais bloquée par la carte.
    */
   async function capturerEtActiver(
     config: PaypalConfig,
     factureId: string,
     orderId: string,
-  ): Promise<"active" | "deja_active" | "non_conforme" | "introuvable"> {
+  ): Promise<ResultatCapturePaypal> {
     const capture = await capturerCommandePaypal(config, orderId, fetchImpl);
     const client = await db.connect();
     try {
@@ -141,32 +271,96 @@ export function registerPaiementsPaypalRoutes(
       const facture = rows[0];
       if (!facture) {
         await client.query("ROLLBACK");
-        return "introuvable";
-      }
-      if (facture.prolongation_appliquee) {
-        await client.query("COMMIT");
-        return "deja_active";
+        return {
+          statut: "introuvable",
+          carteId: null,
+          enregistrementCarte: "non_demandee",
+        };
       }
       const { conforme, montantRecuCad } = captureConforme(facture, capture);
       if (!conforme) {
         await client.query("ROLLBACK");
-        return "non_conforme";
+        return {
+          statut: "non_conforme",
+          carteId: null,
+          enregistrementCarte: "non_demandee",
+        };
       }
-      await appliquerPaiementFacture(
-        client,
-        facture,
-        "paypal",
-        montantRecuCad,
-        capture.captureId,
+      const dejaActive = facture.prolongation_appliquee;
+      if (!dejaActive) {
+        await appliquerPaiementFacture(
+          client,
+          facture,
+          "paypal",
+          montantRecuCad,
+          capture.captureId,
+        );
+      }
+
+      let carteId: string | null = null;
+      let enregistrementCarte: ResultatCapturePaypal["enregistrementCarte"] =
+        "non_demandee";
+      const { rows: intentions } = await client.query<{
+        user_id: string;
+        enregistrer_carte: boolean;
+        carte_id: string | null;
+      }>(
+        `SELECT user_id, enregistrer_carte, carte_id
+           FROM intentions_vault_paypal
+          WHERE facture_abonnement_id = $1`,
+        [facture.id],
       );
+      const intention = intentions[0];
+      if (intention?.carte_id) carteId = intention.carte_id;
+      if (intention?.enregistrer_carte) {
+        enregistrementCarte = "en_attente";
+        await client.query("SAVEPOINT avant_vault_paypal");
+        try {
+          const vault = capture.carteVault;
+          if (vault?.paypalCustomerId) {
+            const lie = await lierCustomerIdPaypal(
+              client,
+              intention.user_id,
+              vault.paypalCustomerId,
+            );
+            if (!lie) throw new Error("customer_incoherent");
+          }
+          if (vault?.vaultId && vault.derniersQuatre) {
+            const carte = await enregistrerCarteVaultPaypal(
+              client,
+              intention.user_id,
+              vault,
+            );
+            if (!carte) throw new Error("carte_vault_incomplete");
+            carteId = carte.id;
+            enregistrementCarte = "enregistree";
+          }
+          await client.query("RELEASE SAVEPOINT avant_vault_paypal");
+        } catch {
+          await client
+            .query("ROLLBACK TO SAVEPOINT avant_vault_paypal")
+            .catch(() => undefined);
+          await client
+            .query("RELEASE SAVEPOINT avant_vault_paypal")
+            .catch(() => undefined);
+          enregistrementCarte = "echouee";
+        }
+      }
+
       await client.query("COMMIT");
-      await auditLog(db, {
-        churchId: facture.church_id,
-        userId: null,
-        action: "abonnement.paypal.confirme",
-        details: { facture_id: facture.id, numero: facture.numero },
-      }).catch(() => undefined);
-      return "active";
+      if (!dejaActive) {
+        await auditLog(db, {
+          churchId: facture.church_id,
+          userId: null,
+          action: "abonnement.paypal.confirme",
+          details: { facture_id: facture.id, numero: facture.numero },
+        }).catch(() => undefined);
+      }
+      return {
+        statut: dejaActive ? "deja_active" : "active",
+        carteId,
+        enregistrementCarte,
+      };
     } catch (e) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw e;
@@ -225,6 +419,23 @@ export function registerPaiementsPaypalRoutes(
           });
         }
         const { duree_annees, code_promo } = parsed.data;
+        const choix = await resoudreChoixCarte(
+          req.session.userId,
+          parsed.data.enregistrer_carte,
+          parsed.data.carte_id,
+        );
+        if (choix === "incoherent") {
+          return reply.code(400).send({
+            error: "choix_carte_incoherent",
+            message: "Choisissez enregistrer ou une carte existante.",
+          });
+        }
+        if (choix === "introuvable") {
+          return reply.code(404).send({
+            error: "carte_introuvable",
+            message: "Carte introuvable pour votre compte.",
+          });
+        }
         let montantFcfa: number;
         let codePromoApplique: string | null = null;
         if (code_promo) {
@@ -286,33 +497,13 @@ export function registerPaiementsPaypalRoutes(
           ],
         );
         const facture = rows[0] as { id: string; numero: string };
-        let commande;
-        try {
-          commande = await creerCommandePaypal(
-            config,
-            {
-              montantCad,
-              referenceFacture: facture.id,
-              numeroFacture: facture.numero,
-              description: `Abonnement e-System Church, ${duree_annees} an${duree_annees > 1 ? "s" : ""}`,
-              returnUrl: env.PAYPAL_RETURN_URL?.trim() || null,
-              cancelUrl: env.PAYPAL_CANCEL_URL?.trim() || null,
-            },
-            fetchImpl,
-          );
-        } catch (e) {
-          await db
-            .query(
-              `UPDATE factures_abonnement SET statut = 'annulee'
-                WHERE id = $1 AND statut = 'en_attente'`,
-              [facture.id],
-            )
-            .catch(() => undefined);
-          throw e;
-        }
-        await db.query(
-          `UPDATE factures_abonnement SET paypal_order_id = $2 WHERE id = $1`,
-          [facture.id, commande.orderId],
+        const commande = await creerCommandePourFacture(
+          config,
+          facture,
+          req.session.userId,
+          choix,
+          montantCad,
+          `Abonnement e-System Church, ${duree_annees} an${duree_annees > 1 ? "s" : ""}`,
         );
         return reply.code(201).send({
           facture_id: facture.id,
@@ -327,6 +518,8 @@ export function registerPaiementsPaypalRoutes(
           order_id: commande.orderId,
           approve_url: commande.approveUrl,
           environnement: config.environnement,
+          enregistrer_carte: choix.enregistrerCarte,
+          carte_id: choix.carteId,
         });
       } catch (e) {
         if (e instanceof PaypalError) {
@@ -372,23 +565,235 @@ export function registerPaiementsPaypalRoutes(
             message: "Commande introuvable pour votre église.",
           });
         }
-        if (facture.prolongation_appliquee) {
-          return reply.send({ statut: "deja_active", numero: facture.numero });
-        }
         const resultat = await capturerEtActiver(
           config,
           facture.id,
           parsed.data.order_id,
         );
-        if (resultat === "non_conforme") {
+        if (resultat.statut === "non_conforme") {
           return reply.code(409).send({
             error: "capture_non_conforme",
             message: "Paiement non confirmé, aucun abonnement activé.",
           });
         }
         return reply.send({
-          statut: resultat === "active" ? "active" : resultat,
+          statut: resultat.statut,
           numero: facture.numero,
+          carte_id: resultat.carteId,
+          enregistrement_carte: resultat.enregistrementCarte,
+        });
+      } catch (e) {
+        if (e instanceof PaypalError) {
+          return reply.code(502).send({
+            error: "provider_error",
+            message: e.message,
+          });
+        }
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Offrir l'abonnement à l'église mère, PayPal CAD réel.
+  // Fidèle annexe donateur. Tarif FCFA réglages, taux CAD du jour
+  // serveur, total figé sur facture donateur avant commande.
+  // Aucun montant, taux ou devise du client.
+  const rolesOffrir = [
+    "membre",
+    "admin_eglise",
+    "tresorier",
+    "responsable_culte",
+  ] as const;
+  app.post(
+    "/moi/abonnement/offrir-mere/paypal/commande",
+    { preHandler: [requireAuth(db), requireRole(...rolesOffrir)] },
+    async (req, reply) => {
+      const parsed = offrirCommandeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Durée invalide.",
+        });
+      }
+      const config = configOuNull();
+      if (!config) {
+        return reply.code(503).send({
+          error: "paypal_non_configure",
+          message: "Paiement indisponible pour le moment.",
+        });
+      }
+      try {
+        const mere = await racineMereAbonnement(db, req.session.churchId);
+        if (!mere) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Église mère introuvable.",
+          });
+        }
+        if (mere.id === req.session.churchId) {
+          return reply.code(400).send({
+            error: "pas_annexe",
+            message: "Votre église est déjà l'église mère.",
+          });
+        }
+        const choix = await resoudreChoixCarte(
+          req.session.userId,
+          parsed.data.enregistrer_carte,
+          parsed.data.carte_id,
+        );
+        if (choix === "incoherent") {
+          return reply.code(400).send({
+            error: "choix_carte_incoherent",
+            message: "Choisissez enregistrer ou une carte existante.",
+          });
+        }
+        if (choix === "introuvable") {
+          return reply.code(404).send({
+            error: "carte_introuvable",
+            message: "Carte introuvable pour votre compte.",
+          });
+        }
+        const reglages = await lireReglages(db);
+        const montantFcfa =
+          tarifsDepuisReglages(reglages)[parsed.data.duree_annees];
+        if (!montantFcfa || montantFcfa <= 0) {
+          return reply.code(400).send({
+            error: "montant_invalide",
+            message: "Montant invalide.",
+          });
+        }
+        const taux = await tauxCadDuJour(
+          fetchImpl,
+          env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+        );
+        if (!taux) {
+          return reply.code(503).send({
+            error: "taux_indisponible",
+            message: "Taux du jour indisponible, aucun taux inventé.",
+          });
+        }
+        const montantCad = totalCadFige(montantFcfa, taux.taux);
+        const { rows: user } = await db.query<{ full_name: string | null }>(
+          `SELECT full_name FROM users WHERE id = $1`,
+          [req.session.userId],
+        );
+        const numero = `DON-${new Date().getFullYear()}-${Math.random()
+          .toString(36)
+          .slice(2, 8)
+          .toUpperCase()}`;
+        const { rows } = await db.query(
+          `INSERT INTO factures_abonnement
+             (church_id, numero, montant_fcfa, duree_annees, statut,
+              devise, montant_devise, taux_change, taux_date, taux_source,
+              moyen_paiement, donateur_user_id, donateur_nom,
+              eglise_donatrice_id)
+           VALUES ($1,$2,$3,$4,'en_attente','CAD',$5,$6,$7,$8,'paypal',
+                   $9,$10,$11)
+           RETURNING id, numero, montant_fcfa, devise, montant_devise,
+                     taux_change, taux_date, taux_source, duree_annees,
+                     statut, donateur_nom, created_at`,
+          [
+            mere.id,
+            numero,
+            montantFcfa,
+            parsed.data.duree_annees,
+            montantCad,
+            taux.taux,
+            taux.dateTaux,
+            taux.source,
+            req.session.userId,
+            user[0]?.full_name ?? null,
+            req.session.churchId,
+          ],
+        );
+        const facture = rows[0] as { id: string; numero: string };
+        const commande = await creerCommandePourFacture(
+          config,
+          facture,
+          req.session.userId,
+          choix,
+          montantCad,
+          `Abonnement offert e-System Church, ${parsed.data.duree_annees} an${parsed.data.duree_annees > 1 ? "s" : ""}`,
+        );
+        return reply.code(201).send({
+          recu_donateur: rows[0],
+          facture_id: facture.id,
+          numero: facture.numero,
+          eglise_mere_nom: mere.name,
+          duree_annees: parsed.data.duree_annees,
+          montant_fcfa: montantFcfa,
+          devise: "CAD",
+          montant_cad: Number(montantCad),
+          taux_change: taux.taux,
+          taux_date: taux.dateTaux,
+          taux_source: taux.source,
+          order_id: commande.orderId,
+          approve_url: commande.approveUrl,
+          environnement: config.environnement,
+          enregistrer_carte: choix.enregistrerCarte,
+          carte_id: choix.carteId,
+          activation: "en_attente_paiement_verifie",
+        });
+      } catch (e) {
+        if (e instanceof PaypalError) {
+          return reply.code(502).send({
+            error: "provider_error",
+            message: e.message,
+          });
+        }
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Capture offrir, donateur de la facture seulement.
+  app.post(
+    "/moi/abonnement/offrir-mere/paypal/capture",
+    { preHandler: [requireAuth(db), requireRole(...rolesOffrir)] },
+    async (req, reply) => {
+      const parsed = captureSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Commande invalide.",
+        });
+      }
+      const config = configOuNull();
+      if (!config) {
+        return reply.code(503).send({
+          error: "paypal_non_configure",
+          message: "Paiement indisponible pour le moment.",
+        });
+      }
+      try {
+        const { rows } = await db.query<FacturePaypalRow>(
+          `SELECT * FROM factures_abonnement
+            WHERE paypal_order_id = $1 AND donateur_user_id = $2`,
+          [parsed.data.order_id, req.session.userId],
+        );
+        const facture = rows[0];
+        if (!facture) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Commande introuvable pour votre compte donateur.",
+          });
+        }
+        const resultat = await capturerEtActiver(
+          config,
+          facture.id,
+          parsed.data.order_id,
+        );
+        if (resultat.statut === "non_conforme") {
+          return reply.code(409).send({
+            error: "capture_non_conforme",
+            message: "Paiement non confirmé, aucun abonnement activé.",
+          });
+        }
+        return reply.send({
+          statut: resultat.statut,
+          numero: facture.numero,
+          carte_id: resultat.carteId,
+          enregistrement_carte: resultat.enregistrementCarte,
         });
       } catch (e) {
         if (e instanceof PaypalError) {
@@ -515,19 +920,15 @@ export function registerPaiementsPaypalRoutes(
         await marquer("ignore");
         return reply.send({ ok: true, ignore: true });
       }
-      if (facture.prolongation_appliquee) {
-        await marquer("confirme");
-        return reply.send({ ok: true, deja_traite: true });
-      }
       // Approbation ou capture complétée, la capture serveur et la
       // vérification du total figé décident, jamais l'événement seul.
       const resultat = await capturerEtActiver(config, facture.id, orderId);
-      if (resultat === "non_conforme") {
+      if (resultat.statut === "non_conforme") {
         await marquer("a_verifier");
         return reply.send({ ok: true, a_verifier: true });
       }
       await marquer("confirme");
-      return reply.send({ ok: true, statut: resultat });
+      return reply.send({ ok: true, statut: resultat.statut });
     } catch (e) {
       if (e instanceof PaypalError) {
         // Rejouable, PayPal renverra la notification.

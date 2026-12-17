@@ -9,6 +9,7 @@ import '../models/fidele.dart';
 import '../services/badge_menu_fidele.dart';
 import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
+import '../utils/plateforme.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import 'assistant_fidele_screen.dart';
@@ -156,7 +157,11 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   /// Aucune étoile, aucun Favoris, aucun Récents.
   List<Widget> _sections(BadgeMenuFidele? badge) {
     List<MaquetteLigneMenu> lignes(_GroupeMenu groupe) => [
-      for (final porte in _portes.where((p) => p.groupe == groupe))
+      for (final porte in _portes.where(
+        (p) =>
+            p.groupe == groupe &&
+            !(surIosNatif && p.id == PortesMenuFidele.offrir),
+      ))
         _ligne(porte, badge),
     ];
     return [

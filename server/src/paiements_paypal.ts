@@ -20,6 +20,12 @@
  * commande (voir routes/paiements_paypal.ts) : cet adaptateur ne
  * fait que transmettre le montant reçu, il ne le calcule pas et
  * ne fait jamais confiance à un montant venu du client.
+ *
+ * Cartes hébergées PayPal Vault, Payment Method Tokens v3.
+ * Numéro et CVC saisis dans les champs hébergés PayPal seulement.
+ * Serveur et application ne les reçoivent jamais. Le serveur ne
+ * manipule que setup token, payment token (vault_id), customer.id,
+ * marque, quatre derniers chiffres et expiration.
  */
 
 export type FetchLike = typeof fetch;
@@ -116,13 +122,17 @@ export class PaypalError extends Error {
 // Jamais persisté, jamais journalisé.
 const jetons = new Map<string, { valeur: string; expireAt: number }>();
 
-async function jetonAcces(
+interface ReponseOauthPaypal {
+  access_token?: string;
+  id_token?: string;
+  expires_in?: number;
+}
+
+async function demandeOauthPaypal(
   config: PaypalConfig,
   fetchImpl: FetchLike,
-): Promise<string> {
-  const cle = `${config.baseUrl}|${config.clientId}`;
-  const enCache = jetons.get(cle);
-  if (enCache && enCache.expireAt > Date.now() + 30_000) return enCache.valeur;
+  parametres: Record<string, string>,
+): Promise<ReponseOauthPaypal> {
   const reponse = await fetchImpl(`${config.baseUrl}/v1/oauth2/token`, {
     method: "POST",
     headers: {
@@ -131,24 +141,61 @@ async function jetonAcces(
       ).toString("base64")}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
-    body: "grant_type=client_credentials",
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      ...parametres,
+    }).toString(),
     signal: AbortSignal.timeout(15_000),
   });
-  const corps = (await reponse.json().catch(() => ({}))) as {
-    access_token?: string;
-    expires_in?: number;
-  };
+  const corps = (await reponse.json().catch(() => ({}))) as ReponseOauthPaypal;
   if (!reponse.ok || !corps.access_token) {
     throw new PaypalError(
       `PayPal a refusé l'authentification (HTTP ${reponse.status}).`,
       reponse.status,
     );
   }
-  jetons.set(cle, {
+  jetons.set(`${config.baseUrl}|${config.clientId}`, {
     valeur: corps.access_token,
     expireAt: Date.now() + (corps.expires_in ?? 3600) * 1000,
   });
-  return corps.access_token;
+  return corps;
+}
+
+async function jetonAcces(
+  config: PaypalConfig,
+  fetchImpl: FetchLike,
+): Promise<string> {
+  const cle = `${config.baseUrl}|${config.clientId}`;
+  const enCache = jetons.get(cle);
+  if (enCache && enCache.expireAt > Date.now() + 30_000) return enCache.valeur;
+  const corps = await demandeOauthPaypal(config, fetchImpl, {});
+  return corps.access_token!;
+}
+
+/**
+ * user_id_token du SDK PayPal, data-user-id-token côté client.
+ * Payeur connu, target_customer_id vaut le customer.id PayPal déjà
+ * lié à l'utilisateur. Premier payeur, paramètre absent.
+ * Jeton court, jamais persisté, jamais journalisé.
+ */
+export async function genererUserIdTokenPaypal(
+  config: PaypalConfig,
+  paypalCustomerId: string | null,
+  fetchImpl: FetchLike = fetch,
+): Promise<string> {
+  const corps = await demandeOauthPaypal(config, fetchImpl, {
+    response_type: "id_token",
+    ...(paypalCustomerId
+      ? { target_customer_id: paypalCustomerId }
+      : {}),
+  });
+  if (!corps.id_token) {
+    throw new PaypalError(
+      "Réponse PayPal incomplète, user_id_token absent.",
+      502,
+    );
+  }
+  return corps.id_token;
 }
 
 interface ReponsePaypal {
@@ -159,7 +206,7 @@ interface ReponsePaypal {
 async function appelPaypal(
   config: PaypalConfig,
   fetchImpl: FetchLike,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   payload?: Record<string, unknown>,
   requestId?: string,
@@ -212,6 +259,40 @@ export interface CreationCommandePaypal {
   description: string;
   returnUrl?: string | null;
   cancelUrl?: string | null;
+  /** Consentement explicite, enregistrer la carte hébergée saisie. */
+  enregistrerCarte?: boolean;
+  /** Carte Vault déjà enregistrée, référence prestataire seulement. */
+  vaultId?: string | null;
+  /** customer.id PayPal déjà lié à l'utilisateur, si connu. */
+  paypalCustomerId?: string | null;
+}
+
+function sourceCarteCommande(
+  input: CreationCommandePaypal,
+): Record<string, unknown> | null {
+  if (!input.enregistrerCarte && !input.vaultId) return null;
+  const attributs: Record<string, unknown> = {
+    verification: { method: "SCA_WHEN_REQUIRED" },
+    ...(input.paypalCustomerId
+      ? { customer: { id: input.paypalCustomerId } }
+      : {}),
+    ...(input.enregistrerCarte
+      ? {
+          vault: {
+            store_in_vault: "ON_SUCCESS",
+            usage_type: "MERCHANT",
+            customer_type: "CONSUMER",
+            permit_multiple_payment_tokens: true,
+          },
+        }
+      : {}),
+  };
+  return {
+    card: {
+      ...(input.vaultId ? { vault_id: input.vaultId } : {}),
+      attributes: attributs,
+    },
+  };
 }
 
 /**
@@ -247,6 +328,10 @@ export async function creerCommandePaypal(
         ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
         ...(input.cancelUrl ? { cancel_url: input.cancelUrl } : {}),
       },
+      // Carte hébergée seulement. Aucun numéro, aucun CVC ici.
+      ...(sourceCarteCommande(input)
+        ? { payment_source: sourceCarteCommande(input) }
+        : {}),
     },
     input.referenceFacture,
   );
@@ -270,6 +355,59 @@ export async function creerCommandePaypal(
   };
 }
 
+/** Carte Vault lue chez PayPal. Jamais de numéro complet ni CVC. */
+export interface CarteVaultPaypal {
+  /** payment token id, vault_id des commandes suivantes. */
+  vaultId: string | null;
+  /** customer.id PayPal du payeur. */
+  paypalCustomerId: string | null;
+  /** VAULTED, APPROVED ou autre statut PayPal, si fourni. */
+  statut: string | null;
+  marque: string | null;
+  derniersQuatre: string | null;
+  expMois: number | null;
+  expAnnee: number | null;
+}
+
+function texteOuNull(valeur: unknown): string | null {
+  return typeof valeur === "string" && valeur.trim() ? valeur.trim() : null;
+}
+
+function expirationCarte(expiry: unknown): {
+  expMois: number | null;
+  expAnnee: number | null;
+} {
+  const texte = texteOuNull(expiry);
+  const trouve = texte?.match(/^(\d{4})-(\d{2})$/);
+  if (!trouve) return { expMois: null, expAnnee: null };
+  const expAnnee = Number(trouve[1]);
+  const expMois = Number(trouve[2]);
+  if (expMois < 1 || expMois > 12) return { expMois: null, expAnnee: null };
+  return { expMois, expAnnee };
+}
+
+function derniersQuatreValides(valeur: unknown): string | null {
+  const texte = texteOuNull(valeur);
+  return texte && /^[0-9]{4}$/.test(texte) ? texte : null;
+}
+
+/** Lit un payment token Vault v3, forme id, customer, payment_source.card. */
+export function lireCarteVaultPaypal(
+  token: Record<string, unknown>,
+): CarteVaultPaypal {
+  const customer = (token.customer ?? {}) as Record<string, unknown>;
+  const source = (token.payment_source ?? {}) as Record<string, unknown>;
+  const carte = (source.card ?? {}) as Record<string, unknown>;
+  return {
+    vaultId: texteOuNull(token.id),
+    paypalCustomerId: texteOuNull(customer.id),
+    statut: texteOuNull(token.status),
+    marque: texteOuNull(carte.brand),
+    derniersQuatre: derniersQuatreValides(carte.last_digits),
+    ...expirationCarte(carte.expiry),
+  };
+}
+
 export interface CapturePaypal {
   orderId: string;
   orderStatut: string;
@@ -281,6 +419,12 @@ export interface CapturePaypal {
   /** Montant net réellement reçu, après frais PayPal, si fourni. */
   montantNet: string | null;
   customId: string | null;
+  /**
+   * Carte Vault extraite de payment_source.card. Statut APPROVED
+   * sans vaultId, enregistrement encore en cours chez PayPal,
+   * synchronisation à refaire. Null sans carte hébergée.
+   */
+  carteVault: CarteVaultPaypal | null;
 }
 
 function lireCapture(orderId: string, corps: Record<string, unknown>): CapturePaypal {
@@ -297,6 +441,27 @@ function lireCapture(orderId: string, corps: Record<string, unknown>): CapturePa
   const repartition = (capture?.seller_receivable_breakdown ?? {}) as {
     net_amount?: { value?: string };
   };
+  const source = (corps.payment_source ?? {}) as Record<string, unknown>;
+  const carte = (source.card ?? null) as Record<string, unknown> | null;
+  const attributs = (carte?.attributes ?? {}) as Record<string, unknown>;
+  const vault = (attributs.vault ?? {}) as Record<string, unknown>;
+  const vaultCustomer = (vault.customer ?? {}) as Record<string, unknown>;
+  const attributsCustomer = (attributs.customer ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const carteVault: CarteVaultPaypal | null = carte
+    ? {
+        vaultId: texteOuNull(vault.id),
+        paypalCustomerId:
+          texteOuNull(vaultCustomer.id) ??
+          texteOuNull(attributsCustomer.id),
+        statut: texteOuNull(vault.status),
+        marque: texteOuNull(carte.brand),
+        derniersQuatre: derniersQuatreValides(carte.last_digits),
+        ...expirationCarte(carte.expiry),
+      }
+    : null;
   return {
     orderId,
     orderStatut: typeof corps.status === "string" ? corps.status : "",
@@ -306,6 +471,7 @@ function lireCapture(orderId: string, corps: Record<string, unknown>): CapturePa
     devise: montant.currency_code ?? null,
     montantNet: repartition.net_amount?.value ?? null,
     customId: typeof unite.custom_id === "string" ? unite.custom_id : null,
+    carteVault,
   };
 }
 
@@ -357,6 +523,170 @@ export async function capturerCommandePaypal(
     return lireCommandePaypal(config, orderId, fetchImpl);
   }
   throw erreur;
+}
+
+export interface SetupTokenCartePaypal {
+  setupToken: string;
+  paypalCustomerId: string | null;
+  statut: string | null;
+}
+
+export interface CreationSetupTokenCarte {
+  /** customer.id PayPal déjà lié, pour rattacher la nouvelle carte. */
+  paypalCustomerId?: string | null;
+  /** Idempotence PayPal, unique par intention d'enregistrement. */
+  requestId: string;
+  returnUrl?: string | null;
+  cancelUrl?: string | null;
+}
+
+/**
+ * Crée un setup token carte vide. Les champs hébergés PayPal le
+ * remplissent côté client, numéro et CVC chez PayPal seulement.
+ */
+export async function creerSetupTokenCartePaypal(
+  config: PaypalConfig,
+  input: CreationSetupTokenCarte,
+  fetchImpl: FetchLike = fetch,
+): Promise<SetupTokenCartePaypal> {
+  const reponse = await appelPaypal(
+    config,
+    fetchImpl,
+    "POST",
+    "/v3/vault/setup-tokens",
+    {
+      ...(input.paypalCustomerId
+        ? { customer: { id: input.paypalCustomerId } }
+        : {}),
+      payment_source: {
+        card: {
+          verification_method: "SCA_WHEN_REQUIRED",
+          experience_context: {
+            brand_name: "e-System Church",
+            ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
+            ...(input.cancelUrl ? { cancel_url: input.cancelUrl } : {}),
+          },
+        },
+      },
+    },
+    input.requestId,
+  );
+  if (reponse.status < 200 || reponse.status >= 300) {
+    throw erreurPaypal("la création du setup token", reponse);
+  }
+  const setupToken = texteOuNull(reponse.corps.id);
+  if (!setupToken) {
+    throw new PaypalError(
+      "Réponse PayPal incomplète, setup token sans identifiant.",
+      reponse.status,
+    );
+  }
+  const customer = (reponse.corps.customer ?? {}) as Record<string, unknown>;
+  return {
+    setupToken,
+    paypalCustomerId: texteOuNull(customer.id),
+    statut: texteOuNull(reponse.corps.status),
+  };
+}
+
+/**
+ * Échange un setup token approuvé contre un payment token
+ * permanent. Request-Id déterministe côté appelant, un renvoi
+ * rend le même payment token.
+ */
+export async function echangerSetupTokenPaypal(
+  config: PaypalConfig,
+  setupToken: string,
+  requestId: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<CarteVaultPaypal> {
+  const reponse = await appelPaypal(
+    config,
+    fetchImpl,
+    "POST",
+    "/v3/vault/payment-tokens",
+    {
+      payment_source: {
+        token: { id: setupToken, type: "SETUP_TOKEN" },
+      },
+    },
+    requestId,
+  );
+  if (reponse.status < 200 || reponse.status >= 300) {
+    throw erreurPaypal("l'échange du setup token", reponse);
+  }
+  const carte = lireCarteVaultPaypal(reponse.corps);
+  if (!carte.vaultId) {
+    throw new PaypalError(
+      "Réponse PayPal incomplète, payment token sans identifiant.",
+      reponse.status,
+    );
+  }
+  return carte;
+}
+
+/** Liste toutes les cartes Vault d'un customer.id PayPal, pages suivies. */
+export async function listerCartesVaultPaypal(
+  config: PaypalConfig,
+  paypalCustomerId: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<CarteVaultPaypal[]> {
+  const cartes: CarteVaultPaypal[] = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const requete = new URLSearchParams({
+      customer_id: paypalCustomerId,
+      page_size: "100",
+      page: String(page),
+    });
+    const reponse = await appelPaypal(
+      config,
+      fetchImpl,
+      "GET",
+      `/v3/vault/payment-tokens?${requete.toString()}`,
+    );
+    if (reponse.status < 200 || reponse.status >= 300) {
+      throw erreurPaypal("la liste des cartes Vault", reponse);
+    }
+    const tokens = Array.isArray(reponse.corps.payment_tokens)
+      ? (reponse.corps.payment_tokens as Array<Record<string, unknown>>)
+      : [];
+    for (const token of tokens) {
+      const source = (token.payment_source ?? {}) as Record<string, unknown>;
+      if (!source.card) continue;
+      const carte = lireCarteVaultPaypal(token);
+      cartes.push({
+        ...carte,
+        paypalCustomerId: carte.paypalCustomerId ?? paypalCustomerId,
+      });
+    }
+    const liens = Array.isArray(reponse.corps.links)
+      ? (reponse.corps.links as Array<{ rel?: string }>)
+      : [];
+    if (!liens.some((l) => l.rel === "next")) break;
+  }
+  return cartes;
+}
+
+/**
+ * Supprime un payment token du Vault. Déjà absent vaut supprimé,
+ * la suppression locale peut suivre sans faux échec.
+ */
+export async function supprimerCarteVaultPaypal(
+  config: PaypalConfig,
+  vaultId: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<{ dejaAbsente: boolean }> {
+  const reponse = await appelPaypal(
+    config,
+    fetchImpl,
+    "DELETE",
+    `/v3/vault/payment-tokens/${encodeURIComponent(vaultId)}`,
+  );
+  if (reponse.status === 404) return { dejaAbsente: true };
+  if (reponse.status < 200 || reponse.status >= 300) {
+    throw erreurPaypal("la suppression de la carte Vault", reponse);
+  }
+  return { dejaAbsente: false };
 }
 
 export interface EnTetesWebhookPaypal {

@@ -1,10 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
@@ -19,7 +17,9 @@ import '../state/app_state.dart';
 import '../utils/devise_abonnement.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../utils/plateforme.dart';
 import '../widgets/en_tete_esc.dart';
+import '../widgets/paiement_paypal_sheet.dart';
 import 'offrir_abonnement_screen.dart';
 
 /// Mon abonnement, maquette exacte. Hero bleu profond, anneau des
@@ -54,7 +54,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   TauxChange? _tauxFige;
   bool _tauxCharge = false;
 
-  bool get _surIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _surIos => surIosNatif;
 
   @override
   void initState() {
@@ -137,86 +137,47 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
 
   bool _paiementEnCours = false;
 
-  /// PayPal, Android et site seulement. Le serveur fige le total
-  /// CAD, le dialogue le présente avant tout paiement. Activation
+  /// Paiement carte PayPal, Android et site seulement.
+  /// Total et durée figés avant la feuille. Carte
+  /// enregistrée ou Autre carte hébergée. Activation
   /// seulement après capture vérifiée côté serveur.
   Future<void> _renouveler() async {
     if (_surIos || _paiementEnCours) return;
+    final dureeFigee = _dureeAnnees;
+    final totalFige = _totalAffiche;
+    final deviseFigee = _devise;
+    final tauxFige = _tauxFige;
+    final codePromoFige = _promoValidee?.code;
+    if (!estFcfa(deviseFigee) && tauxFige == null) {
+      showApiError(context, 'Taux du jour indisponible, aucun taux inventé.');
+      return;
+    }
+    final totalLibelle =
+        estFcfa(deviseFigee)
+            ? formatFcfa(totalFige)
+            : formatMontantDevise(
+              convertirFcfa(totalFige, tauxFige!.taux),
+              deviseFigee,
+            );
     setState(() => _paiementEnCours = true);
     try {
       final api = context.read<AppState>().api;
-      final commande = await api.creerCommandePaypalAbonnement(
-        dureeAnnees: _dureeAnnees,
-        codePromo: _promoValidee?.code,
-      );
-      if (!mounted) return;
-      final montantCad = (commande['montant_cad'] as num?)?.toDouble();
-      final approveUrl = commande['approve_url'] as String?;
-      final orderId = commande['order_id'] as String?;
-      if (montantCad == null || approveUrl == null || orderId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Paiement indisponible pour le moment.')),
-        );
-        return;
-      }
-      final action = await showDialog<String>(
-        context: context,
-        builder:
-            (dialogContext) => AlertDialog(
-              title: const Text('Total à payer'),
-              content: Text(
-                '${formatMontantDevise(montantCad, 'CAD')}, '
-                '$_dureeAnnees ${_dureeAnnees == 1 ? 'an' : 'ans'}. '
-                'Total figé, aucun autre montant.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Annuler'),
+      final capture = await montrerPaiementPaypalSheet(
+        context,
+        totalLibelle: totalLibelle,
+        monnaie: deviseFigee,
+        mentionBas: 'Activation immédiate',
+        creerCommande:
+            ({required enregistrerCarte, carteId}) =>
+                api.creerCommandePaypalAbonnement(
+                  dureeAnnees: dureeFigee,
+                  codePromo: codePromoFige,
+                  enregistrerCarte: enregistrerCarte,
+                  carteId: carteId,
                 ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, 'payer'),
-                  child: const Text('Payer avec PayPal'),
-                ),
-              ],
-            ),
+        capturerCommande: api.capturerCommandePaypalAbonnement,
       );
-      if (action != 'payer' || !mounted) return;
-      final ouvert = await launchUrl(
-        Uri.parse(approveUrl),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!mounted) return;
-      if (!ouvert) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lien PayPal impossible à ouvrir.')),
-        );
-        return;
-      }
-      final verifier = await showDialog<String>(
-        context: context,
-        builder:
-            (dialogContext) => AlertDialog(
-              title: const Text('Paiement PayPal'),
-              content: const Text(
-                'Après approbation chez PayPal, touchez Vérifier. '
-                'Activation après vérification serveur.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Plus tard'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, 'verifier'),
-                  child: const Text('Vérifier'),
-                ),
-              ],
-            ),
-      );
-      if (verifier != 'verifier' || !mounted) return;
-      final capture = await api.capturerCommandePaypalAbonnement(orderId);
-      if (!mounted) return;
+      if (!mounted || capture == null) return;
       final statut = capture['statut'] as String?;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1317,7 +1278,7 @@ class _VueMere extends StatelessWidget {
                   SizedBox(width: 7),
                   Flexible(
                     child: Text(
-                      'Paiement PayPal, total CAD figé',
+                      'Paiement par carte, total figé',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
@@ -2100,27 +2061,29 @@ class _VueAnnexe extends StatelessWidget {
                   : 'Couverte par $egliseMereNom',
         ),
         _avantages(),
-        const SizedBox(height: 14),
-        FilledButton(
-          onPressed:
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const OffrirAbonnementScreen(),
+        if (!surIosNatif) ...[
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const OffrirAbonnementScreen(),
+                  ),
                 ),
+            style: FilledButton.styleFrom(
+              backgroundColor: PaletteEsc.bleu,
+              foregroundColor: PaletteEsc.blanc,
+              minimumSize: const Size(44, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-          style: FilledButton.styleFrom(
-            backgroundColor: PaletteEsc.bleu,
-            foregroundColor: PaletteEsc.blanc,
-            minimumSize: const Size(44, 52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Text(
+              'Offrir l’abonnement',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
           ),
-          child: const Text(
-            'Offrir l’abonnement',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-        ),
+        ],
       ],
     );
   }

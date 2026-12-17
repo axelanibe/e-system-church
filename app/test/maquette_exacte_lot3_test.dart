@@ -396,7 +396,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('offrir abonnement mère, reçu donateur en attente, 390px', (
+  testWidgets('offrir abonnement mère, feuille Paiement, reçu immédiat, 390px', (
     tester,
   ) async {
     final api = await _apiMembre(tester);
@@ -421,20 +421,27 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.text('Payer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Reçu donateur'), findsOneWidget);
-    expect(find.textContaining('DON-2026-TEST01'), findsOneWidget);
-    expect(find.textContaining('en attente de paiement vérifié'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Paiement'), findsOneWidget);
+    expect(find.text('Paiement sécurisé'), findsOneWidget);
+    expect(find.textContaining('4242'), findsOneWidget);
+    expect(find.text('Autre carte'), findsOneWidget);
+    expect(find.text('Reçu immédiat'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.textContaining('4242'),
+      find.byKey(const Key('payer-total-paypal')),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('PayPal, envoi seulement.'), findsOneWidget);
-    expect(find.textContaining('4242'), findsOneWidget);
-    expect(find.byTooltip('Supprimer la carte'), findsOneWidget);
-    expect(find.text('Ajouter une carte'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('payer-total-paypal')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Reçu donateur'), findsOneWidget);
+    expect(find.textContaining('DON-2026-TEST01'), findsOneWidget);
+    expect(find.textContaining('payé, activation immédiate'), findsOneWidget);
+    expect(api.derniereCarteId, 'carte-1');
+    expect(api.derniereDureePaypal, 3);
     expect(tester.takeException(), isNull);
   });
 
