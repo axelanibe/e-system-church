@@ -7,10 +7,12 @@
  * jamais journalisés :
  *   PAYPAL_CLIENT_ID      identifiant de l'application PayPal
  *   PAYPAL_CLIENT_SECRET  secret de l'application PayPal
- *   PAYPAL_WEBHOOK_ID     identifiant du webhook PayPal déclaré
- *   PAYPAL_ENV            "sandbox" ou "live"
- * Absent ou autre valeur, PAYPAL_ENV vaut "sandbox" : aucun
+ *   PAYPAL_MODE           "sandbox" ou "live", nom Render actuel
+ *   PAYPAL_WEBHOOK_ID     identifiant du webhook PayPal déclaré,
+ *                         absent tant que le webhook n'est pas déclaré
+ * Absent ou autre valeur, PAYPAL_MODE vaut "sandbox" : aucun
  * paiement réel ne part sans le mot "live" explicite.
+ * PAYPAL_ENV reste lu en repli seulement, PAYPAL_MODE prioritaire.
  * PAYPAL_API_BASE_URL surcharge l'URL de base (tests seulement,
  * faux serveur local), comme WAVE_API_BASE_URL pour Wave.
  *
@@ -34,8 +36,8 @@ export interface PaypalConfig {
 export const VARIABLES_PAYPAL = [
   "PAYPAL_CLIENT_ID",
   "PAYPAL_CLIENT_SECRET",
+  "PAYPAL_MODE",
   "PAYPAL_WEBHOOK_ID",
-  "PAYPAL_ENV",
 ] as const;
 
 export interface EtatConfigurationPaypal {
@@ -49,7 +51,10 @@ export interface EtatConfigurationPaypal {
 }
 
 function environnementDepuis(env: NodeJS.ProcessEnv): "sandbox" | "live" {
-  return env.PAYPAL_ENV?.trim().toLowerCase() === "live" ? "live" : "sandbox";
+  const mode = (env.PAYPAL_MODE ?? env.PAYPAL_ENV)?.trim().toLowerCase();
+  return mode === "live" || mode === "production" || mode === "prod"
+    ? "live"
+    : "sandbox";
 }
 
 /**
@@ -63,8 +68,8 @@ export function etatConfigurationPaypal(
   const variables = {
     PAYPAL_CLIENT_ID: Boolean(env.PAYPAL_CLIENT_ID?.trim()),
     PAYPAL_CLIENT_SECRET: Boolean(env.PAYPAL_CLIENT_SECRET?.trim()),
+    PAYPAL_MODE: Boolean(env.PAYPAL_MODE?.trim() || env.PAYPAL_ENV?.trim()),
     PAYPAL_WEBHOOK_ID: Boolean(env.PAYPAL_WEBHOOK_ID?.trim()),
-    PAYPAL_ENV: Boolean(env.PAYPAL_ENV?.trim()),
   };
   return {
     variables,
@@ -371,7 +376,8 @@ function premierEnTete(valeur: string | string[] | undefined): string | null {
  * Vérifie la signature d'un webhook PayPal par l'API officielle
  * verify-webhook-signature. Faux si un en-tête manque, si
  * PAYPAL_WEBHOOK_ID est absent, ou si PayPal ne répond pas
- * SUCCESS. Aucune activation sans cette preuve.
+ * SUCCESS. Aucune activation sans cette preuve. Aucun identifiant
+ * de webhook inventé, absent vaut webhook indisponible.
  */
 export async function verifierSignatureWebhookPaypal(
   config: PaypalConfig,

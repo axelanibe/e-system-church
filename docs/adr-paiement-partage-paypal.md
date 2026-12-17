@@ -78,12 +78,12 @@ Par application, dans le service Render de cette application seulement. Aucune v
 |---|---|
 | `PAYPAL_CLIENT_ID` | Identifiant de l'application PayPal de cette application. |
 | `PAYPAL_CLIENT_SECRET` | Secret de l'application PayPal de cette application. |
-| `PAYPAL_WEBHOOK_ID` | Identifiant du webhook déclaré pour l'URL de cette application. |
-| `PAYPAL_ENV` | `sandbox` ou `live`. Absent ou autre valeur, `sandbox`, aucun paiement réel. |
+| `PAYPAL_MODE` | `sandbox` ou `live`, nom Render actuel. `production` vaut `live`. Absent ou autre valeur, `sandbox`, aucun paiement réel. `PAYPAL_ENV` lu en repli seulement. |
+| `PAYPAL_WEBHOOK_ID` | Identifiant du webhook déclaré pour l'URL de cette application. Absent tant que le webhook n'est pas déclaré, aucun identifiant inventé, webhook indisponible, commande et capture serveur restent possibles. |
 
 Variables facultatives, jamais requises pour démarrer. `PAYPAL_API_BASE_URL`, tests seulement. `PAYPAL_RETURN_URL` et `PAYPAL_CANCEL_URL`, retour navigateur après approbation.
 
-État au 16 décembre 2026, selon Axel, secrets déjà entrés sur Render. Présence réelle des noms inconnue depuis ce lot, aucun accès Render ici. Vérification par le tableau de bord, noms seulement, ou par la route configuration super admin après déploiement.
+État vérifié sur Render le 16 décembre 2026, noms seulement. `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` et `PAYPAL_MODE` présents. `PAYPAL_WEBHOOK_ID` et `PAYPAL_ENV` absents. Aucune valeur lue.
 
 ## iOS
 
@@ -92,6 +92,6 @@ iOS affiche le statut seulement. Aucun prix, aucun bouton d'achat, aucun lien, a
 ## Conséquences
 
 - Le même adaptateur se recopie dans CP avec ses produits et ses secrets. Aucune donnée CP n'est lue ni écrite par e-System.
-- Deux webhooks PayPal à déclarer, un par URL d'application, chacun avec son `PAYPAL_WEBHOOK_ID`.
+- Deux webhooks PayPal à déclarer, un par URL d'application, chacun avec son `PAYPAL_WEBHOOK_ID`. Tant que l'identifiant e-System est absent, le webhook répond indisponible, aucune activation par webhook, la capture serveur après approbation reste le chemin de confirmation.
 - Le compte PayPal ivoirien reste en envoi seulement selon l'état connu. La réception CAD suppose le compte marchand décidé par Axel, hors code.
 - Remboursements et litiges, hors périmètre. Le webhook les journalise ignorés, aucun effet automatique.

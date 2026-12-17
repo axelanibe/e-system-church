@@ -232,14 +232,35 @@ function construireApp(env) {
 const envComplet = {
   PAYPAL_CLIENT_ID: "client-test",
   PAYPAL_CLIENT_SECRET: "secret-test-ne-doit-pas-sortir",
+  PAYPAL_MODE: "sandbox",
   PAYPAL_WEBHOOK_ID: "webhook-test",
-  PAYPAL_ENV: "sandbox",
 };
 
 // -- Configuration, noms seulement -------------------------------------------
 const etatVide = etatConfigurationPaypal({});
 verifier("config vide non configurée", etatVide.configure === false);
 verifier("config vide sandbox par défaut", etatVide.environnement === "sandbox");
+verifier(
+  "PAYPAL_MODE live reconnu",
+  etatConfigurationPaypal({ PAYPAL_MODE: "live" }).environnement === "live",
+);
+verifier(
+  "PAYPAL_MODE production reconnu",
+  etatConfigurationPaypal({ PAYPAL_MODE: "production" }).environnement ===
+    "live",
+);
+const etatSansWebhook = etatConfigurationPaypal({
+  PAYPAL_CLIENT_ID: "client-test",
+  PAYPAL_CLIENT_SECRET: "secret-test",
+  PAYPAL_MODE: "live",
+});
+verifier(
+  "sans webhook, commande configurable, webhook non configuré",
+  etatSansWebhook.configure === true &&
+    etatSansWebhook.webhook_configure === false &&
+    etatSansWebhook.variables.PAYPAL_MODE === true &&
+    etatSansWebhook.variables.PAYPAL_WEBHOOK_ID === false,
+);
 verifier("total CAD figé exact", totalCadFige(200000, 0.002283) === "456.60");
 verifier(
   "capture non conforme rejetée",
@@ -265,7 +286,9 @@ verifier("sans secrets, commande refusée 503", refus.statusCode === 503);
 verifier(
   "noms manquants rapportés, sans valeur",
   refus.body.includes("PAYPAL_CLIENT_ID") &&
-    refus.body.includes("PAYPAL_CLIENT_SECRET"),
+    refus.body.includes("PAYPAL_CLIENT_SECRET") &&
+    !refus.body.includes("PAYPAL_MODE") &&
+    !refus.body.includes("PAYPAL_WEBHOOK_ID"),
 );
 await appSansConfig.close();
 
@@ -380,6 +403,21 @@ const captureRefusee = await app.inject({
 verifier("capture non conforme 409", captureRefusee.statusCode === 409);
 verifier("aucune prolongation non conforme", prolongations === 2);
 captureMontant = "456.60";
+
+// -- Webhook absent, aucun identifiant inventé ---------------------------------
+const appSansWebhook = construireApp({
+  PAYPAL_CLIENT_ID: "client-test",
+  PAYPAL_CLIENT_SECRET: "secret-test",
+  PAYPAL_MODE: "sandbox",
+});
+const webhookAbsent = await appSansWebhook.inject({
+  method: "POST",
+  url: "/webhooks/paypal",
+  headers: entetesWebhook("bonne-signature"),
+  payload: { id: "WH-ABSENT", event_type: "CHECKOUT.ORDER.APPROVED", resource: {} },
+});
+verifier("webhook sans identifiant refusé 503", webhookAbsent.statusCode === 503);
+await appSansWebhook.close();
 
 // -- Taux indisponible, aucune commande ----------------------------------------
 viderCacheTaux();

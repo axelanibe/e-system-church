@@ -203,7 +203,10 @@ export function registerPaiementsPaypalRoutes(
           error: "paypal_non_configure",
           message: "Paiement indisponible pour le moment.",
           variables_manquantes: Object.entries(etat.variables)
-            .filter(([nom, present]) => !present && nom !== "PAYPAL_ENV")
+            .filter(
+              ([nom, present]) =>
+                !present && nom !== "PAYPAL_MODE" && nom !== "PAYPAL_WEBHOOK_ID",
+            )
             .map(([nom]) => nom),
         });
       }
