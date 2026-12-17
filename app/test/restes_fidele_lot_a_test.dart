@@ -218,8 +218,8 @@ void main() {
     });
   });
 
-  group('Menu fidèle Favoris et Récents', () {
-    testWidgets('sections en tête, zéro doublon, étoile bascule', (
+  group('Menu fidèle organisé', () {
+    testWidgets('aucune étoile, aucun Favoris Récents, 8 portes une fois', (
       tester,
     ) async {
       final api = await _apiMembre(tester);
@@ -235,9 +235,9 @@ void main() {
         await prefs.enregistrerRecentMenuFidele(porte);
       }
       await _monter(tester, const MenuFideleScreen(), api, preferences: prefs);
-      expect(find.text('Favoris'), findsOneWidget);
-      expect(find.text('Récents'), findsOneWidget);
-      // 8 portes, chacune une seule fois.
+      expect(find.text('Favoris'), findsNothing);
+      expect(find.text('Récents'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('favoris')), findsNothing);
       for (final titre in [
         'Mon église',
         'Ma cellule',
@@ -250,53 +250,13 @@ void main() {
       ]) {
         expect(find.text(titre), findsOneWidget, reason: titre);
       }
-      // Groupes restants, aucun compteur ni badge de groupe.
-      // Seul le badge de ligne Prière peut porter un nombre.
       expect(find.text('Vie de l’église'), findsOneWidget);
-      expect(find.text('3'), findsNothing);
       expect(find.text('Mon espace'), findsOneWidget);
-      expect(find.text('1'), findsNothing);
-      expect(
-        find.bySemanticsLabel('Retirer Prière des favoris'),
-        findsOneWidget,
-      );
-
-      // Étoiler Mon église : il passe en Favoris, Récents
-      // garde ses portes, aucun compteur ne paraît.
-      await tester.tap(find.bySemanticsLabel('Ajouter Mon église aux favoris'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Favoris'), findsOneWidget);
-      expect(find.text('Récents'), findsOneWidget);
-      expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('2'), findsNothing);
-
-      // Désétoiler Prière : il revient dans son groupe.
-      await tester.tap(find.bySemanticsLabel('Retirer Prière des favoris'));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Favoris'), findsOneWidget);
-      expect(find.text('Prière'), findsOneWidget);
-      expect(find.text('3'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     });
 
-    testWidgets('sans favori ni récent : groupes seuls, 8 portes', (
-      tester,
-    ) async {
-      final api = await _apiMembre(tester);
-      await _monter(tester, const MenuFideleScreen(), api);
-      expect(find.textContaining('Favoris'), findsNothing);
-      expect(find.textContaining('Récents'), findsNothing);
-      expect(find.text('5'), findsNothing);
-      expect(find.text('Mon église'), findsOneWidget);
-      expect(find.text('Paramètres'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-    });
-
-    testWidgets('ouvrir une porte l’inscrit en tête des Récents', (
-      tester,
-    ) async {
+    testWidgets('ouvrir une porte ne crée aucun Récents', (tester) async {
       final api = await _apiMembre(tester);
       final prefs = PreferencesLocales();
       await prefs.init();
@@ -304,7 +264,7 @@ void main() {
       await tester.tap(find.text('Assistant'));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(prefs.menuRecentsFidele, [PortesMenuFidele.assistant]);
+      expect(prefs.menuRecentsFidele, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     });

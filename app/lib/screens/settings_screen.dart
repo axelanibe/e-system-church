@@ -776,7 +776,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// Onglet Rôles (maquette, vue 7) : rôles, zone critique,
-  /// application, langue et données, URL de l'API réelle (super-admin).
+  /// application, URL de l'API réelle (super-admin).
   Widget _ongletRoles(
     BuildContext context,
     AppState state,
@@ -840,24 +840,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
         const TitreSectionMaquette(titre: 'Application'),
-        ListeMaquette(
+        // Langue, entrée unique dans Sécurité, pas de doublon ici.
+        const ListeMaquette(
           enfants: [
-            const LigneMaquette(
+            LigneMaquette(
               icone: 'info',
               titre: AppConfig.appName,
               sousTitre: 'Version ${AppConfig.appVersion}',
-            ),
-            LigneMaquette(
-              icone: 'languages',
-              titre: 'Langue et données',
               separateur: false,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const LangueDonneesScreen(),
-                  ),
-                );
-              },
             ),
           ],
         ),

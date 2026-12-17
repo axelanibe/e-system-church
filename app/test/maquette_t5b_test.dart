@@ -140,7 +140,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Rôles et responsables'), findsWidgets);
         expect(find.text('Application'), findsOneWidget);
-        expect(find.text('Langue et données'), findsOneWidget);
+        // Langue, entrée unique dans Sécurité, doublon retiré ici.
+        expect(find.text('Langue et données'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

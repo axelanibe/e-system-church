@@ -9,7 +9,7 @@ import '../config/app_theme.dart';
 import '../services/journal_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
-import '../widgets/bouton_smart_fidele.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/en_tete_esc.dart';
@@ -48,7 +48,7 @@ class _JournalScreenState extends State<JournalScreen> {
     ('toutes', 'Toutes'),
     ('note', 'Notes'),
     ('reve', 'Rêves'),
-    ('message_prepare', 'Messages préparés'),
+    ('message_prepare', 'Messages'),
     ('predication', 'Prédications'),
   ];
 
@@ -103,13 +103,15 @@ class _JournalScreenState extends State<JournalScreen> {
     if (userId == null) return;
     final change = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => _EditeurNote(
-          service: _service,
-          userId: userId,
-          note: note,
-          categorieInitiale:
-              note?.categorie ?? (_categorie == 'toutes' ? 'note' : _categorie),
-        ),
+        builder:
+            (_) => _EditeurNote(
+              service: _service,
+              userId: userId,
+              note: note,
+              categorieInitiale:
+                  note?.categorie ??
+                  (_categorie == 'toutes' ? 'note' : _categorie),
+            ),
       ),
     );
     if (change == true && mounted) _refresh();
@@ -136,10 +138,38 @@ class _JournalScreenState extends State<JournalScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              BoutonSmartFidele(
-                icone: 'plus',
-                label: 'Nouvelle entrée',
-                onPressed: () => _ouvrirEditeur(),
+              SizedBox(
+                height: 44,
+                child: FilledButton(
+                  onPressed: () => _ouvrirEditeur(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteEsc.bleu,
+                    foregroundColor: PaletteEsc.blanc,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconeLucide(
+                        nom: 'plus',
+                        taille: 18,
+                        couleur: PaletteEsc.blanc,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Nouvelle entrée',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.blanc,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               if (toutes.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -157,6 +187,7 @@ class _JournalScreenState extends State<JournalScreen> {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
+                            visualDensity: VisualDensity.compact,
                             label: Text(libelle),
                             selected: _categorie == valeur,
                             selectedColor: PaletteEsc.bleu,
@@ -164,15 +195,17 @@ class _JournalScreenState extends State<JournalScreen> {
                             side: BorderSide.none,
                             showCheckmark: false,
                             labelStyle: TextStyle(
-                              fontWeight: _categorie == valeur
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: _categorie == valeur
-                                  ? PaletteEsc.blanc
-                                  : PaletteEsc.texte,
+                              fontWeight:
+                                  _categorie == valeur
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                              color:
+                                  _categorie == valeur
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texte,
                             ),
-                            onSelected: (_) =>
-                                setState(() => _categorie = valeur),
+                            onSelected:
+                                (_) => setState(() => _categorie = valeur),
                           ),
                         ),
                     ],
@@ -181,14 +214,40 @@ class _JournalScreenState extends State<JournalScreen> {
               ],
               const SizedBox(height: 8),
               if (notes.isEmpty)
-                const EtatVideEsc(message: 'Aucune entrée.')
+                Container(
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.surface,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  child: const Row(
+                    children: [
+                      IconeLucide(
+                        nom: 'note',
+                        taille: 20,
+                        couleur: PaletteEsc.texteSecondaire,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Aucune entrée.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
               else
                 for (var i = 0; i < notes.length; i++)
                   LignePlateEsc(
                     icone: 'pencil',
-                    titre: notes[i].titre.isEmpty
-                        ? 'Sans titre'
-                        : notes[i].titre,
+                    titre:
+                        notes[i].titre.isEmpty ? 'Sans titre' : notes[i].titre,
                     sousTitre:
                         '${libelleCategorie(notes[i].categorie)} · '
                         '${formatDate(notes[i].updatedAt)}'
@@ -294,13 +353,17 @@ class MenuSauvegardeNotes extends StatelessWidget {
             _restaurer(context);
           }
         },
-        itemBuilder: (context) => const [
-          PopupMenuItem(
-            value: 'sauvegarder',
-            child: Text('Sauvegarder mes notes'),
-          ),
-          PopupMenuItem(value: 'restaurer', child: Text('Restaurer mes notes')),
-        ],
+        itemBuilder:
+            (context) => const [
+              PopupMenuItem(
+                value: 'sauvegarder',
+                child: Text('Sauvegarder mes notes'),
+              ),
+              PopupMenuItem(
+                value: 'restaurer',
+                child: Text('Restaurer mes notes'),
+              ),
+            ],
       ),
     );
   }
@@ -432,12 +495,14 @@ class _EditeurNoteState extends State<_EditeurNote> {
                       side: BorderSide.none,
                       showCheckmark: false,
                       labelStyle: TextStyle(
-                        fontWeight: _categorie == valeur
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: _categorie == valeur
-                            ? PaletteEsc.blanc
-                            : PaletteEsc.texte,
+                        fontWeight:
+                            _categorie == valeur
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                        color:
+                            _categorie == valeur
+                                ? PaletteEsc.blanc
+                                : PaletteEsc.texte,
                       ),
                       onSelected: (_) => setState(() => _categorie = valeur),
                     ),
@@ -445,30 +510,102 @@ class _EditeurNoteState extends State<_EditeurNote> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          ChampEsc(controller: _titreController, libelle: 'Titre'),
-          const SizedBox(height: 16),
-          const Text(
-            'Texte',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: PaletteEsc.texte,
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              border: Border.all(color: PaletteEsc.ligne),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: TextField(
+              controller: _titreController,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: PaletteEsc.texte,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Titre',
+                hintStyle: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(vertical: 13),
+                isDense: true,
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: _texteController,
-            style: const TextStyle(fontSize: 16),
-            maxLines: 10,
-            decoration: const InputDecoration(hintText: 'Écrivez ici'),
+          Container(
+            decoration: BoxDecoration(
+              color: PaletteEsc.blanc,
+              border: Border.all(color: PaletteEsc.ligne),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+            child: TextField(
+              controller: _texteController,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                height: 1.35,
+                color: PaletteEsc.texte,
+              ),
+              minLines: 4,
+              maxLines: 12,
+              decoration: const InputDecoration(
+                hintText: 'Écrire ici',
+                hintStyle: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                isDense: true,
+              ),
+            ),
           ),
         ],
       ),
-      bottomNavigationBar: BoutonPrincipalBas(
-        label: _enregistrement ? 'Enregistrement…' : 'Enregistrer',
-        onPressed: _enregistrement ? null : _enregistrer,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: SizedBox(
+            height: 46,
+            child: FilledButton(
+              onPressed: _enregistrement ? null : _enregistrer,
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteEsc.bleu,
+                foregroundColor: PaletteEsc.blanc,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                _enregistrement ? 'Enregistrement…' : 'Enregistrer',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.blanc,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

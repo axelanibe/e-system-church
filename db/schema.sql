@@ -1427,7 +1427,7 @@ CREATE TABLE IF NOT EXISTS evenements_paiement (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     church_id           UUID REFERENCES churches (id) ON DELETE CASCADE,
     fournisseur         TEXT NOT NULL
-                        CHECK (fournisseur IN ('wave', 'orange_money', 'mtn_momo')),
+                        CHECK (fournisseur IN ('wave', 'orange_money', 'mtn_momo', 'paypal')),
     evenement_id        TEXT NOT NULL,
     contribution_id     UUID REFERENCES contributions (id) ON DELETE SET NULL,
     statut              TEXT NOT NULL DEFAULT 'recu'

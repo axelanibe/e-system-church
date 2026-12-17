@@ -10,9 +10,10 @@ import '../services/t12_strings.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 
-/// Langue et données smart, même écran mère tutelle fidèle.
+/// Langue et données smart, même écran mère tutelle fidèle Plateforme.
 /// Sections compactes Langue Affichage Données Notifications.
-/// Taille segment, Normale défaut, aperçu direct.
+/// Notifications, consentements serveur du membre seulement.
+/// Aucun état inventé pour mère tutelle Plateforme.
 class LangueDonneesScreen extends StatelessWidget {
   const LangueDonneesScreen({super.key});
 
@@ -42,31 +43,52 @@ class LangueDonneesScreen extends StatelessWidget {
       backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(title: Text(t.langueEtDonnees)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+        // Bas dégagé pour la pilule du menu, contenu jamais caché.
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 104),
         children: [
-          const TitreSectionMaquette(titre: 'Langue'),
+          TitreSectionMaquette(titre: t.sectionLangue, haut: 4),
           ListeMaquette(
             enfants: [
               choixLangue('fr', t.francais, false),
               choixLangue('en', t.anglais, true),
             ],
           ),
-          const TitreSectionMaquette(titre: 'Affichage'),
+          TitreSectionMaquette(titre: t.sectionAffichage, haut: 8),
           ListeMaquette(
             enfants: [
               Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      t.tailleTexte,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texte,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            color: PaletteEsc.surface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: IconeLucide(
+                              nom: 'type',
+                              taille: 22,
+                              couleur: PaletteEsc.bleu,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          t.tailleTexte,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     SegmentsMaquette(
@@ -80,25 +102,37 @@ class LangueDonneesScreen extends StatelessWidget {
                               .read<PreferencesLocales>()
                               .definirTailleTexte(TailleTexte.values[i]),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Aperçu, ${t.nomTailleTexte(prefs.tailleTexte)}',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16 * prefs.tailleTexte.facteur,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texte,
-                      ),
+                    const SizedBox(height: 12),
+                    // Aperçu direct, nom de la taille non répété.
+                    Row(
+                      children: [
+                        const IconeLucide(
+                          nom: 'eye',
+                          taille: 18,
+                          couleur: PaletteEsc.texteSecondaire,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          t.apercuTexte,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16 * prefs.tailleTexte.facteur,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const TitreSectionMaquette(titre: 'Données'),
+          TitreSectionMaquette(titre: t.sectionDonnees, haut: 8),
           ListeMaquette(
             enfants: [
               _LigneInterrupteur(
+                icone: 'wifi-off',
                 titre: t.modeEconomique,
                 valeur: prefs.modeEconomique,
                 separateur: false,
@@ -110,7 +144,7 @@ class LangueDonneesScreen extends StatelessWidget {
             ],
           ),
           if (estMembre) ...[
-            const TitreSectionMaquette(titre: 'Notifications'),
+            TitreSectionMaquette(titre: t.sectionNotifications, haut: 8),
             _ConsentementsMembre(),
           ],
         ],
@@ -120,11 +154,13 @@ class LangueDonneesScreen extends StatelessWidget {
 }
 
 class _LigneInterrupteur extends StatelessWidget {
+  final String? icone;
   final String titre;
   final bool valeur;
   final bool separateur;
   final ValueChanged<bool> onChanged;
   const _LigneInterrupteur({
+    this.icone,
     required this.titre,
     required this.valeur,
     required this.onChanged,
@@ -134,6 +170,7 @@ class _LigneInterrupteur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LigneMaquette(
+      icone: icone,
       titre: titre,
       separateur: separateur,
       fin: Switch(
@@ -204,6 +241,7 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
         return ListeMaquette(
           enfants: [
             _LigneInterrupteur(
+              icone: 'message-circle',
               titre: t.consentementWhatsapp,
               valeur: c.whatsapp,
               onChanged: (v) async {
@@ -213,6 +251,7 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
               },
             ),
             _LigneInterrupteur(
+              icone: 'phone',
               titre: t.consentementSms,
               valeur: c.smsRepli,
               onChanged: (v) async {
@@ -221,11 +260,11 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
                 _snack(t.consentementsEnregistres);
               },
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
               child: Text(
-                'Ne pas rappeler',
-                style: TextStyle(
+                t.masquer,
+                style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
@@ -234,35 +273,28 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
               ),
             ),
             for (var i = 0; i < types.length; i++)
-              LigneMaquette(
+              _LigneInterrupteur(
+                icone: switch (types[i]) {
+                  'mariage' => 'heart',
+                  'conversion' => 'sparkles',
+                  'bapteme' => 'droplets',
+                  _ => 'cake',
+                },
                 titre: switch (types[i]) {
                   'mariage' => t.mariage,
                   'conversion' => t.conversion,
                   'bapteme' => t.bapteme,
                   _ => t.anniversaire,
                 },
+                // Switch actif, événement masqué, pas de rappel.
+                valeur: c.masques.contains(types[i]),
                 separateur: i < types.length - 1,
-                fin: Checkbox(
-                  value: c.masques.contains(types[i]),
-                  activeColor: PaletteEsc.bleu,
-                  onChanged: (v) async {
-                    setState(() {
-                      if (v == true) {
-                        c.masques.add(types[i]);
-                      } else {
-                        c.masques.remove(types[i]);
-                      }
-                    });
-                    await _sauver(c);
-                    _snack(t.masquesEnregistres);
-                  },
-                ),
-                onTap: () async {
+                onChanged: (v) async {
                   setState(() {
-                    if (c.masques.contains(types[i])) {
-                      c.masques.remove(types[i]);
-                    } else {
+                    if (v) {
                       c.masques.add(types[i]);
+                    } else {
+                      c.masques.remove(types[i]);
                     }
                   });
                   await _sauver(c);
