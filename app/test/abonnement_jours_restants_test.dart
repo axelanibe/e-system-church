@@ -108,7 +108,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('grâce, expiration passée de 5 jours : 25 restants', (
+    testWidgets('grâce, expiration passée de 2 jours : 3 restants', (
       tester,
     ) async {
       final jour = DateTime.now();
@@ -116,7 +116,7 @@ void main() {
         jour.year,
         jour.month,
         jour.day,
-      ).subtract(const Duration(days: 5));
+      ).subtract(const Duration(days: 2));
       await pomper(
         tester,
         Abonnement(
@@ -129,7 +129,7 @@ void main() {
           lectureSeule: false,
         ),
       );
-      expect(find.text('25'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
       expect(find.text('jours'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -148,7 +148,7 @@ void main() {
       );
       expect(find.textContaining('jours restants'), findsNothing);
       expect(find.text('Échéance, À compléter'), findsOneWidget);
-      expect(find.text('Plan annuel'), findsOneWidget);
+      expect(find.text('Base'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

@@ -2270,7 +2270,7 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> annulerAbonnement({String? motif}) async => {
     'statut': 'annule',
     'acces_jusqu_au': '2027-01-01',
-    'grace_jours': 30,
+    'grace_jours': 5,
     'lecture_seule_apres_grace': true,
     'donnees_gardees': true,
   };
