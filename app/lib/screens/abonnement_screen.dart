@@ -2241,8 +2241,8 @@ class _VueAnnexe extends StatelessWidget {
               ? 'Annexes incluses'
               : 'Couverte par $egliseMereNom',
         ),
-        _avantages(),
         const _PacksEspaceSection(),
+        _avantages(),
         if (!surIosNatif) ...[
           const SizedBox(height: 14),
           FilledButton(
