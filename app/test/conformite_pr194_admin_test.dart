@@ -296,6 +296,11 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Registres SYCEBNL'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Registres SYCEBNL'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
