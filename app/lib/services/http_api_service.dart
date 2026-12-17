@@ -1099,6 +1099,8 @@ class HttpApiService implements ApiService {
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
     String? codePromo,
+    bool enregistrerCarte = false,
+    String? carteId,
   }) async => Map<String, dynamic>.from(
     await _call(
       'POST',
@@ -1106,6 +1108,8 @@ class HttpApiService implements ApiService {
       body: {
         'duree_annees': dureeAnnees,
         if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
+        'enregistrer_carte': enregistrerCarte,
+        if (carteId != null && carteId.isNotEmpty) 'carte_id': carteId,
       },
     ),
   );
@@ -1128,23 +1132,38 @@ class HttpApiService implements ApiService {
       );
 
   @override
-  Future<Map<String, dynamic>> offrirAbonnementMere({
+  Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
     double? montantDevise,
     double? tauxChange,
     String? tauxDate,
     String? tauxSource,
+    bool enregistrerCarte = false,
+    String? carteId,
   }) async => Map<String, dynamic>.from(
     await _call(
       'POST',
-      '/moi/abonnement/offrir-mere',
+      '/moi/abonnement/offrir-mere/paypal/commande',
       body: {
         'duree_annees': dureeAnnees,
         if (montantDevise != null) 'montant_devise': montantDevise,
         if (tauxChange != null) 'taux_change': tauxChange,
         if (tauxDate != null) 'taux_date': tauxDate,
         if (tauxSource != null) 'taux_source': tauxSource,
+        'enregistrer_carte': enregistrerCarte,
+        if (carteId != null && carteId.isNotEmpty) 'carte_id': carteId,
       },
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> capturerCommandePaypalOffrir(
+    String orderId,
+  ) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/moi/abonnement/offrir-mere/paypal/capture',
+      body: {'order_id': orderId},
     ),
   );
 
@@ -1272,16 +1291,21 @@ class HttpApiService implements ApiService {
       Map<String, dynamic>.from(await _call('GET', '/moi/cartes-paiement'));
 
   @override
-  Future<Map<String, dynamic>> ajouterCartePaiement() async =>
+  Future<Map<String, dynamic>> creerSetupTokenCartePaypal() async =>
       Map<String, dynamic>.from(
-        await _call('POST', '/moi/cartes-paiement/ajouter'),
+        await _call('POST', '/moi/cartes-paiement/paypal/setup-token'),
       );
 
   @override
-  Future<Map<String, dynamic>> synchroniserCartesPaiement() async =>
-      Map<String, dynamic>.from(
-        await _call('POST', '/moi/cartes-paiement/synchroniser'),
-      );
+  Future<Map<String, dynamic>> enregistrerCartePaypal(
+    String setupToken,
+  ) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/moi/cartes-paiement/paypal/enregistrer',
+      body: {'setup_token': setupToken},
+    ),
+  );
 
   @override
   Future<void> supprimerCartePaiement(String id) async {
@@ -5780,6 +5804,28 @@ class HttpApiService implements ApiService {
       },
     ),
   );
+
+  @override
+  Future<Church> changerPaysFacturation({
+    required String churchId,
+    required String paysFacturationIso,
+    required DateTime dateEffet,
+  }) async {
+    final jour = '${dateEffet.year.toString().padLeft(4, '0')}-'
+        '${dateEffet.month.toString().padLeft(2, '0')}-'
+        '${dateEffet.day.toString().padLeft(2, '0')}';
+    final data = await _call(
+      'PATCH',
+      '/identite/pays-facturation',
+      body: {
+        'pays_facturation_iso': paysFacturationIso,
+        'date_effet': jour,
+        'confirmation': true,
+      },
+    );
+    // Réponse identité serveur, eglise_id devient id.
+    return Church.fromJson({...data, 'id': data['eglise_id'] ?? churchId});
+  }
 
   @override
   Future<String> uploadLogo({

@@ -326,15 +326,36 @@ abstract class ApiService {
 
   /// Commande PayPal abonnement, Android et site seulement.
   /// Durée et code promo seulement, aucun montant client.
-  /// Réponse serveur, total CAD figé et lien d'approbation.
+  /// Total figé serveur avant paiement. Carte enregistrée par
+  /// carteId, ou nouvelle carte hébergée avec enregistrement
+  /// vault si enregistrerCarte. Réponse, order_id serveur.
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
     String? codePromo,
+    bool enregistrerCarte = false,
+    String? carteId,
   });
 
   /// Capture serveur après approbation PayPal.
   /// Activation seulement après vérification serveur.
   Future<Map<String, dynamic>> capturerCommandePaypalAbonnement(String orderId);
+
+  /// Commande PayPal Offrir, fidèle annexe vers église mère.
+  /// Même feuille, carte enregistrée ou Autre carte.
+  /// Réponse, order_id serveur, total figé serveur.
+  Future<Map<String, dynamic>> creerCommandePaypalOffrir({
+    required int dureeAnnees,
+    double? montantDevise,
+    double? tauxChange,
+    String? tauxDate,
+    String? tauxSource,
+    bool enregistrerCarte = false,
+    String? carteId,
+  });
+
+  /// Capture Offrir serveur. Reçu donateur et activation
+  /// seulement après vérification serveur.
+  Future<Map<String, dynamic>> capturerCommandePaypalOffrir(String orderId);
   Future<Map<String, dynamic>> getOffrirAbonnementMere();
   Future<Map<String, dynamic>> annulerAbonnement({String? motif});
   Future<Map<String, dynamic>> supportAbonnement({
@@ -365,17 +386,20 @@ abstract class ApiService {
   /// Recherche smart église puis temple, nom ou code.
   Future<List<Map<String, dynamic>>> rechercherEglises(String q);
   String urlAudioPublic(String code, String enseignementId);
+
+  /// Cartes PayPal enregistrées et configuration champs
+  /// hébergés. Réponse, client_id, environnement,
+  /// user_id_token, items marque derniers_quatre expiration.
+  /// Aucun secret, aucun numéro complet.
   Future<Map<String, dynamic>> getCartesPaiement();
-  Future<Map<String, dynamic>> ajouterCartePaiement();
-  Future<Map<String, dynamic>> synchroniserCartesPaiement();
+
+  /// Setup token vault PayPal, ajout carte sans achat.
+  /// Réponse, setup_token pour createVaultSetupToken.
+  Future<Map<String, dynamic>> creerSetupTokenCartePaypal();
+
+  /// Échange setup token approuvé contre carte vault serveur.
+  Future<Map<String, dynamic>> enregistrerCartePaypal(String setupToken);
   Future<void> supprimerCartePaiement(String id);
-  Future<Map<String, dynamic>> offrirAbonnementMere({
-    required int dureeAnnees,
-    double? montantDevise,
-    double? tauxChange,
-    String? tauxDate,
-    String? tauxSource,
-  });
   Future<List<Map<String, dynamic>>> getCodesPromoPlateforme();
   Future<List<Map<String, dynamic>>> getFacturesPlateforme();
   Future<Map<String, dynamic>> creerCodePromoPlateforme({
@@ -2115,6 +2139,18 @@ abstract class ApiService {
     String? country,
     bool? prefereTempleReduit,
     String? modeleFinancier,
+  });
+
+  /// Change le pays de facturation de l'église, distinct du pays du
+  /// temple. [dateEffet] est la date d'effet confirmée par l'admin
+  /// avant l'appel. Renvoie l'église à jour, champs
+  /// `pays_facturation_iso` et `pays_facturation_date_effet` compris.
+  /// Une annexe (église avec mère) ne peut pas le changer, lecture
+  /// seule côté application, refus serveur attendu en défense.
+  Future<Church> changerPaysFacturation({
+    required String churchId,
+    required String paysFacturationIso,
+    required DateTime dateEffet,
   });
 
   /// Téléverse le logo (base64) ; renvoie l'URL du logo (`logo_url`).
