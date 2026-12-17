@@ -510,7 +510,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Côte d’Ivoire, SYCEBNL'), findsOneWidget);
     expect(find.text('Verrouillé'), findsOneWidget);
-    expect(find.text('🇨🇮'), findsOneWidget);
+    expect(find.bySemanticsLabel('Drapeau CI'), findsOneWidget);
     expect(find.textContaining('EXEMPLE'), findsNothing);
     expect(find.text('Bilan'), findsWidgets);
     expect(find.textContaining('415 000'), findsWidgets);

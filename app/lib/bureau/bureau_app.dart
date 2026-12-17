@@ -1,4 +1,3 @@
-import '../widgets/ecran_chargement_logo.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,7 +15,6 @@ import '../utils/format.dart';
 import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
-import '../utils/villes_pays.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
@@ -67,8 +65,93 @@ class BureauApp extends StatelessWidget {
           useMaterial3: true,
           fontFamily: 'Inter',
           scaffoldBackgroundColor: BureauCouleurs.fond,
-          colorScheme: ColorScheme.fromSeed(seedColor: BureauCouleurs.bleu),
+          // Palette maquette explicite, bleu nuit blanc bleu action or.
+          // Aucun violet, le schéma par graine en générait en pastilles.
+          colorScheme: const ColorScheme.light(
+            primary: BureauCouleurs.bleu,
+            onPrimary: Colors.white,
+            primaryContainer: BureauCouleurs.bleuDoux,
+            onPrimaryContainer: BureauCouleurs.bleuFonce,
+            secondary: BureauCouleurs.bleuFonce,
+            onSecondary: Colors.white,
+            secondaryContainer: BureauCouleurs.bleuDoux,
+            onSecondaryContainer: BureauCouleurs.bleuFonce,
+            tertiary: BureauCouleurs.orange,
+            onTertiary: Colors.white,
+            tertiaryContainer: BureauCouleurs.ambreFond,
+            onTertiaryContainer: BureauCouleurs.texte,
+            surface: Colors.white,
+            onSurface: BureauCouleurs.texte,
+            onSurfaceVariant: BureauCouleurs.attenue,
+            outline: BureauCouleurs.bordure,
+            outlineVariant: BureauCouleurs.bordure,
+            error: BureauCouleurs.rouge,
+            onError: Colors.white,
+          ),
           focusColor: BureauCouleurs.bleuDoux,
+          chipTheme: const ChipThemeData(
+            backgroundColor: Colors.white,
+            selectedColor: BureauCouleurs.bleuDoux,
+            checkmarkColor: BureauCouleurs.bleuFonce,
+            side: BorderSide(color: BureauCouleurs.bordure),
+            labelStyle: TextStyle(color: BureauCouleurs.texte),
+            secondaryLabelStyle: TextStyle(
+              color: BureauCouleurs.bleuFonce,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BureauCouleurs.bleuFonce,
+              side: const BorderSide(color: BureauCouleurs.bordure),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              foregroundColor: BureauCouleurs.bleuFonce,
+            ),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: BureauCouleurs.bleu,
+              foregroundColor: Colors.white,
+            ),
+          ),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(
+            color: BureauCouleurs.bleu,
+          ),
+          switchTheme: SwitchThemeData(
+            thumbColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? Colors.white
+                      : BureauCouleurs.attenue,
+            ),
+            trackColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? BureauCouleurs.bleu
+                      : BureauCouleurs.bordure,
+            ),
+          ),
+          checkboxTheme: CheckboxThemeData(
+            fillColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? BureauCouleurs.bleu
+                      : Colors.white,
+            ),
+            checkColor: const WidgetStatePropertyAll(Colors.white),
+            side: const BorderSide(color: BureauCouleurs.bordure),
+          ),
+          radioTheme: RadioThemeData(
+            fillColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? BureauCouleurs.bleu
+                      : BureauCouleurs.attenue,
+            ),
+          ),
         ),
         home: BureauRacine(source: source ?? BureauSourceApi()),
       ),
@@ -83,7 +166,6 @@ class BureauRacine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
-    if (etat.deconnexionEnCours) return const EcranChargementLogo();
     if (!etat.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

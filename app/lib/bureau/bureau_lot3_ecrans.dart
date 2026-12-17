@@ -266,6 +266,14 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         labelPadding: const EdgeInsets.symmetric(horizontal: 2),
         padding: EdgeInsets.zero,
         selected: choisi,
+        backgroundColor: Colors.white,
+        selectedColor: BureauCouleurs.bleuDoux,
+        checkmarkColor: BureauCouleurs.bleuFonce,
+        side: const BorderSide(color: BureauCouleurs.bordure),
+        labelStyle: TextStyle(
+          color: choisi ? BureauCouleurs.bleuFonce : BureauCouleurs.texte,
+          fontWeight: choisi ? FontWeight.w700 : FontWeight.w500,
+        ),
         visualDensity: VisualDensity.compact,
         onSelected: (_) => onTap(),
       ),
@@ -312,6 +320,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                 icon: const Icon(Icons.table_view_rounded, size: 16),
                 label: const Text('CSV'),
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: BureauCouleurs.bleuFonce,
+                  side: const BorderSide(color: BureauCouleurs.bordure),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -322,6 +332,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                 icon: const Icon(Icons.print_rounded, size: 16),
                 label: const Text('PDF'),
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: BureauCouleurs.bleuFonce,
+                  side: const BorderSide(color: BureauCouleurs.bordure),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -679,6 +691,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
             'Résumé',
             enfant: _tableauDense(
               colonnes: const [('Indicateur', 5), ('Valeur', 4)],
+              colonnesDroite: const {1},
               lignes: [
                 ['Recettes', _montant(etat, totaux.recettes)],
                 ['Dépenses', _montant(etat, totaux.depenses)],
@@ -691,6 +704,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                 ],
                 ['Cotisations reste', _montant(etat, resteCotisations)],
                 ['Objectifs collecté', _montant(etat, collecte)],
+                ['Écritures', '${_fin.ecritures.length}'],
+                ['À valider', '${attente.length}'],
+                ['Objectifs nombre', '${_fin.objectifs.length}'],
               ],
             ),
           ),
@@ -943,21 +959,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                           child: Row(
                             children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: const BoxDecoration(
-                                  color: BureauCouleurs.fondDoux,
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  drapeauPays(iso).isEmpty
-                                      ? '🏳'
-                                      : drapeauPays(iso),
-                                  style: const TextStyle(fontSize: 22),
-                                ),
-                              ),
+                              _drapeauReel(iso),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -1022,61 +1024,64 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                         const Divider(height: 1, color: BureauCouleurs.bordure),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-                          child: Row(
+                          child: Column(
                             children: [
-                              for (final a in annees)
-                                _chipChoix(
-                                  '$a',
-                                  _anneeRapportSel == a,
-                                  () => _choisirAnneeRapport(etat, a),
-                                ),
-                              const Expanded(child: SizedBox()),
-                              _boutonExport(
-                                'PDF SYCEBNL',
-                                Icons.picture_as_pdf_rounded,
-                                resume == null
-                                    ? null
-                                    : () => _exporterSycebnlPdf(etat),
+                              Row(
+                                children: [
+                                  for (final a in annees)
+                                    _chipChoix(
+                                      '$a',
+                                      _anneeRapportSel == a,
+                                      () => _choisirAnneeRapport(etat, a),
+                                    ),
+                                  const Expanded(child: SizedBox()),
+                                  _boutonExport(
+                                    'PDF SYCEBNL',
+                                    Icons.picture_as_pdf_rounded,
+                                    resume == null
+                                        ? null
+                                        : () => _exporterSycebnlPdf(etat),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _boutonExport(
+                                    'Excel',
+                                    Icons.table_view_rounded,
+                                    resume == null
+                                        ? null
+                                        : () => _exporterExcel(etat, resume),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _boutonExport(
+                                    'CSV',
+                                    Icons.download_rounded,
+                                    () => _exporterCsvRapport(etat),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              _boutonExport(
-                                'Excel',
-                                Icons.table_view_rounded,
-                                resume == null
-                                    ? null
-                                    : () => _exporterExcel(etat, resume),
-                              ),
-                              const SizedBox(width: 8),
-                              _boutonExport(
-                                'CSV',
-                                Icons.download_rounded,
-                                () => _exporterCsvRapport(etat),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 9),
-                          child: Row(
-                            children: [
-                              _boutonExport(
-                                'PDF détail',
-                                Icons.list_alt_rounded,
-                                () => _exporterFinancesPdf(etat, true),
-                              ),
-                              const SizedBox(width: 8),
-                              _boutonExport(
-                                'PDF résumé',
-                                Icons.summarize_rounded,
-                                () => _exporterFinancesPdf(etat, false),
-                              ),
-                              const SizedBox(width: 8),
-                              _boutonExport(
-                                'Imprimer états',
-                                Icons.print_rounded,
-                                resume == null
-                                    ? null
-                                    : () => _imprimerEtats(etat, resume),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  _boutonExport(
+                                    'PDF détail',
+                                    Icons.list_alt_rounded,
+                                    () => _exporterFinancesPdf(etat, true),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _boutonExport(
+                                    'PDF résumé',
+                                    Icons.summarize_rounded,
+                                    () => _exporterFinancesPdf(etat, false),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _boutonExport(
+                                    'Imprimer états',
+                                    Icons.print_rounded,
+                                    resume == null
+                                        ? null
+                                        : () => _imprimerEtats(etat, resume),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -1101,10 +1106,11 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                   )
                                   : _tableauDense(
                                     colonnes: const [
-                                      ('État', 3),
-                                      ('Poste', 6),
-                                      ('Montant', 4),
+                                      ('État', 2),
+                                      ('Poste', 5),
+                                      ('Montant', 3),
                                     ],
+                                    colonnesDroite: const {2},
                                     lignes: [
                                       for (final l in _lignesSycebnl(resume))
                                         [l.$1, l.$2, _montant(etat, l.$3)],
@@ -1126,11 +1132,92 @@ extension _Lot3Ecrans on _BureauCoquilleState {
   }
 
   Widget _boutonExport(String libelle, IconData icone, VoidCallback? onTap) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icone, size: 16),
-      label: Text(libelle),
-      style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+    return SizedBox(
+      width: 140,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icone, size: 16),
+        label: Text(libelle, maxLines: 1),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: BureauCouleurs.bleuFonce,
+          side: const BorderSide(color: BureauCouleurs.bordure),
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+        ),
+      ),
+    );
+  }
+
+  /// Drapeau réel du pays d'inscription, dessiné en bandes nettes.
+  /// L'emoji régional se rend en barres cassées sans police emoji.
+  Widget _drapeauReel(String iso) {
+    const bandes = <String, (bool, List<Color>)>{
+      'CI': (true, [Color(0xFFF77F00), Colors.white, Color(0xFF009E60)]),
+      'SN': (true, [Color(0xFF00853F), Color(0xFFFDEF42), Color(0xFFE31B23)]),
+      'ML': (true, [Color(0xFF14B53A), Color(0xFFFCD116), Color(0xFFCE1126)]),
+      'BF': (false, [Color(0xFFEF2B2D), Color(0xFF009E49)]),
+      'NE': (false, [Color(0xFFE05206), Colors.white, Color(0xFF0DB02B)]),
+      'TG': (
+        false,
+        [
+          Color(0xFF006A4E),
+          Color(0xFFFFCE00),
+          Color(0xFF006A4E),
+          Color(0xFFFFCE00),
+          Color(0xFF006A4E),
+        ],
+      ),
+      'BJ': (true, [Color(0xFF008751), Color(0xFFFCD116), Color(0xFFE8112D)]),
+      'GW': (false, [Color(0xFFCE1126), Color(0xFFFCD116), Color(0xFF009E49)]),
+      'CM': (true, [Color(0xFF007A5E), Color(0xFFCE1126), Color(0xFFFCD116)]),
+      'CG': (true, [Color(0xFF009543), Color(0xFFFBDE4A), Color(0xFFDC241F)]),
+      'GA': (false, [Color(0xFF009E60), Color(0xFFFCD116), Color(0xFF3A75C4)]),
+      'TD': (true, [Color(0xFF002654), Color(0xFFFECB00), Color(0xFFC60C30)]),
+      'CF': (
+        false,
+        [Color(0xFF003082), Colors.white, Color(0xFF289728), Color(0xFFFFCE00)],
+      ),
+      'FR': (true, [Color(0xFF0055A4), Colors.white, Color(0xFFEF4135)]),
+      'CA': (true, [Color(0xFFFF0000), Colors.white, Color(0xFFFF0000)]),
+      'GH': (false, [Color(0xFFCE1126), Color(0xFFFCD116), Color(0xFF006B3F)]),
+      'NG': (true, [Color(0xFF008751), Colors.white, Color(0xFF008751)]),
+    };
+    final def = bandes[iso];
+    return Semantics(
+      container: true,
+      label: 'Drapeau $iso',
+      child: Container(
+        width: 46,
+        height: 34,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: BureauCouleurs.fondDoux,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: BureauCouleurs.bordure),
+        ),
+        child:
+            def == null
+                ? const Icon(
+                  Icons.flag_rounded,
+                  size: 18,
+                  color: BureauCouleurs.attenue,
+                )
+                : def.$1
+                ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final c in def.$2)
+                      Expanded(child: ColoredBox(color: c)),
+                  ],
+                )
+                : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final c in def.$2)
+                      Expanded(child: ColoredBox(color: c)),
+                  ],
+                ),
+      ),
     );
   }
 
