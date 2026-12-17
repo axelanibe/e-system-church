@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=e-System Church
+Comment=Logiciel ordinateur e-System Church
+Exec=/opt/e-system-church/e_system_church_bureau
+Icon=e-system-church
+Terminal=false
+Categories=Office;Finance;
+StartupWMClass=e_system_church_bureau
