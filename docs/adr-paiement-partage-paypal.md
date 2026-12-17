@@ -51,6 +51,7 @@ Mêmes routes dans chaque application, montées sur son propre serveur.
 | `POST /moi/abonnement/paypal/capture` | session, rôle payeur de l'application | Capture côté serveur après approbation, vérifie montant et devise contre le total figé, active une seule fois. Corps, identifiant de commande seulement. |
 | `POST /webhooks/paypal` | public, signature vérifiée par l'API PayPal | `CHECKOUT.ORDER.APPROVED` déclenche la capture serveur. `PAYMENT.CAPTURE.COMPLETED` confirme. Idempotent par identifiant d'événement. |
 | `GET /plateforme/paypal/configuration` | super admin de l'application | Présence des variables par nom, booléens seulement, aucune valeur. |
+| `POST /plateforme/paypal/test-oauth` | super admin de l'application | Diagnostic OAuth forcé hors cache. Environnement et succès seulement, aucun jeton, aucune valeur, aucune commande, aucun paiement. |
 
 Produit, devise et total par application. e-System, abonnement église mère, prix de base FCFA des réglages Plateforme, conversion CAD au taux du jour, total CAD figé sur la facture. CP déclarera ses propres produits, par exemple carte physique et camp, avec ses propres prix et sa propre devise de règlement, dans son propre lot. Aucun produit CP n'est codé ici.
 
