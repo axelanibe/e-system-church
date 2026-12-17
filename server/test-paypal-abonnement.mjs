@@ -39,6 +39,8 @@ function verifier(nom, condition, detail = "") {
 
 // -- Faux PayPal et fausse source de taux -----------------------------------
 let tauxDisponible = true;
+let oauthRefuse = false;
+let compteurOauth = 0;
 let captureMontant = "456.60";
 let compteurCommande = 0;
 const appelsPaypal = [];
@@ -66,6 +68,8 @@ async function fauxFetch(url, init = {}) {
   }
   appelsPaypal.push({ url: u, corps, headers: init.headers ?? {} });
   if (u.endsWith("/v1/oauth2/token")) {
+    compteurOauth += 1;
+    if (oauthRefuse) return reponse(401, { error: "invalid_client" });
     return reponse(200, { access_token: "jeton-test", expires_in: 3600 });
   }
   if (u.endsWith("/v2/checkout/orders")) {
@@ -449,6 +453,72 @@ verifier(
   JSON.parse(config.body).variables.PAYPAL_CLIENT_ID === true &&
     JSON.parse(config.body).configure === true,
 );
+
+// -- Diagnostic OAuth super admin, aucun jeton ni paiement -------------------
+const oauthAvant = compteurOauth;
+const commandesAvant = compteurCommande;
+const testOauth = await app.inject({
+  method: "POST",
+  url: "/plateforme/paypal/test-oauth",
+  headers: { authorization: `Bearer ${jeton("user-super")}` },
+});
+verifier("test OAuth 200", testOauth.statusCode === 200, testOauth.body);
+verifier(
+  "test OAuth environnement succès",
+  JSON.parse(testOauth.body).environnement === "sandbox" &&
+    JSON.parse(testOauth.body).oauth_ok === true &&
+    JSON.parse(testOauth.body).webhook_configure === true,
+);
+verifier(
+  "aucun jeton secret client rendu",
+  !testOauth.body.includes("jeton-test") &&
+    !testOauth.body.includes("secret-test") &&
+    !testOauth.body.includes("client-test"),
+);
+verifier("OAuth forcé hors cache", compteurOauth === oauthAvant + 1);
+verifier("aucune commande diagnostic", compteurCommande === commandesAvant);
+
+const testOauthAdmin = await app.inject({
+  method: "POST",
+  url: "/plateforme/paypal/test-oauth",
+  headers: { authorization: `Bearer ${jeton("user-admin")}` },
+});
+verifier("test OAuth admin église refusé", testOauthAdmin.statusCode === 403);
+
+const testOauthSansSession = await app.inject({
+  method: "POST",
+  url: "/plateforme/paypal/test-oauth",
+});
+verifier("test OAuth sans session refusé", testOauthSansSession.statusCode === 401);
+
+oauthRefuse = true;
+const testOauthRefuse = await app.inject({
+  method: "POST",
+  url: "/plateforme/paypal/test-oauth",
+  headers: { authorization: `Bearer ${jeton("user-super")}` },
+});
+oauthRefuse = false;
+verifier("test OAuth refusé 502", testOauthRefuse.statusCode === 502, testOauthRefuse.body);
+verifier(
+  "test OAuth refusé état propre",
+  JSON.parse(testOauthRefuse.body).oauth_ok === false &&
+    JSON.parse(testOauthRefuse.body).environnement === "sandbox" &&
+    !testOauthRefuse.body.includes("secret-test"),
+);
+
+const appSansConfigOauth = construireApp({});
+const testOauthSansConfig = await appSansConfigOauth.inject({
+  method: "POST",
+  url: "/plateforme/paypal/test-oauth",
+  headers: { authorization: `Bearer ${jeton("user-super")}` },
+});
+verifier("test OAuth sans config 503", testOauthSansConfig.statusCode === 503);
+verifier(
+  "variables manquantes noms seulement",
+  JSON.parse(testOauthSansConfig.body).variables_manquantes.join(",") ===
+    "PAYPAL_CLIENT_ID,PAYPAL_CLIENT_SECRET",
+);
+await appSansConfigOauth.close();
 
 await app.close();
 console.log(echecs === 0 ? "TOUT PASSE" : `${echecs} ECHEC(S)`);
