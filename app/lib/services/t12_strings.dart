@@ -148,12 +148,9 @@ class T12Strings {
   String get passCopie => _t('Pass copié.', 'Pass copied.');
 
   // -- WhatsApp (US10) -------------------------------------------------------------
-  String get consentementWhatsapp => _t(
-      'Recevoir des messages WhatsApp de mon église',
-      'Receive WhatsApp messages from my church');
-  String get consentementSms => _t(
-      'Recevoir les rappels par SMS si les données sont coupées',
-      'Receive reminders by SMS if data is off');
+  String get consentementWhatsapp =>
+      _t('Messages WhatsApp', 'WhatsApp messages');
+  String get consentementSms => _t('Rappels SMS', 'SMS reminders');
   String get consentementsEnregistres => _t('Consentements enregistrés.', 'Consents saved.');
 
   // -- Alertes mère (US11) ------------------------------------------------------------
@@ -196,6 +193,11 @@ class T12Strings {
 
   // -- Langue et données (US15, US16) --------------------------------------------------------
   String get langue => _t('Langue des nouveaux écrans', 'Language of new screens');
+  String get sectionLangue => _t('Langue', 'Language');
+  String get sectionAffichage => _t('Affichage', 'Display');
+  String get sectionDonnees => _t('Données', 'Data');
+  String get sectionNotifications => _t('Notifications', 'Notifications');
+  String get apercuTexte => _t('Aperçu', 'Preview');
   String get francais => _t('Français', 'French');
   String get anglais => _t('Anglais', 'English');
   String get tailleTexte => _t('Taille du texte', 'Text size');

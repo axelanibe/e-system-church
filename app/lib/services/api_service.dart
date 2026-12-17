@@ -323,6 +323,20 @@ abstract class ApiService {
   /// église mère, ou la couverture par la mère si je suis une annexe.
   Future<Abonnement> getMonAbonnement();
   Future<List<Map<String, dynamic>>> getFacturesAbonnement();
+
+  /// Commande PayPal abonnement, Android et site seulement.
+  /// Durée et code promo seulement, aucun montant client.
+  /// Réponse serveur, total CAD figé et lien d'approbation.
+  Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
+    required int dureeAnnees,
+    String? codePromo,
+  });
+
+  /// Capture serveur après approbation PayPal.
+  /// Activation seulement après vérification serveur.
+  Future<Map<String, dynamic>> capturerCommandePaypalAbonnement(
+    String orderId,
+  );
   Future<Map<String, dynamic>> getOffrirAbonnementMere();
   Future<Map<String, dynamic>> annulerAbonnement({String? motif});
   Future<Map<String, dynamic>> supportAbonnement({

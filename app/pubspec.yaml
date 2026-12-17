@@ -62,7 +62,6 @@ flutter:
   # passe aussi par l'API, qui lit sa propre copie sous
   # server/src/data/bible/).
   assets:
-    - assets/icone-esc.png
     - assets/logo-e-system-pro-transparent.png
     - assets/logo-e-system-pro.png
     - assets/bible/lsg1910/

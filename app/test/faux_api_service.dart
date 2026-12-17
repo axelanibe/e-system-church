@@ -1996,6 +1996,29 @@ class FauxApiService implements ApiService {
   @override
   Future<List<Map<String, dynamic>>> getFacturesAbonnement() async =>
       facturesAbonnement;
+
+  /// Commande PayPal de test, aucun paiement réel.
+  Map<String, dynamic> commandePaypalTest = {
+    'facture_id': 'facture-test',
+    'numero': 'ABO-2026-TEST',
+    'montant_fcfa': 200000,
+    'devise': 'CAD',
+    'montant_cad': 456.78,
+    'order_id': 'ORDER-TEST',
+    'approve_url': 'https://example.invalid/paypal',
+  };
+  Map<String, dynamic> capturePaypalTest = {'statut': 'active'};
+
+  @override
+  Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
+    required int dureeAnnees,
+    String? codePromo,
+  }) async => commandePaypalTest;
+
+  @override
+  Future<Map<String, dynamic>> capturerCommandePaypalAbonnement(
+    String orderId,
+  ) async => capturePaypalTest;
   List<Map<String, dynamic>> facturesAbonnement = [];
   List<Map<String, dynamic>> facturesPlateforme = [];
   List<Map<String, dynamic>> eglisesPlateformeTest = [];

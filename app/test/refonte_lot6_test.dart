@@ -564,6 +564,18 @@ void main() {
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.text('Journal'), findsOneWidget);
       expect(find.text('Sermon vivant'), findsOneWidget);
+      // Titre Notes non doublé, onglet seul.
+      expect(find.text('Notes'), findsOneWidget);
+      // Cartes pliables, boutons proportionnés une rangée.
+      expect(find.text('Versets'), findsOneWidget);
+      expect(find.text('Décisions'), findsOneWidget);
+      expect(find.text('Prières'), findsOneWidget);
+      expect(find.text('Actions'), findsOneWidget);
+      expect(find.text('Dictée'), findsOneWidget);
+      expect(find.text('Cellule'), findsOneWidget);
+      expect(find.text('Enregistrer'), findsOneWidget);
+      await tester.tap(find.text('Décisions'));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Journal'));
       await tester.pumpAndSettle();
       expect(find.byType(AppBar), findsOneWidget);

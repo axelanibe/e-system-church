@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
@@ -134,14 +135,105 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     }
   }
 
-  void _renouveler() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Le moyen de paiement du renouvellement n’est pas encore décidé.',
+  bool _paiementEnCours = false;
+
+  /// PayPal, Android et site seulement. Le serveur fige le total
+  /// CAD, le dialogue le présente avant tout paiement. Activation
+  /// seulement après capture vérifiée côté serveur.
+  Future<void> _renouveler() async {
+    if (_surIos || _paiementEnCours) return;
+    setState(() => _paiementEnCours = true);
+    try {
+      final api = context.read<AppState>().api;
+      final commande = await api.creerCommandePaypalAbonnement(
+        dureeAnnees: _dureeAnnees,
+        codePromo: _promoValidee?.code,
+      );
+      if (!mounted) return;
+      final montantCad = (commande['montant_cad'] as num?)?.toDouble();
+      final approveUrl = commande['approve_url'] as String?;
+      final orderId = commande['order_id'] as String?;
+      if (montantCad == null || approveUrl == null || orderId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Paiement indisponible pour le moment.')),
+        );
+        return;
+      }
+      final action = await showDialog<String>(
+        context: context,
+        builder:
+            (dialogContext) => AlertDialog(
+              title: const Text('Total à payer'),
+              content: Text(
+                '${formatMontantDevise(montantCad, 'CAD')}, '
+                '$_dureeAnnees ${_dureeAnnees == 1 ? 'an' : 'ans'}. '
+                'Total figé, aucun autre montant.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Annuler'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'payer'),
+                  child: const Text('Payer avec PayPal'),
+                ),
+              ],
+            ),
+      );
+      if (action != 'payer' || !mounted) return;
+      final ouvert = await launchUrl(
+        Uri.parse(approveUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      if (!ouvert) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Lien PayPal impossible à ouvrir.')),
+        );
+        return;
+      }
+      final verifier = await showDialog<String>(
+        context: context,
+        builder:
+            (dialogContext) => AlertDialog(
+              title: const Text('Paiement PayPal'),
+              content: const Text(
+                'Après approbation chez PayPal, touchez Vérifier. '
+                'Activation après vérification serveur.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Plus tard'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'verifier'),
+                  child: const Text('Vérifier'),
+                ),
+              ],
+            ),
+      );
+      if (verifier != 'verifier' || !mounted) return;
+      final capture = await api.capturerCommandePaypalAbonnement(orderId);
+      if (!mounted) return;
+      final statut = capture['statut'] as String?;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            statut == 'active' || statut == 'deja_active'
+                ? 'Abonnement activé.'
+                : 'Paiement en vérification.',
+          ),
         ),
-      ),
-    );
+      );
+      _refresh();
+      _refreshFactures();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _paiementEnCours = false);
+    }
   }
 
   @override
@@ -1225,7 +1317,7 @@ class _VueMere extends StatelessWidget {
                   SizedBox(width: 7),
                   Flexible(
                     child: Text(
-                      'Paiement par carte, activation immédiate',
+                      'Paiement PayPal, total CAD figé',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,

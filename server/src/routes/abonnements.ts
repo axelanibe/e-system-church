@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { LECTURE_SEULE_SQL } from "../lecture_seule.js";
@@ -32,6 +32,128 @@ const codePromoSchema = z.object({
   code: z.string().min(1).max(50),
   duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
 });
+
+/** Église mère racine d'une église, elle-même si elle est la mère. */
+export async function racineMereAbonnement(db: Pool, churchId: string) {
+  const { rows } = await db.query(
+    `WITH RECURSIVE ancetres AS (
+       SELECT id, parent_church_id, name, code FROM churches WHERE id = $1
+       UNION ALL
+       SELECT c.id, c.parent_church_id, c.name, c.code
+         FROM churches c JOIN ancetres a ON c.id = a.parent_church_id
+     )
+     SELECT id, name, code FROM ancetres
+      WHERE parent_church_id IS NULL LIMIT 1`,
+    [churchId],
+  );
+  return rows[0] as { id: string; name: string; code: string } | undefined;
+}
+
+export interface PromoValidee {
+  code: string;
+  type_reduction: string;
+  valeur: number;
+  total_avant: number;
+  total_apres: number;
+}
+
+/**
+ * Valide un code promo pour une durée, prix lu dans les réglages
+ * Plateforme. Null si code inconnu, inactif ou hors dates.
+ * Lecture seule, aucune utilisation consommée ici.
+ */
+export async function validerCodePromoAbonnement(
+  db: Pool,
+  code: string,
+  dureeAnnees: number,
+): Promise<PromoValidee | null> {
+  const { rows } = await db.query(
+    `SELECT code, type_reduction, valeur FROM codes_promo
+      WHERE upper(code) = $1 AND actif = true
+        AND (date_debut IS NULL OR date_debut <= CURRENT_DATE)
+        AND date_fin IS NOT NULL AND date_fin >= CURRENT_DATE
+        AND (utilisations_max IS NULL OR utilisations < utilisations_max)`,
+    [code.trim().toUpperCase()],
+  );
+  if (rows.length === 0) return null;
+  const promo = rows[0] as {
+    code: string;
+    type_reduction: string;
+    valeur: number;
+  };
+  const reglages = await lireReglages(db);
+  const totalAvant = tarifsDepuisReglages(reglages)[dureeAnnees];
+  const totalApres =
+    promo.type_reduction === "pourcentage"
+      ? Math.round(totalAvant * (1 - Math.min(100, promo.valeur) / 100))
+      : Math.max(0, totalAvant - promo.valeur);
+  return {
+    code: promo.code,
+    type_reduction: promo.type_reduction,
+    valeur: promo.valeur,
+    total_avant: totalAvant,
+    total_apres: totalApres,
+  };
+}
+
+export interface FactureAbonnementVerrouillee {
+  id: string;
+  church_id: string;
+  duree_annees: number;
+  montant_fcfa: number;
+  prolongation_appliquee: boolean;
+}
+
+/**
+ * Applique un paiement vérifié sur une facture déjà verrouillée
+ * FOR UPDATE dans la transaction de l'appelant. Prolongation une
+ * seule fois, idempotente. Même effet pour confirmation Plateforme
+ * et capture PayPal vérifiée. Retourne la facture mise à jour.
+ */
+export async function appliquerPaiementFacture(
+  client: PoolClient,
+  facture: FactureAbonnementVerrouillee,
+  moyenPaiement: string,
+  montantRecuCad: number | null,
+  paypalCaptureId?: string | null,
+) {
+  if (facture.prolongation_appliquee) {
+    return { dejaAppliquee: true, facture: null };
+  }
+  const { rows: aboRows } = await client.query(
+    `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
+     VALUES ($1,'annuel',$2,$3,'actif',CURRENT_DATE,
+             CURRENT_DATE + ($2 * INTERVAL '1 year'))
+     ON CONFLICT (church_id) DO UPDATE SET
+       statut = 'actif',
+       duree_annees = EXCLUDED.duree_annees,
+       montant_fcfa = EXCLUDED.montant_fcfa,
+       date_debut = COALESCE(abonnements.date_debut, CURRENT_DATE),
+       date_expiration =
+         GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE)
+         + ($2 * INTERVAL '1 year'),
+       updated_at = now()
+     RETURNING date_expiration`,
+    [facture.church_id, facture.duree_annees, facture.montant_fcfa],
+  );
+  const { rows: maj } = await client.query(
+    `UPDATE factures_abonnement SET statut = 'payee', payee_at = now(),
+            moyen_paiement = $2, montant_recu_cad = $3,
+            prolongation_appliquee = true, date_expiration_apres = $4,
+            paypal_capture_id = COALESCE($5, paypal_capture_id)
+      WHERE id = $1
+     RETURNING id, numero, statut, moyen_paiement, montant_recu_cad,
+               prolongation_appliquee, date_expiration_apres`,
+    [
+      facture.id,
+      moyenPaiement,
+      montantRecuCad,
+      aboRows[0].date_expiration,
+      paypalCaptureId ?? null,
+    ],
+  );
+  return { dejaAppliquee: false, facture: maj[0] };
+}
 
 export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
   // -- Mon abonnement (admin de l'église) : l'abonnement de mon église
@@ -134,39 +256,14 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
       }
       const { code, duree_annees } = parsed.data;
       try {
-        const { rows } = await db.query(
-          `SELECT code, type_reduction, valeur FROM codes_promo
-            WHERE upper(code) = $1 AND actif = true
-              AND (date_debut IS NULL OR date_debut <= CURRENT_DATE)
-              AND date_fin IS NOT NULL AND date_fin >= CURRENT_DATE
-              AND (utilisations_max IS NULL OR utilisations < utilisations_max)`,
-          [code.trim().toUpperCase()],
-        );
-        if (rows.length === 0) {
+        const promo = await validerCodePromoAbonnement(db, code, duree_annees);
+        if (!promo) {
           return reply.code(404).send({
             error: "code_invalide",
             message: "Code promo invalide.",
           });
         }
-        const promo = rows[0] as {
-          code: string;
-          type_reduction: string;
-          valeur: number;
-        };
-        const reglages = await lireReglages(db);
-        const totalAvant = tarifsDepuisReglages(reglages)[duree_annees];
-        const totalApres =
-          promo.type_reduction === "pourcentage"
-            ? Math.round(totalAvant * (1 - Math.min(100, promo.valeur) / 100))
-            : Math.max(0, totalAvant - promo.valeur);
-        return reply.send({
-          valide: true,
-          code: promo.code,
-          type_reduction: promo.type_reduction,
-          valeur: promo.valeur,
-          total_avant: totalAvant,
-          total_apres: totalApres,
-        });
+        return reply.send({ valide: true, ...promo });
       } catch (e) {
         return dbError(reply, e);
       }
@@ -198,20 +295,7 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
     taux_source: z.string().max(80).optional(),
   });
 
-  async function racineMere(churchId: string) {
-    const { rows } = await db.query(
-      `WITH RECURSIVE ancetres AS (
-         SELECT id, parent_church_id, name, code FROM churches WHERE id = $1
-         UNION ALL
-         SELECT c.id, c.parent_church_id, c.name, c.code
-           FROM churches c JOIN ancetres a ON c.id = a.parent_church_id
-       )
-       SELECT id, name, code FROM ancetres
-        WHERE parent_church_id IS NULL LIMIT 1`,
-      [churchId],
-    );
-    return rows[0] as { id: string; name: string; code: string } | undefined;
-  }
+  const racineMere = (churchId: string) => racineMereAbonnement(db, churchId);
 
   app.get("/moi/abonnement/offrir-mere",
     { preHandler: [requireAuth(db), requireRole("membre", "admin_eglise", "tresorier", "responsable_culte")] },
@@ -331,38 +415,18 @@ export function registerAbonnementsRoutes(app: FastifyInstance, db: Pool) {
           await client.query("ROLLBACK");
           return reply.code(404).send({ error: "not_found", message: "Facture introuvable." });
         }
-        if (facture.prolongation_appliquee) {
+        const resultat = await appliquerPaiementFacture(
+          client,
+          facture,
+          parsed.data.moyen_paiement,
+          parsed.data.montant_recu_cad ?? null,
+        );
+        if (resultat.dejaAppliquee) {
           await client.query("COMMIT");
           return reply.send({ deja_appliquee: true, facture });
         }
-        const { rows: aboRows } = await client.query(
-          `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
-           VALUES ($1,'annuel',$2,$3,'actif',CURRENT_DATE,
-                   CURRENT_DATE + ($2 * INTERVAL '1 year'))
-           ON CONFLICT (church_id) DO UPDATE SET
-             statut = 'actif',
-             duree_annees = EXCLUDED.duree_annees,
-             montant_fcfa = EXCLUDED.montant_fcfa,
-             date_debut = COALESCE(abonnements.date_debut, CURRENT_DATE),
-             date_expiration =
-               GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE)
-               + ($2 * INTERVAL '1 year'),
-             updated_at = now()
-           RETURNING date_expiration`,
-          [facture.church_id, facture.duree_annees, facture.montant_fcfa],
-        );
-        const { rows: maj } = await client.query(
-          `UPDATE factures_abonnement SET statut = 'payee', payee_at = now(),
-                  moyen_paiement = $2, montant_recu_cad = $3,
-                  prolongation_appliquee = true, date_expiration_apres = $4
-            WHERE id = $1
-           RETURNING id, numero, statut, moyen_paiement, montant_recu_cad,
-                     prolongation_appliquee, date_expiration_apres`,
-          [facture.id, parsed.data.moyen_paiement,
-           parsed.data.montant_recu_cad ?? null, aboRows[0].date_expiration],
-        );
         await client.query("COMMIT");
-        return reply.send({ deja_appliquee: false, facture: maj[0] });
+        return reply.send({ deja_appliquee: false, facture: resultat.facture });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);
