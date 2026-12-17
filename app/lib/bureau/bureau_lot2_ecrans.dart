@@ -146,6 +146,8 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     required List<List<String>> lignes,
     void Function(int)? onLigne,
     List<Widget Function(int)>? actions,
+    double largeurActions = 120,
+    Set<int> colonnesDroite = const {},
   }) {
     if (lignes.isEmpty) {
       return const Padding(
@@ -165,19 +167,25 @@ extension _Lot2Ecrans on _BureauCoquilleState {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              for (final c in colonnes)
-                Expanded(flex: c.$2, child: _titreColonne(c.$1)),
-              if (actions != null) const SizedBox(width: 120),
+              for (var i = 0; i < colonnes.length; i++)
+                Expanded(
+                  flex: colonnes[i].$2,
+                  child: _titreColonne(
+                    colonnes[i].$1,
+                    droite: colonnesDroite.contains(i),
+                  ),
+                ),
+              if (actions != null) SizedBox(width: largeurActions),
             ],
           ),
         ),
         Expanded(
           child: ListView.builder(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.only(bottom: 8),
             itemCount: lignes.length,
             itemBuilder: (_, i) {
               final rangee = Container(
-                height: 38,
+                height: 34,
                 color: i.isOdd ? BureauCouleurs.fondDoux : Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
@@ -189,6 +197,10 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                           c < lignes[i].length ? lignes[i][c] : '',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          textAlign:
+                              colonnesDroite.contains(c)
+                                  ? TextAlign.right
+                                  : TextAlign.left,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight:
@@ -201,7 +213,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                         ),
                       ),
                     if (actions != null)
-                      SizedBox(width: 120, child: actions[i](i)),
+                      SizedBox(width: largeurActions, child: actions[i](i)),
                   ],
                 ),
               );
@@ -1461,7 +1473,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                             final m = _donnees.membresLot2[i];
                             final p = parMembre[m.id];
                             return Container(
-                              height: 38,
+                              height: 34,
                               color:
                                   i.isOdd
                                       ? BureauCouleurs.fondDoux

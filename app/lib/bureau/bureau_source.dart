@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../models/finances.dart';
+import '../models/sycebnl.dart';
 import '../services/api_service.dart';
 import '../services/file_hors_ligne_service.dart';
 import '../state/app_state.dart';
@@ -54,7 +57,8 @@ class BureauCache {
   }
 }
 
-class BureauSourceApi implements BureauSource, BureauSourceLot2 {
+class BureauSourceApi
+    implements BureauSource, BureauSourceLot2, BureauSourceLot3 {
   BureauSourceApi({BureauCache? cache, FileHorsLigneService? file})
     : _cache = cache ?? BureauCache(),
       _file = file ?? FileHorsLigneService();
@@ -140,6 +144,7 @@ class BureauSourceApi implements BureauSource, BureauSourceLot2 {
         voit(BureauModule.annexes) ? await _lire(api.getAnnexes) : null;
     final notifications = await _lire(api.getNotifications);
     final lot2 = await _chargerLot2(etat, modules);
+    final finances = await _chargerFinances(etat);
 
     final lignesAnnexes = <BureauLigne>[
       if (annexes != null)
@@ -167,6 +172,9 @@ class BureauSourceApi implements BureauSource, BureauSourceLot2 {
         if (activites != null) BureauModule.evenements: activites.length,
         if (biens != null) BureauModule.patrimoine: biens.length,
         if (annexes != null) BureauModule.annexes: annexes.length,
+        if (etat.canReadFinances)
+          BureauModule.comptabilite: finances.ecritures.length,
+        if (etat.canReadFinances) BureauModule.rapports: finances.aValider,
       },
       lignes: {
         BureauModule.membres: [
@@ -259,6 +267,7 @@ class BureauSourceApi implements BureauSource, BureauSourceLot2 {
       affectations: lot2.$3,
       cultesLot2: lot2.$4,
       visiteursLot2: lot2.$5,
+      finances: finances,
       fileEnAttente: await _fileEnAttente(etat),
       synchroniseLe: DateTime.now(),
     );
@@ -1095,6 +1104,320 @@ class BureauSourceApi implements BureauSource, BureauSourceLot2 {
     );
   }
 
+  /// Lot 3, lecture finances. Aucune écriture en base.
+  /// Chaque appel en échec laisse sa partie vide, le reste vit.
+  Future<BureauFinances> _chargerFinances(AppState etat) async {
+    if (!etat.canReadFinances) return const BureauFinances();
+    final api = etat.api;
+    final annee = DateTime.now().year;
+    final contributions = await _lire(() => api.getContributions());
+    final depenses = await _lire(() => api.getDepenses());
+    final solde = await _lire(api.getCaisseSolde);
+    final mouvements = await _lire(() => api.getCaisseMouvements());
+    final suivi = await _lire(() => api.getCotisationsSuivi());
+    var config = suivi?.config;
+    config ??= await _lire<CotisationConfig?>(() => api.getCotisationsConfig());
+    final campagnes = await _lire(api.getCampagnes);
+    final sycebnl = await _lire(() => api.getDonneesSycebnl(annee: annee));
+    final rapport = await _lire(() => api.getRapportFinancier(annee: annee));
+
+    final ecritures = <BureauEcritureComptable>[
+      if (contributions != null)
+        for (final c in contributions.contributions)
+          BureauEcritureComptable(
+            id: c.id,
+            date: c.dateAffichee?.toIso8601String() ?? c.dateContribution ?? '',
+            libelle: c.typeLabel,
+            detail: [
+              c.note,
+              c.lieuLabel,
+            ].whereType<String>().where((e) => e.isNotEmpty).join(' · '),
+            type: c.type,
+            statut: c.status,
+            montantSigne: c.type == 'depense' ? -c.amountFcfa : c.amountFcfa,
+            canal: c.paymentMethod,
+            membre: c.membreNom ?? '',
+            matricule: c.membreMatricule ?? '',
+            membreId: c.memberId ?? '',
+            recu: c.recuNumero ?? '',
+            reference: c.paymentRef ?? '',
+            origine: 'contribution',
+          ),
+      if (depenses != null)
+        for (final d in depenses)
+          BureauEcritureComptable(
+            id: d.id,
+            date: d.dateDepense ?? d.createdAt?.toIso8601String() ?? '',
+            libelle: d.motif,
+            detail: [
+              d.fournisseurBeneficiaire,
+              d.responsableDepense,
+            ].whereType<String>().where((e) => e.isNotEmpty).join(' · '),
+            type: 'depense',
+            statut: d.statut,
+            montantSigne: -d.montantFcfa,
+            canal: d.modePaiement ?? '',
+            reference: d.reference ?? d.justificatifRef ?? '',
+            origine: 'depense',
+          ),
+      if (mouvements != null)
+        for (final m in mouvements)
+          BureauEcritureComptable(
+            id: m.id,
+            date: m.createdAt?.toIso8601String() ?? '',
+            libelle: m.motif,
+            detail: m.sourceLabel,
+            type: m.type,
+            statut: 'enregistree',
+            montantSigne: m.type == 'sortie' ? -m.montantFcfa : m.montantFcfa,
+            canal: m.canal ?? '',
+            reference: m.reference ?? '',
+            origine: 'caisse',
+          ),
+    ]..sort((a, b) => b.date.compareTo(a.date));
+
+    return BureauFinances(
+      ecritures: ecritures,
+      caisse:
+          solde == null
+              ? null
+              : BureauCaisse(
+                entrees: solde.entrees,
+                sorties: solde.sorties,
+                solde: solde.solde,
+                mouvements: solde.mouvements,
+              ),
+      cotisations: [
+        if (suivi != null)
+          for (final l in suivi.membres)
+            BureauCotisationLigne(
+              membreId: l.memberId,
+              membre: l.membreNom,
+              matricule: l.membreMatricule ?? '',
+              du: l.montantDuFcfa,
+              paye: l.montantPayeFcfa,
+              reste: l.resteFcfa,
+              surplus: l.surplusFcfa,
+              statut: l.statut,
+            ),
+      ],
+      cotisationPeriode: suivi?.periode ?? '',
+      cotisationMontant: config?.montantFcfa,
+      cotisationPeriodicite: config?.periodicite ?? '',
+      objectifs: [
+        if (campagnes != null)
+          for (final c in campagnes)
+            BureauObjectif(
+              id: c.id,
+              nom: c.nom,
+              objectif: c.objectifFcfa,
+              collecte: c.totalCollecte,
+              pourcentage: c.pourcentage,
+              statut: c.statut,
+              debut: c.dateDebut?.toIso8601String() ?? '',
+              fin: c.dateFin?.toIso8601String() ?? '',
+              nombre: c.nombreContributions,
+            ),
+      ],
+      sycebnl: sycebnl == null ? null : _resumeSycebnl(sycebnl),
+      rapportMois: [
+        if (rapport != null)
+          for (final l in rapport.parMois)
+            BureauRapportMois(
+              mois: '${l['mois'] ?? ''}',
+              type: '${l['type'] ?? ''}',
+              total:
+                  (l['total_fcfa'] as num?)?.toInt() ??
+                  (l['entrees'] as num?)?.toInt() ??
+                  0,
+            ),
+      ],
+    );
+  }
+
+  BureauResumeSycebnl _resumeSycebnl(EtatsSycebnl e) => BureauResumeSycebnl(
+    annee: e.annee,
+    produitsExploitation: e.produitsExploitation,
+    chargesExploitation: e.chargesExploitation,
+    produitsFinanciers: e.produitsFinanciers,
+    chargesFinancieres: e.chargesFinancieres,
+    actifImmobilise: e.actifImmobilise,
+    actifCirculant: e.actifCirculant,
+    tresorerieActif: e.tresorerieActif,
+    fondsPropres: e.fondsPropres,
+    dettes: e.dettes,
+    tresoreriePassif: e.tresoreriePassif,
+    notesRedigees: e.notesRedigees,
+    montantsRattaches: e.montantsRattaches,
+    fluxInvestissement: e.fluxInvestissement,
+    fluxFinancement: e.fluxFinancement,
+  );
+
+  @override
+  Future<BureauResumeSycebnl?> sycebnlAnnee(AppState etat, int annee) async {
+    if (!etat.canReadFinances) return null;
+    final etats = await _lire(() => etat.api.getDonneesSycebnl(annee: annee));
+    return etats == null ? null : _resumeSycebnl(etats);
+  }
+
+  @override
+  Future<BureauEcriture> creerRecette(
+    AppState etat, {
+    required String type,
+    required int montant,
+    required String canal,
+    String? membreId,
+    String? reference,
+    String? note,
+    String? date,
+  }) => _ecrire(
+    etat,
+    type: 'contribution.creer',
+    charge: {
+      'type': type,
+      'amount_fcfa': montant,
+      'payment_method': canal,
+      'member_id': membreId,
+      'payment_ref': reference,
+      'note': note,
+      'date_contribution': date,
+    },
+    direct:
+        () async => etat.api.createContribution(
+          type: type,
+          amountFcfa: montant,
+          paymentMethod: canal,
+          paymentRef: reference,
+          memberId: membreId,
+          note: note,
+          dateContribution: date,
+        ),
+    action: 'Recette créée',
+    cible: type,
+    apres: '$type · $montant · $canal',
+  );
+
+  @override
+  Future<BureauEcriture> creerDepense(
+    AppState etat, {
+    required int montant,
+    required String motif,
+    String? canal,
+    String? reference,
+    String? date,
+    String? fournisseur,
+  }) => _ecrire(
+    etat,
+    type: 'bureau.depense.creer',
+    charge: {
+      'montant_fcfa': montant,
+      'motif': motif,
+      'mode_paiement': canal,
+      'justificatif_ref': reference,
+      'date_depense': date,
+      'fournisseur_beneficiaire': fournisseur,
+    },
+    direct:
+        () async => etat.api.creerDepenseComplete(
+          montantFcfa: montant,
+          motif: motif,
+          modePaiement: canal,
+          justificatifRef: reference,
+          dateDepense: date,
+          fournisseurBeneficiaire: fournisseur,
+        ),
+    action: 'Dépense créée',
+    cible: motif,
+    apres: '$motif · $montant · ${canal ?? ''}',
+  );
+
+  @override
+  Future<BureauEcriture> statutContribution(
+    AppState etat,
+    BureauEcritureComptable ecriture,
+    String statut,
+  ) => _ecrire(
+    etat,
+    type: 'bureau.contribution.statut',
+    charge: {'id': ecriture.id, 'statut': statut},
+    direct: () async => etat.api.setContributionStatus(ecriture.id, statut),
+    action:
+        statut == 'confirme' ? 'Contribution validée' : 'Contribution refusée',
+    cible: ecriture.libelle,
+    avant: ecriture.statut,
+    apres: statut,
+  );
+
+  @override
+  Future<BureauEcriture> statutDepense(
+    AppState etat,
+    BureauEcritureComptable ecriture,
+    String statut,
+  ) => _ecrire(
+    etat,
+    type: 'bureau.depense.statut',
+    charge: {'id': ecriture.id, 'statut': statut},
+    direct: () async => etat.api.setDepenseStatut(ecriture.id, statut),
+    action: statut == 'refusee' ? 'Dépense refusée' : 'Dépense validée',
+    cible: ecriture.libelle,
+    avant: ecriture.statut,
+    apres: statut,
+  );
+
+  @override
+  Future<BureauEcriture> mouvementCaisse(
+    AppState etat, {
+    required String type,
+    required int montant,
+    required String motif,
+    String? reference,
+  }) => _ecrire(
+    etat,
+    type: 'bureau.caisse.mouvement',
+    charge: {
+      'type': type,
+      'montant_fcfa': montant,
+      'motif': motif,
+      'reference': reference,
+    },
+    direct:
+        () async => etat.api.createCaisseMouvement(
+          type: type,
+          montantFcfa: montant,
+          motif: motif,
+          reference: reference,
+        ),
+    action: 'Mouvement de caisse',
+    cible: motif,
+    apres: '$type · $montant',
+  );
+
+  @override
+  Future<Uint8List> recuPdf(AppState etat, String contributionId) async {
+    await _lire(() => etat.api.getReceipt(contributionId));
+    return etat.api.telechargerRecuPdf(contributionId);
+  }
+
+  @override
+  Future<Uint8List> sycebnlPdf(
+    AppState etat, {
+    required String etatSycebnl,
+    required int annee,
+  }) => etat.api.exporterSycebnlPdf(etat: etatSycebnl, annee: annee);
+
+  @override
+  Future<Uint8List> financesPdf(
+    AppState etat, {
+    required bool detail,
+    required int annee,
+  }) =>
+      detail
+          ? etat.api.exporterFinancesDetailPdf(
+            from: '$annee-01-01',
+            to: '$annee-12-31',
+          )
+          : etat.api.exporterFinancesResumePdf(annee: annee);
+
   @override
   Future<int> rejouerFile(AppState etat) async {
     final id = etat.user?.id;
@@ -1198,4 +1521,57 @@ abstract class BureauSourceLot2 {
     required bool accord,
   });
   Future<List<BureauHistorique>> historique(AppState etat);
+}
+
+/// Écritures lot 3. File hors ligne rejouable via _ecrire,
+/// conflit jamais écrasé, argent sur le compte de l’église.
+abstract class BureauSourceLot3 {
+  Future<BureauResumeSycebnl?> sycebnlAnnee(AppState etat, int annee);
+  Future<BureauEcriture> creerRecette(
+    AppState etat, {
+    required String type,
+    required int montant,
+    required String canal,
+    String? membreId,
+    String? reference,
+    String? note,
+    String? date,
+  });
+  Future<BureauEcriture> creerDepense(
+    AppState etat, {
+    required int montant,
+    required String motif,
+    String? canal,
+    String? reference,
+    String? date,
+    String? fournisseur,
+  });
+  Future<BureauEcriture> statutContribution(
+    AppState etat,
+    BureauEcritureComptable ecriture,
+    String statut,
+  );
+  Future<BureauEcriture> statutDepense(
+    AppState etat,
+    BureauEcritureComptable ecriture,
+    String statut,
+  );
+  Future<BureauEcriture> mouvementCaisse(
+    AppState etat, {
+    required String type,
+    required int montant,
+    required String motif,
+    String? reference,
+  });
+  Future<Uint8List> recuPdf(AppState etat, String contributionId);
+  Future<Uint8List> sycebnlPdf(
+    AppState etat, {
+    required String etatSycebnl,
+    required int annee,
+  });
+  Future<Uint8List> financesPdf(
+    AppState etat, {
+    required bool detail,
+    required int annee,
+  });
 }

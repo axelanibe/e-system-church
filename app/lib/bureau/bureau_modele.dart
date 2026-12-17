@@ -98,6 +98,7 @@ class BureauDonnees {
     this.affectations = const [],
     this.cultesLot2 = const [],
     this.visiteursLot2 = const [],
+    this.finances = const BureauFinances(),
     this.horsLigne = false,
     this.depuisCache = false,
     this.synchroniseLe,
@@ -118,6 +119,7 @@ class BureauDonnees {
   final List<BureauAffectation> affectations;
   final List<BureauCulte> cultesLot2;
   final List<BureauVisiteur> visiteursLot2;
+  final BureauFinances finances;
   final bool horsLigne;
   final bool depuisCache;
   final DateTime? synchroniseLe;
@@ -129,6 +131,7 @@ class BureauDonnees {
     bool? horsLigne,
     bool? depuisCache,
     int? fileEnAttente,
+    BureauFinances? finances,
   }) => BureauDonnees(
     membresActifs: membresActifs,
     presencesMois: presencesMois,
@@ -144,6 +147,7 @@ class BureauDonnees {
     affectations: affectations,
     cultesLot2: cultesLot2,
     visiteursLot2: visiteursLot2,
+    finances: finances ?? this.finances,
     fileEnAttente: fileEnAttente ?? this.fileEnAttente,
     horsLigne: horsLigne ?? this.horsLigne,
     depuisCache: depuisCache ?? this.depuisCache,
@@ -168,6 +172,7 @@ class BureauDonnees {
     'affectations': affectations.map((e) => e.toJson()).toList(),
     'cultesLot2': cultesLot2.map((e) => e.toJson()).toList(),
     'visiteursLot2': visiteursLot2.map((e) => e.toJson()).toList(),
+    'finances': finances.toJson(),
     'synchroniseLe': synchroniseLe?.toIso8601String(),
   };
 
@@ -228,6 +233,12 @@ class BureauDonnees {
       affectations: listeDe(json['affectations'], BureauAffectation.fromJson),
       cultesLot2: listeDe(json['cultesLot2'], BureauCulte.fromJson),
       visiteursLot2: listeDe(json['visiteursLot2'], BureauVisiteur.fromJson),
+      finances:
+          json['finances'] is Map
+              ? BureauFinances.fromJson(
+                Map<String, dynamic>.from(json['finances'] as Map),
+              )
+              : const BureauFinances(),
       synchroniseLe: DateTime.tryParse(json['synchroniseLe']?.toString() ?? ''),
     );
   }
@@ -521,4 +532,520 @@ List<String> raisonsConflitCulte({
     if (lieu.isNotEmpty && lieu == autre.lieu) 'même lieu',
     if (dirigeant.isNotEmpty && dirigeant == autre.dirigeant) 'même dirigeant',
   ];
+}
+
+/// Lot 3, comptabilité bureau. Entités sérialisables pour le
+/// cache hors ligne. Montant signé, recette positive, dépense
+/// négative. Aucun montant inventé, source API seulement.
+class BureauEcritureComptable {
+  const BureauEcritureComptable({
+    required this.id,
+    required this.date,
+    required this.libelle,
+    this.detail = '',
+    required this.type,
+    required this.statut,
+    required this.montantSigne,
+    this.canal = '',
+    this.membre = '',
+    this.matricule = '',
+    this.membreId = '',
+    this.recu = '',
+    this.reference = '',
+    this.origine = 'contribution',
+  });
+  final String id, date, libelle, detail, type, statut;
+  final int montantSigne;
+  final String canal, membre, matricule, membreId, recu, reference, origine;
+
+  DateTime? get dateParsed => DateTime.tryParse(date);
+  bool get estRecette => montantSigne > 0;
+  bool get exclueTotaux =>
+      const {'refusee', 'refuse', 'annule', 'annulee'}.contains(statut);
+  bool get aValider => const {
+    'en_attente',
+    'soumise',
+    'validee_tresorier',
+    'validee_pasteur',
+  }.contains(statut);
+
+  String get typeLabel => switch (type) {
+    'dime' => 'Dîme',
+    'offrande' => 'Offrande',
+    'don' => 'Don',
+    'depense' => 'Dépense',
+    'cotisation' => 'Cotisation',
+    'engagement' => 'Engagement',
+    'appel_fonds' => 'Appel de fonds',
+    'don_nature' => 'Don en nature',
+    'entree' => 'Entrée caisse',
+    'sortie' => 'Sortie caisse',
+    _ => type,
+  };
+  String get statutLabel => switch (statut) {
+    'en_attente' => 'En attente',
+    'confirme' => 'Confirmée',
+    'annule' => 'Annulée',
+    'soumise' => 'Soumise',
+    'validee_tresorier' => 'Validée trésorier',
+    'validee_pasteur' => 'Validée pasteur',
+    'payee' => 'Payée',
+    'refusee' => 'Refusée',
+    'enregistree' => 'Enregistrée',
+    _ => statut,
+  };
+  String get canalLabel => switch (canal) {
+    'wave' => 'Wave',
+    'orange_money' => 'Orange Money',
+    'mtn_momo' || 'mtn_money' => 'MTN MoMo',
+    'especes' => 'Espèces',
+    'virement' => 'Virement',
+    'cheque' => 'Chèque',
+    'en_nature' => 'En nature',
+    'mobile_money' => 'Mobile money',
+    '' => 'Non précisé',
+    _ => canal,
+  };
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'date': date,
+    'libelle': libelle,
+    'detail': detail,
+    'type': type,
+    'statut': statut,
+    'montantSigne': montantSigne,
+    'canal': canal,
+    'membre': membre,
+    'matricule': matricule,
+    'membreId': membreId,
+    'recu': recu,
+    'reference': reference,
+    'origine': origine,
+  };
+  factory BureauEcritureComptable.fromJson(Map<String, dynamic> j) =>
+      BureauEcritureComptable(
+        id: '${j['id'] ?? ''}',
+        date: '${j['date'] ?? ''}',
+        libelle: '${j['libelle'] ?? ''}',
+        detail: '${j['detail'] ?? ''}',
+        type: '${j['type'] ?? ''}',
+        statut: '${j['statut'] ?? ''}',
+        montantSigne: (j['montantSigne'] as num?)?.toInt() ?? 0,
+        canal: '${j['canal'] ?? ''}',
+        membre: '${j['membre'] ?? ''}',
+        matricule: '${j['matricule'] ?? ''}',
+        membreId: '${j['membreId'] ?? ''}',
+        recu: '${j['recu'] ?? ''}',
+        reference: '${j['reference'] ?? ''}',
+        origine: '${j['origine'] ?? 'contribution'}',
+      );
+}
+
+class BureauCaisse {
+  const BureauCaisse({
+    this.entrees = 0,
+    this.sorties = 0,
+    this.solde = 0,
+    this.mouvements = 0,
+  });
+  final int entrees, sorties, solde, mouvements;
+  Map<String, dynamic> toJson() => {
+    'entrees': entrees,
+    'sorties': sorties,
+    'solde': solde,
+    'mouvements': mouvements,
+  };
+  factory BureauCaisse.fromJson(Map<String, dynamic> j) => BureauCaisse(
+    entrees: (j['entrees'] as num?)?.toInt() ?? 0,
+    sorties: (j['sorties'] as num?)?.toInt() ?? 0,
+    solde: (j['solde'] as num?)?.toInt() ?? 0,
+    mouvements: (j['mouvements'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class BureauCotisationLigne {
+  const BureauCotisationLigne({
+    required this.membreId,
+    required this.membre,
+    this.matricule = '',
+    this.du = 0,
+    this.paye = 0,
+    this.reste = 0,
+    this.surplus = 0,
+    this.statut = 'impayee',
+  });
+  final String membreId, membre, matricule, statut;
+  final int du, paye, reste, surplus;
+  String get statutLabel => switch (statut) {
+    'payee' => 'Payée',
+    'partielle' => 'Partielle',
+    _ => 'Impayée',
+  };
+  Map<String, dynamic> toJson() => {
+    'membreId': membreId,
+    'membre': membre,
+    'matricule': matricule,
+    'du': du,
+    'paye': paye,
+    'reste': reste,
+    'surplus': surplus,
+    'statut': statut,
+  };
+  factory BureauCotisationLigne.fromJson(Map<String, dynamic> j) =>
+      BureauCotisationLigne(
+        membreId: '${j['membreId'] ?? ''}',
+        membre: '${j['membre'] ?? ''}',
+        matricule: '${j['matricule'] ?? ''}',
+        du: (j['du'] as num?)?.toInt() ?? 0,
+        paye: (j['paye'] as num?)?.toInt() ?? 0,
+        reste: (j['reste'] as num?)?.toInt() ?? 0,
+        surplus: (j['surplus'] as num?)?.toInt() ?? 0,
+        statut: '${j['statut'] ?? 'impayee'}',
+      );
+}
+
+class BureauObjectif {
+  const BureauObjectif({
+    required this.id,
+    required this.nom,
+    this.objectif = 0,
+    this.collecte = 0,
+    this.pourcentage = 0,
+    this.statut = 'brouillon',
+    this.debut = '',
+    this.fin = '',
+    this.nombre = 0,
+  });
+  final String id, nom, statut, debut, fin;
+  final int objectif, collecte, pourcentage, nombre;
+  int get reste => objectif - collecte;
+  String get statutLabel => switch (statut) {
+    'active' => 'Active',
+    'cloturee' => 'Clôturée',
+    _ => 'Brouillon',
+  };
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nom': nom,
+    'objectif': objectif,
+    'collecte': collecte,
+    'pourcentage': pourcentage,
+    'statut': statut,
+    'debut': debut,
+    'fin': fin,
+    'nombre': nombre,
+  };
+  factory BureauObjectif.fromJson(Map<String, dynamic> j) => BureauObjectif(
+    id: '${j['id'] ?? ''}',
+    nom: '${j['nom'] ?? ''}',
+    objectif: (j['objectif'] as num?)?.toInt() ?? 0,
+    collecte: (j['collecte'] as num?)?.toInt() ?? 0,
+    pourcentage: (j['pourcentage'] as num?)?.toInt() ?? 0,
+    statut: '${j['statut'] ?? 'brouillon'}',
+    debut: '${j['debut'] ?? ''}',
+    fin: '${j['fin'] ?? ''}',
+    nombre: (j['nombre'] as num?)?.toInt() ?? 0,
+  );
+}
+
+/// Résumé SYCEBNL sérialisable, mêmes champs que les états serveur.
+class BureauResumeSycebnl {
+  const BureauResumeSycebnl({
+    required this.annee,
+    this.produitsExploitation = 0,
+    this.chargesExploitation = 0,
+    this.produitsFinanciers = 0,
+    this.chargesFinancieres = 0,
+    this.actifImmobilise = 0,
+    this.actifCirculant = 0,
+    this.tresorerieActif = 0,
+    this.fondsPropres = 0,
+    this.dettes = 0,
+    this.tresoreriePassif = 0,
+    this.notesRedigees = 0,
+    this.montantsRattaches = 0,
+    this.fluxInvestissement = 0,
+    this.fluxFinancement = 0,
+  });
+  final int annee;
+  final int produitsExploitation, chargesExploitation;
+  final int produitsFinanciers, chargesFinancieres;
+  final int actifImmobilise, actifCirculant, tresorerieActif;
+  final int fondsPropres, dettes, tresoreriePassif;
+  final int notesRedigees, montantsRattaches;
+  final int fluxInvestissement, fluxFinancement;
+  int get totalProduits => produitsExploitation + produitsFinanciers;
+  int get totalCharges => chargesExploitation + chargesFinancieres;
+  int get resultat => totalProduits - totalCharges;
+  int get totalActif => actifImmobilise + actifCirculant + tresorerieActif;
+  int get totalPassif => fondsPropres + dettes + tresoreriePassif;
+  int get fluxOperationnelles =>
+      resultat - fluxInvestissement - fluxFinancement;
+  int get variationTresorerie =>
+      fluxOperationnelles + fluxInvestissement + fluxFinancement;
+  int get tresorerieOuverture => tresorerieActif - variationTresorerie;
+
+  Map<String, dynamic> toJson() => {
+    'annee': annee,
+    'produitsExploitation': produitsExploitation,
+    'chargesExploitation': chargesExploitation,
+    'produitsFinanciers': produitsFinanciers,
+    'chargesFinancieres': chargesFinancieres,
+    'actifImmobilise': actifImmobilise,
+    'actifCirculant': actifCirculant,
+    'tresorerieActif': tresorerieActif,
+    'fondsPropres': fondsPropres,
+    'dettes': dettes,
+    'tresoreriePassif': tresoreriePassif,
+    'notesRedigees': notesRedigees,
+    'montantsRattaches': montantsRattaches,
+    'fluxInvestissement': fluxInvestissement,
+    'fluxFinancement': fluxFinancement,
+  };
+  factory BureauResumeSycebnl.fromJson(Map<String, dynamic> j) {
+    int n(String c) => (j[c] as num?)?.toInt() ?? 0;
+    return BureauResumeSycebnl(
+      annee: n('annee'),
+      produitsExploitation: n('produitsExploitation'),
+      chargesExploitation: n('chargesExploitation'),
+      produitsFinanciers: n('produitsFinanciers'),
+      chargesFinancieres: n('chargesFinancieres'),
+      actifImmobilise: n('actifImmobilise'),
+      actifCirculant: n('actifCirculant'),
+      tresorerieActif: n('tresorerieActif'),
+      fondsPropres: n('fondsPropres'),
+      dettes: n('dettes'),
+      tresoreriePassif: n('tresoreriePassif'),
+      notesRedigees: n('notesRedigees'),
+      montantsRattaches: n('montantsRattaches'),
+      fluxInvestissement: n('fluxInvestissement'),
+      fluxFinancement: n('fluxFinancement'),
+    );
+  }
+}
+
+class BureauRapportMois {
+  const BureauRapportMois({this.mois = '', this.type = '', this.total = 0});
+  final String mois, type;
+  final int total;
+  Map<String, dynamic> toJson() => {'mois': mois, 'type': type, 'total': total};
+  factory BureauRapportMois.fromJson(Map<String, dynamic> j) =>
+      BureauRapportMois(
+        mois: '${j['mois'] ?? ''}',
+        type: '${j['type'] ?? ''}',
+        total: (j['total'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Agrégat finances du bureau, lecture API et cache.
+class BureauFinances {
+  const BureauFinances({
+    this.ecritures = const [],
+    this.caisse,
+    this.cotisations = const [],
+    this.cotisationPeriode = '',
+    this.cotisationMontant,
+    this.cotisationPeriodicite = '',
+    this.objectifs = const [],
+    this.sycebnl,
+    this.rapportMois = const [],
+  });
+  final List<BureauEcritureComptable> ecritures;
+  final BureauCaisse? caisse;
+  final List<BureauCotisationLigne> cotisations;
+  final String cotisationPeriode;
+  final int? cotisationMontant;
+  final String cotisationPeriodicite;
+  final List<BureauObjectif> objectifs;
+  final BureauResumeSycebnl? sycebnl;
+  final List<BureauRapportMois> rapportMois;
+
+  int get aValider => ecritures.where((e) => e.aValider).length;
+
+  BureauFinances copie({BureauResumeSycebnl? sycebnl}) => BureauFinances(
+    ecritures: ecritures,
+    caisse: caisse,
+    cotisations: cotisations,
+    cotisationPeriode: cotisationPeriode,
+    cotisationMontant: cotisationMontant,
+    cotisationPeriodicite: cotisationPeriodicite,
+    objectifs: objectifs,
+    sycebnl: sycebnl ?? this.sycebnl,
+    rapportMois: rapportMois,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'ecritures': ecritures.map((e) => e.toJson()).toList(),
+    'caisse': caisse?.toJson(),
+    'cotisations': cotisations.map((e) => e.toJson()).toList(),
+    'cotisationPeriode': cotisationPeriode,
+    'cotisationMontant': cotisationMontant,
+    'cotisationPeriodicite': cotisationPeriodicite,
+    'objectifs': objectifs.map((e) => e.toJson()).toList(),
+    'sycebnl': sycebnl?.toJson(),
+    'rapportMois': rapportMois.map((e) => e.toJson()).toList(),
+  };
+  factory BureauFinances.fromJson(Map<String, dynamic> j) {
+    List<T> liste<T>(Object? brut, T Function(Map<String, dynamic>) f) =>
+        brut is List
+            ? brut
+                .whereType<Map>()
+                .map((e) => f(Map<String, dynamic>.from(e)))
+                .toList()
+            : <T>[];
+    return BureauFinances(
+      ecritures: liste(j['ecritures'], BureauEcritureComptable.fromJson),
+      caisse:
+          j['caisse'] is Map
+              ? BureauCaisse.fromJson(
+                Map<String, dynamic>.from(j['caisse'] as Map),
+              )
+              : null,
+      cotisations: liste(j['cotisations'], BureauCotisationLigne.fromJson),
+      cotisationPeriode: '${j['cotisationPeriode'] ?? ''}',
+      cotisationMontant: (j['cotisationMontant'] as num?)?.toInt(),
+      cotisationPeriodicite: '${j['cotisationPeriodicite'] ?? ''}',
+      objectifs: liste(j['objectifs'], BureauObjectif.fromJson),
+      sycebnl:
+          j['sycebnl'] is Map
+              ? BureauResumeSycebnl.fromJson(
+                Map<String, dynamic>.from(j['sycebnl'] as Map),
+              )
+              : null,
+      rapportMois: liste(j['rapportMois'], BureauRapportMois.fromJson),
+    );
+  }
+}
+
+/// Années présentes dans les écritures, récente d’abord.
+/// Année courante toujours proposée pour saisie et rapports.
+List<int> anneesDisponibles(
+  List<BureauEcritureComptable> ecritures, {
+  int? anneeCourante,
+}) {
+  final annees =
+      <int>{
+          anneeCourante ?? DateTime.now().year,
+          for (final e in ecritures)
+            if (e.dateParsed != null) e.dateParsed!.year,
+        }.toList()
+        ..sort((a, b) => b.compareTo(a));
+  return annees;
+}
+
+/// Filtre période, mois nul ou zéro pour toute l’année.
+List<BureauEcritureComptable> filtrerEcritures(
+  List<BureauEcritureComptable> ecritures, {
+  required int annee,
+  int? mois,
+}) =>
+    ecritures.where((e) {
+      final d = e.dateParsed;
+      if (d == null || d.year != annee) return false;
+      return mois == null || mois == 0 || d.month == mois;
+    }).toList();
+
+typedef BureauTotaux =
+    ({int recettes, int depenses, int solde, int nombre, int enAttente});
+
+/// Totaux période hors refusées et annulées.
+/// Caisse exclue, tenue à part, aucun double compte.
+/// Dépenses rendues positives, solde signé.
+BureauTotaux totauxPeriode(List<BureauEcritureComptable> ecritures) {
+  var recettes = 0;
+  var depenses = 0;
+  var nombre = 0;
+  var enAttente = 0;
+  for (final e in ecritures) {
+    if (e.aValider) enAttente++;
+    if (e.exclueTotaux || e.origine == 'caisse') continue;
+    nombre++;
+    if (e.montantSigne >= 0) {
+      recettes += e.montantSigne;
+    } else {
+      depenses += -e.montantSigne;
+    }
+  }
+  return (
+    recettes: recettes,
+    depenses: depenses,
+    solde: recettes - depenses,
+    nombre: nombre,
+    enAttente: enAttente,
+  );
+}
+
+/// Variation en pour cent, nulle sans base précédente.
+double? pourcentageVariation(int actuel, int precedent) =>
+    precedent == 0 ? null : (actuel - precedent) * 100 / precedent.abs();
+
+typedef BureauComparaison =
+    ({
+      BureauTotaux actuel,
+      BureauTotaux precedent,
+      int anneePrecedente,
+      int moisPrecedent,
+    });
+
+/// Comparaison période précédente, mois avant ou année avant.
+BureauComparaison comparaisonPeriode(
+  List<BureauEcritureComptable> ecritures, {
+  required int annee,
+  int? mois,
+}) {
+  final m = mois ?? 0;
+  final (anneePrec, moisPrec) =
+      m == 0 ? (annee - 1, 0) : (m == 1 ? (annee - 1, 12) : (annee, m - 1));
+  return (
+    actuel: totauxPeriode(filtrerEcritures(ecritures, annee: annee, mois: m)),
+    precedent: totauxPeriode(
+      filtrerEcritures(ecritures, annee: anneePrec, mois: moisPrec),
+    ),
+    anneePrecedente: anneePrec,
+    moisPrecedent: moisPrec,
+  );
+}
+
+/// Douze mois réels d’une année, recettes et dépenses.
+List<BureauTotaux> totauxParMois(
+  List<BureauEcritureComptable> ecritures,
+  int annee,
+) => [
+  for (var m = 1; m <= 12; m++)
+    totauxPeriode(filtrerEcritures(ecritures, annee: annee, mois: m)),
+];
+
+/// CSV écritures, champs échappés, guillemets doublés.
+String csvEcritures(List<BureauEcritureComptable> ecritures) {
+  String champ(String v) =>
+      '"${v.replaceAll('"', '""').replaceAll('\r', ' ').replaceAll('\n', ' ')}"';
+  final lignes = <String>[
+    [
+      'Date',
+      'Libellé',
+      'Type',
+      'Statut',
+      'Montant signé',
+      'Canal',
+      'Membre',
+      'Matricule',
+      'Reçu',
+      'Référence',
+    ].map(champ).join(','),
+    for (final e in ecritures)
+      [
+        e.date,
+        e.libelle,
+        e.typeLabel,
+        e.statutLabel,
+        '${e.montantSigne}',
+        e.canalLabel,
+        e.membre,
+        e.matricule,
+        e.recu,
+        e.reference,
+      ].map(champ).join(','),
+  ];
+  return lignes.join('\n');
 }

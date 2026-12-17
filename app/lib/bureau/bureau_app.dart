@@ -1,5 +1,5 @@
-import '../widgets/ecran_chargement_logo.dart';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,15 +7,20 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../maquette/rapport_verrouille_maquette.dart';
+import '../models/sycebnl.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
+import '../utils/sycebnl_excel.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
 
 part 'bureau_lot2_ecrans.dart';
+part 'bureau_lot3_ecrans.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -60,8 +65,93 @@ class BureauApp extends StatelessWidget {
           useMaterial3: true,
           fontFamily: 'Inter',
           scaffoldBackgroundColor: BureauCouleurs.fond,
-          colorScheme: ColorScheme.fromSeed(seedColor: BureauCouleurs.bleu),
+          // Palette maquette explicite, bleu nuit blanc bleu action or.
+          // Aucun violet, le schéma par graine en générait en pastilles.
+          colorScheme: const ColorScheme.light(
+            primary: BureauCouleurs.bleu,
+            onPrimary: Colors.white,
+            primaryContainer: BureauCouleurs.bleuDoux,
+            onPrimaryContainer: BureauCouleurs.bleuFonce,
+            secondary: BureauCouleurs.bleuFonce,
+            onSecondary: Colors.white,
+            secondaryContainer: BureauCouleurs.bleuDoux,
+            onSecondaryContainer: BureauCouleurs.bleuFonce,
+            tertiary: BureauCouleurs.orange,
+            onTertiary: Colors.white,
+            tertiaryContainer: BureauCouleurs.ambreFond,
+            onTertiaryContainer: BureauCouleurs.texte,
+            surface: Colors.white,
+            onSurface: BureauCouleurs.texte,
+            onSurfaceVariant: BureauCouleurs.attenue,
+            outline: BureauCouleurs.bordure,
+            outlineVariant: BureauCouleurs.bordure,
+            error: BureauCouleurs.rouge,
+            onError: Colors.white,
+          ),
           focusColor: BureauCouleurs.bleuDoux,
+          chipTheme: const ChipThemeData(
+            backgroundColor: Colors.white,
+            selectedColor: BureauCouleurs.bleuDoux,
+            checkmarkColor: BureauCouleurs.bleuFonce,
+            side: BorderSide(color: BureauCouleurs.bordure),
+            labelStyle: TextStyle(color: BureauCouleurs.texte),
+            secondaryLabelStyle: TextStyle(
+              color: BureauCouleurs.bleuFonce,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BureauCouleurs.bleuFonce,
+              side: const BorderSide(color: BureauCouleurs.bordure),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              foregroundColor: BureauCouleurs.bleuFonce,
+            ),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: BureauCouleurs.bleu,
+              foregroundColor: Colors.white,
+            ),
+          ),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(
+            color: BureauCouleurs.bleu,
+          ),
+          switchTheme: SwitchThemeData(
+            thumbColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? Colors.white
+                      : BureauCouleurs.attenue,
+            ),
+            trackColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? BureauCouleurs.bleu
+                      : BureauCouleurs.bordure,
+            ),
+          ),
+          checkboxTheme: CheckboxThemeData(
+            fillColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? BureauCouleurs.bleu
+                      : Colors.white,
+            ),
+            checkColor: const WidgetStatePropertyAll(Colors.white),
+            side: const BorderSide(color: BureauCouleurs.bordure),
+          ),
+          radioTheme: RadioThemeData(
+            fillColor: WidgetStateProperty.resolveWith(
+              (s) =>
+                  s.contains(WidgetState.selected)
+                      ? BureauCouleurs.bleu
+                      : BureauCouleurs.attenue,
+            ),
+          ),
         ),
         home: BureauRacine(source: source ?? BureauSourceApi()),
       ),
@@ -76,7 +166,6 @@ class BureauRacine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
-    if (etat.deconnexionEnCours) return const EcranChargementLogo();
     if (!etat.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -289,6 +378,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   String _filtreModule = '';
   String _statutFiltre = '';
   int _ongletLot2 = 0;
+  int _ongletLot3 = 0;
+  int? _anneeFinances;
+  int _moisFinances = 0;
+  int? _anneeRapport;
+  BureauResumeSycebnl? _sycebnlRapport;
+  bool _sycebnlEnCours = false;
   BureauDonnees _donnees = const BureauDonnees();
   bool _chargement = true;
   Timer? _horloge;
@@ -725,7 +820,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             'Écriture',
             Icons.edit_note_rounded,
             BureauModule.comptabilite,
-            'Lot 3',
+            'Gestion',
           ),
           (
             'Événement',
@@ -749,7 +844,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     return PopupMenuButton<BureauModule>(
       tooltip: 'Nouveau',
       onSelected: (module) {
-        if (_source2 != null &&
+        if (module == BureauModule.comptabilite && _source3 != null) {
+          _nouveauLot3();
+        } else if (_source2 != null &&
             const {
               BureauModule.membres,
               BureauModule.cultes,
@@ -1120,6 +1217,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       return _tableauBord(etat, modules, marge, rail);
     }
     if (_moduleLot2 && _source2 != null) return _pageLot2(etat, marge);
+    if (_moduleLot3 && _source3 != null) return _pageLot3(etat, marge, rail);
     return _pageModule(etat, _module, marge);
   }
 
@@ -2088,7 +2186,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     BureauModule.cultes ||
     BureauModule.visiteurs ||
     BureauModule.departements => 'Gestion',
-    BureauModule.comptabilite || BureauModule.rapports => 'Lot 3',
+    BureauModule.comptabilite || BureauModule.rapports => 'Gestion',
     _ => 'Lot suivant',
   };
 
