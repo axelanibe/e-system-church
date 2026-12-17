@@ -269,9 +269,10 @@ void main() {
     }
 
     await tester.tap(find.text('Projection').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Lot 4'), findsWidgets);
-    expect(find.text('Aperçu télévision'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Régie'), findsWidgets);
+    expect(find.text('Direct télévision'), findsOneWidget);
     if (File('test/goldens/bureau_projection_1440.png').existsSync()) {
       await expectLater(
         find.byType(BureauCoquille),

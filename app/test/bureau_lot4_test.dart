@@ -1,0 +1,271 @@
+import 'dart:convert';
+
+import 'package:esystem_church/bureau/bureau_app.dart';
+import 'package:esystem_church/bureau/bureau_lot4_ecrans.dart';
+import 'package:esystem_church/bureau/bureau_modele.dart';
+import 'package:esystem_church/bureau/bureau_projection_modele.dart';
+import 'package:esystem_church/bureau/bureau_source.dart';
+import 'package:esystem_church/models/auth.dart';
+import 'package:esystem_church/services/bible_hors_ligne_service.dart';
+import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/state/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'faux_api_service.dart';
+
+class _SourceLot4 implements BureauSource {
+  @override
+  Future<BureauDonnees> charger(AppState etat) async => const BureauDonnees(
+    membresActifs: 128,
+    cultesMois: 8,
+    recettesMois: 415000,
+    depensesMois: 125000,
+  );
+
+  @override
+  Future<List<BureauResultat>> rechercher(
+    AppState etat,
+    String requete,
+  ) async => const [];
+
+  @override
+  Future<int> rejouerFile(AppState etat) async => 0;
+}
+
+Widget _app({bool mere = true}) {
+  final eglise = Church(
+    id: 'eglise-test',
+    code: 'ESC-TEST',
+    name: 'Église Exemple',
+    status: 'active',
+    nomTemple: 'Temple Exemple',
+    parentChurchId: mere ? null : 'eglise-mere-test',
+    paysIso: 'CI',
+    devise: 'FCFA',
+  );
+  final etat = AppState.pourTests(
+    api: FauxApiService(),
+    user: const AppUser(
+      id: 'u1',
+      fullName: 'Bureau Exemple',
+      email: 'bureau@test.local',
+    ),
+    church: eglise,
+    role: 'admin_eglise',
+    eglises: [Membership(church: eglise, role: 'admin_eglise')],
+  );
+  return ChangeNotifierProvider<AppState>.value(
+    value: etat,
+    child: MaterialApp(
+      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      home: BureauCoquille(
+        source: _SourceLot4(),
+        heureFixe: DateTime(2026, 12, 16, 18, 9),
+      ),
+    ),
+  );
+}
+
+Future<void> _taille(WidgetTester tester, Size taille) async {
+  tester.view.physicalSize = taille;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> _capture(WidgetTester tester, String nom) async {
+  await tester.runAsync(() async {
+    await precacheImage(
+      const AssetImage('assets/logo-e-system-pro-transparent.png'),
+      tester.element(find.byType(BureauCoquille)),
+    );
+  });
+  await tester.pumpAndSettle();
+  await expectLater(
+    find.byType(BureauCoquille),
+    matchesGoldenFile('goldens/$nom'),
+  );
+}
+
+Future<void> _attendre(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 400)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 120));
+}
+
+Future<void> _ouvrirRegie(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    final bible = BibleHorsLigneService();
+    await bible.getLivresBible();
+    await bible.getChapitreBible(code: 'GEN', chapitre: 1);
+    await bible.getChapitreBible(code: 'JHN', chapitre: 3);
+  });
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Projection').first);
+  await _attendre(tester);
+  expect(find.text('Programme du culte'), findsOneWidget);
+  expect(find.text('Direct télévision'), findsOneWidget);
+}
+
+void main() {
+  test('référence Bible analysée, mot rejeté', () {
+    final ref = analyserReference('Jean 3:16');
+    expect(ref?.livre, 'Jean');
+    expect(ref?.chapitre, 3);
+    expect(ref?.verset, 16);
+    expect(analyserReference('Genèse 1 1')?.verset, 1);
+    expect(analyserReference('1 Corinthiens 13:4')?.livre, '1 Corinthiens');
+    expect(analyserReference('amour'), isNull);
+  });
+
+  test('paroles découpées couplet refrain, texte gardé', () {
+    final diapos = sectionsChant(
+      'Chant Exemple',
+      'Couplet 1\nLigne un\nLigne deux\n\nRefrain\nLigne refrain',
+    );
+    expect(diapos, hasLength(2));
+    expect(diapos.first.section, 'Couplet 1');
+    expect(diapos.first.texte, 'Ligne un\nLigne deux');
+    expect(diapos.last.section, 'Refrain');
+    expect(diapos.last.texte, 'Ligne refrain');
+  });
+
+  test('diapo réglages écran, aller retour JSON', () {
+    const etat = BureauEtatSortie(
+      diapo: BureauDiapo(
+        type: BureauDiapoType.verset,
+        titre: 'Jean 3:16',
+        texte: 'Texte exact gardé.',
+      ),
+      reglages: BureauReglagesProjection(
+        taille: 1.2,
+        fond: BureauFondProjection.bleu,
+      ),
+      eglise: 'Temple Exemple',
+    );
+    final relu = BureauEtatSortie.depuisJson(etat.versJson());
+    expect(relu.diapo.titre, 'Jean 3:16');
+    expect(relu.reglages.taille, 1.2);
+    expect(relu.reglages.fond, BureauFondProjection.bleu);
+    final ecran = BureauEcranSortie.fromJson(
+      jsonDecode(
+            jsonEncode(
+              const BureauEcranSortie(
+                id: '2',
+                nom: 'TV Exemple',
+                x: 1440,
+                y: 0,
+                largeur: 1920,
+                hauteur: 1080,
+              ).toJson(),
+            ),
+          )
+          as Map<String, dynamic>,
+    );
+    expect(ecran.libelle, contains('1920 × 1080'));
+  });
+
+  test('minuteur reste calculé, jamais négatif', () {
+    final debut = DateTime(2026, 12, 16, 18);
+    final diapo = const BureauDiapo(
+      type: BureauDiapoType.minuteur,
+      dureeSecondes: 300,
+    ).demarrerMinuteur(debut);
+    expect(diapo.resteSecondes(debut.add(const Duration(seconds: 61))), 239);
+    expect(diapo.resteSecondes(debut.add(const Duration(hours: 2))), 0);
+  });
+
+  testWidgets('régie 1440 mère, Jean 3:16 exact, direct noir clavier', (
+    tester,
+  ) async {
+    await _taille(tester, const Size(1440, 900));
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    expect(find.textContaining('Genèse 1:1'), findsWidgets);
+    expect(
+      find.textContaining('Au commencement, Dieu créa les cieux'),
+      findsWidgets,
+    );
+    expect(tester.takeException(), isNull);
+    await _capture(tester, 'bureau_lot4_regie_1440.png');
+
+    await tester.enterText(find.byType(TextField).first, 'Jean 3:16');
+    await tester.tap(find.text('Chercher'));
+    await _attendre(tester);
+    expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
+    await tester.tap(find.text('Envoyer en direct'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Jean 3:16'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Écran noir · B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Logo église · L'));
+    await tester.pumpAndSettle();
+    expect(find.text('Temple Exemple'), findsWidgets);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('régie 1280 tutelle, chant annonce programme', (tester) async {
+    await _taille(tester, const Size(1280, 800));
+    await tester.pumpWidget(_app(mere: false));
+    await _ouvrirRegie(tester);
+    expect(find.textContaining('Vue : Annexe'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
+
+    await tester.tap(find.text('Chants'));
+    await tester.pumpAndSettle();
+    final champs = find.byType(TextField);
+    await tester.enterText(champs.at(0), 'Chant Exemple');
+    await tester.enterText(
+      champs.at(1),
+      'Couplet 1\nParole exemple un\n\nRefrain\nParole exemple refrain',
+    );
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chant Exemple'), findsWidgets);
+    await tester.tap(find.text('Au programme'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Couplet 1'), findsWidgets);
+
+    await tester.tap(find.text('Annonce'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minuteur au programme'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Le culte commence'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sortie télévision plein écran verset', (tester) async {
+    await _taille(tester, const Size(1280, 720));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BureauRenduDiapo(
+            diapo: BureauDiapo(
+              type: BureauDiapoType.verset,
+              titre: 'Genèse 1:1',
+              texte: 'Au commencement, Dieu créa les cieux et la terre.',
+            ),
+            reglages: BureauReglagesProjection(),
+            eglise: 'Temple Exemple',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Louis Segond 1910'), findsOneWidget);
+    await expectLater(
+      find.byType(BureauRenduDiapo),
+      matchesGoldenFile('goldens/bureau_lot4_sortie_tv.png'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

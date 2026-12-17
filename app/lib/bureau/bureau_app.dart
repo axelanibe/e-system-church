@@ -15,6 +15,7 @@ import '../utils/format.dart';
 import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
+import 'bureau_lot4_ecrans.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
@@ -1196,7 +1197,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               ),
               child: const Text('Envoyer', style: TextStyle(fontSize: 11.5)),
             ),
-          const Text('Projection : lot 4 · Version 0.1.0', style: style),
+          const Text('Projection prête · Version 0.1.0', style: style),
         ],
       ),
     );
@@ -1923,7 +1924,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Double écran · lot 4',
+                    'Régie · double écran',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: BureauCouleurs.attenue,
@@ -2411,143 +2412,22 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  /// Régie projection bureau, module secondaire.
-  /// Sources, aperçu, commandes. Lot 4 annoncé, aucun
-  /// envoi simulé, aucune porte morte.
+  /// Régie projection bureau, module secondaire lot 4.
   Widget _pageProjection(double marge) {
-    const sources = [
-      (Icons.auto_stories_rounded, 'Bible'),
-      (Icons.music_note_rounded, 'Chants'),
-      (Icons.campaign_rounded, 'Annonces'),
-      (Icons.perm_media_rounded, 'Médias'),
-      (Icons.playlist_play_rounded, 'Déroulé'),
-    ];
-    const commandes = [
-      (Icons.play_arrow_rounded, 'Direct'),
-      (Icons.tv_off_rounded, 'Écran noir'),
-      (Icons.church_rounded, 'Logo église'),
-      (Icons.timer_rounded, 'Minuteur'),
-    ];
     final etat = context.read<AppState>();
+    final eglise = etat.church;
     return Padding(
       padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _entetePage(etat, 'Projection', periode: 'Lot 4'),
+          _entetePage(etat, 'Projection', periode: 'Régie'),
           const SizedBox(height: 12),
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 224,
-                  child: _panneau(
-                    'Sources',
-                    enfant: ListView(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      children: [
-                        for (final (icone, libelle) in sources)
-                          SizedBox(
-                            height: 40,
-                            child: Row(
-                              children: [
-                                const SizedBox(width: 14),
-                                Icon(
-                                  icone,
-                                  size: 19,
-                                  color: BureauCouleurs.bleu,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    libelle,
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const Text(
-                                  'Lot 4',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: BureauCouleurs.attenue,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _panneau(
-                    'Aperçu télévision',
-                    enfant: Container(
-                      color: Colors.black,
-                      alignment: Alignment.center,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Image.asset(
-                            'assets/logo-e-system-pro-transparent.png',
-                            width: 120,
-                            height: 120,
-                            fit: BoxFit.contain,
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Double écran · aperçu · direct · écran noir',
-                            style: TextStyle(
-                              color: BureauCouleurs.navTexte,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 224,
-                  child: _panneau(
-                    'Commandes',
-                    enfant: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (icone, libelle) in commandes) ...[
-                            OutlinedButton.icon(
-                              onPressed: null,
-                              icon: Icon(icone, size: 18),
-                              label: Text(libelle),
-                              style: OutlinedButton.styleFrom(
-                                alignment: Alignment.centerLeft,
-                                minimumSize: const Size.fromHeight(42),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          const Text(
-                            'Lot 4',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: BureauCouleurs.attenue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            child: BureauRegieProjection(
+              eglise: eglise?.nomAffiche ?? 'e-System Church',
+              cleCache: 'bureau_projection_${eglise?.id ?? 'sans-eglise'}',
+              heureFixe: widget.heureFixe,
             ),
           ),
         ],
