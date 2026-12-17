@@ -2019,11 +2019,22 @@ class FauxApiService implements ApiService {
   };
   Map<String, dynamic> capturePaypalTest = {'statut': 'active'};
 
+  bool? dernierEnregistrerCarte;
+  String? derniereCarteId;
+  int? derniereDureePaypal;
+
   @override
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
     String? codePromo,
-  }) async => commandePaypalTest;
+    bool enregistrerCarte = false,
+    String? carteId,
+  }) async {
+    dernierEnregistrerCarte = enregistrerCarte;
+    derniereCarteId = carteId;
+    derniereDureePaypal = dureeAnnees;
+    return commandePaypalTest;
+  }
 
   @override
   Future<Map<String, dynamic>> capturerCommandePaypalAbonnement(
@@ -2051,29 +2062,58 @@ class FauxApiService implements ApiService {
   };
   @override
   Future<Map<String, dynamic>> getOffrirAbonnementMere() async => offrirMere;
+  Map<String, dynamic> captureOffrirTest = {
+    'statut': 'active',
+    'recu_donateur': {
+      'numero': 'DON-2026-TEST01',
+      'montant_fcfa': 200000,
+      'devise': 'CAD',
+      'duree_annees': 1,
+      'statut': 'paye',
+    },
+    'eglise_mere_nom': 'Église Mère Shalom',
+    'activation': 'active',
+  };
+
   @override
-  Future<Map<String, dynamic>> offrirAbonnementMere({
+  Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
     double? montantDevise,
     double? tauxChange,
     String? tauxDate,
     String? tauxSource,
-  }) async => {
-    'recu_donateur': {
-      'numero': 'DON-2026-TEST01',
-      'montant_fcfa': 200000,
+    bool enregistrerCarte = false,
+    String? carteId,
+  }) async {
+    dernierEnregistrerCarte = enregistrerCarte;
+    derniereCarteId = carteId;
+    derniereDureePaypal = dureeAnnees;
+    captureOffrirTest = {
+      ...captureOffrirTest,
+      'recu_donateur': {
+        'numero': 'DON-2026-TEST01',
+        'montant_fcfa': tarifsAbonnement[dureeAnnees],
+        'devise': 'CAD',
+        'montant_devise': montantDevise,
+        'duree_annees': dureeAnnees,
+        'statut': 'paye',
+      },
+    };
+    return {
+      'order_id': 'ORDER-OFFRIR-TEST',
+      'montant_fcfa': tarifsAbonnement[dureeAnnees],
       'devise': 'CAD',
-      'montant_devise': montantDevise,
-      'duree_annees': dureeAnnees,
-      'statut': 'en_attente',
-    },
-    'eglise_mere_nom': 'Église Mère Shalom',
-    'activation': 'en_attente_paiement_verifie',
-  };
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> capturerCommandePaypalOffrir(
+    String orderId,
+  ) async => captureOffrirTest;
   List<Map<String, dynamic>> cartesPaiement = [
     {
       'id': 'carte-1',
-      'prestataire': 'stripe',
+      'prestataire': 'paypal',
       'marque': 'visa',
       'derniers_quatre': '4242',
       'exp_mois': 12,
@@ -2210,17 +2250,32 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> getCartesPaiement() async => {
     'prestataire_configure': true,
+    'client_id': 'client-paypal-test',
+    'environnement': 'sandbox',
+    'user_id_token': 'user-id-token-test',
     'items': cartesPaiement,
   };
   @override
-  Future<Map<String, dynamic>> ajouterCartePaiement() async => {
-    'prestataire': 'stripe',
-    'url_prestataire': 'https://checkout.stripe.com/test',
+  Future<Map<String, dynamic>> creerSetupTokenCartePaypal() async => {
+    'setup_token': 'SETUP-TOKEN-TEST',
   };
+  String? dernierSetupToken;
   @override
-  Future<Map<String, dynamic>> synchroniserCartesPaiement() async => {
-    'items': cartesPaiement,
-  };
+  Future<Map<String, dynamic>> enregistrerCartePaypal(
+    String setupToken,
+  ) async {
+    dernierSetupToken = setupToken;
+    final carte = {
+      'id': 'carte-2',
+      'prestataire': 'paypal',
+      'marque': 'mastercard',
+      'derniers_quatre': '4444',
+      'exp_mois': 11,
+      'exp_annee': 2031,
+    };
+    cartesPaiement = [...cartesPaiement, carte];
+    return {'item': carte, 'items': cartesPaiement};
+  }
   @override
   Future<void> supprimerCartePaiement(String id) async {
     cartesPaiement = cartesPaiement.where((c) => c['id'] != id).toList();

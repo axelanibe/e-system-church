@@ -6,6 +6,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
+import '../utils/plateforme.dart';
 import '../widgets/cartes_paiement_section.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
@@ -56,24 +57,25 @@ class ParametresFideleScreen extends StatelessWidget {
                 titre: 'Double authentification',
                 onTap: () => _ouvrir(context, const DeuxFaScreen()),
               ),
-              LigneMaquette(
-                icone: 'id-card',
-                titre: 'Carte de paiement',
-                onTap:
-                    () => _ouvrir(
-                      context,
-                      const Scaffold(
-                        backgroundColor: PaletteEsc.surface,
-                        appBar: AppBarMaquette(
-                          title: Text('Carte de paiement'),
-                        ),
-                        body: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                          child: CartesPaiementSection(),
+              if (!surIosNatif)
+                LigneMaquette(
+                  icone: 'id-card',
+                  titre: 'Carte de paiement',
+                  onTap:
+                      () => _ouvrir(
+                        context,
+                        const Scaffold(
+                          backgroundColor: PaletteEsc.surface,
+                          appBar: AppBarMaquette(
+                            title: Text('Carte de paiement'),
+                          ),
+                          body: SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                            child: CartesPaiementSection(),
+                          ),
                         ),
                       ),
-                    ),
-              ),
+                ),
               LigneMaquette(
                 icone: 'cloud-upload',
                 titre: 'Sauvegarde',

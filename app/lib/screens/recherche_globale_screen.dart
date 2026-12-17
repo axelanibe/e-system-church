@@ -15,6 +15,7 @@ import '../models/membres_complement.dart';
 import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/plateforme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/menu_esc.dart';
 import 'abonnement_screen.dart';
@@ -385,13 +386,14 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           'Menu',
           () => const MesAttestationsScreen(),
         ),
-        _EcranCherchable(
-          'heart',
-          'Offrir l’abonnement',
-          'Menu',
-          () => const OffrirAbonnementScreen(),
-          porteMenuFidele: PortesMenuFidele.offrir,
-        ),
+        if (!surIosNatif)
+          _EcranCherchable(
+            'heart',
+            'Offrir l’abonnement',
+            'Menu',
+            () => const OffrirAbonnementScreen(),
+            porteMenuFidele: PortesMenuFidele.offrir,
+          ),
         _EcranCherchable(
           'sparkles',
           'Assistant',

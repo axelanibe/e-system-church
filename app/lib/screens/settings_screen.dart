@@ -24,6 +24,7 @@ import 'sauvegarde_screen.dart';
 import 'verrouillage_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../utils/plateforme.dart';
 import '../widgets/cartes_paiement_section.dart';
 
 /// Réglages et confidentialité (fusion E-CF4 + E-RG1, modèle projection,
@@ -649,24 +650,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : (_deuxFaActif! ? 'Activée' : 'Désactivée'),
               ecran: const DeuxFaScreen(),
             ),
-            _ligneConfiance(
-              context: context,
-              icone: 'id-card',
-              titre: 'Carte de paiement',
-              sousTitre: '',
-              onTap:
-                  () => _ouvrir(
-                    context,
-                    const Scaffold(
-                      backgroundColor: PaletteEsc.surface,
-                      appBar: AppBarMaquette(title: Text('Carte de paiement')),
-                      body: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
-                        child: CartesPaiementSection(),
+            if (!surIosNatif)
+              _ligneConfiance(
+                context: context,
+                icone: 'id-card',
+                titre: 'Carte de paiement',
+                sousTitre: '',
+                onTap:
+                    () => _ouvrir(
+                      context,
+                      const Scaffold(
+                        backgroundColor: PaletteEsc.surface,
+                        appBar: AppBarMaquette(
+                          title: Text('Carte de paiement'),
+                        ),
+                        body: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(14, 14, 14, 104),
+                          child: CartesPaiementSection(),
+                        ),
                       ),
                     ),
-                  ),
-            ),
+              ),
             _ligneConfiance(
               context: context,
               icone: 'cloud-upload',

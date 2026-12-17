@@ -7,7 +7,8 @@ import '../services/taux_change.dart';
 import '../state/app_state.dart';
 import '../utils/devise_abonnement.dart';
 import '../utils/format.dart';
-import '../widgets/cartes_paiement_section.dart';
+import '../utils/plateforme.dart';
+import '../widgets/paiement_paypal_sheet.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../maquette/bouton_flottant_maquette.dart';
@@ -16,7 +17,8 @@ import '../maquette/bouton_flottant_maquette.dart';
 /// Choix durée pack 1, 3 ou 10 ans. Prix devise pays verrouillée.
 /// Reçu donateur en attente à la création. Activation et
 /// prolongation seulement après paiement vérifié. Aucun faux
-/// succès. PayPal Côte d'Ivoire en envoi seulement, limite dite.
+/// succès. Même feuille Paiement, carte enregistrée ou
+/// Autre carte hébergée, reçu immédiat après capture.
 class OffrirAbonnementScreen extends StatefulWidget {
   const OffrirAbonnementScreen({super.key});
 
@@ -69,27 +71,48 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
     return formatMontantDevise(convertirFcfa(montantFcfa, taux.taux), devise);
   }
 
-  Future<void> _creerRecu(String devise) async {
-    final montantFcfa = tarifsAbonnement[_duree]!;
-    if (!estFcfa(devise) && _tauxFige == null) {
+  /// Total, durée et taux figés avant la feuille Paiement.
+  /// Reçu seulement après capture vérifiée serveur.
+  Future<void> _payer(String devise) async {
+    final dureeFigee = _duree;
+    final montantFcfa = tarifsAbonnement[dureeFigee]!;
+    final tauxFige = _tauxFige;
+    if (!estFcfa(devise) && tauxFige == null) {
       showApiError(context, 'Taux du jour indisponible, aucun taux inventé.');
       return;
     }
+    final totalLibelle = _prix(montantFcfa, devise);
     setState(() => _envoi = true);
     try {
-      final resultat = await context.read<AppState>().api.offrirAbonnementMere(
-        dureeAnnees: _duree,
-        montantDevise:
-            estFcfa(devise)
-                ? null
-                : convertirFcfa(montantFcfa, _tauxFige!.taux),
-        tauxChange: estFcfa(devise) ? null : _tauxFige!.taux,
-        tauxDate: estFcfa(devise) ? null : _tauxFige!.dateTaux,
-        tauxSource: estFcfa(devise) ? null : _tauxFige!.source,
+      final api = context.read<AppState>().api;
+      final capture = await montrerPaiementPaypalSheet(
+        context,
+        totalLibelle: totalLibelle,
+        monnaie: devise,
+        mentionBas: 'Reçu immédiat',
+        creerCommande:
+            ({required enregistrerCarte, carteId}) =>
+                api.creerCommandePaypalOffrir(
+                  dureeAnnees: dureeFigee,
+                  montantDevise:
+                      estFcfa(devise)
+                          ? null
+                          : convertirFcfa(montantFcfa, tauxFige!.taux),
+                  tauxChange: estFcfa(devise) ? null : tauxFige!.taux,
+                  tauxDate: estFcfa(devise) ? null : tauxFige!.dateTaux,
+                  tauxSource: estFcfa(devise) ? null : tauxFige!.source,
+                  enregistrerCarte: enregistrerCarte,
+                  carteId: carteId,
+                ),
+        capturerCommande: api.capturerCommandePaypalOffrir,
       );
-      if (!mounted) return;
+      if (!mounted || capture == null) return;
+      final recu = capture['recu_donateur'];
       setState(() {
-        _recu = Map<String, dynamic>.from(resultat['recu_donateur'] as Map);
+        _recu =
+            recu is Map
+                ? Map<String, dynamic>.from(recu)
+                : Map<String, dynamic>.from(capture);
       });
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -100,6 +123,13 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (surIosNatif) {
+      return const Scaffold(
+        backgroundColor: PaletteEsc.blanc,
+        appBar: AppBarMaquette(title: Text('Abonnement')),
+        body: Center(child: Text('Statut seulement sur cet appareil.')),
+      );
+    }
     return Scaffold(
       backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(title: Text('Offrir l’abonnement')),
@@ -217,7 +247,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                   icone: 'wallet',
                   label: 'Payer',
                   chargement: _envoi,
-                  onPressed: _envoi ? null : () => _creerRecu(devise),
+                  onPressed: _envoi ? null : () => _payer(devise),
                 )
               else ...[
                 Container(
@@ -244,22 +274,16 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                         'Montant : ${ligneFactureDevise(_recu!) ?? formatFcfa((_recu!['montant_fcfa'] as num).toInt())}',
                       ),
                       Text('Durée : ${_recu!['duree_annees']} an(s)'),
-                      const Text('Statut : en attente de paiement vérifié.'),
+                      Text(
+                        _recu!['statut'] == 'paye' ||
+                                _recu!['statut'] == 'active'
+                            ? 'Statut : payé, activation immédiate.'
+                            : 'Statut : en vérification.',
+                      ),
                     ],
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
-              const CartesPaiementSection(),
-              const SizedBox(height: 12),
-              const Text(
-                'PayPal, envoi seulement.',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: PaletteEsc.texteSecondaire,
-                ),
-              ),
             ],
           );
         },
