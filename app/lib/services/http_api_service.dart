@@ -1096,6 +1096,32 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
+    required int dureeAnnees,
+    String? codePromo,
+  }) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/moi/abonnement/paypal/commande',
+      body: {
+        'duree_annees': dureeAnnees,
+        if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
+      },
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> capturerCommandePaypalAbonnement(
+    String orderId,
+  ) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/moi/abonnement/paypal/capture',
+      body: {'order_id': orderId},
+    ),
+  );
+
+  @override
   Future<Map<String, dynamic>> getOffrirAbonnementMere() async =>
       Map<String, dynamic>.from(
         await _call('GET', '/moi/abonnement/offrir-mere'),

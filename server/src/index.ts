@@ -64,6 +64,7 @@ import { registerAnnexesRoutes } from "./routes/annexes.js";
 import { registerCampagnesRoutes } from "./routes/campagnes.js";
 import { registerAttestationsRoutes } from "./routes/attestations.js";
 import { registerAbonnementsRoutes } from "./routes/abonnements.js";
+import { registerPaiementsPaypalRoutes } from "./routes/paiements_paypal.js";
 import { registerCartesPaiementRoutes } from "./routes/cartes_paiement.js";
 import { registerRapportsAnnexeRoutes } from "./routes/rapports_annexe.js";
 import { registerRapportsCulteActiviteRoutes } from "./routes/rapports_culte_activite.js";
@@ -227,6 +228,7 @@ export function buildApp(db: Pool) {
   registerCampagnesRoutes(app, db);
   registerAttestationsRoutes(app, db);
   registerAbonnementsRoutes(app, db);
+  registerPaiementsPaypalRoutes(app, db);
   registerCartesPaiementRoutes(app, db);
   registerRapportsAnnexeRoutes(app, db);
   registerRapportsCulteActiviteRoutes(app, db);

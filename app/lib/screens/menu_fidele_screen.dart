@@ -22,15 +22,13 @@ import 'parametres_fidele_screen.dart';
 import 'recherche_globale_screen.dart';
 import 'temoignages_screen.dart';
 
-/// Menu fidèle smart. Titre Menu, carte identité compacte,
-/// recherche, Favoris et Récents en tête si présents, puis
-/// Vie de l'église et Mon espace. Huit portes seulement,
-/// chacune une seule fois. Une porte en Favoris ou en Récents
-/// est déplacée, jamais doublée. Groupe vide masqué. Étoile
-/// à droite de chaque porte. Titres courts seuls. Aucun badge
-/// de groupe, aucun compteur de groupe, aucun compte entre
-/// parenthèses. Le badge vit sur sa ligne, Prière ou
-/// Témoignages, et en total réel sur l'avatar de la pilule.
+/// Menu fidèle organisé. Titre Menu, carte identité compacte,
+/// recherche, puis Vie de l'église et Mon espace. Huit portes
+/// seulement, chacune une seule fois, ordre figé. Aucune étoile,
+/// aucun Favoris, aucun Récents, aucun doublon visible. Titres
+/// courts seuls. Aucun badge de groupe, aucun compteur de
+/// groupe. Le badge vit sur sa ligne, Prière ou Témoignages,
+/// et en total réel sur l'avatar de la pilule fixe.
 /// Codes église, matricule et fidèle en une ligne compacte,
 /// jamais répétés. Se déconnecter vit dans Paramètres.
 class MenuFideleScreen extends StatefulWidget {
@@ -144,95 +142,36 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     };
   }
 
-  MaquetteLigneMenu _ligne(
-    _PorteMenu porte,
-    PreferencesLocales? preferences,
-    BadgeMenuFidele? badge,
-  ) {
+  MaquetteLigneMenu _ligne(_PorteMenu porte, BadgeMenuFidele? badge) {
     final badgePorte = _badgePorte(porte, badge);
     return MaquetteLigneMenu(
       icone: porte.icone,
       titre: porte.titre,
       badgeTexte: badgePorte > 0 ? maquetteBadge(badgePorte) : null,
-      favori: preferences?.estFavoriMenuFidele(porte.id) ?? false,
-      onFavori: () => preferences?.basculerFavoriMenuFidele(porte.id),
-      onTap: () {
-        preferences?.enregistrerRecentMenuFidele(porte.id);
-        _ouvrir(porte.ecran());
-      },
+      onTap: () => _ouvrir(porte.ecran()),
     );
   }
 
-  /// Sections Favoris, Récents et groupes, zéro doublon.
-  /// Chaque porte paraît une seule fois, avec son badge de
-  /// ligne. Récents : 3 dernières portes hors favoris.
-  /// Aucun badge ni compteur sur les en-têtes de section.
-  /// Le total réel reste sur l'avatar de la pilule.
-  List<Widget> _sections(
-    PreferencesLocales? preferences,
-    BadgeMenuFidele? badge,
-  ) {
-    final parId = {for (final porte in _portes) porte.id: porte};
-    final idsFavorisChoisis =
-        (preferences?.menuFavorisFidele ?? const <String>[]).toSet();
-    // Ordre figé maquette, jamais ordre des étoiles touchées.
-    final favoris = <_PorteMenu>[
-      for (final porte in _portes)
-        if (idsFavorisChoisis.contains(porte.id)) porte,
+  /// Deux groupes fixes, une entrée une place.
+  /// Aucune étoile, aucun Favoris, aucun Récents.
+  List<Widget> _sections(BadgeMenuFidele? badge) {
+    List<MaquetteLigneMenu> lignes(_GroupeMenu groupe) => [
+      for (final porte in _portes.where((p) => p.groupe == groupe))
+        _ligne(porte, badge),
     ];
-    final idsFavoris = favoris.map((p) => p.id).toSet();
-    final recents =
-        <_PorteMenu>[
-          for (final id in preferences?.menuRecentsFidele ?? const <String>[])
-            if (parId[id] != null && !idsFavoris.contains(id)) parId[id]!,
-        ].take(3).toList();
-    final prises = {...idsFavoris, ...recents.map((p) => p.id)};
-    List<MaquetteLigneMenu> lignes(List<_PorteMenu> portes) => [
-      for (final porte in portes) _ligne(porte, preferences, badge),
-    ];
-    final vieEglise =
-        _portes
-            .where(
-              (p) =>
-                  p.groupe == _GroupeMenu.vieEglise && !prises.contains(p.id),
-            )
-            .toList();
-    final monEspace =
-        _portes
-            .where(
-              (p) =>
-                  p.groupe == _GroupeMenu.monEspace && !prises.contains(p.id),
-            )
-            .toList();
     return [
-      if (favoris.isNotEmpty)
-        MaquetteGroupeMenu(
-          icone: 'star',
-          titre: 'Favoris',
-          lignes: lignes(favoris),
-          fixe: true,
-        ),
-      if (recents.isNotEmpty)
-        MaquetteGroupeMenu(
-          icone: 'clock',
-          titre: 'Récents',
-          lignes: lignes(recents),
-          fixe: true,
-        ),
-      if (vieEglise.isNotEmpty)
-        MaquetteGroupeMenu(
-          icone: 'church',
-          titre: 'Vie de l’église',
-          lignes: lignes(vieEglise),
-          fixe: true,
-        ),
-      if (monEspace.isNotEmpty)
-        MaquetteGroupeMenu(
-          icone: 'user',
-          titre: 'Mon espace',
-          lignes: lignes(monEspace),
-          fixe: true,
-        ),
+      MaquetteGroupeMenu(
+        icone: 'church',
+        titre: 'Vie de l’église',
+        lignes: lignes(_GroupeMenu.vieEglise),
+        fixe: true,
+      ),
+      MaquetteGroupeMenu(
+        icone: 'user',
+        titre: 'Mon espace',
+        lignes: lignes(_GroupeMenu.monEspace),
+        fixe: true,
+      ),
     ];
   }
 
@@ -404,7 +343,6 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final preferences = context.watch<PreferencesLocales?>();
     return FutureBuilder<FideleProfil>(
       future: _profilFuture,
       builder: (context, snapshot) {
@@ -463,7 +401,7 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
                         onTap: () => _ouvrir(const RechercheGlobaleScreen()),
                       ),
                     ),
-                    ..._sections(preferences, badge),
+                    ..._sections(badge),
                   ],
                 );
               },

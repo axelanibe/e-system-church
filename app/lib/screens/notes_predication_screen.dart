@@ -5,7 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../config/app_theme.dart';
 import '../services/journal_service.dart';
 import '../state/app_state.dart';
-import '../widgets/bouton_smart_fidele.dart';
+import '../config/icones_lucide.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/vitrine_esc.dart';
 import 'journal_screen.dart';
@@ -37,6 +37,17 @@ class _State extends State<NotesPredicationScreen> {
   List<NoteJournal> _notes = [];
   bool _enCours = false;
 
+  /// Cartes ouvertes. Note ouverte au départ, reste plié.
+  final Set<String> _ouvertes = {'note'};
+
+  static const _icones = {
+    'versets': 'book-open',
+    'note': 'pencil',
+    'decisions': 'circle-check',
+    'prieres': 'heart',
+    'actions': 'calendar-check',
+  };
+
   /// Change après une restauration, le Journal intégré se relit.
   int _revisionJournal = 0;
 
@@ -59,8 +70,15 @@ class _State extends State<NotesPredicationScreen> {
   @override
   void initState() {
     super.initState();
+    for (final c in _champs.values) {
+      c.addListener(_rafraichir);
+    }
     _prefill();
     _charger();
+  }
+
+  void _rafraichir() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _charger() async {
@@ -145,6 +163,14 @@ class _State extends State<NotesPredicationScreen> {
       for (final c in _champs.values) {
         c.text = c.text.trim();
       }
+      _ouvertes
+        ..clear()
+        ..addAll(
+          _champs.entries
+              .where((e) => e.value.text.isNotEmpty)
+              .map((e) => e.key),
+        );
+      if (_ouvertes.isEmpty) _ouvertes.add('note');
     });
   }
 
@@ -181,26 +207,190 @@ class _State extends State<NotesPredicationScreen> {
   }
 
   void _dictee() {
+    setState(() => _ouvertes.add('note'));
     _focusNote.requestFocus();
     showSuccess(context, 'Dictée, micro du clavier.');
   }
 
-  Widget _champ(
-    String libelle,
-    TextEditingController controleur, {
-    int lignes = 3,
-    FocusNode? focus,
+  /// Carte pliable blanche, bordure fine, icône bleue.
+  /// Pliée, aperçu une ligne et coche si remplie.
+  Widget _carte(String titre, String cle, {int lignes = 2}) {
+    final controleur = _champs[cle]!;
+    final ouverte = _ouvertes.contains(cle);
+    final texte = controleur.text.trim();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: PaletteEsc.blanc,
+        border: Border.all(color: PaletteEsc.ligne),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap:
+                () => setState(
+                  () => ouverte ? _ouvertes.remove(cle) : _ouvertes.add(cle),
+                ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(
+                      color: PaletteEsc.bleuPale,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: IconeLucide(
+                        nom: _icones[cle]!,
+                        taille: 18,
+                        couleur: PaletteEsc.bleu,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          titre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: PaletteEsc.texte,
+                          ),
+                        ),
+                        if (!ouverte && texte.isNotEmpty)
+                          Text(
+                            texte.replaceAll('\n', ' '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (texte.isNotEmpty) ...[
+                    const Icon(
+                      Icons.check_circle,
+                      size: 18,
+                      color: PaletteEsc.bleu,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Icon(
+                    ouverte
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 22,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (ouverte) ...[
+            const Divider(height: 1, color: PaletteEsc.ligne),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+              child: TextField(
+                controller: controleur,
+                focusNode: cle == 'note' ? _focusNote : null,
+                minLines: lignes,
+                maxLines: 10,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  height: 1.35,
+                  color: PaletteEsc.texte,
+                ),
+                decoration: const InputDecoration(
+                  hintText: 'Écrire ici',
+                  hintStyle: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                  isDense: true,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Bouton proportionné, 44 px, même style smart.
+  Widget _bouton(
+    String icone,
+    String libelle, {
+    required bool principal,
+    VoidCallback? onPressed,
+    bool chargement = false,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controleur,
-        focusNode: focus,
-        minLines: lignes,
-        maxLines: lignes + 6,
-        decoration: InputDecoration(
-          labelText: libelle,
-          alignLabelWithHint: true,
+    final fond = principal ? PaletteEsc.bleu : PaletteEsc.boutonSecondaire;
+    final couleur = principal ? PaletteEsc.blanc : PaletteEsc.texte;
+    return SizedBox(
+      height: 44,
+      child: FilledButton(
+        onPressed: chargement ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: fond,
+          foregroundColor: couleur,
+          disabledBackgroundColor: fond.withValues(alpha: 0.45),
+          disabledForegroundColor: couleur,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (chargement)
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: couleur,
+                ),
+              )
+            else
+              IconeLucide(nom: icone, taille: 18, couleur: couleur),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                libelle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: couleur,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -219,14 +409,14 @@ class _State extends State<NotesPredicationScreen> {
                       n.texte.toLowerCase().contains(requete),
                 )
                 .toList();
+    final jour = DateTime.now();
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        // En-tête unique. Onglets Notes et Journal gardés.
+        // En-tête unique, aucun titre doublé avec l'onglet.
         // Menu trois points, sauvegarder et restaurer mes notes.
         appBar: AppBarMaquette(
-          title: const Text('Notes'),
           actions: [
             MenuSauvegardeNotes(
               apresRestauration: () {
@@ -244,63 +434,198 @@ class _State extends State<NotesPredicationScreen> {
             ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.check_circle, size: 18, color: PaletteEsc.bleu),
-                    SizedBox(width: 6),
-                    Expanded(
+                    const Icon(
+                      Icons.check_circle,
+                      size: 20,
+                      color: PaletteEsc.bleu,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
                       child: Text(
-                        'Sermon vivant, enregistré sur le téléphone',
+                        'Sermon vivant',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: PaletteEsc.texte,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${jour.day}/${jour.month}/${jour.year}',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _titre,
-                  decoration: const InputDecoration(labelText: 'Thème'),
+                Container(
+                  decoration: BoxDecoration(
+                    color: PaletteEsc.blanc,
+                    border: Border.all(color: PaletteEsc.ligne),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 2, 14, 2),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: const BoxDecoration(
+                          color: PaletteEsc.bleuPale,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: IconeLucide(
+                            nom: 'flame',
+                            taille: 18,
+                            couleur: PaletteEsc.bleu,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _titre,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.texte,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Thème',
+                            hintStyle: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: PaletteEsc.texteSecondaire,
+                            ),
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
-                _champ('Versets', _versets, lignes: 2),
-                _champ('Sermon vivant', _texte, lignes: 7, focus: _focusNote),
-                _champ('Décisions', _decisions),
-                _champ('Prières', _prieres),
-                _champ('Actions de la semaine', _actions),
+                const SizedBox(height: 8),
+                _carte('Versets', 'versets'),
+                _carte('Note', 'note', lignes: 3),
+                _carte('Décisions', 'decisions'),
+                _carte('Prières', 'prieres'),
+                _carte('Actions', 'actions'),
+                const SizedBox(height: 4),
                 Row(
                   children: [
                     Expanded(
-                      child: BoutonSmartFidele(
-                        icone: 'mic',
-                        label: 'Dictée',
-                        style: BoutonSmartStyle.secondaire,
+                      flex: 10,
+                      child: _bouton(
+                        'mic',
+                        'Dictée',
+                        principal: false,
                         onPressed: _dictee,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: BoutonSmartFidele(
-                        icone: 'send',
-                        label: 'Cellule',
-                        style: BoutonSmartStyle.secondaire,
+                      flex: 10,
+                      child: _bouton(
+                        'send',
+                        'Cellule',
+                        principal: false,
                         onPressed: _partager,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 13,
+                      child: _bouton(
+                        'save',
+                        'Enregistrer',
+                        principal: true,
+                        chargement: _enCours,
+                        onPressed: _enCours ? null : _enregistrer,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    const Text(
+                      'Mes notes',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.bleuPale,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${_notes.length}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: PaletteEsc.bleu,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                BoutonSmartFidele(
-                  icone: 'save',
-                  label: 'Enregistrer',
-                  chargement: _enCours,
-                  onPressed: _enCours ? null : _enregistrer,
-                ),
-                if (_notes.isEmpty) ...[
-                  const SizedBox(height: 16),
-                  const EtatVideEsc(message: 'Aucune note.'),
-                ] else ...[
-                  const TitreSectionEsc(titre: 'Mes notes'),
+                if (_notes.isEmpty)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.surface,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
+                    child: const Row(
+                      children: [
+                        IconeLucide(
+                          nom: 'note',
+                          taille: 20,
+                          couleur: PaletteEsc.texteSecondaire,
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Aucune note.',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
                   ChampRechercheEsc(
                     controller: _recherche,
                     aide: 'Rechercher',
