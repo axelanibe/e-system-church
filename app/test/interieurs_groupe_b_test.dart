@@ -221,6 +221,15 @@ void main() {
       api,
       Scaffold(body: BibleFideleScreen(lecteurAudio: audio)),
     );
+    // Le chapitre initial enchaîne assets réels et latences :
+    // alterner temps réel et pompes jusqu'au texte chargé.
+    for (var i = 0; i < 10; i++) {
+      if (find.text('Louis Segond 1910').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.byKey(const Key('audio-flottant-bible')), findsOneWidget);
     expect(find.byKey(const Key('outil-bible-ecouter')), findsNothing);
     expect(find.text('Louis Segond 1910'), findsOneWidget);
