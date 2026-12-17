@@ -95,3 +95,18 @@ export function planRecommande(plans:PlanAbonnement[], usage:UsageAbonnement) {
 export function planJson(plan:PlanAbonnement) {
   return {...plan, prix_durees_fcfa:{1:prixPlanDuree(plan,1),3:prixPlanDuree(plan,3),10:prixPlanDuree(plan,10)}};
 }
+
+export function statutAbonnementAffiche(
+  statut: string,
+  dateDebut: string | Date | null,
+  dateExpiration: string | Date | null,
+  essaiJours: number,
+): string {
+  if (statut !== "essai" || !dateDebut || !dateExpiration) return statut;
+  const debut = new Date(dateDebut);
+  const expiration = new Date(dateExpiration);
+  if (Number.isNaN(debut.getTime()) || Number.isNaN(expiration.getTime())) return statut;
+  const finEssai = new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth(), debut.getUTCDate() + essaiJours));
+  const echeance = new Date(Date.UTC(expiration.getUTCFullYear(), expiration.getUTCMonth(), expiration.getUTCDate()));
+  return echeance > finEssai ? "actif" : statut;
+}

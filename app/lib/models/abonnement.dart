@@ -65,6 +65,15 @@ class Abonnement {
     this.planRecommande,
   });
 
+  bool get essaiProlonge =>
+      statut == 'essai' &&
+      dateDebut != null &&
+      dateExpiration != null &&
+      _dateSeule(
+        dateExpiration!,
+      ).isAfter(_dateSeule(dateDebut!).add(Duration(days: essaiJours)));
+  String get statutAffiche => essaiProlonge ? 'actif' : statut;
+
   PlanAbonnement? get planActuel =>
       plans.where((p) => p.code == planCode).firstOrNull;
   PlanAbonnement? get recommande =>
@@ -82,11 +91,12 @@ class Abonnement {
   int? joursRestantsLe(DateTime reference) {
     final aujourdHui = DateTime(reference.year, reference.month, reference.day);
     final DateTime fin;
-    if (statut == 'essai' && dateDebut != null) {
+    if (statutAffiche == 'essai' && dateDebut != null) {
       fin = _dateSeule(dateDebut!).add(Duration(days: essaiJours));
     } else if (statut == 'grace' && dateExpiration != null) {
-      fin = _dateSeule(dateExpiration!)
-          .add(const Duration(days: dureeGraceJours));
+      fin = _dateSeule(
+        dateExpiration!,
+      ).add(const Duration(days: dureeGraceJours));
     } else if (dateExpiration != null) {
       fin = _dateSeule(dateExpiration!);
     } else {
@@ -101,7 +111,7 @@ class Abonnement {
 
   /// Libellé du statut, tel qu'affiché dans la projection.
   String get statutLibelle {
-    switch (statut) {
+    switch (statutAffiche) {
       case 'gratuit':
         return 'Gratuit';
       case 'essai':
@@ -126,12 +136,14 @@ class Abonnement {
       statut: abo?['statut'] as String? ?? 'actif',
       plan: abo?['plan'] as String? ?? 'annuel',
       montantFcfa: (abo?['montant_fcfa'] as num?)?.toInt() ?? 200000,
-      dateDebut: abo?['date_debut'] == null
-          ? null
-          : DateTime.tryParse(abo!['date_debut'] as String),
-      dateExpiration: abo?['date_expiration'] == null
-          ? null
-          : DateTime.tryParse(abo!['date_expiration'] as String),
+      dateDebut:
+          abo?['date_debut'] == null
+              ? null
+              : DateTime.tryParse(abo!['date_debut'] as String),
+      dateExpiration:
+          abo?['date_expiration'] == null
+              ? null
+              : DateTime.tryParse(abo!['date_expiration'] as String),
       essaiJours: (abo?['essai_jours'] as num?)?.toInt() ?? 30,
       lectureSeule: abo?['lecture_seule'] as bool? ?? false,
       planCode: abo?['plan_code'] as String? ?? 'base',
@@ -141,15 +153,17 @@ class Abonnement {
       publicationEnseignements:
           abo?['publication_enseignements'] as bool? ?? true,
       graceJours: (abo?['grace_jours'] as num?)?.toInt() ?? 5,
-      plans: (json['plans'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
-          .map((e) => PlanAbonnement.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      usage: json['usage'] is Map
-          ? UsageAbonnement.fromJson(
-              Map<String, dynamic>.from(json['usage'] as Map),
-            )
-          : null,
+      plans:
+          (json['plans'] as List<dynamic>? ?? const [])
+              .whereType<Map>()
+              .map((e) => PlanAbonnement.fromJson(Map<String, dynamic>.from(e)))
+              .toList(),
+      usage:
+          json['usage'] is Map
+              ? UsageAbonnement.fromJson(
+                Map<String, dynamic>.from(json['usage'] as Map),
+              )
+              : null,
       planRecommande: json['plan_recommande'] as String?,
     );
   }
