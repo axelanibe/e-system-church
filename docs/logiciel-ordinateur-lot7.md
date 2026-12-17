@@ -13,7 +13,9 @@ Icône Linux générée depuis logo pro transparent intact.
 Installateur Windows Inno Setup, raccourci Bureau, désinstallation.
 Image disque macOS, glisser Applications.
 Paquet Debian Linux et archive portable.
-Workflow GitHub Actions Windows, macOS, Linux.
+Workflow GitHub Actions Windows, macOS, Linux préparé localement.
+Poussée workflow refusée GitHub 403, permission intégration absente.
+Fichier local `.github/workflows/bureau-release.yml`, dépôt interface requis.
 Build natif entrée `main_bureau.dart`, tests bureau lot 1 à 7.
 Page `website/telechargement.html`.
 Guide `docs/guide-installation-bureau.md`.
