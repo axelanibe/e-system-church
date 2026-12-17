@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Abonnement'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Factures'), findsOneWidget);
-    expect(find.text('Plan annuel'), findsOneWidget);
+    expect(find.text('Base'), findsNWidgets(2));
     expect(find.text('Avantages'), findsOneWidget);
     await tester.tap(find.text('Avantages'));
     await tester.pump(const Duration(milliseconds: 600));

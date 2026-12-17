@@ -2007,13 +2007,13 @@ class FauxApiService implements ApiService {
   Future<Abonnement> getMonAbonnement() async {
     await _latence();
     _requireAuth();
-    return const Abonnement(
-      estAnnexe: false,
-      statut: 'actif',
-      plan: 'annuel',
-      montantFcfa: 200000,
-      essaiJours: 30,
-      lectureSeule: false,
+    return Abonnement(
+      estAnnexe: false, statut: 'actif', plan: 'base', planCode: 'base',
+      montantFcfa: 200000, essaiJours: 30, lectureSeule: false,
+      membresMax: 5000, annexesMax: 10, stockageOctets: 10737418240,
+      plans: _reglagesPlateforme.plans,
+      usage: const UsageAbonnement(membres: 320, annexes: 2, stockageOctets: 1073741824),
+      planRecommande: 'mission',
     );
   }
 
@@ -2045,6 +2045,7 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> apercuPaypalAbonnement({
     required int dureeAnnees,
+    String planCode = 'base',
     String? codePromo,
   }) async {
     derniereDureePaypal = dureeAnnees;
@@ -2065,6 +2066,7 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
+    String planCode = 'base',
     String? codePromo,
     String? factureId,
     bool enregistrerCarte = false,
@@ -2110,9 +2112,16 @@ class FauxApiService implements ApiService {
     'statut_mere': 'actif',
     'date_expiration_mere': '2027-01-01',
     'tarifs_fcfa': {'1': 200000, '3': 540000, '10': 1600000},
+    'plan_actuel':'base','plan_recommande':'base',
+    'usage':{'membres':320,'annexes':2,'stockage_octets':1073741824},
+    'plans':[
+      {'code':'gratuit','nom':'Gratuit','membres_max':50,'annexes_max':0,'stockage_octets':536870912,'prix_annuel_fcfa':0,'publication_enseignements':false},
+      {'code':'mission','nom':'Mission','membres_max':500,'annexes_max':2,'stockage_octets':2147483648,'prix_annuel_fcfa':60000,'publication_enseignements':true},
+      {'code':'base','nom':'Base','membres_max':5000,'annexes_max':10,'stockage_octets':10737418240,'prix_annuel_fcfa':200000,'publication_enseignements':true},
+    ],
     'offres': [
       {
-        'duree_annees': 1,
+        'plan_code':'base','duree_annees': 1,
         'montant_fcfa': 200000,
         'devise': 'CAD',
         'montant_cad': 456.60,
@@ -2121,7 +2130,7 @@ class FauxApiService implements ApiService {
         'taux_source': 'ExchangeRate-API',
       },
       {
-        'duree_annees': 3,
+        'plan_code':'base','duree_annees': 3,
         'montant_fcfa': 540000,
         'devise': 'CAD',
         'montant_cad': 1232.82,
@@ -2130,7 +2139,7 @@ class FauxApiService implements ApiService {
         'taux_source': 'ExchangeRate-API',
       },
       {
-        'duree_annees': 10,
+        'plan_code':'base','duree_annees': 10,
         'montant_fcfa': 1600000,
         'devise': 'CAD',
         'montant_cad': 3652.80,
@@ -2191,6 +2200,7 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> apercuPaypalOffrir({
     required int dureeAnnees,
+    String planCode = 'base',
   }) async {
     derniereDureePaypal = dureeAnnees;
     final offre = _offreTest(dureeAnnees);
@@ -2207,6 +2217,7 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
+    String planCode = 'base',
     String? factureId,
     bool enregistrerCarte = false,
     String? carteId,
@@ -2469,6 +2480,7 @@ class FauxApiService implements ApiService {
   Future<ValidationCodePromo> validerCodePromo({
     required String code,
     required int dureeAnnees,
+    String planCode = 'base',
   }) async {
     await _latence();
     _requireAuth();
@@ -9465,7 +9477,16 @@ class FauxApiService implements ApiService {
     offre3AnsFcfa: 540000,
     offre10AnsFcfa: 1600000,
     essaiJours: 30,
-    graceJours: 30,
+    graceJours: 5,
+    plans: [
+      PlanAbonnement(code:'gratuit',nom:'Gratuit',membresMax:50,annexesMax:0,stockageOctets:536870912,prixAnnuelFcfa:0,publicationEnseignements:false),
+      PlanAbonnement(code:'mission',nom:'Mission',membresMax:500,annexesMax:2,stockageOctets:2147483648,prixAnnuelFcfa:60000,publicationEnseignements:true),
+      PlanAbonnement(code:'base',nom:'Base',membresMax:5000,annexesMax:10,stockageOctets:10737418240,prixAnnuelFcfa:200000,publicationEnseignements:true),
+      PlanAbonnement(code:'croissance',nom:'Croissance',membresMax:15000,annexesMax:25,stockageOctets:26843545600,prixAnnuelFcfa:350000,publicationEnseignements:true),
+      PlanAbonnement(code:'grande',nom:'Grande église',membresMax:50000,annexesMax:60,stockageOctets:64424509440,prixAnnuelFcfa:700000,publicationEnseignements:true),
+      PlanAbonnement(code:'reseau',nom:'Réseau',membresMax:150000,annexesMax:150,stockageOctets:161061273600,prixAnnuelFcfa:1500000,publicationEnseignements:true),
+      PlanAbonnement(code:'sur_mesure',nom:'Sur mesure',prixAnnuelFcfa:2500000,publicationEnseignements:true),
+    ],
   );
 
   @override

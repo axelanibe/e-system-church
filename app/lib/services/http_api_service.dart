@@ -1109,6 +1109,7 @@ class HttpApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> apercuPaypalAbonnement({
     required int dureeAnnees,
+    String planCode = 'base',
     String? codePromo,
   }) async => Map<String, dynamic>.from(
     await _call(
@@ -1116,6 +1117,7 @@ class HttpApiService implements ApiService {
       '/moi/abonnement/paypal/apercu',
       body: {
         'duree_annees': dureeAnnees,
+        'plan_code': planCode,
         if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
       },
     ),
@@ -1124,6 +1126,7 @@ class HttpApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
+    String planCode = 'base',
     String? codePromo,
     String? factureId,
     bool enregistrerCarte = false,
@@ -1134,6 +1137,7 @@ class HttpApiService implements ApiService {
       '/moi/abonnement/paypal/commande',
       body: {
         'duree_annees': dureeAnnees,
+        'plan_code': planCode,
         if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
         if (factureId != null && factureId.isNotEmpty) 'facture_id': factureId,
         'enregistrer_carte': enregistrerCarte,
@@ -1162,17 +1166,19 @@ class HttpApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> apercuPaypalOffrir({
     required int dureeAnnees,
+    String planCode = 'base',
   }) async => Map<String, dynamic>.from(
     await _call(
       'POST',
       '/moi/abonnement/offrir-mere/paypal/apercu',
-      body: {'duree_annees': dureeAnnees},
+      body: {'duree_annees': dureeAnnees, 'plan_code': planCode},
     ),
   );
 
   @override
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
+    String planCode = 'base',
     String? factureId,
     bool enregistrerCarte = false,
     String? carteId,
@@ -1182,6 +1188,7 @@ class HttpApiService implements ApiService {
       '/moi/abonnement/offrir-mere/paypal/commande',
       body: {
         'duree_annees': dureeAnnees,
+        'plan_code': planCode,
         if (factureId != null && factureId.isNotEmpty) 'facture_id': factureId,
         'enregistrer_carte': enregistrerCarte,
         if (carteId != null && carteId.isNotEmpty) 'carte_id': carteId,
@@ -1389,11 +1396,12 @@ class HttpApiService implements ApiService {
   Future<ValidationCodePromo> validerCodePromo({
     required String code,
     required int dureeAnnees,
+    String planCode = 'base',
   }) async {
     final data = await _call(
       'POST',
       '/moi/abonnement/code-promo',
-      body: {'code': code, 'duree_annees': dureeAnnees},
+      body: {'code': code, 'duree_annees': dureeAnnees, 'plan_code': planCode},
     );
     return ValidationCodePromo.fromJson(data);
   }
@@ -6116,7 +6124,7 @@ class HttpApiService implements ApiService {
   Future<ReglagesPlateforme> getReglagesPlateforme() async {
     final data = await _call('GET', '/plateforme/reglages');
     return ReglagesPlateforme.fromJson(
-      data['reglages'] as Map<String, dynamic>,
+      {...Map<String,dynamic>.from(data['reglages'] as Map), 'plans': data['plans']},
     );
   }
 
@@ -6130,7 +6138,7 @@ class HttpApiService implements ApiService {
       body: reglages.toJson(),
     );
     return ReglagesPlateforme.fromJson(
-      data['reglages'] as Map<String, dynamic>,
+      {...Map<String,dynamic>.from(data['reglages'] as Map), 'plans': data['plans']},
     );
   }
 

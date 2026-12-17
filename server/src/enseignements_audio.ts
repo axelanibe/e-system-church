@@ -225,11 +225,11 @@ export function visiblePourRole(
  * Quota du pool : base 2 Go plus les packs actifs de la mère.
  * Les tailles invalides sont ignorées, jamais comptées.
  */
-export function quotaPoolOctets(taillesPacksActifsGo: number[]): number {
+export function quotaPoolOctets(taillesPacksActifsGo: number[], baseOctets: number = ESPACE_BASE_OCTETS): number {
   const packs = taillesPacksActifsGo
     .filter((taille) => taillePackValide(taille))
     .reduce((somme, taille) => somme + taille * OCTETS_PAR_GO, 0);
-  return ESPACE_BASE_OCTETS + packs;
+  return Math.max(0, baseOctets) + packs;
 }
 
 /** Part utilisée du pool, entre 0 et 1. */

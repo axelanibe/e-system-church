@@ -129,47 +129,59 @@ async function main() {
     const jetonAnnexe = annexe.json?.token;
 
     // L'annexe ne devient annexe qu'une fois sa demande acceptée par la mère.
-    const demandes = await appel('GET', '/rattachements', jetonMere);
-    const demande = (demandes.json?.recues ?? []).find(
-      (r) => r.eglise_id === annexe.json?.church?.id,
-    );
-    if (demande) {
-      const accepte = await appel('POST', `/rattachements/${demande.id}/accepter`, jetonMere);
-      verifier('mère accepte le rattachement', accepte.statut === 200, accepte.texte);
-    }
+    // Acceptation après passage Base ci-dessous, Gratuit vaut 0 annexe.
 
     // --- GET /moi/abonnement ---
     const sansJeton = await appel('GET', '/moi/abonnement', null);
     verifier('GET /moi/abonnement sans jeton = 401', sansJeton.statut === 401);
 
     const aboMere = await appel('GET', '/moi/abonnement', jetonMere);
-    // Essai créé à l'inscription (point O) : statut essai, 200 000,
-    // expiration dans 30 jours, lecture libre.
-    const dans30j = new Date();
-    dans30j.setUTCDate(dans30j.getUTCDate() + 30);
     verifier(
-      'mère en essai : statut essai, 200 000, expiration +30 j',
+      'mère en Gratuit : 50 membres, enseignements fermés',
       aboMere.statut === 200 &&
         aboMere.json?.est_annexe === false &&
-        aboMere.json?.abonnement?.statut === 'essai' &&
-        aboMere.json?.abonnement?.montant_fcfa === 200000 &&
-        String(aboMere.json?.abonnement?.date_expiration ?? '').slice(0, 10) ===
-          dans30j.toISOString().slice(0, 10) &&
+        aboMere.json?.abonnement?.statut === 'gratuit' &&
+        aboMere.json?.abonnement?.plan_code === 'gratuit' &&
+        aboMere.json?.abonnement?.membres_max === 50 &&
+        aboMere.json?.abonnement?.publication_enseignements === false &&
+        aboMere.json?.abonnement?.montant_fcfa === 0 &&
+        aboMere.json?.abonnement?.date_expiration === null &&
         aboMere.json?.abonnement?.lecture_seule === false,
       aboMere.texte,
     );
+    // Annexe acceptée seulement après passage Base, plafond Gratuit 0 annexe.
+    const baseUpgrade = new Client({ connectionString: DATABASE_URL });
+    await baseUpgrade.connect();
+    await baseUpgrade.query(
+      `UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',
+         montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
+         annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
+         publication_enseignements=p.publication_enseignements,
+         date_expiration=CURRENT_DATE + INTERVAL '1 year'
+       FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`,
+      [egliseMereId],
+    );
+    await baseUpgrade.end();
+    const demandesBase = await appel('GET', '/rattachements', jetonMere);
+    const demandeBase = (demandesBase.json?.recues ?? []).find(
+      (r) => r.eglise_id === annexe.json?.church?.id,
+    );
+    if (demandeBase) {
+      const accepteBase = await appel('POST', `/rattachements/${demandeBase.id}/accepter`, jetonMere);
+      verifier('mère Base accepte le rattachement', accepteBase.statut === 200, accepteBase.texte);
+    }
 
     const aboAnnexe = await appel('GET', '/moi/abonnement', jetonAnnexe);
     verifier(
       'annexe même vue abonnement que mère',
       aboAnnexe.statut === 200 &&
         aboAnnexe.json?.est_annexe === true &&
-        aboAnnexe.json?.abonnement?.statut === 'essai' &&
+        aboAnnexe.json?.abonnement?.statut === 'actif' && aboAnnexe.json?.abonnement?.plan_code === 'base' &&
         typeof aboAnnexe.json?.eglise_mere_nom === 'string',
       aboAnnexe.texte,
     );
 
-    // Ligne d'abonnement expirée depuis plus de 30 jours : lecture seule.
+    // Ligne d'abonnement expirée depuis plus de 5 jours : lecture seule.
     // La ligne d'essai existe déjà (créée à l'inscription) : on la met à
     // jour au lieu d'insérer (UNIQUE church_id).
     const base = new Client({ connectionString: DATABASE_URL });

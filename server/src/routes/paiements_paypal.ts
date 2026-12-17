@@ -22,7 +22,7 @@ import {
   tauxConversionDuJour,
   totalCadFige,
 } from "../taux_change_serveur.js";
-import { lireReglages, tarifsDepuisReglages } from "../reglages_plateforme.js";
+import { lirePlanAbonnement, prixPlanDuree, type CodePlanAbonnement } from "../grille_abonnement.js";
 import {
   appliquerPaiementFacture,
   lireRecuDonateur,
@@ -75,6 +75,7 @@ import {
 
 const apercuSchema = z.object({
   duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
+  plan_code: z.enum(["mission","base","croissance","grande","reseau","sur_mesure"]).default("base"),
   code_promo: z.string().min(1).max(50).optional(),
 });
 
@@ -107,6 +108,7 @@ interface FacturePaypalRow {
   numero: string;
   montant_fcfa: number;
   duree_annees: number;
+  plan_code?: string | null;
   statut: string;
   devise: string | null;
   montant_devise: string | number | null;
@@ -701,6 +703,7 @@ export function registerPaiementsPaypalRoutes(
   async function apercuFacture(params: {
     churchId: string;
     dureeAnnees: number;
+    planCode?: CodePlanAbonnement;
     montantFcfa: number;
     codePromo: string | null;
     numeroPrefixe: string;
@@ -728,6 +731,7 @@ export function registerPaiementsPaypalRoutes(
         params.codePromo,
         params.donateurUserId ?? null,
         params.egliseDonatriceId ?? null,
+        params.planCode ?? "base",
       ],
     );
     const recente = recentes[0];
@@ -753,11 +757,11 @@ export function registerPaiementsPaypalRoutes(
       .toUpperCase()}`;
     const { rows } = await db.query<FacturePaypalRow>(
       `INSERT INTO factures_abonnement
-         (church_id, numero, montant_fcfa, duree_annees, statut,
+         (church_id, numero, montant_fcfa, duree_annees, plan_code, statut,
           code_promo, devise, montant_devise, taux_change,
           taux_date, taux_source, moyen_paiement,
           donateur_user_id, donateur_nom, eglise_donatrice_id)
-       VALUES ($1,$2,$3,$4,'en_attente',$5,'CAD',$6,$7,$8,$9,'paypal',
+       VALUES ($1,$2,$3,$4,$13,'en_attente',$5,'CAD',$6,$7,$8,$9,'paypal',
                $10,$11,$12)
        RETURNING *`,
       [
@@ -773,6 +777,7 @@ export function registerPaiementsPaypalRoutes(
         params.donateurUserId ?? null,
         params.donateurNom ?? null,
         params.egliseDonatriceId ?? null,
+        params.planCode ?? "base",
       ],
     );
     return {
@@ -790,6 +795,7 @@ export function registerPaiementsPaypalRoutes(
       facture_id: apercu.facture.id,
       numero: apercu.facture.numero,
       duree_annees: apercu.facture.duree_annees,
+      plan_code: apercu.facture.plan_code ?? "base",
       montant_fcfa: apercu.montantFcfa,
       devise: "CAD",
       montant_cad: Number(apercu.montantCad),
@@ -964,6 +970,7 @@ export function registerPaiementsPaypalRoutes(
             db,
             parsed.data.code_promo,
             parsed.data.duree_annees,
+            parsed.data.plan_code,
           );
           if (!promo) {
             return reply.code(404).send({
@@ -974,9 +981,7 @@ export function registerPaiementsPaypalRoutes(
           montantFcfa = promo.total_apres;
           codePromoApplique = promo.code;
         } else {
-          const reglages = await lireReglages(db);
-          montantFcfa =
-            tarifsDepuisReglages(reglages)[parsed.data.duree_annees];
+          montantFcfa = prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), parsed.data.duree_annees);
         }
         if (!montantFcfa || montantFcfa <= 0) {
           return reply.code(400).send({
@@ -987,6 +992,7 @@ export function registerPaiementsPaypalRoutes(
         const apercu = await apercuFacture({
           churchId: mere.id,
           dureeAnnees: parsed.data.duree_annees,
+          planCode: parsed.data.plan_code,
           montantFcfa,
           codePromo: codePromoApplique,
           numeroPrefixe: "ABO",
@@ -1132,6 +1138,7 @@ export function registerPaiementsPaypalRoutes(
           if (
             !facture ||
             facture.duree_annees !== duree_annees ||
+            (facture.plan_code ?? "base") !== parsed.data.plan_code ||
             facture.donateur_user_id ||
             facture.statut !== "en_attente" ||
             facture.devise !== "CAD" ||
@@ -1159,6 +1166,7 @@ export function registerPaiementsPaypalRoutes(
               db,
               code_promo,
               duree_annees,
+              parsed.data.plan_code,
             );
             if (!promo) {
               return reply.code(404).send({
@@ -1169,8 +1177,7 @@ export function registerPaiementsPaypalRoutes(
             montantFcfa = promo.total_apres;
             codePromoApplique = promo.code;
           } else {
-            const reglages = await lireReglages(db);
-            montantFcfa = tarifsDepuisReglages(reglages)[duree_annees];
+            montantFcfa = prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), duree_annees);
           }
           if (!montantFcfa || montantFcfa <= 0) {
             return reply.code(400).send({
@@ -1181,6 +1188,7 @@ export function registerPaiementsPaypalRoutes(
           apercu = await apercuFacture({
             churchId: mere.id,
             dureeAnnees: duree_annees,
+            planCode: parsed.data.plan_code,
             montantFcfa,
             codePromo: codePromoApplique,
             numeroPrefixe: "ABO",
@@ -1302,11 +1310,11 @@ export function registerPaiementsPaypalRoutes(
     churchId: string,
     userId: string,
     dureeAnnees: number,
+    planCode: CodePlanAbonnement = "base",
   ) {
     const mere = await racineMereAbonnement(db, churchId);
     if (!mere) return { mere: null, apercu: null, montantInvalide: false };
-    const reglages = await lireReglages(db);
-    const montantFcfa = tarifsDepuisReglages(reglages)[dureeAnnees];
+    const montantFcfa = prixPlanDuree(await lirePlanAbonnement(db, planCode), dureeAnnees);
     if (!montantFcfa || montantFcfa <= 0) {
       return { mere, apercu: null, montantInvalide: true };
     }
@@ -1317,6 +1325,7 @@ export function registerPaiementsPaypalRoutes(
     const apercu = await apercuFacture({
       churchId: mere.id,
       dureeAnnees,
+      planCode,
       montantFcfa,
       codePromo: null,
       numeroPrefixe: "DON",
@@ -1349,6 +1358,7 @@ export function registerPaiementsPaypalRoutes(
           req.session.churchId,
           req.session.userId,
           parsed.data.duree_annees,
+          parsed.data.plan_code,
         );
         if (!mere) {
           return reply.code(404).send({
@@ -1443,6 +1453,7 @@ export function registerPaiementsPaypalRoutes(
           if (
             !facture ||
             facture.duree_annees !== parsed.data.duree_annees ||
+            (facture.plan_code ?? "base") !== parsed.data.plan_code ||
             facture.donateur_user_id !== req.session.userId ||
             facture.eglise_donatrice_id !== req.session.churchId ||
             facture.statut !== "en_attente" ||
@@ -1467,6 +1478,7 @@ export function registerPaiementsPaypalRoutes(
             req.session.churchId,
             req.session.userId,
             parsed.data.duree_annees,
+            parsed.data.plan_code,
           );
           if (resultat.montantInvalide) {
             return reply.code(400).send({

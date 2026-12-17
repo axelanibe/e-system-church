@@ -331,6 +331,7 @@ abstract class ApiService {
   /// avant la feuille, avant Payer. Aucun montant client.
   Future<Map<String, dynamic>> apercuPaypalAbonnement({
     required int dureeAnnees,
+    String planCode = 'base',
     String? codePromo,
   });
 
@@ -339,6 +340,7 @@ abstract class ApiService {
   /// avec enregistrement vault si enregistrerCarte.
   Future<Map<String, dynamic>> creerCommandePaypalAbonnement({
     required int dureeAnnees,
+    String planCode = 'base',
     String? codePromo,
     String? factureId,
     bool enregistrerCarte = false,
@@ -352,13 +354,17 @@ abstract class ApiService {
   /// Aperçu PayPal Offrir, FCFA et CAD figés serveur avant
   /// la feuille carte. Fidèle mère vers sa propre église,
   /// fidèle ou admin tutelle vers la mère racine.
-  Future<Map<String, dynamic>> apercuPaypalOffrir({required int dureeAnnees});
+  Future<Map<String, dynamic>> apercuPaypalOffrir({
+    required int dureeAnnees,
+    String planCode = 'base',
+  });
 
   /// Commande PayPal Offrir sur la facture de l'aperçu.
   /// Même feuille, carte enregistrée ou Autre carte.
   /// Aucun montant, taux ou devise du client.
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
+    String planCode = 'base',
     String? factureId,
     bool enregistrerCarte = false,
     String? carteId,
@@ -428,6 +434,7 @@ abstract class ApiService {
   Future<ValidationCodePromo> validerCodePromo({
     required String code,
     required int dureeAnnees,
+    String planCode = 'base',
   });
 
   /// Mes demandes de rendez-vous auprès de mon pasteur (migration 022).

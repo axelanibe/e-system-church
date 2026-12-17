@@ -221,6 +221,18 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     [mere.id],
   );
   const packsActifs = packs.filter((pack) => pack.statut === "actif");
+  const { rows: aboPlan } = await db.query<any>(
+    `SELECT COALESCE(a.plan_code,'base') AS plan_code,
+            CASE WHEN a.plan_code='gratuit' THEN p.stockage_octets
+                 ELSE COALESCE(a.stockage_octets,p.stockage_octets) END AS stockage_octets,
+            CASE WHEN a.plan_code='gratuit' THEN false
+                 ELSE COALESCE(a.publication_enseignements,p.publication_enseignements) END AS publication_enseignements
+       FROM plans_abonnement p
+       LEFT JOIN abonnements a ON a.church_id=$1
+      WHERE p.code=COALESCE(a.plan_code,'base')`, [mere.id]).catch(()=>({rows:[]}));
+  const basePlanOctets = aboPlan[0]?.stockage_octets===null ? Number.MAX_SAFE_INTEGER
+    : Number(aboPlan[0]?.stockage_octets ?? 10737418240);
+  const publicationAutorisee = aboPlan[0]?.publication_enseignements !== false;
   const grille =
     mere.pays && mere.devise
       ? (
@@ -236,7 +248,7 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     (somme, e) => somme + Number(e.utilise),
     0,
   );
-  const quotaPool = quotaPoolOctets(packsActifs.map((pack) => pack.taille_go));
+  const quotaPool = quotaPoolOctets(packsActifs.map((pack) => pack.taille_go), basePlanOctets);
   const etat = etatQuotaAudio(utilisePool, quotaPool);
   const mienne = eglises.find((e) => e.id === churchId);
   const demandes = avecDetail ? (await db.query<any>(
@@ -249,8 +261,8 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     utilise_octets: etat.utiliseOctets,
     quota_octets: etat.quotaOctets,
     restant_octets: etat.restantOctets,
-    base_octets: ESPACE_BASE_OCTETS,
-    packs_octets: quotaPool - ESPACE_BASE_OCTETS,
+    base_octets: basePlanOctets, plan_code: aboPlan[0]?.plan_code ?? "base", publication_enseignements: publicationAutorisee,
+    packs_octets: quotaPool - basePlanOctets,
     part_utilisee: partUtiliseePool(utilisePool, quotaPool),
     alerte_80: alerteEspace80(utilisePool, quotaPool),
     est_mere: mere.id === churchId,
@@ -406,6 +418,10 @@ export function registerEnseignementsAudioRoutes(
             .send({ error: "invalid_input", message: decode.erreur });
         }
         const espace = await espacePool(db, req.session.churchId, false);
+        if (!espace.publication_enseignements) {
+          return reply.code(403).send({error:"enseignements_gratuit_fermes",
+            message:"Publication des enseignements fermée en Gratuit. Choisissez Mission ou plus."});
+        }
         if (
           !tientDansPoolEtLimite({
             utilisePoolOctets: espace.utilise_octets,
@@ -791,6 +807,10 @@ export function registerEnseignementsAudioRoutes(
         const parsed = commanderPackSchema.safeParse(req.body);
         if (!parsed.success) return invalidInput(reply, parsed.error);
         const espace = await espacePool(db, req.session.churchId, false);
+        if (!espace.publication_enseignements) {
+          return reply.code(403).send({error:"enseignements_gratuit_fermes",
+            message:"Publication des enseignements fermée en Gratuit. Choisissez Mission ou plus."});
+        }
         if (!espace.est_mere) {
           return reply.code(403).send({
             error: "forbidden",

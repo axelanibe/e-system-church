@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+const exec = promisify(execFile);
+const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, planRecommande, GRACE_RENOUVELLEMENT_JOURS } =
+  await import('./dist/grille_abonnement.js');
+
+assert.equal(GRACE_RENOUVELLEMENT_JOURS, 5);
+const gratuit = PLANS_ABONNEMENT_DEFAUTS[0];
+assert.deepEqual([gratuit.membres_max, gratuit.annexes_max, gratuit.publication_enseignements], [50, 0, false]);
+const mission = PLANS_ABONNEMENT_DEFAUTS.find((p) => p.code === 'mission');
+assert.deepEqual([mission.membres_max, mission.prix_annuel_fcfa], [500, 60000]);
+const base = PLANS_ABONNEMENT_DEFAUTS.find((p) => p.code === 'base');
+assert.deepEqual(
+  [base.membres_max, base.annexes_max, base.prix_annuel_fcfa, prixPlanDuree(base, 3), prixPlanDuree(base, 10)],
+  [5000, 10, 200000, 540000, 1600000],
+);
+assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 51, annexes: 0, stockage_octets: 0 }).code, 'mission');
+assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 5001, annexes: 0, stockage_octets: 0 }).code, 'croissance');
+const sql = fs.readFileSync(new URL('../db/migrations/083_grille_abonnement_mission.sql', import.meta.url), 'utf8');
+for (const texte of ['trg_plafond_membre', 'trg_plafond_annexe', 'trg_publication_enseignement', 'grace_jours=5', 'enseignements_gratuit_fermes']) {
+  assert.ok(sql.includes(texte), texte);
+}
+
+// Intégration PostgreSQL en CI. Si DATABASE_URL est manquant, la boucle
+// server.yml crée la base d'après le nom du script et exporte DATABASE_URL.
+// Localement sans base, les assertions statiques ci-dessus restent valides.
+if (process.env.DATABASE_URL) {
+  const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  await exec('node', ['dist/migrate.js'], {
+    cwd: 'server',
+    env: {
+      ...process.env,
+      JWT_SECRET: process.env.JWT_SECRET ?? 'secret-test-grille-abonnement',
+      PAYMENT_SECRETS_KEY:
+        process.env.PAYMENT_SECRETS_KEY ??
+        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    },
+  });
+  const { Client } = await import('pg');
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    const suffixe = Date.now().toString(36).toUpperCase();
+    const mere = (
+      await db.query(
+        `INSERT INTO churches(code,code_fidele,name,status)
+         VALUES($1,$2,'Église Gratuit EXEMPLE','active') RETURNING id`,
+        [`ESC-G${suffixe}`, `ESC-F-G${suffixe}`],
+      )
+    ).rows[0].id;
+    await db.query(
+      `INSERT INTO abonnements(church_id,plan,plan_code,duree_annees,montant_fcfa,statut,
+         date_debut,membres_max,annexes_max,stockage_octets,publication_enseignements)
+       SELECT $1,'gratuit','gratuit',1,0,'gratuit',CURRENT_DATE,
+              membres_max,annexes_max,stockage_octets,publication_enseignements
+         FROM plans_abonnement WHERE code='gratuit'`,
+      [mere],
+    );
+
+    // Plafond membres, 50 acceptés, 51e verrouillé.
+    await db.query(
+      `INSERT INTO members(church_id,matricule,full_name,status)
+       SELECT $1,'GRILLE-'||g,'Membre EXEMPLE '||g,'actif'
+         FROM generate_series(1,50) AS g`,
+      [mere],
+    );
+    await assert.rejects(
+      db.query(
+        `INSERT INTO members(church_id,matricule,full_name,status)
+         VALUES($1,'GRILLE-51','Membre EXEMPLE 51','actif')`,
+        [mere],
+      ),
+      (e) => e.detail === 'plafond_abonnement_membres',
+    );
+
+    // Plafond annexes, Gratuit vaut 0 annexe.
+    await assert.rejects(
+      db.query(
+        `INSERT INTO churches(code,code_fidele,name,status,parent_church_id)
+         VALUES($1,$2,'Annexe EXEMPLE','active',$3)`,
+        [`ESC-A${suffixe}`, `ESC-F-A${suffixe}`, mere],
+      ),
+      (e) => e.detail === 'plafond_abonnement_annexes',
+    );
+
+    // Publication enseignements fermée en Gratuit.
+    await assert.rejects(
+      db.query(
+        `INSERT INTO predications(church_id,titre,date_predication,statut)
+         VALUES($1,'Enseignement EXEMPLE',CURRENT_DATE,'publie')`,
+        [mere],
+      ),
+      (e) => e.detail === 'enseignements_gratuit_fermes',
+    );
+
+    // Passage Mission, annexe et enseignement ouverts, stockage verrouillé.
+    await db.query(
+      `UPDATE abonnements a SET plan='mission',plan_code='mission',statut='actif',
+         montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
+         annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
+         publication_enseignements=p.publication_enseignements,
+         date_expiration=CURRENT_DATE + INTERVAL '1 year'
+       FROM plans_abonnement p WHERE p.code='mission' AND a.church_id=$1`,
+      [mere],
+    );
+    await db.query(
+      `INSERT INTO churches(code,code_fidele,name,status,parent_church_id)
+       VALUES($1,$2,'Annexe EXEMPLE','active',$3)`,
+      [`ESC-A${suffixe}`, `ESC-F-A${suffixe}`, mere],
+    );
+    await db.query(
+      `INSERT INTO predications(church_id,titre,date_predication,statut,audio_cle_stockage,audio_taille_octets)
+       VALUES($1,'Enseignement EXEMPLE',CURRENT_DATE,'publie','exemple.mp3',1024)`,
+      [mere],
+    );
+    await assert.rejects(
+      db.query(
+        `INSERT INTO predications(church_id,titre,date_predication,statut,audio_cle_stockage,audio_taille_octets)
+         VALUES($1,'Enseignement trop gros EXEMPLE',CURRENT_DATE,'publie','gros.mp3',3000000000)`,
+        [mere],
+      ),
+      (e) => e.detail === 'plafond_abonnement_stockage',
+    );
+
+    const grace = await db.query(`SELECT grace_jours FROM reglages_plateforme WHERE id=1`);
+    assert.equal(Number(grace.rows[0].grace_jours), 5);
+    console.log('Tests PostgreSQL grille abonnement réussis.');
+  } finally {
+    await db.end();
+  }
+}
+
+console.log('Tests grille abonnement réussis.');
