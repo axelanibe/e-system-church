@@ -2113,6 +2113,18 @@ abstract class ApiService {
     String? modeleFinancier,
   });
 
+  /// Change le pays de facturation de l'église, distinct du pays du
+  /// temple. [dateEffet] est la date d'effet confirmée par l'admin
+  /// avant l'appel. Renvoie l'église à jour, champs
+  /// `pays_facturation_iso` et `pays_facturation_date_effet` compris.
+  /// Une annexe (église avec mère) ne peut pas le changer, lecture
+  /// seule côté application, refus serveur attendu en défense.
+  Future<Church> changerPaysFacturation({
+    required String churchId,
+    required String paysFacturationIso,
+    required DateTime dateEffet,
+  });
+
   /// Téléverse le logo (base64) ; renvoie l'URL du logo (`logo_url`).
   Future<String> uploadLogo({
     required String churchId,
