@@ -45,12 +45,13 @@ function verifier(nom, condition, detail = '') {
   }
 }
 
-async function appel(methode, chemin, jeton, corps) {
+async function appel(methode, chemin, jeton, corps, plateforme) {
   const reponse = await fetch(`${BASE}${chemin}`, {
     method: methode,
     headers: {
       'content-type': 'application/json',
       ...(jeton ? { authorization: `Bearer ${jeton}` } : {}),
+      ...(plateforme ? { 'x-esystem-platform': plateforme } : {}),
     },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
@@ -218,6 +219,36 @@ async function main() {
       'Base expirée depuis 6 j : lecture_seule vraie',
       aboVerrou.statut === 200 && aboVerrou.json?.abonnement?.lecture_seule === true,
       aboVerrou.texte,
+    );
+
+    const aboIos = await appel('GET', '/moi/abonnement', jetonMere, undefined, 'ios');
+    verifier(
+      'iOS jamais suspendu : lecture_seule fausse après grâce',
+      aboIos.statut === 200 && aboIos.json?.abonnement?.lecture_seule === false,
+      aboIos.texte,
+    );
+    const ecritIos = await appel('POST', '/membres', jetonMere, {
+      full_name: 'Paul iOS EXEMPLE',
+      phone: '+22507000013',
+    }, 'ios');
+    verifier('iOS jamais suspendu : écriture 201 après grâce', ecritIos.statut === 201, ecritIos.texte);
+    const ecritAndroid = await appel('POST', '/membres', jetonMere, {
+      full_name: 'Paul Android EXEMPLE',
+      phone: '+22507000014',
+    }, 'android');
+    verifier(
+      'Android suspendu après grâce : écriture 403 lecture_seule',
+      ecritAndroid.statut === 403 && ecritAndroid.json?.error === 'lecture_seule',
+      ecritAndroid.texte,
+    );
+    const ecritWeb = await appel('POST', '/membres', jetonMere, {
+      full_name: 'Paul Web EXEMPLE',
+      phone: '+22507000015',
+    }, 'web');
+    verifier(
+      'Site suspendu après grâce : écriture 403 lecture_seule',
+      ecritWeb.statut === 403 && ecritWeb.json?.error === 'lecture_seule',
+      ecritWeb.texte,
     );
 
     const ecritBloquee = await appel('POST', '/membres', jetonMere, {

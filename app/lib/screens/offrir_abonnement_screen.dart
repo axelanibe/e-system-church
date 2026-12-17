@@ -144,7 +144,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
             children: [
               PlanAbonnementSmart(afficherPrix: false),
               Text(
-                'Forfait de base gratuit, 50 membres maximum. Les abonnements en cours peuvent continuer à être utilisés.',
+                'Forfait de base gratuit, 50 membres maximum. Votre accès continue sur cet appareil.',
               ),
             ],
           ),

@@ -284,7 +284,7 @@ class PlanIosGratuit extends StatelessWidget {
           ),
           child: Text(
             anterieur
-                ? 'Votre abonnement en cours peut continuer à être utilisé sur cet appareil.'
+                ? 'Votre accès continue sur cet appareil. Votre abonnement en cours peut continuer à être utilisé.'
                 : 'Forfait de base gratuit, 50 membres maximum.',
             style: const TextStyle(
               fontFamily: 'Inter',

@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
-import { LECTURE_SEULE_SQL } from "../lecture_seule.js";
+import { LECTURE_SEULE_SQL, estClientIos } from "../lecture_seule.js";
 import { lireReglages } from "../reglages_plateforme.js";
 import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
   planJson, planRecommande, prixPlanDuree, type CodePlanAbonnement } from "../grille_abonnement.js";
@@ -402,7 +402,7 @@ export function registerAbonnementsRoutes(
                 date_expiration: ligne.date_expiration,
                 essai_jours: reglages.essai_jours,
                 grace_jours: reglages.grace_jours,
-                lecture_seule: ligne.lecture_seule,
+                lecture_seule: estClientIos(req.headers) ? false : ligne.lecture_seule,
               }
             : {
                 plan: "base", plan_code: "base",
@@ -722,7 +722,7 @@ export function registerAbonnementsRoutes(
           statut: "annule",
           acces_jusqu_au: fin,
           grace_jours: reglages.grace_jours,
-          lecture_seule_apres_grace: true,
+          lecture_seule_apres_grace: !estClientIos(req.headers),
           donnees_gardees: true,
         });
       } catch (e) { return dbError(reply, e); }

@@ -61,6 +61,7 @@ import '../models/temoignage.dart';
 import '../models/us_restantes.dart';
 import 'api_service.dart';
 import 'bible_hors_ligne_service.dart';
+import '../utils/plateforme.dart';
 
 /// Client HTTP de l'API e-System Church (`server/` : Fastify + JWT bearer).
 /// Seule implémentation de [ApiService] : aucune donnée de démonstration,
@@ -111,6 +112,7 @@ class HttpApiService implements ApiService {
   /// to 'application/json' »).
   Map<String, String> _headers({required bool withBody}) => <String, String>{
     if (withBody) 'Content-Type': 'application/json',
+    'x-esystem-platform': plateformeClient,
     if (_token != null) 'Authorization': 'Bearer $_token',
   };
 

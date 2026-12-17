@@ -14,7 +14,8 @@ import {
  *   publication des enseignements fermée (voir `creerEssai`,
  *   appelé à la création de l'église) ;
  * - après l'expiration, la grâce des Réglages (grace_jours, 5 jours
- *   par défaut), puis lecture seule ;
+ *   par défaut), puis lecture seule sur Android et le site ;
+ * - iOS natif n'est jamais suspendu, accès continu décidé par Axel ;
  * - en lecture seule, le serveur refuse les écritures, sauf les routes
  *   d'abonnement et de paiement, pour que l'église puisse payer et
  *   débloquer ; les lectures restent libres ;
@@ -51,6 +52,11 @@ export const LECTURE_SEULE_SQL =
  * « vierge » de GET /moi/abonnement) : jamais verrouillée.
  * Église inconnue : faux, `requireAuth` répondra 401 ensuite.
  */
+export function estClientIos(headers: Record<string, string | string[] | undefined>): boolean {
+  const valeur = headers["x-esystem-platform"];
+  return typeof valeur === "string" && valeur.trim().toLowerCase() === "ios";
+}
+
 export async function estLectureSeule(
   db: Pool | PoolClient,
   churchId: string,
@@ -147,8 +153,9 @@ export function estRouteExemptee(chemin: string): boolean {
 }
 
 /**
- * preHandler global (point O) : refuse les écritures quand l'église de
- * la session (ou sa mère) est en lecture seule, avec 403 `lecture_seule`.
+ * preHandler global (point O) : refuse les écritures Android et site
+ * quand l'église de la session (ou sa mère) est en lecture seule, avec
+ * 403 `lecture_seule`. iOS natif reste toujours ouvert en écriture.
  * Les lectures passent toujours. Sans jeton, ou jeton invalide, on laisse
  * passer : `requireAuth` répondra 401 ensuite. Le secret JWT est lu par
  * `lireSecret`, à chaque requête, pour ne pas le résoudre au démarrage
@@ -160,6 +167,7 @@ export function requireEcritureAutorisee(
 ) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!METHODES_ECRITURE.has(req.method)) return;
+    if (estClientIos(req.headers)) return;
     const chemin = req.routeOptions?.url ?? req.url;
     if (estRouteExemptee(chemin)) return;
     const autorisation = req.headers.authorization ?? "";

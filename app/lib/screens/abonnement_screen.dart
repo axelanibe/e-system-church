@@ -2023,11 +2023,15 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
       builder: (ctx) => AlertDialog(
         title: const Text('Annuler l’abonnement ?'),
         content: Text(
-          'Accès gardé jusqu’au $_finAcces. '
-          'Annexes couvertes jusqu’à la fin. '
-          'Ensuite 5 jours de grâce. '
-          'Après la grâce, lecture seule. '
-          'Vos données sont gardées, rien n’est effacé.',
+          surIosNatif
+              ? 'Votre accès continue sur cet appareil. '
+                    'Android et le site passent en lecture seule après 5 jours de grâce. '
+                    'Vos données sont gardées, rien n’est effacé.'
+              : 'Accès gardé jusqu’au $_finAcces. '
+                    'Annexes couvertes jusqu’à la fin. '
+                    'Ensuite 5 jours de grâce. '
+                    'Après la grâce, lecture seule. '
+                    'Vos données sont gardées, rien n’est effacé.',
         ),
         actions: [
           TextButton(
@@ -2047,10 +2051,11 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
       final resultat = await context.read<AppState>().api.annulerAbonnement();
       if (!mounted) return;
       setState(() {
-        _resultat =
-            'Annulation confirmée. Accès jusqu’au '
-            '${resultat['acces_jusqu_au'] ?? _finAcces}. '
-            'Grâce 5 jours, puis lecture seule. Données gardées.';
+        _resultat = surIosNatif
+            ? 'Annulation confirmée. Votre accès continue sur cet appareil. Données gardées.'
+            : 'Annulation confirmée. Accès jusqu’au '
+                  '${resultat['acces_jusqu_au'] ?? _finAcces}. '
+                  'Grâce 5 jours, puis lecture seule. Données gardées.';
       });
     } catch (e) {
       if (mounted) showApiError(context, e);

@@ -135,4 +135,9 @@ if (process.env.DATABASE_URL) {
   }
 }
 
+const { estClientIos } = await import('./dist/lecture_seule.js');
+assert.equal(estClientIos({ 'x-esystem-platform': 'ios' }), true);
+assert.equal(estClientIos({ 'x-esystem-platform': 'android' }), false);
+assert.equal(estClientIos({ 'x-esystem-platform': 'web' }), false);
+assert.equal(estClientIos({}), false);
 console.log('Tests grille abonnement réussis.');
